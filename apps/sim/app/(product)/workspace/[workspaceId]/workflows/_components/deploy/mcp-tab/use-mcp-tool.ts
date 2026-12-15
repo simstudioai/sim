@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 import {
   ApiClientError,
   extractDescriptionOverrides,
@@ -13,7 +14,10 @@ import {
   useDeleteWorkflowMcpTool,
   useUpdateWorkflowMcpTool,
   useWorkflowMcpServers,
+  type WorkflowMcpServer,
   type WorkflowMcpTool,
+  workflowMcpServerKeys,
+  workflowMcpToolsQueryOptions,
 } from '@/app/(product)/_lib/data/workflow-deploy'
 import { createLogger, type WorkflowState } from '@/app/(product)/_lib/data/workflows'
 
@@ -24,6 +28,8 @@ const TOOL_NAME_PATTERN = /^[a-z0-9]+(_[a-z0-9]+)*$/
 const MAX_TOOL_NAME_LENGTH = 64
 
 type NormalizedField = InputFormatField & { name: string }
+
+const NO_SERVERS: WorkflowMcpServer[] = []
 
 interface SavedValues {
   toolName: string
@@ -82,7 +88,24 @@ export function useMcpTool({
   deployedState,
   isLoadingDeployedState,
 }: UseMcpToolOptions) {
-  const { data: servers = [], isLoading: isLoadingServers } = useWorkflowMcpServers(workspaceId)
+  const queryClient = useQueryClient()
+  const serversQuery = useWorkflowMcpServers(workspaceId)
+  const servers = serversQuery.data ?? NO_SERVERS
+  const toolQueries = useQueries({
+    queries: servers.map((server) => workflowMcpToolsQueryOptions(workspaceId, server.id)),
+  })
+  /** Each server's tool for this workflow, once that server's tools have loaded. */
+  const serverTools = useMemo(() => {
+    const tools: Record<string, WorkflowMcpTool | null> = {}
+    servers.forEach((server, index) => {
+      const data = toolQueries[index]?.data
+      if (data) tools[server.id] = data.find((tool) => tool.workflowId === workflowId) ?? null
+    })
+    return tools
+  }, [servers, toolQueries, workflowId])
+  const failedToolQueries = toolQueries.filter((query) => query.isError)
+  const loadError = serversQuery.error ?? failedToolQueries[0]?.error ?? null
+  const isLoading = serversQuery.isLoading || toolQueries.some((query) => query.isLoading)
   const addTool = useAddWorkflowMcpTool()
   const deleteTool = useDeleteWorkflowMcpTool()
   const updateTool = useUpdateWorkflowMcpTool()
@@ -100,7 +123,6 @@ export function useMcpTool({
   const [pendingServers, setPendingServers] = useState<ReadonlySet<string>>(() => new Set())
   const [saveErrors, setSaveErrors] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
-  const [serverTools, setServerTools] = useState<Record<string, WorkflowMcpTool | null>>({})
   const [draftServerIds, setDraftServerIds] = useState<string[] | null>(null)
   const [savedValues, setSavedValues] = useState<SavedValues | null>(null)
 
@@ -126,14 +148,6 @@ export function useMcpTool({
       return 'Use lowercase letters and numbers, separated by single underscores'
     return null
   }, [toolName])
-
-  const onServerTool = useCallback((serverId: string, tool: WorkflowMcpTool | null) => {
-    setServerTools((current) =>
-      current[serverId]?.id === tool?.id && serverId in current
-        ? current
-        : { ...current, [serverId]: tool }
-    )
-  }, [])
 
   const savedServerIds = useMemo(
     () => servers.filter((server) => serverTools[server.id]).map((server) => server.id),
@@ -273,11 +287,17 @@ export function useMcpTool({
           }
         }
       }
-      setServerTools((tools) => {
-        const nextTools = { ...tools, ...added }
-        for (const id of removed) delete nextTools[id]
-        return nextTools
-      })
+      // The cache answers for each server at once, before the mutations' refetches land.
+      for (const [serverId, tool] of Object.entries(added))
+        queryClient.setQueryData<WorkflowMcpTool[]>(
+          workflowMcpServerKeys.tools(workspaceId, serverId),
+          (tools = []) => [...tools.filter((entry) => entry.workflowId !== workflowId), tool]
+        )
+      for (const serverId of removed)
+        queryClient.setQueryData<WorkflowMcpTool[]>(
+          workflowMcpServerKeys.tools(workspaceId, serverId),
+          (tools = []) => tools.filter((entry) => entry.workflowId !== workflowId)
+        )
       if (errors.length > 0) setSaveErrors(errors)
       else {
         setDraftServerIds(null)
@@ -290,7 +310,13 @@ export function useMcpTool({
 
   return {
     servers,
-    isLoadingServers,
+    isLoading,
+    loadError,
+    retryingLoad: serversQuery.isFetching || failedToolQueries.some((query) => query.isFetching),
+    retryLoad: () => {
+      if (serversQuery.isError) void serversQuery.refetch()
+      for (const query of failedToolQueries) void query.refetch()
+    },
     inputFormat,
     startDescriptions,
     toolName,
@@ -305,7 +331,6 @@ export function useMcpTool({
     selectedServerIds,
     setSelectedServerIds: setDraftServerIds,
     activeServerId: selectedServerIds[0] ?? null,
-    onServerTool,
     isPending: pendingServers.size > 0,
     saveErrors,
     submitting,

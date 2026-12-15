@@ -74,7 +74,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
       setRevealed(password)
       hideTimer.current = setTimeout(hide, REVEAL_TIMEOUT_MS)
     } catch {
-      toast.error('Could not show that password')
+      toast.error('Failed to show that password')
     } finally {
       setBusy(false)
     }
@@ -87,7 +87,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
     try {
       await credentials.copy(credential.id)
     } catch {
-      toast.error('Could not copy that password')
+      toast.error('Failed to copy that password')
     } finally {
       setBusy(false)
     }
@@ -98,7 +98,7 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
     try {
       await deleteCredentials.mutateAsync(credential.id)
     } catch {
-      throw new Error('Could not delete that password')
+      throw new Error('Failed to delete that password')
     }
     onBack()
   }
@@ -181,8 +181,8 @@ export function PasswordDetail({ credential, onBack }: PasswordDetailProps) {
       <AlertDialog
         target={confirmingDelete}
         onClose={() => setConfirmingDelete(false)}
-        title='Delete password'
-        description={`Sim will delete the saved password for ${site}. Your account on that site is not affected.`}
+        title={`Delete password for ${site}`}
+        description='Your account on that site stays as it is'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={deletePassword}

@@ -12,7 +12,7 @@ vi.mock('@/lib/internal/workflows/read-tool-enrichment', () => ({
   readWorkflowMetadataForTool: workflowMetadataMocks.readWorkflowMetadataForTool,
 }))
 
-import { getParamsForToolOperation } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { getParamsForToolOperation } from '@/app/(product)/_lib/data/workflow-editor/tool-input/param-dependents'
 import {
   filterRulesToFilter,
   filterRulesToPredicate,

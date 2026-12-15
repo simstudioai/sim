@@ -26,13 +26,10 @@ interface UseChangeDetectionCanaryProps {
  * active deployment version, and the client diffs its merged in-memory state
  * against the same version. Once the operation queue has drained they must
  * agree, so a disagreement is a divergence between the client's state and what
- * was actually persisted — the signature of every phantom "Update" this codebase
- * has shipped.
+ * was actually persisted, which shows up as a phantom "Update".
  *
  * Costs nothing: `useDeploymentInfo` already fetches the server's answer for the
  * `isDeployed` flag, and the client's answer is already computed for the button.
- * Discarding both is why ten instances of this bug class were found by users
- * rather than by us.
  */
 export function useChangeDetectionCanary({
   workflowId,

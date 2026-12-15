@@ -24,6 +24,7 @@ export {
   maskedClientSecret,
   nextSignInProvider,
   OIDC_DEFAULT_MAPPING,
+  providerSummary,
   readProviderConfigString,
   SAML_DEFAULT_MAPPING,
   SAML_NAMEID_FORMATS,
@@ -33,5 +34,4 @@ export {
   ssoFormFromProvider,
   validateSsoProviderForm,
 } from '@/ee/sso/lib/provider-form'
-export { useOrganizationPlanSeats } from '@/hooks/queries/organization-plan-seats'
 export { useSsoSettingsParams } from './params'

@@ -40,9 +40,9 @@ import {
 import type { DbTransaction } from '@/lib/db/types'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 import {
-  acquirePersonalOrganizationWorkspaceLocksTx,
-  getPersonalOrganizationId,
-} from '@/lib/organizations/personal'
+  getOrganizationMemberRole,
+  getUserTeamMembership,
+} from '@/lib/organizations/membership-read'
 import {
   attachOwnedWorkspacesToOrganization,
   attachOwnedWorkspacesToOrganizationTx,
@@ -293,19 +293,9 @@ export async function ensureOrganizationForTeamSubscription(
   })
 
   /** A personal organization becomes the team this subscription creates, in place. */
-  const existingMembership = await db
-    .select({
-      id: member.id,
-      organizationId: member.organizationId,
-      role: member.role,
-    })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-    .limit(1)
+  const membership = await getUserTeamMembership(userId)
 
-  if (existingMembership.length > 0) {
-    const membership = existingMembership[0]
+  if (membership) {
     if (isOrgAdminRole(membership.role)) {
       /**
        * Atomic duplicate-subscription check + referenceId transfer.
@@ -330,14 +320,8 @@ export async function ensureOrganizationForTeamSubscription(
          * mutation lock: a concurrent removal or role change must not let a
          * stale admin membership authorize the transfer.
          */
-        const [lockedMembership] = await tx
-          .select({ organizationId: member.organizationId, role: member.role })
-          .from(member)
-          .where(
-            and(eq(member.userId, userId), eq(member.organizationId, membership.organizationId))
-          )
-          .limit(1)
-        if (!lockedMembership || !isOrgAdminRole(lockedMembership.role)) {
+        const lockedRole = await getOrganizationMemberRole(membership.organizationId, userId, tx)
+        if (!isOrgAdminRole(lockedRole)) {
           throw new Error(
             `User ${userId} no longer administers organization ${membership.organizationId}`
           )
@@ -547,12 +531,7 @@ export async function ensureOrganizationForTeamSubscriptionTx(
   }
 
   const userId = subscription.referenceId
-  const [existingMembership] = await tx
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-    .limit(1)
+  const existingMembership = await getUserTeamMembership(userId, tx)
 
   let organizationId: string
   if (existingMembership) {
@@ -606,14 +585,6 @@ export async function ensureOrganizationForTeamSubscriptionTx(
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
   } else {
-    /**
-     * Workspaces, then organization, then identity, as everywhere else: the personal organization
-     * this converts.
-     */
-    await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
-    const personalOrganizationId = await getPersonalOrganizationId(userId, tx)
-    if (personalOrganizationId) await acquireOrganizationMutationLock(tx, personalOrganizationId)
-    await acquireUserBillingIdentityLock(tx, userId)
     const [userData] = await tx
       .select({ name: user.name, email: user.email })
       .from(user)

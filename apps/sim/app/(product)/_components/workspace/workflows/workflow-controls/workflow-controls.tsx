@@ -12,13 +12,12 @@ import styles from '@/app/(product)/_components/workspace/workflows/workflow-con
 import {
   createCommand,
   createLogger,
+  useCanUndoRedo,
   useCanvasModeStore,
   useCanvasViewport,
   useCollaborativeWorkflow,
   useIsMobile,
-  useSession,
   useShowActionBar,
-  useUndoRedoStore,
   useUpdateGeneralSetting,
   useWorkflowRegistry,
 } from '@/app/(product)/_lib/data/workflows'
@@ -47,13 +46,7 @@ export const WorkflowControls = memo(function WorkflowControls() {
   const showWorkflowControls = useShowActionBar()
   const updateSetting = useUpdateGeneralSetting()
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
-  const { data: session } = useSession()
-  const userId = session?.user?.id || 'unknown'
-  const stacks = useUndoRedoStore((s) => s.stacks)
-  const key = activeWorkflowId && userId ? `${activeWorkflowId}:${userId}` : ''
-  const stack = (key && stacks[key]) || { undo: [], redo: [] }
-  const canUndo = stack.undo.length > 0
-  const canRedo = stack.redo.length > 0
+  const { canUndo, canRedo } = useCanUndoRedo(activeWorkflowId)
 
   const handleFitToView = () => {
     fitViewToBounds({ padding: 0.1, duration: 300 })

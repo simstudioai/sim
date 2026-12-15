@@ -131,9 +131,7 @@ export const workspaceAuthorizationMockFns = {
     }
   ),
   mockRequireAllowedWorkspacePrincipal: vi.fn(),
-  mockRequireCliAccessAllowed: vi.fn(),
   mockRequireUserCredentialCapabilities: vi.fn(),
-  mockRequirePersonalApiKeysAllowed: vi.fn(),
   mockRequireCurrentHumanRole: vi.fn(),
   mockAuthorizeWorkspaceOperation: vi.fn(),
 }
@@ -160,10 +158,8 @@ export const workspaceAuthorizationMock = {
   DelegatedServiceAuthorizationError: MockDelegatedServiceAuthorizationError,
   requireAllowedWorkspacePrincipal:
     workspaceAuthorizationMockFns.mockRequireAllowedWorkspacePrincipal,
-  requireCliAccessAllowed: workspaceAuthorizationMockFns.mockRequireCliAccessAllowed,
   requireUserCredentialCapabilities:
     workspaceAuthorizationMockFns.mockRequireUserCredentialCapabilities,
-  requirePersonalApiKeysAllowed: workspaceAuthorizationMockFns.mockRequirePersonalApiKeysAllowed,
   requireCurrentHumanRole: workspaceAuthorizationMockFns.mockRequireCurrentHumanRole,
   authorizeWorkspaceOperation: workspaceAuthorizationMockFns.mockAuthorizeWorkspaceOperation,
 }

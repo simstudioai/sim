@@ -24,7 +24,6 @@ export type { LargeArrayManifest } from '@/lib/execution/payloads/large-array-ma
 export { isLargeArrayManifest } from '@/lib/execution/payloads/large-array-manifest-metadata'
 export type { LargeValueRef } from '@/lib/execution/payloads/large-value-ref'
 export { isLargeValueRef } from '@/lib/execution/payloads/large-value-ref'
-export { useCodeViewerFeatures } from '@/hooks/use-code-viewer'
 export { isMobileViewport } from '@/hooks/use-is-mobile'
 export { OUTPUT_PANEL_WIDTH } from '@/stores/constants'
 export type { ConsoleEntry } from '@/stores/terminal'

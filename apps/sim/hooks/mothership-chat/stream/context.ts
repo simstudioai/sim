@@ -106,7 +106,7 @@ export interface StreamLoopDeps {
   expectedGen: number | undefined
   options: StreamLoopOptions
 
-  setError: Dispatch<SetStateAction<string | null>>
+  raiseError: (message: string) => void
   setPendingMessages: Dispatch<SetStateAction<ChatMessage[]>>
   setResolvedChatId: Dispatch<SetStateAction<string | undefined>>
   /** Adopts a server-created chat before any event handler mutates chatIdRef. */

@@ -1,8 +1,5 @@
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
-import {
-  billingIdentityLockMock,
-  billingIdentityLockMockFns,
-} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import {
   billingPlanHelpersMock,
   billingPlanHelpersMockFns,
@@ -13,7 +10,6 @@ import {
 } from '@sim/testing/mocks/billing-subscription.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import {
-  dbChainMock,
   dbChainMockFns,
   queueTableRows,
   resetDbChainMock,
@@ -21,7 +17,6 @@ import {
 import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { schemaMock } from '@sim/testing/mocks/schema.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { DbTransaction } from '@/lib/db/types'
 
 const {
   mockCreateOrganizationWithOwner,
@@ -64,19 +59,13 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
 
 import {
   ensureOrganizationForTeamSubscription,
-  ensureOrganizationForTeamSubscriptionTx,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
 
 const { mockGetOrganizationIdForSubscriptionReference } = billingSubscriptionMockFns
 const { mockGetPlanPricing, mockIsSubscriptionOrgScoped } = billingCoreMockFns
 const { mockSyncUsageLimitsFromSubscription } = billingUsageMockFns
-const { mockAcquireOrganizationMutationLock, mockAcquireUserBillingIdentityLock } =
-  billingIdentityLockMockFns
 const BILLING_WEBHOOK = { type: 'system', name: 'Billing System' } as const
-const ACCEPTOR = { type: 'user', userId: 'acceptor-1' } as const
-/** The chain mock standing in for the acceptance transaction the Tx variant runs on. */
-const ACCEPTANCE_TX = dbChainMock.db as unknown as DbTransaction
 billingPlanHelpersMockFns.mockIsPaid.mockImplementation((plan) => plan !== 'free')
 
 function queueWhereResponses(responses: unknown[][]) {
@@ -161,43 +150,6 @@ describe('ensureOrganizationForTeamSubscription', () => {
       actor: BILLING_WEBHOOK,
     })
     expect(mockCreateOrganizationWithOwner).not.toHaveBeenCalled()
-  })
-
-  it('locks the personal organization it converts before the buyer’s billing identity', async () => {
-    queueWhereResponses([
-      // referenced organization lookup: the subscription references a user
-      [],
-      // no team membership
-      [],
-      // the personal organization whose workspace locks come first, and its workspaces
-      [{ organizationId: 'org-personal' }],
-      [],
-      // the buyer's personal organization
-      [{ organizationId: 'org-personal' }],
-      [{ name: 'Owner', email: 'owner@example.com' }],
-    ])
-    mockAttachOwnedWorkspacesToOrganizationTx.mockResolvedValueOnce({ usageLimitUserIds: [] })
-
-    await ensureOrganizationForTeamSubscriptionTx(
-      ACCEPTANCE_TX,
-      {
-        id: 'sub-1',
-        plan: 'team',
-        referenceId: 'owner-1',
-        status: 'active',
-        seats: 1,
-        workspaceIdsToAttach: [],
-      },
-      ACCEPTOR
-    )
-
-    const personalLock = mockAcquireOrganizationMutationLock.mock.calls.findIndex(
-      ([, organizationId]) => organizationId === 'org-personal'
-    )
-    expect(personalLock).toBeGreaterThanOrEqual(0)
-    expect(mockAcquireOrganizationMutationLock.mock.invocationCallOrder[personalLock]).toBeLessThan(
-      mockAcquireUserBillingIdentityLock.mock.invocationCallOrder[0]
-    )
   })
 })
 

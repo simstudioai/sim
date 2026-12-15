@@ -1,8 +1,8 @@
 'use client'
 
-import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { ServiceAccountDialog } from '@/app/(product)/_components/service-account-modal/service-account-dialog'
 import { type ResourceScope, useOracleDatabaseAccount } from '@/app/(product)/_lib/data/credentials'
 
 const PROTOCOL_OPTIONS = [
@@ -37,22 +37,23 @@ export function OracleDatabaseAccountModal({
 }: OracleDatabaseAccountModalProps) {
   const form = useOracleDatabaseAccount({ open, scope, onCreated })
   const { values, setField } = form
-  const docsUrl = form.docsUrl
 
   return (
-    <Dialog
+    <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      title='Add Oracle Database connection'
-      confirmLabel={form.isPending ? 'Verifying…' : 'Add connection'}
-      confirmDisabled={form.confirmDisabled}
+      verb='Add'
+      subject='Oracle Database connection'
+      noun='connection'
       pending={form.isPending}
+      confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}
-      footerStartAction={{
-        label: 'Setup guide',
-        variant: 'default',
-        onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-      }}
+      docsUrl={form.docsUrl}
+      displayName={values.displayName}
+      onDisplayNameChange={(value) => setField('displayName', value)}
+      displayNamePlaceholder='Defaults to the database username'
+      description={values.description}
+      onDescriptionChange={(value) => setField('description', value)}
     >
       <TextField
         label='Host'
@@ -147,21 +148,6 @@ export function OracleDatabaseAccountModal({
           optional
         />
       )}
-      <TextField
-        label='Display name'
-        value={values.displayName}
-        onChange={(value) => setField('displayName', value)}
-        placeholder='Defaults to the database username'
-        optional
-      />
-      <TextAreaField
-        label='Description'
-        value={values.description}
-        onChange={(value) => setField('description', value)}
-        placeholder='Optional description'
-        maxLength={500}
-        optional
-      />
-    </Dialog>
+    </ServiceAccountDialog>
   )
 }

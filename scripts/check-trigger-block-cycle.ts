@@ -16,8 +16,8 @@
  * tests mock both barrels and therefore could not fail.
  *
  * Only STATIC edges are walked. A dynamic `import()` resolves when it is called rather
- * than during module evaluation, so it carries no initialization-order obligation — that
- * is precisely how `triggers/editor-state.ts` reads the editor's Zustand stores.
+ * than during module evaluation, so it carries no initialization-order obligation: that is
+ * the way for a trigger module to reach something that imports the blocks registry.
  *
  * Usage:
  *   bun run scripts/check-trigger-block-cycle.ts
@@ -146,8 +146,8 @@ if (failed) {
       "  ReferenceError: Cannot access 'TRIGGER_REGISTRY' before initialization\n\n" +
       'Do not fix this by reordering imports at the call site — that guard is invisible to the\n' +
       'test suite and one unused-import cleanup away from breaking again. Either keep the\n' +
-      'dependency out of the triggers/ tree, or load it with a dynamic import() from\n' +
-      'apps/sim/triggers/editor-state.ts the way the editor-state readers do.\n'
+      'dependency out of the triggers/ tree, or load it with a dynamic import() where it is\n' +
+      'called, which runs after both registries have initialized.\n'
   )
   process.exit(1)
 }

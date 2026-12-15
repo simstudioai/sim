@@ -19,7 +19,6 @@ import { vi } from 'vitest'
  * ```
  */
 export const workspaceForkingLineageMockFns = {
-  mockGetForkParentId: vi.fn(),
   mockGetForkParent: vi.fn(),
   mockGetForkChildren: vi.fn(),
   mockResolveForkEdge: vi.fn(),
@@ -38,7 +37,6 @@ export const workspaceForkingLineageMockFns = {
  * ```
  */
 export const workspaceForkingLineageMock = {
-  getForkParentId: workspaceForkingLineageMockFns.mockGetForkParentId,
   getForkParent: workspaceForkingLineageMockFns.mockGetForkParent,
   getForkChildren: workspaceForkingLineageMockFns.mockGetForkChildren,
   resolveForkEdge: workspaceForkingLineageMockFns.mockResolveForkEdge,

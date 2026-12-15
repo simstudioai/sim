@@ -11,7 +11,7 @@ import {
 } from '@sim/emcn-legacy'
 import { TextQuote, X } from '@sim/emcn-legacy/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import type { AttachedFile } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import type { AttachedFile } from '@/components/mothership-chat/user-input/hooks/use-file-attachments'
 import { getFileExtension } from '@/lib/uploads/utils/file'
 import type { ChatQuoteContext } from '@/stores/panel'
 

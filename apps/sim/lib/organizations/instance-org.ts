@@ -16,11 +16,11 @@
  */
 
 import { db } from '@sim/db'
-import { member, organization, user } from '@sim/db/schema'
+import { organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { slugify } from '@sim/utils/string'
-import { and, eq, sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import {
   createOrganizationWithOwnerTx,
   validateOrganizationSlugOrThrow,
@@ -30,6 +30,7 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('InstanceOrganization')
 
@@ -233,12 +234,7 @@ export async function ensureInstanceOrganization(
        * Surface it as a configuration problem instead. A personal organization
        * is no obstacle: it becomes the instance organization in place.
        */
-      const [ownerMembership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.userId, ownerUserId), eq(organization.kind, 'team')))
-        .limit(1)
+      const ownerMembership = await getUserTeamMembership(ownerUserId, tx)
 
       if (ownerMembership) {
         logger.error(

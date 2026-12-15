@@ -1,19 +1,14 @@
 import { db } from '@sim/db'
 import { organization } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
-import {
-  acquireOrganizationMutationLock,
-  acquireUserBillingIdentityLock,
-} from '@/lib/billing/organizations/identity-lock'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   enqueuePersonalOrganizationAuditTx,
   type PersonalOrganizationAuditActor,
 } from '@/lib/organizations/lifecycle-audit'
 import {
-  acquirePersonalOrganizationWorkspaceLocksTx,
   detachPersonalOrganizationWorkspacesTx,
-  getPersonalOrganizationId,
+  lockPersonalOrganizationForConversionTx,
   lockPersonalOrganizationTx,
 } from '@/lib/organizations/personal'
 import {
@@ -71,11 +66,8 @@ export async function deletePersonalOrganizationTx(
  */
 export async function deletePersonalOrganizationOfRemovedUser(userId: string): Promise<void> {
   await db.transaction(async (tx) => {
-    await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
-    const personalOrganizationId = await getPersonalOrganizationId(userId, tx)
+    const personalOrganizationId = await lockPersonalOrganizationForConversionTx(tx, userId)
     if (!personalOrganizationId) return
-    await acquireOrganizationMutationLock(tx, personalOrganizationId)
-    await acquireUserBillingIdentityLock(tx, userId)
     await lockPersonalOrganizationTx(tx, personalOrganizationId)
     if (await findPersonalChatDestinationWorkspaceId(tx, userId)) {
       await rehomePersonalOrganizationChatsTx(tx, {

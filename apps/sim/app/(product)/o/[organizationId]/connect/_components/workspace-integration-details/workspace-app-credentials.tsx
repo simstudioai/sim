@@ -235,7 +235,8 @@ interface WorkspaceCredentialPageProps {
   /** The app whose mark the page shows; absent for a secret that holds no app's key. */
   providerId?: string
   onReconnect?: () => void
-  onDisconnect: () => void
+  /** Absent where nothing here can remove the credential. */
+  onDisconnect?: () => void
   /** Back to the app once the viewer gives up their own access. */
   onLeft: () => void
 }

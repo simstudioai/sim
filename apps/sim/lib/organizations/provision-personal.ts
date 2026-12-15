@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, organization, workspace } from '@sim/db/schema'
+import { workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
@@ -8,11 +8,12 @@ import {
   acquireUserBillingIdentityLock,
 } from '@/lib/billing/organizations/identity-lock'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
+import { getUserOrganization, getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { createPersonalOrganizationTx } from '@/lib/organizations/personal'
-import { resolveOrganizationLanding } from '@/lib/organizations/surface'
 import { findSplitProjectWorkspaceIds, transferWorkspaceProjects } from '@/lib/projects/membership'
 
 const logger = createLogger('PersonalOrganizationProvision')
@@ -66,12 +67,7 @@ export async function provisionPersonalOrganization(
   return db.transaction(async (tx) => {
     await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: candidateIds })
 
-    const [existing] = await tx
-      .select({ organizationId: member.organizationId, kind: organization.kind })
-      .from(member)
-      .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(eq(member.userId, userId))
-      .limit(1)
+    const existing = await getUserOrganization(userId, tx)
     if (existing?.kind === 'team') {
       return { status: 'team-member', organizationId: existing.organizationId }
     }
@@ -80,17 +76,15 @@ export async function provisionPersonalOrganization(
     await acquireOrganizationMutationLock(tx, organizationId)
     await acquireUserBillingIdentityLock(tx, userId)
 
-    const [locked] = await tx
-      .select({ organizationId: member.organizationId, kind: organization.kind })
-      .from(member)
-      .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(eq(member.userId, userId))
-      .limit(1)
+    const locked = await getUserOrganization(userId, tx)
     if (locked?.kind === 'team') {
       return { status: 'team-member', organizationId: locked.organizationId }
     }
     if (locked && locked.organizationId !== organizationId) {
-      throw new Error('Personal organization changed while provisioning; retry')
+      throw new OrchestrationError(
+        'conflict',
+        'Personal organization changed while provisioning; retry'
+      )
     }
 
     const created = !locked
@@ -198,7 +192,7 @@ export async function createPersonalOrganization(userId: string): Promise<string
   if (!(await isFeatureEnabled('pause-personal-organizations'))) {
     await db.transaction((tx) => createPersonalOrganizationTx(tx, userId, { type: 'user', userId }))
   }
-  return resolveOrganizationLanding(userId, null)
+  return getViewerOrganizationId(userId)
 }
 
 /**
@@ -213,6 +207,6 @@ export async function ensureSignupOrganization(userId: string): Promise<string |
     atSignup: true,
     actor: { type: 'user', userId },
   })
-  if (joined) return resolveOrganizationLanding(userId, null)
+  if (joined) return getViewerOrganizationId(userId)
   return createPersonalOrganization(userId)
 }

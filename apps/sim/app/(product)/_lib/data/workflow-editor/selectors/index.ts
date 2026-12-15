@@ -3,7 +3,6 @@
  * flow, MCP servers and tools, tables, knowledge bases, folders, sandboxes and workflow outputs.
  */
 
-export { getMcpTargetOptions } from '@/components/mcp/target-options'
 export {
   CLI_TOOL_GROUPS,
   DEPENDENCY_PLACEHOLDERS,
@@ -13,10 +12,6 @@ export {
   type SandboxLanguage,
   SYSTEM_PACKAGE_PLACEHOLDER,
 } from '@/components/settings/sections/sandboxes/utils'
-export { shouldClearMissingOption } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/missing-option'
-export { resolveTypedOptionValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/typed-value'
-export { resolveMicrosoftDataverseCredentialPolicy } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/credential-selector/microsoft-dataverse-policy'
-export { staleSelectionOptions } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/dropdown/stale-selections'
 export type { FolderResourceType } from '@/lib/api/contracts/folders'
 export type { SandboxCliToolId } from '@/lib/api/contracts/sandboxes'
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -28,11 +23,7 @@ export {
   createMcpToolOutputSnapshot,
   MCP_TOOL_OUTPUT_SCHEMA_SUBBLOCK,
 } from '@/lib/mcp/output-schema'
-export {
-  getCanonicalScopesForProvider,
-  getProviderIdFromServiceId,
-  type OAuthProvider,
-} from '@/lib/oauth'
+export { getCanonicalScopesForProvider, getProviderIdFromServiceId } from '@/lib/oauth'
 export {
   getAdditionalToolScopes,
   getMissingRequiredScopes,
@@ -47,7 +38,10 @@ export { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
 export { selectBlockPathOptions } from '@/lib/workflows/streaming/nested-output-options'
 export { getDependsOnFields } from '@/lib/workflows/subblocks/dependencies'
 export { withCanonicalModes } from '@/lib/workflows/subblocks/visibility'
-export { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
+export { resolveMicrosoftDataverseCredentialPolicy } from '@/app/(product)/_lib/data/workflow-editor/selectors/microsoft-dataverse-policy'
+export { shouldClearMissingOption } from '@/app/(product)/_lib/data/workflow-editor/selectors/missing-option'
+export { staleSelectionOptions } from '@/app/(product)/_lib/data/workflow-editor/selectors/stale-selections'
+export { resolveTypedOptionValue } from '@/app/(product)/_lib/data/workflow-editor/selectors/typed-value'
 export { useKnowledgeBasesList } from '@/hooks/kb/use-knowledge'
 export { useMcpTools } from '@/hooks/mcp/use-mcp-tools'
 export { useWorkspaceCredential, useWorkspaceCredentials } from '@/hooks/queries/credentials'
@@ -81,6 +75,7 @@ export {
   getOAuthProviderIcon,
   getOAuthProviderName,
 } from './credential-providers'
+export { getMcpTargetOptions } from './mcp-target-options'
 export { useDataModeSync } from './use-data-mode-sync'
 export { useSandboxCreate } from './use-sandbox-create'
 export { useSelectedKnowledgeBases } from './use-selected-knowledge-bases'

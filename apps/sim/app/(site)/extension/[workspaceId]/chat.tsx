@@ -12,13 +12,10 @@ import type { FileAttachmentForApi } from '@/lib/mothership/chat/types'
 import type { WorkspaceResourceRef } from '@/lib/mothership/resources/types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { isWorkspaceResourceKind, workspaceResourcePath } from '@/lib/resources'
-import { ExtensionHeader } from '@/app/(site)/extension/[workspaceId]/header'
-import {
-  extensionChatParam,
-  extensionSourceParams,
-} from '@/app/(site)/extension/[workspaceId]/search-params'
+import { ExtensionHeader } from '@/app/(site)/extension/header'
 import { useExtensionComposer } from '@/app/(site)/extension/hooks/use-composer'
 import { useExtensionIdentity } from '@/app/(site)/extension/providers'
+import { extensionChatParam, extensionSourceParams } from '@/app/(site)/extension/search-params'
 import { useChat } from '@/hooks/mothership-chat/use-chat'
 import { useMothershipChats } from '@/hooks/queries/mothership-chats'
 import { VoiceInputPermissionContext } from '@/hooks/use-voice-input'
@@ -49,9 +46,6 @@ export function ExtensionChat({ workspaceId, organizationId, workspaceName }: Ex
   const fileDropTarget = useRef<HTMLElement>(null)
   const composer = useExtensionComposer(composerKey)
   const chat = useChat(workspaceId, selectedChatId ?? undefined, {
-    apiPath: '/api/mothership/chat',
-    stopPath: '/api/mothership/chat/stop',
-    projectsDesktopTabs: false,
     notificationRoute: (chatId) => organizationRoutes(organizationId).chat(chatId),
     onChatIdResolved: (chatId) => {
       setCaptureChatId(chatId)
@@ -131,6 +125,7 @@ export function ExtensionChat({ workspaceId, organizationId, workspaceName }: Ex
         className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-body)]'
       >
         <ExtensionHeader
+          organizationId={organizationId}
           workspaceId={workspaceId}
           scopeName={workspaceName}
           history={history}

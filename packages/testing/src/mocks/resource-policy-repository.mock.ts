@@ -54,6 +54,5 @@ export const resourcePolicyRepositoryMock = {
   ResourcePolicyRevisionConflictError: MockResourcePolicyRevisionConflictError,
   requireResourcePolicy: resourcePolicyRepositoryMockFns.mockRequireResourcePolicy,
   writeResourcePolicy: resourcePolicyRepositoryMockFns.mockWriteResourcePolicy,
-  deleteResourcePolicyForResource:
     resourcePolicyRepositoryMockFns.mockDeleteResourcePolicyForResource,
 }

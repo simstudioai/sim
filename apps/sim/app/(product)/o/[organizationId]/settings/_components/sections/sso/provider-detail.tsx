@@ -15,6 +15,7 @@ import {
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import {
   getBaseUrl,
+  providerSummary,
   type SsoProviderView,
   ssoFormFromProvider,
 } from '@/app/(product)/_lib/data/sso'
@@ -54,17 +55,16 @@ export function ProviderDetail({
 }: ProviderDetailProps) {
   const baseUrl = getBaseUrl()
   const form = savedForm(provider)
-  const providerId = provider.providerId ?? ''
-  const encodedProviderId = encodeURIComponent(providerId)
-  const isOidc = (provider.providerType ?? 'oidc') === 'oidc'
+  const encodedProviderId = encodeURIComponent(provider.providerId)
+  const isOidc = provider.providerType === 'oidc'
 
   return (
     <SectionStack>
       <DetailHeader
         backLabel='Identity providers'
         onBack={() => requestSettingsLeave(onBack)}
-        title={providerId || 'Identity provider'}
-        description={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'No domain'}`}
+        title={provider.providerId}
+        description={providerSummary(provider)}
       />
       {form ? (
         <ProviderForm

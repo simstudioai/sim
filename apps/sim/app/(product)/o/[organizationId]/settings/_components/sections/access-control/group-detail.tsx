@@ -285,7 +285,7 @@ export function GroupDetail({
       setAttempted(false)
       toast.success('Permission group saved')
     } catch (error) {
-      toast.error('Couldn’t save changes', {
+      toast.error('Failed to save changes', {
         description: getErrorMessage(error, 'Try again in a moment'),
       })
     }
@@ -299,7 +299,7 @@ export function GroupDetail({
     if (!model || !controls) {
       return (
         <FailureNotice
-          message={getErrorMessage(editor.error, 'Could not load provider availability')}
+          message={getErrorMessage(editor.error, 'Failed to load provider availability')}
           retrying={editor.retrying}
           onRetry={editor.retry}
         />

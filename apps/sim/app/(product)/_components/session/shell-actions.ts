@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SIM_DOCS_URL, SIM_SITE_URL } from '@sim/utils/site'
 import { useChatChanges } from '@/app/(product)/_components/session/chat-changes'
 import type {
   ShellActions,
@@ -8,24 +9,28 @@ import type {
 } from '@/app/(product)/_lib/data/models/shell'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
+import type { ShellSession } from '@/app/(product)/_lib/data/shell-context'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
-export const SESSION_HELP: ShellHelp = {
-  documentationUrl: 'https://docs.sim.ai',
-  downloadUrl: 'https://www.sim.ai/api/desktop/update/download',
+const SESSION_HELP: ShellHelp = {
+  documentationUrl: SIM_DOCS_URL,
+  downloadUrl: `${SIM_SITE_URL}/api/desktop/update/download`,
 }
 
-/** The shell's actions when nothing is behind them: chat edits last for this interface session. */
-export function useSessionShell(data: ShellData | null) {
+/**
+ * Example data's shell: its data with the chat and pin edits this interface session keeps, and the
+ * actions that make them. Nothing is behind them.
+ */
+export function useSessionShell(data: ShellData): ShellSession {
   const changes = useChatChanges()
   const scope = useSurfaceScope()
   const [workspacePins, setWorkspacePins] = useState<Record<string, boolean>>({})
   const [chatPins, setChatPins] = useState<Record<string, boolean>>({})
-  const workspaces = (data?.workspaces ?? []).map((item) => ({
+  const workspaces = data.workspaces.map((item) => ({
     ...item,
     isPinned: workspacePins[item.id] ?? item.isPinned,
   }))
-  const sourceChats: ShellChat[] = [...changes.created, ...(data?.chats ?? [])]
+  const sourceChats: ShellChat[] = [...changes.created, ...data.chats]
   const chats = sourceChats
     .filter((item) => !changes.isRemoved(item.id))
     .map((item) => ({
@@ -49,5 +54,5 @@ export function useSessionShell(data: ShellData | null) {
     requestLeave: requestSettingsLeave,
     settingsLanding: surfaceHref(scope, '/home'),
   }
-  return { actions, chats, workspaces }
+  return { data: { ...data, chats, workspaces }, actions }
 }

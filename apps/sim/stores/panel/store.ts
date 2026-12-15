@@ -18,14 +18,9 @@ export const usePanelStore = create<PanelState>()(
       },
       activeTab: 'toolbar',
       setActiveTab: (tab) => set({ activeTab: tab }),
-      _hasHydrated: false,
-      setHasHydrated: (hasHydrated) => {
-        set({ _hasHydrated: hasHydrated })
-      },
     }),
     {
       name: 'panel-state',
-      /** Persist only the durable panel preferences, not the `_hasHydrated` marker. */
       partialize: (state) => ({
         panelWidth: state.panelWidth,
         activeTab: state.activeTab,

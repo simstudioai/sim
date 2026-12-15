@@ -8,23 +8,14 @@ import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 
 export const SUBSCRIPTION_DATA_STALE_TIME = 5 * 60 * 1000
 
-async function fetchSubscriptionData(
-  includeOrg = false,
-  signal?: AbortSignal
-): Promise<SubscriptionApiResponse> {
-  return requestJson(getUserBillingContract, {
-    query: { context: 'user', includeOrg },
-    signal,
-  })
+async function fetchSubscriptionData(signal?: AbortSignal): Promise<SubscriptionApiResponse> {
+  return requestJson(getUserBillingContract, { signal })
 }
 
-export function subscriptionDataQueryOptions(
-  includeOrg = false,
-  staleTime = SUBSCRIPTION_DATA_STALE_TIME
-) {
+export function subscriptionDataQueryOptions(staleTime = SUBSCRIPTION_DATA_STALE_TIME) {
   return queryOptions({
-    queryKey: subscriptionKeys.user(includeOrg),
-    queryFn: ({ signal }) => fetchSubscriptionData(includeOrg, signal),
+    queryKey: subscriptionKeys.user(),
+    queryFn: ({ signal }) => fetchSubscriptionData(signal),
     retryOnMount: true,
     staleTime,
   })

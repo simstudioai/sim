@@ -102,6 +102,7 @@ const LIVE = [
   'Render `PanelRows` with `usePanelRows()` from `panel.ts` in `apps/sim/lib/panel.ts`.',
   'Import `@/lib/panel`, run `bun run check:panel`, and edit `o/[organizationId]/home/page.tsx`.',
   'Each page sits at `workspace/[workspaceId]/<page>`; set `<FLAG_SECRET>` and `<name>MockFns`.',
+  'Rows are in `sim/lib/panel.ts`, not `sim/lib/panel-rows.ts`; `read/write` is prose.',
   '```ts',
   'const LocalExample = usePanelRows()',
   '```',
@@ -129,6 +130,7 @@ describe('fails each kind of dead reference', () => {
       'Pages sit at `app/gone/[workspaceId]/<page>`.',
       '[path] app/gone/[workspaceId]/<page>',
     ],
+    ['path, a moved folder written out', 'Run `checks/live/`.', '[path] checks/live/'],
     ['script', 'Run `bun run check:gone`.', '[script] check:gone'],
     ['import', 'Import `@/lib/gone`.', '[import] @/lib/gone'],
     ['file', 'Read `gone-order.test.ts`.', '[file] gone-order.test.ts'],
@@ -141,6 +143,16 @@ describe('fails each kind of dead reference', () => {
       const result = audit()
       expect(result.status).toBe(1)
       expect(result.output).toContain(finding)
+    })
+  })
+
+  it('in a docs/ source-of-truth document', () => {
+    withFixture((put, audit) => {
+      put('AGENTS.md', `${LIVE.join('\n')}\n`)
+      put('docs/brief.md', 'Edit `apps/sim/lib/gone.ts`.\n')
+      const result = audit()
+      expect(result.status).toBe(1)
+      expect(result.output).toContain('docs/brief.md:1  [path] apps/sim/lib/gone.ts')
     })
   })
 

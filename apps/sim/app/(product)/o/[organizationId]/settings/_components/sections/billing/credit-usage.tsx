@@ -1,9 +1,7 @@
 'use client'
 
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice } from '@sim/emcn/status'
-import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -21,7 +19,7 @@ const COLUMNS = [
 const TITLE = 'Credit usage'
 const DESCRIPTION = 'Every credit-consuming event behind your usage'
 
-/** Subscription's glance at the viewer's own usage, linking to the full log. */
+/** A personal organization's glance at its owner's usage, linking to the full log. */
 export function CreditUsageGlance() {
   const summary = useCreditUsageSummary()
   if (summary.status === 'pending') return <SettingsSection title={TITLE} />
@@ -38,24 +36,9 @@ export function CreditUsageGlance() {
   )
 }
 
-/**
- * The credit usage page. Enterprise plans do not have it: the section's server gate sends them back
- * to Subscription, and a plan it could not read in time is answered here instead.
- */
-export function CreditUsage({ available }: { available: boolean }) {
+/** A personal organization's credit usage page; the section's server gate sends a team back. */
+export function CreditUsage() {
   const log = useCreditUsageLog()
-  if (!available)
-    return (
-      <>
-        <DetailHeader
-          backLabel='Subscription'
-          backHref={log.backHref}
-          title={TITLE}
-          description={DESCRIPTION}
-        />
-        <EmptyState title='Credit usage is not part of your plan' />
-      </>
-    )
   return (
     <UsageLedger
       backLabel='Subscription'

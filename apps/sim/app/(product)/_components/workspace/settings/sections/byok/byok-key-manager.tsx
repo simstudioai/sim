@@ -22,7 +22,6 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import styles from '@/app/(product)/_components/workspace/settings/sections/byok/byok.module.css'
 import {
-  MODELS_SECTION,
   PROVIDER_SECTIONS,
   PROVIDERS,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
@@ -253,6 +252,7 @@ export function ByokProviderList({
   const term = searchTerm.trim().toLowerCase()
   const visibleSections = PROVIDER_SECTIONS.map((section) => ({
     label: section.label,
+    models: section.models,
     rows: PROVIDERS.filter(
       (provider) =>
         section.ids.includes(provider.id) &&
@@ -265,7 +265,7 @@ export function ByokProviderList({
     // Without a search, the Models section stays while it ends in a way to request a withheld one.
     .filter(
       (section) =>
-        section.rows.length > 0 || (!term && section.label === MODELS_SECTION && requestAccessHref)
+        section.rows.length > 0 || (!term && section.models && requestAccessHref)
     )
 
   return (
@@ -309,7 +309,7 @@ export function ByokProviderList({
                 </SettingsRow>
               )
             })}
-            {section.label === MODELS_SECTION && requestAccessHref && (
+            {section.models && requestAccessHref && (
               <SettingsRow
                 label='Need another model provider?'
                 description='Ask an admin to allow a provider your group withholds'

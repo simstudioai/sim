@@ -18,7 +18,6 @@ import {
   DirectorySubject,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
 import {
-  meetingPaths,
   meetingPermissions,
   useCanAskAboutMeetings,
   useMeetingActions,
@@ -30,6 +29,7 @@ import {
   describeMeeting,
   type Meeting,
   type MeetingTab,
+  meetingPaths,
   resolveMeetingTab,
 } from '@/app/(product)/_lib/data/meetings-model'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'

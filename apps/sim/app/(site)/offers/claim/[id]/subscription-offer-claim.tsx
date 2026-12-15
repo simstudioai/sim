@@ -12,6 +12,7 @@ import {
 } from '@/lib/api/contracts/subscription-offers'
 import { useSession } from '@/lib/auth/client'
 import { signOutAndRedirect } from '@/lib/auth/sign-out'
+import { formatInvoiceAmount } from '@/lib/billing/invoices'
 import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import { buildAuthCrossLink } from '@/app/(auth)/auth-redirect'
 import { InviteLayout, InviteStatusCard } from '@/app/(site)/invite/components'
@@ -36,7 +37,7 @@ interface SubscriptionOfferClaimProps {
 
 const ACCEPT_ERROR_MESSAGES: Record<string, string> = {
   'already-in-organization':
-    'This account already belongs to an organization, so it cannot own a new one.',
+    'This account already belongs to a team, so it cannot own a new one.',
   'already-claimed': 'This offer has already been claimed.',
   'email-mismatch': 'This offer was sent to a different email address.',
   'insufficient-seats': 'The plan does not have enough seats for the workspaces you chose.',
@@ -102,10 +103,8 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
           <span className='au:flex au:justify-between au:gap-4'>
             <span>Invoice</span>
             <strong>
-              {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(
-                details.invoiceAmountUsd
-              )}{' '}
-              / {details.billingInterval}
+              {formatInvoiceAmount(Math.round(details.invoiceAmountUsd * 100), 'usd')} /{' '}
+              {details.billingInterval}
             </strong>
           </span>
         )}
@@ -117,12 +116,12 @@ function OfferSummary({ details, selected, onToggle, error }: OfferSummaryProps)
         )}
         <span className='au:flex au:justify-between au:gap-4'>
           <span>Seats</span>
-          <strong>{details.seats.toLocaleString()}</strong>
+          <strong>{details.seats.toLocaleString('en-US')}</strong>
         </span>
         {details.invitationCount > 0 && (
           <span className='au:flex au:justify-between au:gap-4'>
             <span>People invited after activation</span>
-            <strong>{details.invitationCount.toLocaleString()}</strong>
+            <strong>{details.invitationCount.toLocaleString('en-US')}</strong>
           </span>
         )}
       </div>
@@ -168,9 +167,8 @@ export default function SubscriptionOfferClaim({
 }: SubscriptionOfferClaimProps) {
   const router = useRouter()
   const queryClient = useQueryClient()
-  const params = useParams()
+  const { id: offerId } = useParams<{ id: string }>()
   const searchParams = useSearchParams()
-  const offerId = params.id as string
   const storageKey = `subscriptionOfferToken:${offerId}`
   const tokenFromQuery = searchParams.get('token') || null
   const { data: session, isPending: sessionPending } = useSession()

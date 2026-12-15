@@ -73,7 +73,7 @@ describe('getPersonalBillingSummary', () => {
 
     expect(mockGetHighestPriorityPersonalSubscription).toHaveBeenCalledWith('viewer-a', {
       executor: dbChainMock.db,
-      onError: 'return-null',
+      onError: 'throw',
     })
     expect(mockGetHighestPrioritySubscription).not.toHaveBeenCalled()
     expect(summary).toMatchObject({

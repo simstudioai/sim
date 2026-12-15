@@ -8,11 +8,11 @@ import {
   useScrollEdges,
 } from '@sim/emcn-legacy'
 import { ChevronDown, ChevronRight } from '@sim/emcn-legacy/icons'
+import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
 import {
   assistantActionFieldPresentation,
   assistantActionPresentation,
-} from '@/components/assistant-actions/presentation'
-import type { AssistantActionsResponse } from '@/lib/api/contracts/assistant-actions'
+} from '@/lib/mothership/chat/assistant-action-presentation'
 
 type ReviewField = AssistantActionsResponse['actions'][number]['fields'][number]
 

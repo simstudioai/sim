@@ -15,10 +15,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
 import { ActionPreview } from '@/components/assistant-actions/action-preview'
 import { AssistantActionReceipt } from '@/components/assistant-actions/action-receipt'
-import {
-  assistantActionFieldPresentation,
-  assistantActionPresentation,
-} from '@/components/assistant-actions/presentation'
 import { InteractionCard } from '@/components/mothership-chat/message-content/components/interaction-card'
 import { ActivityStatus } from '@/components/ui/activity-status'
 import type {
@@ -27,6 +23,10 @@ import type {
 } from '@/lib/api/contracts/assistant-actions'
 import { ASSISTANT_REVIEW_FIELD_MAX_CHARS } from '@/lib/assistant-actions/limits'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
+import {
+  assistantActionFieldPresentation,
+  assistantActionPresentation,
+} from '@/lib/mothership/chat/assistant-action-presentation'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { type ChatMessage, ToolCallStatus } from '@/lib/mothership/chat/types'
 import { BrandIcon } from '@/blocks/brand-icon'

@@ -109,11 +109,7 @@ export const listOrganizationChats = {
     input,
   }: {
     principal: Principal
-    input: OrganizationChatInput & {
-      scope: MothershipChatScope
-      limit?: number
-      workspaceChatsOnly?: boolean
-    }
+    input: OrganizationChatInput & { scope: MothershipChatScope; limit?: number }
   }) {
     requireChatDeployment()
     const context = await authorizeOrganizationOperation(
@@ -123,7 +119,7 @@ export const listOrganizationChats = {
     )
     return listMothershipChats(
       context.userId,
-      { organizationId: context.organizationId, workspaceChatsOnly: input.workspaceChatsOnly },
+      { organizationId: context.organizationId },
       input.scope,
       input.limit
     )

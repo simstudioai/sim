@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next'
-import { SITE_VIEWPORT, SiteRootLayout } from '@/app/_shell/site-root-layout'
+import { SITE_VIEWPORT } from '@/app/_shell/site-metadata'
+import { SiteRootLayout } from '@/app/_shell/site-root-layout'
 import { SITE_GLOBAL_NOT_FOUND_METADATA, SiteNotFound } from '@/app/_shell/status-not-found'
 
 export const viewport: Viewport = SITE_VIEWPORT

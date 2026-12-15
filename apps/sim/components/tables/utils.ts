@@ -1,8 +1,7 @@
 import { formatDateCellDisplay, normalizeDateCellValue } from '@sim/table-cells/dates'
 import { getWallClockParts } from '@sim/utils/timezone'
 import type { ColumnDefinition, JsonValue } from '@/lib/table'
-import type { ColumnType } from '@/lib/table/column-types'
-import { columnTypeById, columnTypeOf } from '@/lib/table/column-types'
+import { columnTypeOf } from '@/lib/table/column-types'
 
 /**
  * Pick a fresh "untitled[_N]" name not already taken by `columns`. Used by
@@ -66,20 +65,16 @@ export function cleanCellValue(
  * Format a stored value for display in an input field. Defensive against
  * shape drift: a column whose declared type lags its actual data (e.g. a
  * workflow column mid-remap, where the schema cache hasn't refetched but
- * row data already has the new mapping's value) would otherwise render
- * `[object Object]` via `String(value)`.
+ * row data already holds the new mapping's value) would otherwise render
+ * `[object Object]` through a scalar type's formatter.
  */
-export function formatValueForInput(value: unknown, type: string): string {
+export function formatValueForInput(value: unknown, column: ColumnDefinition): string {
   if (value === null || value === undefined) return ''
-  const definition = columnTypeById(type)
-  // Shape-drift guard, kept ahead of the registry: a column whose declared type
-  // lags its actual data (a workflow column mid-remap, where the schema cache
-  // hasn't refetched but row data already holds the new mapping's value) would
-  // otherwise render `[object Object]` through a scalar type's formatter.
-  if (typeof value === 'object' && !definition.storesOpaqueIds && type !== 'json') {
+  const definition = columnTypeOf(column)
+  if (typeof value === 'object' && !definition.storesOpaqueIds && column.type !== 'json') {
     return JSON.stringify(value)
   }
-  return definition.formatForInput(value, { name: '', type: type as ColumnType })
+  return definition.formatForInput(value, column)
 }
 
 /** A canonical date-cell value split into its wall-clock editing parts. */

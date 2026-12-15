@@ -28,11 +28,9 @@ function remedyAction(remedy: MeetingRemedy): { command: PillCommand; label: str
 
 function message(recording: DesktopMeetingRecording): PillView['message'] {
   const told = describeRecording(recording)
-  if (told) {
-    const { text, remedy } = told
-    return remedy ? { text, action: remedyAction(remedy) } : { text }
-  }
-  return recording.phase === 'saving' ? { text: 'Saving transcript' } : null
+  if (!told) return null
+  const { text, remedy } = told
+  return remedy ? { text, action: remedyAction(remedy) } : { text }
 }
 
 /** The pill for a meeting. */

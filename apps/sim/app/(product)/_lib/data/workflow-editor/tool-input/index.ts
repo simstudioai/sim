@@ -12,17 +12,6 @@ export {
   useCodeGeneration,
   useSchemaGeneration,
 } from '@/components/custom-tool-editor/use-custom-tool-generation'
-export {
-  clearDependentToolParams,
-  getParamsForToolOperation,
-} from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
-export {
-  isAgentToolBlock,
-  isCustomToolAlreadySelected,
-  isMcpToolAlreadySelected,
-  isWorkflowAlreadySelected,
-  supportsToolUsageControlForModel,
-} from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/utils'
 export { getManagedMcpConnectorIcon } from '@/lib/credential-groups/managed-mcp-connector-icons'
 export { MCP_SERVER_ADVANCED_TOOL_TYPE } from '@/lib/mcp/shared'
 export {
@@ -50,6 +39,17 @@ export {
   getAgentToolUsageControlMode,
   resolveAgentToolUsageControl,
 } from '@/lib/workflows/tool-input/usage-control'
+export {
+  clearDependentToolParams,
+  getParamsForToolOperation,
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input/param-dependents'
+export {
+  isAgentToolBlock,
+  isCustomToolAlreadySelected,
+  isMcpToolAlreadySelected,
+  isWorkflowAlreadySelected,
+  supportsToolUsageControlForModel,
+} from '@/app/(product)/_lib/data/workflow-editor/tool-input/tool-selection'
 export { isCoreAgentToolBlock } from '@/blocks/agent-tools'
 export { isCustomBlockType } from '@/blocks/custom/build-config'
 export { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'

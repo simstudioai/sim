@@ -49,7 +49,7 @@ export function useRevokeAuthorizedApp() {
 }
 
 /** A client's public registration: what the consent page names it. */
-export interface OAuthPublicClient {
+interface OAuthPublicClient {
   clientId: string
   name: string | null
 }

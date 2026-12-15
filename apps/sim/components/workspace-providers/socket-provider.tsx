@@ -53,7 +53,8 @@ import type {
 } from '@/stores/operation-queue/types'
 import { usePresenceStore } from '@/stores/presence/store'
 import type { PresenceUser } from '@/stores/presence/types'
-import { requireWorkflowState, useWorkflowRegistry } from '@/stores/workflows/state-port'
+import { canApplyDraftSnapshot, captureDraftVersions } from '@/stores/workflows/draft-versions'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 const logger = createLogger('SocketContext')
 
@@ -785,10 +786,12 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
          * updated_at guard in persistMigratedBlocks).
          */
         const applyRawJoinStateFallback = async (workflowId: string, workflowState: any) => {
-          const { useOperationQueueStore } = await import('@/stores/operation-queue/store')
-          const { registry, workflow, subBlock } = requireWorkflowState()
+          const [{ useWorkflowStore }, { useSubBlockStore }] = await Promise.all([
+            import('@/stores/workflows/workflow/store'),
+            import('@/stores/workflows/subblock/store'),
+          ])
 
-          const { activeWorkflowId } = registry.getState()
+          const { activeWorkflowId } = useWorkflowRegistry.getState()
           if (activeWorkflowId !== workflowId) {
             logger.info(`Skipping rehydration - workflow ${workflowId} is not active`)
             return false
@@ -811,7 +814,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
             })
           })
 
-          workflow.getState().replaceWorkflowState({
+          useWorkflowStore.getState().replaceWorkflowState({
             blocks: workflowState.blocks || {},
             edges: workflowState.edges || [],
             loops: workflowState.loops || {},
@@ -819,7 +822,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
             lastSaved: workflowState.lastSaved || Date.now(),
           })
 
-          subBlock.setState((state: any) => ({
+          useSubBlockStore.setState((state) => ({
             workflowValues: {
               ...state.workflowValues,
               [workflowId]: subblockValues,
@@ -927,11 +930,13 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
           }
 
           if (workflowData?.state) {
-            const { canApplyDraftSnapshot, captureDraftVersions, syncLocalDraftFromServer } =
-              requireWorkflowState().draft
+            // Captured before the first await, so the fallback refuses anything applied after join.
             const versionsAtJoin = captureDraftVersions(workflowData.id)
 
             try {
+              const { syncLocalDraftFromServer } = await import(
+                '@/stores/workflows/sync-local-draft'
+              )
               const synced = await syncLocalDraftFromServer(workflowData.id)
               if (!synced) {
                 logger.info('Join-state sync skipped; keeping local state', {

@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { filterUndefined } from '@sim/utils/object'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
@@ -11,7 +12,7 @@ import { shouldStripCodeFences, stripCodeFences } from '@/lib/wand/strip-code-fe
 import type { GenerationType } from '@/blocks/types'
 import { scheduleUsageRefresh } from '@/hooks/queries/utils/invalidate-usage'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
-import { useWorkflowRegistry } from '@/stores/workflows/state-port'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 const logger = createLogger('useWand')
 
@@ -301,8 +302,8 @@ export function useWand({
         })
 
         scheduleUsageRefresh(queryClient)
-      } catch (error: any) {
-        if (error.name === 'AbortError') {
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
           logger.debug('Wand generation cancelled')
         } else if (isApiClientError(error) && error.status === 402) {
           // A per-member cap is only raisable by an org admin, so skip the Upgrade
@@ -321,7 +322,7 @@ export function useWand({
           )
         } else {
           logger.error('Wand generation failed', { error })
-          setError(error.message || 'Generation failed')
+          setError(getErrorMessage(error, 'Generation failed') || 'Generation failed')
         }
       } finally {
         setIsLoading(false)

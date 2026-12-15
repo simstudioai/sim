@@ -2,13 +2,12 @@ export {
   applyVariableEdits,
   copySecretName,
   createEmptyEnvVar,
-  generateRowId,
   parseEnvVarLine,
   parseValidEnvVars,
   type UIEnvironmentVariable,
   updateEnvVarArray,
   validateEnvVarKey,
-} from '@/components/secrets/secret-rows'
+} from '@/app/(product)/_lib/data/secrets/secret-rows'
 export { isApiClientError } from '@/lib/api/client/errors'
 export type {
   SecretReferenceResourcePayload,

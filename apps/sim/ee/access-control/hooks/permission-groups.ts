@@ -11,7 +11,6 @@ import {
   deletePermissionGroupContract,
   getPermissionGroupEditorCatalogContract,
   getUserPermissionConfigContract,
-  listOrganizationWorkspacesContract,
   listPermissionGroupMembersContract,
   listPermissionGroupsContract,
   type PermissionGroup,
@@ -25,6 +24,7 @@ import {
   updatePermissionGroupContract,
 } from '@/lib/api/contracts/permission-groups'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import {
   PERMISSION_GROUP_EDITOR_CATALOG_STALE_TIME,
   PERMISSION_GROUP_MEMBERS_STALE_TIME,
@@ -99,22 +99,6 @@ export function usePermissionGroupEditorCatalog(organizationId: string, enabled 
   })
 }
 
-export function useOrganizationWorkspaces(organizationId?: string, enabled = true) {
-  return useQuery<PermissionGroupWorkspaceRef[]>({
-    queryKey: permissionGroupKeys.orgWorkspaces(organizationId),
-    queryFn: async ({ signal }) => {
-      if (!organizationId) return []
-      const data = await requestJson(listOrganizationWorkspacesContract, {
-        params: { id: organizationId },
-        signal,
-      })
-      return data.workspaces
-    },
-    enabled: Boolean(organizationId) && enabled,
-    staleTime: PERMISSION_GROUPS_STALE_TIME,
-  })
-}
-
 /**
  * How many times a failed policy read is retried before the UI is left with no
  * answer, and the app default this raises it from.
@@ -167,8 +151,8 @@ export function useUserPermissionConfig(
     /**
      * The self-heal. Without it a query left in error stays there for the life
      * of the browser session, because nothing else remounts it back to life:
-     * `refetchOnWindowFocus` is off on the web, and the settings modal
-     * unmounting and reopening is exactly the moment a user retries by hand.
+     * `refetchOnWindowFocus` is off on the web, and reopening the settings page
+     * is exactly the moment a user retries by hand.
      */
     retryOnMount: true,
   })
@@ -245,7 +229,7 @@ export function useUpdatePermissionGroup() {
   ) {
     const known =
       queryClient.getQueryData<PermissionGroupWorkspaceRef[]>(
-        permissionGroupKeys.orgWorkspaces(organizationId)
+        organizationKeys.workspaces(organizationId)
       ) ?? []
     queryClient.setQueryData<PermissionGroupList>(
       permissionGroupKeys.list(organizationId),

@@ -2,7 +2,6 @@
 
 import { useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import type { UnifiedSettingsSection } from '@/components/settings/navigation'
 import { useSettingsNavigationTarget } from '@/components/settings/settings-navigation-provider'
 import { useOptionalWorkspaceHostContext } from '@/components/workspace-providers/workspace-host-context'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
@@ -11,8 +10,11 @@ import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { APP_ENTRY_PATH, organizationRoutes, workspacePath } from '@/lib/navigation/paths'
 import { popSettingsReturnUrl, rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
 
+/** The workspace Settings sections legacy surfaces open, and Billing, which may leave the workspace. */
+type SettingsNavigationSection = 'general' | 'billing' | 'secrets' | 'workflow-mcp-servers'
+
 interface SettingsNavigationOptions {
-  section?: UnifiedSettingsSection
+  section?: SettingsNavigationSection
   mcpServerId?: string
 }
 

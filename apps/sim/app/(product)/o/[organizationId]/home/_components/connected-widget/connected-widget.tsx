@@ -15,7 +15,7 @@ import type {
 } from '@/app/(product)/_lib/shared/home'
 
 const DISCONNECT_NOTICE =
-  'Sim will stop reading this account everywhere it is used, including Integrations. You can reconnect anytime.'
+  'Sim will stop reading this account everywhere it is used, including Connect. You can reconnect anytime.'
 
 const COPY = {
   Email: { icon: 'I005', noun: 'email' },
@@ -131,7 +131,7 @@ export function ConnectedWidget<T>({
       {state.status === 'not_offered' && (
         <EmptyState
           title={`Your organization has not turned on ${noun}`}
-          description='Ask an organization admin to set it up under Integrations.'
+          description='Ask an organization admin to set it up under Settings › Sources.'
         />
       )}
       {state.status === 'needs_reauth' && (

@@ -1032,7 +1032,6 @@ describe('billing settings of a personal organization', () => {
       subscriptionState: 'active',
       subscriptionPlan: 'pro',
       totalSeats: 1,
-      upgradeWorkspaceId: workspaceId,
     })
   })
 

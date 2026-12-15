@@ -66,7 +66,7 @@ export function PasswordsView({ initialImportOpen, onBack }: PasswordsViewProps)
           </Button>
         )}
       </DetailHeader>
-      <SettingsRead query={query} failureMessage='Could not load saved passwords'>
+      <SettingsRead query={query} failureMessage='Failed to load saved passwords'>
         {(credentials) => <PasswordList credentials={credentials} onOpen={subview.open} />}
       </SettingsRead>
       <ImportModal open={importOpen} onOpenChange={setImportOpen} onImported={refresh} />
@@ -142,14 +142,14 @@ function PasswordList({ credentials, onOpen }: PasswordListProps) {
         target={confirmingDeleteAll}
         onClose={() => setConfirmingDeleteAll(false)}
         title='Delete all passwords'
-        description={`This permanently deletes all ${plural(credentials.length, 'saved password')} from this device. Your accounts on those sites are not affected, and you can import again from another browser.`}
+        description={`${plural(credentials.length, 'saved password')} on this device ${credentials.length === 1 ? 'is' : 'are'} deleted; your accounts on those sites stay as they are`}
         confirmLabel='Delete all'
         pendingLabel='Deleting…'
         onConfirm={async () => {
           try {
             await deleteCredentials.mutateAsync(undefined)
           } catch {
-            throw new Error('Could not delete saved passwords')
+            throw new Error('Failed to delete saved passwords')
           }
           toast.success('Deleted every saved password')
         }}

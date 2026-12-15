@@ -1,14 +1,6 @@
 'use client'
 
-import type {
-  ChangeEvent,
-  DragEvent,
-  FocusEvent,
-  KeyboardEvent,
-  ReactNode,
-  RefObject,
-  UIEvent,
-} from 'react'
+import type { ChangeEvent, DragEvent, FocusEvent, KeyboardEvent, ReactNode, RefObject } from 'react'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
 import {
   type SubBlockConfig,
@@ -29,7 +21,6 @@ interface SubBlockInputRenderArgs {
   onDrop: (event: DragEvent<FieldElement>) => void
   onDragOver: (event: DragEvent<FieldElement>) => void
   onFocus: (event: FocusEvent<FieldElement>) => void
-  onScroll?: (event: UIEvent<HTMLTextAreaElement>) => void
 }
 
 interface SubBlockInputControllerProps {
@@ -108,7 +99,6 @@ export function SubBlockInputController({
         onDrop: ctrl.handlers.onDrop,
         onDragOver: ctrl.handlers.onDragOver,
         onFocus: ctrl.handlers.onFocus,
-        onScroll: ctrl.handlers.onScroll,
       })}
       <EnvVarDropdown
         visible={ctrl.showEnvVars && !isStreaming}

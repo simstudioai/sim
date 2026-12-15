@@ -149,7 +149,6 @@ export function resetEnvironmentUtilsMock(): void {
 export const environmentUtilsMock = {
   invalidateEffectiveDecryptedEnvCache:
     environmentUtilsMockFns.mockInvalidateEffectiveDecryptedEnvCache,
-  getEnvironmentVariableKeys: environmentUtilsMockFns.mockGetEnvironmentVariableKeys,
   getPersonalAndWorkspaceEnv: environmentUtilsMockFns.mockGetPersonalAndWorkspaceEnv,
   getExecutionEnvironment: environmentUtilsMockFns.mockGetExecutionEnvironment,
   getEffectiveEnvironmentSnapshot: environmentUtilsMockFns.mockGetEffectiveEnvironmentSnapshot,
@@ -157,7 +156,6 @@ export const environmentUtilsMock = {
     environmentUtilsMockFns.mockGetWorkspaceEnvironmentVariableNames,
   resolveEffectiveEnvironmentVariables:
     environmentUtilsMockFns.mockResolveEffectiveEnvironmentVariables,
-  upsertPersonalEnvVars: environmentUtilsMockFns.mockUpsertPersonalEnvVars,
   upsertWorkspaceEnvVars: environmentUtilsMockFns.mockUpsertWorkspaceEnvVars,
   getEffectiveDecryptedEnv: environmentUtilsMockFns.mockGetEffectiveDecryptedEnv,
 }

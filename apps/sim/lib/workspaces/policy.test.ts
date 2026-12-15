@@ -12,6 +12,10 @@ import {
   organizationMembershipMock,
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { payerOrganizationMock } from '@sim/testing/mocks/payer-organization.mock'
 import {
   permissionGroupLocksMock,
@@ -29,6 +33,7 @@ vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveM
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 
@@ -45,8 +50,8 @@ import {
 } from '@/lib/workspaces/policy'
 import { UPGRADE_TO_INVITE_REASON } from '@/lib/workspaces/policy-constants'
 
-const { mockAcquireOrganizationUserMutationLocks, mockGetUserOrganization } =
-  organizationMembershipMockFns
+const { mockAcquireOrganizationUserMutationLocks } = organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
 const { mockGetEntitledOrganizationPermissionConfig, mockIsOrganizationPermissionRegimeActive } =
   permissionGroupsResolveMockFns
 const { mockAcquirePermissionGroupOrgLock } = permissionGroupLocksMockFns

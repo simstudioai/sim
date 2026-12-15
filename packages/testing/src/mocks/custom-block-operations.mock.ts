@@ -28,7 +28,6 @@ export class MockCustomBlockValidationError extends Error {
 export const customBlockOperationsMockFns = {
   mockIsCustomBlocksDeploymentEnabled: vi.fn(),
   mockIsCustomBlocksEligibleForOrganization: vi.fn(),
-  mockIsCustomBlocksEligible: vi.fn(),
   mockGetCustomBlockRowsForOrg: vi.fn(),
   mockGetCustomBlockRowsForWorkspace: vi.fn(
     async (_workspaceId: string, ..._rest: unknown[]): Promise<unknown[]> => []
@@ -59,15 +58,12 @@ export const customBlockOperationsMock = {
   isCustomBlocksDeploymentEnabled: customBlockOperationsMockFns.mockIsCustomBlocksDeploymentEnabled,
   isCustomBlocksEligibleForOrganization:
     customBlockOperationsMockFns.mockIsCustomBlocksEligibleForOrganization,
-  isCustomBlocksEligible: customBlockOperationsMockFns.mockIsCustomBlocksEligible,
   getCustomBlockRowsForOrg: customBlockOperationsMockFns.mockGetCustomBlockRowsForOrg,
   getCustomBlockRowsForWorkspace: customBlockOperationsMockFns.mockGetCustomBlockRowsForWorkspace,
   listCustomBlocksWithInputsForWorkspace:
     customBlockOperationsMockFns.mockListCustomBlocksWithInputsForWorkspace,
-  listCustomBlockSummariesForWorkspace:
     customBlockOperationsMockFns.mockListCustomBlockSummariesForWorkspace,
   listCustomBlocksWithInputs: customBlockOperationsMockFns.mockListCustomBlocksWithInputs,
-  getCustomBlockWithInputsByWorkflowId:
     customBlockOperationsMockFns.mockGetCustomBlockWithInputsByWorkflowId,
   getCustomBlockManageContext: customBlockOperationsMockFns.mockGetCustomBlockManageContext,
   getCustomBlockAuthority: customBlockOperationsMockFns.mockGetCustomBlockAuthority,

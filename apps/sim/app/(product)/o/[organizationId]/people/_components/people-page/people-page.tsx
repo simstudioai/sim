@@ -11,8 +11,14 @@ import {
   DirectoryHeading,
   DirectoryPage,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
-import { usePeoplePath, usePeoplePicker, usePeopleViewer } from '@/app/(product)/_lib/data/people'
-import { personHref, useChartRoots, useOrgChart } from '@/app/(product)/_lib/shared/people'
+import {
+  useChartRoots,
+  useOrgChart,
+  usePeoplePath,
+  usePeoplePicker,
+  usePeopleViewer,
+} from '@/app/(product)/_lib/data/people'
+import { personHref } from '@/app/(product)/_lib/shared/people'
 import { isRefusal } from '@/app/(product)/_lib/shared/query-view'
 import {
   NoReportingLines,

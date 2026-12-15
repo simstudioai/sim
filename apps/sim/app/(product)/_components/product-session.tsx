@@ -1,6 +1,6 @@
 'use client'
 
-import type { ComponentType, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import { SuggestionListProvider } from '@/components/file-viewer/rich-markdown-editor/suggestion-list'
 import { DesktopHost } from '@/app/(product)/_components/desktop-host/desktop-host'
@@ -13,8 +13,7 @@ import { ComposerSession } from '@/app/(product)/_components/session/composer-ho
 import { InterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { SidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import type { Scenario } from '@/app/(product)/_fixtures'
-import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
-import { useLiveShellData } from '@/app/(product)/_lib/data/shell-context'
+import { useShell } from '@/app/(product)/_lib/data/shell-context'
 import type { Appearance } from '@/app/(product)/_lib/navigation'
 import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
 
@@ -29,15 +28,14 @@ export interface SessionFrameProps {
 }
 
 interface SessionTreeProps extends SessionFrameProps {
-  data: ShellData | null
   theme: Appearance
-  /** Example data: its scenario resets the session's preferences and edits. */
+  /** Example data: its scenario resets the session's preferences. */
   scenario?: Scenario
   /**
-   * Example data's session edits. They wrap the shell, not the page, because the shell remounts a
-   * scrolling page on every navigation.
+   * Example data's session around the shell, which gives it the shell's data and actions. A live
+   * session's shell reads them from `LiveProviders`.
    */
-  Edits?: ComponentType<{ children: ReactNode }>
+  wrapShell?: (shell: ReactNode) => ReactNode
 }
 
 /** The providers and shell every session renders, live or example data. */
@@ -46,16 +44,11 @@ export function SessionTree({
   routePrefix,
   banner,
   sidebarCollapsed,
-  data,
   theme,
   scenario,
-  Edits,
+  wrapShell,
 }: SessionTreeProps) {
-  const shell = (
-    <PlatformShell data={data} banner={banner}>
-      {children}
-    </PlatformShell>
-  )
+  const shell = <PlatformShell banner={banner}>{children}</PlatformShell>
   return (
     <SurfaceScopeProvider routePrefix={routePrefix}>
       <InterfacePreferences key={scenario}>
@@ -67,7 +60,7 @@ export function SessionTree({
                 <ComposerSession>
                   <PlatformSurface theme={theme}>
                     <SuggestionListProvider list={EditorSuggestions}>
-                      {Edits ? <Edits>{shell}</Edits> : shell}
+                      {wrapShell ? wrapShell(shell) : shell}
                     </SuggestionListProvider>
                   </PlatformSurface>
                 </ComposerSession>
@@ -87,14 +80,13 @@ export function ProductSession({
   sidebarCollapsed,
   children,
 }: SessionFrameProps) {
-  const live = useLiveShellData()
+  const { data } = useShell()
   return (
     <SessionTree
       routePrefix={routePrefix}
       banner={banner}
       sidebarCollapsed={sidebarCollapsed}
-      data={live}
-      theme={live?.appearance ?? 'system'}
+      theme={data.appearance ?? 'system'}
     >
       {children}
     </SessionTree>

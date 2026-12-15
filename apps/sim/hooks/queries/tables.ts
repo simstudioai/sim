@@ -649,7 +649,7 @@ export function useRenameTable(workspaceId: string) {
 /**
  * Toggle a table's mutation locks (admin-only; the server enforces the role).
  * Optimistically patches the detail cache so the settings switches respond
- * instantly, reconciling on settle. Uses `exact` on the detail invalidation so
+ * instantly, reconciling on settle. A failure rejects to the caller, whose dialog shows it. Uses `exact` on the detail invalidation so
  * the rows pages (nested under detail) aren't needlessly refetched.
  */
 export function useUpdateTableLocks(workspaceId: string) {
@@ -679,11 +679,10 @@ export function useUpdateTableLocks(workspaceId: string) {
       }
       return { previousDetail }
     },
-    onError: (error, { tableId }, context) => {
+    onError: (_error, { tableId }, context) => {
       if (context?.previousDetail) {
         queryClient.setQueryData(tableKeys.detail(tableId), context.previousDetail)
       }
-      toast.error(error.message, { duration: 5000 })
     },
     onSettled: (_data, _error, { tableId }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.detail(tableId), exact: true })
@@ -1749,31 +1748,28 @@ export function consumeInitiatedExport(jobId: string): boolean {
 }
 
 /**
- * Creates an export resource. The server completes small exports before responding and processes
- * large exports in the background; the client follows the same path for both.
+ * Creates a table's CSV export. The server completes small exports before responding and processes
+ * large ones in the background; a failure raises one toast here, so callers only handle success.
  */
-export function useExportTable({ workspaceId, tableId }: RowMutationContext) {
+export function useExportTable(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ format }: { format: 'csv' | 'json' }) => {
-      return createTableExport(workspaceId, tableId, format)
-    },
+    mutationFn: ({ tableId }: { tableId: string }) => createTableCsvExport(workspaceId, tableId),
     onSettled: () => {
       // Reconcile failed creation and seed polling after a successful background export.
       void queryClient.invalidateQueries({ queryKey: tableKeys.exportJobs(workspaceId) })
     },
-    onError: (error) => {
+    onError: (error, { tableId }) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
-      if (isValidationError(error)) return
       toast.error(error.message, { duration: 5000 })
     },
   })
 }
 
-async function createTableExport(workspaceId: string, tableId: string, format: 'csv' | 'json') {
+async function createTableCsvExport(workspaceId: string, tableId: string) {
   const response = await requestJson(createTableExportResourceContract, {
     params: { tableId },
-    body: { workspaceId, format },
+    body: { workspaceId, format: 'csv' },
   })
   if (response.data.status !== 'completed') initiatedExportJobIds.add(response.data.id)
   return response.data
@@ -1791,20 +1787,6 @@ export async function downloadExportResult(workspaceId: string, exportId: string
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-}
-
-/** Creates one export resource and downloads it immediately when the server completed it inline. */
-export async function exportTable(
-  workspaceId: string,
-  tableId: string,
-  format: 'csv' | 'json' = 'csv'
-): Promise<'completed' | 'processing'> {
-  const exported = await createTableExport(workspaceId, tableId, format)
-  if (exported.status === 'completed') {
-    await downloadExportResult(workspaceId, exported.id)
-    return 'completed'
-  }
-  return 'processing'
 }
 
 export function useDeleteColumn({ workspaceId, tableId }: RowMutationContext) {

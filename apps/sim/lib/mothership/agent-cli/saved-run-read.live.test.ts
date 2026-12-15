@@ -337,9 +337,6 @@ vi.mock('@/lib/mothership/transport/connection', async (importOriginal) => {
       actual.getSimConnection(override ?? 'direct'),
   }
 })
-vi.mock('@/lib/mothership/chat/delegation', () => ({
-  mintDelegationToken: async () => 'local-key',
-}))
 vi.mock('@/lib/mothership/request/enterprise-byok', () => ({
   resolveEnterpriseByokKey: async () => null,
 }))

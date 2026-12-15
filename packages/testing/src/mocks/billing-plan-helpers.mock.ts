@@ -127,7 +127,6 @@ export const billingPlanHelpersMockFns = {
   mockGetPlanTypeForLimits: vi.fn(getPlanTypeForLimits),
   mockBuildPlanName: vi.fn(buildPlanName),
   mockSqlIsPro: vi.fn(),
-  mockSqlIsTeam: vi.fn(),
   mockSqlIsPaid: vi.fn(),
   mockGetDisplayPlanName: vi.fn(getDisplayPlanName),
 }
@@ -156,7 +155,6 @@ export const billingPlanHelpersMock = {
   getPlanTypeForLimits: billingPlanHelpersMockFns.mockGetPlanTypeForLimits,
   buildPlanName: billingPlanHelpersMockFns.mockBuildPlanName,
   sqlIsPro: billingPlanHelpersMockFns.mockSqlIsPro,
-  sqlIsTeam: billingPlanHelpersMockFns.mockSqlIsTeam,
   sqlIsPaid: billingPlanHelpersMockFns.mockSqlIsPaid,
   getDisplayPlanName: billingPlanHelpersMockFns.mockGetDisplayPlanName,
 }

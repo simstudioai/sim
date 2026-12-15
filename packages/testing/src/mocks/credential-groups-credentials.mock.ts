@@ -64,7 +64,6 @@ export const credentialGroupsCredentialsMock = {
   CredentialGroupCredentialCursorNotFoundError: MockCredentialGroupCredentialCursorNotFoundError,
   isManagedCredentialGroupBindingLive:
     credentialGroupsCredentialsMockFns.mockIsManagedCredentialGroupBindingLive,
-  loadCredentialGroupEnrollmentAccess:
     credentialGroupsCredentialsMockFns.mockLoadCredentialGroupEnrollmentAccess,
   loadCredentialGroupEnrollmentAccessForSubject:
     credentialGroupsCredentialsMockFns.mockLoadCredentialGroupEnrollmentAccessForSubject,

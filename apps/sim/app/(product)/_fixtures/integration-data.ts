@@ -1,175 +1,131 @@
 import 'server-only'
 import type { Scenario } from '@/app/(product)/_fixtures'
+import { type ConnectPeople, connectPeople } from '@/app/(product)/_fixtures/connect-data'
 import { integrationCatalog } from '@/app/(product)/_lib/integrations/catalog.generated'
-import type { ConnectData } from '@/app/(product)/_lib/integrations/connect-model'
-import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
 import type {
-  AccountMethod,
-  IntegrationAccount,
-  OrganizationIntegration,
-} from '@/app/(product)/_lib/integrations/fixture-model'
+  CredentialToolPermissions,
+  IntegrationCredential,
+} from '@/app/(product)/_lib/integrations/credential-model'
 import {
   gmailToolMetadata,
   providerMetadata,
 } from '@/app/(product)/_lib/integrations/metadata.generated'
 
-type Connection = Pick<OrganizationIntegration, 'availability' | 'connectableMethod'> & {
-  account: IntegrationAccount | null
-  accessDescription?: string
+/** An app as the live Connect directory and app page receive it, with its example credentials. */
+export interface FixtureApp {
+  providerId: string
+  name: string
+  description: string
+  category: string
+  docsUrl: string
+  credentials: IntegrationCredential[]
 }
 
-function account(id: string, label: string, method: AccountMethod): IntegrationAccount {
+/** Example Connect data: the apps and the person viewing them. */
+export interface FixtureConnect {
+  apps: FixtureApp[]
+  viewer: ConnectPeople['viewer']
+}
+
+type AccountMethod = 'oauth' | 'service_account' | 'mcp' | 'slack'
+
+interface ExampleAccount {
+  id: string
+  label: string
+  method: AccountMethod
+  status: 'active' | 'needs_reauth'
+  canReconnect: boolean
+  permissions?: CredentialToolPermissions
+}
+
+function account(id: string, label: string, method: AccountMethod): ExampleAccount {
   return { id, label, method, status: 'active', canReconnect: true }
 }
 
-const gmail = account('gmail-primary', 'emir@sim.ai', 'oauth')
-gmail.permissions = {
-  read: 'allow',
-  write: 'ask',
-  canAutoApprove: true,
-  tools: gmailToolMetadata.map((tool) => ({ ...tool, override: null })),
-}
-
-function ready(
-  account: IntegrationAccount | null = null,
-  connectableMethod: AccountMethod | null = null
-): Connection {
-  return {
-    account,
-    connectableMethod,
-    availability: 'ready',
-  }
-}
-
-const full: Record<string, Connection> = {
-  fireflies: ready(account('fireflies', 'Fireflies', 'service_account')),
-  github: {
-    ...ready(account('github', 'emir@sim.ai', 'oauth')),
-    accessDescription: 'Selected repositories you can access',
-  },
-  gmail: ready(gmail),
-  google_calendar: ready(account('calendar', 'emir@sim.ai', 'oauth')),
-  google_drive: ready(account('drive', 'emir@sim.ai', 'oauth')),
-  hubspot: ready(account('hubspot', 'HubSpot', 'mcp')),
-  linear: ready(null, 'oauth'),
-  notion: ready(null, 'mcp'),
-  salesforce: ready({ ...account('crm', 'emir@sim.ai', 'oauth'), status: 'needs_reauth' }),
-  slack: {
-    ...ready(),
-    availability: 'unconfigured',
-    accessDescription: 'Slack sign-in has not been configured for this organization.',
+const gmail: ExampleAccount = {
+  ...account('gmail-primary', 'emir@sim.ai', 'oauth'),
+  permissions: {
+    read: 'allow',
+    write: 'ask',
+    canAutoApprove: true,
+    tools: gmailToolMetadata.map((tool) => ({ ...tool, override: null })),
   },
 }
 
-export function memberIntegrations(
-  scenario: Scenario,
-  center: ConnectData
-): OrganizationIntegration[] {
-  if (scenario === 'empty') return []
-  const selected: Record<string, Connection> =
-    scenario === 'full'
-      ? full
-      : {
-          ...full,
-          gmail: ready({
-            ...gmail,
-            permissions: {
-              read: 'ask',
-              write: 'ask',
-              canAutoApprove: false,
-              tools: gmail.permissions?.tools ?? [],
-            },
-          }),
-          coda: ready(null, 'mcp'),
-          jira: ready(null, 'oauth'),
-          lucid: ready(null, 'mcp'),
-          zoom: {
-            ...ready(),
-            availability: 'unavailable',
-            accessDescription: 'Zoom is currently unavailable.',
-          },
-          confluence: {
-            ...ready({
-              ...account('confluence', 'engineering@sim.ai', 'oauth'),
-              canReconnect: false,
-            }),
-            availability: 'disabled',
-            accessDescription: 'Disabled by your organization',
-          },
-          google_meet: ready(null, 'oauth'),
-          granola: {
-            ...ready(),
-            availability: 'paused',
-            accessDescription: 'Connections are paused by your organization.',
-          },
-          gitlab: {
-            ...ready(),
-            availability: 'managed',
-            accessDescription: 'Access follows project permissions',
-          },
-        }
-  const searchIntegrations: OrganizationIntegration[] = providerMetadata.flatMap(
-    ({ id, searchResource, ...metadata }) => {
-      const config = selected[id]
-      if (!config) return []
-      return [
-        {
-          providerId: id,
-          searchResource,
-          ...metadata,
-          availability: config.availability,
-          connectableMethod: config.connectableMethod,
-          credentials: credentialExamples(id, config.account, scenario, center),
-          accessDescription:
-            config.accessDescription ??
-            (searchResource
-              ? `All accessible ${searchResource === 'CRM records' ? searchResource : searchResource.toLowerCase()}`
-              : 'Access follows your account permissions'),
-          fixtureAuthorization: true,
-          canAddCredential: true,
-          credentialProviders: [],
-        },
-      ]
-    }
-  )
-  const searchById = new Map(
-    searchIntegrations.map((integration) => [integration.providerId, integration])
-  )
-  const catalogIds = new Set(integrationCatalog.map((integration) => integration.id))
-  return [
-    ...integrationCatalog.map((entry): OrganizationIntegration => {
-      const existing = searchById.get(entry.id)
-      const credentialProviders = [
-        ...new Set(entry.connections.map(({ providerId }) => providerId)),
-      ]
-      if (existing) return { ...existing, category: entry.category, credentialProviders }
-      return {
-        providerId: entry.id,
-        name: entry.name,
-        description: entry.description,
-        category: entry.category,
-        setupGuideUrl: entry.docsUrl,
-        searchResource: null,
-        searchReads: [],
-        requestedScopes: null,
-        accessDescription: '',
-        availability: 'catalog',
-        fixtureAuthorization: true,
-        canAddCredential: true,
-        credentialProviders,
-        connectableMethod: null,
-        credentials: [],
-      }
-    }),
-    ...searchIntegrations.filter((integration) => !catalogIds.has(integration.providerId)),
+/** The accounts the viewer holds per app; an app listed without one is connectable but empty. */
+const full: Record<string, ExampleAccount | null> = {
+  fireflies: account('fireflies', 'Fireflies', 'service_account'),
+  github: account('github', 'emir@sim.ai', 'oauth'),
+  gmail,
+  google_calendar: account('calendar', 'emir@sim.ai', 'oauth'),
+  google_drive: account('drive', 'emir@sim.ai', 'oauth'),
+  hubspot: account('hubspot', 'HubSpot', 'mcp'),
+  linear: null,
+  notion: null,
+  salesforce: { ...account('crm', 'emir@sim.ai', 'oauth'), status: 'needs_reauth' },
+  slack: null,
+}
+
+const stress: Record<string, ExampleAccount | null> = {
+  ...full,
+  gmail: {
+    ...gmail,
+    permissions: {
+      read: 'ask',
+      write: 'ask',
+      canAutoApprove: false,
+      tools: gmail.permissions?.tools ?? [],
+    },
+  },
+  coda: null,
+  jira: null,
+  lucid: null,
+  zoom: null,
+  confluence: { ...account('confluence', 'engineering@sim.ai', 'oauth'), canReconnect: false },
+  google_meet: null,
+  granola: null,
+  gitlab: null,
+}
+
+/** Every catalog app, then each Search provider it lacks, with the viewer's credentials. */
+export function connectFixture(scenario: Scenario): FixtureConnect {
+  const people = connectPeople()
+  if (scenario === 'empty') return { apps: [], viewer: people.viewer }
+  const accounts = scenario === 'full' ? full : stress
+  const catalogIds = new Set(integrationCatalog.map((entry) => entry.id))
+  const apps: FixtureApp[] = [
+    ...integrationCatalog.map((entry) => ({
+      providerId: entry.id,
+      name: entry.name,
+      description: entry.description,
+      category: entry.category,
+      docsUrl: entry.docsUrl,
+      credentials: credentialExamples(entry.id, accounts[entry.id] ?? null, scenario, people),
+    })),
+    ...providerMetadata
+      .filter((provider) => provider.id in accounts && !catalogIds.has(provider.id))
+      .map((provider) => ({
+        providerId: provider.id,
+        name: provider.name,
+        description: provider.description,
+        category: provider.category,
+        docsUrl: provider.setupGuideUrl,
+        credentials: credentialExamples(
+          provider.id,
+          accounts[provider.id] ?? null,
+          scenario,
+          people
+        ),
+      })),
   ]
+  return { apps, viewer: people.viewer }
 }
 
 function credentialExamples(
   appId: string,
-  account: IntegrationAccount | null,
+  account: ExampleAccount | null,
   scenario: Scenario,
-  { viewer, people }: ConnectData
+  { viewer, people }: ConnectPeople
 ): IntegrationCredential[] {
   const member = (id: string, role: 'admin' | 'member', inherited = false) => {
     const person = people.find((entry) => entry.id === id)
@@ -246,22 +202,6 @@ function credentialExamples(
     })
   }
   if (scenario === 'stress' && appId === 'gitlab') {
-    credentials.push({
-      id: 'gitlab-personal',
-      appId,
-      providerId: 'gitlab',
-      type: 'personal_token',
-      displayName: 'My GitLab account',
-      description: '',
-      instanceUrl: 'https://gitlab.com',
-      role: 'admin',
-      status: 'active',
-      canReconnect: true,
-      scope: { kind: 'personal', ownerId: viewer.id },
-      members: [member(viewer.id, 'admin')],
-    })
-  }
-  if (scenario === 'stress' && appId === 'gitlab') {
     const organizationMembers = [
       member('nina', 'admin'),
       {
@@ -273,6 +213,21 @@ function credentialExamples(
       { ...member('daniel', 'member'), status: 'pending' as const },
     ]
     credentials.push(
+      {
+        id: 'gitlab-personal',
+        appId,
+        providerId: 'gitlab',
+        type: 'personal_token',
+        displayName: 'My GitLab account',
+        description: '',
+        instanceUrl: 'https://gitlab.com',
+        instanceLabel: 'GitLab instance',
+        role: 'admin',
+        status: 'active',
+        canReconnect: true,
+        scope: { kind: 'personal', ownerId: viewer.id },
+        members: [member(viewer.id, 'admin')],
+      },
       {
         id: 'gitlab-organization',
         appId,

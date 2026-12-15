@@ -20,12 +20,12 @@ import {
   searchSetupParam,
 } from '@/lib/sim-search/params'
 import { toast } from '@/lib/toast/sink'
-import { useSearchAvailability } from '@/app/(product)/_lib/data/search-sources/scope'
+import { useConnectorAvailability } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
 import { usePrepareSearchSource, useSearchIndex } from '@/hooks/queries/kb/connectors'
 import { useUpdateSearchIntegration } from '@/hooks/queries/search-integrations'
 
-export interface SearchSourceSetupOptions {
+interface SearchSourceSetupOptions {
   scope: Extract<ResourceScope, { kind: 'organization' }>
   canAdmin: boolean
   /** The organization policy's connector allowlist; `null` allows any connector. */
@@ -46,15 +46,9 @@ export function useSearchSourceSetup({
   mirroredAccessAvailable,
 }: SearchSourceSetupOptions) {
   const { data: session } = useSession()
-  const {
-    integrationAvailability,
-    oauthServiceAvailability,
-    isIntegrationAvailabilityReady,
-    isIntegrationAvailabilityFetching,
-    isIntegrationAvailabilityLoading,
-    integrationAvailabilityError,
-    refetchIntegrationAvailability,
-  } = useSearchAvailability()
+  const availability = useConnectorAvailability()
+  const { integrationAvailability, oauthServiceAvailability } = availability
+  const isIntegrationAvailabilityReady = availability.isReady
   const [setup, setSetup] = useQueryStates(
     {
       [searchSetupParam.key]: searchSetupParam.parser,
@@ -141,7 +135,7 @@ export function useSearchSourceSetup({
     !redirectPersonalSetup &&
     !index.isPending &&
     !index.isError &&
-    !integrationAvailabilityError &&
+    !availability.error &&
     selectedAvailable
   const userId = session?.user?.id
 
@@ -249,7 +243,7 @@ export function useSearchSourceSetup({
   const waitingForPreparation =
     Boolean(selectedType) &&
     !failedQuery &&
-    !integrationAvailabilityError &&
+    !availability.error &&
     !prepare.error &&
     (!isIntegrationAvailabilityReady || selectedAvailable)
   return {
@@ -262,14 +256,11 @@ export function useSearchSourceSetup({
     hidden,
     index,
     initialMode,
-    integrationAvailabilityError,
-    isIntegrationAvailabilityFetching,
-    isIntegrationAvailabilityLoading,
+    availability,
     knowledgeBaseId,
     managedSource,
     prepare,
     preparing,
-    refetchIntegrationAvailability,
     retryPrepare,
     search,
     selectedAccessMode,

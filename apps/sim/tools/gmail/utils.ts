@@ -1,4 +1,5 @@
 import { generateRandomString } from '@sim/utils/random'
+import { escapeHtml } from '@sim/utils/string'
 import { convert } from 'html-to-text'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import {
@@ -418,18 +419,6 @@ export function sanitizeHeaderValue(value: string): string {
 export function base64UrlEncode(data: string | Buffer): string {
   const base64 = Buffer.from(data).toString('base64')
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-/**
- * Escape HTML special characters so user-supplied text renders safely inside an HTML body.
- */
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 /**

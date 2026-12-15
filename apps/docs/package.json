@@ -17,7 +17,6 @@
     "lint:check": "biome check .",
     "format": "biome format --write .",
     "format:check": "biome format .",
-    "llms-full:generate": "bun run content:generate",
     "test:navigation:e2e": "bun scripts/test-navigation-e2e.ts",
     "content:generate": "bun scripts/compile-content.ts",
     "test:interfaces:e2e": "bun scripts/test-docs-interfaces-e2e.ts",

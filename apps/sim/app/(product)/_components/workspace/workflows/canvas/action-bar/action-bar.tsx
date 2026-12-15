@@ -7,9 +7,11 @@ import { Tooltip } from '@sim/emcn/tooltip'
 import { useShallow } from 'zustand/react/shallow'
 import { toast } from '@/lib/toast/sink'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/action-bar/action-bar.module.css'
+import { dispatchRemoveFromSubflow } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/remove-from-subflow-event'
 import {
   Ban,
   Circle,
+  canRunInEditor,
   copyBlocks,
   DEFAULT_NOTE_COLOR,
   Duplicate,
@@ -21,9 +23,11 @@ import {
   type NoteColor,
   PlayOutline,
   preparePasteData,
+  runDeniedReason,
   Square,
   selectRunFromBlockDependenciesSatisfied,
   Trash,
+  TriggerUtils,
   Unlock,
   useCollaborativeWorkflow,
   useLastExecutionSnapshot,
@@ -242,23 +246,16 @@ export const ActionBar = memo(
     )
 
     const isStartBlock = isInputDefinitionTrigger(blockType)
-    const isResponseBlock = blockType === 'response'
+    const canDuplicate = TriggerUtils.canDuplicateBlock(blockType)
     const isNoteBlock = blockType === 'note'
     const isInsideSubflow = parentId && (parentType === 'loop' || parentType === 'parallel')
 
     const canRunFromBlock =
       dependenciesSatisfied && !isNoteBlock && !isInsideSubflow && !isWorkflowRunning
-    /*
-     * One rule per action, shared by the button's `disabled` and its handler —
-     * previously the handler cancelled unconditionally while `disabled` only
-     * applied to Run, so a locked or read-only workflow still offered a Stop
-     * the server answers with 403. Cancelling is gated on `disabled` alone:
-     * that is `!canEditWorkflow`, which mirrors the route's `write` check,
-     * while a per-block lock has no bearing on stopping the whole run.
-     */
-    const canStopWorkflow = isWorkflowRunning && !disabled
-    const canRunBlock =
-      !isWorkflowRunning && canRunFromBlock && !disabled && !isLocked && !isParentLocked
+    /* Run and Stop follow the server's rule, shared by the button's `disabled` and its handler. */
+    const canRun = canRunInEditor(userPermissions)
+    const canStopWorkflow = isWorkflowRunning && canRun
+    const canRunBlock = !isWorkflowRunning && canRunFromBlock && canRun
     const firstActionId: ActionId = isNoteBlock
       ? 'color'
       : !isInsideSubflow || isWorkflowRunning
@@ -271,7 +268,7 @@ export const ActionBar = memo(
     const runningSweepActionIds: ActionId[] = [
       ...(!isNoteBlock ? (['enabled'] as const) : []),
       ...(userPermissions.canAdmin ? (['lock'] as const) : []),
-      ...(!isStartBlock && !isResponseBlock ? (['duplicate'] as const) : []),
+      ...(canDuplicate ? (['duplicate'] as const) : []),
       ...(!isStartBlock && isInsideSubflow ? (['remove'] as const) : []),
       'delete',
     ]
@@ -330,8 +327,12 @@ export const ActionBar = memo(
            itself out of its way. */
         isRunningSweepSlot && styles.sweepSlot,
         /* Important in CSS: these buttons are also `disabled` when locked, and
-           the disabled opacity would otherwise outrank it. */
-        !isWorkflowRunning && actionId !== 'lock' && isLocked && styles.lockedDim
+           the disabled opacity would otherwise outrank it. A lock never stops a run. */
+        !isWorkflowRunning &&
+          actionId !== 'lock' &&
+          actionId !== 'run' &&
+          isLocked &&
+          styles.lockedDim
       )
     }
 
@@ -356,9 +357,8 @@ export const ActionBar = memo(
     }
 
     const runTooltip = (() => {
-      if (isWorkflowRunning) return getTooltipMessage('Stop')
-      if (isLocked || isParentLocked) return 'Block is locked'
-      if (disabled) return getTooltipMessage('Run')
+      if (!canRun) return runDeniedReason(userPermissions)
+      if (isWorkflowRunning) return 'Stop'
       if (!dependenciesSatisfied) return 'Run previous blocks first'
       return 'Run'
     })()
@@ -472,7 +472,7 @@ export const ActionBar = memo(
             </Tooltip>
           )}
 
-          {!isStartBlock && !isResponseBlock && (
+          {canDuplicate && (
             <Tooltip
               label={
                 isLocked || isParentLocked ? 'Block is locked' : getTooltipMessage('Duplicate')
@@ -511,11 +511,7 @@ export const ActionBar = memo(
                 onClick={(e) => {
                   e.stopPropagation()
                   if (!disabled && userPermissions.canEdit && !isLocked && !isParentLocked) {
-                    window.dispatchEvent(
-                      new CustomEvent('remove-from-subflow', {
-                        detail: { blockIds: [blockId] },
-                      })
-                    )
+                    dispatchRemoveFromSubflow([blockId])
                   }
                 }}
                 className={getActionButtonStyles('remove')}

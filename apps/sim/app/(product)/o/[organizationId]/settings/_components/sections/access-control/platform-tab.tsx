@@ -8,8 +8,8 @@ import { SettingsSection } from '@/app/(product)/_components/settings-parts/sett
 import {
   CHAT_DEPLOY_AUTH_TYPE_OPTIONS,
   type EditorModel,
-  FEATURE_PERMISSION_GRIDS,
   FILE_SHARE_AUTH_TYPE_OPTIONS,
+  featurePermissionGrid,
   isFeatureInertForGroup,
   matchesStatusFilter,
   type PermissionStatusFilter,
@@ -24,6 +24,7 @@ import {
   PermissionBulkSelect,
   type PermissionControls,
   PermissionGrid,
+  type PermissionGridItem,
   PlatformPermissionRow,
   StatusFilter,
 } from '@/app/(product)/o/[organizationId]/settings/_components/sections/access-control/permission-rows'
@@ -58,19 +59,23 @@ function FeatureGrid({
   model: EditorModel
   controls: PermissionControls
 }) {
-  const kind = FEATURE_PERMISSION_GRIDS[featureId as keyof typeof FEATURE_PERMISSION_GRIDS]
+  const kind = featurePermissionGrid(featureId)
   if (!kind) return null
   const connectors = kind === 'knowledge_connector'
-  const items =
-    kind === 'chat_deploy_auth'
-      ? CHAT_DEPLOY_AUTH_TYPE_OPTIONS
-      : kind === 'file_share_auth'
-        ? FILE_SHARE_AUTH_TYPE_OPTIONS
-        : model.knowledgeConnectors
+  const items: PermissionGridItem[] =
+    kind === 'knowledge_connector'
+      ? model.knowledgeConnectors.map(({ value, label }) => ({
+          id: value,
+          label,
+          target: { kind, id: value },
+        }))
+      : (kind === 'chat_deploy_auth'
+          ? CHAT_DEPLOY_AUTH_TYPE_OPTIONS
+          : FILE_SHARE_AUTH_TYPE_OPTIONS
+        ).map(({ value, label }) => ({ id: value, label, target: { kind, id: value } }))
   return (
     <PermissionGrid
-      items={items.map(({ value, label }) => ({ id: value, label }))}
-      kind={kind}
+      items={items}
       searchLabel={connectors ? 'Search connectors…' : 'Search authentication modes…'}
       emptyLabel={connectors ? 'No connectors available' : 'No modes available'}
       controls={controls}
@@ -134,8 +139,7 @@ export function PlatformTab({
       {sections.map(({ category, features: rows }) => (
         <SettingsSection key={category} title={category}>
           {rows.map((feature) => {
-            const grid =
-              FEATURE_PERMISSION_GRIDS[feature.id as keyof typeof FEATURE_PERMISSION_GRIDS]
+            const grid = featurePermissionGrid(feature.id)
             const appList = feature.configKey === 'disableOAuthAppAccess'
             return (
               <PlatformPermissionRow

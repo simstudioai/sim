@@ -1,5 +1,6 @@
 'use client'
 
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   createRef,
   type DragEvent,
@@ -26,12 +27,12 @@ import {
 import {
   type ConditionalBlock,
   type ConditionInputMode,
-  checkEnvVarTrigger,
   conditionValueText,
   createConditionBranch,
   createDefaultConditionBlocks,
   isElseConditionTitle,
   parseConditionBlocks,
+  placeCaret,
   readConnectionDrop,
   withConditionTitles,
 } from '@/app/(product)/_lib/data/workflow-editor/code'
@@ -39,7 +40,6 @@ import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/w
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/condition-input/condition-input.module.css'
 import { RouteDescription } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/condition-input/route-description'
 import { FieldLabelRow } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
-import { placeCaret } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/caret'
 import { highlightCode } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/code-highlight'
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { TagDropdown } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/tag-dropdown/tag-dropdown'
@@ -215,12 +215,7 @@ export function ConditionInput({
           : block
       )
     )
-    setTimeout(() => {
-      if (!textarea) return
-      textarea.selectionStart = dropPosition + 1
-      textarea.selectionEnd = dropPosition + 1
-      textarea.focus()
-    })
+    placeCaret(textarea, dropPosition + 1)
   }
 
   const handleTagSelect = (id: string, value: string, caret: number) => {

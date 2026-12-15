@@ -3,12 +3,14 @@ import {
   type DesktopMeetingTrack,
   type DesktopMeetingTranscriptEvent,
   describeRecording,
+  MEETING_PHASES,
   type MeetingRemedy,
   type SimMeetingWindowApi,
 } from '@sim/desktop-bridge'
 import { formatOffset } from '@sim/utils/formatting'
 import type { Meeting, MeetingListItem, TranscriptLine } from '@/lib/api/contracts/meetings'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { formatElapsed, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import type { MeetingView } from '@/hooks/queries/meetings'
 
@@ -20,6 +22,25 @@ export type MeetingWindowBridge = SimMeetingWindowApi
 
 type MeetingStatus = Meeting['status']
 export type MeetingTab = 'summary' | 'transcript' | 'ask'
+
+/** Where the meetings list is, and a meeting's page, one of its tabs, and one of its lines. */
+export function meetingPaths(scope: SurfaceScope, meetingId: string) {
+  const meeting = surfaceHref(scope, `/meetings/${encodeURIComponent(meetingId)}`)
+  return {
+    list: surfaceHref(scope, '/meetings'),
+    meeting,
+    tab: (tab: MeetingTab) => `${meeting}?tab=${tab}`,
+    line: (line: number) => `${meeting}?line=${line}`,
+  }
+}
+
+/**
+ * Whether an organization path (after `/o/<id>`) is the floating window Sim Desktop opens beside a
+ * call it records: a meeting's page followed by `/live`.
+ */
+export function isMeetingWindowPath(surfacePath: string): boolean {
+  return /^\/meetings\/[^/]+\/live$/.test(surfacePath)
+}
 
 export const MEETING_VIEWS: readonly { id: MeetingView; label: string }[] = [
   { id: 'mine', label: 'My meetings' },
@@ -289,6 +310,11 @@ export const TRANSCRIPT_UNAVAILABLE: Record<
 
 /** What the person can do here about what a recording has to say. */
 type RecordingRemedy = Exclude<MeetingRemedy, { type: 'sign-in' }>
+
+/** How a recording's phase reads: the same label, intent and elapsed time as Sim Desktop's pill. */
+export function recordingPhase(recording: DesktopMeetingRecording) {
+  return MEETING_PHASES[recording.phase]
+}
 
 /** The one thing most worth telling about a recording, if there is any. */
 export function recordingMessage(

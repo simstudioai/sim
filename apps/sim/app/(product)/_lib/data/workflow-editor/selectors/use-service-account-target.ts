@@ -1,11 +1,8 @@
 import { useMemo } from 'react'
-import { useServiceAccountConnectTarget } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
+import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import { getServiceConfigByServiceId } from '@/lib/oauth/utils'
 import { hasServiceAccountForm } from '@/app/(product)/_lib/data/credentials'
-
-type ServiceAccountProviderId = Parameters<
-  typeof useServiceAccountConnectTarget
->[0]['serviceAccountProviderId']
+import { useServiceAccountConnectTarget } from '@/hooks/use-service-account-connect-target'
 
 /**
  * The service-account setup a credential picker offers for its service: the provider id, the
@@ -20,7 +17,7 @@ export function useServiceAccountTarget(serviceId: string, enabled: boolean) {
     [enabled, serviceId]
   )
   const target = useServiceAccountConnectTarget({
-    serviceAccountProviderId: service?.serviceAccountProviderId as ServiceAccountProviderId,
+    serviceAccountProviderId: asServiceAccountProviderId(service?.serviceAccountProviderId),
     serviceName: service?.name,
     serviceIcon: service?.icon,
   })

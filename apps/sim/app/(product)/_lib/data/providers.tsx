@@ -10,7 +10,7 @@ import { LiveChatEvents } from '@/app/(product)/_lib/data/chat-events'
 import { OrganizationProvider } from '@/app/(product)/_lib/data/organization'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { type ShellNavigation, useShellData } from '@/app/(product)/_lib/data/shell'
-import { LiveShellContext } from '@/app/(product)/_lib/data/shell-context'
+import { ShellContext } from '@/app/(product)/_lib/data/shell-context'
 import { LiveSourceHistory } from '@/app/(product)/_lib/data/source-links'
 import { getQueryClient } from '@/hooks/queries/utils/get-query-client'
 
@@ -22,9 +22,7 @@ function LiveShellProvider({
   children: ReactNode
 }) {
   return (
-    <LiveShellContext.Provider value={useShellData(navigation)}>
-      {children}
-    </LiveShellContext.Provider>
+    <ShellContext.Provider value={useShellData(navigation)}>{children}</ShellContext.Provider>
   )
 }
 
@@ -35,7 +33,7 @@ interface LiveProvidersProps {
   children: ReactNode
 }
 
-/** Everything a live Platform route reads from. Fixture and fixture-off sessions never mount it. */
+/** Everything a live Platform route reads from. An example-data session never mounts it. */
 export function LiveProviders({
   organization,
   navigation,

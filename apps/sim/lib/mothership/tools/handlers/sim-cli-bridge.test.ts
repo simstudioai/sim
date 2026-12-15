@@ -5,11 +5,10 @@ import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockRead, mockWrite, mockRunEmbeddedCli, mockMint } = vi.hoisted(() => ({
+const { mockRead, mockWrite, mockRunEmbeddedCli } = vi.hoisted(() => ({
   mockRead: vi.fn(),
   mockWrite: vi.fn(),
   mockRunEmbeddedCli: vi.fn(),
-  mockMint: vi.fn(),
 }))
 
 vi.mock('@/lib/execution/remote-sandbox/session-files', () => ({
@@ -23,7 +22,6 @@ vi.mock('sim/embed', async (importOriginal) => ({
   runEmbeddedCli: mockRunEmbeddedCli,
   createEmbeddedClient: vi.fn(),
 }))
-vi.mock('@/lib/mothership/chat/delegation', () => ({ mintDelegationToken: mockMint }))
 vi.mock('@/lib/auth/ban', () => authBanMock)
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 
@@ -62,7 +60,6 @@ describe('sim-cli handler executes the worker-built request', () => {
           billedAccountUserId: 'owner',
         },
       ])
-    mockMint.mockResolvedValue('key')
     mockRunEmbeddedCli.mockResolvedValue({ exitCode: 0, stdout: 'BIG OUTPUT', stderr: '' })
   })
 
@@ -85,7 +82,6 @@ describe('sim-cli handler executes the worker-built request', () => {
         })
       ).success
     ).toBe(false)
-    expect(mockMint).not.toHaveBeenCalled()
     expect(mockRunEmbeddedCli).toHaveBeenCalledTimes(1)
   })
 

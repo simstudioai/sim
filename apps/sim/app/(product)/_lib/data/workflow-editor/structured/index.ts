@@ -1,14 +1,3 @@
-export {
-  createDefaultInputFormatField,
-  extractInputFieldsFromBlocks,
-  isFileFieldType,
-  parseInputFormatFiles,
-} from '@/lib/workflows/input-format'
+export { extractInputFieldsFromBlocks } from '@/lib/workflows/input-format'
 export { useVariablesStore } from '@/stores/variables/store'
-export {
-  controlValueToFiles,
-  defaultFileFieldMode,
-  filesToControlValue,
-  type InputFormatFieldState,
-  serializeInputFormatFiles,
-} from './input-format-files'
+export { type StructuredField, useStructuredFieldList } from './use-structured-field-list'

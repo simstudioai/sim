@@ -18,5 +18,14 @@ export default async function Page({ searchParams }: ProductPageProps<{ organiza
     ),
   ])
   const entry = await resolvePlansEntry(query)
-  return entry && <PlanPicker organizationId={entry.organizationId} header={entry.header} />
+  return (
+    entry && (
+      <PlanPicker
+        organizationId={entry.organizationId}
+        personal={entry.personal}
+        canManage={entry.canManage}
+        header={entry.header}
+      />
+    )
+  )
 }

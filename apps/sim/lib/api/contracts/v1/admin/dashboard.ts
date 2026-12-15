@@ -3,6 +3,7 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   adminV1IdParamsSchema,
   adminV1ListResponseSchema,
+  adminV1OrganizationKindSchema,
   adminV1PaginationMetaSchema,
   adminV1PaginationQuerySchema,
   adminV1QueryStringSchema,
@@ -38,7 +39,10 @@ const adminDashboardUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
-  activeOrganization: z.object({ id: z.string(), name: z.string() }).nullable(),
+  /** A personal organization is read-only here: it follows its owner's account. */
+  activeOrganization: z
+    .object({ id: z.string(), name: z.string(), kind: adminV1OrganizationKindSchema })
+    .nullable(),
   usageDollars: dollarAmountSchema,
   usageCredits: z.number().int().min(0),
   workflowRuns: adminDashboardWorkflowRunsSchema,
@@ -137,6 +141,8 @@ const adminDashboardProvisioningSchema = z.object({
 export const adminDashboardOrganizationSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** Every write refuses a personal organization: it follows its owner's account. */
+  kind: adminV1OrganizationKindSchema,
   owner: z.object({ id: z.string(), name: z.string(), email: z.string() }).nullable(),
   isActive: z.boolean(),
   subscriptionStatus: z.string().nullable(),

@@ -4,8 +4,6 @@ import {
   copilotOrganizationRequestStops,
   copilotRequestStops,
   copilotRuns,
-  member,
-  organization,
   uploadSession,
   user,
   workspace,
@@ -15,6 +13,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
 import { notAboutMeeting } from '@/lib/mothership/chat/kind'
 import { enqueueChatRescopeTx } from '@/lib/mothership/chat/rescope-event'
+import { getPersonalOrganizationMembership } from '@/lib/organizations/membership-read'
 import { createDefaultPersonalWorkspaceInTransaction } from '@/lib/workspaces/create'
 
 export interface RehomedPersonalChats {
@@ -82,12 +81,7 @@ export async function findPersonalChatDestinationWorkspaceId(
   executor: DbOrTx,
   userId: string
 ): Promise<string | null> {
-  const [personal] = await executor
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'personal')))
-    .limit(1)
+  const personal = await getPersonalOrganizationMembership(userId, executor)
   if (!personal) return null
   const [anyChat] = await executor
     .select({ id: copilotChats.id })

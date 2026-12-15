@@ -1,4 +1,4 @@
-import { member, permissions } from '@sim/db/schema'
+import { member, organization, permissions } from '@sim/db/schema'
 import {
   dbChainMockFns,
   flattenMockConditions,
@@ -38,6 +38,7 @@ afterAll(resetDbChainMock)
 describe('updateDashboardExternalCollaboratorUsageLimit', () => {
   beforeEach(() => {
     resetDbChainMock()
+    queueTableRows(organization, [{ name: 'Team', kind: 'team' }])
   })
 
   it('sets a cap through the canonical organization usage-limit service', async () => {
@@ -61,7 +62,7 @@ describe('updateDashboardExternalCollaboratorUsageLimit', () => {
         metadata: { targetUserId: 'external-1', usageLimitDollars: 30 },
       })
     )
-    const collaboratorPredicate = dbChainMockFns.where.mock.calls[1]?.[0]
+    const collaboratorPredicate = dbChainMockFns.where.mock.calls[2]?.[0]
     expect(
       flattenMockConditions(collaboratorPredicate).some((condition) => condition.type === 'isNull')
     ).toBe(false)

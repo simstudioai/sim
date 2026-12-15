@@ -69,14 +69,13 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
   async function save() {
     if (updatePolicy.isPending) return
     setAttempted(true)
-    const parsed = parseSessionPolicyHours(maxHours, idleHours)
-    if (!parsed.ok) return
+    if (!maxCheck.ok || !idleCheck.ok) return
     try {
       await updatePolicy.mutateAsync({
         orgId: organizationId,
         settings: {
-          maxSessionHours: parsed.maxSessionHours,
-          idleTimeoutHours: parsed.idleTimeoutHours,
+          maxSessionHours: maxCheck.maxSessionHours,
+          idleTimeoutHours: idleCheck.idleTimeoutHours,
         },
       })
       setDraftMax((current) => (current === maxHours ? null : current))
@@ -139,45 +138,30 @@ function SessionPolicyForm({ organizationId, policy }: SessionPolicyFormProps) {
   )
 }
 
-function SessionPolicySection({
-  organizationId,
-  billingEnabled,
-}: {
-  organizationId: string
-  billingEnabled: boolean
-}) {
+function SessionPolicySection({ organizationId }: { organizationId: string }) {
   const query = useOrganizationSessionPolicy(organizationId)
   return (
-    <SettingsRead query={query} failureMessage='Failed to load session policy'>
-      {(policy) =>
-        billingEnabled && !policy.isEnterprise ? (
-          <SettingsList
-            title='Session policies'
-            empty={{ title: 'Session policies are available on Enterprise plans' }}
-          />
-        ) : (
-          <SessionPolicyForm organizationId={organizationId} policy={policy} />
-        )
-      }
+    <SettingsRead query={query} failureMessage='Failed to load the session policy'>
+      {(policy) => <SessionPolicyForm organizationId={organizationId} policy={policy} />}
     </SettingsRead>
   )
 }
 
-function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage: boolean): string {
+/** Only administrators open Security, and the count is withheld only from other members. */
+function membersWithoutTwoFactor(policy: OrganizationTwoFactorPolicy): number {
+  return policy.membersWithoutTwoFactor ?? 0
+}
+
+function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
       ? 'Not enforced. This requires an Enterprise plan'
       : 'This requires an Enterprise plan'
   }
-  if (canManage && !policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
+  if (!policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
     return 'Set up two-factor authentication in Preferences before requiring it'
   }
-  const missing = policy.membersWithoutTwoFactor
-  if (missing === null) {
-    return policy.requireTwoFactor
-      ? 'Members must use two-factor authentication'
-      : 'Two-factor authentication is optional for members'
-  }
+  const missing = membersWithoutTwoFactor(policy)
   if (missing === 0) return 'Every member has set up two-factor authentication'
   return policy.requireTwoFactor
     ? `${plural(missing, 'member')} will be asked to set it up when they next sign in`
@@ -189,13 +173,7 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy, canManage:
  * has not set it up; only someone who has set it up themselves can turn it on, so an admin cannot
  * lock themselves out.
  */
-function TwoFactorSection({
-  organizationId,
-  canManage,
-}: {
-  organizationId: string
-  canManage: boolean
-}) {
+function TwoFactorSection({ organizationId }: { organizationId: string }) {
   const query = useOrganizationTwoFactorPolicy(organizationId)
   const updatePolicy = useUpdateOrganizationTwoFactorPolicy()
   const [confirmingEnable, setConfirmingEnable] = useState(false)
@@ -217,15 +195,14 @@ function TwoFactorSection({
   return (
     <SettingsRead query={query} failureMessage='Failed to load the two-factor requirement'>
       {(policy) => {
-        const missing = policy.membersWithoutTwoFactor
+        const missing = membersWithoutTwoFactor(policy)
         return (
           <SettingsSection title='Two-factor authentication'>
             <SwitchRow
               label='Require two-factor authentication'
-              description={describeTwoFactorPolicy(policy, canManage)}
+              description={describeTwoFactorPolicy(policy)}
               checked={policy.requireTwoFactor}
               disabled={
-                !canManage ||
                 updatePolicy.isPending ||
                 (!policy.requireTwoFactor && (!policy.isEntitled || !policy.viewerHasTwoFactor))
               }
@@ -239,11 +216,9 @@ function TwoFactorSection({
               onClose={() => setConfirmingEnable(false)}
               title='Require two-factor authentication'
               description={
-                missing === null
-                  ? 'Members without two-factor authentication will be signed out and asked to set it up when they next sign in'
-                  : missing > 0
-                    ? `${plural(missing, 'member')} without two-factor authentication will be signed out and asked to set it up when they next sign in`
-                    : 'Every member has two-factor authentication set up, so nobody is signed out'
+                missing > 0
+                  ? `${plural(missing, 'member')} without two-factor authentication will be signed out and asked to set it up when they next sign in`
+                  : 'Every member has two-factor authentication set up, so nobody is signed out'
               }
               confirmLabel='Require'
               pendingLabel='Saving…'
@@ -265,12 +240,12 @@ const NETWORK_EMPTY = {
 function NetworkSection({ organizationId }: { organizationId: string }) {
   const query = useOrganizationNetwork(organizationId)
   return (
-    <SettingsRead query={query} failureMessage='Could not load network settings'>
+    <SettingsRead query={query} failureMessage='Failed to load network settings'>
       {(network) => {
         if (network.mode === 'unavailable') {
           return (
             <FailureNotice
-              message='Could not load network settings'
+              message='Failed to load network settings'
               retrying={query.isFetching}
               onRetry={() => void query.refetch()}
             />
@@ -306,13 +281,9 @@ export default function SecuritySection({ organization }: SettingsSectionProps) 
     <SectionStack>
       <SettingsPageHeader />
       {(deployment.hosted || deployment.features.sessionPolicies) && (
-        <SessionPolicySection
-          key={organizationId}
-          organizationId={organizationId}
-          billingEnabled={deployment.billingEnabled}
-        />
+        <SessionPolicySection key={organizationId} organizationId={organizationId} />
       )}
-      <TwoFactorSection organizationId={organizationId} canManage={organization.viewer.isAdmin} />
+      <TwoFactorSection organizationId={organizationId} />
       <NetworkSection organizationId={organizationId} />
     </SectionStack>
   )

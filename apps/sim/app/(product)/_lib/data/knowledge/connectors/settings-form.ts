@@ -14,13 +14,14 @@ import {
 } from '@/lib/knowledge/connectors/access-fields'
 import { isContentEngineAccessMode } from '@/lib/knowledge/connectors/access-modes'
 import { CREDENTIAL_REMOVED_SYNC_ERROR } from '@/lib/knowledge/connectors/sync-limits'
-import { getProviderIdFromServiceId, type OAuthProvider } from '@/lib/oauth'
+import { getProviderIdFromServiceId } from '@/lib/oauth'
+import { GITHUB_INSTALLATION_PROVIDER_ID } from '@/lib/oauth/github-installation-types'
 import { getConnectorAccessAvailability } from '@/lib/sim-search/connectors'
 import { liveSearchSourceMeta } from '@/lib/sim-search/live/source-settings'
 import { readSourceSelectionLabels, SOURCE_LABELS_KEY } from '@/lib/sim-search/source-identity'
 import {
+  type ConnectorScope,
   useConnectorAvailability,
-  useConnectorScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 import { connectorServiceAccount } from '@/app/(product)/_lib/data/knowledge/connectors/service-account'
 import {
@@ -43,6 +44,7 @@ import {
 } from '@/hooks/queries/kb/connectors'
 import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
+import { useGitHubInstallationSetup } from '@/hooks/use-github-installation-setup'
 
 /** Keys the sync engine or the form itself writes; nobody edits them as settings. */
 const INTERNAL_CONFIG_KEYS = new Set([
@@ -124,30 +126,42 @@ function modesChanged(
 }
 
 interface ConnectorSettingsFormOptions {
-  workspaceId: string
+  /** Where the connector lives, and what the viewer may do there. */
+  connectorScope: ConnectorScope
   knowledgeBaseId: string
   isSearchIndex: boolean
   connector: ConnectorData
-  onSaved: () => void
+  /** Whether a sync is running, when the caller follows it more closely than the connector row. */
+  syncing?: boolean
+  onSaved: (connector: ConnectorData) => void
 }
 
 /**
- * An existing connector's editable settings, as the legacy edit dialog keeps them: its configuration,
- * sync frequency and, for an administrator, its connection method and indexing account, which apply
- * on their own because they rewrite document access and start a sync.
+ * An existing connector's editable settings, shared by a knowledge base's connector dialog and an
+ * organization's Search source page: its configuration, sync frequency and, for an administrator,
+ * its connection method and indexing account, which apply on their own because they rewrite
+ * document access and start a sync.
  */
 export function useConnectorSettingsForm({
-  workspaceId,
+  connectorScope,
   knowledgeBaseId,
   isSearchIndex,
   connector,
+  syncing = isConnectorSyncingOrPending(connector),
   onSaved,
 }: ConnectorSettingsFormOptions) {
-  const syncing = isConnectorSyncingOrPending(connector)
+  const { scope, canAdmin, memberAccessAvailable, mirroredAccessAvailable, hasMaxAccess } =
+    connectorScope
+  /** An organization's GitHub source that syncs through a Sim GitHub App installation. */
+  const usesGitHubInstallation =
+    isSearchIndex &&
+    scope.kind === 'organization' &&
+    connector.connectorType === 'github' &&
+    typeof connector.sourceConfig.githubRepositoryId === 'string'
   const connectorConfig = liveSearchSourceMeta(
     CONNECTOR_META_REGISTRY[connector.connectorType] ?? null,
     isSearchIndex,
-    { githubInstallation: false }
+    { githubInstallation: usesGitHubInstallation }
   )
   const [syncInterval, setSyncInterval] = useState(connector.syncIntervalMinutes)
   const [accessMode, setAccessMode] = useState<ConnectorAccessMode>(() =>
@@ -159,6 +173,7 @@ export function useConnectorSettingsForm({
   )
   const [browseCredentialId, setBrowseCredentialId] = useState<string | null>(null)
   const [showMore, setShowMore] = useState(false)
+  const [addingServiceAccount, setAddingServiceAccount] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const gitlabPermissions = useGitLabPermissionForm(
     connector.permissionConfig ?? {
@@ -223,8 +238,6 @@ export function useConnectorSettingsForm({
   const isAuthFieldVisible = (field: ConnectorConfigField) =>
     config.isFieldVisible(field) && isConnectorFieldForAuth(field, !usesSavedCredential)
 
-  const { scope, canAdmin, memberAccessAvailable, mirroredAccessAvailable, hasMaxAccess } =
-    useConnectorScope(workspaceId)
   const updateConnector = useUpdateConnector()
   const updateAccess = useUpdateConnectorAccess()
   const saving = updateConnector.isPending || updateAccess.isPending
@@ -323,13 +336,14 @@ export function useConnectorSettingsForm({
   const credentialServiceId = connectorConfig
     ? getConnectorCredentialService(connectorConfig.auth)
     : undefined
-  const providerId = credentialServiceId
-    ? (getProviderIdFromServiceId(credentialServiceId) as OAuthProvider)
-    : null
+  const providerId = credentialServiceId ? getProviderIdFromServiceId(credentialServiceId) : null
   const syncsPerMember = accessMode === 'members'
+  const isGitHubInstallationSource =
+    usesGitHubInstallation && connectorConfig?.id === 'github' && syncsPerMember
   const requiresServiceAccount = Boolean(
     connectorConfig && !isConnectorCredentialTypeAllowed(connectorConfig.auth, accessMode, 'oauth')
   )
+  /** An administrator adds the service account the connector syncs as in place. */
   const serviceAccount =
     canAdmin && allowAdmin
       ? connectorServiceAccount({
@@ -339,6 +353,13 @@ export function useConnectorSettingsForm({
           docsUrl,
         })
       : null
+  const githubSetup = useGitHubInstallationSetup({
+    organizationId:
+      isGitHubInstallationSource && canAdmin && scope.kind === 'organization'
+        ? scope.organizationId
+        : undefined,
+    onConnected: setContentCredentialId,
+  })
   const credentialsQuery = useOAuthCredentials(providerId ?? undefined, {
     enabled: (needsWorkspaceCredential || syncsPerMember) && Boolean(providerId),
     purpose: syncsPerMember ? 'browsing' : undefined,
@@ -346,9 +367,14 @@ export function useConnectorSettingsForm({
   })
   useCredentialRefreshTriggers(credentialsQuery.refetch, providerId ?? '', scope)
   const rawCredentials = credentialsQuery.data ?? []
-  const selectorCredentialId = syncsPerMember
-    ? browseCredentialId
-    : (workspaceCredentialId ?? connector.credentialId)
+  const installations = rawCredentials.filter(
+    (credential) => credential.provider === GITHUB_INSTALLATION_PROVIDER_ID
+  )
+  const selectorCredentialId = isGitHubInstallationSource
+    ? contentCredentialId
+    : syncsPerMember
+      ? browseCredentialId
+      : (workspaceCredentialId ?? connector.credentialId)
   const selectorCredential = rawCredentials.find((item) => item.id === selectorCredentialId)
   const credentialOptions = rawCredentials
     .filter(
@@ -380,8 +406,8 @@ export function useConnectorSettingsForm({
     (!showGitLabPermissions || gitlabPermissions.complete)
 
   /**
-   * Saves the settings. A refusal rejects with the server's reason, which the dialog shows while
-   * keeping the edits; `error` stays for the connection-method change, which has no dialog of its own.
+   * Saves the settings. A refusal rejects with the server's reason, which the caller shows while
+   * keeping the edits; `error` is for the connection-method change, which has no save of its own.
    */
   async function save() {
     if (!canSave) return
@@ -414,7 +440,7 @@ export function useConnectorSettingsForm({
       updates.sourceConfig = next
     }
     if (accountChanged) {
-      await updateAccess.mutateAsync({
+      const updated = await updateAccess.mutateAsync({
         knowledgeBaseId,
         connectorId: connector.id,
         access: {
@@ -424,15 +450,35 @@ export function useConnectorSettingsForm({
           syncIntervalMinutes: updates.syncIntervalMinutes,
         },
       })
-    } else if (Object.keys(updates).length > 0) {
-      const updated = await updateConnector.mutateAsync({
-        knowledgeBaseId,
-        connectorId: connector.id,
-        updates,
-      })
-      gitlabPermissions.reset(updated.permissionConfig)
+      onSaved(updated)
+      return
     }
-    onSaved()
+    if (Object.keys(updates).length === 0) {
+      onSaved(connector)
+      return
+    }
+    /** An organization's GitLab group lists its projects before the save, as setup does. */
+    const groupConfig = updates.sourceConfig ?? connector.sourceConfig
+    const discover =
+      showGitLabPermissions &&
+      scope.kind === 'organization' &&
+      groupConfig.scope === 'group' &&
+      Boolean(updates.sourceConfig || updates.permissionConfig)
+    if (discover) updates.permissionConfig = gitlabPermissions.input
+    const updated = await updateConnector.mutateAsync({
+      knowledgeBaseId,
+      connectorId: connector.id,
+      updates,
+      ...(discover && scope.kind === 'organization'
+        ? {
+            organizationId: scope.organizationId,
+            discoveryConfig: groupConfig,
+            onDiscovery: gitlabPermissions.setDiscovery,
+          }
+        : {}),
+    })
+    gitlabPermissions.reset(updated.permissionConfig)
+    onSaved(updated)
   }
 
   /** Applies a connection-method change, or re-enables a disabled member sync. */
@@ -440,7 +486,7 @@ export function useConnectorSettingsForm({
     if (!accessComplete) return
     setError(null)
     try {
-      await updateAccess.mutateAsync({
+      const updated = await updateAccess.mutateAsync({
         knowledgeBaseId,
         connectorId: connector.id,
         access:
@@ -451,7 +497,7 @@ export function useConnectorSettingsForm({
                 credentialId: workspaceCredentialId ?? connector.credentialId ?? undefined,
               },
       })
-      onSaved()
+      onSaved(updated)
     } catch (failure) {
       setError(getErrorMessage(failure, 'The connection could not be changed.'))
     }
@@ -464,6 +510,7 @@ export function useConnectorSettingsForm({
   }
 
   return {
+    isSearchIndex,
     connectorConfig,
     docsUrl,
     scope,
@@ -495,7 +542,13 @@ export function useConnectorSettingsForm({
     syncsPerMember,
     requiresServiceAccount,
     serviceAccount,
+    addingServiceAccount,
+    setAddingServiceAccount,
+    isGitHubInstallationSource,
+    installations,
+    githubSetup,
     needsWorkspaceCredential,
+    storedCredentialId: connector.credentialId,
     workspaceCredentialId,
     setWorkspaceCredentialId,
     contentCredentialId,
@@ -510,9 +563,13 @@ export function useConnectorSettingsForm({
     showGitLabPermissions,
     gitlabPermissions,
     error: error ?? searchSetupError,
+    dirty: hasChanges || accessDirty,
     saving,
     saveBlockedReason,
     canSave,
     save,
   }
 }
+
+/** The settings form a connector settings surface renders. */
+export type ConnectorSettingsForm = ReturnType<typeof useConnectorSettingsForm>

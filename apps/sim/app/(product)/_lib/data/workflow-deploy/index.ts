@@ -17,15 +17,9 @@ export {
 } from '@/components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/general/compare-pair'
 export { formatVersionLabel } from '@/components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/general/format-version-label'
 export {
-  releaseDeployAction,
-  tryAcquireDeployAction,
-} from '@/components/workflow-editor/components/panel/components/deploy/hooks/deploy-action-lock'
-export { runPreDeployChecks } from '@/components/workflow-editor/components/panel/components/deploy/hooks/predeploy-checks'
-export {
   type DeployReadiness,
   useDeployReadiness,
 } from '@/components/workflow-editor/components/panel/components/deploy/hooks/use-deploy-readiness'
-export { useDeployment } from '@/components/workflow-editor/components/panel/components/deploy/hooks/use-deployment'
 export {
   type DeploymentViewState,
   useDeploymentViewState,
@@ -73,7 +67,7 @@ export {
 export type { EdgeChange } from '@/lib/workflows/comparison/compare'
 export { formatValueForDisplay, resolveFieldLabel } from '@/lib/workflows/comparison/resolve-values'
 export { normalizeInputFormatValue } from '@/lib/workflows/input-format'
-export { getInputFormatExample } from '@/lib/workflows/operations/deployment-utils'
+export { buildInputExample } from '@/lib/workflows/operations/deployment-utils'
 export {
   AGENT_STREAM_PROTOCOL_HEADER_LABEL,
   AGENT_STREAM_PROTOCOL_V1,
@@ -81,7 +75,10 @@ export {
 export { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
 export { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 export type { InputFormatField } from '@/lib/workflows/types'
-export { normalizeName, startsWithUuid } from '@/executor/constants'
+export {
+  type DeployOutcome,
+  useWorkflowDeploy,
+} from '@/app/(product)/_lib/data/workflow-deploy/use-workflow-deploy'
 export { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'
 export { useApiKeys } from '@/hooks/queries/api-keys'
 export {
@@ -98,7 +95,6 @@ export {
   useChatDeploymentInfo,
   useDeploymentInfo,
   useDeploymentVersions,
-  useDeployWorkflow,
   useGenerateVersionDescription,
   useUndeployWorkflow,
   useUpdateDeploymentVersion,
@@ -110,14 +106,13 @@ export {
   useDeleteWorkflowMcpTool,
   useUpdateWorkflowMcpTool,
   useWorkflowMcpServers,
-  useWorkflowMcpTools,
   type WorkflowMcpServer,
   type WorkflowMcpTool,
+  workflowMcpServerKeys,
   workflowMcpServersQueryOptions,
+  workflowMcpToolsQueryOptions,
 } from '@/hooks/queries/workflow-mcp-servers'
 export { useDeploymentVersionState, useRevertToVersion } from '@/hooks/queries/workflows'
 export { useWorkspaceSettings, workspaceSettingsQueryOptions } from '@/hooks/queries/workspace'
 export { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 export { EMPTY_SUBBLOCK_VALUES } from '@/stores/workflows/subblock/store'
-export { syncLocalDraftFromServer } from '@/stores/workflows/sync-local-draft'
-export { mergeSubblockState } from '@/stores/workflows/utils'

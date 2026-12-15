@@ -20,7 +20,7 @@ import {
   extractContextTokens,
   SKILL_CHIP_TRIGGER,
   stripMentionTrigger,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
+} from '@/components/mothership-chat/user-input/utils'
 
 export interface PromptEditorProps extends PromptEditorKeyPolicy {
   resourceActions?: React.ReactNode

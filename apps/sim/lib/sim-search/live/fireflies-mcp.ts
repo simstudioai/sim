@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { formatOffset } from '@sim/utils/formatting'
 import { toArray, toRecord } from '@sim/utils/object'
 import { nativeText } from '@/lib/sim-search/live/dates'
 import { NativeSearchError, string } from '@/lib/sim-search/live/http'
@@ -246,10 +247,7 @@ export async function readFirefliesMcp(
         sentence.start_time >= 0
           ? Math.floor(sentence.start_time)
           : undefined
-      const timestamp =
-        seconds === undefined
-          ? ''
-          : `[${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}] `
+      const timestamp = seconds === undefined ? '' : `[${formatOffset(seconds * 1000)}] `
       const speaker = string(sentence.speaker_name) || speakers.get(string(sentence.speaker_id))
       return `${timestamp}${speaker ? `${speaker}: ` : ''}${string(sentence.text ?? sentence.raw_text)}`
     })

@@ -4,9 +4,7 @@ import { useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
-import { FailureNotice } from '@sim/emcn/status'
 import { Tabs } from '@sim/emcn/tabs'
-import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
@@ -22,9 +20,9 @@ import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import {
   canMakeProviderPrimary,
   nextSignInProvider,
+  providerSummary,
   type SsoProviderView,
   useDeleteSSOProvider,
-  useOrganizationPlanSeats,
   useSetPrimarySSOProvider,
   useSSOProviders,
   useSsoSettingsParams,
@@ -58,7 +56,7 @@ function IdentityProviders({
 }: IdentityProvidersProps) {
   const providerCountByDomain = new Map<string, number>()
   for (const provider of providers) {
-    const domainKey = provider.domainKey ?? ''
+    const { domainKey } = provider
     providerCountByDomain.set(domainKey, (providerCountByDomain.get(domainKey) ?? 0) + 1)
   }
   const addProvider = (
@@ -82,16 +80,15 @@ function IdentityProviders({
       >
         <ResourceList>
           {providers.map((provider) => {
-            const providerId = provider.providerId ?? ''
             const isMarkedPrimary =
-              provider.isPrimary && (providerCountByDomain.get(provider.domainKey ?? '') ?? 0) > 1
+              provider.isPrimary && (providerCountByDomain.get(provider.domainKey) ?? 0) > 1
             return (
               <ActivityRow
-                key={provider.id ?? providerId}
-                title={providerId}
-                detail={`${(provider.providerType ?? 'oidc').toUpperCase()} · ${provider.domain ?? 'No domain'}`}
+                key={provider.id}
+                title={provider.providerId}
+                detail={providerSummary(provider)}
                 textMetadata={isMarkedPrimary ? 'Primary' : undefined}
-                onOpen={() => onOpen(providerId)}
+                onOpen={() => onOpen(provider.providerId)}
               />
             )
           })}
@@ -115,10 +112,9 @@ function IdentityProviders({
  */
 export default function SsoSection({ organization }: SettingsSectionProps) {
   const organizationId = organization.organization.id
-  const { billingEnabled, features } = organization.deployment
+  const { features } = organization.deployment
   const [{ tab: requestedTab }, setParams] = useSsoSettingsParams()
   const subview = useSettingsSubview({ idParam: 'provider', createParam: 'createProvider' })
-  const billing = useOrganizationPlanSeats(organizationId, { enabled: billingEnabled })
   const providers = useSSOProviders({ organizationId })
   const deleteProvider = useDeleteSSOProvider()
   const setPrimaryProvider = useSetPrimarySSOProvider()
@@ -136,15 +132,9 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
     ? nextSignInProvider(providerList, pendingDelete)
     : undefined
   const deleteDomain = pendingDelete?.domain ?? 'its domain'
-  const gated = billingEnabled && billing.data !== undefined && !billing.data.data.hasEnterprisePlan
 
   /** A valid deep link never flashes the list before jumping to it; a dead id falls back to it. */
-  if (
-    (subview.id !== null || subview.creating) &&
-    (providers.isPending || (billingEnabled && billing.isPending))
-  ) {
-    return null
-  }
+  if ((subview.id !== null || subview.creating) && providers.isPending) return null
 
   const confirms = (
     <>
@@ -157,7 +147,6 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
         confirmLabel='Make primary'
         pendingLabel='Switching…'
         onConfirm={async ({ providerId }) => {
-          if (!providerId) return
           await setPrimaryProvider.mutateAsync(providerId)
           toast.success(`${providerId} is now the primary provider`)
         }}
@@ -174,7 +163,6 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async ({ providerId }) => {
-          if (!providerId) return
           await deleteProvider.mutateAsync(providerId)
           toast.success('Identity provider deleted')
           if (subview.id === providerId) subview.close()
@@ -183,7 +171,7 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
     </>
   )
 
-  if (!gated && selectedProvider) {
+  if (selectedProvider) {
     return (
       <>
         <ProviderDetail
@@ -192,10 +180,10 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
           provider={selectedProvider}
           onBack={subview.close}
           onRetry={() => void providers.refetch()}
-          onDelete={() => setPendingDeleteId(selectedProvider.providerId ?? null)}
+          onDelete={() => setPendingDeleteId(selectedProvider.providerId)}
           onMakePrimary={
             canMakeProviderPrimary(providerList, selectedProvider)
-              ? () => setPendingPrimaryId(selectedProvider.providerId ?? null)
+              ? () => setPendingPrimaryId(selectedProvider.providerId)
               : undefined
           }
         />
@@ -203,7 +191,7 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
       </>
     )
   }
-  if (!gated && subview.creating && providers.data) {
+  if (subview.creating && providers.data) {
     return (
       <SectionStack>
         <DetailHeader
@@ -243,43 +231,21 @@ export default function SsoSection({ organization }: SettingsSectionProps) {
   return (
     <SectionStack>
       <SettingsPageHeader />
-      {billingEnabled && billing.isPending ? null : billingEnabled && billing.data === undefined ? (
-        <FailureNotice
-          message={getErrorMessage(billing.error, 'Failed to load organization access')}
-          retrying={billing.isFetching}
-          onRetry={() => void billing.refetch()}
-        />
-      ) : gated ? (
-        <SettingsList
-          title='Identity providers'
-          empty={{ title: 'Single sign-on is available on Enterprise plans' }}
-        />
-      ) : (
-        <>
-          {billing.isRefetchError && (
-            <FailureNotice
-              message={getErrorMessage(billing.error, 'Failed to refresh organization access')}
-              retrying={billing.isFetching}
-              onRetry={() => void billing.refetch()}
-            />
-          )}
-          <Tabs
-            label='Single sign-on settings'
-            current={tab}
-            onSelect={(id) => {
-              const next = tabs.find((candidate) => candidate.id === id)
-              if (next) void setParams({ tab: next.id })
-            }}
-            actions={<ExternalLink href={DOCS_LINKS[tab]} label='Docs' />}
-            items={tabs.map((item) => ({
-              id: item.id,
-              label: item.label,
-              content: item.id === tab ? panels[item.id] : null,
-            }))}
-          />
-          {confirms}
-        </>
-      )}
+      <Tabs
+        label='Single sign-on settings'
+        current={tab}
+        onSelect={(id) => {
+          const next = tabs.find((candidate) => candidate.id === id)
+          if (next) void setParams({ tab: next.id })
+        }}
+        actions={<ExternalLink href={DOCS_LINKS[tab]} label='Docs' />}
+        items={tabs.map((item) => ({
+          id: item.id,
+          label: item.label,
+          content: item.id === tab ? panels[item.id] : null,
+        }))}
+      />
+      {confirms}
     </SectionStack>
   )
 }

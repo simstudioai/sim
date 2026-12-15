@@ -316,13 +316,18 @@ export const PROVIDERS: readonly ByokProvider[] = [
   },
 ]
 
-/** The section a group's model provider choices narrow. */
-export const MODELS_SECTION = 'Models'
-
-/** Every provider belongs to exactly one group; rows keep their `PROVIDERS` order within it. */
-export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProviderId[] }[] = [
+/**
+ * Every provider belongs to exactly one group; rows keep their `PROVIDERS` order within it. The
+ * models group is the one a permission group's model provider choices narrow.
+ */
+export const PROVIDER_SECTIONS: readonly {
+  label: string
+  models: boolean
+  ids: readonly BYOKProviderId[]
+}[] = [
   {
-    label: MODELS_SECTION,
+    label: 'Models',
+    models: true,
     ids: [
       'openai',
       'anthropic',
@@ -349,6 +354,7 @@ export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProv
   },
   {
     label: 'Search & web',
+    models: false,
     ids: [
       'firecrawl',
       'exa',
@@ -364,6 +370,7 @@ export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProv
   },
   {
     label: 'Enrichment',
+    models: false,
     ids: [
       'brandfetch',
       'hunter',
@@ -382,3 +389,8 @@ export const PROVIDER_SECTIONS: readonly { label: string; ids: readonly BYOKProv
     ],
   },
 ]
+
+/** The model providers, whose rows a permission group's model choices narrow. */
+export const MODEL_PROVIDER_IDS: ReadonlySet<BYOKProviderId> = new Set(
+  PROVIDER_SECTIONS.filter((section) => section.models).flatMap((section) => section.ids)
+)

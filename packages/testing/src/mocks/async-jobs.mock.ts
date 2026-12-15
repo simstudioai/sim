@@ -88,13 +88,9 @@ const JOB_STATUS = {
  * ```
  */
 export const asyncJobsMock = {
-  getAsyncBackendType: asyncJobsMockFns.mockGetAsyncBackendType,
-  getCurrentBackendType: asyncJobsMockFns.mockGetCurrentBackendType,
   getInlineJobQueue: asyncJobsMockFns.mockGetInlineJobQueue,
   getJobQueue: asyncJobsMockFns.mockGetJobQueue,
-  resetJobQueueCache: asyncJobsMockFns.mockResetJobQueueCache,
   shouldExecuteInline: asyncJobsMockFns.mockShouldExecuteInline,
-  AsyncJobEnqueueError: MockAsyncJobEnqueueError,
   isAsyncJobEnqueueError: asyncJobsMockFns.mockIsAsyncJobEnqueueError,
   JOB_PENDING_RETENTION_HOURS: 14 * 24,
   JOB_RETENTION_HOURS: 24,

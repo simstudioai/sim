@@ -21,10 +21,10 @@ interface MeetingAskProps {
   /** An answer is complete. */
   onAnswer?: () => void
   /**
-   * Opens Sim's own links in a window of their own, for a frame too small to leave: the floating
+   * Opens Sim's own pages in a window of their own, for a frame too small to leave: the floating
    * window keeps its recording in view.
    */
-  linksOpenOutside?: boolean
+  opensOutside?: boolean
 }
 
 interface AskConversationProps extends Omit<MeetingAskProps, 'organizationId'> {
@@ -36,9 +36,9 @@ function AskConversation({
   chatId,
   onLineSelect,
   onAnswer,
-  linksOpenOutside,
+  opensOutside,
 }: AskConversationProps) {
-  const ask = useMeetingAsk({ meeting, chatId, onAnswer })
+  const ask = useMeetingAsk({ meeting, chatId, onAnswer, opensOutside })
 
   /** A cited line opens in the transcript beside it, before the chat routes any other link. */
   const openLine = (event: MouseEvent) => {
@@ -52,18 +52,18 @@ function AskConversation({
 
   return (
     <div className={styles.ask} onClickCapture={openLine}>
-      <LiveChatSurface destination='assistant' linksOpenOutside={linksOpenOutside}>
+      <LiveChatSurface destination='assistant'>
         <Conversation
           runtime={ask.runtime}
           composer={ask.composer}
           placeholders={PLACEHOLDERS}
-          embedded={{
-            prompts: ask.catchUp && (
+          prompts={
+            ask.catchUp && (
               <Button variant='outline' shape='round' disabled={ask.running} onClick={ask.catchUp}>
                 Catch me up
               </Button>
-            ),
-          }}
+            )
+          }
         />
       </LiveChatSurface>
     </div>
@@ -80,7 +80,7 @@ export function MeetingAsk({
   meeting,
   onLineSelect,
   onAnswer,
-  linksOpenOutside,
+  opensOutside,
 }: MeetingAskProps) {
   const viewerId = useViewerId()
   const chat = useMeetingChatId(organizationId, meeting.id)
@@ -94,7 +94,7 @@ export function MeetingAsk({
       chatId={chat.chatId}
       onLineSelect={onLineSelect}
       onAnswer={onAnswer}
-      linksOpenOutside={linksOpenOutside}
+      opensOutside={opensOutside}
     />
   )
 }

@@ -73,7 +73,7 @@ export default function PasswordAuth({ identifier }: PasswordAuthProps) {
           <AuthSubmitButton
             disabled={!password.trim()}
             loading={authenticate.isPending}
-            loadingLabel='Authenticating...'
+            loadingLabel='Authenticating…'
           >
             Continue
           </AuthSubmitButton>

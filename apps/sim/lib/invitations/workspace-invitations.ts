@@ -12,11 +12,7 @@ import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-  getUserTeamMembership,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
@@ -38,6 +34,7 @@ import {
   revertPendingInvitationGrants,
   sendInvitationEmail,
 } from '@/lib/invitations/send'
+import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,

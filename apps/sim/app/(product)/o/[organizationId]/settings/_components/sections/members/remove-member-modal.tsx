@@ -7,12 +7,10 @@ import styles from '@/app/(product)/o/[organizationId]/settings/_components/sect
 
 const MAX_LISTED_CREDENTIALS = 3
 
-export interface RemovalTarget {
-  userId: string
-  name: string
-  isSelf: boolean
-  isExternal: boolean
-}
+/** Leaving names nobody; removing someone else names them and whether they are external. */
+export type RemovalTarget =
+  | { userId: string; isSelf: true }
+  | { userId: string; isSelf: false; name: string; isExternal: boolean }
 
 interface RemoveMemberModalProps {
   target: RemovalTarget | null
@@ -26,7 +24,7 @@ function describeImpact(
 ): string | null {
   const who = isSelf ? 'you own' : 'they own'
   if (checkFailed)
-    return `Couldn't check which credentials ${who} will be affected — connected accounts backed by ${isSelf ? 'your' : 'their'} identity may stop working after removal.`
+    return `Failed to check which credentials ${who} will be affected — connected accounts backed by ${isSelf ? 'your' : 'their'} identity may stop working after removal.`
   if (credentials.length === 0) return null
   const subject = credentials.length === 1 ? 'A credential' : `${credentials.length} credentials`
   const pronoun = credentials.length === 1 ? 'it' : 'them'
@@ -38,18 +36,18 @@ function removalCopy(target: RemovalTarget | null) {
     return {
       title: 'Leave organization',
       confirmLabel: 'Leave organization',
-      body: 'You will lose access to all team resources. This action cannot be undone.',
+      body: 'You lose access to everything in this organization',
     }
   if (target?.isExternal)
     return {
       title: `Remove ${target.name}`,
       confirmLabel: 'Remove',
-      body: 'This removes them from every organization workspace and revokes their workspace and credential access. This action cannot be undone.',
+      body: 'They leave every organization workspace and lose their workspace and credential access',
     }
   return {
     title: `Remove ${target?.name ?? 'member'}`,
     confirmLabel: 'Remove',
-    body: 'This removes them from the team. This action cannot be undone.',
+    body: 'They lose access to everything in this organization',
   }
 }
 

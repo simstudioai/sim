@@ -3,17 +3,13 @@
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { escapeHtml, escapeRegExp } from '@sim/utils/string'
+import { escapeRegExp } from '@sim/utils/string'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import Prism from 'prismjs'
-import 'prismjs/components/prism-python'
-import 'prismjs/components/prism-json'
-import 'prismjs/components/prism-bash'
-import 'prismjs/components/prism-typescript'
+import {
+  type CodeFieldLanguage,
+  highlightSyntax,
+} from '@/app/(product)/_components/workspace/code-field/highlight'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/code-viewer/code-viewer.module.css'
-
-/** A language the code view highlights. */
-export type CodeViewerLanguage = 'javascript' | 'typescript' | 'json' | 'python' | 'bash'
 
 /** One line in the T014 role. Wrapped lines are measured as they render. */
 const LINE_HEIGHT = 20
@@ -30,21 +26,12 @@ interface CollapsibleRegion {
 }
 
 /**
- * Prism markup per line, token classes moved to `data-token` for the module's palette. The whole
- * text is highlighted at once, so a token spanning lines (a template literal, a block comment) keeps
- * its color on every line; each line closes the spans still open at its end and the next reopens
- * them. The full `prismjs` build and its core build each claim `window.Prism`, and a grammar
- * registers on whichever held it when its component loaded, so both are asked before falling back
- * to text.
+ * The shared highlighter's markup, split per line. The whole text is highlighted at once, so a
+ * token spanning lines (a template literal, a block comment) keeps its color on every line; each
+ * line closes the spans still open at its end and the next reopens them.
  */
-function highlightLines(lines: string[], language: CodeViewerLanguage): string[] {
-  const shared = (globalThis as { Prism?: typeof Prism }).Prism
-  const grammar = Prism.languages[language] ?? shared?.languages[language]
-  if (!grammar) return lines.map(escapeHtml)
-  const html = Prism.highlight(lines.join('\n'), grammar, language).replace(
-    /class="token ([^"]*)"/g,
-    (_, kinds: string) => `data-token="${kinds}"`
-  )
+function highlightLines(lines: string[], language: CodeFieldLanguage): string[] {
+  const html = highlightSyntax(lines.join('\n'), language)
   const highlighted: string[] = []
   const open: string[] = []
   const boundary = /<span [^>]*>|<\/span>|\n/g
@@ -218,7 +205,7 @@ function useJsonCollapse(lines: string[], enabled: boolean) {
 
 interface CodeViewerProps {
   code: string
-  language: CodeViewerLanguage
+  language: CodeFieldLanguage
   wrapText: boolean
   /** The active search, or undefined while search is closed. */
   searchQuery: string | undefined

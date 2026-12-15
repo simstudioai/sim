@@ -101,8 +101,6 @@ vi.mock('@/lib/workspace-files/read-receipt', () => fileReadReceiptMock)
 
 vi.mock('@/lib/uploads/server/metadata', () => uploadsMetadataMock)
 
-vi.mock('@/lib/uploads/setup.server', () => ({}))
-
 vi.mock('@/lib/execution/sandbox/run-task', () => ({
   runSandboxTask: vi
     .fn()

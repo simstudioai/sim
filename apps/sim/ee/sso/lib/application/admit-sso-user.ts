@@ -4,8 +4,6 @@ import {
   account,
   foldedEmail,
   invitation,
-  member,
-  organization,
   permissions,
   scimConnection,
   ssoProvider,
@@ -19,14 +17,14 @@ import { and, eq, gt, isNull, sql } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
-  acquireOrganizationUserMutationLocks,
+  acquireOrganizationJoinLocksTx,
   ensureUserInOrganizationTx,
 } from '@/lib/billing/organizations/membership'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { assertOperationPrincipal, type OperationUseCase } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
 import { ssoJitAdmissionOperation } from '@/ee/sso/lib/application/operations'
@@ -86,12 +84,7 @@ async function runAdmissionTransaction(
       return { providerId, result: { kind: 'denied', reason: 'provider-not-found' } }
     }
     if (scope.organizationId) {
-      /** Admission may retire the personal organization: its workspace locks come first, as in every join. */
-      await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
-      await acquireOrganizationUserMutationLocks(tx, {
-        userId,
-        organizationIds: [scope.organizationId],
-      })
+      await acquireOrganizationJoinLocksTx(tx, userId, scope.organizationId)
     }
     const [provider] = await tx
       .select({
@@ -183,47 +176,23 @@ async function runAdmissionTransaction(
     const directoryOwnsAdmission =
       Boolean(directoryOnly) && (await isScimEntitledForOrganization(provider.organizationId, tx))
 
-    if (!provider.jitProvisioningEnabled || directoryOwnsAdmission) {
-      const [sameOrganization] = await tx
-        .select({ id: member.id })
-        .from(member)
-        .where(and(eq(member.userId, userId), eq(member.organizationId, provider.organizationId)))
-        .limit(1)
-      if (sameOrganization) {
-        return {
-          ...attribution,
-          result: {
-            kind: 'already-member',
-            organizationId: provider.organizationId,
-            memberId: sameOrganization.id,
-          },
-        }
-      }
-      return {
-        ...attribution,
-        result: {
-          kind: 'provisioning-disabled',
-          organizationId: provider.organizationId,
-        },
-      }
-    }
-
-    const memberships = await tx
-      .select({ id: member.id, organizationId: member.organizationId, kind: organization.kind })
-      .from(member)
-      .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(eq(member.userId, userId))
-
-    const sameOrganization = memberships.find(
-      (membership) => membership.organizationId === provider.organizationId
-    )
-    if (sameOrganization) {
+    const membership = await getUserOrganization(userId, tx)
+    if (membership?.organizationId === provider.organizationId) {
       return {
         ...attribution,
         result: {
           kind: 'already-member',
           organizationId: provider.organizationId,
-          memberId: sameOrganization.id,
+          memberId: membership.memberId,
+        },
+      }
+    }
+    if (!provider.jitProvisioningEnabled || directoryOwnsAdmission) {
+      return {
+        ...attribution,
+        result: {
+          kind: 'provisioning-disabled',
+          organizationId: provider.organizationId,
         },
       }
     }
@@ -277,14 +246,10 @@ async function runAdmissionTransaction(
         },
       }
     }
-    /** A personal organization is retired on admission; its content moves with its owner. */
-    if (memberships.some((membership) => membership.kind === 'team')) {
-      return {
-        ...attribution,
-        result: { kind: 'denied', reason: 'organization-conflict' },
-      }
-    }
-
+    /**
+     * A personal organization is retired on admission, its content moving with its owner; another
+     * team refuses it (`already-in-other-organization`).
+     */
     const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, provider.organizationId)
     const membershipResult = await ensureUserInOrganizationTx(tx, {
       userId,

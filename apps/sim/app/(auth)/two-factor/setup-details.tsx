@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
+import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { AuthReadonlyInput } from '@sim/emcn-auth/input'
 import {
   BACKUP_CODES_HINT,
@@ -16,23 +17,13 @@ interface SetupDetailsProps {
 
 /** The QR code, setup key and backup codes for a required enrollment, in the Auth look. */
 export function SetupDetails({ enrollment }: SetupDetailsProps) {
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const { copied, copy } = useClipboard()
+  const [copyFailed, setCopyFailed] = useState(false)
   const labelId = useId()
   const secret = readTotpSecret(enrollment.totpURI)
 
-  useEffect(() => {
-    if (copyStatus !== 'copied') return
-    const timer = setTimeout(() => setCopyStatus('idle'), 2000)
-    return () => clearTimeout(timer)
-  }, [copyStatus])
-
   const copyBackupCodes = async () => {
-    try {
-      await navigator.clipboard.writeText(enrollment.backupCodes.join('\n'))
-      setCopyStatus('copied')
-    } catch {
-      setCopyStatus('failed')
-    }
+    setCopyFailed(!(await copy(enrollment.backupCodes.join('\n'))))
   }
 
   return (
@@ -68,9 +59,9 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
         </div>
         <p className='au:text-[var(--auth-secondary)] au:text-caption'>{BACKUP_CODES_HINT}</p>
         <p role='status' className='au:text-[var(--auth-secondary)] au:text-caption'>
-          {copyStatus === 'copied'
+          {copied
             ? 'Copied'
-            : copyStatus === 'failed'
+            : copyFailed
               ? 'Failed to copy. Select the codes and copy them manually.'
               : null}
         </p>

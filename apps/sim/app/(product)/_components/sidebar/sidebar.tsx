@@ -4,7 +4,6 @@ import { Activity, type ReactNode, useRef } from 'react'
 import { Button } from '@sim/emcn/button'
 import { ContextMenu } from '@sim/emcn/menu'
 import { ScrollArea } from '@sim/emcn/scroll-area'
-import { platformDestinations } from '@/app/(product)/_components/destinations'
 import { OrganizationMenu } from '@/app/(product)/_components/organization-menu/organization-menu'
 import { useInterfacePreferences } from '@/app/(product)/_components/session/interface-preferences'
 import { SettingsNavigation } from '@/app/(product)/_components/settings-navigation/settings-navigation'
@@ -22,7 +21,7 @@ import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { workspaceLocation } from '@/app/(product)/_lib/workspace-navigation'
 
 interface SidebarProps {
-  data: ShellData | null
+  data: ShellData
   actions: ShellActions
   chats: readonly ShellChat[]
   activeChat?: string
@@ -59,12 +58,11 @@ export function Sidebar({
   const footer = useRef<HTMLElement>(null)
   const cancelWarm = useRef<(() => void) | null>(null)
   const preferences = useInterfacePreferences()
-  const accountPhoto = preferences?.picture ?? data?.user.image ?? undefined
-  const accountName = preferences?.profileName ?? data?.user.name ?? ''
-  const destinations: readonly ShellDestination[] =
-    data?.destinations ?? platformDestinations(scope)
+  const accountPhoto = preferences?.picture ?? data.user.image ?? undefined
+  const accountName = preferences?.profileName ?? data.user.name ?? ''
+  const { destinations } = data
   const home = destinations.find((item) => item.id === 'home')
-  const rest = destinations.filter((item) => item.id !== 'home' && item.id !== 'settings')
+  const rest = destinations.filter((item) => item.id !== 'home')
 
   function destination(item: ShellDestination) {
     const selected = pathname === item.value || pathname.startsWith(`${item.value}/`)
@@ -99,7 +97,7 @@ export function Sidebar({
         ) : (
           <OrganizationMenu
             anchor={header}
-            organization={data?.organization}
+            organization={data.organization}
             actions={actions.organization}
             onSettings={() => navigate(surfaceHref(scope, '/settings/members'))}
             onOpen={() => actions.warmSettings?.('members')}
@@ -127,10 +125,10 @@ export function Sidebar({
                   activeWorkspace={activeWorkspace}
                   navigate={navigate}
                 />
-                {data?.chatsAvailable !== false && (
+                {data.chatsAvailable !== false && (
                   <ChatsSection
                     chats={chats}
-                    status={data?.status?.chats}
+                    status={data.status?.chats}
                     activeChat={activeChat}
                     actions={actions.chats}
                     navigate={navigate}
@@ -142,13 +140,12 @@ export function Sidebar({
         </Activity>
         {settings && (
           <ScrollArea label='Settings navigation' hideScrollbar>
-            <SettingsNavigation section={settingsSection} groups={data?.settingsNavigation} />
+            <SettingsNavigation section={settingsSection} groups={data.settingsNavigation} />
           </ScrollArea>
         )}
       </div>
       <footer ref={footer} className={styles.footer}>
         {!settings &&
-          data &&
           accountName &&
           (actions.signOut ? (
             <AccountMenu

@@ -271,7 +271,7 @@ export default function AuditLogsSection({ organization }: SettingsSectionProps)
         </SettingsSection>
       ) : feed.isLoading ? null : scope.isUnavailable ? (
         <FailureNotice
-          message='Couldn’t check that workspace'
+          message='Failed to check that workspace'
           retrying={retrying}
           onRetry={() => void retry()}
         />

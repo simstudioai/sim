@@ -8,18 +8,13 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  bindPreviewWheelZoom,
-  Chip,
-  chipFieldSurfaceClass,
-  cn,
-  Modal,
-  ModalClose,
-  ModalContent,
-  ModalTrigger,
-  Slider,
-} from '@sim/emcn-legacy'
-import { Minus, Plus } from '@sim/emcn-legacy/icons'
+import { Minus, Plus } from '../../icons'
+import { cn } from '../../lib/cn'
+import { bindPreviewWheelZoom } from '../../lib/preview-wheel-zoom'
+import { Chip } from '../chip/chip'
+import { chipFieldSurfaceClass } from '../chip/chrome'
+import { Modal, ModalClose, ModalContent, ModalTrigger } from '../modal/modal'
+import { Slider } from '../slider/slider'
 
 export interface LightboxProps {
   /** A button that opens the viewer. */

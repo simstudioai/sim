@@ -29,18 +29,16 @@
  *   `executor/handlers/agent/agent-handler.ts` → `agent/handler.ts`). The documented component
  *   convention `feature/feature.tsx` is an exact match, not a prefix, so it is unaffected.
  *
- * Existing violations are recorded in `scripts/check-file-names.baseline.json`. A new violation
- * fails; so does a baseline entry that no longer occurs, so the baseline only ever shrinks.
- * Regenerate it after renaming files with `bun run scripts/check-file-names.ts --update`.
+ * Any violation fails. A name forced by something outside our control becomes an exception in the
+ * list above, with the reason.
  *
  * Run: `bun run check:file-names`
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 const ROOT = path.resolve(import.meta.dir, '..')
-const BASELINE = path.join(ROOT, 'scripts/check-file-names.baseline.json')
 
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/
 const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -207,70 +205,20 @@ const HOW_TO_FIX: Record<Rule, string> = {
     'The parent folder already names the domain; drop the repeated prefix (lib/logs/log-views.ts → lib/logs/views.ts). If the short name collides, pick a more specific one.',
 }
 
-function key(violation: Violation): string {
-  return `${violation.rule}\t${violation.file}`
-}
-
 const violations = sourceFiles().flatMap(check)
-const byKey = new Map(violations.map((violation) => [key(violation), violation]))
-const current = [...byKey.keys()].sort()
 
-/**
- * The committed baseline. A missing file fails closed: restore it from git. `--update --init`
- * is the only way to create one, and it accepts every current violation.
- */
-function readBaseline(current: string[]): string[] {
-  if (existsSync(BASELINE)) return JSON.parse(readFileSync(BASELINE, 'utf8'))
-  if (process.argv.includes('--update') && process.argv.includes('--init')) return current
-  console.error(
-    `✗ ${path.relative(ROOT, BASELINE)} is missing. Restore it from git; ` +
-      'create a new one only with --update --init.'
-  )
-  process.exit(1)
-}
-
-const baseline = new Set<string>(readBaseline(current))
-const added = current.filter((entry) => !baseline.has(entry))
-
-if (process.argv.includes('--update')) {
-  // Shrink-only: drop fixed entries, never admit a new one, and write nothing if refusing.
-  const kept = current.filter((entry) => baseline.has(entry))
-  for (const entry of added) {
-    const violation = byKey.get(entry) as Violation
-    console.error(`✗ not baselined — rename: ${violation.file} → ${violation.expected}`)
-  }
-  if (added.length) process.exit(1)
-  writeFileSync(BASELINE, `${JSON.stringify(kept, null, 2)}\n`)
-  console.log(`Wrote ${kept.length} baseline entries to ${path.relative(ROOT, BASELINE)}`)
-  process.exit(0)
-}
-
-const currentSet = new Set(current)
-const stale = [...baseline].filter((entry) => !currentSet.has(entry))
-
-if (added.length || stale.length) {
+if (violations.length > 0) {
   const rules = new Set<Rule>()
-  for (const entry of added) {
-    const violation = byKey.get(entry) as Violation
+  for (const violation of violations) {
     rules.add(violation.rule)
     console.error(`✗ ${violation.rule}: ${violation.file} → expected ${violation.expected}`)
   }
   for (const rule of rules) console.error(`  ${rule}: ${HOW_TO_FIX[rule]}`)
-  if (added.length) {
-    console.error(
-      `\n${added.length} new file-name violation(s). Rename the file and update its importers; ` +
-        'never add a new file to the baseline. A name mandated by an outside tool goes in the ' +
-        'allowlist at the top of scripts/check-file-names.ts with a comment saying why.'
-    )
-  }
-  if (stale.length) {
-    for (const entry of stale) console.error(`  fixed: ${entry.replace('\t', ' ')}`)
-    console.error(
-      `\n${stale.length} baseline entr${stale.length === 1 ? 'y is' : 'ies are'} fixed — shrink the ` +
-        'baseline: bun run scripts/check-file-names.ts --update'
-    )
-  }
+  console.error(
+    `\n${violations.length} file-name violation(s). Rename the file and update its importers. A ` +
+      'name forced by an outside tool becomes a documented exception in scripts/check-file-names.ts.'
+  )
   process.exit(1)
 }
 
-console.log(`✓ file names (${current.length} baselined exceptions)`)
+console.log('✓ file names')

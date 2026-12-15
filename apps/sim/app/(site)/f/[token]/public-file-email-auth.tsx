@@ -114,7 +114,7 @@ export function PublicFileEmailAuth({ token }: PublicFileEmailAuthProps) {
           <AuthSubmitButton
             disabled={!email.trim()}
             loading={requestOtp.isPending}
-            loadingLabel='Sending code...'
+            loadingLabel='Sending code…'
           >
             Continue
           </AuthSubmitButton>

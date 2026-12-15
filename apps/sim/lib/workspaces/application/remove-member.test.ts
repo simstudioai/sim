@@ -73,7 +73,7 @@ function queueWorkspace(
     {
       ownerId: options.ownerId ?? 'owner',
       billedAccountUserId: options.billedAccountUserId ?? 'billing',
-      organizationId: options.organizationId ?? null,
+      teamOrganizationId: options.organizationId ?? null,
     },
   ])
   queueTableRows(
@@ -82,7 +82,10 @@ function queueWorkspace(
       ? []
       : [{ userId: options.userId ?? 'target', permissionType: options.role ?? 'read' }]
   )
-  if (options.organizationId) queueTableRows(schemaMock.member, [{ id: 'org-member' }])
+  if (options.organizationId)
+    queueTableRows(schemaMock.member, [
+      { memberId: 'org-member', organizationId: options.organizationId, kind: 'team' },
+    ])
 }
 
 const remove = (userId = 'target', principal: Principal = delegated) =>

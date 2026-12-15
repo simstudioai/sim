@@ -193,7 +193,6 @@ export const humanInTheLoopManagerMock = {
     humanInTheLoopManagerMockFns.mockUpdateResumeOutputInAggregationBuffers,
   createResumeAttemptTimeoutController:
     humanInTheLoopManagerMockFns.mockCreateResumeAttemptTimeoutController,
-  extractResumeBillingAttributionFromSnapshot:
     humanInTheLoopManagerMockFns.mockExtractResumeBillingAttributionFromSnapshot,
   computeEarliestResumeAt: humanInTheLoopManagerMockFns.mockComputeEarliestResumeAt,
   PauseResumeManager: {

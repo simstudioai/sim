@@ -16,13 +16,12 @@ import { PanelResizer } from '@/app/(product)/_components/panel-resizer/panel-re
 import styles from '@/app/(product)/_components/platform-shell/platform-shell.module.css'
 import { useShellShortcuts } from '@/app/(product)/_components/platform-shell/shell-shortcuts'
 import { WindowHistoryButtons } from '@/app/(product)/_components/platform-shell/window-history'
-import { useSessionShell } from '@/app/(product)/_components/session/shell-actions'
 import { orderSidebarItems } from '@/app/(product)/_components/sidebar/collection-order'
 import { Sidebar } from '@/app/(product)/_components/sidebar/sidebar'
 import { useSidebarLayout } from '@/app/(product)/_components/sidebar/sidebar-layout'
 import { SidebarToolbar } from '@/app/(product)/_components/sidebar/sidebar-toolbar'
-import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
-import { useLiveShellActions } from '@/app/(product)/_lib/data/shell-context'
+import { isMeetingWindowPath } from '@/app/(product)/_lib/data/meetings-model'
+import { useShell } from '@/app/(product)/_lib/data/shell-context'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import { openLinkInNewTab } from '@/app/(product)/_lib/shared/row-links'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
@@ -39,50 +38,38 @@ function useSurfacePath(): { pathname: string; surfacePath: string } {
   return { pathname, surfacePath }
 }
 
-/**
- * The floating window Sim Desktop opens beside a call it records (`/meetings/<id>/live`): a page of
- * its own, drawn without the sidebar, the desktop bar, the banner or the command menu.
- */
-function isMeetingWindowPath(surfacePath: string): boolean {
-  return /^\/meetings\/[^/]+\/live$/.test(surfacePath)
-}
-
-interface MeetingWindowFrameProps {
-  data: ShellData | null
-  children: ReactNode
-}
-
-/** The floating meeting window: its page alone, with none of the shell's chrome or shortcuts. */
-function MeetingWindowFrame({ data, children }: MeetingWindowFrameProps) {
-  return (
-    <PageCommandsProvider>
-      <div className={styles.window}>
-        <Suspense fallback={null}>{children}</Suspense>
-      </div>
-      <NotificationTray history={data?.notifications ?? []} navigate={openLinkInNewTab} />
-    </PageCommandsProvider>
-  )
-}
-
 interface PlatformShellProps {
-  data: ShellData | null
   /** A row of its own below any native titlebar, where the window controls stay reachable. */
   banner?: ReactNode
   children: ReactNode
 }
 
-export function PlatformShell({ data, banner, children }: PlatformShellProps) {
-  const { surfacePath } = useSurfacePath()
-  if (isMeetingWindowPath(surfacePath))
-    return <MeetingWindowFrame data={data}>{children}</MeetingWindowFrame>
+/**
+ * The floating meeting window: its page alone, with none of the shell's chrome or shortcuts. It
+ * keeps the session's banner, so an expired session signs out here too.
+ */
+function MeetingWindowFrame({ banner, children }: PlatformShellProps) {
+  const { data } = useShell()
   return (
-    <ProductShell data={data} banner={banner}>
-      {children}
-    </ProductShell>
+    <PageCommandsProvider>
+      <div className={styles.window}>
+        {banner}
+        <Suspense fallback={null}>{children}</Suspense>
+      </div>
+      <NotificationTray history={data.notifications} navigate={openLinkInNewTab} />
+    </PageCommandsProvider>
   )
 }
 
-function ProductShell({ data, banner, children }: PlatformShellProps) {
+export function PlatformShell({ banner, children }: PlatformShellProps) {
+  const { surfacePath } = useSurfacePath()
+  if (isMeetingWindowPath(surfacePath))
+    return <MeetingWindowFrame banner={banner}>{children}</MeetingWindowFrame>
+  return <ShellFrame banner={banner}>{children}</ShellFrame>
+}
+
+/** The sidebar, the desktop bar, the banner row and the command menu around every other page. */
+function ShellFrame({ banner, children }: PlatformShellProps) {
   const shellRef = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const scrollEdges = useScrollEdges<HTMLDivElement>('vertical', { viewport: content })
@@ -95,13 +82,11 @@ function ProductShell({ data, banner, children }: PlatformShellProps) {
   const compact = useCompactViewport('navigation')
   const desktop = useDesktopHost()
   const drawerRef = useRef<HTMLDialogElement>(null)
-  const liveActions = useLiveShellActions()
-  const session = useSessionShell(liveActions ? null : data)
-  const actions = liveActions ?? session.actions
+  const { data, actions } = useShell()
   const settingsEntry = useRef<string | null>(null)
   const settings = surfacePath.startsWith('/settings')
   const settingsDestinations: readonly { key: string; title: string }[] =
-    data?.settingsNavigation?.flatMap((group) => group.items) ?? []
+    data.settingsNavigation?.flatMap((group) => group.items) ?? []
   const section = settings
     ? settingsDestinations.find((item) => item.key === (surfacePath.split('/')[2] || 'general'))
     : undefined
@@ -112,19 +97,15 @@ function ProductShell({ data, banner, children }: PlatformShellProps) {
   const connect = surfacePath === '/connect' || surfacePath.startsWith('/connect/')
   const people = surfacePath === '/people' || surfacePath.startsWith('/people/')
   const meetings = surfacePath === '/meetings' || surfacePath.startsWith('/meetings/')
-  const workspace = data?.workspaces.find((item) => item.id === location?.id)
+  const workspace = data.workspaces.find((item) => item.id === location?.id)
   const scrollingPage = home || connect || Boolean(location && !location.detail)
   const chats = orderSidebarItems(
-    liveActions ? (data?.chats ?? []) : session.chats,
+    data.chats,
     chatOrder,
     (item) => item.title,
     (left, right) => compareStrings(right.updatedAt ?? '', left.updatedAt ?? '')
   )
-  const workspaces = orderSidebarItems(
-    liveActions ? (data?.workspaces ?? []) : session.workspaces,
-    workspaceOrder,
-    (item) => item.name
-  )
+  const workspaces = orderSidebarItems(data.workspaces, workspaceOrder, (item) => item.name)
   const chatTitle = activeChat && (chats.find((item) => item.id === activeChat)?.title ?? 'Chat')
   const pageTitle = location
     ? (workspace?.name ?? 'Workspace')
@@ -179,8 +160,8 @@ function ProductShell({ data, banner, children }: PlatformShellProps) {
   }
   const toolbar = (
     <SidebarToolbar
-      items={data?.inbox ?? []}
-      showInbox={!data?.unbacked?.includes('inbox')}
+      items={data.inbox}
+      showInbox={!data.unbacked?.includes('inbox')}
       navigate={navigate}
       onSearch={() => setCommand(true)}
       onCollapse={toggle}
@@ -188,7 +169,7 @@ function ProductShell({ data, banner, children }: PlatformShellProps) {
   )
   const sidebar = (
     <Sidebar
-      data={data && { ...data, workspaces }}
+      data={{ ...data, workspaces }}
       actions={actions}
       chats={chats}
       activeChat={activeChat}
@@ -294,10 +275,10 @@ function ProductShell({ data, banner, children }: PlatformShellProps) {
           navigate={navigate}
           chats={chats}
           workspaces={workspaces}
-          destinations={data?.destinations}
+          destinations={data.destinations}
         />
       </div>
-      <NotificationTray history={data?.notifications ?? []} navigate={navigate} />
+      <NotificationTray history={data.notifications} navigate={navigate} />
     </PageCommandsProvider>
   )
 }

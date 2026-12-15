@@ -1,11 +1,5 @@
 import { db } from '@sim/db'
-import {
-  member,
-  organization,
-  permissions,
-  workflow,
-  workspace as workspaceTable,
-} from '@sim/db/schema'
+import { permissions, workflow, workspace as workspaceTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
@@ -16,6 +10,7 @@ import {
   changeWorkspaceStoragePayerInTx,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('WorkspaceUtils')
 
@@ -69,20 +64,12 @@ async function getOrgAdminWorkspaceRows(
   scope: WorkspaceScope = 'active',
   organizationId?: string
 ): Promise<Array<typeof workspaceTable.$inferSelect>> {
-  const [membership] = await db
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(
-      and(
-        eq(member.userId, userId),
-        eq(organization.kind, 'team'),
-        organizationId ? eq(member.organizationId, organizationId) : undefined
-      )
-    )
-    .limit(1)
-
-  if (!membership || !isOrgAdminRole(membership.role)) {
+  const membership = await getUserTeamMembership(userId)
+  if (
+    !membership ||
+    !isOrgAdminRole(membership.role) ||
+    (organizationId && membership.organizationId !== organizationId)
+  ) {
     return []
   }
 

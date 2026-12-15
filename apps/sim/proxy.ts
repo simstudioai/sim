@@ -520,8 +520,6 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
 export const config = {
   matcher: [
     '/', // Session hint and self-hosted sign-in redirects; the root route serves the rest
-    '/w', // Legacy /w redirect
-    '/w/:path*', // Legacy /w/* redirects
     '/workspace/:path*', // New workspace routes
     '/home', // App entry
     '/o', // Organization surface

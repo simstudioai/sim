@@ -7,8 +7,7 @@
  * change or disappear. `check:sdk-names` proves the file covers the registry; it cannot see a
  * rename, because the renamed file is just as complete. This check compares the working-tree files
  * with the ones at the merge-base and fails on any base entry that is missing or different. New
- * entries pass. A base that has no names yet means everything is new; a base from before the
- * per-block split is read from its single `sdk-names.json`.
+ * entries pass. A base that has no names yet means everything is new.
  *
  * Usage:
  *   bun run scripts/check-sdk-names-frozen.ts [baseRef]   # base defaults to origin/staging
@@ -22,8 +21,6 @@ import { compareStrings } from '@sim/utils/string'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const NAMES_DIR = 'apps/sim/blocks/sdk-names'
-/** The single file the names lived in before the per-block split. */
-const LEGACY_NAMES_PATH = 'apps/sim/blocks/sdk-names.json'
 
 /** The maps under a block entry whose every key is frozen once it reaches the base. */
 const NAME_MAPS = ['methods', 'triggers'] as const
@@ -146,11 +143,7 @@ function readBase(baseRef: string): unknown {
     throw new Error(`Cannot resolve '${baseRef}'. Fetch it before running this check.`)
   }
   const files = readTreeFiles(mergeBase)
-  if (files.length > 0) return namesFromFiles(files)
-  if (git(['cat-file', '-e', `${mergeBase}:${LEGACY_NAMES_PATH}`]) === null) return null
-  const text = git(['show', `${mergeBase}:${LEGACY_NAMES_PATH}`])
-  if (text === null) throw new Error(`Cannot read ${LEGACY_NAMES_PATH} at ${mergeBase}.`)
-  return JSON.parse(text)
+  return files.length > 0 ? namesFromFiles(files) : null
 }
 
 function readHead(): { blocks: Record<string, unknown> } {

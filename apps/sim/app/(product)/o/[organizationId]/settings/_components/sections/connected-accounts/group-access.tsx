@@ -163,7 +163,7 @@ export function GroupAccess({
               ? `Edit ${data.workspaces.find((item) => item.id === editing.workspaceId)?.name} access`
               : 'Add workspace'
           }
-          confirmLabel={existing ? 'Save access' : 'Add workspace'}
+          confirmLabel={existing ? 'Save' : 'Add workspace'}
           confirmDisabled={!editing.workspaceId || !editing.types.length}
           onConfirm={() =>
             actions.saveGrants(
@@ -235,7 +235,7 @@ export function GroupAccess({
         target={removing}
         onClose={() => setRemoving(undefined)}
         title={({ name }) => `Remove ${name}`}
-        description='The workspace can no longer use accounts from this pool.'
+        description='The workspace can no longer use accounts from this pool'
         confirmLabel='Remove'
         pendingLabel='Removing…'
         onConfirm={({ workspaceId }) =>

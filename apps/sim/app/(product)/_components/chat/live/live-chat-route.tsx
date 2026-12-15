@@ -25,7 +25,7 @@ export async function LiveChatRoute({ chatId, searchParams }: LiveChatRouteProps
   const surface = await readOrganizationSurface()
   // A tab left open on an organization the viewer has left, such as a retired personal one.
   if (surface.status === 'denied') {
-    const href = deniedSurfaceHref(surface.retired)
+    const href = await deniedSurfaceHref(surface.retired)
     if (href) redirect(href)
     notFound()
   }

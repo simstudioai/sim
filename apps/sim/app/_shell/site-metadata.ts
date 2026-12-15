@@ -1,5 +1,5 @@
 import { INTEGRATION_COUNT_LABEL } from '@sim/deployment-config/integration-claims'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
 const SUMMARY_FULL = `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code. Trusted by over 100,000 builders — from startups to Fortune 500 companies. SOC 2 Type II audited.`
@@ -113,4 +113,15 @@ export const SITE_METADATA: Metadata = {
     'msapplication-TileColor': '#33C482',
     'msapplication-config': 'none',
   },
+}
+
+/** The viewport every root layout exports, the product's too; Next reads it only from a layout. */
+export const SITE_VIEWPORT: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  interactiveWidget: 'resizes-content',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c0c0c' },
+  ],
 }

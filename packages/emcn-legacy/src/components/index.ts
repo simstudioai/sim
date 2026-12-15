@@ -10,7 +10,6 @@ export {
 export {
   chipContentIconClass,
   chipContentLabelClass,
-  chipFieldSurfaceClass,
   chipFilledFillTokens,
   chipGeometryClass,
   chipHoverSurfaceClass,
@@ -68,28 +67,18 @@ export { Info } from './info/info'
 export { Input } from './input/input'
 export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
-export {
-  Modal,
-  ModalClose,
-  ModalContent,
-  ModalTrigger,
-  useNativeSurfaceOcclusionReady,
-} from './modal/modal'
+export { useNativeSurfaceOcclusionReady } from './modal/modal'
 export { OverflowText, overflowFadeSizeClass } from './overflow-text/overflow-text'
-export { POPOVER_ANIMATION_CLASSES } from './popover/animation'
 export {
   Popover,
   PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from './popover/popover'
-export { RowActions, rowActionsGroupClass } from './row-actions/row-actions'
 export { SecretInput } from './secret-input/secret-input'
 export { SecretReveal } from './secret-reveal/secret-reveal'
-export { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './sim-wordmark/paths'
 export { SimWordmark } from './sim-wordmark/sim-wordmark'
 export { Skeleton } from './skeleton/skeleton'
-export { Slider } from './slider/slider'
 export {
   LogoPage,
   StatusPageContent,

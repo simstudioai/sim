@@ -11,6 +11,8 @@ import { vi } from 'vitest'
  * (see {@link registrationFlagAccessors}), so set the mode instead.
  */
 interface EnvFlagsMockState {
+  /** The verified license; `null` with no `SIM_LICENSE_KEY`, the real default. */
+  deploymentLicense: unknown
   isProd: boolean
   isDev: boolean
   isTest: boolean
@@ -62,6 +64,7 @@ interface EnvFlagsMockState {
 }
 
 const defaultEnvFlagsState: EnvFlagsMockState = {
+  deploymentLicense: null,
   isProd: false,
   isDev: false,
   isTest: true,

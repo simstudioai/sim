@@ -1,11 +1,13 @@
 import { db } from '@sim/db'
-import { member, permissions, workspace } from '@sim/db/schema'
+import { permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq } from 'drizzle-orm'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
@@ -23,7 +25,7 @@ export async function removeWorkspaceMemberRecord(
     .select({
       ownerId: workspace.ownerId,
       billedAccountUserId: workspace.billedAccountUserId,
-      organizationId: workspace.organizationId,
+      teamOrganizationId: payerOrganizationIdSql(workspace.organizationId),
     })
     .from(workspace)
     .where(eq(workspace.id, workspaceId))
@@ -33,7 +35,11 @@ export async function removeWorkspaceMemberRecord(
     throw new OrchestrationError('not_found', 'Workspace not found')
   }
 
-  const organizationId = workspaceRow[0].organizationId
+  /**
+   * Only a team's admins inherit workspace admin, and only a team membership holds a seat: a
+   * workspace can sit in someone's personal organization while billed to another person.
+   */
+  const organizationId = workspaceRow[0].teamOrganizationId
 
   const isSelf = userId === actorId
 
@@ -129,13 +135,9 @@ export async function removeWorkspaceMemberRecord(
   let reconciliationPending = false
   try {
     if (organizationId && userId !== workspaceRow[0].billedAccountUserId) {
-      const [orgMembership] = await db
-        .select({ id: member.id })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-        .limit(1)
+      const teamMembership = await getUserTeamMembership(userId)
 
-      if (orgMembership) {
+      if (teamMembership?.organizationId === organizationId) {
         /**
          * Remove the org membership + seat only when this is the member's last
          * access to any org workspace. The remaining-access check and the
@@ -147,7 +149,7 @@ export async function removeWorkspaceMemberRecord(
         const removal = await removeUserFromOrganization({
           userId,
           organizationId,
-          memberId: orgMembership.id,
+          memberId: teamMembership.memberId,
           actor: { type: 'user', userId: actorId },
           requireNoOrgWorkspaceAccess: true,
           /** Leaving a workspace must not sign the leaver out of Sim. */

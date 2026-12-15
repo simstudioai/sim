@@ -41,7 +41,6 @@ vi.mock('@/lib/execution/remote-sandbox/session-files', () => ({
 vi.mock('@/lib/execution/remote-sandbox/session-file-snapshot', () => ({
   openSessionFileSnapshot: vi.fn(),
 }))
-vi.mock('@/lib/mothership/chat/delegation', () => ({ mintDelegationToken: async () => 'fixture' }))
 
 import {
   admitContent,

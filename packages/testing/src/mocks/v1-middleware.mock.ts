@@ -168,20 +168,16 @@ export const v1MiddlewareMockFns = {
  * ```
  */
 export const v1MiddlewareMock = {
-  requireRateLimitUserId: v1MiddlewareMockFns.mockRequireRateLimitUserId,
   capabilityGovernedUserId: v1MiddlewareMockFns.mockCapabilityGovernedUserId,
   tableAccessPrincipal: v1MiddlewareMockFns.mockTableAccessPrincipal,
   requireRateLimitPrincipal: v1MiddlewareMockFns.mockRequireRateLimitPrincipal,
   checkRateLimit: v1MiddlewareMockFns.mockCheckRateLimit,
   authenticateRequest: v1MiddlewareMockFns.mockAuthenticateRequest,
   createRateLimitResponse: v1MiddlewareMockFns.mockCreateRateLimitResponse,
-  resolveCapabilityRefusal: v1MiddlewareMockFns.mockResolveCapabilityRefusal,
-  resolveWorkspaceScope: v1MiddlewareMockFns.mockResolveWorkspaceScope,
   resolveWorkspaceAccess: v1MiddlewareMockFns.mockResolveWorkspaceAccess,
   checkWorkspaceScope: v1MiddlewareMockFns.mockCheckWorkspaceScope,
   checkOrganizationPersonalKeyRefusal: v1MiddlewareMockFns.mockCheckOrganizationPersonalKeyRefusal,
   concealedWorkspaceAccessResponse: v1MiddlewareMockFns.mockConcealedWorkspaceAccessResponse,
-  resolveWorkspaceRequestActor: v1MiddlewareMockFns.mockResolveWorkspaceRequestActor,
   requireWorkspaceRequestActor: v1MiddlewareMockFns.mockRequireWorkspaceRequestActor,
   validateWorkspaceAccess: v1MiddlewareMockFns.mockValidateWorkspaceAccess,
   v1ValidationErrorResponse: v1MiddlewareMockFns.mockV1ValidationErrorResponse,

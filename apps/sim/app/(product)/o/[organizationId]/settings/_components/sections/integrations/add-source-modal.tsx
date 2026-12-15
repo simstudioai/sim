@@ -53,7 +53,7 @@ export function AddSourceModal({
           const sourceReady = ready && !availabilityStatus
           const description =
             availabilityStatus === 'error'
-              ? 'Could not check availability'
+              ? 'Failed to check availability'
               : !sourceReady
                 ? undefined
                 : !available

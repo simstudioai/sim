@@ -31,7 +31,7 @@ export function makeStreamLoopDeps(overrides: Partial<StreamLoopDeps> = {}): Str
     assistantId: 'assistant-1',
     expectedGen: 1,
     options: {},
-    setError: vi.fn(),
+    raiseError: vi.fn(),
     setPendingMessages: vi.fn(),
     setResolvedChatId: vi.fn(),
     adoptResolvedChatId: vi.fn(),

@@ -6,8 +6,8 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { createCopilotChatPrincipal } from '@/lib/mothership/auth/application-delegation'
 import { defineAuthorizedChatUseCase } from '@/lib/mothership/chat/application/authorized-chat-use-case'
 import { resolveOwnedChatContext } from '@/lib/mothership/chat/application/context'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { resolveWorkspaceShellOrganizationId } from '@/lib/workspaces/application/workspace-shell'
 
 export const WORKSPACE_TARGET_AUDIENCE = 'sim:workspaces'
 const targetOperation = defineWorkspaceOperation({
@@ -58,11 +58,7 @@ export const authorizeChatWorkspaceTarget = defineAuthorizedChatUseCase({
     if (
       (context.workspaceId && context.workspaceId !== target.workspaceId) ||
       (context.organizationId &&
-        context.organizationId !==
-          (await resolveWorkspaceShellOrganizationId(
-            target.workspaceOrganizationId ?? null,
-            context.userId
-          )))
+        context.organizationId !== (await getViewerOrganizationId(context.userId)))
     )
       throw new OrchestrationError('not_found', 'Workspace not found in this conversation')
     const principal = createCopilotChatPrincipal(

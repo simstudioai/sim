@@ -2,20 +2,27 @@
 
 import { type ComponentType, type ReactNode, useState } from 'react'
 import { ActivityStream } from '@/components/mothership-chat/message-content/components/agent-group/activity-stream'
-import {
-  collectGroupTools,
-  hasAgentGroupItemContent,
-} from '@/components/mothership-chat/message-content/components/agent-group/agent-group-content'
 import { BrowserAgentIcon } from '@/components/mothership-chat/message-content/components/agent-group/browser-agent-icon'
 import { renderInlineMarkdown } from '@/components/mothership-chat/message-content/components/agent-group/inline-markdown'
+import { MainAgentActivity } from '@/components/mothership-chat/message-content/components/agent-group/main-agent-activity'
+import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
+import { useToolCallTitle } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-title'
+import { getAgentIcon } from '@/components/mothership-chat/message-content/utils'
+import { ActivityTextColumn } from '@/components/ui/activity-status'
+import { ThinkingLoader } from '@/components/ui/thinking-loader'
+import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
+import {
+  type AgentGroupItem,
+  collectGroupTools,
+  hasAgentGroupItemContent,
+} from '@/lib/mothership/chat/agent-group'
 import {
   getActiveBrowserTakeover,
   getLaneLiveIndicator,
   hasPendingInteraction,
   isLaneWorking,
   type LaneLiveIndicator,
-} from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
-import { MainAgentActivity } from '@/components/mothership-chat/message-content/components/agent-group/main-agent-activity'
+} from '@/lib/mothership/chat/lane-activity'
 import {
   getActivityHeaderTool,
   getActivityStatusTool,
@@ -23,44 +30,15 @@ import {
   getInProgressActivityLabel,
   isAwaitingTitle,
   THINKING_LABEL,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
-import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
-import { useToolCallTitle } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-title'
-import {
-  getActivityAttentionKey,
-  needsToolInput,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-interactions'
-import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
-import { getAgentIcon } from '@/components/mothership-chat/message-content/utils'
-import { ActivityTextColumn } from '@/components/ui/activity-status'
-import { ThinkingLoader } from '@/components/ui/thinking-loader'
-import { isBrowserAgentAvailable } from '@/lib/browser-agent/transport'
+} from '@/lib/mothership/chat/tool-activity-labels'
+import { getActivityAttentionKey, needsToolInput } from '@/lib/mothership/chat/tool-interactions'
+import { isToolDone } from '@/lib/mothership/chat/tool-status'
 import { type ToolCallData, ToolCallStatus } from '@/lib/mothership/chat/types'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
 import { getToolDisplayTitle } from '@/lib/mothership/tools/display'
 import { RETIRED_BROWSER_REQUEST_TAKEOVER_ID } from '@/lib/mothership/tools/retired-tools'
 import { useSmoothText } from '@/hooks/use-smooth-text'
-
-/**
- * A subagent group nested inside another agent's output. Carries the same shape
- * as a top-level group so {@link AgentGroupView} can render it recursively, which is
- * how deterministic parent/child nesting (e.g. Deploy inside Workflow) is drawn.
- */
-export interface NestedAgentGroup {
-  error?: string
-  id: string
-  agentName: string
-  agentLabel: string
-  items: AgentGroupItem[]
-  isDelegating: boolean
-  isOpen: boolean
-}
-
-export type AgentGroupItem =
-  | { type: 'text'; content: string }
-  | { type: 'tool'; data: ToolCallData }
-  | { type: 'agent_group'; group: NestedAgentGroup }
 
 export interface AgentGroupProps {
   activity?: ToolActivity

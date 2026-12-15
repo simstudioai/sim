@@ -2,10 +2,8 @@
 
 import { useEffect, useEffectEvent } from 'react'
 import { Button } from '@sim/emcn/button'
-import { getErrorMessage } from '@sim/utils/errors'
 import { notFound, useRouter, useSearchParams } from 'next/navigation'
 import { workspacePath } from '@/lib/navigation/paths'
-import { toast } from '@/lib/toast/sink'
 import { DetailSplit } from '@/app/(product)/_components/workspace/detail-split/detail-split'
 import { RunDetails } from '@/app/(product)/_components/workspace/logs/run-details/run-details'
 import {
@@ -125,22 +123,6 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
   const { run } = live
   const { workflowId, openWorkflowId, retryable, stoppable } = live.commands
   const stopping = live.commands.stopping || commands.stopping(executionId)
-  const stop = async (id: string) => {
-    try {
-      await commands.stop(id, executionId)
-      toast.success('Run stopped')
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to stop run'))
-    }
-  }
-  const retry = async (id: string) => {
-    try {
-      await commands.retry(id, executionId)
-      toast.success('Retry started')
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to retry run'))
-    }
-  }
   return (
     <RunDetails
       key={executionId}
@@ -191,7 +173,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
                 Object.fromEntries(search.entries())
               )}
             >
-              View snapshot
+              Open snapshot
             </Button>
           )}
           {run.status === 'failed' && live.commands.snapshot && commands.canTroubleshoot && (
@@ -208,7 +190,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
               variant='outline'
               size='sm'
               disabled={stopping}
-              onClick={() => void stop(workflowId)}
+              onClick={() => void commands.stop(workflowId, executionId)}
             >
               {stopping ? 'Stopping…' : 'Stop run'}
             </Button>
@@ -218,7 +200,7 @@ export function LiveRun({ workspaceId, executionId, back }: LiveRunProps) {
               variant='outline'
               size='sm'
               disabled={commands.retrying}
-              onClick={() => void retry(workflowId)}
+              onClick={() => void commands.retry(workflowId, executionId)}
             >
               {commands.retrying ? 'Retrying…' : 'Retry'}
             </Button>

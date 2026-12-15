@@ -37,7 +37,7 @@ interface WorkflowEditorProps {
   workflowId: string
 }
 
-/** Mod+F from outside a field: the legacy panel's "focus toolbar search", on the Toolbar tab. */
+/** Mod+Alt+F from outside a field: focuses the Toolbar tab's search. */
 function ToolbarSearchCommand({ toolbarRef }: { toolbarRef: RefObject<ToolbarRef | null> }) {
   const [, select] = useRightPanelTab()
   useRegisterGlobalCommands(() => [

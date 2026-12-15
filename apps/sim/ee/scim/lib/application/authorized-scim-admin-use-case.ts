@@ -1,9 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { recordScimAuditEntries, type ScimAuditEntry } from '@/ee/scim/lib/application/audit'
 import type { ScimAdminOperation, ScimAdminPrincipal } from '@/ee/scim/lib/application/operations'
 import { isScimEntitledForOrganization } from '@/ee/scim/lib/entitlement'
@@ -68,21 +66,14 @@ export function defineAuthorizedScimAdminUseCase<
     async execute({ principal, input, request }) {
       requireScimAdminPrincipal(principal, definition.operation)
 
-      const [membership] = await db
-        .select({ role: member.role })
-        .from(member)
-        .where(
-          and(eq(member.organizationId, input.organizationId), eq(member.userId, principal.userId))
-        )
-        .limit(1)
-
-      if (!membership) {
+      const role = await getOrganizationMemberRole(input.organizationId, principal.userId)
+      if (!role) {
         throw new ForbiddenOperationError(
           'ORGANIZATION_MEMBERSHIP_REQUIRED',
           'Not a member of the requested organization'
         )
       }
-      if (!definition.operation.organizationRoles.some((role) => role === membership.role)) {
+      if (!definition.operation.organizationRoles.some((allowed) => allowed === role)) {
         throw new ForbiddenOperationError(
           'ORGANIZATION_ADMIN_REQUIRED',
           'Organization admin or owner role required'

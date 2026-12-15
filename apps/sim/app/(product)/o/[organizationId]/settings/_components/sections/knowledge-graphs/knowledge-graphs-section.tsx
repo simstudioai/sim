@@ -11,7 +11,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
-import { useKnowledgeGraphs } from '@/app/(product)/_lib/shared/knowledge-graphs'
+import { useKnowledgeGraphs } from '@/app/(product)/_lib/data/knowledge-graphs'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 
 export default function KnowledgeGraphsSection({ organization }: SettingsSectionProps) {

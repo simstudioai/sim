@@ -237,21 +237,17 @@ it('offers no Skills or MCPs tab without a workspace', async () => {
   expect(offeredTabs()).not.toContain('mcps')
 })
 
-it('withholds the tabs and secrets links the viewer’s permission group withholds in Settings', async () => {
+it('withholds the tabs and secret creation the viewer’s permission group withholds in Settings', async () => {
   restrictions = { disableMcpTools: true, disableSkills: true, hideSecretsTab: true }
   await render('?tab=credentials')
   expect(offeredTabs()).not.toContain('skills')
   expect(offeredTabs()).not.toContain('mcps')
-  const links = [...container.querySelectorAll('a[href]')].map((link) => link.getAttribute('href'))
-  expect(links.filter((href) => href?.includes('settings/secrets'))).toEqual([])
   expect(buttonNamed('Create secret')).toBeUndefined()
 })
 
-it('offers the tabs and secrets links a permission group leaves open', async () => {
+it('offers the tabs and secret creation a permission group leaves open', async () => {
   await render('?tab=credentials')
   expect(offeredTabs()).toEqual(expect.arrayContaining(['skills', 'mcps']))
-  const links = [...container.querySelectorAll('a[href]')].map((link) => link.getAttribute('href'))
-  expect(links.some((href) => href?.includes('settings/secrets'))).toBe(true)
   expect(buttonNamed('Create secret')).toBeDefined()
 })
 

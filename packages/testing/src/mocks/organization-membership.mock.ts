@@ -1,37 +1,26 @@
 import { vi } from 'vitest'
 
-const mockGetUserOrganization = vi.fn()
-
-/**
- * Mirrors the real helper, a team-only read of `getUserOrganization`, so a test sets one membership
- * through `mockGetUserOrganization` for both.
- */
-const mockGetUserTeamMembership = vi.fn(async (...args: unknown[]) => {
-  const membership: { kind?: string } | null | undefined = await mockGetUserOrganization(...args)
-  return membership?.kind === 'team' ? membership : null
-})
-
 /**
  * Controllable mock functions for `@/lib/billing/organizations/membership`.
  *
- * Every function but `mockGetUserTeamMembership` is a bare `vi.fn()` (resolves `undefined`). The
- * lock acquirers therefore behave as instant no-op locks, which is what nearly every consumer
- * wants; set return values for the lookups (`getUserOrganization`, `isSoleOwnerOfPaidOrganization`,
- * …) per test.
+ * Every function is a bare `vi.fn()` (resolves `undefined`). The lock acquirers therefore behave
+ * as instant no-op locks, which is what nearly every consumer wants; set return values for the
+ * lookups (`isSoleOwnerOfPaidOrganization`, …) per test. Membership reads live in
+ * `organization-membership-read.mock`.
  *
  * @example
  * ```ts
  * import { organizationMembershipMockFns } from '@sim/testing/mocks/organization-membership.mock'
  *
- * organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValue({
- *   organizationId: 'org-1', role: 'owner', memberId: 'member-1', kind: 'team',
+ * organizationMembershipMockFns.mockIsSoleOwnerOfPaidOrganization.mockResolvedValue({
+ *   isBlocker: false,
  * })
  * ```
  */
 export const organizationMembershipMockFns = {
   mockAcquireOrgMembershipLock: vi.fn(),
   mockAcquireOrganizationUserMutationLocks: vi.fn(),
-  mockGetOrgMemberIds: vi.fn(),
+  mockAcquireOrganizationJoinLocksTx: vi.fn(),
   mockBlockOrgMembers: vi.fn(),
   mockUnblockOrgMembers: vi.fn(),
   mockRestoreUserProSubscription: vi.fn(),
@@ -45,10 +34,7 @@ export const organizationMembershipMockFns = {
   mockRemoveExternalUserFromOrganizationWorkspaces: vi.fn(),
   mockTransferOrganizationOwnership: vi.fn(),
   mockIsSoleOwnerOfPaidOrganization: vi.fn(),
-  mockGetUserOrganization,
-  mockGetUserTeamMembership,
   mockEnsureUserInOrganization: vi.fn(),
-  mockAddUserToOrganization: vi.fn(),
 }
 
 /**
@@ -63,7 +49,7 @@ export const organizationMembershipMock = {
   acquireOrgMembershipLock: organizationMembershipMockFns.mockAcquireOrgMembershipLock,
   acquireOrganizationUserMutationLocks:
     organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
-  getOrgMemberIds: organizationMembershipMockFns.mockGetOrgMemberIds,
+  acquireOrganizationJoinLocksTx: organizationMembershipMockFns.mockAcquireOrganizationJoinLocksTx,
   blockOrgMembers: organizationMembershipMockFns.mockBlockOrgMembers,
   unblockOrgMembers: organizationMembershipMockFns.mockUnblockOrgMembers,
   restoreUserProSubscription: organizationMembershipMockFns.mockRestoreUserProSubscription,
@@ -83,8 +69,5 @@ export const organizationMembershipMock = {
     organizationMembershipMockFns.mockRemoveExternalUserFromOrganizationWorkspaces,
   transferOrganizationOwnership: organizationMembershipMockFns.mockTransferOrganizationOwnership,
   isSoleOwnerOfPaidOrganization: organizationMembershipMockFns.mockIsSoleOwnerOfPaidOrganization,
-  getUserOrganization: organizationMembershipMockFns.mockGetUserOrganization,
-  getUserTeamMembership: organizationMembershipMockFns.mockGetUserTeamMembership,
   ensureUserInOrganization: organizationMembershipMockFns.mockEnsureUserInOrganization,
-  addUserToOrganization: organizationMembershipMockFns.mockAddUserToOrganization,
 }

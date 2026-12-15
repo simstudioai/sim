@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState, useTransition } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
@@ -9,37 +9,20 @@ import { usePathname, useRouter } from 'next/navigation'
 import { type Nullable, useQueryStates } from 'nuqs'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import { FilterMenu, type FilterScope } from '@/app/(product)/_components/filter-menu/filter-menu'
-import { DirectoryBack } from '@/app/(product)/_components/resource-directory/resource-directory'
-import type {
-  AppSummary,
-  ConnectData,
-  ConnectTab,
-  IntegrationResource,
-} from '@/app/(product)/_lib/integrations/connect-model'
+import type { AppSummary, ConnectTab } from '@/app/(product)/_lib/integrations/connect-model'
 import {
   CONNECT_TABS,
   connectPageParams,
   serializeConnect,
   serializeConnectPage,
 } from '@/app/(product)/_lib/integrations/connect-navigation'
-import { clearCredentialView } from '@/app/(product)/_lib/integrations/credential-navigation'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { compareText } from '@/app/(product)/_lib/shared/time'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/connect-directory/connect-directory.module.css'
-import { ManualCredentialDetail } from '@/app/(product)/o/[organizationId]/connect/_components/manual-credential-detail/manual-credential-detail'
-import { ResourceDetails } from '@/app/(product)/o/[organizationId]/connect/_components/resource-details/resource-details'
-import { ResourceEditor } from '@/app/(product)/o/[organizationId]/connect/_components/resource-editor/resource-editor'
 import {
   AppGroup,
-  ResourceGroup,
+  CredentialGroup,
 } from '@/app/(product)/o/[organizationId]/connect/_components/resource-list/resource-list'
-
-interface ResourceLibrary {
-  data: ConnectData
-  save: (resource: IntegrationResource) => void
-  remove: (id: string) => void
-  leave: (id: string) => void
-}
 
 /** A tab whose rows live data supplies, such as a workspace's skills or MCP servers. */
 export interface LiveTab {
@@ -49,36 +32,25 @@ export interface LiveTab {
 }
 
 interface ConnectDirectoryProps {
-  /**
-   * The directory's page heading. A resource opened in place replaces the directory and this heading
-   * in the same render, so the two never disagree about which view the URL shows.
-   */
+  /** The directory's page heading. */
   heading?: ReactNode
   apps: readonly AppSummary[]
   credentials?: readonly AppSummary[]
-  library?: ResourceLibrary
   skills?: LiveTab
   mcps?: LiveTab
-  /** Opens the dialog that creates a workspace secret, the Credentials tab's Create on live data. */
+  /** Opens the dialog that creates a workspace secret, the Credentials tab's Create. */
   onCreateSecret?: () => void
   /** The choice every tab lists within, such as the workspace whose credentials and skills it shows. */
   scope?: FilterScope
 }
 
-const RESOURCE_KIND = { skills: 'skill', mcps: 'mcp', credentials: 'credential' } as const
-const NOUN = { skills: 'skills', mcps: 'MCPs', credentials: 'credentials' } as const
-const CREATE_LABEL = {
-  skills: 'Create skill',
-  mcps: 'Connect MCP',
-  credentials: 'Create credential',
-} as const
+const NOUN = { apps: 'apps', skills: 'skills', mcps: 'MCPs', credentials: 'credentials' } as const
 
-/** The same directory receives authorized live summaries or server-gated example data. */
+/** Connect's tabs: the apps, the credentials, and a workspace's skills and MCP servers. */
 export function ConnectDirectory({
   heading,
   apps,
   credentials = [],
-  library,
   skills,
   mcps,
   onCreateSecret,
@@ -91,17 +63,13 @@ export function ConnectDirectory({
     history: 'replace',
     shallow: true,
   })
-  const [isOpening, startOpening] = useTransition()
-  const [creating, setCreating] = useState<IntegrationResource['kind'] | null>(null)
-  const tabs = library
-    ? CONNECT_TABS
-    : CONNECT_TABS.filter(
-        (tab) =>
-          tab.id === 'apps' ||
-          tab.id === 'credentials' ||
-          (tab.id === 'skills' && skills) ||
-          (tab.id === 'mcps' && mcps)
-      )
+  const tabs = CONNECT_TABS.filter(
+    (tab) =>
+      tab.id === 'apps' ||
+      tab.id === 'credentials' ||
+      (tab.id === 'skills' && skills) ||
+      (tab.id === 'mcps' && mcps)
+  )
   const current: ConnectTab = tabs.some((tab) => tab.id === view.tab) ? view.tab : 'apps'
   const base = hrefFor(pathname)
   const linkTo = (change: Partial<Nullable<typeof view>>) =>
@@ -134,17 +102,6 @@ export function ConnectDirectory({
     )
     .sort(compare)
     .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
-  const resources = (library?.data.resources ?? [])
-    .filter(
-      (resource) =>
-        current !== 'apps' &&
-        resource.kind === RESOURCE_KIND[current] &&
-        (view.scope === 'all' || resource.scope === view.scope) &&
-        `${resource.name} ${resource.description} ${resource.owner.name}`
-          .toLowerCase()
-          .includes(term)
-    )
-    .sort(compare)
   const credentialLinks = credentials
     .filter(
       (item) =>
@@ -153,88 +110,12 @@ export function ConnectDirectory({
     )
     .sort(compare)
     .map((app) => ({ ...app, href: serializeConnect(app.href, { ...view, resource: null }) }))
-  const editing = isOpening
-    ? undefined
-    : library?.data.resources.find((resource) => resource.id === view.resource)
-  const live = library
-    ? undefined
-    : current === 'skills'
-      ? skills
-      : current === 'mcps'
-        ? mcps
-        : undefined
-
-  function open(resource: IntegrationResource) {
-    startOpening(async () => {
-      await setView({})
-      await setView(
-        { ...clearCredentialView, resource: resource.id, resourceTab: null },
-        { history: 'push', scroll: false }
-      )
-    })
-  }
+  const live = current === 'skills' ? skills : current === 'mcps' ? mcps : undefined
 
   async function navigate(href: string) {
     // Await pending filters without adding another shallow navigation before the route change.
     await setView({})
     router.push(href)
-  }
-
-  if (editing?.kind === 'credential' && library)
-    return (
-      <>
-        <DirectoryBack
-          href={linkTo({ ...clearCredentialView, resource: null })}
-          onNavigate={(event) => {
-            event.preventDefault()
-            void setView(
-              { ...clearCredentialView, resource: null },
-              { history: 'push', scroll: false }
-            )
-          }}
-        />
-        <ManualCredentialDetail
-          key={editing.id}
-          resource={editing}
-          data={library.data}
-          appName={apps.find((app) => app.id === editing.appId)?.name}
-          onSave={library.save}
-          onRemove={() => {
-            library.remove(editing.id)
-            void setView({ ...clearCredentialView, resource: null })
-          }}
-          onLeave={() => {
-            library.leave(editing.id)
-            void setView({ ...clearCredentialView, resource: null })
-          }}
-        />
-      </>
-    )
-
-  if (
-    library &&
-    (current === 'skills' || current === 'mcps') &&
-    (view.resource === 'new' || (editing && editing.kind !== 'credential'))
-  ) {
-    const resource = editing?.kind !== 'credential' ? editing : undefined
-    const kind = resource?.kind ?? (current === 'skills' ? 'skill' : 'mcp')
-    const close = () =>
-      void setView({ resource: null, resourceTab: null }, { history: 'push', scroll: false })
-    return (
-      <ResourceDetails
-        key={resource?.id ?? `new-${kind}`}
-        kind={kind}
-        resource={resource}
-        data={library.data}
-        backHref={linkTo({ resource: null, resourceTab: null })}
-        onBack={close}
-        onSave={(next) => {
-          library.save(next)
-          if (!resource) void setView({ resource: next.id }, { history: 'replace', scroll: false })
-        }}
-        onDelete={library.remove}
-      />
-    )
   }
 
   return (
@@ -251,8 +132,8 @@ export function ConnectDirectory({
             search={
               <SearchField
                 variant='quiet'
-                label={`Search ${current}`}
-                placeholder={`Search ${current === 'mcps' ? 'MCPs' : current}…`}
+                label={`Search ${NOUN[current]}`}
+                placeholder={`Search ${NOUN[current]}…`}
                 value={view.q}
                 onValueChange={(q) => void setView({ q })}
               />
@@ -260,7 +141,7 @@ export function ConnectDirectory({
           >
             {(current === 'apps' || !live || scope) && (
               <FilterMenu
-                label={`Filter ${current === 'apps' ? 'apps' : NOUN[current]}`}
+                label={`Filter ${NOUN[current]}`}
                 filters={
                   current === 'apps'
                     ? [
@@ -310,7 +191,7 @@ export function ConnectDirectory({
               />
             )}
             <Menu
-              label='Sort integrations'
+              label={`Sort ${NOUN[current]}`}
               icon='I050'
               triggerSize='default'
               actions={[
@@ -329,24 +210,9 @@ export function ConnectDirectory({
               ]}
             />
             {live?.actions}
-            {current === 'credentials' && !library && onCreateSecret && (
+            {current === 'credentials' && onCreateSecret && (
               <Button variant='outline' onClick={onCreateSecret}>
                 Create secret
-              </Button>
-            )}
-            {current !== 'apps' && library && (
-              <Button
-                variant='outline'
-                onClick={() => {
-                  if (current === 'credentials') setCreating('credential')
-                  else
-                    void setView(
-                      { resource: 'new', resourceTab: null },
-                      { history: 'push', scroll: false }
-                    )
-                }}
-              >
-                {CREATE_LABEL[current]}
               </Button>
             )}
           </ControlBar>
@@ -380,38 +246,17 @@ export function ConnectDirectory({
               />
             </>
           ) : (
-            <>
-              {(['shared', 'personal'] as const).map((scope) => (
-                <ResourceGroup
-                  key={scope}
-                  title={scope === 'shared' ? 'Shared' : 'Personal'}
-                  empty={term ? `No matching ${NOUN[current]}` : `No ${scope} ${NOUN[current]} yet`}
-                  resources={resources.filter((resource) => resource.scope === scope)}
-                  links={
-                    current === 'credentials'
-                      ? credentialLinks.filter((item) => item.scope === scope)
-                      : []
-                  }
-                  order={view.order}
-                  onNavigate={navigate}
-                  onOpen={open}
-                  resourceHref={(resource) =>
-                    linkTo({ ...clearCredentialView, resource: resource.id, resourceTab: null })
-                  }
-                />
-              ))}
-            </>
+            (['shared', 'personal'] as const).map((group) => (
+              <CredentialGroup
+                key={group}
+                title={group === 'shared' ? 'Shared' : 'Personal'}
+                empty={term ? 'No matching credentials' : `No ${group} credentials yet`}
+                links={credentialLinks.filter((item) => item.scope === group)}
+                onNavigate={navigate}
+              />
+            ))
           )}
         </div>
-        {creating === 'credential' && library && (
-          <ResourceEditor
-            kind='credential'
-            data={library.data}
-            apps={apps}
-            onClose={() => setCreating(null)}
-            onSave={library.save}
-          />
-        )}
       </div>
     </>
   )

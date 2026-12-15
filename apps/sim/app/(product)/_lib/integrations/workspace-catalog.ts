@@ -142,7 +142,7 @@ export function findWorkspaceApp<T extends Pick<WorkspaceApp, 'id' | 'slug'>>(
 }
 
 /** A workspace credential as the directory reads it. */
-export interface WorkspaceConnectedCredential {
+interface WorkspaceConnectedCredential {
   id: string
   type: string
   providerId: string | null

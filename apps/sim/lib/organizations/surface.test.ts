@@ -21,11 +21,7 @@ vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveM
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
-import {
-  getOrganizationSurfaceContext,
-  getOrganizationSurfaceGate,
-  resolveOrganizationLanding,
-} from '@/lib/organizations/surface'
+import { getOrganizationSurfaceContext, getOrganizationSurfaceGate } from '@/lib/organizations/surface'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mockSearchAccess = knowledgeAvailabilityMockFns.mockResolveKnowledgeAccessAvailability
@@ -257,17 +253,5 @@ describe('getOrganizationSurfaceContext', () => {
     queueTableRows(member, [{ role: 'member' }])
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toBeNull()
-  })
-})
-
-describe('resolveOrganizationLanding', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('falls back to the earliest membership when the active organization is foreign', async () => {
-    queueTableRows(member, [{ organizationId: 'org-1' }, { organizationId: 'org-2' }])
-
-    await expect(resolveOrganizationLanding('viewer', 'org-other')).resolves.toBe('org-1')
   })
 })

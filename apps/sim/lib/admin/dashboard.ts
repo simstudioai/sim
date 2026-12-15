@@ -26,6 +26,10 @@ import {
   getOrganizationUsageLimitFallbackDollars,
   getTeamOrganizationEconomics,
 } from '@/lib/admin/organization-economics'
+import {
+  PERSONAL_ORGANIZATION_BILLING_REFUSAL,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
@@ -55,13 +59,9 @@ import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
 } from '@/lib/billing/organizations/identity-lock'
-import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import {
   getOrganizationTransferCredentialDependencies,
-  removeUserFromOrganization,
-  transferOrganizationOwnership,
 } from '@/lib/billing/organizations/membership'
-import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import {
@@ -84,7 +84,7 @@ import { executeTransactionallyIdempotent } from '@/lib/core/idempotency/transac
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
-import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { identityHadFreeAllowance } from '@/lib/users/free-allowance'
 import { joinAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
 
@@ -134,7 +134,8 @@ async function enqueueEnterpriseMetadataIntent(
     params.appliedMetadata
   )
   if (intent.hasUnappliedIntent) {
-    throw new Error(
+    throw new OrchestrationError(
+      'conflict',
       intent.configurationUpdate?.providerAccepted
         ? 'Stripe accepted the previous Enterprise update, but Sim has not reconciled it. Retry that update before making another change.'
         : 'An Enterprise configuration update is already in progress. Wait for it to apply before making another change.'
@@ -188,7 +189,10 @@ async function getLatestSubscription(organizationId: string) {
 }
 
 interface DashboardOrganizationSummaryInput {
-  org: Pick<typeof organization.$inferSelect, 'id' | 'name' | 'orgUsageLimit' | 'creditBalance'>
+  org: Pick<
+    typeof organization.$inferSelect,
+    'id' | 'name' | 'kind' | 'orgUsageLimit' | 'creditBalance'
+  >
   memberCount: number
   externalCollaboratorCount: number
   latestSubscription: typeof subscription.$inferSelect | null
@@ -259,6 +263,7 @@ function buildDashboardOrganizationSummary({
   return {
     id: org.id,
     name: org.name,
+    kind: org.kind,
     owner,
     isActive: hasPaidSubscriptionStatus(latestSubscription?.status),
     subscriptionStatus: latestSubscription?.status ?? null,
@@ -469,8 +474,8 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
         name: row.name,
         email: row.email,
         activeOrganization:
-          row.organizationId && row.organizationName
-            ? { id: row.organizationId, name: row.organizationName }
+          row.organizationId && row.organizationName && row.organizationKind
+            ? { id: row.organizationId, name: row.organizationName, kind: row.organizationKind }
             : null,
         usageDollars,
         usageCredits: dollarsToCredits(usageDollars),
@@ -553,6 +558,7 @@ export async function listDashboardOrganizations({ search, limit, offset }: Pagi
       .select({
         id: organization.id,
         name: organization.name,
+        kind: organization.kind,
         orgUsageLimit: organization.orgUsageLimit,
         creditBalance: organization.creditBalance,
       })
@@ -899,48 +905,6 @@ export async function getDashboardOrganization(
   }
 }
 
-export async function renameDashboardOrganization(
-  organizationId: string,
-  name: string,
-  actor: AdminMutationActor
-) {
-  const normalizedName = name.trim()
-  if (!normalizedName || normalizedName.length > 120) {
-    throw new Error('Organization name must be between 1 and 120 characters')
-  }
-  const previousName = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    const [row] = await tx
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-      .for('update')
-      .limit(1)
-    if (!row) throw new Error('Organization not found')
-    if (row.name !== normalizedName) {
-      await tx
-        .update(organization)
-        .set({ name: normalizedName, updatedAt: new Date() })
-        .where(eq(organization.id, organizationId))
-    }
-    return row.name
-  })
-
-  if (previousName !== normalizedName) {
-    recordAudit({
-      actorId: actor.id,
-      actorName: actor.name,
-      actorEmail: actor.email,
-      action: AuditAction.ORGANIZATION_UPDATED,
-      resourceType: AuditResourceType.ORGANIZATION,
-      resourceId: organizationId,
-      resourceName: normalizedName,
-      description: `Admin renamed organization from ${previousName} to ${normalizedName}`,
-      metadata: { previousName, name: normalizedName },
-    })
-  }
-}
-
 export async function updateDashboardEnterpriseSeats(
   organizationId: string,
   seats: number,
@@ -960,7 +924,9 @@ export async function updateDashboardEnterpriseSeats(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+    }
     const [memberCountRow] = await tx
       .select({ value: count() })
       .from(member)
@@ -969,7 +935,8 @@ export async function updateDashboardEnterpriseSeats(
     const requiredSeats = (memberCountRow?.value ?? 0) + pendingSeats
     // A self-serve contract's seats are its committed baseline; members past it are trued up.
     if (seats < requiredSeats && !isEnterpriseSelfServe(subscriptionRow)) {
-      throw new Error(
+      throw new OrchestrationError(
+        'validation',
         `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberCountRow?.value ?? 0} members and ${pendingSeats} pending invitations)`
       )
     }
@@ -1005,7 +972,10 @@ function validateDashboardEnterpriseReportingPeriod(values: DashboardEnterpriseR
     values.reportingPeriodInterval
   )
   if (!reportingPeriod) {
-    throw new Error('Reporting-period anchor must be a valid UTC date that is not in the future')
+    throw new OrchestrationError(
+      'validation',
+      'Reporting-period anchor must be a valid UTC date that is not in the future'
+    )
   }
   return reportingPeriod
 }
@@ -1033,7 +1003,9 @@ export async function previewDashboardEnterpriseReportingPeriod(
       )
       .limit(1),
   ])
-  if (!org || !subscriptionRow) throw new Error('Active Enterprise subscription not found')
+  if (!org || !subscriptionRow) {
+    throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+  }
   const spend = await readDashboardLedgerSpend([
     organizationWindow(organizationId, reportingPeriod),
   ])
@@ -1079,10 +1051,14 @@ export async function updateDashboardEnterpriseReportingPeriod(
       .for('update')
       .limit(1)
     if (!subscriptionRow?.stripeSubscriptionId) {
-      throw new Error('Active Stripe-backed Enterprise subscription not found')
+      throw new OrchestrationError(
+        'not_found',
+        'Active Stripe-backed Enterprise subscription not found'
+      )
     }
     if (isEnterpriseSelfServe(subscriptionRow)) {
-      throw new Error(
+      throw new OrchestrationError(
+        'conflict',
         'Self-serve contracts measure usage on Stripe billing periods. Turn off self-serve to set a reporting period.'
       )
     }
@@ -1127,7 +1103,9 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+    }
     const [event] = await tx
       .select({ status: outboxEvent.status, payload: outboxEvent.payload })
       .from(outboxEvent)
@@ -1141,13 +1119,17 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
       .limit(1)
     const payload = enterpriseMetadataSyncPayloadSchema.safeParse(event?.payload)
     if (!event || !payload.success || payload.data.subscriptionId !== subscriptionRow.id) {
-      throw new Error('Enterprise configuration update not found')
+      throw new OrchestrationError('not_found', 'Enterprise configuration update not found')
     }
     if (event.status !== 'dead_letter') {
-      throw new Error('Only a failed Enterprise configuration update can be retried')
+      throw new OrchestrationError(
+        'conflict',
+        'Only a failed Enterprise configuration update can be retried'
+      )
     }
     if (payload.data.terms) {
-      throw new Error(
+      throw new OrchestrationError(
+        'conflict',
         'Legacy Enterprise commercial-term updates cannot be retried. Submit a new reporting-period change instead.'
       )
     }
@@ -1176,9 +1158,6 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
   })
 }
 
-/** A personal organization bills its owner's own plan, so it carries no organization balance or limits. */
-const PERSONAL_ORGANIZATION_BILLING_REFUSAL =
-  "Personal organizations bill their owner's own plan: change the user's balance or limits instead."
 /**
  * Turns an Enterprise contract's self-serve billing on or off. Enabling clears the reporting-period
  * anchor (self-serve overage closes on Stripe billing periods), so a contract whose reporting
@@ -1198,7 +1177,7 @@ export async function updateDashboardEnterpriseSelfServe(
       .where(eq(organization.id, organizationId))
       .for('update')
       .limit(1)
-    if (!org) throw new Error('Organization not found')
+    if (!org) throw new OrchestrationError('not_found', 'Organization not found')
     const [subscriptionRow] = await tx
       .select()
       .from(subscription)
@@ -1211,14 +1190,16 @@ export async function updateDashboardEnterpriseSelfServe(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+    }
     // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
     // it on would hand out unbilled seats and usage.
     if (
       values.enabled &&
       !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.adminSelfServe
     ) {
-      throw new Error('Sponsored pilots cannot use self-serve')
+      throw new OrchestrationError('conflict', 'Sponsored pilots cannot use self-serve')
     }
 
     if (!values.enabled) {
@@ -1231,7 +1212,8 @@ export async function updateDashboardEnterpriseSelfServe(
         (memberCountRow?.value ?? 0) + (await countPendingSeatInvitations(organizationId, tx))
       const contractSeats = metadataNumber(toRecord(subscriptionRow.metadata), 'seats') ?? 0
       if (contractSeats < requiredSeats) {
-        throw new Error(
+        throw new OrchestrationError(
+          'conflict',
           `Raise contracted seats to at least ${requiredSeats} occupied or reserved seats before turning off self-serve`
         )
       }
@@ -1242,7 +1224,10 @@ export async function updateDashboardEnterpriseSelfServe(
       values.usageLimitDollars !== undefined &&
       values.usageLimitDollars < prepaidBalanceDollars
     ) {
-      throw new Error('Enterprise usage limit cannot be below its prepaid balance')
+      throw new OrchestrationError(
+        'validation',
+        'Enterprise usage limit cannot be below its prepaid balance'
+      )
     }
     await enqueueEnterpriseMetadataIntent(tx, {
       subscriptionId: subscriptionRow.id,
@@ -1250,7 +1235,10 @@ export async function updateDashboardEnterpriseSelfServe(
       buildDesiredMetadata: (current) => {
         if (!values.enabled) return { ...current, selfServe: null }
         if (values.seatPriceUsd === undefined) {
-          throw new Error('A seat price is required to enable self-serve')
+          throw new OrchestrationError(
+            'validation',
+            'A seat price is required to enable self-serve'
+          )
         }
         const reportingInterval = current.reportingPeriodInterval
         if (
@@ -1259,7 +1247,8 @@ export async function updateDashboardEnterpriseSelfServe(
           reportingInterval !== undefined &&
           reportingInterval !== subscriptionRow.billingInterval
         ) {
-          throw new Error(
+          throw new OrchestrationError(
+            'conflict',
             `Usage is reported each ${String(reportingInterval)} but billed each ${String(subscriptionRow.billingInterval)}. Restate the included usage per billing period to enable self-serve.`
           )
         }
@@ -1312,7 +1301,7 @@ export async function revertDashboardEnterpriseToInvoicing(
     )
     .limit(1)
   if (!subscriptionRow?.stripeSubscriptionId) {
-    throw new Error('Active Enterprise subscription not found')
+    throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
   }
   await requireStripeClient().subscriptions.update(subscriptionRow.stripeSubscriptionId, {
     collection_method: 'send_invoice',
@@ -1346,7 +1335,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(organization.id, organizationId))
       .for('update')
       .limit(1)
-    if (!org) throw new Error('Organization not found')
+    if (!org) throw new OrchestrationError('not_found', 'Organization not found')
     if (org.kind === 'personal') {
       throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
     }
@@ -1363,18 +1352,27 @@ export async function updateDashboardOrganizationLimits(
       .limit(1)
     const metadata = toRecord(subscriptionRow?.metadata)
     if (values.concurrencyLimit !== undefined && subscriptionRow?.plan !== 'enterprise') {
-      throw new Error('Concurrency is editable only for Enterprise organizations')
+      throw new OrchestrationError(
+        'conflict',
+        'Concurrency is editable only for Enterprise organizations'
+      )
     }
     if (
       values.workflowExecutionTimeoutSeconds !== undefined &&
       subscriptionRow?.plan !== 'enterprise'
     ) {
-      throw new Error('Workflow execution timeout is editable only for Enterprise organizations')
+      throw new OrchestrationError(
+        'conflict',
+        'Workflow execution timeout is editable only for Enterprise organizations'
+      )
     }
 
     if (subscriptionRow?.plan === 'enterprise') {
       if (!hasPaidSubscriptionStatus(subscriptionRow.status)) {
-        throw new Error('Enterprise limits can be changed only for an active subscription')
+        throw new OrchestrationError(
+          'conflict',
+          'Enterprise limits can be changed only for an active subscription'
+        )
       }
       // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
       const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
@@ -1385,7 +1383,10 @@ export async function updateDashboardOrganizationLimits(
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
       ) {
-        throw new Error('Enterprise usage limit cannot be below its prepaid balance')
+        throw new OrchestrationError(
+          'validation',
+          'Enterprise usage limit cannot be below its prepaid balance'
+        )
       }
       await enqueueEnterpriseMetadataIntent(tx, {
         subscriptionId: subscriptionRow.id,
@@ -1417,7 +1418,7 @@ export async function updateDashboardOrganizationLimits(
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
     if (!(await getOrganizationBillingPolicy(tx, organizationId)).policy.adminLimitEditable) {
-      throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
+      throw new OrchestrationError('conflict', SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
     }
     const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
@@ -1497,7 +1498,7 @@ export async function grantDashboardOrganizationBalance(
             .where(eq(organization.id, organizationId))
             .for('update')
             .limit(1)
-          if (!org) throw new Error('Organization not found')
+          if (!org) throw new OrchestrationError('not_found', 'Organization not found')
           if (org.kind === 'personal') {
             throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
           }
@@ -1638,19 +1639,16 @@ export async function grantDashboardUserBalance(
       .from(user)
       .where(eq(user.id, userId))
       .limit(1)
-    if (!account) throw new Error('User not found')
+    if (!account) throw new OrchestrationError('not_found', 'User not found')
 
     const initialSubscription = await getHighestPrioritySubscription(userId, {
       executor: tx,
       onError: 'throw',
     })
-    const [initialMembership] = await tx
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
+    /** A personal organization bills its owner personally, so only a team defers the grant. */
+    const initialTeamMembership = await getUserTeamMembership(userId, tx)
     const initialUsageLimit =
-      initialMembership || isOrgScopedSubscription(initialSubscription, userId)
+      initialTeamMembership || isOrgScopedSubscription(initialSubscription, userId)
         ? null
         : getPerUserMinimumLimit(initialSubscription, freeTierEligibleIfCreated).toString()
     await tx
@@ -1681,14 +1679,11 @@ export async function grantDashboardUserBalance(
       operationId,
       requestFingerprint: JSON.stringify({ userId, amountDollars, reason: normalizedReason }),
       operation: async () => {
-        const [currentMembership] = await tx
-          .select({ organizationId: member.organizationId })
-          .from(member)
-          .where(eq(member.userId, userId))
-          .limit(1)
-        if (currentMembership) {
-          throw new Error(
-            `User belongs to organization ${currentMembership.organizationId}; grant prepaid balance from Organizations instead`
+        const teamMembership = await getUserTeamMembership(userId, tx)
+        if (teamMembership) {
+          throw new OrchestrationError(
+            'conflict',
+            `User belongs to organization ${teamMembership.organizationId}; grant prepaid balance from Organizations instead`
           )
         }
         const billingSubscription = await getHighestPrioritySubscription(userId, {
@@ -1696,7 +1691,8 @@ export async function grantDashboardUserBalance(
           onError: 'throw',
         })
         if (isOrgScopedSubscription(billingSubscription, userId)) {
-          throw new Error(
+          throw new OrchestrationError(
+            'conflict',
             'User is billed through an organization; grant prepaid balance from Organizations instead'
           )
         }
@@ -1757,56 +1753,51 @@ export async function getDashboardMemberTransferPreflight(
   const search = workspacePage.search.trim()
   const limit = Math.min(Math.max(workspacePage.limit, 1), 250)
   const offset = Math.max(workspacePage.offset, 0)
+  /** A personal organization takes no member but its owner, so it is never a destination. */
+  await requireAdminTeamOrganization(destinationOrganizationId)
   const allPersonalWorkspacesWhere = await joinAttachableWorkspacesWhere(db, userId)
   const matchingPersonalWorkspacesWhere = and(
     allPersonalWorkspacesWhere,
     search ? or(eq(workspace.id, search), ilike(workspace.name, `%${search}%`)) : undefined
   )
-  const [[destination], [target], personalWorkspaceCount, personalWorkspaces, selectionRows] =
-    await Promise.all([
-      db
-        .select({ id: organization.id })
-        .from(organization)
-        .where(eq(organization.id, destinationOrganizationId))
-        .limit(1),
-      db
-        .select({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          memberId: member.id,
-          role: member.role,
-          organizationId: member.organizationId,
-          organizationName: organization.name,
-          organizationKind: organization.kind,
-        })
-        .from(user)
-        .leftJoin(member, eq(member.userId, user.id))
-        .leftJoin(organization, eq(organization.id, member.organizationId))
-        .where(eq(user.id, userId))
-        .limit(1),
-      db.select({ value: count() }).from(workspace).where(matchingPersonalWorkspacesWhere),
-      db
-        .select({ id: workspace.id, name: workspace.name, archivedAt: workspace.archivedAt })
-        .from(workspace)
-        .where(matchingPersonalWorkspacesWhere)
-        .orderBy(workspace.name, workspace.id)
-        .limit(limit)
-        .offset(offset),
-      db
-        .select({
-          id: workspace.id,
-          name: workspace.name,
-          archivedAt: workspace.archivedAt,
-          total: sql<number>`count(*) over()`.mapWith(Number),
-        })
-        .from(workspace)
-        .where(allPersonalWorkspacesWhere)
-        .orderBy(workspace.id)
-        .limit(MAX_ADMIN_MEMBER_WORKSPACE_SELECTION + 1),
-    ])
-  if (!destination) throw new Error('Destination organization not found')
-  if (!target) throw new Error('User not found')
+  const [[target], personalWorkspaceCount, personalWorkspaces, selectionRows] = await Promise.all([
+    db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        memberId: member.id,
+        role: member.role,
+        organizationId: member.organizationId,
+        organizationName: organization.name,
+        organizationKind: organization.kind,
+      })
+      .from(user)
+      .leftJoin(member, eq(member.userId, user.id))
+      .leftJoin(organization, eq(organization.id, member.organizationId))
+      .where(eq(user.id, userId))
+      .limit(1),
+    db.select({ value: count() }).from(workspace).where(matchingPersonalWorkspacesWhere),
+    db
+      .select({ id: workspace.id, name: workspace.name, archivedAt: workspace.archivedAt })
+      .from(workspace)
+      .where(matchingPersonalWorkspacesWhere)
+      .orderBy(workspace.name, workspace.id)
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({
+        id: workspace.id,
+        name: workspace.name,
+        archivedAt: workspace.archivedAt,
+        total: sql<number>`count(*) over()`.mapWith(Number),
+      })
+      .from(workspace)
+      .where(allPersonalWorkspacesWhere)
+      .orderBy(workspace.id)
+      .limit(MAX_ADMIN_MEMBER_WORKSPACE_SELECTION + 1),
+  ])
+  if (!target) throw new OrchestrationError('not_found', 'User not found')
 
   /**
    * A personal organization is no team membership: the add retires it, and its owner role and
@@ -1862,124 +1853,4 @@ export async function getDashboardMemberTransferPreflight(
     canAdd: reason === null,
     reason,
   }
-}
-
-export async function updateDashboardOrganizationMember(
-  organizationId: string,
-  memberId: string,
-  values: { role?: 'admin' | 'member'; usageLimitDollars?: number | null },
-  actor: AdminMutationActor
-) {
-  const existing = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    const [memberRow] = await tx
-      .select()
-      .from(member)
-      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
-      .for('update')
-      .limit(1)
-    if (!memberRow) throw new Error('Member not found')
-    if (memberRow.role === 'owner' && values.role) {
-      throw new Error('Use ownership transfer for owners')
-    }
-    if (values.role) {
-      await tx.update(member).set({ role: values.role }).where(eq(member.id, memberId))
-    }
-    if (values.usageLimitDollars !== undefined) {
-      await setOrgMemberUsageLimit(
-        organizationId,
-        memberRow.userId,
-        values.usageLimitDollars,
-        actor.id ?? undefined,
-        tx
-      )
-    }
-    return memberRow
-  })
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin updated organization member',
-    metadata: { targetUserId: existing.userId, memberId, ...values },
-  })
-}
-
-export async function removeDashboardOrganizationMember(
-  organizationId: string,
-  memberId: string,
-  actor: AdminMutationActor
-) {
-  const [existing] = await db
-    .select()
-    .from(member)
-    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  if (!existing) throw new Error('Member not found')
-  const result = await removeUserFromOrganization({
-    userId: existing.userId,
-    organizationId,
-    memberId,
-    actor: actor.id ? { type: 'user', userId: actor.id } : { type: 'system', name: actor.name },
-  })
-  deliverRunStops(result.stoppedRuns)
-  if (!result.success) throw new Error(result.error ?? 'Failed to remove member')
-  try {
-    await reconcileOrganizationSeats({
-      organizationId,
-      reason: 'admin-member-removed',
-      actorId: actor.id ?? undefined,
-    })
-  } catch {
-    // See add path: reconciliation is retry-safe and must not turn a committed
-    // membership mutation into an API failure.
-  }
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_REMOVED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin removed organization member',
-    metadata: { targetUserId: existing.userId, memberId },
-  })
-}
-
-export async function transferDashboardOrganizationOwnership(
-  organizationId: string,
-  newOwnerUserId: string,
-  actor: AdminMutationActor
-) {
-  const [currentOwner] = await db
-    .select({ userId: member.userId })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
-    .limit(1)
-  if (!currentOwner) throw new Error('Organization owner not found')
-  const [target] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
-    .limit(1)
-  if (!target) throw new Error('New owner must already be an internal member')
-  const result = await transferOrganizationOwnership({
-    organizationId,
-    currentOwnerUserId: currentOwner.userId,
-    newOwnerUserId,
-  })
-  if (!result.success) throw new Error(result.error ?? 'Ownership transfer failed')
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin transferred organization ownership',
-    metadata: { previousOwnerUserId: currentOwner.userId, newOwnerUserId },
-  })
 }

@@ -51,6 +51,7 @@ import {
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   addConnectorParser,
   type DocumentData,
@@ -70,7 +71,6 @@ import {
   useDeleteDocument,
   useDeleteKnowledgeBase,
   useFolderMap,
-  useKnowledgeAccess,
   useKnowledgeBase,
   useKnowledgeBaseDocuments,
   useKnowledgeBaseRecord,
@@ -151,9 +151,10 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const router = useRouter()
   const hrefFor = usePlatformHref()
   const embedded = useEmbeddedWorkspacePage()
-  const access = useKnowledgeAccess(workspaceId)
+  const access = useResourceListAccess(workspaceId, 'hideKnowledgeBaseTab')
   const canEdit = access.canEdit
-  const { canExport, canUploadDocuments } = access
+  const canExport = access.isCapabilityAllowed('knowledge.export')
+  const canUploadDocuments = access.isCapabilityAllowed('knowledge.upload')
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },
     enabled: canEdit,
@@ -470,7 +471,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   const canDeleteBase = Boolean(
     knowledgeBase && canEdit && (!knowledgeBase.isSearchIndex || access.canAdmin)
   )
-  /** The legacy palette's page commands, with its ids and labels and the page's own gates. */
+  /** The page's commands in Command K, under the page's own gates. */
   const pageCommands: PageCommand[] = []
   if (canEdit && knowledgeBase && !access.hidden) {
     if (canUploadDocuments)
@@ -499,23 +500,12 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
   usePageCommands(pageCommands)
 
   const baseActions: MenuAction[] = []
-  if (canEdit || access.isLoading) {
+  if (canEdit) {
     baseActions.push(
-      {
-        id: 'rename',
-        label: 'Rename',
-        disabled: !canEdit,
-        onSelect: () => setRenamingBase(true),
-      },
-      { id: 'tags', label: 'Tags', disabled: !canEdit, onSelect: () => setTagsOpen(true) }
+      { id: 'rename', label: 'Rename', onSelect: () => setRenamingBase(true) },
+      { id: 'tags', label: 'Edit tags', onSelect: () => setTagsOpen(true) }
     )
   }
-  if (canExport)
-    baseActions.push({
-      id: 'export',
-      label: 'Export',
-      onSelect: () => downloadKnowledgeBaseExport(knowledgeBaseId),
-    })
   if (canDeleteBase)
     baseActions.push({
       id: 'delete',
@@ -600,22 +590,21 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
           Export
         </Button>
       )}
-      {canAddConnector && (canEdit || access.isLoading) && (
+      {canAddConnector && canEdit && (
         <Button
           size='sm'
           iconLeft='I074'
-          disabled={!canEdit || !knowledgeBase}
+          disabled={!knowledgeBase}
           onClick={() => void setAddConnector('', { history: 'replace', scroll: false })}
         >
           New connector
         </Button>
       )}
-      {canUploadDocuments && (canEdit || access.isLoading) && (
+      {canUploadDocuments && canEdit && (
         <Button
           variant='outline'
           size='sm'
           iconLeft='I117'
-          disabled={!canEdit}
           onClick={() => setUploading(true)}
         >
           New documents

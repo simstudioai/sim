@@ -1,11 +1,19 @@
 /**
  * The Admin API against real PostgreSQL once every account has a personal organization: listings
  * default to teams and say which kind each organization is, a personal organization cannot be
- * renamed, deleted, or given team configuration by hand (it converts or retires with its owner),
- * and an account in one can still be made the owner of a new team.
+ * renamed, deleted, billed, joined, or given team configuration by hand from either the v1 API or
+ * the dashboard (it converts or retires with its owner), an account in one can still be made the
+ * owner of a new team, and its owner still takes a personal credit grant.
  */
 import { db } from '@sim/db'
-import { member, organization, organizationBYOKKeys, user } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  organizationBYOKKeys,
+  outboxEvent,
+  user,
+  userStats,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
@@ -16,6 +24,10 @@ vi.hoisted(() => {
 })
 
 import { createPersonalOrganization } from '@/lib/organizations/provision-personal'
+import { POST as addDashboardMember } from '@/app/api/v1/admin/dashboard/organizations/[id]/members/route'
+import { PATCH as renameDashboardOrganization } from '@/app/api/v1/admin/dashboard/organizations/[id]/route'
+import { POST as grantUserCredits } from '@/app/api/v1/admin/dashboard/users/[id]/credits/route'
+import { PATCH as patchBilling } from '@/app/api/v1/admin/organizations/[id]/billing/route'
 import { PATCH as patchDataRetention } from '@/app/api/v1/admin/organizations/[id]/data-retention/route'
 import { POST as ADD_MEMBER } from '@/app/api/v1/admin/organizations/[id]/members/route'
 import { DELETE, PATCH } from '@/app/api/v1/admin/organizations/[id]/route'
@@ -220,4 +232,91 @@ describe('Admin API with personal organizations', () => {
       expect(await readColumn()).toEqual(before)
     }
   )
+
+  it('grants prepaid balance to a personal organization’s owner as their own credit', async () => {
+    const { userId } = await personalOrganizationOwner()
+
+    const response = await grantUserCredits(
+      new NextRequest(`http://localhost:3000/api/v1/admin/dashboard/users/${userId}/credits`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ operationId: generateId(), amountDollars: 5 }),
+      }),
+      { params: Promise.resolve({ id: userId }) }
+    )
+
+    expect(response.status).toBe(200)
+    const [stats] = await db
+      .select({
+        creditBalance: userStats.creditBalance,
+        currentUsageLimit: userStats.currentUsageLimit,
+      })
+      .from(userStats)
+      .where(eq(userStats.userId, userId))
+    expect(Number(stats.creditBalance)).toBe(5)
+    expect(stats.currentUsageLimit).not.toBeNull()
+  })
+
+  it('refuses an organization usage limit on a personal organization', async () => {
+    const { organizationId } = await personalOrganizationOwner()
+
+    const response = await patchBilling(
+      new NextRequest(
+        `http://localhost:3000/api/v1/admin/organizations/${organizationId}/billing`,
+        { method: 'PATCH', headers, body: JSON.stringify({ orgUsageLimit: 100 }) }
+      ),
+      { params: Promise.resolve({ id: organizationId }) }
+    )
+
+    expect(response.status).toBe(409)
+    const [kept] = await db
+      .select({ orgUsageLimit: organization.orgUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(kept.orgUsageLimit).toBeNull()
+  })
+
+  it('refuses a dashboard rename of a personal organization', async () => {
+    const { organizationId } = await personalOrganizationOwner()
+
+    const response = await renameDashboardOrganization(
+      new NextRequest(
+        `http://localhost:3000/api/v1/admin/dashboard/organizations/${organizationId}`,
+        { method: 'PATCH', headers, body: JSON.stringify({ name: 'Renamed' }) }
+      ),
+      { params: Promise.resolve({ id: organizationId }) }
+    )
+
+    expect(response.status).toBe(409)
+    const [kept] = await db
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+    expect(kept.name).not.toBe('Renamed')
+  })
+
+  it('refuses a dashboard add into a personal organization before queuing it', async () => {
+    const { organizationId } = await personalOrganizationOwner()
+    const joiner = await personalOrganizationOwner()
+    const operationId = generateId()
+
+    const response = await addDashboardMember(
+      new NextRequest(
+        `http://localhost:3000/api/v1/admin/dashboard/organizations/${organizationId}/members`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ operationId, userId: joiner.userId, role: 'member' }),
+        }
+      ),
+      { params: Promise.resolve({ id: organizationId }) }
+    )
+
+    expect(response.status).toBe(409)
+    const queued = await db
+      .select({ id: outboxEvent.id })
+      .from(outboxEvent)
+      .where(eq(outboxEvent.id, operationId))
+    expect(queued).toEqual([])
+  })
 })

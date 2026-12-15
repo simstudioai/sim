@@ -15,10 +15,7 @@ import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
 import { PlatformEvents } from '@/lib/core/telemetry'
@@ -31,6 +28,7 @@ import {
 } from '@/lib/invitations/direct-grant-event'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { sendWorkspaceAddedEmail } from '@/lib/invitations/send'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,

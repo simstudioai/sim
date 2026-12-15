@@ -30,13 +30,6 @@ import {
 } from '@sim/emcn-legacy/icons'
 import { omit } from '@sim/utils/object'
 import { useParams } from 'next/navigation'
-// Deep import, not the barrel: the barrel also re-exports
-// ConnectServiceAccountModal, and that edge would pull the modal into this
-// chunk and defeat the lazy() split below.
-import {
-  isServiceAccountSetupOffered,
-  useServiceAccountConnectTarget,
-} from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
 import { useChatSurface } from '@/components/mothership-chat/chat-surface-context'
 import { ContextMentionIcon } from '@/components/mothership-chat/context-mention-icon'
 import {
@@ -46,21 +39,13 @@ import {
   InteractionCardInputRow,
   InteractionCardRecap,
 } from '@/components/mothership-chat/message-content/components/interaction-card'
-import {
-  parseQuestionAnswerMessage,
-  QuestionDisplay,
-} from '@/components/mothership-chat/message-content/components/question'
+import { QuestionDisplay } from '@/components/mothership-chat/message-content/components/question/question'
 import { ResourceMention } from '@/components/mothership-chat/message-content/components/resource-mention'
 import { CredentialWorkspaceHost } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace'
-import { useCredentialWorkspaceId } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import {
   OrganizationSecretInputHost,
   useOrganizationSecretInput,
 } from '@/components/mothership-chat/message-content/components/special-tags/organization-secret-input'
-import {
-  resolveOAuthChipTarget,
-  useOAuthChipConnection,
-} from '@/components/mothership-chat/message-content/components/special-tags/use-oauth-chip-connection'
 import { usePersonalCredentialConnection } from '@/components/mothership-chat/message-content/components/special-tags/use-personal-credential-connection'
 import { ResourceWorkspaceHost } from '@/components/mothership-chat/resource-workspace-host'
 import { useOptionalWorkspaceHostContext } from '@/components/workspace-providers/workspace-host-context'
@@ -70,6 +55,7 @@ import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { isBrowserAgentAvailable, sendBrowserPanelAction } from '@/lib/browser-agent/transport'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { readLatestOAuthChatAttempt } from '@/lib/credentials/oauth-chat-attempt'
+import { isServiceAccountSetupOffered } from '@/lib/credentials/service-account-setup'
 import { getDesktopBridge } from '@/lib/desktop'
 import { desktopChatScopeId } from '@/lib/desktop/chat-scope'
 import { resolveCredentialDisplay } from '@/lib/integrations/credential-display'
@@ -82,6 +68,7 @@ import {
   searchConnectionAttemptKey,
 } from '@/lib/knowledge/search/connection-attempt'
 import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
+import { parseQuestionAnswerMessage } from '@/lib/mothership/chat/question-answers'
 import {
   type ContentSegment,
   type CredentialItemData,
@@ -106,6 +93,11 @@ import { finishTerminalHandoff, isTerminalAvailable } from '@/lib/terminal/trans
 import { BrandIcon } from '@/blocks/brand-icon'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { MemberLimitRequestAction } from '@/ee/access-requests/components/member-limit-request-action'
+import { useCredentialWorkspaceId } from '@/hooks/mothership-chat/credential-workspace-context'
+import {
+  resolveOAuthChipTarget,
+  useOAuthChipConnection,
+} from '@/hooks/mothership-chat/use-oauth-chip-connection'
 import { usePlanUpgradeLink } from '@/hooks/mothership-chat/use-plan-upgrade-link'
 import {
   useUpdateWorkspaceCredential,
@@ -123,6 +115,7 @@ import { useWorkflows } from '@/hooks/queries/workflows'
 import { useWorkspaceFileAtPath, useWorkspaceFileLookup } from '@/hooks/queries/workspace-files'
 import { useWorkspaceUsageGate } from '@/hooks/queries/workspace-usage'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+import { useServiceAccountConnectTarget } from '@/hooks/use-service-account-connect-target'
 
 /**
  * Kept out of the chat's initial chunk — it pulls in three provider-specific

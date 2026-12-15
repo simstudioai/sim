@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation'
 import {
   attachedFileFromUpload,
   useFileAttachments,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+} from '@/components/mothership-chat/user-input/hooks/use-file-attachments'
 import { useSession } from '@/lib/auth/client'
 import { useFeatureFlag } from '@/lib/core/config/feature-flags-context'
 import { BrowserStorage, MothershipHandoffStorage } from '@/lib/core/utils/browser-storage'

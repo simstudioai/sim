@@ -1,6 +1,5 @@
 'use client'
 
-import { getOrganizationSettingsHref } from '@/components/settings/navigation'
 import { useSettingsNavigationTarget } from '@/components/settings/settings-navigation-provider'
 import { useOptionalWorkspaceHostContext } from '@/components/workspace-providers/workspace-host-context'
 import { useSession } from '@/lib/auth/client'
@@ -13,6 +12,7 @@ import {
 import type { UsageUpgradeTagPayload } from '@/lib/billing/usage-upgrade'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganization } from '@/lib/organizations/provider'
 import { useSettingsNavigation } from '@/hooks/use-settings-navigation'
 
@@ -48,7 +48,7 @@ export function usePlanUpgradeLink(data: PlanUpgradeLinkInput): PlanUpgradeLink 
   // workspace billing roles say nothing about who may change them.
   const href = hosted
     ? organizationContext
-      ? getOrganizationSettingsHref(organizationContext.organization.id, 'billing')
+      ? organizationRoutes(organizationContext.organization.id).settingsSection('billing')
       : planRequired && hostContext
         ? buildUpgradeHref()
         : getSettingsHref({ section: 'billing' })

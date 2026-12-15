@@ -2,13 +2,9 @@
 
 import { formatDateTime } from '@sim/utils/formatting'
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
-import {
-  type UsageLogEntry,
-  type UsageLogPeriod,
-  usageLogPeriodSchema,
-} from '@/lib/api/contracts/user'
+import { type UsageLogPeriod, usageLogPeriodSchema } from '@/lib/api/contracts/user'
 import { formatApportionedCreditCost, formatCreditsLabel } from '@/lib/billing/credits/conversion'
-import { BILLING_USAGE_LOG_SOURCE_LABELS } from '@/lib/billing/usage-sources'
+import { usageLogLabel } from '@/lib/billing/usage-sources'
 import { downloadCsvExport } from '@/app/(product)/_lib/data/csv-export'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
@@ -36,12 +32,6 @@ const PERIOD_OPTIONS = [
   { value: 'all', label: 'All time' },
   { value: 'custom', label: 'Custom range' },
 ] as const satisfies readonly { value: UsageLogPeriod; label: string }[]
-
-/** Workflow rows name the workflow; everything else uses the plain source label. */
-function rowLabel(log: UsageLogEntry): string {
-  if (log.source === 'workflow' && log.workflowName) return `Workflow: ${log.workflowName}`
-  return BILLING_USAGE_LOG_SOURCE_LABELS[log.source]
-}
 
 /** The Subscription glance: the viewer's credits over the last 30 days. */
 export function useCreditUsageSummary() {
@@ -90,7 +80,7 @@ export function useCreditUsageLog() {
     rows: (logs.data?.pages.flatMap((page) => page.logs) ?? []).map((log) => ({
       id: log.id,
       when: formatDateTime(new Date(log.createdAt)),
-      label: rowLabel(log),
+      label: usageLogLabel(log.source, log.workflowName),
       credits: formatApportionedCreditCost(log.creditCost, log.hasCost),
     })),
     loadMore: loadMoreOf(logs, 'Failed to load more usage'),

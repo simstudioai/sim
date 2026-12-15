@@ -1,9 +1,3 @@
-export {
-  knowledgeListPreferenceConfig,
-  knowledgeParsers,
-  knowledgeSortParams,
-  knowledgeUrlKeys,
-} from '@/components/knowledge/search-params'
 export type { TagDefinitionData, TagUsageData } from '@/lib/api/contracts/knowledge'
 export { MAX_CHUNKING_SEPARATOR_LENGTH, MAX_CHUNKING_SEPARATORS } from '@/lib/chunkers/constants'
 export {
@@ -30,7 +24,6 @@ export { validateKnowledgeBaseFile } from '@/lib/uploads/utils/file'
 export { formatFileSize } from '@/lib/uploads/utils/file-size'
 export { ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 export { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
-export { useKnowledgeAccess } from '@/app/(product)/_lib/data/knowledge/access'
 export { readChunkContent } from '@/app/(product)/_lib/data/knowledge/chunk-read'
 export {
   useDocumentRecord,
@@ -42,6 +35,9 @@ export {
   chunkSortParams,
   documentListParsers,
   documentSortParams,
+  knowledgeListPreferenceConfig,
+  knowledgeParsers,
+  knowledgeSortParams,
   knowledgeUrlOptions,
 } from '@/app/(product)/_lib/data/knowledge/search-params'
 export { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'

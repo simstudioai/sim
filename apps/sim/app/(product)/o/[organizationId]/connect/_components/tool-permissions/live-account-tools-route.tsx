@@ -11,7 +11,7 @@ interface LiveAccountToolsRouteProps {
   workspace?: string
 }
 
-/** One connected account's tool permissions, as its own page under Integrations. */
+/** One connected account's tool permissions, as its own page under Connect. */
 export async function LiveAccountToolsRoute({
   credentialId,
   workspace,

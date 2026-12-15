@@ -5,7 +5,7 @@ import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
-import { StatusTag } from '@sim/emcn/status'
+import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
@@ -22,15 +22,13 @@ import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-
 import type { WorkspaceSettingsSectionProps } from '@/app/(product)/_components/workspace/settings/section-registry'
 import {
   type ApiKey,
-  capabilityDeniedBy,
   createLogger,
   useApiKeys,
   useDeleteApiKey,
-  useSession,
   useSettingsSearch,
   useUpdateWorkspaceApiKeySettings,
-  useUserPermissionConfig,
 } from '@/app/(product)/_lib/data/api-keys'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 import { apiKeyCaption } from '@/app/(product)/_lib/shared/api-keys'
 
@@ -90,12 +88,10 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
     workspaceId,
     'api-keys'
   )
-  const { data: session } = useSession()
-  const userId = session?.user?.id
   const keys = useApiKeys(workspaceId, 'combined')
   const deleteApiKey = useDeleteApiKey()
   const updateSettings = useUpdateWorkspaceApiKeySettings()
-  const permissionConfig = useUserPermissionConfig(workspaceId)
+  const { policy, isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   const [search, setSearch] = useSettingsSearch()
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null)
@@ -109,13 +105,15 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
    * `personal_api_key.use` narrows what may be created, never what the switch shows.
    */
   const storedAllowPersonalApiKeys = hostContext?.workspace.allowPersonalApiKeys ?? true
-  /** Fails closed until the permission group answers, as the server combines both layers. */
-  const allowPersonalApiKeys =
-    storedAllowPersonalApiKeys &&
-    permissionConfig.isSuccess &&
-    !capabilityDeniedBy('personal_api_key.use', permissionConfig.data?.config ?? null)
+  /** The shared rule: the group allows until it answers; the server refuses what it withholds. */
+  const groupDeniesPersonalKeys = !isCapabilityAllowed('personal_api_key.use')
+  const allowPersonalApiKeys = storedAllowPersonalApiKeys && !groupDeniesPersonalKeys
 
   const canCreate = allowPersonalApiKeys || canManageWorkspaceKeys
+  /** Why a viewer who may only create personal keys cannot create one. */
+  const createDisabledReason = !storedAllowPersonalApiKeys
+    ? 'Personal API keys are turned off for this workspace'
+    : 'Your permission group doesn’t allow personal API keys'
 
   const term = search.trim().toLowerCase()
   const searching = term !== ''
@@ -124,7 +122,6 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
   const visiblePersonalKeys = personalKeys.filter(matches)
 
   const confirmDelete = async ({ key, keyType }: DeleteTarget) => {
-    if (!userId) return
     try {
       await deleteApiKey.mutateAsync({ workspaceId, keyId: key.id, keyType })
     } catch (error) {
@@ -136,7 +133,14 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SettingsRead query={keys} failureMessage='Couldn’t load API keys'>
+      {policy.isError && (
+        <FailureNotice
+          message='Failed to load your permission group'
+          retrying={policy.isFetching}
+          onRetry={() => void policy.refetch()}
+        />
+      )}
+      <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
           <>
             {data.workspaceKeys.length + data.personalKeys.length > 0 && (
@@ -204,7 +208,7 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
                   size='sm'
                   iconLeft='I074'
                   disabled={!canCreate}
-                  disabledReason='Personal API keys are turned off for this workspace'
+                  disabledReason={createDisabledReason}
                   onClick={() => setCreating(true)}
                 >
                   Create API key
@@ -221,7 +225,7 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
                       .mutateAsync({ workspaceId, allowPersonalApiKeys: checked })
                       .catch((error: unknown) => {
                         logger.error('Error updating workspace settings', { error })
-                        toast.error(getErrorMessage(error, 'Couldn’t update API key settings'))
+                        toast.error(getErrorMessage(error, 'Failed to update API key settings'))
                       })
                   }
                 />
@@ -244,10 +248,8 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
       <AlertDialog
         target={deleting}
         onClose={() => setDeleting(null)}
-        title='Delete API key'
-        description={({ key }) =>
-          `Deleting ${key.name} will immediately revoke access for any integrations using it. This action cannot be undone.`
-        }
+        title={({ key }) => `Delete ${key.name}`}
+        description='Anything using this key loses access immediately'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={confirmDelete}

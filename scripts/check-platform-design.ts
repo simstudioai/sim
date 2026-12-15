@@ -302,13 +302,22 @@ const COLUMN_WIDTH_OWNER = `${shared}components/data-display/data-display`
 /** The calendar day column, which places each event by its time through an inline style. */
 const CALENDAR_DAY = `${ORGANIZATION_ROUTES}home/_components/calendar-day/calendar-day.tsx`
 const seamRoots = ['hooks/queries', 'lib/api']
+/** React, its hooks and stores: what makes a module stateful, so never a `_lib/shared` import. */
+const sharedStatefulImports = [
+  /^react(?:-dom)?$/,
+  /^nuqs$/,
+  /^next\/navigation$/,
+  /^@tanstack\/react-query$/,
+  /^@c15t\//,
+  /^@\/(?:hooks|stores|ee\/[^/]+\/hooks)\//,
+]
 const isServerOnly = (file: string) => /^import 'server-only'$/m.test(read(file))
 /** A seam module that runs only on the server, or a test, which no bundle includes. */
 const runsOnServer = (file: string) => /\.test\.tsx?$/.test(file) || isServerOnly(file)
 /** Each pulls in a whole subsystem, which only the workflow editor's seam may bundle. */
 const seamClosureBanned = /^(?:blocks|tools|triggers)\/registry\.tsx?$/
 const seamPackages =
-  /^@sim\/(?:utils|logger|browser-extension-protocol|browser-protocol|desktop-bridge|terminal-protocol|platform-authz\/predicates|realtime-protocol|auth\/principal|table-cells)(?:\/|$)/
+  /^@sim\/(?:logger|browser-extension-protocol|browser-protocol|desktop-bridge|terminal-protocol|platform-authz\/predicates|realtime-protocol|auth\/principal|table-cells)(?:\/|$)/
 /**
  * The Workflows tab runs the legacy editor's logic unchanged (the user asked for the canvas exactly
  * as it is), so its seam folders are the one place the blocks and tools registry, the workflow
@@ -319,12 +328,12 @@ const seamPackages =
 const workflowSeam =
   /^app\/\(product\)\/_lib\/data\/(?:workflows|workflow-editor|workflow-deploy|knowledge\/connector-selectors)\//
 /**
- * The workflow model, its persisted shape, the catalog's canonical sub-block index, the realtime
- * protocol, the renderer's pure layout data and the legacy glyph set block configs already name their
- * icons from.
+ * The workflow model, the catalog's canonical sub-block index, the renderer's pure layout data and
+ * the legacy glyph set block configs already name their icons from. The realtime protocol is already
+ * in `seamPackages`, which covers these folders too.
  */
 const workflowSeamPackages =
-  /^@sim\/(?:workflow-types|workflow-persistence|realtime-protocol)(?:\/|$)|^@sim\/workflow-code\/catalog\/canonical-index$|^@sim\/workflow-renderer\/(?:dimensions|note-colors|note-content|tile-icon-color)$|^@sim\/emcn-legacy\/icons$/
+  /^@sim\/workflow-types(?:\/|$)|^@sim\/workflow-code\/catalog\/canonical-index$|^@sim\/workflow-renderer\/(?:dimensions|note-colors|note-content|tile-icon-color)$|^@sim\/emcn-legacy\/icons$/
 const workflowClosureGlyphs = /^components\/icons\/[\w-]+\.tsx$/
 function resolveImport(file: string, specifier: string) {
   const workspace = resolveEmcnImport(packages, specifier, path.join(app, file))
@@ -416,6 +425,16 @@ function checkImport(file: string, specifier: string, dynamic = false, typesOnly
     !sharedNamesDesignSystemType
   )
     report('shared-import', file, `app/(product)/_lib/shared may only import itself: ${specifier}`)
+  if (
+    file.startsWith('app/(product)/_lib/shared/') &&
+    !typesOnly &&
+    sharedStatefulImports.some((pattern) => pattern.test(specifier))
+  )
+    report(
+      'shared-import',
+      file,
+      `app/(product)/_lib/shared holds pure helpers; hooks and stores live in _lib/data: ${specifier}`
+    )
   if (
     (target &&
       ((inPlatformTree(target) && !inPlatform) ||
@@ -1058,9 +1077,9 @@ function resolveSource(file: string, specifier: string): string | null {
  * Walks what the seam actually bundles, past the modules it names directly. A `.tsx` under `@/app`
  * or `@/components` is legacy UI riding in behind a hook, and so is any import of the legacy EMCN
  * barrel. The workflow seam is walked under its own exception; every other seam must reach neither
- * the block, tool or trigger registry nor legacy views, which holds the real workflow stores behind
- * `stores/workflows/state-port`. The walk starts from every seam module, `app/(product)/_lib/shared`, and each
- * `platformHostModules` entry, which views import directly. A server-only module is not walked from:
+ * the block, tool or trigger registry nor legacy views, so the workflow and sub-block stores load
+ * only by dynamic import outside the workflow seam. The walk starts from every seam module,
+ * `app/(product)/_lib/shared`, and each `platformHostModules` entry, which views import directly. A server-only module is not walked from:
  * it never reaches a browser bundle.
  */
 function checkSeamClosure() {

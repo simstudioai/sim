@@ -1,6 +1,6 @@
 ---
 name: implement-platform
-description: Build, change, consolidate, remove or review any Sim frontend UI — the Platform's product routes in apps/sim/app/(product), the EMCN packages, the desktop renderer, and legacy screens on @sim/emcn-legacy (including the account and self-hosted settings pages). Use whenever a change touches a page, a component, styling, copy or a settings page.
+description: Build, change, consolidate, remove or review any Sim frontend UI — the Platform's product routes in apps/sim/app/(product), the EMCN packages, the desktop renderer, and legacy screens on @sim/emcn-legacy. Use whenever a change touches a page, a component, styling, copy or a settings page.
 ---
 
 # Implement Sim frontend

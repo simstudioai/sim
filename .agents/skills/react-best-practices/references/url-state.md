@@ -42,7 +42,7 @@ These reads and mutations are **not** anti-patterns and stay as they are:
 
 - **Outbound URL builders** — `new URLSearchParams({...})` to construct a `href`, a download endpoint, an external WebSocket/API URL, or a `window.open(_, '_blank')` destination.
 - **Route navigations** — `router.push('/path/[id]?folderId=x')` that changes the route *path*, not just the current query. A nuqs setter only mutates the query on the current path; cross-path navigation stays on `router`.
-- **Read-once auth / redirect signals** — `token`, `callbackUrl`, `redirect`, `error`, `invite_flow`, `new` (invite signup flow), `upgraded`, `redirect_workflow`, etc. These are navigation signals consumed once (often read-then-strip), not synced view-state. Leave them on `useSearchParams`. Key names are per-surface: files' `new` is a genuine nuqs param (`files/search-params.ts`), while invite's `new` is a one-shot signup signal.
+- **Read-once auth / redirect signals** — `token`, `callbackUrl`, `redirect`, `error`, `invite_flow`, `new` (invite signup flow), `upgraded`, `redirect_workflow`, etc. These are navigation signals consumed once (often read-then-strip), not synced view-state. Leave them on `useSearchParams`. Key names are per-surface: files' `new` is a genuine nuqs param (`file-viewer/search-params.ts`), while invite's `new` is a one-shot signup signal.
 
 ### Remembered list-preference exception
 
@@ -68,7 +68,7 @@ Co-locate a `search-params.ts` next to the feature. Export the parser map (and s
 - Filter / search / toggle / pagination options: `{ history: 'replace', clearOnDefault: true }` — clean URLs, no back-stack churn. Note all three of `history: 'replace'`, `clearOnDefault: true`, and `shallow: true` are already the nuqs v2 defaults — writing the first two explicitly is documentation (and guards the groups whose options differ, e.g. `history: 'push'`), and `shallow: true` may be omitted entirely.
 - Navigations that belong in browser history (changing folder, opening a deep-linked entity): `{ history: 'push' }`.
 - `shallow: false` **only** when a Server Component / loader must re-read the param. For loading states during the server re-render, pass React's `startTransition` via `.withOptions({ startTransition, shallow: false })`.
-- Short, stable, **kebab-case** URL keys. Renaming a key is a breaking change to shared links — treat it as one. When the parser-map key is camelCase (for clean destructuring), remap the wire key via the `urlKeys` option in the shared options object (see `files/search-params.ts` `uploadedBy: 'uploaded-by'`, `ee/audit-logs/search-params.ts` `timeRange: 'time-range'`); nuqs also exports a `UrlKeys<typeof parsers>` type helper for standalone mappings.
+- Short, stable, **kebab-case** URL keys. Renaming a key is a breaking change to shared links — treat it as one. When the parser-map key is camelCase (for clean destructuring), remap the wire key via the `urlKeys` option in the shared options object (see `file-viewer/search-params.ts` `uploadedBy: 'uploaded-by'`, `ee/audit-logs/search-params.ts` `timeRange: 'time-range'`); nuqs also exports a `UrlKeys<typeof parsers>` type helper for standalone mappings.
 - `throttleMs` is deprecated in nuqs — rate-limit URL writes with `limitUrlUpdates: throttle(ms)` / `debounce(ms)` (the debounced-search hook below already does this).
 - A parser **shared across surfaces with different defaults** (e.g. `parseAsTimeRange`) must `parse` unknown tokens to `null` — never to one surface's default — so each consumer's `.withDefault(...)` decides the fallback.
 - For an opaque/literal value use `parseAsStringLiteral([...] as const)`; for a custom wire format use [`createParser`](https://nuqs.dev/docs/parsers).
@@ -146,16 +146,12 @@ If a client param must be re-read server-side after a change, set `shallow: fals
 
 **Every other route**: wrap the page entry with a real-chrome fallback so a suspend never flashes a blank frame. Never `fallback={null}` on a page entry. The route's co-located `loading.tsx` default export, or the section's loading view, *is* the correct fallback — one skeleton serves both the route-level navigation transition (which Next renders automatically) and the in-page suspend (which this boundary renders). If the segment has no `loading.tsx`, add one; the route transition needs it anyway. Import it absolutely (`.claude/rules/sim-imports.md`):
 
-```typescript
-import { CreditUsageLoading } from '@/components/settings/sections/credit-usage/credit-usage-loading'
-import { CreditUsageView } from '@/components/settings/sections/credit-usage/credit-usage-view'
-
-<Suspense fallback={<CreditUsageLoading backHref={getAccountSettingsHref('billing')} />}>
-  <CreditUsageView />
+```tsx illustrative
+// SectionLoading is the segment's loading.tsx default export.
+<Suspense fallback={<SectionLoading />}>
+  <SectionView />
 </Suspense>
 ```
-
-Reference: `apps/sim/app/(site)/account/settings/billing/credit-usage/page.tsx`.
 
 The narrow exception is a continuity-focused peer switch that deliberately keeps the current
 view mounted and follows the full-route plus critical-data intent-prefetch rule in

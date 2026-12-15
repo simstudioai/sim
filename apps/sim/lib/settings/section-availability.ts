@@ -1,9 +1,85 @@
-import type {
-  OrganizationSectionAccess,
-  OrganizationSettingsFeatures,
-  OrganizationSettingsSection,
-} from '@/components/settings/navigation'
+import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 
+/**
+ * Every organization Settings section the server gates, in the sidebar's order. Labels and icons
+ * belong to the Settings navigation; the server reads only these ids and who may open each.
+ */
+export const ORGANIZATION_SETTINGS_SECTIONS = [
+  'billing',
+  'knowledge-graphs',
+  'members',
+  'connected-accounts',
+  'usage',
+  'recently-deleted',
+  'requests',
+  'api-keys',
+  'audit-logs',
+  'access-control',
+  'sso',
+  'security',
+  'data-retention',
+  'data-drains',
+  'meetings',
+  'integrations',
+  'search-mcp',
+  'search-slack',
+] as const
+
+export type OrganizationSettingsSection = (typeof ORGANIZATION_SETTINGS_SECTIONS)[number]
+
+export function isOrganizationSettingsSection(value: string): value is OrganizationSettingsSection {
+  return ORGANIZATION_SETTINGS_SECTIONS.some((section) => section === value)
+}
+
+export type OrganizationSectionAccess = 'unavailable' | 'view' | 'manage'
+
+export interface OrganizationSettingsFeatures {
+  billingEnabled: boolean
+  hasEnterprisePlan: boolean
+  /**
+   * Whether the organization's permission-group regime is in force, which outlives the plan gate
+   * through a failing payment — see `isOrganizationGovernanceActive`. Only Access Control reads
+   * it, because only that section edits something that keeps applying while the gate is closed.
+   */
+  governanceActive: boolean
+  hosted: boolean
+  selfHosted: Partial<Record<OrganizationSettingsSection, boolean>>
+  /**
+   * A personal organization: one member, billed to its owner, never entitled to team or
+   * Enterprise configuration whatever the deployment enables.
+   */
+  personal: boolean
+}
+
+export function getOrganizationSettingsFeatures(
+  hasEnterprisePlan: boolean,
+  deployment: DeploymentShape,
+  /** Defaults to the plan gate, so a caller with no reason to distinguish the two keeps its behavior. */
+  governanceActive: boolean = hasEnterprisePlan,
+  personal = false
+): OrganizationSettingsFeatures {
+  const { features } = deployment
+  return {
+    personal,
+    billingEnabled: deployment.billingEnabled,
+    hasEnterprisePlan,
+    governanceActive,
+    hosted: deployment.hosted,
+    selfHosted: {
+      'connected-accounts': true,
+      'access-control': features.accessControl,
+      'audit-logs': features.auditLogs,
+      sso: features.sso,
+      security: true,
+      'data-retention': features.dataRetention,
+      'data-drains': features.dataDrains,
+      usage: features.usageMonitoring,
+      'api-keys': !deployment.billingEnabled || hasEnterprisePlan,
+    },
+  }
+}
+
+/** What a member of the target organization may do with `section`, by their role alone. */
 export function organizationMemberSectionAccess(
   section: OrganizationSettingsSection,
   isAdmin: boolean
@@ -14,10 +90,6 @@ export function organizationMemberSectionAccess(
   return isAdmin ? 'manage' : 'unavailable'
 }
 
-/**
- * Applies deployment and target-organization plan gates without consulting the
- * viewer's active organization.
- */
 /**
  * What a personal organization offers: its owner's own plan, credits, usage limit and invoices
  * (Billing, which also shows their credit usage) and their own content. No members to invite or

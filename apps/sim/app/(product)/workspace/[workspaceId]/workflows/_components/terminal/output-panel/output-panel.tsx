@@ -3,7 +3,6 @@
 import {
   type MouseEvent,
   memo,
-  type PointerEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -16,16 +15,14 @@ import { ControlRow } from '@sim/emcn/button/control-row'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { ContextMenu, Menu, type MenuAction } from '@sim/emcn/menu'
 import { FindBar } from '@/components/find-bar/find-bar'
+import type { CodeFieldLanguage } from '@/app/(product)/_components/workspace/code-field/highlight'
+import { useCodeViewerFeatures } from '@/app/(product)/_lib/data/code-viewer'
 import {
   type ConsoleEntry,
   safeConsoleStringify,
-  useCodeViewerFeatures,
   useTerminalStore,
 } from '@/app/(product)/_lib/data/workflow-deploy/terminal'
-import {
-  CodeViewer,
-  type CodeViewerLanguage,
-} from '@/app/(product)/workspace/[workspaceId]/workflows/_components/code-viewer/code-viewer'
+import { CodeViewer } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/code-viewer/code-viewer'
 import { ResizeHandle } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/resize-handle/resize-handle'
 import { AgentThinking } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/agent-thinking/agent-thinking'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/output-panel/output-panel.module.css'
@@ -35,9 +32,8 @@ import {
   toggleFromHeader,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/toggle-button/toggle-button'
 
-function codeLanguage(language: unknown): CodeViewerLanguage {
-  if (language === 'shell') return 'bash'
-  if (language === 'python' || language === 'json' || language === 'bash') return language
+function codeLanguage(language: unknown): CodeFieldLanguage {
+  if (language === 'python' || language === 'json' || language === 'shell') return language
   return 'javascript'
 }
 
@@ -66,7 +62,10 @@ interface OutputPanelProps {
   onExpand: () => void
   onExportConsole: () => void
   onClearConsole: () => void
-  onResizeStart: (event: PointerEvent<HTMLDivElement>) => void
+  /** The panel's committed width, and its bounds and commit, for the resize handle. */
+  outputPanelWidth: number
+  clampWidth: (width: number) => number
+  onResize: (width: number) => void
 }
 
 /**
@@ -89,7 +88,9 @@ export const OutputPanel = memo(function OutputPanel({
   onExpand,
   onExportConsole,
   onClearConsole,
-  onResizeStart,
+  outputPanelWidth,
+  clampWidth,
+  onResize,
 }: OutputPanelProps) {
   const wrapText = useTerminalStore((state) => state.wrapText)
   const setWrapText = useTerminalStore((state) => state.setWrapText)
@@ -170,7 +171,10 @@ export const OutputPanel = memo(function OutputPanel({
         <ResizeHandle
           edge='inline-start'
           label='Resize output panel'
-          onPointerDown={onResizeStart}
+          target={panelRef}
+          value={outputPanelWidth}
+          clamp={clampWidth}
+          onCommit={onResize}
         />
       )}
       <div className={styles.header} onClick={toggleFromHeader(onToggleExpanded)}>

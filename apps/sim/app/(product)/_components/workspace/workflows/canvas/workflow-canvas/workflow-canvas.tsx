@@ -62,6 +62,7 @@ import {
 } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/canvas-layers'
 import tokens from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/canvas-tokens.module.css'
 import { sortNodesParentsFirst } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/node-order'
+import { onRemoveFromSubflow } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/remove-from-subflow-event'
 import { usePlatformColorMode } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/use-platform-color-mode'
 import styles from '@/app/(product)/_components/workspace/workflows/canvas/workflow-canvas/workflow-canvas.module.css'
 import {
@@ -85,6 +86,7 @@ import {
   type BlockState,
   CONTAINER_DIMENSIONS,
   calculateContainerDimensions,
+  canRunInEditor,
   clampPositionToContainer,
   clearDragHighlights,
   computeClampedPositionUpdates,
@@ -126,6 +128,7 @@ import {
   requestNoteImage,
   requestNoteRename,
   resolveSelectionConflicts,
+  runDeniedReason,
   SUBFLOW_CHILD_NODE_CLASS,
   SUBFLOW_DROP_TARGET_CLASS,
   season,
@@ -134,6 +137,7 @@ import {
   useAutoConnect,
   useAutoFocusOnClick,
   useAutoLayout,
+  useCanUndoRedo,
   useCanvasContextMenu,
   useCanvasModeStore,
   useCanvasViewport,
@@ -151,11 +155,9 @@ import {
   usePanelEditorSearchStore,
   usePanelEditorStore,
   usePanelStore,
-  useSession,
   useShiftSelectionLock,
   useSnapToGridSize,
   useSocket,
-  useUndoRedoStore,
   useUpdateWorkflow,
   useVariablesModalStore,
   useWorkflowExecution,
@@ -179,7 +181,6 @@ const SUBFLOW_FOCUS_MIN_WAIT_FRAMES = 4
 const SUBFLOW_FOCUS_MAX_WAIT_FRAMES = 18
 const SUBFLOW_FOCUS_LAYOUT_TOLERANCE_PX = 0.5
 const SUBFLOW_FOCUS_PADDING = 0.08
-const AUTO_LAYOUT_DEBOUNCE_MS = 250
 const CONNECTION_LINE_STYLE = {
   stroke: 'var(--connection-line-stroke)',
   strokeWidth: 2,
@@ -386,14 +387,7 @@ const WorkflowContent = memo(function WorkflowContent({
 
   const currentWorkflow = useCurrentWorkflow()
 
-  // Undo/redo availability for context menu
-  const { data: session } = useSession()
-  const userId = session?.user?.id || 'unknown'
-  const undoRedoStacks = useUndoRedoStore((s) => s.stacks)
-  const undoRedoKey = activeWorkflowId && userId ? `${activeWorkflowId}:${userId}` : ''
-  const undoRedoStack = (undoRedoKey && undoRedoStacks[undoRedoKey]) || { undo: [], redo: [] }
-  const canUndo = undoRedoStack.undo.length > 0
-  const canRedo = undoRedoStack.redo.length > 0
+  const { canUndo, canRedo } = useCanUndoRedo(activeWorkflowId)
 
   const { updateNodeDimensions, setDragStartPosition, getDragStartPosition } = useWorkflowStore(
     useShallow((state) => ({
@@ -927,25 +921,17 @@ const WorkflowContent = memo(function WorkflowContent({
     ]
   )
 
-  /** Applies auto-layout to the workflow canvas. */
+  /** Applies auto layout to the workflow canvas from its menu, saying when it fails. */
   const handleAutoLayout = useCallback(async () => {
-    if (Object.keys(blocks).length === 0) return
-    await autoLayoutWithFitView()
-  }, [blocks, autoLayoutWithFitView])
-
-  const debouncedAutoLayout = useCallback(() => {
-    const debounceTimer = setTimeout(() => {
-      handleAutoLayout()
-    }, AUTO_LAYOUT_DEBOUNCE_MS)
-
-    return () => clearTimeout(debounceTimer)
-  }, [handleAutoLayout])
+    if (Object.keys(blocks).length === 0 || isExecuting) return
+    const result = await autoLayoutWithFitView()
+    if (!result.success && result.error) toast.error(result.error)
+  }, [blocks, isExecuting, autoLayoutWithFitView])
 
   const {
     isBlockMenuOpen,
     isPaneMenuOpen,
     position: contextMenuPosition,
-    menuRef: contextMenuRef,
     selectedBlocks: contextMenuBlocks,
     handleNodeContextMenu,
     handlePaneContextMenu,
@@ -1208,6 +1194,8 @@ const WorkflowContent = memo(function WorkflowContent({
   }, [collaborativeBatchToggleLocked])
 
   const lockNotificationIdRef = useRef<string | null>(null)
+  const unlockWorkflowRef = useRef<() => void>(() => {})
+  const removeFromSubflowRef = useRef<(blockIds: string[]) => void>(() => {})
 
   const clearLockNotification = useCallback(() => {
     if (lockNotificationIdRef.current) {
@@ -1273,7 +1261,7 @@ const WorkflowContent = memo(function WorkflowContent({
           ? {
               action: {
                 label: 'Unlock workflow',
-                onClick: () => window.dispatchEvent(new CustomEvent('unlock-workflow')),
+                onClick: () => unlockWorkflowRef.current(),
               },
             }
           : {}),
@@ -1300,32 +1288,22 @@ const WorkflowContent = memo(function WorkflowContent({
    * flipping during the unlock call), so depend on `.mutate` directly.
    */
   const updateWorkflowMutate = updateWorkflowMutation.mutate
-  useEffect(() => {
-    const handleUnlockWorkflow = () => {
-      if (workflowRowLocked && activeWorkflowId) {
-        updateWorkflowMutate({
-          workspaceId,
-          workflowId: activeWorkflowId,
-          metadata: { locked: false },
-        })
-      }
+  /** The lock toast's Unlock action, current as of the latest render. */
+  unlockWorkflowRef.current = () => {
+    if (workflowRowLocked && activeWorkflowId) {
+      updateWorkflowMutate({
+        workspaceId,
+        workflowId: activeWorkflowId,
+        metadata: { locked: false },
+      })
     }
-
-    window.addEventListener('unlock-workflow', handleUnlockWorkflow)
-    return () => window.removeEventListener('unlock-workflow', handleUnlockWorkflow)
-  }, [activeWorkflowId, updateWorkflowMutate, workflowRowLocked, workspaceId])
+  }
 
   const handleContextRemoveFromSubflow = useCallback(() => {
     const blocksToRemove = contextMenuBlocks.filter(
       (block) => block.parentId && (block.parentType === 'loop' || block.parentType === 'parallel')
     )
-    if (blocksToRemove.length > 0) {
-      window.dispatchEvent(
-        new CustomEvent('remove-from-subflow', {
-          detail: { blockIds: blocksToRemove.map((b) => b.id) },
-        })
-      )
-    }
+    if (blocksToRemove.length > 0) removeFromSubflowRef.current(blocksToRemove.map((b) => b.id))
   }, [contextMenuBlocks])
 
   const handleContextOpenEditor = useCallback(() => {
@@ -1378,13 +1356,16 @@ const WorkflowContent = memo(function WorkflowContent({
     const isInsideSubflow =
       block.parentId && (block.parentType === 'loop' || block.parentType === 'parallel')
 
+    if (!canRunInEditor(userPermissions)) {
+      return { canRun: false, reason: runDeniedReason(userPermissions) }
+    }
     if (isInsideSubflow) return { canRun: false, reason: 'Cannot run from inside subflow' }
     if (!dependenciesSatisfied) return { canRun: false, reason: 'Run previous blocks first' }
     if (isNoteBlock) return { canRun: false, reason: undefined }
     if (isExecuting) return { canRun: false, reason: undefined }
 
     return { canRun: true, reason: undefined }
-  }, [contextMenuBlocks, edges, lastExecutionSnapshot, isExecuting])
+  }, [contextMenuBlocks, edges, lastExecutionSnapshot, isExecuting, userPermissions])
 
   const handleContextAddBlock = useCallback(() => {
     invokeGlobalCommand('focus-toolbar-search')
@@ -1408,27 +1389,21 @@ const WorkflowContent = memo(function WorkflowContent({
   }, [])
 
   useEffect(() => {
-    let cleanup: (() => void) | null = null
-
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isInEditableElement()) {
         event.stopPropagation()
         return
       }
 
-      if (event.shiftKey && event.key === 'L' && !event.ctrlKey && !event.metaKey) {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) {
         event.preventDefault()
-        if (cleanup) cleanup()
-        cleanup = debouncedAutoLayout()
-      } else if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) {
-        event.preventDefault()
-        undo()
+        if (effectivePermissions.canEdit) undo()
       } else if (
         (event.ctrlKey || event.metaKey) &&
         (event.key === 'Z' || (event.key === 'z' && event.shiftKey))
       ) {
         event.preventDefault()
-        redo()
+        if (effectivePermissions.canEdit) redo()
       } else if ((event.ctrlKey || event.metaKey) && event.key === 'c') {
         const selection = window.getSelection()
         const hasTextSelection = selection && selection.toString().length > 0
@@ -1471,12 +1446,8 @@ const WorkflowContent = memo(function WorkflowContent({
 
     window.addEventListener('keydown', handleKeyDown)
 
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
-      if (cleanup) cleanup()
-    }
+    return () => window.removeEventListener('keydown', handleKeyDown)
   }, [
-    debouncedAutoLayout,
     undo,
     redo,
     getNodes,
@@ -2712,93 +2683,84 @@ const WorkflowContent = memo(function WorkflowContent({
     setDisplayNodes((currentNodes) => reconcileCanvasNodes(currentNodes, derivedNodes))
   }, [derivedNodes, blocks, pendingSelection, clearPendingSelection])
 
-  /** Handles ActionBar remove-from-subflow events. */
-  useEffect(() => {
-    const handleRemoveFromSubflow = (event: Event) => {
-      const customEvent = event as CustomEvent<{ blockIds: string[] }>
-      const blockIds = customEvent.detail?.blockIds
-      if (!blockIds || blockIds.length === 0) return
+  /** Moves blocks out of their loop or parallel, from the block menu or a block's action bar. */
+  removeFromSubflowRef.current = (blockIds: string[]) => {
+    try {
+      const validBlockIds = blockIds.filter((id) => {
+        const block = blocks[id]
+        return block?.data?.parentId
+      })
+      if (validBlockIds.length === 0) return
 
-      try {
-        const validBlockIds = blockIds.filter((id) => {
-          const block = blocks[id]
-          return block?.data?.parentId
-        })
-        if (validBlockIds.length === 0) return
+      const validBlockIdSet = new Set(validBlockIds)
+      const descendantIds = getDescendantBlockIds(validBlockIds, blocks)
+      const movingNodeIds = new Set([...validBlockIds, ...descendantIds])
 
-        const validBlockIdSet = new Set(validBlockIds)
-        const descendantIds = getDescendantBlockIds(validBlockIds, blocks)
-        const movingNodeIds = new Set([...validBlockIds, ...descendantIds])
+      // Find boundary edges (one end inside the subtree, one end outside)
+      const boundaryEdges = edgesForDisplay.filter((e) => {
+        const sourceInSelection = movingNodeIds.has(e.source)
+        const targetInSelection = movingNodeIds.has(e.target)
+        return sourceInSelection !== targetInSelection
+      })
 
-        // Find boundary edges (one end inside the subtree, one end outside)
-        const boundaryEdges = edgesForDisplay.filter((e) => {
-          const sourceInSelection = movingNodeIds.has(e.source)
-          const targetInSelection = movingNodeIds.has(e.target)
-          return sourceInSelection !== targetInSelection
-        })
-
-        // Attribute each boundary edge to the validBlockId that is the ancestor of the moved endpoint
-        const boundaryEdgesByNode = new Map<string, Edge[]>()
-        for (const edge of boundaryEdges) {
-          const movedEnd = movingNodeIds.has(edge.source) ? edge.source : edge.target
-          let id: string | undefined = movedEnd
-          const seen = new Set<string>()
-          while (id) {
-            if (seen.has(id)) break
-            seen.add(id)
-            if (validBlockIdSet.has(id)) {
-              const list = boundaryEdgesByNode.get(id) ?? []
-              list.push(edge)
-              boundaryEdgesByNode.set(id, list)
-              break
-            }
-            id = blocks[id]?.data?.parentId
+      // Attribute each boundary edge to the validBlockId that is the ancestor of the moved endpoint
+      const boundaryEdgesByNode = new Map<string, Edge[]>()
+      for (const edge of boundaryEdges) {
+        const movedEnd = movingNodeIds.has(edge.source) ? edge.source : edge.target
+        let id: string | undefined = movedEnd
+        const seen = new Set<string>()
+        while (id) {
+          if (seen.has(id)) break
+          seen.add(id)
+          if (validBlockIdSet.has(id)) {
+            const list = boundaryEdgesByNode.get(id) ?? []
+            list.push(edge)
+            boundaryEdgesByNode.set(id, list)
+            break
           }
+          id = blocks[id]?.data?.parentId
         }
-
-        // Collect absolute positions BEFORE any mutations
-        const absolutePositions = new Map<string, { x: number; y: number }>()
-        const updates = validBlockIds.map((blockId) => {
-          const absolutePosition = getNodeAbsolutePosition(blockId)
-          absolutePositions.set(blockId, absolutePosition)
-          const edgesForThisNode = boundaryEdgesByNode.get(blockId) ?? []
-          return {
-            blockId,
-            newParentId: null,
-            newPosition: absolutePosition,
-            affectedEdges: edgesForThisNode,
-          }
-        })
-
-        // Single atomic batch update (handles edge removal + parent update + undo/redo)
-        collaborativeBatchUpdateParent(updates)
-
-        // Update displayNodes once to prevent React Flow from using stale parent data
-        setDisplayNodes((nodes) =>
-          nodes.map((n) => {
-            const absPos = absolutePositions.get(n.id)
-            if (absPos) {
-              return {
-                ...n,
-                position: absPos,
-                parentId: undefined,
-                extent: undefined,
-              }
-            }
-            return n
-          })
-        )
-
-        // Note: Container resize happens automatically via the derivedNodes effect
-      } catch (err) {
-        logger.error('Failed to remove from subflow', { err })
       }
-    }
 
-    window.addEventListener('remove-from-subflow', handleRemoveFromSubflow as EventListener)
-    return () =>
-      window.removeEventListener('remove-from-subflow', handleRemoveFromSubflow as EventListener)
-  }, [blocks, edgesForDisplay, getNodeAbsolutePosition, collaborativeBatchUpdateParent])
+      // Collect absolute positions BEFORE any mutations
+      const absolutePositions = new Map<string, { x: number; y: number }>()
+      const updates = validBlockIds.map((blockId) => {
+        const absolutePosition = getNodeAbsolutePosition(blockId)
+        absolutePositions.set(blockId, absolutePosition)
+        const edgesForThisNode = boundaryEdgesByNode.get(blockId) ?? []
+        return {
+          blockId,
+          newParentId: null,
+          newPosition: absolutePosition,
+          affectedEdges: edgesForThisNode,
+        }
+      })
+
+      // Single atomic batch update (handles edge removal + parent update + undo/redo)
+      collaborativeBatchUpdateParent(updates)
+
+      // Update displayNodes once to prevent React Flow from using stale parent data
+      setDisplayNodes((nodes) =>
+        nodes.map((n) => {
+          const absPos = absolutePositions.get(n.id)
+          if (absPos) {
+            return {
+              ...n,
+              position: absPos,
+              parentId: undefined,
+              extent: undefined,
+            }
+          }
+          return n
+        })
+      )
+
+      // Note: Container resize happens automatically via the derivedNodes effect
+    } catch (err) {
+      logger.error('Failed to remove from subflow', { err })
+    }
+  }
+  useEffect(() => onRemoveFromSubflow((blockIds) => removeFromSubflowRef.current(blockIds)), [])
 
   /**
    * Updates container dimensions in displayNodes during drag or keyboard movement.
@@ -4776,7 +4738,6 @@ const WorkflowContent = memo(function WorkflowContent({
             <BlockMenu
               isOpen={isBlockMenuOpen}
               position={contextMenuPosition}
-              menuRef={contextMenuRef}
               onClose={closeContextMenu}
               selectedBlocks={contextMenuBlocks}
               onCopy={handleContextCopy}
@@ -4796,6 +4757,10 @@ const WorkflowContent = memo(function WorkflowContent({
                 (b) => b.parentId && (b.parentType === 'loop' || b.parentType === 'parallel')
               )}
               canRunFromBlock={runFromBlockState.canRun}
+              runFromBlockDisabledReason={runFromBlockState.reason}
+              runDeniedReason={
+                canRunInEditor(userPermissions) ? undefined : runDeniedReason(userPermissions)
+              }
               disableEdit={
                 !effectivePermissions.canEdit ||
                 contextMenuBlocks.some((b) => b.locked || b.isParentLocked)
@@ -4813,7 +4778,6 @@ const WorkflowContent = memo(function WorkflowContent({
             <CanvasMenu
               isOpen={isPaneMenuOpen}
               position={contextMenuPosition}
-              menuRef={contextMenuRef}
               onClose={closeContextMenu}
               onUndo={undo}
               onRedo={redo}

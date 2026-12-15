@@ -4,9 +4,9 @@ import type {
   OrganizationUsageOverview,
 } from '@/lib/api/contracts/organization-usage'
 import {
-  BILLING_USAGE_LOG_SOURCE_LABELS,
   type InternalUsageLogSource,
   toBillingUsageLogSource,
+  usageLogLabel,
 } from '@/lib/billing/usage-sources'
 import {
   USAGE_SOURCE_CATEGORIES,
@@ -75,12 +75,12 @@ export function formatRate(rate: number | null): string {
       }).format(rate)
 }
 
-/** A workflow row names its workflow; everything else reads as its product surface. */
+/** An organization usage event's label, read as its billing source. */
 export function usageEventLabel(event: OrganizationUsageEvent): string {
-  if (event.source === 'workflow' && event.workflowName) return `Workflow: ${event.workflowName}`
-  return BILLING_USAGE_LOG_SOURCE_LABELS[
-    toBillingUsageLogSource(event.source as InternalUsageLogSource)
-  ]
+  return usageLogLabel(
+    toBillingUsageLogSource(event.source as InternalUsageLogSource),
+    event.workflowName
+  )
 }
 
 /** A day's shade: none without cost, else 1 to 4 by the square root of its share of the peak. */

@@ -19,9 +19,9 @@ import {
 import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
 import styles from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-editor.module.css'
 import { highlightCustomToolCode } from '@/app/(product)/_components/workspace/custom-tool-editor/custom-tool-highlight'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   CODE_PLACEHOLDER,
-  checkEnvVarTrigger,
   checkTagTrigger,
   type SchemaParameter,
 } from '@/app/(product)/_lib/data/workflow-editor/custom-tool'

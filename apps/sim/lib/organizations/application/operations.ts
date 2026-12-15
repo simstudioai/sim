@@ -78,6 +78,16 @@ export const organizationOperations = {
     oauthScope: 'api:write',
   }),
   /**
+   * permission-group-exempt: only the organization's owner hands it to another member, and may leave in the same request; no group governs the owner's own role.
+   */
+  transferOwnership: defineOrganizationOperation({
+    id: 'organizations.ownership.transfer',
+    contentDelivery: 'none',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
    * permission-group-exempt: the application allows administrators to preview any member's removal and members to preview leaving.
    */
   previewMemberRemoval: defineOrganizationOperation({

@@ -4,7 +4,6 @@ import {
   organizationRoleSchema,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
-  workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
@@ -450,6 +449,8 @@ export const transferOwnershipContract = defineRouteContract({
         details: z.record(z.string(), z.unknown()).optional(),
       })
       .passthrough(),
+    /** 207: ownership moved, but leaving afterwards did not. */
+    status: [200, 207],
   },
 })
 
@@ -773,7 +774,6 @@ const organizationBillingSummarySchema = z.object({
   billingBlocked: z.boolean(),
   billingBlockedReason: z.enum(['payment_failed', 'dispute']).nullable(),
   blockedByOrgOwner: z.boolean(),
-  upgradeWorkspaceId: workspaceIdSchema.nullable(),
   userRole: z.enum(['admin', 'owner']),
   /** Whether the organization holds a sponsorship, so the page reads its terms. */
   sponsored: z.boolean(),

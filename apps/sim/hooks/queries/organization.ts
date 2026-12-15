@@ -1,4 +1,3 @@
-import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
@@ -23,11 +22,12 @@ import {
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
+import { listOrganizationWorkspacesContract } from '@/lib/api/contracts/permission-groups'
 import { client } from '@/lib/auth/client'
-import { toast } from '@/lib/toast/sink'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import {
   ORGANIZATION_ROSTER_STALE_TIME,
+  ORGANIZATION_WORKSPACES_STALE_TIME,
   organizationKeys,
 } from '@/hooks/queries/utils/organization-keys'
 import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-keys'
@@ -98,6 +98,22 @@ export function useOrganizationRoster(orgId: string | undefined | null) {
   return useQuery({
     ...organizationRosterQueryOptions(orgId ?? ''),
     enabled: !!orgId,
+  })
+}
+
+/** The organization's workspaces, by id and name, for the pickers its settings scope by. */
+export function useOrganizationWorkspaces(organizationId?: string, enabled = true) {
+  return useQuery({
+    queryKey: organizationKeys.workspaces(organizationId ?? ''),
+    queryFn: async ({ signal }) => {
+      const data = await requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId ?? '' },
+        signal,
+      })
+      return data.workspaces
+    },
+    enabled: Boolean(organizationId) && enabled,
+    staleTime: ORGANIZATION_WORKSPACES_STALE_TIME,
   })
 }
 
@@ -289,9 +305,6 @@ export function useUpdateOrganizationMemberRole() {
         body: { role },
       })
     },
-    onError: (error) => {
-      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -402,11 +415,6 @@ export function useUpdateInvitation() {
         body: { role, grants },
       })
     },
-    onError: (error) => {
-      toast.error('Failed to update invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -438,11 +446,6 @@ export function useCancelInvitation() {
       return requestJson(cancelInvitationContract, {
         params: { id: invitationId },
         query: {},
-      })
-    },
-    onError: (error) => {
-      toast.error('Failed to revoke invitation', {
-        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {
@@ -477,11 +480,6 @@ export function useResendInvitation() {
     mutationFn: async ({ invitationId }: ResendInvitationParams) => {
       return requestJson(resendInvitationContract, {
         params: { id: invitationId },
-      })
-    },
-    onError: (error) => {
-      toast.error('Failed to resend invitation', {
-        description: getErrorMessage(error, 'Try again.'),
       })
     },
     onSettled: (_data, _error, variables) => {

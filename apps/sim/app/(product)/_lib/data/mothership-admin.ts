@@ -1,9 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
 import { queryView } from '@/app/(product)/_lib/shared/query-view'
 import {
   type MothershipEnv,
   mothershipKeys,
+  useGenerateLicense,
   useMothershipLicenses,
   useMothershipRequests,
   useMothershipUserBreakdown,
@@ -91,9 +93,25 @@ export function refreshMothershipLicenses(client: QueryClient, env: MothershipEn
   return client.invalidateQueries({ queryKey: mothershipKeys.licenses(env) })
 }
 
-/** The account settings tab that generates a license for `env`. */
-export function licenseGeneratorHref(env: MothershipEnv) {
-  return `/account/settings/mothership?tab=licenses&env=${encodeURIComponent(env)}`
+/**
+ * Generates a license in `env` and resolves to its key, which the server shows only once. Example
+ * data generates a sample that cannot activate a deployment.
+ */
+export function useLicenseGenerator(env: MothershipEnv) {
+  const fixture = useFixtureSettingsActions()
+  const mutation = useGenerateLicense(env)
+  return {
+    pending: mutation.isPending,
+    generate: async (draft: LicenseDraft) => {
+      if (fixture) return fixture.generateSampleLicense(env, draft)
+      const result = await mutation.mutateAsync({
+        name: draft.name.trim(),
+        approvalReference: draft.approvalReference.trim(),
+        ...(draft.expirationDate ? { expirationDate: draft.expirationDate } : {}),
+      })
+      return result.license_key
+    },
+  }
 }
 
 export function useLicenseList(env: MothershipEnv) {

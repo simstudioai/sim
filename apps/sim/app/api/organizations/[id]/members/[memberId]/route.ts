@@ -1,9 +1,4 @@
-import { db, dbReplica } from '@sim/db'
-import { member, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq } from 'drizzle-orm'
-import { type NextRequest, NextResponse } from 'next/server'
 import {
   removeOrganizationMemberContract,
   updateOrganizationMemberRoleContract,
@@ -14,10 +9,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
-import { getSession } from '@/lib/auth'
 import { setActiveOrganizationForCurrentSession } from '@/lib/auth/active-organization'
-import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
-import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import {
   removeOrganizationMember,
   updateOrganizationMember,
@@ -26,126 +18,6 @@ import { organizationOperations } from '@/lib/organizations/application/operatio
 import { captureServerEvent } from '@/lib/posthog/server'
 
 const logger = createLogger('OrganizationMemberAPI')
-
-/**
- * GET /api/organizations/[id]/members/[memberId]
- * Get individual organization member details
- */
-export const GET = withRouteHandler(
-  async (
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string; memberId: string }> }
-  ) => {
-    try {
-      const session = await getSession()
-
-      if (!session?.user?.id) {
-        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-      }
-
-      const { id: organizationId, memberId } = await params
-      const url = new URL(request.url)
-      const includeUsage = url.searchParams.get('include') === 'usage'
-
-      const userMember = await db
-        .select()
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, session.user.id)))
-        .limit(1)
-
-      if (userMember.length === 0) {
-        return NextResponse.json(
-          { error: 'Forbidden - Not a member of this organization' },
-          { status: 403 }
-        )
-      }
-
-      const userRole = userMember[0].role
-      const hasAdminAccess = isOrgAdminRole(userRole)
-
-      const memberQuery = db
-        .select({
-          id: member.id,
-          userId: member.userId,
-          organizationId: member.organizationId,
-          role: member.role,
-          createdAt: member.createdAt,
-          userName: user.name,
-          userEmail: user.email,
-        })
-        .from(member)
-        .innerJoin(user, eq(member.userId, user.id))
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, memberId)))
-        .limit(1)
-
-      const memberEntry = await memberQuery
-
-      if (memberEntry.length === 0) {
-        return NextResponse.json({ error: 'Member not found' }, { status: 404 })
-      }
-
-      const canViewDetails = hasAdminAccess || session.user.id === memberId
-
-      if (!canViewDetails) {
-        return NextResponse.json({ error: 'Forbidden - Insufficient permissions' }, { status: 403 })
-      }
-
-      let memberData = memberEntry[0]
-
-      if (includeUsage && hasAdminAccess) {
-        const usageData = await db
-          .select({
-            currentUsageLimit: userStats.currentUsageLimit,
-            usageLimitUpdatedAt: userStats.usageLimitUpdatedAt,
-            lastPeriodCost: userStats.lastPeriodCost,
-          })
-          .from(userStats)
-          .where(eq(userStats.userId, memberId))
-          .limit(1)
-
-        if (usageData.length > 0) {
-          const { billingPeriod, usageByUser } = await getOrganizationMemberUsageSnapshot(
-            organizationId,
-            {
-              executor: dbReplica,
-              userIds: [memberId],
-            }
-          )
-          const memberLedger = usageByUser.get(memberId) ?? 0
-          memberData = {
-            ...memberData,
-            usage: {
-              ...usageData[0],
-              currentPeriodCost: memberLedger.toString(),
-              billingPeriodStart: billingPeriod?.start ?? null,
-              billingPeriodEnd: billingPeriod?.end ?? null,
-            },
-          } as typeof memberData & {
-            usage: (typeof usageData)[0] & {
-              billingPeriodStart: Date | null
-              billingPeriodEnd: Date | null
-            }
-          }
-        }
-      }
-
-      return NextResponse.json({
-        success: true,
-        data: memberData,
-        userRole,
-        hasAdminAccess,
-      })
-    } catch (error) {
-      logger.error('Failed to get organization member', {
-        organizationId: (await params).id,
-        memberId: (await params).memberId,
-        error,
-      })
-
-      return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
-    }
-  }
-)
 
 export const PUT = defineInternalJsonRoute({
   contract: updateOrganizationMemberRoleContract,

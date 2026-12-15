@@ -10,7 +10,7 @@ import {
   writeOAuthReturnContext,
 } from '@/lib/credentials/client-state'
 import { defaultCredentialDisplayName } from '@/lib/credentials/display-name'
-import { OAUTH_PROVIDERS, type OAuthProvider, parseProvider } from '@/lib/oauth'
+import { OAUTH_PROVIDERS, parseProvider } from '@/lib/oauth'
 import {
   getMicrosoftDataverseIdentityScopes,
   getMicrosoftDataverseOAuthScopes,
@@ -55,7 +55,7 @@ function isHiddenScope(scope: string): boolean {
 }
 
 /** The service's own name when one matches, else the base provider's. */
-function resolveServiceName(provider: OAuthProvider, serviceId: string): string {
+function resolveServiceName(provider: string, serviceId: string): string {
   const { baseProvider } = parseProvider(provider)
   const base = OAUTH_PROVIDERS[baseProvider]
   if (!base) return provider
@@ -103,7 +103,7 @@ export interface OAuthConnectOptions {
   /** The credential's provider id: the declared one to connect, the issuing one to reauthorize. */
   providerId: string
   /** Resolves the service's name with `serviceId` when `serviceName` is not given. */
-  provider?: OAuthProvider
+  provider?: string
   serviceId?: string
   serviceName?: string
   requiredScopes?: readonly string[]
@@ -177,7 +177,7 @@ export function useOAuthConnect({
 
   const providerName =
     serviceName ??
-    resolveServiceName(provider ?? (providerId as OAuthProvider), serviceId ?? providerId)
+    resolveServiceName(provider ?? providerId, serviceId ?? providerId)
 
   const clientConfiguration = getServiceConfigByProviderId(providerId)?.clientConfiguration
   const clientFields: readonly OAuthClientField[] = clientConfiguration?.fields ?? []

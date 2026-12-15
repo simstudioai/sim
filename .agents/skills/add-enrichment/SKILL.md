@@ -112,6 +112,7 @@ export { myEnrichment } from './my-enrichment'
 
 Rules:
 - Keep the file **client-safe**: import only `@sim/emcn-legacy/icons`, `@sim/utils/*`, `@/enrichments/providers`, and the types. **Never import `@/tools`** here — the runner does the tool call.
+- `icon` reuses an existing glyph from `@sim/emcn-legacy/icons`; legacy EMCN is maintained, not extended, so never add one there. The product's table draws the enrichment's EMCN mark instead: add the id to `ENRICHMENT_MARKS` in `apps/sim/app/(product)/_components/workspace/tables/column-types/enrichment-marks.ts`, as an existing `IconName` from `@sim/emcn/icon` or `{ providerId }` for a provider's brand. An unmapped enrichment shows `sparkles`. If no existing mark fits, ask the EMCN owner for one.
 - `buildParams` returns `null` when inputs are insufficient (provider skipped). `mapOutput` returns `null`/empty for a miss (falls through). Use `filterUndefined` when assembling optional tool params; coerce numbers explicitly (don't pass `''` to number outputs).
 - Output `id`s are the keys `mapOutput` returns; output `name`s are the default column names (the user can rename them in the config).
 

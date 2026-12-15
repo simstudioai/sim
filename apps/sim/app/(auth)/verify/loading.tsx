@@ -1,15 +1,13 @@
-import {
-  AuthLoadingFrame,
-  AuthLoadingSkeleton,
-} from '@/app/(auth)/components/auth-loading-skeleton'
+import { AuthSkeleton } from '@sim/emcn-auth/loading'
+import { AuthStack } from '@sim/emcn-auth/stack'
 
 export default function VerifyLoading() {
   return (
-    <AuthLoadingFrame>
-      <AuthLoadingSkeleton shape='title' className='au:w-[180px]' />
-      <AuthLoadingSkeleton shape='label' className='au:w-[300px]' />
-      <AuthLoadingSkeleton shape='label' className='au:w-[240px]' />
-      <AuthLoadingSkeleton shape='control' className='au:w-full' />
-    </AuthLoadingFrame>
+    <AuthStack>
+      <AuthSkeleton shape='title' className='au:w-[180px]' />
+      <AuthSkeleton shape='label' className='au:w-[300px]' />
+      <AuthSkeleton shape='label' className='au:w-[240px]' />
+      <AuthSkeleton shape='control' className='au:w-full' />
+    </AuthStack>
   )
 }

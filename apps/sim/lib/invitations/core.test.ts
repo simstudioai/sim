@@ -21,6 +21,10 @@ import {
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
 import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
+import {
   organizationSeatsMock,
   organizationSeatsMockFns,
 } from '@sim/testing/mocks/organization-seats.mock'
@@ -42,6 +46,7 @@ const {
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/organizations/provision-seat', () => ({
@@ -97,8 +102,9 @@ import {
   updateInvitation,
 } from '@/lib/invitations/core'
 
-const { mockEnsureUserInOrganizationTx: mockEnsureUserInOrganization, mockGetUserOrganization } =
+const { mockEnsureUserInOrganizationTx: mockEnsureUserInOrganization } =
   organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
 const { mockGetWorkspaceWithOwner } = permissionsMockFns
 const mockReconcileOrganizationSeats = organizationSeatsMockFns.mockReconcileOrganizationSeats
 const mockSyncUsageLimitsFromSubscription = billingUsageMockFns.mockSyncUsageLimitsFromSubscription

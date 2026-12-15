@@ -59,11 +59,33 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(String(input instanceof Request ? input.url : input), 'https://sim.test')
-      if (url.pathname === `/api/workspaces/${WORKSPACE_ID}/permissions`)
+      if (url.pathname === `/api/workspaces/${WORKSPACE_ID}/host-context`)
         return Response.json({
-          users: [],
-          total: 0,
-          viewer: { userId: 'viewer', isAdmin: false, permissionType: viewerPermission },
+          workspace: {
+            id: WORKSPACE_ID,
+            name: 'Workspace',
+            workspaceMode: 'personal',
+            billedAccountUserId: 'viewer',
+          },
+          hostOrganizationId: null,
+          ownerBilling: {
+            plan: 'free',
+            status: null,
+            isPaid: false,
+            isPro: false,
+            isTeam: false,
+            isEnterprise: false,
+            isOrgScoped: false,
+            organizationId: null,
+            billingInterval: 'month',
+            billingBlocked: false,
+            billingBlockedReason: null,
+          },
+          viewer: {
+            permission: viewerPermission,
+            isHostOrganizationMember: false,
+            isHostOrganizationAdmin: false,
+          },
         })
       const listed = LISTS[url.pathname]
       if (listed) return Response.json(listed)

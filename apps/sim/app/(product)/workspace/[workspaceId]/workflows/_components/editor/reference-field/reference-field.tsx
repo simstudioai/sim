@@ -99,11 +99,11 @@ export function ReferenceField({
       ? {
           state: controller.fieldHelpers.getFieldState(fieldKey),
           handlers: controller.fieldHelpers.createFieldHandlers(fieldKey, value, onChange),
-          selectTag: controller.fieldHelpers.createTagSelectHandler(
+          selectTag: controller.fieldHelpers.createSelectHandler(
             fieldKey,
             onReferenceSelect ?? onChange
           ),
-          selectEnvVar: controller.fieldHelpers.createEnvVarSelectHandler(fieldKey, onChange),
+          selectEnvVar: controller.fieldHelpers.createSelectHandler(fieldKey, onChange),
           close: () => controller.fieldHelpers.hideFieldDropdowns(fieldKey),
           workspaceId: controller.workspaceId,
         }

@@ -3,15 +3,13 @@ import Prism from 'prismjs'
 import 'prismjs/components/prism-python'
 import 'prismjs/components/prism-json'
 import 'prismjs/components/prism-bash'
+import 'prismjs/components/prism-typescript'
 
-/** A language the code field highlights. */
-export type CodeFieldLanguage = 'javascript' | 'python' | 'json' | 'shell'
+/** A language the code field and the code viewer highlight, named as the editor stores it. */
+export type CodeFieldLanguage = 'javascript' | 'typescript' | 'python' | 'json' | 'shell'
 
 function prismLanguage(language: CodeFieldLanguage): string {
-  if (language === 'python') return 'python'
-  if (language === 'shell') return 'bash'
-  if (language === 'json') return 'json'
-  return 'javascript'
+  return language === 'shell' ? 'bash' : language
 }
 
 /**

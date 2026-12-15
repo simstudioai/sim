@@ -19,6 +19,6 @@ export function handleErrorEvent(ctx: StreamLoopContext, parsed: ErrorEvent): vo
     return
   }
   state.sawStreamError = true
-  deps.setError(mothershipErrorText(parsed.payload) ?? 'An error occurred')
+  deps.raiseError(mothershipErrorText(parsed.payload) ?? 'An error occurred')
   ops.flush()
 }

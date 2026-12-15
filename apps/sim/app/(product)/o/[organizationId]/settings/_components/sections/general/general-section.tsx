@@ -7,10 +7,11 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
+import { PersonalBilling } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/personal-billing'
 import {
   AccountSettingsRows,
   AccountSettingsSubview,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/account/account-section'
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/general/account-section'
 import {
   AppearanceSection,
   CanvasSection,
@@ -18,11 +19,11 @@ import {
   LiveThemeRow,
   SessionProfile,
   SessionThemeRow,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/preferences/preferences-section'
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/general/preferences-section'
 import PrivacySection, {
   LiveCookies,
   SessionCookies,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/privacy/privacy-section'
+} from '@/app/(product)/o/[organizationId]/settings/_components/sections/general/privacy-section'
 
 type GeneralView = 'privacy' | 'authorized-apps' | 'organization-accounts'
 
@@ -91,6 +92,10 @@ export default function GeneralSection({ organization, query, fixture }: Setting
           organizationAccountsHref={generalHref(organization, query, 'organization-accounts')}
         />
       )}
+      {!fixture &&
+        !organization.navFlags.anonymous &&
+        organization.settingsFeatures.billingEnabled &&
+        !organization.settingsFeatures.personal && <PersonalBilling />}
     </>
   )
 }

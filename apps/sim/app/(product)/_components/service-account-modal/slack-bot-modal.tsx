@@ -72,8 +72,8 @@ export function SlackBotModal({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Create a custom ${serviceName} bot`}
-      confirmLabel={form.isPending ? 'Connecting…' : 'Connect bot'}
+      title={`Add a custom ${serviceName} bot`}
+      confirmLabel={form.isPending ? 'Adding…' : 'Add bot'}
       confirmDisabled={form.configurationInvalid || !form.botToken.trim()}
       onConfirm={() => form.submit()}
       steps={[

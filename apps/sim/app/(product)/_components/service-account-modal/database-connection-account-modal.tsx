@@ -1,8 +1,8 @@
 'use client'
 
-import { Dialog } from '@sim/emcn/dialog'
-import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
+import { SelectField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { ServiceAccountDialog } from '@/app/(product)/_components/service-account-modal/service-account-dialog'
 import {
   type ResourceScope,
   useDatabaseConnectionAccount,
@@ -41,27 +41,23 @@ export function DatabaseConnectionAccountModal({
     replacedAccount,
   })
   const { values, setField } = form
-  const docsUrl = form.docsUrl
-  const verb = form.reconnecting ? 'Reconnect' : 'Add'
 
   return (
-    <Dialog
+    <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`${verb} ${form.label} connection`}
-      confirmLabel={form.isPending ? 'Verifying…' : `${verb} connection`}
-      confirmDisabled={form.confirmDisabled}
+      verb={form.reconnecting ? 'Reconnect' : 'Add'}
+      subject={`${form.label} connection`}
+      noun='connection'
       pending={form.isPending}
+      confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}
-      footerStartAction={
-        docsUrl
-          ? {
-              label: 'Setup guide',
-              variant: 'default',
-              onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-            }
-          : undefined
-      }
+      docsUrl={form.docsUrl}
+      displayName={values.displayName}
+      onDisplayNameChange={(value) => setField('displayName', value)}
+      displayNamePlaceholder='Defaults to user@host/database'
+      description={values.description}
+      onDescriptionChange={(value) => setField('description', value)}
     >
       <TextField
         label='Host'
@@ -114,22 +110,6 @@ export function DatabaseConnectionAccountModal({
           options={field.options}
         />
       ))}
-      <TextField
-        label='Display name'
-        value={values.displayName}
-        onChange={(value) => setField('displayName', value)}
-        placeholder='Defaults to user@host/database'
-        autoComplete='off'
-        optional
-      />
-      <TextAreaField
-        label='Description'
-        value={values.description}
-        onChange={(value) => setField('description', value)}
-        placeholder='Optional description'
-        maxLength={500}
-        optional
-      />
-    </Dialog>
+    </ServiceAccountDialog>
   )
 }

@@ -19,8 +19,9 @@
 'use client'
 
 import { useCopyToClipboard } from '../../hooks/use-copy-to-clipboard'
-import { Button, Check, Duplicate } from '../../index'
+import { Check, Duplicate } from '../../icons'
 import { cn } from '../../lib/cn'
+import { Button } from '../button/button'
 import { chipFieldSurfaceClass, chipFieldTextClass } from '../chip/chrome'
 
 const REDACTED_DOTS = '••••••••••••••••••••••••••••••••'

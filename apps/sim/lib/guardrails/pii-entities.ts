@@ -179,7 +179,7 @@ const GLOBAL_PII_ENTITIES: readonly PIIEntityType[] = [
  * the image — a stale entry only no-ops (redaction fails safe), it never leaks.
  * `/supportedentities` is the authoritative source if this ever needs to go live.
  */
-const PII_ENTITIES_BY_LANGUAGE: Record<PIILanguage, ReadonlySet<PIIEntityType>> = {
+const PII_ENTITIES_BY_LANGUAGE: Record<PIILanguage, ReadonlySet<string>> = {
   en: new Set<PIIEntityType>([
     ...GLOBAL_PII_ENTITIES,
     'US_SSN',
@@ -214,11 +214,8 @@ const PII_ENTITIES_BY_LANGUAGE: Record<PIILanguage, ReadonlySet<PIIEntityType>> 
   fi: new Set<PIIEntityType>([...GLOBAL_PII_ENTITIES, 'FI_PERSONAL_IDENTITY_CODE']),
 }
 
-/** True when the entity has a recognizer for the given language. */
-export function isEntitySupportedForLanguage(
-  entity: PIIEntityType,
-  language: PIILanguage
-): boolean {
+/** True when the entity has a recognizer for the given language; a stored unknown type has none. */
+export function isEntitySupportedForLanguage(entity: string, language: PIILanguage): boolean {
   return PII_ENTITIES_BY_LANGUAGE[language].has(entity)
 }
 

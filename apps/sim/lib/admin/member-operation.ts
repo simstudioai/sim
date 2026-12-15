@@ -5,7 +5,10 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { toMembershipActor } from '@/lib/admin/actor'
+import type { AdminMutationActor } from '@/lib/admin/dashboard'
 import { ADMIN_MEMBER_OPERATION_EVENT_TYPE } from '@/lib/admin/member-operation-event'
+import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
   acquireOrganizationMutationLock,
@@ -18,6 +21,7 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   continueOutboxHandler,
   enqueueOutboxEvent,
@@ -27,7 +31,7 @@ import {
 } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
-import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
@@ -75,12 +79,6 @@ const memberOperationPayloadSchema = z
   .strict()
 
 type MemberOperationPayload = z.infer<typeof memberOperationPayloadSchema>
-
-export interface AdminMemberOperationActor {
-  id: string | null
-  name: string
-  email: string | null
-}
 
 export interface AdminMemberOperationView {
   id: string
@@ -260,10 +258,14 @@ export async function startAdminMemberOperation(
     usageLimitDollars?: number | null
     personalWorkspaceIds?: string[]
   },
-  actor: AdminMemberOperationActor
+  actor: AdminMutationActor
 ): Promise<AdminMemberOperationView> {
   const workspaceIds = [...new Set(values.personalWorkspaceIds ?? [])].sort()
-  if (workspaceIds.length > 1_000) throw new Error('At most 1,000 workspaces can be moved')
+  if (workspaceIds.length > 1_000) {
+    throw new OrchestrationError('validation', 'At most 1,000 workspaces can be moved')
+  }
+  /** A personal organization takes no member but its owner: refused before the job is queued. */
+  await requireAdminTeamOrganization(organizationId)
 
   return db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
@@ -296,8 +298,10 @@ export async function startAdminMemberOperation(
         .where(eq(user.id, values.userId))
         .limit(1),
     ])
-    if (!destination) throw new Error('Destination organization not found')
-    if (!target) throw new Error('User not found')
+    if (!destination) {
+      throw new OrchestrationError('not_found', 'Destination organization not found')
+    }
+    if (!target) throw new OrchestrationError('not_found', 'User not found')
     /** A personal organization is no team membership: the add retires it rather than transferring. */
     const teamMembership =
       target.organizationId && target.organizationKind === 'team'
@@ -325,11 +329,17 @@ export async function startAdminMemberOperation(
 
     if (existingOperation) {
       if (existingOperation.eventType !== ADMIN_MEMBER_OPERATION_EVENT_TYPE) {
-        throw new Error('Operation ID is already used by another operation')
+        throw new OrchestrationError(
+          'conflict',
+          'Operation ID is already used by another operation'
+        )
       }
       const existingPayload = parseMemberOperationPayload(existingOperation.payload)
       if (!sameMemberOperationRequest(existingPayload.request, request)) {
-        throw new Error('Operation ID is already bound to different member-operation parameters')
+        throw new OrchestrationError(
+          'conflict',
+          'Operation ID is already bound to different member-operation parameters'
+        )
       }
       if (existingOperation.status === 'dead_letter') {
         const [requeued] = await tx
@@ -350,10 +360,13 @@ export async function startAdminMemberOperation(
     }
 
     if (target.organizationId === organizationId) {
-      throw new Error('User is already a member of this organization')
+      throw new OrchestrationError('conflict', 'User is already a member of this organization')
     }
     if (teamMembership?.role === 'owner') {
-      throw new Error('Transfer organization ownership before moving this user')
+      throw new OrchestrationError(
+        'conflict',
+        'Transfer organization ownership before moving this user'
+      )
     }
     if (workspaceIds.length > 0) {
       const selectable = await tx
@@ -366,7 +379,10 @@ export async function startAdminMemberOperation(
           )
         )
       if (selectable.length !== workspaceIds.length) {
-        throw new Error('One or more selected personal workspaces can no longer be moved')
+        throw new OrchestrationError(
+          'conflict',
+          'One or more selected personal workspaces can no longer be moved'
+        )
       }
     }
 
@@ -383,7 +399,10 @@ export async function startAdminMemberOperation(
       )
       .limit(1)
     if (unfinishedOperation) {
-      throw new Error('This member already has an unfinished add or transfer operation')
+      throw new OrchestrationError(
+        'conflict',
+        'This member already has an unfinished add or transfer operation'
+      )
     }
 
     const payload: MemberOperationPayload = {
@@ -432,7 +451,7 @@ export async function retryAdminMemberFollowUpJob(
   organizationId: string,
   operationId: string,
   jobEventId: string,
-  actor: AdminMemberOperationActor
+  actor: AdminMutationActor
 ): Promise<AdminMemberOperationView> {
   const [operationRow] = await db
     .select()
@@ -502,22 +521,15 @@ async function applyMembership(
 ): Promise<MemberOperationPayload['progress']> {
   if (payload.progress.memberId) return payload.progress
   const request = payload.request
-  const lifecycleActor: PersonalOrganizationAuditActor = request.actor.id
-    ? { type: 'user', userId: request.actor.id }
-    : { type: 'system', name: request.actor.name }
-  const [currentMembership] = await db
-    .select({ id: member.id, role: member.role, organizationId: member.organizationId })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, request.userId), eq(organization.kind, 'team')))
-    .limit(1)
+  const lifecycleActor = toMembershipActor(request.actor)
+  const currentMembership = await getUserTeamMembership(request.userId)
 
   let memberId: string
   if (currentMembership?.organizationId === request.organizationId) {
     if (currentMembership.role !== request.role) {
       throw new Error('Member role changed while the durable operation was being recovered')
     }
-    memberId = currentMembership.id
+    memberId = currentMembership.memberId
   } else if (request.sourceOrganizationId) {
     if (currentMembership?.organizationId !== request.sourceOrganizationId) {
       throw new Error('Member organization changed before the transfer could be applied')

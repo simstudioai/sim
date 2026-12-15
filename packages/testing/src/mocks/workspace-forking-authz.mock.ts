@@ -35,10 +35,6 @@ export const workspaceForkingAuthzMockFns = {
   mockAssertForkingEnabled: vi.fn(),
   mockIsForkingAvailableForWorkspace: vi.fn(),
   mockAssertWorkspaceAdminAccess: vi.fn(),
-  mockAssertCanFork: vi.fn(),
-  mockAssertCanPromote: vi.fn(),
-  mockAssertCanRollback: vi.fn(),
-  mockAssertCanUnlink: vi.fn(),
 }
 
 /**
@@ -55,8 +51,4 @@ export const workspaceForkingAuthzMock = {
   assertForkingEnabled: workspaceForkingAuthzMockFns.mockAssertForkingEnabled,
   isForkingAvailableForWorkspace: workspaceForkingAuthzMockFns.mockIsForkingAvailableForWorkspace,
   assertWorkspaceAdminAccess: workspaceForkingAuthzMockFns.mockAssertWorkspaceAdminAccess,
-  assertCanFork: workspaceForkingAuthzMockFns.mockAssertCanFork,
-  assertCanPromote: workspaceForkingAuthzMockFns.mockAssertCanPromote,
-  assertCanRollback: workspaceForkingAuthzMockFns.mockAssertCanRollback,
-  assertCanUnlink: workspaceForkingAuthzMockFns.mockAssertCanUnlink,
 }

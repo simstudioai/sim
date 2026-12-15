@@ -1,16 +1,13 @@
 'use client'
 
-import { useEffect } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { SIM_SITE_URL } from '@sim/utils/site'
-import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
-import { useSession } from '@/lib/auth/client'
 import {
   getUpgradeCardCta,
   type PlanTier,
   type UpgradeCardId,
 } from '@/lib/billing/client/plan-view'
-import { useUpgradeState } from '@/lib/billing/client/upgrade-state'
+import { type PlanBilling, useUpgradeState } from '@/lib/billing/client/upgrade-state'
 import { ANNUAL_DISCOUNT_RATE } from '@/lib/billing/constants'
 import { type CellValue, COMPARISON_SECTIONS, PLAN_COLUMNS } from '@/lib/billing/plan-comparison'
 import {
@@ -22,11 +19,9 @@ import {
   PRO_PLAN_FEATURES,
 } from '@/lib/billing/plan-configs'
 import { formatMonthlyPlanPrice } from '@/lib/billing/plan-helpers'
-import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { toast } from '@/lib/toast/sink'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
 import { useSubscriptionData } from '@/hooks/queries/subscription'
-import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 
 /** The demo form, so a sales booking passes the same spam checks as every other. */
 const SALES_DEMO_URL = `${SIM_SITE_URL}/demo`
@@ -48,29 +43,29 @@ export interface PlanCard {
 }
 
 /**
- * The workspace whose host billing is the organization, read the way legacy Billing links to the
- * upgrade page: the organization's billing summary names it, and its host context carries the plan.
+ * The organization's current plan from its billing summary, which only its admins can read. A
+ * lapsed plan offers plans as a free one does.
  */
-export function usePlanHost(organizationId: string) {
+export function usePlanBilling(organizationId: string) {
   const summary = useOrganizationBillingSummary(organizationId)
-  const workspaceId = summary.data?.data?.upgradeWorkspaceId ?? null
-  const host = useWorkspaceHostContextQuery(workspaceId ?? '')
-  if (summary.error)
-    return {
-      status: 'error' as const,
-      message: getErrorMessage(summary.error, 'Failed to load billing information'),
-      retry: () => void summary.refetch(),
-    }
-  if (summary.isPending) return { status: 'pending' as const }
-  if (!workspaceId) return { status: 'none' as const }
-  if (host.error)
-    return {
-      status: 'error' as const,
-      message: getErrorMessage(host.error, 'Failed to load this organization’s plan'),
-      retry: () => void host.refetch(),
-    }
-  if (!host.data) return { status: 'pending' as const }
-  return { status: 'ready' as const, workspaceId, hostContext: host.data }
+  const data = summary.data?.data
+  if (!data) {
+    if (summary.error)
+      return {
+        status: 'error' as const,
+        message: getErrorMessage(summary.error, 'Failed to load billing information'),
+        retry: () => void summary.refetch(),
+      }
+    return { status: 'pending' as const }
+  }
+  const active = data.subscriptionState === 'active'
+  const billing: PlanBilling = {
+    plan: active ? data.subscriptionPlan : 'free',
+    status: active ? data.subscriptionStatus : null,
+    isPaid: active,
+    billingInterval: data.billingInterval,
+  }
+  return { status: 'ready' as const, billing }
 }
 
 function cellText(value: CellValue) {
@@ -81,47 +76,34 @@ function cellText(value: CellValue) {
 }
 
 /**
- * The legacy upgrade page's plan cards, period toggle and comparison, on the organization's host
- * workspace. Checkout, plan switches and the Enterprise exit run through `useUpgradeState` unchanged.
+ * The organization's plan cards, period toggle and comparison, for its admins. Checkout and plan
+ * switches run through `useUpgradeState`; an Enterprise plan never reaches here, since the page's
+ * server entry returns it to Subscription.
  */
 export function usePlanPicker({
-  hostContext,
-  workspaceId,
-  onLeave,
+  organizationId,
+  personal,
+  billing,
 }: {
-  hostContext: WorkspaceHostContext
-  workspaceId: string
-  onLeave: () => void
+  organizationId: string
+  personal: boolean
+  billing: PlanBilling
 }) {
-  const { data: session } = useSession()
-  const state = useUpgradeState({ hostContext, workspaceId })
-  const canManageBilling = canManageWorkspaceBilling(hostContext, session?.user?.id)
-  const leaving = canManageBilling && state.subscription.isEnterprise
-  /** The trial is a personal checkout, so only a payer viewing their own plans can start one. */
-  const personal = !hostContext.hostOrganizationId
-  const viewerBilling = useSubscriptionData({ enabled: canManageBilling && personal })
+  const state = useUpgradeState({ organizationId, personal, billing })
+  /** The trial is a personal checkout, so only an owner viewing their own plans can start one. */
+  const viewerBilling = useSubscriptionData({ enabled: personal })
   const proTrialEligible = personal && viewerBilling.data?.data?.proTrialEligible === true
   const proTrialSkippable = proTrialEligible && viewerBilling.data?.data?.proTrialSkippable === true
 
-  useEffect(() => {
-    if (leaving) onLeave()
-  }, [leaving, onLeave])
-
   const unavailable =
-    !canManageBilling || state.billedThroughMarketplace || state.billingLookupFailed
+    state.billedThroughMarketplace || state.billingLookupFailed
       ? {
-          description: !canManageBilling
-            ? 'Plans for this organization are managed by its administrators. Contact an organization admin to change its plan.'
-            : state.billedThroughMarketplace
-              ? 'Your subscription is billed through AWS Marketplace, so plans can’t be changed here.'
-              : 'We couldn’t confirm how this organization is billed.',
-          retry:
-            canManageBilling && state.billingLookupFailed
-              ? {
-                  pending: state.isRetryingBillingLookup,
-                  run: state.retryBillingLookup,
-                }
-              : null,
+          description: state.billedThroughMarketplace
+            ? 'Your subscription is billed through AWS Marketplace, so plans can’t be changed here.'
+            : 'We couldn’t confirm how this organization is billed.',
+          retry: state.billingLookupFailed
+            ? { pending: state.isRetryingBillingLookup, run: state.retryBillingLookup }
+            : null,
         }
       : null
 
@@ -175,9 +157,10 @@ export function usePlanPicker({
   const discount = state.isAnnual ? `${Math.round(ANNUAL_DISCOUNT_RATE * 100)}% off` : undefined
   const proPrice = formatMonthlyPlanPrice(state.proTier.dollars, state.isAnnual)
   const maxPrice = formatMonthlyPlanPrice(state.maxTier.dollars, state.isAnnual)
-  const priceDetail = state.isAnnual
-    ? 'per user/month, billed annually'
-    : 'per user/month, billed monthly'
+  /** A personal plan has one seat, so it is priced per month rather than per user. */
+  const priceDetail = `${personal ? 'per month' : 'per user/month'}, billed ${
+    state.isAnnual ? 'annually' : 'monthly'
+  }`
 
   const plans: PlanCard[] = [
     {
@@ -249,7 +232,6 @@ export function usePlanPicker({
   }
 
   return {
-    hidden: leaving,
     unavailable,
     showPlans: state.showUpgradePlans,
     annual: state.isAnnual,

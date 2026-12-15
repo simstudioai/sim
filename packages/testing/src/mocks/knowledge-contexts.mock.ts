@@ -37,7 +37,6 @@ const mockResolveKnowledgeOrganizationContext = vi.fn(
  */
 export const knowledgeContextsMockFns = {
   mockResolveKnowledgeOrganizationContext,
-  mockLoadKnowledgeWorkspaceContext: vi.fn(),
   mockLoadKnowledgeWorkspaceAuthorizationContext: vi.fn(),
   mockResolveKnowledgeWorkspaceContext,
   mockResolveActiveKnowledgeBaseContext: vi.fn(),
@@ -72,7 +71,6 @@ export const knowledgeContextsMockFns = {
 export const knowledgeContextsMock = {
   resolveKnowledgeOrganizationContext:
     knowledgeContextsMockFns.mockResolveKnowledgeOrganizationContext,
-  loadKnowledgeWorkspaceContext: knowledgeContextsMockFns.mockLoadKnowledgeWorkspaceContext,
   loadKnowledgeWorkspaceAuthorizationContext:
     knowledgeContextsMockFns.mockLoadKnowledgeWorkspaceAuthorizationContext,
   resolveKnowledgeWorkspaceContext: knowledgeContextsMockFns.mockResolveKnowledgeWorkspaceContext,

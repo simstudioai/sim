@@ -1,8 +1,6 @@
 import {
   getDashboardOrganization,
   listDashboardOrganizations,
-  renameDashboardOrganization,
-  transferDashboardOrganizationOwnership,
   updateDashboardOrganizationLimits,
 } from '@/lib/admin/dashboard'
 import { adminDashboardOperations } from '@/lib/admin/dashboard-operations'
@@ -33,14 +31,6 @@ export const getDashboardOrganizationUseCase = defineAdminUseCase(
   }
 )
 
-export const renameOrganizationUseCase = defineAdminUseCase(
-  adminDashboardOperations.renameOrganization,
-  async ({ input, actor }: AdminUseCaseArgs<OrganizationInput & { name: string }>) => {
-    await renameDashboardOrganization(input.organizationId, input.name, await actor())
-    return adminMutated
-  }
-)
-
 export const updateLimitsUseCase = defineAdminUseCase(
   adminDashboardOperations.updateLimits,
   async ({
@@ -66,18 +56,6 @@ export const updateExternalCollaboratorLimitUseCase = defineAdminUseCase(
       input.organizationId,
       input.userId,
       input.usageLimitDollars,
-      await actor()
-    )
-    return adminMutated
-  }
-)
-
-export const transferOwnershipUseCase = defineAdminUseCase(
-  adminDashboardOperations.transferOwnership,
-  async ({ input, actor }: AdminUseCaseArgs<OrganizationInput & { newOwnerUserId: string }>) => {
-    await transferDashboardOrganizationOwnership(
-      input.organizationId,
-      input.newOwnerUserId,
       await actor()
     )
     return adminMutated

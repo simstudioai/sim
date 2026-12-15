@@ -15,14 +15,13 @@ import {
   type PlusMenuHandle,
 } from '@/components/mothership-chat/user-input/components/constants'
 import type { SkillsMenuHandle } from '@/components/mothership-chat/user-input/components/skills-menu-dropdown/skills-menu-dropdown'
-import { useSkillAutoMention } from '@/components/mothership-chat/user-input/hooks/use-skill-auto-mention'
-import { computeMentionRanges } from '@/components/mothership-chat/user-message-content/utils'
 import {
   useContextManagement,
   useIntegrationAutoMention,
   useMentionMenu,
   useMentionTokens,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks'
+} from '@/components/mothership-chat/user-input/hooks'
+import { useSkillAutoMention } from '@/components/mothership-chat/user-input/hooks/use-skill-auto-mention'
 import {
   areContextsEqual,
   computeMentionHighlightRanges,
@@ -33,7 +32,8 @@ import {
   restoreSkillTriggerText,
   SKILL_CHIP_TRIGGER,
   uniqueContextLabel,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
+} from '@/components/mothership-chat/user-input/utils'
+import { computeMentionRanges } from '@/components/mothership-chat/user-message-content/utils'
 import { isChatContext } from '@/lib/mothership/chat/context'
 import { isWorkspaceOwnedContext } from '@/lib/mothership/chat/context-ownership'
 import {

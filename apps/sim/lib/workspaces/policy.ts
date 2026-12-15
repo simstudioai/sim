@@ -15,10 +15,7 @@ import {
   getHighestPrioritySubscription,
   getHighestPrioritySubscriptionsByUser,
 } from '@/lib/billing/core/plan'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import { getPlanType, isEnterprise, isMaxTier, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import {
@@ -28,6 +25,7 @@ import {
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import {
   capabilityRefusal,
   isEntitledOrganizationCapabilityWithheld,
@@ -541,18 +539,11 @@ export async function getWorkspaceCreationPolicy({
       ? membership.organizationId
       : null
   const organizationId = requestedIsPersonal ? null : requestedOrganizationId
+  /** A user holds one membership, so a role in any other organization does not exist. */
   const orgRole =
-    organizationId == null
-      ? undefined
-      : membership?.organizationId === organizationId
-        ? membership.role
-        : (
-            await db
-              .select({ role: member.role })
-              .from(member)
-              .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-              .limit(1)
-          )[0]?.role
+    organizationId !== null && membership?.organizationId === organizationId
+      ? membership.role
+      : undefined
 
   /**
    * Resolved once here and returned on the policy, so the creation call that

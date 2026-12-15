@@ -3,10 +3,10 @@
 import type { ReactNode } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { type SessionFrameProps, SessionTree } from '@/app/(product)/_components/product-session'
-import { ConnectChanges } from '@/app/(product)/_components/session/connect-changes'
-import { IntegrationChanges } from '@/app/(product)/_components/session/integration-changes'
+import { useSessionShell } from '@/app/(product)/_components/session/shell-actions'
 import type { Scenario } from '@/app/(product)/_fixtures'
 import type { SettingsNavGroup, ShellData } from '@/app/(product)/_lib/data/models/shell'
+import { ShellContext } from '@/app/(product)/_lib/data/shell-context'
 import {
   type PreviewPlan,
   readAppearance,
@@ -14,12 +14,9 @@ import {
   readScenario,
 } from '@/app/(product)/_lib/navigation'
 
-function FixtureEdits({ children }: { children: ReactNode }) {
-  return (
-    <IntegrationChanges>
-      <ConnectChanges>{children}</ConnectChanges>
-    </IntegrationChanges>
-  )
+/** Gives the shell example data, through the context a live session's providers fill. */
+function FixtureShell({ data, children }: { data: ShellData; children: ReactNode }) {
+  return <ShellContext.Provider value={useSessionShell(data)}>{children}</ShellContext.Provider>
 }
 
 /**
@@ -41,18 +38,18 @@ export function FixtureProductSession({
   const search = useSearchParams()
   const scenario = readScenario(search.get('state'))
   const fixture = fixtures[scenario]
+  const data = {
+    ...fixture,
+    settingsNavigation: fixture.settingsByPlan[readPreviewPlan(search.get('plan'))],
+  }
   return (
     <SessionTree
       routePrefix={routePrefix}
       banner={banner}
       sidebarCollapsed={sidebarCollapsed}
-      data={{
-        ...fixture,
-        settingsNavigation: fixture.settingsByPlan[readPreviewPlan(search.get('plan'))],
-      }}
       theme={readAppearance(search.get('theme'))}
       scenario={scenario}
-      Edits={FixtureEdits}
+      wrapShell={(shell) => <FixtureShell data={data}>{shell}</FixtureShell>}
     >
       {children}
     </SessionTree>

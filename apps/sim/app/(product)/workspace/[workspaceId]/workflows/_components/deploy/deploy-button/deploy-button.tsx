@@ -7,9 +7,9 @@ import { toast } from '@/lib/toast/sink'
 import { usePageCommands } from '@/app/(product)/_components/command-menu/page-commands'
 import {
   apiKeysQueryOptions,
-  useDeployment,
   useDeploymentViewState,
   useDeployReadiness,
+  useWorkflowDeploy,
   workflowMcpServersQueryOptions,
   workspaceSettingsQueryOptions,
 } from '@/app/(product)/_lib/data/workflow-deploy'
@@ -56,11 +56,7 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
     deployReadiness,
   })
   const { status, isDeployed, isSettling } = deployment
-  const { isDeploying, handleDeployClick } = useDeployment({
-    workflowId: activeWorkflowId,
-    isDeployed,
-    deployReadiness,
-  })
+  const { deploy: runDeploy, isDeploying } = useWorkflowDeploy(activeWorkflowId, deployReadiness)
 
   const isEmpty = !hasBlocks()
   const canDeploy = userPermissions.canAdmin
@@ -87,12 +83,13 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
 
   const deploy = async () => {
     if (isRegistryLoading || isDisabled || !activeWorkflowId) return
-    if (isSettling) {
+    if (isDeployed || isSettling) {
       setOpen(true)
       return
     }
-    const result = await handleDeployClick()
-    if (result.shouldOpenModal) setOpen(true)
+    const outcome = await runDeploy({ redeploy: false })
+    if (outcome.ok) setOpen(true)
+    else if (outcome.error) toast.error(outcome.error)
   }
 
   usePageCommands(
@@ -155,6 +152,8 @@ export function DeployButton({ workspaceId, workflowId }: DeployButtonProps) {
         workflowId={activeWorkflowId}
         deployment={deployment}
         deployReadiness={deployReadiness}
+        deploy={runDeploy}
+        isDeploying={isDeploying}
       />
     </>
   )

@@ -7,10 +7,7 @@ import { and, eq } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { resolveOrganizationPlan } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserTeamMembership,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import {
@@ -24,6 +21,7 @@ import {
   type WorkspaceInvitationResult,
 } from '@/lib/invitations/workspace-invitations'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('OrganizationInvitations')

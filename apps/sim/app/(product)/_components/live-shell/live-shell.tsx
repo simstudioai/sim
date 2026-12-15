@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { loginHref, WORKSPACES_PATH } from '@/lib/navigation/paths'
+import { loginHref, WORKSPACES_PATH, withQuery } from '@/lib/navigation/paths'
 import { resolveLiveDestinations } from '@/app/(product)/_components/destinations'
 import { LiveComposerHost } from '@/app/(product)/_components/live-shell/live-composer-host'
 import { StaleSession } from '@/app/(product)/_components/live-shell/stale-session'
@@ -12,33 +12,12 @@ import { LiveSourceLinks } from '@/app/(product)/_components/source-row/live-sou
 import { startShellPrefetch } from '@/app/(product)/_lib/data/prefetch-shell'
 import { LiveProviders } from '@/app/(product)/_lib/data/providers'
 import {
+  deniedSurfaceHref,
   followProductRoute,
-  type ProductLocation,
   readDocumentLocation,
 } from '@/app/(product)/_lib/data/route-resolution'
 import { resolveSettingsNavigation } from '@/app/(product)/_lib/data/settings-navigation'
-import {
-  readLandingOrganizationSurface,
-  readOrganizationSurface,
-} from '@/app/(product)/_lib/data/surface'
-
-/**
- * The same page in the viewer's landing organization, for an `/o/<id>` link whose organization no
- * longer exists: a personal organization retires when its owner joins a team, and its chats and
- * settings move with them. `null` when the location is not under an organization or the viewer
- * lands nowhere.
- */
-async function retiredOrganizationHref({
-  pathname,
-  query,
-}: ProductLocation): Promise<string | null> {
-  const [, root, , ...rest] = pathname.split('/')
-  if (root !== 'o') return null
-  const landing = await readLandingOrganizationSurface()
-  if (landing.status !== 'ok') return null
-  const path = [landing.organization.routePrefix, ...rest].join('/')
-  return query.size ? `${path}?${query}` : path
-}
+import { readOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 
 /**
  * The shell for a live session, in the organization this request's shell belongs to: the legacy
@@ -68,14 +47,12 @@ export async function LiveShell({
       return (
         <StaleSession
           loginHref={
-            location
-              ? loginHref(`${location.pathname}${location.query.size ? `?${location.query}` : ''}`)
-              : '/login'
+            location ? loginHref(withQuery(location.pathname, location.query)) : '/login'
           }
         />
       )
     if (surface.status === 'denied') {
-      const moved = surface.retired && location ? await retiredOrganizationHref(location) : null
+      const moved = await deniedSurfaceHref(surface.retired)
       if (moved) redirect(moved)
       return <AccessDenied workspacesHref={WORKSPACES_PATH} />
     }

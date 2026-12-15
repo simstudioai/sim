@@ -48,6 +48,7 @@ import type { DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { personalOrganizationAuditOutboxHandlers } from '@/lib/organizations/lifecycle-audit'
 import { PERSONAL_ORGANIZATION_AUDIT_EVENT } from '@/lib/organizations/lifecycle-audit-event'
+import { ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE } from '@/lib/organizations/membership-read'
 import { findCascadingOrganizationContentTx } from '@/lib/organizations/personal'
 import { createPersonalOrganization } from '@/lib/organizations/provision-personal'
 import { createDefaultPersonalWorkspaceInTransaction } from '@/lib/workspaces/create'
@@ -721,9 +722,11 @@ describe('starting a team from a personal organization while it is being changed
       () => null,
       (error: unknown) => error
     )
-    expect(refusal).toBeInstanceOf(Error)
-    expect((refusal as Error).message).toBe('This account already belongs to another organization')
     expect(refusal).toBeInstanceOf(OrganizationOwnerAlreadyInTeamError)
+    expect(refusal).toMatchObject({
+      code: 'conflict',
+      message: ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE,
+    })
   })
 
   it('refuses Enterprise issuance when the personal organization became a team while it waited', async () => {
@@ -751,7 +754,7 @@ describe('starting a team from a personal organization while it is being changed
 
     expect(await issuance).toMatchObject({
       message:
-        "The selected user's personal organization changed while issuance was starting; retry the request",
+        "The selected user's organization changed while issuance was starting; retry the request",
     })
   })
 })

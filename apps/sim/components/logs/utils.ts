@@ -1,5 +1,3 @@
-import type React from 'react'
-import type { Badge } from '@sim/emcn-legacy'
 import { formatRelativeTime } from '@sim/utils/formatting'
 import { format } from 'date-fns'
 
@@ -36,28 +34,15 @@ export function getDisplayStatus(status: string | null | undefined): LogStatus {
   }
 }
 
-export const STATUS_CONFIG: Record<
-  LogStatus,
-  {
-    variant: React.ComponentProps<typeof Badge>['variant']
-    label: string
-    color: string
-    /** Whether this status appears as a filter option. Intermediary states (e.g. cancelling) are excluded. */
-    filterable: boolean
-  }
-> = {
-  error: { variant: 'red', label: 'Error', color: 'var(--text-error)', filterable: true },
-  pending: { variant: 'amber', label: 'Pending', color: '#f59e0b', filterable: true },
-  running: { variant: 'amber', label: 'Running', color: '#f59e0b', filterable: true },
-  redacting: { variant: 'amber', label: 'Redacting', color: '#f59e0b', filterable: false },
-  cancelling: { variant: 'amber', label: 'Cancelling...', color: '#f59e0b', filterable: false },
-  cancelled: { variant: 'orange', label: 'Cancelled', color: '#f97316', filterable: true },
-  info: {
-    variant: 'gray',
-    label: 'Info',
-    color: 'var(--terminal-status-info-color)',
-    filterable: true,
-  },
+/** The ink a run's status takes on a legacy surface. */
+export const STATUS_COLOR: Record<LogStatus, string> = {
+  error: 'var(--text-error)',
+  pending: '#f59e0b',
+  running: '#f59e0b',
+  redacting: '#f59e0b',
+  cancelling: '#f59e0b',
+  cancelled: '#f97316',
+  info: 'var(--terminal-status-info-color)',
 }
 
 export const formatDate = (dateString: string) => {

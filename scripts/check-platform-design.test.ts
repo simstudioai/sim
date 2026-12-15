@@ -649,6 +649,12 @@ it.each([
     'app/(product)/_lib/shared/reach2.ts',
     `import type {} from '@/app/(product)/_lib/data/home'`,
   ],
+  [
+    'shared-import',
+    'app/(product)/_lib/shared/stateful.ts',
+    `import { useUserProfile } from '@/hooks/queries/user-profile'`,
+  ],
+  ['shared-import', 'app/(product)/_lib/shared/stateful2.ts', `import { useState } from 'react'`],
   ['legacy-import', 'app/(product)/workspace/reach.tsx', `import '@/lib/core/utils/cn'`],
   ['legacy-import', 'app/(product)/_components/reach.ts', `import '@sim/logger'`],
   ['legacy-import', 'app/(site)/reach.tsx', `import '@/app/(product)/_lib/data/home'`],

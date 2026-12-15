@@ -87,7 +87,6 @@ async function loadOrganizationLimitData(
     billingBlocked: summary.billingBlocked,
     billingBlockedReason: summary.billingBlockedReason,
     blockedByOrgOwner: summary.blockedByOrgOwner,
-    upgradeWorkspaceId: summary.upgradeWorkspaceId,
   }
 }
 

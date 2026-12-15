@@ -21,18 +21,17 @@ export const SETTING_TOGGLES = [
   {
     key: 'lockManualMembership',
     label: 'Lock managed membership',
-    description: 'Prevent manual changes to members and access your identity provider manages.',
+    description: 'Prevent manual changes to members and access your identity provider manages',
   },
   {
     key: 'disableJit',
     label: 'Disable just-in-time provisioning',
-    description:
-      'Prevent SSO from adding new organization members. Existing members can still sign in.',
+    description: 'Prevent SSO from adding new organization members; existing members still sign in',
   },
   {
     key: 'autoMapPermissionGroupsByName',
     label: 'Match permission groups by name',
-    description: 'Map directory groups to existing permission groups with the same name.',
+    description: 'Map directory groups to existing permission groups with the same name',
   },
 ] as const
 

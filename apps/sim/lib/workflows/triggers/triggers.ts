@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { isInputDefinitionTrigger } from '@/lib/workflows/triggers/input-definition-triggers'
 import { TRIGGER_TYPES, type TriggerType } from '@/lib/workflows/triggers/types'
 import { getBlock } from '@/blocks'
 import type { BlockState } from '@/stores/workflows/workflow/types'
@@ -567,6 +568,19 @@ export class TriggerUtils {
   static isSingleInstanceBlockType(blockType: string): boolean {
     const blockConfig = getBlock(blockType)
     return blockConfig?.singleInstance === true
+  }
+
+  /**
+   * Whether a block of this type can be duplicated: never one a workflow holds once (a Start or
+   * input trigger, a single-instance trigger or a single-instance block), since its copy would be
+   * refused. The block menu and the action bar both read this.
+   */
+  static canDuplicateBlock(blockType: string): boolean {
+    return !(
+      isInputDefinitionTrigger(blockType) ||
+      TriggerUtils.requiresSingleInstance(blockType) ||
+      TriggerUtils.isSingleInstanceBlockType(blockType)
+    )
   }
 
   static wouldViolateSingleInstanceBlock<T extends { type: string }>(

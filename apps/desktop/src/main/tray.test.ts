@@ -137,6 +137,27 @@ describe('installTray', () => {
     }
   })
 
+  it('falls back to the landing organization when the last one refuses', async () => {
+    // A member who left the organization their last page was in is still signed in: their chats
+    // come from the organization they land in, not an empty "signed out" menu.
+    const fetchMock = vi.fn(async (url: string) =>
+      url.includes('organizationId=gone')
+        ? { ok: false, status: 403, json: async () => ({}) }
+        : respond([{ id: 'c1', title: 'Still here', mode: 'agent' }])(url)
+    )
+    vi.mocked(session.fromPartition).mockReturnValue({ fetch: fetchMock } as never)
+
+    const handle = installTray(makeDeps({ lastRoute: () => '/o/gone/chat/c9' }))
+    try {
+      const tray = Tray.instances[0]
+      await vi.waitFor(() =>
+        expect(JSON.stringify(tray.setContextMenu.mock.calls.at(-1)?.[0])).toContain('Still here')
+      )
+    } finally {
+      handle?.destroy()
+    }
+  })
+
   it('clearRecentChats empties the menu immediately and voids an in-flight fetch', async () => {
     // Sign-out teardown calls this so the attached native menu cannot retain
     // the previous user's titles while an older request is still in flight.

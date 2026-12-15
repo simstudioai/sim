@@ -1,5 +1,45 @@
-import { parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs/server'
+import { parseAsArrayOf, parseAsInteger, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import { createSortParams } from '@/lib/url-state'
+import type { ResourceListPreferenceConfig } from '@/stores/resource-list-preferences'
+
+/** The knowledge base list's sortable columns, as its sort menu names them. */
+const KNOWLEDGE_SORT_COLUMNS = [
+  'name',
+  'documents',
+  'tokens',
+  'connectors',
+  'created',
+  'owner',
+  'updated',
+] as const
+
+/** Most recently updated first, the list's own order, so a clean URL means the default. */
+export const knowledgeSortParams = createSortParams(KNOWLEDGE_SORT_COLUMNS, {
+  column: 'updated',
+  direction: 'desc',
+})
+
+/**
+ * The knowledge base list: the name and description search, whose URL write is debounced, and the
+ * connector, content and owner filters. An open base is its own route, never a query value.
+ */
+export const knowledgeParsers = {
+  search: parseAsString.withDefault(''),
+  connector: parseAsArrayOf(parseAsString).withDefault([]),
+  content: parseAsArrayOf(parseAsString).withDefault([]),
+  owner: parseAsArrayOf(parseAsString).withDefault([]),
+} as const
+
+/** The list's sort and filters, remembered per viewer when the URL carries none. */
+export const knowledgeListPreferenceConfig = {
+  module: 'knowledge',
+  sortColumns: KNOWLEDGE_SORT_COLUMNS,
+  filterKeys: ['connector', 'content', 'owner'],
+  defaultPreference: {
+    sort: knowledgeSortParams.default,
+    filters: { connector: [], content: [], owner: [] },
+  },
+} as const satisfies ResourceListPreferenceConfig
 
 const ENABLED_FILTERS = ['all', 'enabled', 'disabled'] as const
 
@@ -21,8 +61,8 @@ export const documentSortParams = createSortParams(DOCUMENT_SORT_COLUMNS, {
 
 /**
  * A base's document list: the name search, the enabled filter and the page, grouped so a search or
- * filter change resets the page in the same write. The legacy page uses the same keys, so a link
- * carries across. Tag filter rules stay in memory: they are structured rows, too large for the URL.
+ * filter change resets the page in the same write. Tag filter rules stay in memory: they are
+ * structured rows, too large for the URL.
  */
 export const documentListParsers = {
   q: parseAsString.withDefault(''),

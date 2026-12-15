@@ -54,7 +54,7 @@ export default function TerminalSection() {
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
     (bridge, enabled: boolean) => bridge.settings.setPreference('terminalEnabled', enabled),
-    'Could not update terminal settings',
+    'Failed to update terminal settings',
     setPreferences
   )
   // A missing profile resolves without preferences; report it as the same failure a rejection does.
@@ -65,17 +65,17 @@ export default function TerminalSection() {
       if (!next) throw new Error('unknown terminal theme profile')
       return next
     },
-    'Could not select that terminal theme',
+    'Failed to select that terminal theme',
     setPreferences
   )
   const { pending: builtInThemePending, mutate: setTheme } = useDesktopPreferenceMutation(
     (bridge, theme: DesktopAppearanceTheme) => bridge.settings.setTerminalTheme(theme),
-    'Could not update terminal appearance',
+    'Failed to update terminal appearance',
     setPreferences
   )
   const { pending: zoomPending, mutate: setDefaultZoom } = useDesktopPreferenceMutation(
     (bridge, zoom: DesktopZoomPercent) => bridge.settings.setTerminalDefaultZoom(zoom),
-    'Could not update the default terminal zoom',
+    'Failed to update the default terminal zoom',
     setPreferences
   )
 
@@ -83,7 +83,7 @@ export default function TerminalSection() {
     return (
       <>
         <SettingsPageHeader />
-        <FailureNotice message='Could not load terminal settings' onRetry={retry} />
+        <FailureNotice message='Failed to load terminal settings' onRetry={retry} />
       </>
     )
   if (!data) return <SettingsPageHeader />

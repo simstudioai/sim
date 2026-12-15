@@ -184,7 +184,7 @@ export function GroupPeople({ people, actions }: GroupPeopleProps) {
         target={revoking}
         onClose={() => setRevoking(undefined)}
         title={({ email }) => `Revoke ${email}`}
-        description='This removes every account they contributed from organization workflows and Search. Their organization membership remains active.'
+        description='This removes every account they contributed from organization workflows and Search. Their organization membership remains active'
         confirmLabel='Revoke'
         pendingLabel='Revoking…'
         onConfirm={(person) => actions.revoke(person.id)}

@@ -245,8 +245,9 @@ let cachedBlocks: BlockItem[] | null = null
  */
 let cachedTools: BlockItem[] | null = null
 
-function ensureBlockCaches() {
-  if (cachedBlocks !== null && cachedTools !== null) return
+function ensureBlockCaches(): { blocks: BlockItem[]; tools: BlockItem[] } {
+  if (cachedBlocks !== null && cachedTools !== null)
+    return { blocks: cachedBlocks, tools: cachedTools }
 
   // Exclude custom (deploy-as-block) blocks — they render in their own reactive
   // "Custom Blocks" section, never in the static Core Blocks / Integrations caches.
@@ -294,18 +295,17 @@ function ensureBlockCaches() {
 
   cachedBlocks = regularBlockItems
   cachedTools = toolItems
+  return { blocks: regularBlockItems, tools: toolItems }
 }
 
 function getBlocks(overlayVersion: number): BlockItem[] {
   syncCachesToOverlayVersion(overlayVersion)
-  ensureBlockCaches()
-  return cachedBlocks as BlockItem[]
+  return ensureBlockCaches().blocks
 }
 
 function getTools(overlayVersion: number): BlockItem[] {
   syncCachesToOverlayVersion(overlayVersion)
-  ensureBlockCaches()
-  return cachedTools as BlockItem[]
+  return ensureBlockCaches().tools
 }
 
 interface SectionInfoProps {

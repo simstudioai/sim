@@ -4,19 +4,21 @@
  * Which workspace an organization's Connect page lists. Failure modes: an external
  * collaborator on another team's workspace, sent here from `/workspace/<id>/integrations` (the
  * workspace opens in their own organization's shell), silently switched to their first workspace
- * because the page kept only workspaces the organization owns; and a workspace that does not open in
- * this organization swapped for another instead of answered as not found. Which organization a
- * workspace opens in is proven against PostgreSQL in `personal-organization-shell.integration.ts`.
+ * because the page kept only workspaces the organization owns; and a workspace the viewer cannot
+ * open swapped for another instead of answered as not found. Which organization a workspace opens
+ * in is proven against PostgreSQL in `personal-organization-shell.integration.ts`.
  */
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import {
   workspacesUtilsMock,
   workspacesUtilsMockFns,
 } from '@sim/testing/mocks/workspaces-utils.mock'
 import { beforeEach, expect, it, vi } from 'vitest'
 
-const { shellOrganizations, viewerWorkspaces } = vi.hoisted(() => ({
-  /** The organization each workspace organization's workspaces open in for the viewer. */
-  shellOrganizations: new Map<string | null, string | null>(),
+const { viewerWorkspaces } = vi.hoisted(() => ({
   viewerWorkspaces: { current: [] as { id: string; organizationId: string | null }[] },
 }))
 
@@ -33,10 +35,7 @@ vi.mock('@/lib/workspaces/visits', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/workspaces/visits')>()),
   listRecentWorkspaceIds: async () => [],
 }))
-vi.mock('@/lib/workspaces/application/workspace-shell', () => ({
-  readWorkspaceShellResolver: async () => (workspaceOrganizationId: string | null) =>
-    shellOrganizations.get(workspaceOrganizationId) ?? null,
-}))
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 vi.mock('@/lib/catalog/application/list-workspace-apps', () => ({
   listWorkspaceApps: {
     execute: async () => ({
@@ -120,17 +119,17 @@ const ORGANIZATION_A = {
 } satisfies PlatformOrganization
 
 beforeEach(() => {
-  // The viewer belongs to A and C. B is a team they only collaborate with, so B's workspaces open
-  // in A, their landing organization, as organization-less ones do; C's open in C.
-  shellOrganizations.clear()
-  shellOrganizations.set('org-a', 'org-a')
-  shellOrganizations.set('org-b', 'org-a')
-  shellOrganizations.set('org-c', 'org-c')
-  shellOrganizations.set(null, 'org-a')
+  // The viewer belongs to A. B is a team they only collaborate with, so B's workspaces open in
+  // A, as organization-less ones do.
+  organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValue({
+    organizationId: 'org-a',
+    memberId: 'member-viewer',
+    role: 'member',
+    kind: 'team',
+  })
   viewerWorkspaces.current = [
     { id: 'ws-own', organizationId: 'org-a' },
     { id: 'ws-collaborator', organizationId: 'org-b' },
-    { id: 'ws-elsewhere', organizationId: 'org-c' },
     { id: 'ws-personal', organizationId: null },
   ]
   workspacesUtilsMockFns.mockListAccessibleWorkspaceRowsForUser.mockImplementation(async () =>
@@ -160,7 +159,7 @@ it('opens the collaborator’s workspace a `/workspace` link hands over', async 
   expect(section).toMatchObject({ kind: 'render', workspaceId: 'ws-collaborator' })
 })
 
-it('answers a workspace that opens in another organization as not found, never another one', async () => {
+it('answers a workspace the viewer cannot open as not found, never another one', async () => {
   const section = await resolveIntegrationsSection(ORGANIZATION_A, undefined, {
     workspace: 'ws-elsewhere',
   })

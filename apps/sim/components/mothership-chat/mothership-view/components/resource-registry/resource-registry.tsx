@@ -18,7 +18,7 @@ import {
   Workflow,
 } from '@sim/emcn-legacy/icons'
 import { getDocumentIcon } from '@/components/icons/document-icons'
-import { getDisplayStatus, STATUS_CONFIG } from '@/components/logs/utils'
+import { getDisplayStatus, STATUS_COLOR } from '@/components/logs/utils'
 import { BrowserTabIcon } from '@/components/mothership-chat/mothership-view/components/resource-registry/browser-tab-icon'
 import { TerminalTabIcon } from '@/components/mothership-chat/mothership-view/components/resource-registry/terminal-tab-icon'
 import type { MothershipResource, MothershipResourceType } from '@/lib/mothership/resources/types'
@@ -110,7 +110,7 @@ function LogDropdownItem({ item }: DropdownItemRenderProps) {
   const workflowName = (item.workflowName as string) ?? item.name
   const time = (item.time as string) ?? ''
   const status = getDisplayStatus(item.status as string | null | undefined)
-  const statusColor = status === 'info' ? null : STATUS_CONFIG[status].color
+  const statusColor = status === 'info' ? null : STATUS_COLOR[status]
   return (
     <>
       <Library className='size-[14px] shrink-0 text-[var(--text-icon)]' />

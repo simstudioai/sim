@@ -1,12 +1,7 @@
 import { cache } from 'react'
-import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import { member, type OrganizationKind, organization, session } from '@sim/db/schema'
-import { and, asc, count, eq } from 'drizzle-orm'
-import {
-  getOrganizationSettingsFeatures,
-  type OrganizationSettingsFeatures,
-} from '@/components/settings/navigation'
+import { member, type OrganizationKind, organization } from '@sim/db/schema'
+import { count, eq } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import type { DeploymentShape } from '@/lib/api/contracts/workspaces'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
@@ -25,6 +20,10 @@ import {
   getUserPermissionConfigForOrganization,
   isOrganizationPermissionRegimeActive,
 } from '@/lib/permission-groups/resolve.server'
+import {
+  getOrganizationSettingsFeatures,
+  type OrganizationSettingsFeatures,
+} from '@/lib/settings/section-availability'
 
 interface OrganizationSurfaceOrganization {
   id: string
@@ -196,41 +195,3 @@ async function resolveOrganizationSurfaceContext(
 
 /** Request-memoized surface context for the layout, sharing its membership lookup with the page's gate. */
 export const getOrganizationSurfaceContext = cache(resolveOrganizationSurfaceContext)
-
-/**
- * Picks the organization `/o` lands on: the session's active organization when the
- * viewer belongs to it, otherwise the one they joined first. `null` when the viewer
- * belongs to no organization at all.
- */
-export async function resolveOrganizationLanding(
-  userId: string,
-  activeOrganizationId: string | null
-): Promise<string | null> {
-  const memberships = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt))
-  if (memberships.length === 0) return null
-
-  const isActiveMember =
-    activeOrganizationId !== null &&
-    memberships.some((row) => row.organizationId === activeOrganizationId)
-  return isActiveMember ? activeOrganizationId : memberships[0].organizationId
-}
-
-/**
- * {@link resolveOrganizationLanding} for a session known only by its principal, reading the
- * active organization stored on the session, so an API call lands where a page load would.
- */
-export async function resolveSessionOrganizationLanding({
-  userId,
-  sessionId,
-}: SessionPrincipal): Promise<string | null> {
-  const [row] = await db
-    .select({ activeOrganizationId: session.activeOrganizationId })
-    .from(session)
-    .where(and(eq(session.id, sessionId), eq(session.userId, userId)))
-    .limit(1)
-  return resolveOrganizationLanding(userId, row?.activeOrganizationId ?? null)
-}

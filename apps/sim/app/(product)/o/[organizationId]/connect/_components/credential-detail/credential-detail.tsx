@@ -37,7 +37,8 @@ interface CredentialDetailProps {
   /** Who can be given access and the Access tab's edits; absent where nothing can change them. */
   access?: CredentialAccessActions
   onReconnect?: () => void
-  onDisconnect: () => void
+  /** Absent where nothing here can remove the credential. */
+  onDisconnect?: () => void
   fields?: ReactNode
   onReplace?: () => void
   /** The Permissions tab's content, where the account has tool policies. */
@@ -127,7 +128,7 @@ export function CredentialDetail({
         actions={
           manageable || canInvite ? (
             <>
-              {manageable && (
+              {manageable && onDisconnect && (
                 <Button variant='destructive' onClick={onDisconnect}>
                   {credential.type === 'secret' ? 'Delete' : 'Disconnect'}
                 </Button>
@@ -225,12 +226,7 @@ export function CredentialDetail({
                 )}
                 {credential.instanceUrl && (
                   <TextField
-                    label={
-                      credential.instanceLabel ??
-                      (credential.providerId === 'microsoft-dataverse'
-                        ? 'Environment URL'
-                        : 'GitLab instance')
-                    }
+                    label={credential.instanceLabel ?? 'Instance URL'}
                     placeholder='Connection URL'
                     value={credential.instanceUrl}
                     viewOnly
@@ -259,7 +255,7 @@ export function CredentialDetail({
                 {editable && (
                   <div className={styles.actions}>
                     <Button disabled={saving || !dirty} onClick={discard}>
-                      Cancel
+                      Discard
                     </Button>
                     <Button
                       variant='primary'

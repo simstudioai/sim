@@ -8,6 +8,7 @@ import {
   adminV1BooleanQuerySchema,
   adminV1IdParamsSchema,
   adminV1ListResponseSchema,
+  adminV1OrganizationKindSchema,
   adminV1PaginationQuerySchema,
   adminV1SingleResponseSchema,
   adminV1SubscriptionSchema,
@@ -17,13 +18,10 @@ const adminV1OrganizationMemberParamsSchema = adminV1IdParamsSchema.extend({
   memberId: z.string().min(1),
 })
 
-const adminV1OrganizationKindSchema = z.enum(['personal', 'team'])
-
 const adminV1OrganizationSchema = z.object({
   id: z.string(),
   name: z.string(),
   slug: z.string(),
-  /** A personal organization holds one account's personal workspaces; a team is everything else. */
   kind: adminV1OrganizationKindSchema,
   logo: z.string().nullable(),
   orgUsageLimit: z.string().nullable(),
@@ -94,6 +92,7 @@ const adminV1UpdateOrganizationBodySchema = z.object({
     .string({ error: 'name must be a non-empty string' })
     .trim()
     .min(1, { error: 'name must be a non-empty string' })
+    .max(120, { error: 'name must be at most 120 characters' })
     .optional(),
   slug: z
     .string({ error: 'slug must be a non-empty string' })

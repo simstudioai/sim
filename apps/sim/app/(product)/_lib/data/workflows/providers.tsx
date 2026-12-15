@@ -7,10 +7,6 @@ import { ProviderModelsLoader } from '@/components/workspace-providers/provider-
 import { SettingsLoader } from '@/components/workspace-providers/settings-loader'
 import { WorkspacePermissionsProvider } from '@/components/workspace-providers/workspace-permissions-provider'
 import { WorkflowScopeSync } from '@/components/workspace-providers/workspace-scope-sync'
-import { connectWorkflowStores } from '@/stores/workflows/state-port/connect-stores'
-
-// The socket provider and chat read workflow state through its port; from here on, the real stores.
-connectWorkflowStores()
 
 interface WorkflowWorkspaceProvidersProps {
   workspaceId: string

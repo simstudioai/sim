@@ -1,8 +1,8 @@
 import { authClientMock } from '@sim/testing/mocks/auth-client.mock'
 import { describe, expect, it, vi } from 'vitest'
-import { parseBlocks } from '@/components/mothership-chat/message-content/parse-blocks'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { buildEffectiveChatTranscript } from '@/lib/mothership/chat/effective-transcript'
+import { parseBlocks } from '@/lib/mothership/chat/parse-blocks'
 import {
   buildPersistedAssistantMessage,
   normalizeMessage,

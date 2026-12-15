@@ -1,5 +1,5 @@
-import { resolveMessageCitations } from '@/components/mothership-chat/message-content/resolve-citations'
 import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
+import { resolveMessageCitations } from '@/lib/mothership/chat/resolve-citations'
 import { parseSpecialTags, type SourceTagData } from '@/lib/mothership/chat/special-tags'
 import type { ContentBlock } from '@/lib/mothership/chat/types'
 

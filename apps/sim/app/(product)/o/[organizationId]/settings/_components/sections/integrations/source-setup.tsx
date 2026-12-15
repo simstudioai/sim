@@ -1,15 +1,14 @@
 'use client'
 
+import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { Checkbox } from '@sim/emcn/checkbox'
-import { Collapsible } from '@sim/emcn/collapsible'
-import { Combobox } from '@sim/emcn/combobox'
-import { SelectField } from '@sim/emcn/field'
-import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { getErrorMessage } from '@sim/utils/errors'
-import { ConnectorApiKeyField } from '@/app/(product)/_components/connector-api-key-field/connector-api-key-field'
-import { OAuthConnectModal } from '@/app/(product)/_components/oauth-connect-modal/oauth-connect-modal'
-import { ServiceAccountModal } from '@/app/(product)/_components/service-account-modal/service-account-modal'
+import { InlineNotice } from '@sim/emcn/status'
+import { getErrorMessage, toError } from '@sim/utils/errors'
+import {
+  ConnectorSetupDialogs,
+  ConnectorSetupFields,
+} from '@/app/(product)/_components/connector-setup-fields/connector-setup-fields'
+import { GitLabDiscoveryProgress } from '@/app/(product)/_components/gitlab-permissions/gitlab-permissions'
 import {
   ActionRow,
   DetailHeader,
@@ -20,20 +19,10 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
-  type ConnectorData,
-  getCanonicalScopesForProvider,
-  type ResourceScope,
   useAddConnectorForm,
-} from '@/app/(product)/_lib/data/search-sources'
-import { ConnectorAccess } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-access'
-import { ConnectorConfigFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-config-fields'
-import { ContentCredentialField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/content-credential-field'
-import { GitHubConnectionField } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/github-connection-field'
-import {
-  GitLabCsvUploads,
-  GitLabDiscoveryProgress,
-  GitLabTokenTabs,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/gitlab-fields'
+  useOrganizationConnectorSetupScope,
+} from '@/app/(product)/_lib/data/knowledge/connectors'
+import type { ConnectorData, ResourceScope } from '@/app/(product)/_lib/data/search-sources'
 
 interface SourceSetupFormProps {
   scope: Extract<ResourceScope, { kind: 'organization' }>
@@ -43,6 +32,7 @@ interface SourceSetupFormProps {
   draftKey: string
   backLabel: string
   canConnectAccount: boolean
+  allowedConnectors: readonly string[] | null
   onClose: () => void
   onCreated: (connectorType: string, connector: ConnectorData) => void
 }
@@ -56,120 +46,47 @@ export function SourceSetupForm({
   draftKey,
   backLabel,
   canConnectAccount,
+  allowedConnectors,
   onClose,
   onCreated,
 }: SourceSetupFormProps) {
   const form = useAddConnectorForm({
-    onOpenChange: (open) => {
-      if (!open) onClose()
-    },
+    connectorScope: useOrganizationConnectorSetupScope(scope, {
+      canConnectAccount,
+      allowedConnectors,
+    }),
     knowledgeBaseId,
-    scope,
     isSearchIndex: true,
     initialConnectorType: connectorType,
-    initialAccessMode: accessMode,
-    lockConnectorType: true,
     lockedAccessMode: accessMode,
-    canConnectAccount,
     setupDraftKey: draftKey,
-    onCreated,
+    onClose,
   })
-  const {
-    access,
-    apiKeyConfig,
-    connectorConfig,
-    configFieldsProps,
-    credentials,
-    credentialsError,
-    credentialsFetching,
-    credentialsLoading,
-    githubSetup,
-    gitlabPermissions,
-    hiddenCapFieldIds,
-    installationCredentialId,
-    installations,
-    isApiKeyMode,
-    isCreating,
-    isFieldVisible,
-    isIntegrationAvailabilityReady,
-    isMembersMode,
-    isOptionalSetupField,
-    rawCredentials,
-    searchLabels,
-    serviceAccount,
-    showGitLabPermissions,
-    slackSetupRequired,
-  } = form
-  if (!connectorConfig) return null
-  const accountOptions = credentials.map((credential) => ({
-    value: credential.id,
-    label: credential.name || credential.provider,
-  }))
-  const connectNew = form.canConnectOAuth
-    ? credentials.length > 0
-      ? `Connect another ${connectorConfig.name} account`
-      : `Connect ${connectorConfig.name} account`
-    : undefined
-  const failedAccounts = credentialsError && rawCredentials.length === 0
-  const retryAccounts = (
-    <FailureNotice
-      message={getErrorMessage(credentialsError, 'Could not load accounts')}
-      retrying={credentialsFetching}
-      onRetry={() => void form.refetchCredentials()}
-    />
-  )
-  const contentCredentialField =
-    !form.canSetUpGitHubInstallation &&
-    isMembersMode &&
-    connectorConfig.supportsSeparateContentCredential ? (
-      <>
-        <ContentCredentialField
-          credentialId={form.contentCredentialId}
-          onChange={form.setContentCredentialId}
-          options={accountOptions}
-          loading={credentialsLoading}
-          disabled={isCreating}
-        />
-        {(form.canConnectOAuth || serviceAccount) && (
-          <ActionRow>
-            {form.canConnectOAuth && (
-              <Button size='sm' onClick={form.connectOAuth}>
-                {`Connect ${connectorConfig.name} account`}
-              </Button>
-            )}
-            {serviceAccount && (
-              <Button size='sm' onClick={() => form.setServiceAccountField('content')}>
-                {serviceAccount.label}
-              </Button>
-            )}
-          </ActionRow>
-        )}
-        {!form.showCredentialPicker && failedAccounts && retryAccounts}
-      </>
-    ) : null
-  const hasOptions =
-    form.hasOptionalSetupFields ||
-    contentCredentialField ||
-    Boolean(connectorConfig.tagDefinitions?.length)
-  const lockedUnavailable =
-    isIntegrationAvailabilityReady &&
-    !form.integrationAvailabilityError &&
-    !(accessMode === 'admin' ? form.allowAdmin : form.allowMembers)
-  const submitLabel = isCreating
-    ? isMembersMode
-      ? 'Creating…'
-      : 'Connecting…'
-    : isMembersMode
-      ? (searchLabels?.add ?? 'Add connection')
-      : 'Save connection'
+  const [error, setError] = useState<string | null>(null)
+  if (!form.connectorConfig) return null
+  const creating = form.creating
+  const submit = () => {
+    setError(null)
+    form.submit().then(
+      (connector) => {
+        if (!connector) return
+        form.close()
+        onCreated(connectorType, connector)
+      },
+      (failure: unknown) => {
+        if (toError(failure).name !== 'AbortError')
+          setError(getErrorMessage(failure, 'Could not add this source.'))
+      }
+    )
+  }
   return (
     <SectionStack>
       <DetailHeader
         backLabel={backLabel}
         onBack={() => {
-          if (!isCreating) form.closeSetup(false)
+          if (!creating) form.close()
         }}
-        title={form.modalTitle}
+        title={form.title}
       >
         {form.docsUrl && (
           <Button size='sm' href={form.docsUrl}>
@@ -177,243 +94,29 @@ export function SourceSetupForm({
           </Button>
         )}
       </DetailHeader>
-      <FormFieldset disabled={isCreating}>
+      <FormFieldset disabled={creating}>
         <SettingsSection title='Connection'>
           <FieldStack>
-            {showGitLabPermissions && (
-              <GitLabTokenTabs form={gitlabPermissions} disabled={isCreating} />
-            )}
-            {form.integrationAvailabilityError && (
-              <FailureNotice
-                message={getErrorMessage(
-                  form.integrationAvailabilityError,
-                  'Could not load connection availability'
-                )}
-                retrying={form.isIntegrationAvailabilityFetching}
-                onRetry={() => void form.refetchIntegrationAvailability()}
+            <ConnectorSetupFields form={form} />
+            {(error || form.lockedUnavailable) && (
+              <InlineNotice
+                intent='danger'
+                message={error ?? 'This connection method is not available in this organization.'}
               />
-            )}
-            {!form.canSetUpGitHubInstallation &&
-              slackSetupRequired &&
-              (form.memberAccessAvailable ||
-                form.mirroredAccessAvailable ||
-                slackSetupRequired) && (
-                <ConnectorAccess
-                  scope={scope}
-                  connectorConfig={connectorConfig}
-                  value={access}
-                  onChange={form.setAccess}
-                  canAdmin={form.canAdmin}
-                  allowMembers={form.allowMembers}
-                  allowAdmin={form.allowAdmin}
-                  allowWorkspace={false}
-                  disabled={isCreating}
-                  slackSetupOnly
-                  onSetupNavigate={form.saveSetup}
-                />
-              )}
-            {!slackSetupRequired && (
-              <>
-                {connectorConfig.auth.mode === 'oauth' && apiKeyConfig && !isMembersMode && (
-                  <SelectField
-                    label='Authentication'
-                    disabled={isCreating}
-                    value={isApiKeyMode ? 'apiKey' : 'oauth'}
-                    options={[
-                      { label: apiKeyConfig.label || 'API key', value: 'apiKey' },
-                      { label: 'Connected account', value: 'oauth' },
-                    ]}
-                    onValueChange={(value) => {
-                      form.setUseApiKey(value === 'apiKey')
-                      form.setApiKeyValue('')
-                      form.setSelectedCredentialId(null)
-                    }}
-                  />
-                )}
-                {isApiKeyMode ? (
-                  <ConnectorApiKeyField
-                    label={apiKeyConfig?.label || 'API key'}
-                    value={form.apiKeyValue}
-                    onChange={form.setApiKeyValue}
-                    placeholder={apiKeyConfig?.placeholder || 'Enter API key'}
-                    disabled={isCreating}
-                  />
-                ) : form.showCredentialPicker ? (
-                  failedAccounts ? (
-                    retryAccounts
-                  ) : (
-                    <>
-                      <Combobox
-                        label={
-                          isMembersMode
-                            ? 'Account for browsing'
-                            : form.canConnectOAuth
-                              ? 'Account'
-                              : 'Service account'
-                        }
-                        searchLabel='Search accounts…'
-                        placeholder={
-                          form.canConnectOAuth
-                            ? `Select ${connectorConfig.name} account`
-                            : 'Select a service account'
-                        }
-                        options={accountOptions}
-                        value={form.effectiveCredentialId}
-                        onValueChange={form.setSelectedCredentialId}
-                        onOpenChange={(open) => {
-                          if (open) void form.refetchCredentials()
-                        }}
-                        createLabel={connectNew}
-                        onCreate={connectNew ? form.connectOAuth : undefined}
-                        disabled={
-                          isCreating || !isIntegrationAvailabilityReady || credentialsLoading
-                        }
-                      />
-                      {serviceAccount && (
-                        <div>
-                          <Button size='sm' onClick={() => form.setServiceAccountField('browsing')}>
-                            {serviceAccount.label}
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  )
-                ) : null}
-                {form.canSetUpGitHubInstallation && (
-                  <GitHubConnectionField
-                    installations={installations}
-                    credentialId={installationCredentialId}
-                    error={credentialsError}
-                    isLoading={credentialsLoading}
-                    isFetching={credentialsFetching}
-                    onRetry={() => void form.refetchCredentials()}
-                    onConnect={() =>
-                      void githubSetup.connect(installations.length ? 'install' : undefined)
-                    }
-                    connecting={githubSetup.pending}
-                    connectionError={githubSetup.error}
-                    onCancel={githubSetup.cancel}
-                    onCheckConnection={() => void githubSetup.checkConnection()}
-                    isChecking={githubSetup.isChecking}
-                    onChange={(credentialId) => {
-                      if (credentialId !== installationCredentialId)
-                        form.handleFieldChange('repository', '')
-                      form.setContentCredentialId(credentialId)
-                    }}
-                    disabled={isCreating}
-                  />
-                )}
-                {configFieldsProps && (
-                  <ConnectorConfigFields
-                    config={configFieldsProps}
-                    isFieldVisible={(field) =>
-                      isFieldVisible(field) &&
-                      !hiddenCapFieldIds.has(field.id) &&
-                      !isOptionalSetupField(field)
-                    }
-                  />
-                )}
-                {showGitLabPermissions && (
-                  <GitLabCsvUploads form={gitlabPermissions} disabled={isCreating} />
-                )}
-                {hasOptions && (
-                  <Collapsible chevron label='More options'>
-                    <FieldStack>
-                      {!form.canSetUpGitHubInstallation && contentCredentialField}
-                      {configFieldsProps && form.hasOptionalSetupFields && (
-                        <ConnectorConfigFields
-                          config={configFieldsProps}
-                          isFieldVisible={(field) =>
-                            isFieldVisible(field) &&
-                            !hiddenCapFieldIds.has(field.id) &&
-                            isOptionalSetupField(field)
-                          }
-                        />
-                      )}
-                      {connectorConfig.tagDefinitions?.map((tag) => (
-                        <Checkbox
-                          key={tag.id}
-                          label={tag.displayName}
-                          disabled={isCreating}
-                          checked={!form.disabledTagIds.has(tag.id)}
-                          onCheckedChange={(checked) =>
-                            form.setDisabledTagIds((previous) => {
-                              const next = new Set(previous)
-                              if (checked) next.delete(tag.id)
-                              else next.add(tag.id)
-                              return next
-                            })
-                          }
-                        />
-                      ))}
-                    </FieldStack>
-                  </Collapsible>
-                )}
-                {(form.error || lockedUnavailable) && (
-                  <InlineNotice
-                    intent='danger'
-                    message={
-                      form.error ?? `This connection method is not available in this ${scope.kind}.`
-                    }
-                  />
-                )}
-              </>
             )}
           </FieldStack>
         </SettingsSection>
-        {!slackSetupRequired && (
+        {!form.slackSetupRequired && (
           <ActionRow>
-            <Button
-              variant='primary'
-              disabled={!form.canSubmit || isCreating || githubSetup.pending}
-              onClick={form.handleSubmit}
-            >
-              {submitLabel}
+            <Button variant='primary' disabled={!form.canSubmit || creating} onClick={submit}>
+              {creating ? 'Adding…' : (form.searchLabels?.add ?? 'Add source')}
             </Button>
             {!form.canSubmit && <Muted>Complete the required fields to continue.</Muted>}
           </ActionRow>
         )}
       </FormFieldset>
-      <GitLabDiscoveryProgress wait={gitlabPermissions.discovery} />
-      {form.serviceAccountField && serviceAccount && (
-        <ServiceAccountModal
-          open
-          onOpenChange={(open) => {
-            if (!open) form.setServiceAccountField(null)
-          }}
-          scope={scope}
-          serviceAccountProviderId={serviceAccount.serviceAccountProviderId}
-          serviceName={serviceAccount.serviceName}
-          atlassianProduct={serviceAccount.atlassianProduct}
-          atlassianSetupGuideUrl={serviceAccount.atlassianSetupGuideUrl}
-          onCreated={(credentialId) => {
-            if (form.serviceAccountField === 'content') form.setContentCredentialId(credentialId)
-            else form.setSelectedCredentialId(credentialId)
-            form.setServiceAccountField(null)
-          }}
-        />
-      )}
-      {form.showOAuthModal && connectorConfig.auth.mode === 'oauth' && form.connectorProviderId && (
-        <OAuthConnectModal
-          mode='connect'
-          open
-          onOpenChange={(open) => {
-            if (!open) form.setShowOAuthModal(false)
-          }}
-          scope={scope}
-          provider={form.connectorProviderId}
-          providerId={form.connectorProviderId}
-          serviceId={connectorConfig.auth.provider}
-          docsUrl={form.docsUrl}
-          requiredScopes={getCanonicalScopesForProvider(form.connectorProviderId)}
-          returnTo={{
-            origin: 'kb-connectors',
-            knowledgeBaseId,
-            connectorType,
-            sourceAccess: access.accessMode === 'members' ? 'members' : undefined,
-          }}
-        />
-      )}
+      <GitLabDiscoveryProgress wait={form.gitlabPermissions.discovery} />
+      <ConnectorSetupDialogs form={form} />
     </SectionStack>
   )
 }

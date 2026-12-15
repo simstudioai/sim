@@ -22,22 +22,17 @@ export type { SubscriptionApiResponse }
 const INVOICES_STALE_TIME = 5 * 60 * 1000
 
 interface UseSubscriptionDataOptions {
-  /** Include organization membership and role data */
-  includeOrg?: boolean
   /** Whether to enable the query (defaults to true) */
   enabled?: boolean
-  /** Override default staleTime (defaults to 30s) */
+  /** Override default staleTime (defaults to 5 minutes) */
   staleTime?: number
 }
 
-/**
- * Hook to fetch user subscription data
- * @param options - Optional configuration
- */
+/** The viewer's own billing: their personal subscription, usage and trial eligibility. */
 export function useSubscriptionData(options: UseSubscriptionDataOptions = {}) {
-  const { includeOrg = false, enabled = true, staleTime = SUBSCRIPTION_DATA_STALE_TIME } = options
+  const { enabled = true, staleTime = SUBSCRIPTION_DATA_STALE_TIME } = options
 
-  return useQuery({ ...subscriptionDataQueryOptions(includeOrg, staleTime), enabled })
+  return useQuery({ ...subscriptionDataQueryOptions(staleTime), enabled })
 }
 
 /**
@@ -110,8 +105,7 @@ export function useUpdateUsageLimit() {
     onMutate: async ({ limit }) => {
       await queryClient.cancelQueries({ queryKey: subscriptionKeys.all })
 
-      const previousSubscriptionData = queryClient.getQueryData(subscriptionKeys.user(false))
-      const previousSubscriptionDataWithOrg = queryClient.getQueryData(subscriptionKeys.user(true))
+      const previousSubscriptionData = queryClient.getQueryData(subscriptionKeys.user())
       const previousUsageData = queryClient.getQueryData(subscriptionKeys.usage())
 
       const updateSubscriptionData = (old: SubscriptionApiResponse | undefined) => {
@@ -133,11 +127,7 @@ export function useUpdateUsageLimit() {
       }
 
       queryClient.setQueryData<SubscriptionApiResponse | undefined>(
-        subscriptionKeys.user(false),
-        updateSubscriptionData
-      )
-      queryClient.setQueryData<SubscriptionApiResponse | undefined>(
-        subscriptionKeys.user(true),
+        subscriptionKeys.user(),
         updateSubscriptionData
       )
 
@@ -155,17 +145,11 @@ export function useUpdateUsageLimit() {
         }
       )
 
-      return { previousSubscriptionData, previousSubscriptionDataWithOrg, previousUsageData }
+      return { previousSubscriptionData, previousUsageData }
     },
     onError: (_err, _variables, context) => {
       if (context?.previousSubscriptionData) {
-        queryClient.setQueryData(subscriptionKeys.user(false), context.previousSubscriptionData)
-      }
-      if (context?.previousSubscriptionDataWithOrg) {
-        queryClient.setQueryData(
-          subscriptionKeys.user(true),
-          context.previousSubscriptionDataWithOrg
-        )
+        queryClient.setQueryData(subscriptionKeys.user(), context.previousSubscriptionData)
       }
       if (context?.previousUsageData) {
         queryClient.setQueryData(subscriptionKeys.usage(), context.previousUsageData)

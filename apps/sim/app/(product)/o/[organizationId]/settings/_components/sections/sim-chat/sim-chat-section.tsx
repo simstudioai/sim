@@ -65,7 +65,7 @@ function CreateKeyModal({ onClose }: CreateKeyModalProps) {
                 const result = await generate.mutateAsync({ name: name.trim() })
                 setCreated(result.key.apiKey)
               } catch (error) {
-                throw new Error(getErrorMessage(error, 'Couldn’t create the key. Try again.'))
+                throw new Error(getErrorMessage(error, 'Failed to create the key'))
               }
               return false
             }
@@ -106,7 +106,7 @@ export default function SimChatSection() {
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SettingsRead query={keys} failureMessage='Couldn’t load Sim Chat keys'>
+      <SettingsRead query={keys} failureMessage='Failed to load Sim Chat keys'>
         {(data) => (
           <>
             <SettingsList
@@ -159,7 +159,7 @@ export default function SimChatSection() {
         target={deleting}
         onClose={() => setDeleting(null)}
         title={(key) => `Delete ${key.name ?? 'this key'}`}
-        description='Deployments using it lose Sim Chat until they get a new key.'
+        description='Deployments using it lose Sim Chat until they get a new key'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async (key) => {

@@ -4,7 +4,6 @@ import {
   dataDrains,
   document,
   knowledgeBase,
-  member,
   organization,
   permissions,
   project,
@@ -55,9 +54,10 @@ import { deliverRunStops } from '@/lib/mothership/request/application/stop-deliv
 import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
 import { deletePersonalOrganizationTx } from '@/lib/organizations/deletion'
 import {
-  detachPersonalOrganizationWorkspacesTx,
-  getPersonalOrganizationId,
-} from '@/lib/organizations/personal'
+  getPersonalOrganizationMembership,
+  getUserTeamMembership,
+} from '@/lib/organizations/membership-read'
+import { detachPersonalOrganizationWorkspacesTx } from '@/lib/organizations/personal'
 import {
   getProjectAccountDeletionBlockers,
   prepareProjectsForAccountDeletion,
@@ -234,12 +234,12 @@ async function loadWorkspaceCompany(
 
 /** The teams the account belongs to; a personal organization is deleted with the account. */
 async function loadOrganizationNames(userId: string): Promise<string[]> {
+  const team = await getUserTeamMembership(userId)
+  if (!team) return []
   const rows = await db
     .select({ name: organization.name })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-
+    .from(organization)
+    .where(eq(organization.id, team.organizationId))
   return rows.map((row) => row.name)
 }
 
@@ -825,7 +825,8 @@ export async function deleteUserAccount(
       userId,
       sharedOrganizationIds
     )
-    const personalOrganizationId = await getPersonalOrganizationId(userId, tx)
+    const personalOrganizationId =
+      (await getPersonalOrganizationMembership(userId, tx))?.organizationId ?? null
     const lockedOrganizationIds = [
       ...sharedOrganizationIds,
       ...leftoverSimLinkOrganizationIds,

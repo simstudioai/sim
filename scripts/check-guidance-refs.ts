@@ -2,13 +2,16 @@
 /**
  * Fails when agent guidance names something that does not exist.
  *
- * Agents follow `CLAUDE.md`, every `AGENTS.md`, `.claude/rules/*.md`, and `.agents/skills/`
- * literally, so a dead reference sends them searching for, or recreating, something that moved.
+ * Agents follow `CLAUDE.md`, every `AGENTS.md`, `.claude/rules/*.md`, `.agents/skills/` and the
+ * Platform's source-of-truth documents in `docs/` literally, so a dead reference sends them searching for, or recreating, something that moved.
  * Checked:
  *
  * - `path`: a backticked or linked repo path, resolved against the repo root, the document's
  *   directory, `apps/sim`, `apps/sim/app` and `apps/sim/app/(product)`. A token whose first
- *   segment exists in none of those is prose. A path with a placeholder segment
+ *   segment exists in none of those is prose (`read/write`), unless it is written out as a path
+ *   (it ends in `/` or names a file with an extension): then some tracked path must end with it
+ *   (`panel/browser-session/`), which catches a moved folder's old name. A path with a
+ *   placeholder segment
  *   (`app/workspace/[workspaceId]/<page>`) is checked up to its first placeholder.
  * - `script`: `bun run <name>`, `turbo run <name>`, or a bare `check:<x>` / `<x>:check` that no
  *   workspace `package.json` declares; `bun run --cwd <dir> <name>` must be in `<dir>`.
@@ -93,6 +96,7 @@ function guidanceFiles(files: string[]): string[] {
       ['AGENTS.md', 'CLAUDE.md'].includes(path.basename(rel)) ||
       /^\.claude\/rules\/[^/]+\.md$/.test(rel) ||
       /^\.agents\/skills\/.+\.md$/.test(rel) ||
+      /^docs\/[^/]+\.md$/.test(rel) ||
       /^apps\/sim\/app\/\(product\)\/_docs\/.+\.md$/.test(rel) ||
       /^apps\/sim\/scripts\/[^/]+\.md$/.test(rel)
     // `.claude/skills` holds generated links to `.agents/skills`.
@@ -203,15 +207,25 @@ function moduleResolves(base: string, ref: string): boolean {
 
 const PATH_PREFIXES = ['apps/', 'packages/', 'scripts/', '.claude/', '.agents/', '.github/']
 
+/** A folder written with its trailing `/`, or a source or doc file: a path, never prose. */
+const EXPLICIT_PATH = /\/$|\.(?:[cm]?[jt]sx?|css|mdx?|json|ya?ml|sh|sql)$/
+
+/** Whether some tracked file, or a folder holding one, ends with `rel`, wherever it lives. */
+function tracksSuffix(tracked: readonly string[], rel: string): boolean {
+  const suffix = `/${rel}`
+  return tracked.some((file) => {
+    const rooted = `/${file}`
+    return rooted.endsWith(suffix) || rooted.includes(`${suffix}/`)
+  })
+}
+
 /**
- * Checks a path-shaped token. Returns false only for a confirmed dead reference: a token whose
- * first segment does not exist anywhere is prose, not a path.
+ * Checks a path-shaped token. Returns false only for a confirmed dead reference. A token whose
+ * first segment exists nowhere is prose (`read/write`), unless it is written as an explicit path.
  */
-function pathResolves(ref: string, docDir: string): boolean {
-  const clean = ref
-    .replace(/[#?].*$/, '')
-    .replace(/:\d+(-\d+)?$/, '')
-    .replace(/\/$/, '')
+function pathResolves(ref: string, docDir: string, tracked: readonly string[]): boolean {
+  const located = ref.replace(/[#?].*$/, '').replace(/:\d+(-\d+)?$/, '')
+  const clean = located.replace(/\/$/, '')
   if (!clean) return true
   if (PATH_PREFIXES.some((prefix) => clean.startsWith(prefix))) {
     // A doc inside the app may name the app's own `scripts/`.
@@ -225,7 +239,12 @@ function pathResolves(ref: string, docDir: string): boolean {
   const rel = clean.replace(/^\.\//, '')
   const first = rel.split('/')[0]
   const anchored = bases.filter((base) => existsSync(path.join(base, first)))
-  if (anchored.length === 0) return true
+  if (anchored.length === 0) {
+    // A dot folder this repo does not have (`.sim/`, `.next/`) belongs to another project.
+    const explicit =
+      rel.includes('/') && EXPLICIT_PATH.test(located) && !/^(?:\.|node_modules\/)/.test(rel)
+    return !explicit || tracksSuffix(tracked, rel)
+  }
   return anchored.some((base) => resolvesFrom(base, rel))
 }
 
@@ -404,7 +423,7 @@ function auditDocument(
       if (!prefix.includes('/') || raw.startsWith('/')) return
       const resolves = prefix.startsWith('@/')
         ? existsSync(path.join(APP_ROOT, prefix.slice(2)))
-        : prefix.startsWith('@sim/') || pathResolves(prefix, docDir)
+        : prefix.startsWith('@sim/') || pathResolves(prefix, docDir, files)
       if (!resolves) report(line, 'path', raw)
       return
     }
@@ -413,7 +432,7 @@ function auditDocument(
       return
     }
     if (raw.startsWith('/')) return
-    if (!pathResolves(raw, docDir)) report(line, 'path', raw)
+    if (!pathResolves(raw, docDir, files)) report(line, 'path', raw)
   }
 
   const raw = readFileSync(file, 'utf8')
@@ -456,6 +475,8 @@ function auditDocument(
     }
 
     for (const match of text.matchAll(CODE_SPAN)) {
+      // A counterexample (`views.ts`, not `log-views.ts`) names what must not exist.
+      if (/\bnot\s*$/.test(text.slice(0, match.index))) continue
       const span = match[1].trim()
       if (CHECK_TOKEN.test(span)) {
         checkScript(line, span)
@@ -478,7 +499,8 @@ function auditDocument(
     for (const match of text.matchAll(MD_LINK)) {
       const target = match[1]
       if (/^(mailto:|#)/.test(target)) continue
-      if (isPlaceholder(target) || /^[a-z]+:\/\//i.test(target)) continue
+      // Any URL scheme (`https://`, the product's `sim:integration/<id>` links) names no repo file.
+      if (isPlaceholder(target) || /^[a-z][\w+.-]*:/i.test(target)) continue
       if (target.startsWith('@/') || target.startsWith('@sim/')) {
         checkPath(line, target)
         continue

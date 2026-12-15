@@ -3,18 +3,20 @@
 import { createContext, useContext } from 'react'
 import type { ShellActions, ShellData } from '@/app/(product)/_lib/data/models/shell'
 
-export interface LiveShell {
+export interface ShellSession {
   data: ShellData
   actions: ShellActions
 }
 
-/** The live shell, or `null` when the session is driven by fixtures or has no data. */
-export const LiveShellContext = createContext<LiveShell | null>(null)
+/**
+ * The shell's data and actions: a live session's from `LiveProviders`, example data's from its
+ * session. The shell reads this one source either way.
+ */
+export const ShellContext = createContext<ShellSession | null>(null)
 
-export function useLiveShellData(): ShellData | null {
-  return useContext(LiveShellContext)?.data ?? null
+export function useShell(): ShellSession {
+  const shell = useContext(ShellContext)
+  if (!shell) throw new Error('useShell must be used within a session that provides the shell')
+  return shell
 }
 
-export function useLiveShellActions(): ShellActions | null {
-  return useContext(LiveShellContext)?.actions ?? null
-}

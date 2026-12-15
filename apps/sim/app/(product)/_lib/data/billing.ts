@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { getErrorMessage } from '@sim/utils/errors'
+import { useQueryClient } from '@tanstack/react-query'
+import type { InvoicesApiResponse } from '@/lib/api/contracts/subscription'
 import { useSubscription } from '@/lib/auth/client'
-import { useBillingScope } from '@/lib/billing/client/billing-scope'
 import { ON_DEMAND_UNLIMITED } from '@/lib/billing/constants'
 import { dollarsToCredits, formatCreditCost } from '@/lib/billing/credits/conversion'
 import { formatInvoiceAmount, getInvoiceStatusBadge } from '@/lib/billing/invoices'
@@ -48,8 +49,15 @@ import { useSponsorship } from '@/app/(product)/_lib/data/sponsorship'
 import { queryView } from '@/app/(product)/_lib/shared/query-view'
 import { formatCalendarDate, formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
+import { useUpdateOrganizationUsageLimit } from '@/hooks/queries/organization'
 import { useOrganizationBillingSummary } from '@/hooks/queries/organization-billing-summary'
-import { useEndProTrial, useOpenBillingPortal } from '@/hooks/queries/subscription'
+import {
+  useEndProTrial,
+  useInvoices,
+  useOpenBillingPortal,
+  useUpdateUsageLimit,
+} from '@/hooks/queries/subscription'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { useSettingsUnsavedGuard } from '@/hooks/use-settings-unsaved-guard'
 
 const logger = createLogger('PlatformBilling')
@@ -62,6 +70,58 @@ function reportFailure(title: string, error: unknown) {
 }
 
 /**
+ * Where an organization's Billing acts. A personal organization's billing is its owner's own,
+ * exactly as before personal organizations: their invoices, their billing portal and their
+ * subscription (cancelled or restored without an organization reference). A team acts on the
+ * organization.
+ */
+function billingScope(organizationId: string, personal: boolean) {
+  return personal
+    ? {
+        invoices: { context: 'user' as const },
+        portal: { context: 'user' as const },
+        subscriptionReference: {},
+      }
+    : {
+        invoices: { context: 'organization' as const, organizationId },
+        portal: { context: 'organization' as const, organizationId },
+        subscriptionReference: { referenceId: organizationId },
+      }
+}
+
+/** Saves the usage limit where {@link billingScope} bills: the owner's or the organization's. */
+function useUsageLimitUpdate(organizationId: string, personal: boolean) {
+  const queryClient = useQueryClient()
+  const organizationLimit = useUpdateOrganizationUsageLimit()
+  const personalLimit = useUpdateUsageLimit()
+  return {
+    isPending: personal ? personalLimit.isPending : organizationLimit.isPending,
+    async mutateAsync(limit: number) {
+      if (!personal) return organizationLimit.mutateAsync({ organizationId, limit })
+      const result = await personalLimit.mutateAsync({ limit })
+      await queryClient.invalidateQueries({
+        queryKey: organizationKeys.billingSummary(organizationId),
+      })
+      return result
+    },
+  }
+}
+
+type UsageLimitUpdate = ReturnType<typeof useUsageLimitUpdate>
+
+/** Stripe invoices as rows: date, amount and status, linking the hosted invoice when asked to. */
+export function invoiceRows(invoices: InvoicesApiResponse['invoices'], linked: boolean) {
+  return invoices.map((invoice) => ({
+    id: invoice.id,
+    date: formatInstantDate(invoice.created * 1000),
+    amount: formatInvoiceAmount(invoice.total, invoice.currency),
+    description: invoice.description,
+    statusLabel: getInvoiceStatusBadge(invoice.status).label,
+    url: linked ? (invoice.hostedInvoiceUrl ?? invoice.invoicePdf) : null,
+  }))
+}
+
+/**
  * The organization's subscription, with the legacy panel's rules. A failed read is an error, never
  * a plan: nothing here reports over-limit or blocked from a summary that did not load, so usage that
  * is merely unavailable never reads as usage that is over.
@@ -70,7 +130,9 @@ export function useBillingSection(organization: PlatformOrganization) {
   const organizationId = organization.organization.id
   const personal = organization.settingsFeatures.personal
   const summary = useOrganizationBillingSummary(organizationId)
-  const { invoiceList, updateLimit, ...scope } = useBillingScope(organizationId, personal)
+  const scope = billingScope(organizationId, personal)
+  const invoiceList = useInvoices(scope.invoices)
+  const updateLimit = useUsageLimitUpdate(organizationId, personal)
   const portal = useOpenBillingPortal()
   const endTrial = useEndProTrial()
   const subscriptionClient = useSubscription()
@@ -139,10 +201,7 @@ export function useBillingSection(organization: PlatformOrganization) {
   const state = billing?.subscriptionState
   const weeklyRefresh =
     getSubscriptionWeeklyRefreshDollars({ plan, status }) * (billing?.totalSeats || 1)
-  const upgradeHref =
-    !fixture && billing?.upgradeWorkspaceId
-      ? surfaceHref(organization, '/settings/billing/plans')
-      : null
+  const upgradeHref = fixture ? null : surfaceHref(organization, '/settings/billing/plans')
 
   function openPortal() {
     if (fixture || !canManage) return
@@ -157,11 +216,7 @@ export function useBillingSection(organization: PlatformOrganization) {
     error: summary.error
       ? getErrorMessage(summary.error, 'Failed to load billing information')
       : '',
-    planTitle: personal
-      ? `${planName} plan`
-      : state === 'lapsed'
-        ? `Organization ${planName} plan ended`
-        : `Organization ${planName} plan`,
+    planTitle: state === 'lapsed' ? `${planName} plan ended` : `${planName} plan`,
     priceText: marketplace.billedThroughMarketplace
       ? free
         ? 'AWS Marketplace setup in progress'
@@ -194,8 +249,7 @@ export function useBillingSection(organization: PlatformOrganization) {
       /** A self-serve Enterprise limit cannot fall below what the contract already covers. */
       minimum: enterpriseSelfServe ? covered : included,
       canEdit: canEditLimit,
-      organizationId,
-      personal,
+      update: updateLimit,
     },
     showOnDemand: usablePaidAccess && hasEditableLimit && !trialing && !sponsored,
     onDemand: {
@@ -215,8 +269,8 @@ export function useBillingSection(organization: PlatformOrganization) {
       },
     },
     showSubscription: paid || enterprise,
-    /** The viewer's own credit usage, which Enterprise manages out of band. */
-    showCreditUsage: !enterprise,
+    /** The owner's own credit usage; a team reads its usage in Insights. */
+    showCreditUsage: personal,
     /** The 80% usage email is offered only on personal billing. */
     showUsageNotifications: personal && !free && !enterprise,
     periodEndLabel: billing?.cancelAtPeriodEnd
@@ -291,19 +345,7 @@ export function useBillingSection(organization: PlatformOrganization) {
         reportFailure("Couldn't restore subscription", error)
       }
     },
-    invoices: free
-      ? []
-      : (invoiceList.data?.invoices ?? []).map((invoice) => {
-          const badge = getInvoiceStatusBadge(invoice.status)
-          return {
-            id: invoice.id,
-            date: formatInstantDate(invoice.created * 1000),
-            amount: formatInvoiceAmount(invoice.total, invoice.currency),
-            description: invoice.description,
-            statusLabel: badge.label,
-            url: fixture ? null : (invoice.hostedInvoiceUrl ?? invoice.invoicePdf),
-          }
-        }),
+    invoices: free ? [] : invoiceRows(invoiceList.data?.invoices ?? [], !fixture),
     invoicesFailed: !free && invoiceList.isError && !invoiceList.data,
     retryInvoices: () => void invoiceList.refetch(),
   }
@@ -313,20 +355,12 @@ interface UsageLimitOptions {
   current: number
   minimum: number
   canEdit: boolean
-  organizationId: string
-  /** A personal organization's limit is its owner's own. */
-  personal: boolean
+  /** The section's own limit write, so the field and on-demand share one pending state. */
+  update: UsageLimitUpdate
 }
 
 /** The usage limit's draft in credits, saved shortly after typing stops. Limits are stored in dollars. */
-export function useUsageLimitField({
-  current,
-  minimum,
-  canEdit,
-  organizationId,
-  personal,
-}: UsageLimitOptions) {
-  const { updateLimit: update } = useBillingScope(organizationId, personal)
+export function useUsageLimitField({ current, minimum, canEdit, update }: UsageLimitOptions) {
   const [draft, setDraft] = useState<string | null>(null)
   const latestCurrent = useRef(current)
   useEffect(() => {

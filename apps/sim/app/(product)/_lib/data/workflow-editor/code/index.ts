@@ -1,5 +1,5 @@
 export { isElseConditionTitle } from '@sim/workflow-types/workflow'
-export { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
+export { placeCaret } from './caret'
 export {
   type ConditionalBlock,
   type ConditionInputMode,

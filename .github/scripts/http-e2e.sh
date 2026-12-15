@@ -27,7 +27,7 @@ group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actio
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
 # install them while it waits for the production build rather than after it.
 case "$group" in
-  assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|org-redesign|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
   *) group_browsers=() ;;
@@ -423,7 +423,7 @@ case "$group" in
     export DB_TX_TRIPWIRE=throw
     export BROWSER_EXTENSION_IDS=abcdefghijklmnopabcdefghijklmnop
     bun --no-env-file scripts/org-redesign-seed.ts
-    start_browser_install org-redesign --only-shell chromium
+    start_browser_install org-redesign "${group_browsers[@]}"
     start_scripted_agent org-redesign 3031
     start_app org-redesign 3029 'organization redesign' record-http-status
     start_realtime org-redesign 3030

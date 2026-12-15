@@ -8,8 +8,8 @@ import { Combobox } from '@sim/emcn/combobox'
 import { Dialog } from '@sim/emcn/dialog'
 import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { Section } from '@sim/emcn/section'
-import { meetingPaths, useMeetingSharing } from '@/app/(product)/_lib/data/meetings'
-import type { Meeting } from '@/app/(product)/_lib/data/meetings-model'
+import { useMeetingSharing } from '@/app/(product)/_lib/data/meetings'
+import { type Meeting, meetingPaths } from '@/app/(product)/_lib/data/meetings-model'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 const PRIVATE_NOTES_WARNING =

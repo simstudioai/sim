@@ -8,6 +8,7 @@ import type { GlobalCommand } from '@/lib/global-commands/provider'
  */
 export type CommandId =
   | 'add-agent'
+  | 'auto-layout'
   | 'add-workflow'
   | 'goto-logs'
   | 'open-search'
@@ -46,6 +47,11 @@ export const COMMAND_DEFINITIONS: Record<CommandId, CommandDefinition> = {
     id: 'add-agent',
     shortcut: 'Mod+Shift+A',
     allowInEditable: true,
+  },
+  'auto-layout': {
+    id: 'auto-layout',
+    shortcut: 'Shift+L',
+    allowInEditable: false,
   },
   'add-workflow': {
     id: 'add-workflow',

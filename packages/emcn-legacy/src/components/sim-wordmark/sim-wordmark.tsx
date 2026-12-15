@@ -1,4 +1,4 @@
-import { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from '@sim/emcn-legacy'
+import { WORDMARK_PATHS, WORDMARK_VIEW_BOX } from './paths'
 
 const WORDMARK_FILLS = {
   body: 'var(--text-body)',

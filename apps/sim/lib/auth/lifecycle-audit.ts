@@ -1,10 +1,11 @@
 import { AuditAction, type AuditLogParams, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, member, session, ssoProvider, user } from '@sim/db/schema'
+import { foldedEmail, session, ssoProvider, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isAPIError } from 'better-auth/api'
 import { and, count, eq, gt, ne } from 'drizzle-orm'
 import { isSignInProviderAllowed } from '@/lib/auth/constants'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import { isSsoCallbackPath, SSO_PROVIDER_ID_PATTERN } from '@/ee/sso/lib/callback-provider'
 
 const logger = createLogger('AuthenticationAudit')
@@ -76,11 +77,7 @@ async function loadSubject(input: { userId?: string; email?: unknown }) {
     .limit(2)
   if (subjects.length !== 1) return undefined
   const subject = subjects[0]
-  const [membership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, subject.id))
-    .limit(1)
+  const membership = await getUserOrganization(subject.id)
   return { ...subject, organizationId: membership?.organizationId }
 }
 

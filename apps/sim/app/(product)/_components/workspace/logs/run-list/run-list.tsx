@@ -34,6 +34,8 @@ import { platformHref } from '@/app/(product)/_lib/navigation'
 import { formatRelativeTime } from '@/app/(product)/_lib/shared/time'
 import type { RunSummary, TabWorkspace } from '@/app/(product)/_lib/shared/workspace-records'
 import {
+  effectiveRunSort,
+  RUN_PERIOD_LABELS,
   RUN_PERIODS,
   RUN_SORTS,
   RUN_STATUSES,
@@ -46,20 +48,6 @@ const SORT_LABEL: Record<(typeof RUN_SORTS)[number], string> = {
   oldest: 'Started oldest first',
   duration: 'Duration longest first',
   cu: 'Compute Units highest first',
-}
-
-const PERIOD_LABEL: Record<(typeof RUN_PERIODS)[number], string> = {
-  all: 'All time',
-  '30m': 'Past 30 minutes',
-  '1h': 'Past hour',
-  '6h': 'Past 6 hours',
-  '12h': 'Past 12 hours',
-  '24h': 'Past 24 hours',
-  '3d': 'Past 3 days',
-  '7d': 'Past 7 days',
-  '14d': 'Past 14 days',
-  '30d': 'Past 30 days',
-  custom: 'Custom range',
 }
 
 const COLUMNS = [
@@ -253,7 +241,7 @@ export function RunList({
             label: 'Period',
             choices: RUN_PERIODS.filter((period) => period !== 'all').map((period) => ({
               value: period,
-              label: PERIOD_LABEL[period],
+              label: RUN_PERIOD_LABELS[period],
             })),
             selected: showsRange ? ['custom'] : view.period === 'all' ? [] : [view.period],
             onChange: ([next]) => {
@@ -298,7 +286,7 @@ export function RunList({
         actions={RUN_SORTS.filter((sort) => !costHidden || sort !== 'cu').map((sort) => ({
           id: sort,
           label: SORT_LABEL[sort],
-          checked: (costHidden && view.sort === 'cu' ? 'newest' : view.sort) === sort,
+          checked: effectiveRunSort(view.sort, costHidden) === sort,
           onSelect: () => void setView({ sort: sort === 'newest' ? null : sort }),
         }))}
       />
@@ -324,9 +312,7 @@ export function RunList({
       <DataTable
         title='Runs'
         titleHidden
-        empty={
-          read?.status === 'pending' ? 'No runs yet' : filtered ? 'No matching runs' : 'No runs yet'
-        }
+        empty={read?.status === 'pending' ? '' : filtered ? 'No matching runs' : 'No runs yet'}
         toolbarEnd={controls}
         virtualized={{ keepRowId: revealedRun, onRowsInView }}
         rowActions={Boolean(rowActions)}

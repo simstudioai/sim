@@ -40,8 +40,6 @@ export async function listOpenableChatWorkspaceIds(userId: string): Promise<Set<
 /** Which of an organization's chats a list holds; see {@link listMothershipChats}. */
 interface OrganizationChatList {
   organizationId: string
-  /** Only the viewer's chats on workspaces they can open, leaving the organization's own out. */
-  workspaceChatsOnly?: boolean
 }
 
 /**
@@ -50,15 +48,14 @@ interface OrganizationChatList {
  */
 async function organizationListCondition(
   userId: string,
-  { organizationId, workspaceChatsOnly }: OrganizationChatList
+  { organizationId }: OrganizationChatList
 ): Promise<SQL> {
   const workspaceIds = await listOpenableChatWorkspaceIds(userId)
-  const workspaceChat =
-    workspaceIds.size > 0 ? inArray(copilotChats.workspaceId, [...workspaceIds]) : sql`false`
-  if (workspaceChatsOnly) return workspaceChat
   const organizationChat = eq(copilotChats.organizationId, organizationId)
   if (workspaceIds.size === 0) return organizationChat
-  return or(organizationChat, workspaceChat) ?? organizationChat
+  return (
+    or(organizationChat, inArray(copilotChats.workspaceId, [...workspaceIds])) ?? organizationChat
+  )
 }
 
 /**

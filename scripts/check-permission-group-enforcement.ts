@@ -51,12 +51,11 @@
  *    applies it; the declaration and the gate are the same fact.
  *  - A capability reachable only through a `permission-group-enforced:` comment
  *    is enforced by ASSERTION OF THE AUTHOR. This audit matches the comment
- *    text; it does not verify that anything below it gates. Today that is 18 of
- *    35 capabilities — among them `logs.cost`, `inbox.use`, `personal_api_key.use`
- *    and `copilot.tool_auto_approval` — so it is the majority of the registry,
- *    not a rounding error. {@link parseEnforcedAnnotations} records which cheap
- *    lookahead shapes were measured against the tree and why each is wrong more
- *    often than right; closing this properly wants a call graph. What still
+ *    text; it does not verify that anything below it gates. Many capabilities
+ *    rest on it — among them `logs.cost`, `inbox.use`, `personal_api_key.use`
+ *    and `copilot.tool_auto_approval` — so it is not a rounding error.
+ *    {@link parseEnforcedAnnotations} records which cheap lookahead shapes were
+ *    measured against the tree and why each is wrong more often than right; closing this properly wants a call graph. What still
  *    holds is narrow but real: deleting a gate AND its comment is reported by C
  *    immediately, and assertion E stops an annotation from inventing enforcement
  *    for a key whose field says `ui-only` or `executor`. The uncovered case is

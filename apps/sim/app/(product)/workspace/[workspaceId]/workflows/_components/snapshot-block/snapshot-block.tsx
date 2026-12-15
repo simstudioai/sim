@@ -1,14 +1,6 @@
 'use client'
 
-import {
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Collapsible } from '@sim/emcn/collapsible'
 import { EmptyState } from '@sim/emcn/empty-state'
@@ -247,39 +239,9 @@ function ReferenceGroup({ label, references, copyable, onFieldContextMenu }: Ref
   )
 }
 
-/**
- * Follows a drag on the pane's top edge, writing the height straight to the pane each frame and
- * committing it on release. Dragging up opens the pane.
- */
-function trackPaneDrag(
-  event: PointerEvent<HTMLDivElement>,
-  pane: HTMLElement,
-  startHeight: number,
-  commit: (height: number) => void
-) {
-  event.preventDefault()
-  const handle = event.currentTarget
-  const { pointerId, clientY: startY } = event
-  handle.setPointerCapture(pointerId)
-  let height = startHeight
-  const move = (moveEvent: globalThis.PointerEvent) => {
-    if (moveEvent.pointerId !== pointerId) return
-    height = Math.min(
-      CONNECTIONS_MAX_HEIGHT,
-      Math.max(CONNECTIONS_MIN_HEIGHT, startHeight + startY - moveEvent.clientY)
-    )
-    pane.style.setProperty('block-size', `${height}px`)
-  }
-  const end = (endEvent: globalThis.PointerEvent) => {
-    if (endEvent.pointerId !== pointerId) return
-    handle.removeEventListener('pointermove', move)
-    handle.removeEventListener('pointerup', end)
-    handle.removeEventListener('pointercancel', end)
-    commit(height)
-  }
-  handle.addEventListener('pointermove', move)
-  handle.addEventListener('pointerup', end)
-  handle.addEventListener('pointercancel', end)
+/** The connections pane's height, between folded to its header and its tallest. */
+function clampConnectionsHeight(height: number) {
+  return Math.min(CONNECTIONS_MAX_HEIGHT, Math.max(CONNECTIONS_MIN_HEIGHT, height))
 }
 
 interface ConnectionsPaneProps {
@@ -304,9 +266,10 @@ function ConnectionsPane({ children }: ConnectionsPaneProps) {
       <ResizeHandle
         edge='block-start'
         label='Resize connections'
-        onPointerDown={(event) => {
-          if (paneRef.current) trackPaneDrag(event, paneRef.current, height, setHeight)
-        }}
+        target={paneRef}
+        value={height}
+        clamp={clampConnectionsHeight}
+        onCommit={setHeight}
       />
       <header className={styles.connectionsHeader}>
         <Button

@@ -1,22 +1,7 @@
 'use client'
 
-import type { RefObject } from 'react'
 import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
-import { TriggerUtils } from '@/app/(product)/_lib/data/workflows'
-
-/**
- * Block information for context menu actions
- */
-interface BlockInfo {
-  id: string
-  type: string
-  enabled: boolean
-  parentId?: string
-  parentType?: string
-  locked?: boolean
-  isParentLocked?: boolean
-  isParentDisabled?: boolean
-}
+import { type BlockInfo, TriggerUtils } from '@/app/(product)/_lib/data/workflows'
 
 /**
  * Props for BlockMenu component
@@ -24,7 +9,6 @@ interface BlockInfo {
 interface BlockMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
-  menuRef: RefObject<HTMLDivElement | null>
   onClose: () => void
   selectedBlocks: BlockInfo[]
   onCopy: () => void
@@ -44,6 +28,10 @@ interface BlockMenuProps {
   showRemoveFromSubflow?: boolean
   /** Whether run from block is available (has snapshot, was executed, not inside subflow) */
   canRunFromBlock?: boolean
+  /** Why run from block is unavailable, shown on the disabled row */
+  runFromBlockDisabledReason?: string
+  /** Why the viewer cannot run the workflow at all; absent when they can */
+  runDeniedReason?: string
   /** Whether to disable edit actions (user can't edit OR blocks are locked) */
   disableEdit?: boolean
   /** Whether the user has edit permission (ignoring locked state) */
@@ -59,13 +47,12 @@ interface BlockMenuProps {
 
 /**
  * Context menu for workflow block(s), opened at the right-click position. Supports multi-selection:
- * actions apply to all selected blocks. Rows, labels, shortcuts and enabled rules are the legacy
- * menu's; a divider there is `separatorBefore` on the row that follows it here.
+ * actions apply to all selected blocks. Rows, labels and enabled rules are the legacy menu's;
+ * a divider there is `separatorBefore` on the row that follows it here.
  */
 export function BlockMenu({
   isOpen,
   position,
-  menuRef,
   onClose,
   selectedBlocks,
   onCopy,
@@ -83,6 +70,8 @@ export function BlockMenu({
   hasClipboard = false,
   showRemoveFromSubflow = false,
   canRunFromBlock = false,
+  runFromBlockDisabledReason,
+  runDeniedReason,
   disableEdit = false,
   userCanEdit = true,
   isExecuting = false,
@@ -101,10 +90,7 @@ export function BlockMenu({
   // Can't enable blocks that have disabled parents
   const hasBlockWithDisabledParent = selectedBlocks.some((b) => !b.enabled && b.isParentDisabled)
 
-  const hasSingletonBlock = selectedBlocks.some(
-    (b) =>
-      TriggerUtils.requiresSingleInstance(b.type) || TriggerUtils.isSingleInstanceBlockType(b.type)
-  )
+  const hasSingletonBlock = selectedBlocks.some((b) => !TriggerUtils.canDuplicateBlock(b.type))
   // A block is a trigger if it's explicitly a trigger type OR has no incoming edges (positional trigger)
   const hasTriggerBlock =
     selectedBlocks.some((b) => TriggerUtils.isTriggerBlock(b)) || isPositionalTrigger
@@ -265,6 +251,7 @@ export function BlockMenu({
         id: 'run-from-block',
         label: 'Run from block',
         disabled: !canRunFromBlock || isExecuting,
+        disabledReason: runFromBlockDisabledReason,
         onSelect: () => {
           if (canRunFromBlock && !isExecuting) {
             onRunFromBlock?.()
@@ -277,9 +264,10 @@ export function BlockMenu({
         add({
           id: 'run-until-block',
           label: 'Run until block',
-          disabled: isExecuting,
+          disabled: isExecuting || runDeniedReason !== undefined,
+          disabledReason: runDeniedReason,
           onSelect: () => {
-            if (!isExecuting) {
+            if (!isExecuting && runDeniedReason === undefined) {
               onRunUntilBlock?.()
               onClose()
             }
@@ -308,7 +296,6 @@ export function BlockMenu({
     <ContextMenu
       label={isSingleBlock ? 'Block actions' : 'Selected blocks actions'}
       point={isOpen ? position : null}
-      popupRef={menuRef}
       onClose={onClose}
       actions={buildActions}
     />

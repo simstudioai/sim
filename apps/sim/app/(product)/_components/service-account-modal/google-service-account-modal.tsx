@@ -1,10 +1,10 @@
 'use client'
 
 import { Combobox } from '@sim/emcn/combobox'
-import { Dialog } from '@sim/emcn/dialog'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { FileField } from '@sim/emcn/field/file-field'
 import { CopyField, SecretField } from '@sim/emcn/field/value-fields'
+import { ServiceAccountDialog } from '@/app/(product)/_components/service-account-modal/service-account-dialog'
 import {
   type ResourceScope,
   type ServiceAccountFormField,
@@ -39,22 +39,25 @@ export function GoogleServiceAccountModal({
   oauthServiceId,
 }: GoogleServiceAccountModalProps) {
   const form = useGoogleServiceAccount({ open, scope, onCreated, oauthServiceId })
-  const docsUrl = form.docsUrl
 
   return (
-    <Dialog
+    <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Add ${serviceName} service account`}
-      confirmLabel={form.isPending ? 'Adding…' : 'Add service account'}
-      confirmDisabled={form.confirmDisabled}
+      verb='Add'
+      subject={`${serviceName} service account`}
+      noun='service account'
       pending={form.isPending}
+      confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}
-      footerStartAction={{
-        label: 'Setup guide',
-        variant: 'default',
-        onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-      }}
+      docsUrl={form.docsUrl}
+      displayName={form.displayName}
+      onDisplayNameChange={form.setDisplayName}
+      displayNamePlaceholder={
+        form.keyless ? 'Defaults to the service account email' : 'Auto-populated from client_email'
+      }
+      description={form.description}
+      onDescriptionChange={form.setDescription}
     >
       <ServiceAccountFormFields fields={form.keylessFields} onChange={form.setKeylessField} />
       {!form.keyless && (
@@ -84,27 +87,7 @@ export function GoogleServiceAccountModal({
           />
         </>
       )}
-      <TextField
-        label='Display name'
-        value={form.displayName}
-        onChange={form.setDisplayName}
-        placeholder={
-          form.keyless
-            ? 'Defaults to the service account email'
-            : 'Auto-populated from client_email'
-        }
-        autoComplete='off'
-        optional
-      />
-      <TextAreaField
-        label='Description'
-        value={form.description}
-        onChange={form.setDescription}
-        placeholder='Optional description'
-        maxLength={500}
-        optional
-      />
-    </Dialog>
+    </ServiceAccountDialog>
   )
 }
 

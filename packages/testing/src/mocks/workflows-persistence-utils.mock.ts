@@ -76,11 +76,8 @@ export const workflowsPersistenceUtilsMock = {
     workflowsPersistenceUtilsMockFns.mockSaveWorkflowToNormalizedTables,
   workflowExistsInNormalizedTables:
     workflowsPersistenceUtilsMockFns.mockWorkflowExistsInNormalizedTables,
-  deployWorkflow: workflowsPersistenceUtilsMockFns.mockDeployWorkflow,
   regenerateWorkflowStateIds: workflowsPersistenceUtilsMockFns.mockRegenerateWorkflowStateIds,
   undeployWorkflow: workflowsPersistenceUtilsMockFns.mockUndeployWorkflow,
-  activateWorkflowVersion: workflowsPersistenceUtilsMockFns.mockActivateWorkflowVersion,
-  activateWorkflowVersionById: workflowsPersistenceUtilsMockFns.mockActivateWorkflowVersionById,
   listWorkflowVersions: workflowsPersistenceUtilsMockFns.mockListWorkflowVersions,
   invalidateDeployedStateCache: workflowsPersistenceUtilsMockFns.mockInvalidateDeployedStateCache,
   materializeDeploymentState: workflowsPersistenceUtilsMockFns.mockMaterializeDeploymentState,

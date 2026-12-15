@@ -171,7 +171,9 @@ describe('durable admin member operation', () => {
   })
 
   it('checkpoints a bounded workspace batch and defers without consuming an attempt', async () => {
-    queueTableRows(member, [{ id: 'member-new', role: 'member', organizationId: 'org-new' }])
+    queueTableRows(member, [
+      { memberId: 'member-new', role: 'member', organizationId: 'org-new', kind: 'team' },
+    ])
     const checkpointPayload = vi.fn()
     const workspaceIds = Array.from({ length: 12 }, (_, index) => `workspace-${index + 1}`)
 
@@ -199,7 +201,9 @@ describe('durable admin member operation', () => {
   })
 
   it('checkpoints the active workspace before attempting its move', async () => {
-    queueTableRows(member, [{ id: 'member-new', role: 'member', organizationId: 'org-new' }])
+    queueTableRows(member, [
+      { memberId: 'member-new', role: 'member', organizationId: 'org-new', kind: 'team' },
+    ])
     mocks.moveWorkspace.mockRejectedValueOnce(new Error('Move failed'))
     const checkpointPayload = vi.fn()
 

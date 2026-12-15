@@ -90,7 +90,7 @@ export default function DataDrainsSection({ organization }: SettingsSectionProps
           }
         />
       )}
-      <SettingsRead query={drainsQuery} failureMessage='Couldn’t load data drains'>
+      <SettingsRead query={drainsQuery} failureMessage='Failed to load data drains'>
         {(drains) => (
           <SettingsList
             title='Data drains'

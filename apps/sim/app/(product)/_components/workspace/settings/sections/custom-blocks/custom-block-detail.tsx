@@ -199,7 +199,6 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
   const [draft, setDraft] = useState<CustomBlockDraft | null>(null)
   const values = draft?.values ?? savedValues
   const { name, description, inputs, outputs, traceChildRuns } = values
-  const [error, setError] = useState<string | null>(null)
   const [showDelete, setShowDelete] = useState(false)
   const [confirmationText, setConfirmationText] = useState('')
 
@@ -210,7 +209,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
   const iconUpload = useProfilePictureUpload({
     currentImage: values.iconUrl,
     onUpload: (iconUrl) => updateForm((current) => ({ ...current, iconUrl })),
-    onError: (message) => setError(message),
+    onError: (message) => toast.error(message),
     context: 'workspace-logos',
     workspaceId,
   })
@@ -351,27 +350,25 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
     }
     setDraft(null)
     iconUpload.reset()
-    setError(null)
   }
 
   async function handleSave() {
-    setError(null)
     const exposedOutputs = visibleOutputs.map((o) => ({ ...o, name: o.name.trim() }))
     if (exposedOutputs.length === 0) {
-      setError('Pick at least one output to expose')
+      toast.error('Pick at least one output to expose')
       return
     }
     if (exposedOutputs.some((o) => !o.name)) {
-      setError('Every exposed output needs a name')
+      toast.error('Every exposed output needs a name')
       return
     }
     if (new Set(exposedOutputs.map((o) => o.name)).size !== exposedOutputs.length) {
-      setError('Output names must be unique')
+      toast.error('Output names must be unique')
       return
     }
     const reserved = exposedOutputs.find((o) => isReservedOutputName(o.name))
     if (reserved) {
-      setError(`"${reserved.name}" is a reserved output name (success, error, cost)`)
+      toast.error(`"${reserved.name}" is a reserved output name (success, error, cost)`)
       return
     }
     const inputPlaceholders = normalizeInputOverrides(visibleInputs)
@@ -405,7 +402,7 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
       }
       onBack()
     } catch (caught) {
-      setError(getErrorMessage(caught, 'Failed to save block'))
+      toast.error(getErrorMessage(caught, 'Failed to save block'))
     }
   }
 
@@ -417,7 +414,6 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         title={existing?.name || 'New block'}
         description='Publish a deployed workflow as a reusable, organization-wide block'
       />
-      {error && <InlineNotice intent='danger' message={error} />}
       <FormFieldset disabled={fieldsDisabled}>
         <BlockSource
           existing={existing}
@@ -544,8 +540,8 @@ export function CustomBlockDetail({ existing, workspaceId, onBack }: CustomBlock
         <AlertDialog
           target={showDelete}
           onClose={() => setShowDelete(false)}
-          title='Delete custom block'
-          description={`${existing.name} is removed for everyone who uses it. This action cannot be undone.`}
+          title={`Delete ${existing.name}`}
+          description='It is removed for everyone who uses it'
           confirmLabel='Delete'
           pendingLabel='Deleting…'
           confirmDisabled={confirmationText !== existing.name}

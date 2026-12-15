@@ -30,6 +30,7 @@ import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge/searc
 import {
   addMothershipChatResourceContract,
   mothershipChatAbortContract,
+  mothershipChatStopContract,
   removeMothershipChatResourceContract,
   reorderMothershipChatResourcesContract,
 } from '@/lib/api/contracts/mothership-chats'
@@ -211,8 +212,8 @@ import {
 } from '@/stores/mothership-effort/store'
 import { useMothershipOutgoingStore } from '@/stores/mothership-outgoing/store'
 import type { ChatContext } from '@/stores/panel'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
-import { useWorkflowRegistry } from '@/stores/workflows/state-port'
 
 interface SendMessageOptions {
   /**
@@ -643,19 +644,15 @@ export interface UseChatOptions {
    */
   notificationRoute?: (chatId: string) => string
   onResourceEvent?: ResourceEventHandler
-  apiPath?: string
-  stopPath?: string
-  onStreamEnd?: (chatId: string, messages: ChatMessage[]) => void
-  initialActiveResourceId?: string | null
+  /** A send, stream or Stop failed; the message is also kept on `error` until the next send. */
+  onError?: (message: string) => void
   /**
    * Controlled binding for the active resource id, supplied as a
    * `[value, setValue]` tuple (e.g. a URL-backed nuqs `useQueryState`). When
    * provided, it is the single source of truth for the selected resource — the
    * hook reads and writes it directly instead of owning the state internally,
    * so no effect-sync mirror is needed. When omitted, `useChat` owns the state
-   * via local `useState` (seeded from `initialActiveResourceId`); this is the
-   * mode used by the socket-synced workflow editor copilot, whose resource
-   * selection intentionally stays out of the URL.
+   * via local `useState`, for a surface that keeps no resource in its URL.
    */
   activeResourceState?: [string | null, Dispatch<SetStateAction<string | null>>]
   /**
@@ -666,7 +663,7 @@ export interface UseChatOptions {
   projectsDesktopTabs?: boolean
   /**
    * Whether a pathname is the surface's new-chat route, where a chat this mount admitted resets.
-   * Defaults to the `/home` routes; a host with its own URLs names its route here.
+   * Absent for a surface with no such route.
    */
   isNewChatRoute?: (pathname: string) => boolean
 }
@@ -713,27 +710,6 @@ async function steeringOutcomeOf(
   }
 }
 
-export function getMothershipUseChatOptions(
-  options: Pick<
-    UseChatOptions,
-    | 'onResourceEvent'
-    | 'onStreamEnd'
-    | 'initialActiveResourceId'
-    | 'activeResourceState'
-    | 'requestMode'
-    | 'getChatUrl'
-    | 'isNewChatRoute'
-    | 'notificationRoute'
-  > = {}
-): UseChatOptions {
-  return {
-    apiPath: MOTHERSHIP_CHAT_API_PATH,
-    stopPath: '/api/mothership/chat/stop',
-    projectsDesktopTabs: true,
-    ...options,
-  }
-}
-
 export function useChat(
   owner: ChatSurfaceOwner,
   initialChatId?: string,
@@ -765,17 +741,21 @@ export function useChat(
   const [isSending, setIsSending] = useState(false)
   const [isReconnecting, setIsReconnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const onErrorRef = useRef(options?.onError)
+  onErrorRef.current = options?.onError
+  /** Shows a failure on the hook's `error` and tells the surface once, as it happens. */
+  const raiseError = useCallback((message: string) => {
+    setError(message)
+    onErrorRef.current?.(message)
+  }, [])
   const [resolvedChatId, setResolvedChatId] = useState<string | undefined>(initialChatId)
   const onChatIdResolvedRef = useRef(options?.onChatIdResolved)
   onChatIdResolvedRef.current = options?.onChatIdResolved
   const [resources, setResources] = useState<MothershipResource[]>([])
-  const internalActiveResourceState = useState<string | null>(
-    options?.initialActiveResourceId ?? null
-  )
+  const internalActiveResourceState = useState<string | null>(null)
   /**
-   * Prefer a caller-supplied controlled binding (URL-backed nuqs on the home/Chat
-   * surface) so the URL is the single source of truth; fall back to internal state
-   * for the workflow editor copilot, which keeps resource selection out of the URL.
+   * Prefer a caller-supplied controlled binding (URL-backed nuqs on the Chat surface)
+   * so the URL is the single source of truth; fall back to internal state otherwise.
    */
   const [activeResourceId, setActiveResourceId] =
     options?.activeResourceState ?? internalActiveResourceState
@@ -785,15 +765,9 @@ export function useChat(
   const revealedSimKeysRef = useRef<RevealedSimKeysByMessage | null>(null)
   const revealedSimKeys = (revealedSimKeysRef.current ??= new Map())
   onResourceEventRef.current = options?.onResourceEvent
-  const apiPathRef = useRef(options?.apiPath ?? MOTHERSHIP_CHAT_API_PATH)
-  apiPathRef.current = options?.apiPath ?? MOTHERSHIP_CHAT_API_PATH
-  const stopPathRef = useRef(options?.stopPath ?? '/api/mothership/chat/stop')
-  stopPathRef.current = options?.stopPath ?? '/api/mothership/chat/stop'
   const pendingStopPromiseRef = useRef<Promise<void> | null>(null)
   const notificationRouteRef = useRef(options?.notificationRoute)
   notificationRouteRef.current = options?.notificationRoute
-  const onStreamEndRef = useRef(options?.onStreamEnd)
-  onStreamEndRef.current = options?.onStreamEnd
 
   const getCurrentRequestId = useCallback(() => {
     const traceId = streamTraceparentRef.current?.split('-')[1] ?? ''
@@ -1129,9 +1103,7 @@ export function useChat(
     new Set())
   const recoveringClientWorkflowToolIdsRef = useRef<Set<string> | null>(null)
   const recoveringClientWorkflowToolIds = (recoveringClientWorkflowToolIdsRef.current ??= new Set())
-  const isHomePage = options?.isNewChatRoute
-    ? options.isNewChatRoute(pathname)
-    : pathname.endsWith('/home')
+  const isHomePage = options?.isNewChatRoute?.(pathname) ?? false
 
   const setTransportIdle = useCallback(() => {
     sendingRef.current = false
@@ -2369,7 +2341,7 @@ export function useChat(
           } catch {
             setTransportIdle()
             abortControllerRef.current = null
-            setError('Failed to reconnect to the active stream')
+            raiseError('Failed to reconnect to the active stream')
           }
         }
       }
@@ -2449,7 +2421,7 @@ export function useChat(
         assistantId,
         expectedGen,
         options: options ?? {},
-        setError,
+        raiseError,
         setPendingMessages,
         setResolvedChatId,
         adoptResolvedChatId,
@@ -2842,7 +2814,7 @@ export function useChat(
 
           if (isTerminalStreamStatus(streamStatus)) {
             if (streamStatus === 'error') {
-              setError(RECONNECT_TAIL_ERROR)
+              raiseError(RECONNECT_TAIL_ERROR)
             }
             return { error: streamStatus === 'error', aborted: false }
           }
@@ -3175,7 +3147,7 @@ export function useChat(
               error: err.message,
             })
             if (streamGenRef.current === gen) {
-              setError(err.message)
+              raiseError(err.message)
             }
             return false
           }
@@ -3202,7 +3174,7 @@ export function useChat(
          * re-attaches on the next pageshow/visible/online event.
          */
         setIsReconnecting(false)
-        setError(RECONNECT_TAIL_ERROR)
+        raiseError(RECONNECT_TAIL_ERROR)
         /**
          * The tab may stay visible (no pageshow/visible/online event will ever
          * fire) while the server turn keeps running detached. One bounded
@@ -3442,7 +3414,7 @@ export function useChat(
       const traceparent = overrides?.traceparent ?? streamTraceparentRef.current
 
       try {
-        const res = await fetch(stopPathRef.current, {
+        const res = await fetch(mothershipChatStopContract.path, {
           method: 'POST',
           signal: createTimeoutSignal(STOP_REQUEST_TIMEOUT_MS),
           headers: {
@@ -3496,18 +3468,11 @@ export function useChat(
   messagesRef.current = messages
 
   /**
-   * Tells downstream consumers a turn ended, then settles the messages sent into
-   * it and sends on whatever waited for it. Called from both the normal-completion
-   * path (`finalize`) and the Stop path (`stopGeneration`), once per terminal
-   * transition.
+   * Settles the messages sent into a turn that ended and sends on whatever waited for it.
+   * Called from both the normal-completion path (`finalize`) and the Stop path
+   * (`stopGeneration`), once per terminal transition.
    */
-  const notifyTurnEnded = useCallback((options: { error: boolean }) => {
-    if (!options.error) {
-      const cid = chatIdRef.current
-      if (cid && onStreamEndRef.current) {
-        onStreamEndRef.current(cid, messagesRef.current)
-      }
-    }
+  const notifyTurnEnded = useCallback(() => {
     deliverOutgoingRef.current()
   }, [])
 
@@ -3619,7 +3584,7 @@ export function useChat(
       if (terminalStreamId && completedChatId && (!isError || completed)) {
         void awaitPersistedTurn(completedChatId, terminalStreamId, completed !== null)
       }
-      notifyTurnEnded({ error: isError })
+      notifyTurnEnded()
     },
     [
       awaitPersistedTurn,
@@ -3839,7 +3804,7 @@ export function useChat(
             ? {}
             : await getDesktopChatCapabilities(desktopScopeIdRef.current)
 
-        const response = await fetch(apiPathRef.current, {
+        const response = await fetch(MOTHERSHIP_CHAT_API_PATH, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -4039,7 +4004,7 @@ export function useChat(
             return consumedByTranscript
           }
           /** An explicit rejection never admitted a run, so there is nothing to reconnect. */
-          setError(
+          raiseError(
             typeof errorData.error === 'string'
               ? errorData.error
               : `Request failed: ${response.status}`
@@ -4119,7 +4084,7 @@ export function useChat(
           return consumedByTranscript
         }
         if (isStreamSchemaValidationError(err)) {
-          setError(err.message)
+          raiseError(err.message)
           if (streamGenRef.current === gen) {
             finalize({
               error: true,
@@ -4142,7 +4107,7 @@ export function useChat(
             clearActiveTurn()
             setTransportIdle()
           }
-          setError(
+          raiseError(
             err instanceof TypeError
               ? `Message not sent: Sim could not be reached. ${
                   navigator.onLine ? 'Retrying.' : 'It will send when you are back online.'
@@ -4163,7 +4128,7 @@ export function useChat(
           if (succeeded) return consumedByTranscript
         }
 
-        setError(getErrorMessage(err, 'Failed to send message'))
+        raiseError(getErrorMessage(err, 'Failed to send message'))
         if (streamGenRef.current === gen) {
           finalize({
             error: true,
@@ -5029,7 +4994,7 @@ export function useChat(
       if (pendingStopPromiseRef.current === stopOperation) {
         pendingStopPromiseRef.current = null
       }
-      setError(getErrorMessage(err, 'Failed to stop the previous response'))
+      raiseError(getErrorMessage(err, 'Failed to stop the previous response'))
       rejectStopOperation(err)
       deliverOutgoingRef.current()
       throw err
@@ -5122,7 +5087,7 @@ export function useChat(
           activeChatId = resolvedChatId
         }
         if (streamGenRef.current === stoppedGeneration) {
-          notifyTurnEnded({ error: false })
+          notifyTurnEnded()
         }
       } finally {
         invalidateChatQueries({
@@ -5145,7 +5110,7 @@ export function useChat(
         invalidateChatQueries()
       }
       if (streamGenRef.current === stoppedGeneration) {
-        setError(getErrorMessage(err, 'Failed to stop the previous response'))
+        raiseError(getErrorMessage(err, 'Failed to stop the previous response'))
       }
       rejectStopOperation(err)
       throw err

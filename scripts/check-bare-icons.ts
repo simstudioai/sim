@@ -16,7 +16,7 @@
  * Each block's main `icon:` AND every template's own `icon:` is audited (a
  * template may reuse another block's brand icon). Only icons imported from
  * `@/components/icons` are checked — that is the only module this script can
- * resolve; `@sim/emcn/icons` are design-system line icons drawn with
+ * resolve; `@sim/emcn-legacy/icons` are design-system line icons drawn with
  * `currentColor` and are safe by construction, so they are intentionally
  * skipped.
  *

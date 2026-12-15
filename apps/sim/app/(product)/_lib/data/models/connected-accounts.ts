@@ -123,7 +123,7 @@ export function toCredentialGroupPerson(
           accountLabel(
             credentialGroupCatalog.find(
               (item) => item.method === 'oauth' && item.provider === entry.provider
-            )?.name ?? 'GitLab',
+            )?.name ?? entry.provider,
             entry.count,
             entry.status
           )

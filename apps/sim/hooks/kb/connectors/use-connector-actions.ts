@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import type { SettingsAction } from '@/components/settings/settings-header'
 import type { ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { getConnectorSyncState } from '@/hooks/kb/connectors/sync-state'
 import {
@@ -10,6 +9,16 @@ import {
   useUpdateConnector,
 } from '@/hooks/queries/kb/connectors'
 import { usePermissionConfig } from '@/hooks/use-permission-config'
+
+/** A command on a connector, in the order its row or header shows them. */
+interface ConnectorAction {
+  id: string
+  text: string
+  variant?: 'primary'
+  disabled?: boolean
+  tooltip?: string
+  onSelect: () => void
+}
 
 export interface ConnectorActionsOptions {
   connector: ConnectorData
@@ -69,7 +78,7 @@ export function useConnectorActions({
     if (!open) setDeleteDocuments(false)
   }
 
-  const actions: SettingsAction[] = canEdit
+  const actions: ConnectorAction[] = canEdit
     ? [
         ...(canSync
           ? [

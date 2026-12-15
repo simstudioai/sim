@@ -37,11 +37,6 @@ import {
   readSubscriptionOfferSetup,
   type SubscriptionOfferSetup,
 } from '@/lib/billing/issued-subscriptions/offers/setup'
-import {
-  acquireOrganizationMutationLock,
-  acquireUserBillingIdentityLock,
-} from '@/lib/billing/organizations/identity-lock'
-import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
@@ -50,10 +45,8 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
-import {
-  acquirePersonalOrganizationWorkspaceLocksTx,
-  getPersonalOrganizationId,
-} from '@/lib/organizations/personal'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
+import { lockPersonalOrganizationForConversionTx } from '@/lib/organizations/personal'
 import {
   createDefaultPersonalWorkspaceInTransaction,
   emitWorkspaceCreatedPlatformEvent,
@@ -465,14 +458,8 @@ export async function acceptSubscriptionOffer(
         }
       }
 
-      /**
-       * The personal organization the issue converts, its workspaces first, is locked before the
-       * claimant's identity, as everywhere else.
-       */
-      await acquirePersonalOrganizationWorkspaceLocksTx(tx, claimant.userId)
-      const personalOrganizationId = await getPersonalOrganizationId(claimant.userId, tx)
-      if (personalOrganizationId) await acquireOrganizationMutationLock(tx, personalOrganizationId)
-      await acquireUserBillingIdentityLock(tx, claimant.userId)
+      /** The personal organization the issue converts is locked before the claimant's identity. */
+      await lockPersonalOrganizationForConversionTx(tx, claimant.userId)
       if (await getUserTeamMembership(claimant.userId, tx)) {
         return failure('already-in-organization')
       }

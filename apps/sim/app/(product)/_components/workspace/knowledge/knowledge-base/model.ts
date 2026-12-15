@@ -27,7 +27,7 @@ export function documentHref(
   return hrefFor(chunkId ? `${path}?${new URLSearchParams({ chunk: chunkId })}` : path)
 }
 
-/** Thousands read as `1.2k`, as the legacy list shows them. */
+/** Thousands read as `1.2k`. */
 export function formatTokens(count: number) {
   return count > 1000 ? `${(count / 1000).toFixed(1)}k` : count.toLocaleString()
 }

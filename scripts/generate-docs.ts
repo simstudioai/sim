@@ -2850,7 +2850,7 @@ function formatIconMapKey(key: string): string {
 /**
  * Render grouped `import { ... } from '...'` statements for every icon
  * referenced by a mapping, so icons sourced outside `@/components/icons`
- * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
+ * (e.g. `@sim/emcn-legacy/icons`) resolve in the generated file. Output is emitted
  * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
  * and collapsed to one line when it fits — because these files are written
  * verbatim and never passed through Biome.

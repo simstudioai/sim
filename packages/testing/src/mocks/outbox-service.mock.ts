@@ -97,6 +97,7 @@ class OutboxPermanentError extends Error {
 
 export const outboxServiceMock = {
   MAX_BULK_ENQUEUE_EVENTS: 1_000,
+  INFLIGHT_OUTBOX_STATUSES: ['pending', 'processing'] as const,
   OutboxPermanentError,
   deferOutboxHandler: outboxServiceMockFns.mockDeferOutboxHandler,
   continueOutboxHandler: outboxServiceMockFns.mockContinueOutboxHandler,

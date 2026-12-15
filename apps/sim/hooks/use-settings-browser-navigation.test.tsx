@@ -4,7 +4,6 @@ import { act, useState } from 'react'
 import { nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SettingsIntentLink } from '@/components/settings/settings-intent-link'
 import { SettingsNavigationGuard } from '@/components/settings/settings-navigation-guard'
 import { useSettingsBrowserNavigation } from '@/hooks/use-settings-browser-navigation'
 import { useSettingsUnsavedGuard } from '@/hooks/use-settings-unsaved-guard'
@@ -42,7 +41,7 @@ function LinkedEditor({ blocked }: LinkedEditorProps) {
       <SettingsNavigationGuard />
       <input aria-label='Draft' value={value} onChange={(event) => setValue(event.target.value)} />
       <a href='/other'>Other page</a>
-      <SettingsIntentLink
+      <a
         href='/managed'
         data-settings-navigation='managed'
         onClick={(event) => {
@@ -51,7 +50,7 @@ function LinkedEditor({ blocked }: LinkedEditorProps) {
         }}
       >
         Settings tab
-      </SettingsIntentLink>
+      </a>
     </>
   )
 }

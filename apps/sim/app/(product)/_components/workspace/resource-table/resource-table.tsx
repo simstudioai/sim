@@ -101,9 +101,9 @@ interface ResourceTableProps {
   find?: { query: string; activeId: string | null }
   /** Terms each marked wherever they appear in names, such as a search's words. */
   marks?: readonly string[]
-  /** The one line the table shows with no rows, and while they load (L469). */
+  /** The one line the table shows once its read settles with no rows (L469). */
   empty: string
-  /** The rows are still loading: the table holds its empty line in their place. */
+  /** The rows are still loading: the table holds a blank line in their place, never `empty`. */
   pending?: boolean
 }
 
@@ -242,7 +242,7 @@ export function ResourceTable({
       <DataTable
         title={label}
         titleHidden
-        empty={empty}
+        empty={pending ? '' : empty}
         toolbar={
           search || trail ? (
             <div className={styles.leading} data-trail={trail ? '' : undefined}>

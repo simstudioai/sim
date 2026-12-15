@@ -7,17 +7,55 @@ import { Dialog } from '@sim/emcn/dialog'
 import { toast } from '@/lib/toast/sink'
 import { FieldStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
-import {
-  type CredentialGroupActions,
-  useFixtureWorkspaceGrantSearch,
+import type {
+  CredentialGroupActions,
+  WorkspaceGrant,
+  WorkspaceGrantSearch,
 } from '@/app/(product)/_lib/data/credential-group-actions'
-import { useFixtureCredentialGroupPeople } from '@/app/(product)/_lib/data/credential-group-people'
-import type { CredentialGroupsFixture } from '@/app/(product)/_lib/data/models/connected-accounts'
+import { useCredentialGroupPeopleSearch } from '@/app/(product)/_lib/data/credential-group-people'
+import type {
+  CredentialGroupPeople,
+  CredentialGroupPerson,
+  CredentialGroupsFixture,
+} from '@/app/(product)/_lib/data/models/connected-accounts'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useSettingsFixtureDraft } from '@/app/(product)/_lib/data/settings-providers'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { CredentialGroups } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/credential-groups'
+
+/** The example's search: its workspaces without access, filtered in place. */
+function useFixtureWorkspaceGrantSearch(
+  workspaces: readonly { id: string; name: string }[],
+  grants: readonly WorkspaceGrant[]
+): WorkspaceGrantSearch {
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLowerCase()
+  return {
+    query,
+    setQuery,
+    setOpen: () => {},
+    matches: workspaces.filter(
+      (workspace) =>
+        !grants.some((grant) => grant.workspaceId === workspace.id) &&
+        workspace.name.toLowerCase().includes(term)
+    ),
+    loading: false,
+  }
+}
+
+/** The example's whole roster, filtered by the URL's search. */
+function useFixtureCredentialGroupPeople(
+  people: readonly CredentialGroupPerson[]
+): CredentialGroupPeople {
+  const [search] = useCredentialGroupPeopleSearch()
+  const query = search.trim().toLowerCase()
+  return {
+    rows: people.filter((person) => person.email.toLowerCase().includes(query)),
+    pending: false,
+    failure: null,
+  }
+}
 
 interface FixtureSlackSetupProps {
   slackTeams: readonly string[]
@@ -68,7 +106,7 @@ function FixtureSlackSetup({ slackTeams, configured, onAdd, onClose }: FixtureSl
         {selectedTeam && (
           <SettingsRow
             label='Member accounts'
-            description='Verify member permissions. Members will need to reconnect if their app or permissions change.'
+            description='Verify member permissions. Members will need to reconnect if their app or permissions change'
           />
         )}
         <Button href={hrefFor(surfaceHref(scope, '/settings/search-slack'))}>

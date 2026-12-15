@@ -6,7 +6,7 @@ import {
 } from '@/lib/api/contracts/workspaces'
 import { isUpgradeReason, UPGRADE_REASON_PARAM } from '@/lib/billing/upgrade-reasons'
 import { workspaceEntry, workspacePath } from '@/lib/navigation/paths'
-import { resolveOrganizationLanding } from '@/lib/organizations/surface'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { readWorkflowDefinition } from '@/lib/workflows/application/read-workflow-definition'
 import { listViewerWorkspaces } from '@/lib/workspaces/application/viewer-workspaces'
 import { blockedWorkspaceEntryHref } from '@/app/(product)/_lib/data/route-resolution'
@@ -60,7 +60,7 @@ async function workflowDestination(workflowId: string, fallbackWorkspaceId: stri
 export async function resolveWorkspaceEntry(
   query: WorkspaceEntryQuery
 ): Promise<WorkspaceEntryDecision> {
-  const { principal, activeOrganizationId } = await requireSessionViewer()
+  const { principal } = await requireSessionViewer()
   /** No shell names an organization here, so the list decides in the viewer's landing one. */
   const list = await listViewerWorkspaces
     .execute({ principal, input: { scope: 'active' } })
@@ -82,7 +82,7 @@ export async function resolveWorkspaceEntry(
     }
   }
   if (creationPolicy && !creationPolicy.canCreate) {
-    const href = await resolveForwardHref(principal.userId, activeOrganizationId, query)
+    const href = await resolveForwardHref(principal.userId, query)
     if (href) return { kind: 'redirect', href }
     return { kind: 'blocked', policy: creationPolicy }
   }
@@ -91,17 +91,16 @@ export async function resolveWorkspaceEntry(
 
 /**
  * Where a viewer who cannot create a workspace is handed: the first page they have in the
- * organization the workspace list route picks for them. A failed lookup leaves them on the blocked
- * explanation, as it does there, and so does an organization with nothing of theirs.
+ * organization they belong to. A failed lookup leaves them on the blocked
+ * explanation, as it does there.
  */
 async function resolveForwardHref(
   userId: string,
-  activeOrganizationId: string | null,
   query: WorkspaceEntryQuery
 ): Promise<string | null> {
   let organizationId: string | null
   try {
-    organizationId = await resolveOrganizationLanding(userId, activeOrganizationId)
+    organizationId = await getViewerOrganizationId(userId)
   } catch (error) {
     logger.warn('Could not resolve an organization to forward a blocked viewer to', { error })
     return null

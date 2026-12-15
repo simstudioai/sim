@@ -1,8 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { CredentialWorkspaceContext } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import { ResourceWorkspaceHost } from '@/components/mothership-chat/resource-workspace-host'
+import { CredentialWorkspaceContext } from '@/hooks/mothership-chat/credential-workspace-context'
 
 export function CredentialWorkspaceHost({
   workspaceId,

@@ -1,24 +1,8 @@
 import { parseAsString, parseAsStringLiteral } from 'nuqs/server'
 
 /**
- * `group-id` deep-links the Access Control settings tab to a specific
- * permission group's detail sub-view (mirrors `mcpServerId` on the MCP tab).
- */
-export const groupIdParam = {
-  key: 'group-id',
-  parser: parseAsString,
-} as const
-
-/** Opening a group's detail is a destination → push to history; clear on close. */
-export const groupIdUrlKeys = {
-  history: 'push',
-  clearOnDefault: true,
-} as const
-
-/**
- * `group-tab` is the active tab inside the deep-linked permission-group detail
- * view, so a shared `group-id` link can land on the same tab (mirrors
- * `server-tab` on the workflow MCP server detail).
+ * `group-tab` is the active tab inside the permission-group detail sub-view (`group-id`), so a
+ * shared link lands on the same tab.
  */
 export const groupTabParam = {
   key: 'group-tab',

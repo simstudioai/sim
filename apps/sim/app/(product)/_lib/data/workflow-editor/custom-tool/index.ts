@@ -16,7 +16,6 @@ export {
   useCodeGeneration,
   useSchemaGeneration,
 } from '@/components/custom-tool-editor/use-custom-tool-generation'
-export { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials/env-var-suggestions'
 export { checkTagTrigger } from '@/app/(product)/_lib/data/workflow-editor/reference-triggers'
 export {
   createEnvVarPattern,

@@ -1,9 +1,8 @@
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { getActiveOrganizationId } from '@/lib/auth/session-response'
-import { isUpgradeReason, UPGRADE_REASON_PARAM } from '@/lib/billing/upgrade-reasons'
+import { parseUpgradeReason, UPGRADE_REASON_PARAM } from '@/lib/billing/upgrade-reasons'
 import { organizationRoutes } from '@/lib/navigation/paths'
-import { resolveOrganizationLanding } from '@/lib/organizations/surface'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 
 /**
  * Public upgrade entry, for callers that cannot know an organization — a self-hosted deployment
@@ -18,9 +17,7 @@ export default async function UpgradePage({
 }) {
   const [session, params] = await Promise.all([getSession(), searchParams])
 
-  const rawReason = params[UPGRADE_REASON_PARAM]
-  const reasonValue = Array.isArray(rawReason) ? rawReason[0] : rawReason
-  const reason = isUpgradeReason(reasonValue) ? reasonValue : undefined
+  const reason = parseUpgradeReason(params)
   const reasonQuery = reason ? `${UPGRADE_REASON_PARAM}=${reason}` : ''
 
   if (!session?.user) {
@@ -28,10 +25,7 @@ export default async function UpgradePage({
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
   }
 
-  const organizationId = await resolveOrganizationLanding(
-    session.user.id,
-    getActiveOrganizationId(session)
-  )
+  const organizationId = await getViewerOrganizationId(session.user.id)
   if (!organizationId) {
     redirect(`/workspace?redirect=upgrade${reasonQuery ? `&${reasonQuery}` : ''}`)
   }

@@ -302,7 +302,6 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
-      - run: bun run check:platform-parity
       - name: Provision the database through migrations
         working-directory: packages/db
         run: bun run db:migrate

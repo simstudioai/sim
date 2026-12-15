@@ -19,7 +19,7 @@ import {
   InteractionCardInputRow,
   InteractionCardRecap,
 } from '@/components/mothership-chat/message-content/components/interaction-card'
-import { formatQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question/answers'
+import { formatQuestionAnswerMessage } from '@/lib/mothership/chat/question-answers'
 import type { QuestionItem } from '@/lib/mothership/chat/special-tags'
 
 /** Ghost icon-button chrome shared by the stepper chevrons and the dismiss X. */

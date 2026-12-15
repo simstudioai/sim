@@ -22,7 +22,7 @@
       "@/executor/*": ["./executor/*"]
     }
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "app/.well-known/**/*.ts"],
   "exclude": [
     "node_modules",
     ".next",

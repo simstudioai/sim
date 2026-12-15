@@ -33,6 +33,17 @@ function render(): HTMLDivElement {
   return container
 }
 
+/** The consent runtime with nothing staged or saved, its policy from `initDataSource`. */
+function manager(initDataSource: string) {
+  return {
+    initDataSource,
+    consents: {},
+    selectedConsents: {},
+    getDisplayedConsents: () => [],
+    setSelectedConsent: vi.fn(),
+  }
+}
+
 function isBannerShown(container: HTMLDivElement): boolean {
   return container.querySelector('section[aria-label="Cookie preferences"]') !== null
 }
@@ -56,7 +67,7 @@ describe('ConsentBanner', () => {
   it.each(['backend', 'backend-cache-hit', 'ssr'])(
     'asks for consent when the policy came from %s',
     (initDataSource) => {
-      mockUseConsentManager.mockReturnValue({ initDataSource })
+      mockUseConsentManager.mockReturnValue(manager(initDataSource))
 
       expect(isBannerShown(render())).toBe(true)
     }
@@ -70,7 +81,7 @@ describe('ConsentBanner', () => {
       performAction: vi.fn(),
       saveCustomPreferences: vi.fn(),
     })
-    mockUseConsentManager.mockReturnValue({ initDataSource: 'offline-fallback' })
+    mockUseConsentManager.mockReturnValue(manager('offline-fallback'))
 
     expect(isBannerShown(render())).toBe(true)
   })
@@ -79,7 +90,7 @@ describe('ConsentBanner', () => {
     // A bot challenge on the third-party `/init` makes the runtime substitute a
     // generic opt-in policy, which would otherwise re-prompt visitors who had
     // already consented under the real one.
-    mockUseConsentManager.mockReturnValue({ initDataSource: 'offline-fallback' })
+    mockUseConsentManager.mockReturnValue(manager('offline-fallback'))
 
     expect(isBannerShown(render())).toBe(false)
   })

@@ -63,7 +63,6 @@ const getEffectiveEnvironmentSnapshot = environmentUtilsMockFns.mockGetEffective
 const {
   computeWorkspaceEntitlements,
   listPersonal,
-  generateWorkspaceSnapshot,
   processContextsServer,
   resolveActiveResourceContext,
   createSSEStream,
@@ -80,7 +79,6 @@ const {
 } = vi.hoisted(() => ({
   computeWorkspaceEntitlements: vi.fn(async () => []),
   listPersonal: vi.fn(),
-  generateWorkspaceSnapshot: vi.fn(),
   processContextsServer: vi.fn(),
   resolveActiveResourceContext: vi.fn(),
   createSSEStream: vi.fn(),
@@ -168,10 +166,6 @@ vi.mock('@/lib/mothership/entitlements', () => ({ computeWorkspaceEntitlements }
 
 vi.mock('@/lib/mothership/application/load-search-integrations', () => ({
   loadCopilotSearchIntegrations: vi.fn().mockResolvedValue('<integrations />'),
-}))
-
-vi.mock('@/lib/mothership/chat/workspace-context', () => ({
-  generateWorkspaceSnapshot,
 }))
 
 vi.mock('@/lib/mothership/chat/process-contents', () => ({
@@ -420,7 +414,6 @@ describe('handleUnifiedChatPost', () => {
       expect.objectContaining({ organizationId: 'org-1', type: 'mothership' })
     )
     expect(getUserEntityPermissions).not.toHaveBeenCalled()
-    expect(generateWorkspaceSnapshot).not.toHaveBeenCalled()
     expect(listPersonal).not.toHaveBeenCalled()
     expect(resolveBillingAttribution).not.toHaveBeenCalled()
     expect(resolveOrganizationBillingAttribution).toHaveBeenCalledWith({
@@ -568,7 +561,6 @@ describe('handleUnifiedChatPost', () => {
         })
       )
       expect(getUserEntityPermissions).not.toHaveBeenCalled()
-      expect(generateWorkspaceSnapshot).not.toHaveBeenCalled()
     }
   )
 
@@ -730,7 +722,6 @@ describe('handleUnifiedChatPost', () => {
       })
     )
     expect(response.status).toBe(200)
-    expect(generateWorkspaceSnapshot).not.toHaveBeenCalled()
     expect(getEffectiveEnvironmentSnapshot).not.toHaveBeenCalled()
     expect(processContextsServer).not.toHaveBeenCalled()
     expect(computeWorkspaceEntitlements).not.toHaveBeenCalled()
@@ -839,11 +830,9 @@ describe('handleUnifiedChatPost', () => {
       })
     )
     if (mode === 'assistant') {
-      expect(generateWorkspaceSnapshot).not.toHaveBeenCalled()
       expect(getEffectiveEnvironmentSnapshot).not.toHaveBeenCalled()
       expect(listPersonal).toHaveBeenCalledOnce()
     } else {
-      expect(generateWorkspaceSnapshot).not.toHaveBeenCalled()
       expect(getEffectiveEnvironmentSnapshot).toHaveBeenCalledOnce()
       expect(listPersonal).not.toHaveBeenCalled()
     }

@@ -1,8 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getTimezoneOptions } from '@sim/utils/timezone'
+import { getBrowserTimezone, getTimezoneOptions } from '@sim/utils/timezone'
 import {
   getTimezonePickerPresentation,
   timezonePreferenceFromPickerValue,
@@ -13,10 +13,11 @@ import {
 } from '@/lib/telemetry/browser-preference'
 import { toast } from '@/lib/toast/sink'
 import { useFixtureSettings } from '@/app/(product)/_lib/data/settings-providers'
-import { useBrowserTimezone } from '@/app/(product)/_lib/shared/preferences'
 import { queryView } from '@/app/(product)/_lib/shared/query-view'
 import type { GeneralSettings } from '@/hooks/queries/current-user-data'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
+import { useUpdateUserProfile, useUserProfile } from '@/hooks/queries/user-profile'
+import { useProfilePictureUpload } from '@/hooks/use-profile-picture-upload'
 
 const SNAP_TO_GRID_VALUES = [0, 10, 20, 30, 40, 50] as const
 
@@ -24,6 +25,39 @@ const SNAP_TO_GRID_OPTIONS = SNAP_TO_GRID_VALUES.map((size) => ({
   value: String(size),
   label: size === 0 ? 'Off' : `${size}px`,
 }))
+
+const noSubscription = () => () => {}
+
+/** Stable across the server and first client render, then the viewer's real zone. */
+function useBrowserTimezone(): string {
+  return useSyncExternalStore(noSubscription, getBrowserTimezone, () => 'UTC')
+}
+
+/** The account's profile, read and written through the shared profile query. */
+export function useProfileSettings() {
+  const profile = useUserProfile()
+  const updateProfile = useUpdateUserProfile()
+  const upload = useProfilePictureUpload({
+    currentImage: profile.data?.image ?? null,
+    onUpload: (image) =>
+      updateProfile.mutate(
+        { image },
+        { onError: (error) => toast.error(getErrorMessage(error, 'Failed to save your picture')) }
+      ),
+    onError: (message) => toast.error(message),
+  })
+  return {
+    ...queryView(profile),
+    name: profile.data?.name ?? '',
+    email: profile.data?.email ?? '',
+    image: upload.previewUrl,
+    uploading: upload.isUploading,
+    onPictureChange: upload.handleFileChange,
+    saveName: async (name: string) => {
+      await updateProfile.mutateAsync({ name })
+    },
+  }
+}
 
 type BooleanSetting = {
   [K in keyof GeneralSettings]: GeneralSettings[K] extends boolean ? K : never
@@ -48,7 +82,7 @@ function useSettingWriter() {
     pending: update.isPending,
     write: (variables: Parameters<typeof update.mutate>[0]) =>
       update.mutate(variables, {
-        onError: (error) => toast.error(getErrorMessage(error, 'Could not save this setting')),
+        onError: (error) => toast.error(getErrorMessage(error, 'Failed to save this setting')),
       }),
   }
 }
@@ -133,7 +167,7 @@ export function useTelemetrySetting(fixture = false) {
         setBrowserTelemetryPreference(value)
       } catch (error) {
         setBrowserTelemetryPreference(previous)
-        toast.error(getErrorMessage(error, 'Could not save your telemetry preference'))
+        toast.error(getErrorMessage(error, 'Failed to save your telemetry preference'))
       }
     },
   }

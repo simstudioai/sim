@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   usageLimitReadSchema,
@@ -11,30 +10,14 @@ import {
   UsageUpgrade,
 } from '@/lib/mothership/generated/billing'
 
-const booleanQueryParamSchema = z
-  .preprocess((value) => {
-    if (value === 'true') return true
-    if (value === 'false') return false
-    return value
-  }, z.boolean())
-  .optional()
-  .default(false)
-
 const billingUpdateCostBodySchema = BillingCallbackBody
 const billingUpdateCostHeadersSchema = BillingCallbackHeaders
 
 const billingSwitchPlanBodySchema = z.object({
   targetPlanName: z.string(),
   interval: z.enum(['month', 'year']).optional(),
-  workspaceId: workspaceIdSchema.optional(),
-})
-
-const billingQuerySchema = z.object({
-  context: z.enum(['user', 'organization']).optional().default('user'),
-  id: z.string().min(1).optional(),
-  includeOrg: booleanQueryParamSchema,
-  memberLimit: z.coerce.number().int().min(1).max(100).default(50),
-  memberOffset: z.coerce.number().int().min(0).default(0),
+  /** The organization whose plan changes; without one, the caller's highest-priority plan. */
+  organizationId: z.string().min(1).optional(),
 })
 
 const billingUsageDataSchema = z
@@ -83,20 +66,10 @@ const subscriptionBillingDataSchema = z
     billingBlocked: z.boolean(),
     billingBlockedReason: z.enum(['payment_failed', 'dispute']).nullable(),
     blockedByOrgOwner: z.boolean(),
-    upgradeWorkspaceId: workspaceIdSchema.nullable(),
-    /** The viewer may still start Pro's free trial at checkout. Personal context only. */
-    proTrialEligible: z.boolean().optional(),
-    /**
-     * The viewer's trial was canceled for a prepaid card, so Pro checkout may skip the trial.
-     * Personal context only.
-     */
-    proTrialSkippable: z.boolean().optional(),
-    organization: z
-      .object({
-        id: z.string(),
-        role: z.enum(['owner', 'admin', 'member']),
-      })
-      .optional(),
+    /** The viewer may still start Pro's free trial at checkout. */
+    proTrialEligible: z.boolean(),
+    /** The viewer's trial was canceled for a prepaid card, so Pro checkout may skip the trial. */
+    proTrialSkippable: z.boolean(),
   })
   .passthrough()
 
@@ -146,19 +119,6 @@ export const organizationBillingDataSchema = z
       hasMore: z.boolean(),
     }),
     members: z.array(organizationBillingMemberSchema),
-    billingBlocked: z.boolean(),
-    billingBlockedReason: z.enum(['payment_failed', 'dispute']).nullable(),
-    blockedByOrgOwner: z.boolean(),
-    upgradeWorkspaceId: workspaceIdSchema.nullable(),
-  })
-  .passthrough()
-
-const organizationBillingApiResponseSchema = z
-  .object({
-    success: z.boolean(),
-    context: z.literal('organization'),
-    data: organizationBillingDataSchema,
-    userRole: z.enum(['owner', 'admin', 'member']),
     billingBlocked: z.boolean(),
     billingBlockedReason: z.enum(['payment_failed', 'dispute']).nullable(),
     blockedByOrgOwner: z.boolean(),
@@ -235,22 +195,10 @@ const invoicesApiResponseSchema = z.object({
   hasMore: z.boolean(),
 })
 
-export const getBillingContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/billing',
-  query: billingQuerySchema,
-  response: {
-    mode: 'json',
-    schema: z.union([subscriptionApiResponseSchema, organizationBillingApiResponseSchema]),
-  },
-})
-
+/** The viewer's own billing; an organization's is its billing summary. */
 export const getUserBillingContract = defineRouteContract({
   method: 'GET',
   path: '/api/billing',
-  query: billingQuerySchema.extend({
-    context: z.literal('user').optional().default('user'),
-  }),
   response: {
     mode: 'json',
     schema: subscriptionApiResponseSchema,

@@ -10,10 +10,8 @@ import { identityForOrigin } from './channels'
 const logger = createLogger('DesktopBuild')
 
 const watch = process.argv.includes('--watch')
-const PACKAGED_FONTS: Readonly<Record<string, string>> = {
-  'geist.woff2': 'geist-variable.woff2',
-  'geist-mono.woff2': 'geist-mono-variable.woff2',
-}
+/** EMCN's fonts, copied beside the renderer bundles that reference them. */
+const PACKAGED_FONTS = ['geist.woff2', 'geist-mono.woff2'] as const
 
 // Optional build-time default server origin (pre-release shares pointed at a
 // non-prod environment): SIM_DESKTOP_DEFAULT_ORIGIN=https://www.dev.sim.ai.
@@ -103,9 +101,9 @@ const renderer: BuildOptions = {
           return {
             contents: result.css.replace(
               /url\(["']?[^)"']*\/(geist[^)"']+)["']?\)/g,
-              (_url: string, filename: string) => `url(./${PACKAGED_FONTS[filename] ?? filename})`
+              (_url: string, filename: string) => `url(./${filename})`
             ),
-            loader: path.endsWith('.module.css') ? 'local-css' : 'css',
+            loader: 'css',
             resolveDir: dirname(path),
             watchFiles: result.messages.flatMap((message) =>
               message.type === 'dependency' ? [message.file as string] : []
@@ -122,8 +120,8 @@ async function run(): Promise<void> {
     stdio: 'inherit',
   })
   mkdirSync('dist/renderer', { recursive: true })
-  for (const [source, asset] of Object.entries(PACKAGED_FONTS)) {
-    cpSync(resolve('../../packages/emcn/src/fonts', source), join('dist/renderer', asset))
+  for (const font of PACKAGED_FONTS) {
+    cpSync(resolve('../../packages/emcn/src/fonts', font), join('dist/renderer', font))
   }
   if (watch) {
     const { context } = await import('esbuild')

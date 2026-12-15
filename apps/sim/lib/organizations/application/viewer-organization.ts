@@ -1,7 +1,7 @@
 import type { OperationUseCase } from '@/lib/core/application'
 import { assertOperationPrincipal, defineOperation } from '@/lib/core/application/operation'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { createPersonalOrganization } from '@/lib/organizations/provision-personal'
-import { resolveOrganizationLanding } from '@/lib/organizations/surface'
 
 const viewerOrganizationOperations = {
   // permission-group-exempt: puts the signed-in person into their own organization; it grants nothing in anyone else's and no group governs a person's own landing
@@ -32,7 +32,7 @@ export const ensureViewerOrganization: OperationUseCase<
   operation: viewerOrganizationOperations.ensure,
   async execute({ principal }) {
     assertOperationPrincipal(principal, viewerOrganizationOperations.ensure)
-    const landing = await resolveOrganizationLanding(principal.userId, null)
+    const landing = await getViewerOrganizationId(principal.userId)
     return landing ?? createPersonalOrganization(principal.userId)
   },
 }

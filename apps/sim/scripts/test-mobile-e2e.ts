@@ -1258,36 +1258,6 @@ async function exerciseViewport(
         await expect(trace).toHaveCount(0)
         await expect(runLink(page)).toBeVisible()
       })
-
-      await check(`${prefix}/standalone settings sections remain accessible`, page, async () => {
-        const response = await withDocumentNavigation(page, '/selfhost/settings/general', () =>
-          page.goto('/selfhost/settings/general', { waitUntil: 'commit', timeout: 360_000 })
-        )
-        assert(response && response.status() < 400)
-        await expect(page.getByRole('button', { name: 'Theme', exact: true })).toBeVisible({
-          timeout: 120_000,
-        })
-        const navigation = page.getByRole('navigation', {
-          name: 'Settings navigation',
-          exact: true,
-        })
-        await expectContained(page, navigation)
-        await navigation.getByRole('button', { name: 'General', exact: true }).tap()
-        await expectContained(page, page.getByRole('menu'))
-        await page.getByRole('menuitemradio', { name: 'General', exact: true }).tap()
-        await expect(page.getByRole('menu')).toHaveCount(0)
-        await expect(page).toHaveURL(/\/selfhost\/settings\/general/)
-        await expect(navigation).toBeVisible()
-        await capture(page, `${browserName}-phone-standalone-settings`)
-        await navigation.getByRole('button', { name: 'Sim home', exact: true }).tap()
-        // Self-hosted has no public homepage, so a signed-in viewer lands back in the app.
-        // Wait for the landing route itself: `/workspace/<id>` still redirects to it, and that
-        // redirect would interrupt the next test's navigation.
-        await page.waitForURL(`${baseUrl.origin}/workspace/${workspaceId}/home`, {
-          waitUntil: 'load',
-          timeout: 120_000,
-        })
-      })
     }
 
     if (viewport.name === 'phone' || viewport.name === 'tablet') {

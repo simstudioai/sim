@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { OrganizationSettingsFeatures } from '@/components/settings/navigation'
 import { organizationSurfaceSettingsNavigation } from '@/lib/organizations/settings-sections'
+import type { OrganizationSettingsFeatures } from '@/lib/settings/section-availability'
 
 const enterprise: OrganizationSettingsFeatures = {
   billingEnabled: true,
@@ -18,7 +18,7 @@ describe('organization settings navigation', () => {
       enterprise,
       { connectedAccounts: true, search: false, meetings: false },
       false
-    ).map(({ id }) => id)
+    )
     expect(sections).not.toContain('connected-accounts')
     expect(sections).not.toContain('integrations')
   })

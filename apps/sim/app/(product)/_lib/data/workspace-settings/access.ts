@@ -4,26 +4,26 @@ import { useMemo } from 'react'
 import { useForkingAvailability } from '@/components/workspace-forking/hooks/use-forking-available'
 import { getSubscriptionAccessState } from '@/lib/billing/client/utils'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import {
   resolveWorkspaceSettings,
   type WorkspaceSetting,
   type WorkspaceSettingsKey,
   workspaceSettingRestriction,
 } from '@/app/(product)/_lib/data/workspace-settings/navigation'
-import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-request-keys'
 import { useWorkspaceHostContextQuery } from '@/hooks/queries/workspace-host'
 
 /**
  * The viewer's Settings in one workspace: the host context every section reads and the sections the
- * legacy sidebar would list for them. `pending` until every read a gate depends on has answered, so
- * no section shows and then disappears.
+ * legacy sidebar would list for them. `pending` until the host context, request discovery and
+ * forking have answered; the permission group follows the shared rule of `useWorkspaceCapabilities`
+ * (its defaults allow until it answers), and the API refuses whatever it withholds.
  */
 export function useWorkspaceSettings(workspaceId: string) {
   const host = useWorkspaceHostContextQuery(workspaceId)
-  const policy = useUserPermissionConfig(workspaceId)
-  const config = policy.data?.config
+  const { config } = useWorkspaceCapabilities(workspaceId)
   const discovery = useDiscoverAccessRequests(workspaceFeatureDiscoveryQuery(workspaceId), true)
   const forking = useForkingAvailability(workspaceId)
   const hostContext = host.data
@@ -32,7 +32,7 @@ export function useWorkspaceSettings(workspaceId: string) {
     const access = getSubscriptionAccessState(hostContext.ownerBilling)
     return resolveWorkspaceSettings({
       hostContext,
-      permissionConfig: config ?? {},
+      permissionConfig: config,
       requestable: new Set(
         discovery.data?.entries.flatMap((entry) =>
           entry.target.kind === 'feature' && entry.state === 'requestable'
@@ -45,18 +45,17 @@ export function useWorkspaceSettings(workspaceId: string) {
       forkingAvailable: forking.available,
     })
   }, [hostContext, config, discovery.data, forking.available])
-  const pending = host.isPending || policy.isPending || discovery.isPending || forking.isLoading
-  // A permission group that cannot be read would list the sections it withholds, so it fails too.
-  const failed = host.isError || (policy.isError && !config)
-  const status: 'pending' | 'error' | 'ready' = failed ? 'error' : pending ? 'pending' : 'ready'
+  const pending = host.isPending || discovery.isPending || forking.isLoading
+  const status: 'pending' | 'error' | 'ready' = host.isError
+    ? 'error'
+    : pending
+      ? 'pending'
+      : 'ready'
   return {
     status,
     hostContext,
     groups,
-    retry: () => {
-      if (host.isError) void host.refetch()
-      if (policy.isError) void policy.refetch()
-    },
+    retry: () => void host.refetch(),
     section: (key: WorkspaceSettingsKey): WorkspaceSetting | undefined =>
       groups.flatMap((group) => group.items).find((item) => item.key === key),
     /** The request a restricted section offers, and whether the organization takes requests now. */
@@ -76,17 +75,17 @@ const SECRETS_RESTRICTION = workspaceSettingRestriction('secrets')
 
 /**
  * What the viewer's permission group withholds in one workspace from the surfaces that list its MCP
- * servers, skills and secrets outside Settings: the flags Settings hides its MCP and Secrets sections
- * by, and the one that refuses `skills.use`. A group that cannot be read withholds all three, as
- * Settings shows no section it cannot judge. `settled` once the group answers, or with no workspace.
+ * servers, skills and secrets outside Settings: the flags Settings hides its MCP and Secrets
+ * sections by, and the one that refuses `skills.use`. Read under the shared rule of
+ * `useWorkspaceCapabilities`: nothing is withheld until the group answers. `settled` once it has,
+ * or with no workspace, for a surface that would rather wait than show a row and withdraw it.
  */
 export function useWorkspaceRestrictions(workspaceId: string | undefined) {
-  const policy = useUserPermissionConfig(workspaceId)
-  const config = policy.data?.config
+  const { policy, config } = useWorkspaceCapabilities(workspaceId)
   const withheld = (key: BooleanPermissionGroupConfigKey | undefined) =>
-    !policy.isSuccess || Boolean(key && config?.[key])
+    Boolean(key && config[key])
   return {
-    settled: !workspaceId || policy.isSuccess || policy.isError,
+    settled: !workspaceId || !policy.isPending,
     mcp: withheld(MCP_RESTRICTION),
     skills: withheld('disableSkills'),
     secrets: withheld(SECRETS_RESTRICTION),

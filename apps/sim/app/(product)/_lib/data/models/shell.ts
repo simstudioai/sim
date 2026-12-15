@@ -90,8 +90,8 @@ export interface ShellData {
   chatsAvailable?: boolean
   /** Absent outside a live session. */
   surface?: PlatformOrganization
-  /** The viewer's gated navigation. Absent means the static destination lists. */
-  destinations?: readonly ShellDestination[]
+  /** The sidebar's and Command K's destinations, as the organization grants them. */
+  destinations: readonly ShellDestination[]
   settingsNavigation?: readonly SettingsNavGroup[]
 }
 

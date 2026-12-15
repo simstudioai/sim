@@ -59,11 +59,8 @@ vi.mock('@/stores/operation-queue/store', () => ({
 
 vi.mock('@/stores/workflows/registry/store', () => workflowRegistryStoreMock)
 
-import {
-  canApplyDraftSnapshot,
-  captureDraftVersions,
-  syncLocalDraftFromServer,
-} from '@/stores/workflows/sync-local-draft'
+import { canApplyDraftSnapshot, captureDraftVersions } from '@/stores/workflows/draft-versions'
+import { syncLocalDraftFromServer } from '@/stores/workflows/sync-local-draft'
 
 const mockGetRegistryState = workflowRegistryStoreMockFns.mockGetState
 

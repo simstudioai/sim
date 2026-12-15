@@ -17,8 +17,7 @@ import {
   ByokProviderList,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/byok-key-manager'
 import {
-  MODELS_SECTION,
-  PROVIDER_SECTIONS,
+  MODEL_PROVIDER_IDS,
   PROVIDERS,
 } from '@/app/(product)/_components/workspace/settings/sections/byok/providers'
 import {
@@ -41,10 +40,6 @@ import {
 import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
-
-const MODEL_PROVIDER_IDS = new Set<BYOKProviderId>(
-  PROVIDER_SECTIONS.find((section) => section.label === MODELS_SECTION)?.ids ?? []
-)
 
 const SCOPE_OPTIONS = [
   { value: 'workspace', label: 'Workspace' },

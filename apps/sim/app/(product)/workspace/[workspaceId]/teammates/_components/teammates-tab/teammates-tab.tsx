@@ -8,6 +8,7 @@ import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import type { MenuAction } from '@sim/emcn/menu'
 import { Menu } from '@sim/emcn/menu'
 import { SearchField } from '@sim/emcn/search-field'
+import { InviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
 import {
   DetailCell,
   PersonCell,
@@ -32,25 +33,13 @@ import {
   workspaceRoleLockReason,
 } from '@/app/(product)/_lib/data/teammates'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import {
+  isWorkspacePermission,
+  WORKSPACE_ROLE_LABELS,
+  WORKSPACE_ROLE_OPTIONS,
+} from '@/app/(product)/_lib/shared/members'
 import { reportFailure } from '@/app/(product)/_lib/shared/report-failure'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
-import { InviteTeammatesModal } from '@/app/(product)/workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal'
-
-const ROLES = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
-] as const
-
-const ROLE_LABEL: Record<WorkspacePermission, string> = {
-  read: 'Read',
-  write: 'Write',
-  admin: 'Admin',
-}
-
-function toPermission(value: string): WorkspacePermission {
-  return value === 'admin' || value === 'read' ? value : 'write'
-}
 
 /**
  * Why a member cannot be removed, which differs from why their role is fixed: organization admins
@@ -61,7 +50,7 @@ function removalLockReason(member: {
   isBilledAccount?: boolean
 }): string | null {
   if (member.isOrgAdmin)
-    return 'Organization admins are automatically workspace admins. Change their organization role to remove them.'
+    return 'Organization admins are automatically workspace admins. Change their organization role to remove them'
   if (member.isBilledAccount)
     return 'Reassign billing before removing the workspace billing account'
   return null
@@ -231,7 +220,9 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         rowActions
         virtualized
         loadMore={list.loadMore}
-        empty={list.term ? 'No matching teammates' : 'No teammates yet'}
+        empty={
+          list.status === 'pending' ? '' : list.term ? 'No matching teammates' : 'No teammates yet'
+        }
         toolbar={
           <SearchField
             variant='quiet'
@@ -245,7 +236,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         columns={[
           { key: 'person', label: 'Name', kind: 'text', primary: true, width: 'regular' },
           { key: 'email', label: 'Email', kind: 'text', showFrom: 'compact' },
-          { key: 'role', label: 'Role', kind: 'status', width: 'compact' },
+          { key: 'role', label: 'Access', kind: 'status', width: 'compact' },
         ]}
         rows={teammates.map((teammate) => {
           const email = teammate.external ? `${teammate.email} · External` : teammate.email
@@ -256,7 +247,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
             teammate.lockReason === null
           return {
             id: teammate.key,
-            values: { person: teammate.name, email, role: ROLE_LABEL[teammate.role] },
+            values: { person: teammate.name, email, role: WORKSPACE_ROLE_LABELS[teammate.role] },
             cells: {
               person: <PersonCell name={teammate.name} image={teammate.image} detail={email} />,
               email: <DetailCell text={email} />,
@@ -265,32 +256,30 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
                   <Menu
                     label={`Workspace access for ${teammate.name}`}
                     triggerSize='default'
-                    options={ROLES}
+                    options={WORKSPACE_ROLE_OPTIONS}
                     value={teammate.role}
                     disabled={!editable}
                     disabledReason={
                       teammate.lockReason ??
                       (teammate.userId === viewerId
-                        ? 'You cannot change your own access.'
-                        : 'Only workspace admins can change access.')
+                        ? 'You cannot change your own access'
+                        : 'Only workspace admins can change access')
                     }
                     onValueChange={(next) => {
-                      const role = toPermission(next)
-                      if (!teammate.userId || role === teammate.role) return
-                      void reportFailure(
-                        updatePermissions.mutateAsync({
-                          workspaceId,
-                          updates: [{ userId: teammate.userId, permissions: role }],
-                        }),
-                        "Couldn't change workspace access"
-                      )
+                      if (!teammate.userId || !isWorkspacePermission(next)) return
+                      if (next === teammate.role) return
+                      // The mutation raises its own failure toast, with the server's reason.
+                      updatePermissions.mutate({
+                        workspaceId,
+                        updates: [{ userId: teammate.userId, permissions: next }],
+                      })
                     }}
                   />
                 </RoleCell>
               ) : (
                 <DetailCell
                   text='Invited'
-                  reason={`Invited with ${ROLE_LABEL[teammate.role]} access`}
+                  reason={`Invited with ${WORKSPACE_ROLE_LABELS[teammate.role]} access`}
                 />
               ),
             },
@@ -313,8 +302,8 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
       <AlertDialog
         target={revoking}
         onClose={() => setRevoking(null)}
-        title='Revoke invite'
-        description={({ email }) => `The invite sent to ${email} will stop working.`}
+        title={({ email }) => `Revoke invite for ${email}`}
+        description='The invite link will stop working.'
         confirmLabel='Revoke'
         pendingLabel='Revoking…'
         onConfirm={({ invitationId }) =>
@@ -322,17 +311,21 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
         }
       />
       {inviting && canManage && (
-        <InviteTeammatesModal
-          workspaceId={workspaceId}
-          workspaceName={workspace?.name ?? 'Workspace'}
+        <InviteModal
+          open
+          onOpenChange={setInviting}
           organizationId={organizationId}
-          inviteDisabledReason={inviteDisabledReason}
+          workspace={{ id: workspaceId, name: workspace?.name ?? 'Workspace' }}
           isOrganizationAdmin={Boolean(
             organizationId &&
               hostContext?.hostOrganizationId === organizationId &&
               hostContext.viewer.isHostOrganizationAdmin
           )}
-          onClose={() => setInviting(false)}
+          disabledReason={
+            isInvitationsDisabled
+              ? (inviteDisabledReason ?? 'Invitations are turned off for this workspace')
+              : null
+          }
         />
       )}
     </LiveWorkspacePage>

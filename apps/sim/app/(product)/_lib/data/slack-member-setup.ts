@@ -173,11 +173,11 @@ export function useSlackMemberSetup({
     setPending(false)
     if (!message.ok) {
       if (message.reason === 'provider_error') toast.warning('Slack authorization canceled')
-      else toast.error('Slack app verification failed. Please try again.')
+      else toast.error('Slack app verification failed. Try again.')
       return
     }
     if (message.credentialGroupId !== credentialGroupId) {
-      toast.error('Slack app verification failed. Please try again.')
+      toast.error('Slack app verification failed. Try again.')
       return
     }
     configured()
@@ -291,7 +291,7 @@ export function useSlackMemberSetup({
         popup.current = null
         expectedState.current = null
         setPending(false)
-        toast.error('Slack authorization expired. Please try again.')
+        toast.error('Slack authorization expired. Try again.')
       }, AUTHORIZATION_TIMEOUT_MS)
     } catch (authorizationError) {
       if (popup.current !== opened) return

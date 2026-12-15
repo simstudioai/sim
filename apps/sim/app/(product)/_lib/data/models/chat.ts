@@ -235,6 +235,14 @@ export interface AssistantReceipt {
   fields?: readonly AssistantReviewField[]
 }
 
+/** A chat a page hosts beside its own subject, such as a meeting's Ask tab. */
+export interface EmbeddedChat {
+  /** The hosting page, which a finished turn's notification returns to. */
+  returnTo: string
+  /** Sim's pages open in a window of their own, for a frame too small to leave. */
+  opensOutside?: boolean
+}
+
 /**
  * Everything a conversation surface needs from a chat. A live chat drives the existing chat hook;
  * a fixture session answers from memory. Neither view code nor the fixture knows which it has.
@@ -295,4 +303,6 @@ export interface ChatRuntime {
   viewSources?: (turnId: string, requestId?: string) => void
   /** Returns the terminal to Sim after a handoff. Absent outside the desktop host. */
   finishTerminalHandoff?: (terminalId: string) => void
+  /** Set when a page hosts this chat under its own heading: no title row, no panel beside it. */
+  embedded?: EmbeddedChat
 }

@@ -1,7 +1,3 @@
-import {
-  getOrganizationSettingsFeatures,
-  type OrganizationSettingsSection,
-} from '@/components/settings/navigation'
 import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import {
   isOrganizationFeatureEntitled,
@@ -14,7 +10,11 @@ import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { isMemorySpacesEnabled } from '@/lib/mothership/feature-flags'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
-import { organizationPlanAllowsSettingsSection } from '@/lib/settings/section-availability'
+import {
+  getOrganizationSettingsFeatures,
+  type OrganizationSettingsSection,
+  organizationPlanAllowsSettingsSection,
+} from '@/lib/settings/section-availability'
 
 interface AuthorizeOrganizationSettingsSectionInput {
   organizationId: string

@@ -286,12 +286,19 @@ export function platformFeatureSections(features: readonly PermissionGroupPlatfo
   }))
 }
 
-/** Which of the group's sub-permission grids a feature row carries. */
-export const FEATURE_PERMISSION_GRIDS = {
-  'hide-deploy-chatbot': 'chat_deploy_auth',
-  'disable-public-file-sharing': 'file_share_auth',
-  'hide-knowledge-base': 'knowledge_connector',
-} as const
+const FEATURE_PERMISSION_GRIDS = new Map<
+  string,
+  'chat_deploy_auth' | 'file_share_auth' | 'knowledge_connector'
+>([
+  ['hide-deploy-chatbot', 'chat_deploy_auth'],
+  ['disable-public-file-sharing', 'file_share_auth'],
+  ['hide-knowledge-base', 'knowledge_connector'],
+])
+
+/** Which of the group's sub-permission grids a feature row carries, if any. */
+export function featurePermissionGrid(featureId: string) {
+  return FEATURE_PERMISSION_GRIDS.get(featureId)
+}
 
 /** Sentinel for "no default chosen" in the Agent default picker. */
 export const PLATFORM_DEFAULT_MODEL = '__platform-default__'

@@ -9,15 +9,12 @@ import {
   DirectoryHeading,
   DirectoryPage,
 } from '@/app/(product)/_components/resource-directory/resource-directory'
-import {
-  meetingPaths,
-  useMeetingRestore,
-  useMeetingsList,
-} from '@/app/(product)/_lib/data/meetings'
+import { useMeetingRestore, useMeetingsList } from '@/app/(product)/_lib/data/meetings'
 import {
   MEETING_STATUS,
   MEETING_VIEWS,
   type MeetingView,
+  meetingPaths,
   meetingRowValues,
 } from '@/app/(product)/_lib/data/meetings-model'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'

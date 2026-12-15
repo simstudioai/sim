@@ -1,5 +1,5 @@
 import type { WorkspaceOwnerBilling } from '@/lib/api/contracts/workspaces'
-import { getSubscriptionAccessState } from '@/lib/billing/client'
+import { getSubscriptionAccessState } from '@/lib/billing/client/utils'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 
 /**

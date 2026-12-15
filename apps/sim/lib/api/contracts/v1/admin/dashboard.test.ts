@@ -45,6 +45,7 @@ describe('admin dashboard credit grant contract', () => {
       adminDashboardOrganizationSummarySchema.safeParse({
         id: 'org-1',
         name: 'Example',
+        kind: 'team',
         owner: null,
         isActive: false,
         subscriptionStatus: null,

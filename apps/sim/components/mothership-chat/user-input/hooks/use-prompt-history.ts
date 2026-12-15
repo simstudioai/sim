@@ -1,8 +1,8 @@
 import { useCallback, useRef } from 'react'
 import { toast } from '@sim/emcn-legacy'
 import type { PromptEditorInstance } from '@/components/mothership-chat/user-input/components/prompt-editor/use-prompt-editor'
-import type { AttachedFile } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
-import { isDetachedContext } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
+import type { AttachedFile } from '@/components/mothership-chat/user-input/hooks/use-file-attachments'
+import { isDetachedContext } from '@/components/mothership-chat/user-input/utils'
 import {
   getMothershipAttachmentPreviewUrl,
   getMothershipAttachmentUrl,

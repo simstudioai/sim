@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createLogger } from '@sim/logger'
-import { useSubBlockValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
 import { useWorkflowScope } from '@/components/workspace-providers/workflow-scope-provider'
 import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
+import { placeCaret, readConnectionDrop } from '@/app/(product)/_lib/data/workflow-editor/code'
 import { checkTagTrigger } from '@/app/(product)/_lib/data/workflow-editor/reference-triggers'
+import { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor/use-sub-block-value'
 import type { SubBlockConfig } from '@/blocks/types'
-
-const logger = createLogger('useSubBlockInput')
 
 /**
  * Options for the useSubBlockInput hook.
@@ -33,8 +31,6 @@ export interface UseSubBlockInputOptions {
   disabled?: boolean
   /** When true, user edits are blocked and streaming content may be displayed. */
   isStreaming?: boolean
-  /** Callback invoked when streaming finishes; used to persist store value. */
-  onStreamingEnd?: () => void
   /** Optional preview value for read-only preview displays. */
   previewValue?: string | null
   /**
@@ -102,7 +98,6 @@ export interface UseSubBlockInputResult {
     onDrop: (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => void
     onDragOver: (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => void
     onFocus: (e: React.FocusEvent<HTMLTextAreaElement | HTMLInputElement>) => void
-    onScroll?: (e: React.UIEvent<HTMLTextAreaElement>) => void
   }
   /** Workspace id for env var dropdown scoping. */
   workspaceId: string | undefined
@@ -130,13 +125,8 @@ export interface UseSubBlockInputResult {
     }
     /** Hide dropdowns for a specific field */
     hideFieldDropdowns: (fieldId: string) => void
-    /** Create tag select handler for a field */
-    createTagSelectHandler: (
-      fieldId: string,
-      onFieldChange: (newValue: string) => void
-    ) => (newValue: string) => void
-    /** Create env var select handler for a field */
-    createEnvVarSelectHandler: (
+    /** Create the handler a field's tag or env var picker calls with the inserted value */
+    createSelectHandler: (
       fieldId: string,
       onFieldChange: (newValue: string) => void
     ) => (newValue: string) => void
@@ -160,7 +150,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     isPreview = false,
     disabled = false,
     isStreaming = false,
-    onStreamingEnd,
     previewValue,
     allowReferences = true,
     shouldForceEnvDropdown,
@@ -169,9 +158,8 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
 
   const { workspaceId } = useWorkflowScope()
 
-  const [storeValue, setStoreValue] = useSubBlockValue(blockId, subBlockId, false, {
+  const [storeValue, setStoreValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
     isStreaming,
-    onStreamingEnd,
   })
 
   // Local content enables immediate UI updates and streaming text display
@@ -207,7 +195,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     }
   }, [baseValue, isStreaming])
 
-  // Update store during streaming (deferred persistence is handled by onStreamingEnd)
+  // Update store during streaming; the final value persists when streaming ends
   useEffect(() => {
     if (isStreaming && localContent !== '' && !isPreview && !disabled) {
       setStoreValue(localContent)
@@ -310,39 +298,23 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => {
       if (config?.connectionDroppable === false) return
       e.preventDefault()
-      try {
-        const dataRaw = e.dataTransfer.getData('application/json')
-        const data = dataRaw ? JSON.parse(dataRaw) : null
-        if (!data || data.type !== 'connectionBlock') return
+      const drop = readConnectionDrop(e.dataTransfer)
+      if (!drop) return
 
-        const el = inputRef.current as HTMLTextAreaElement | HTMLInputElement | null
-        const dropPos = el?.selectionStart ?? valueString.length
-        const newValue = `${valueString.slice(0, dropPos)}<${valueString.slice(dropPos)}`
+      const el = inputRef.current
+      const dropPos = el?.selectionStart ?? valueString.length
+      const newValue = `${valueString.slice(0, dropPos)}<${valueString.slice(dropPos)}`
 
-        if (el) el.focus()
-
-        Promise.resolve().then(() => {
-          setLocalContent(newValue)
-          if (onChange) {
-            onChange(newValue)
-          } else if (!isPreview) {
-            setStoreValue(newValue)
-          }
-          setCursorPosition(dropPos + 1)
-          setShowTags(true)
-          if (data.connectionData?.sourceBlockId) {
-            setActiveSourceBlockId(data.connectionData.sourceBlockId)
-          }
-          setTimeout(() => {
-            if (inputRef.current) {
-              inputRef.current.selectionStart = dropPos + 1
-              inputRef.current.selectionEnd = dropPos + 1
-            }
-          }, 0)
-        })
-      } catch (error) {
-        logger.error('Failed to handle drop', { error })
+      setLocalContent(newValue)
+      if (onChange) {
+        onChange(newValue)
+      } else if (!isPreview) {
+        setStoreValue(newValue)
       }
+      setCursorPosition(dropPos + 1)
+      setShowTags(true)
+      if (drop.sourceBlockId) setActiveSourceBlockId(drop.sourceBlockId)
+      placeCaret(el, dropPos + 1)
     },
     [config?.connectionDroppable, valueString, onChange, isPreview, setStoreValue]
   )
@@ -383,10 +355,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     },
     [shouldForceEnvDropdown, shouldForceTagDropdown, valueString]
   )
-
-  const onScroll = useCallback((_: React.UIEvent<HTMLTextAreaElement>) => {
-    // Intentionally empty; consumers may mirror scroll to overlays if needed
-  }, [])
 
   // Field-level state tracking for array-based inputs
   const [fieldStates, setFieldStates] = useState<Record<string, FieldState>>({})
@@ -453,30 +421,20 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
         onDrop: (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => {
           if (config?.connectionDroppable === false) return
           e.preventDefault()
-          try {
-            const dataRaw = e.dataTransfer.getData('application/json')
-            const data = dataRaw ? JSON.parse(dataRaw) : null
-            if (!data || data.type !== 'connectionBlock') return
+          const drop = readConnectionDrop(e.dataTransfer)
+          if (!drop) return
 
-            const el = e.currentTarget
-            const dropPos = el.selectionStart ?? fieldValue.length
-            const newValue = `${fieldValue.slice(0, dropPos)}<${fieldValue.slice(dropPos)}`
+          const el = e.currentTarget
+          const dropPos = el.selectionStart ?? fieldValue.length
+          const newValue = `${fieldValue.slice(0, dropPos)}<${fieldValue.slice(dropPos)}`
 
-            onFieldChange(newValue)
-            updateFieldState(fieldId, {
-              cursorPosition: dropPos + 1,
-              showTags: true,
-              activeSourceBlockId: data.connectionData?.sourceBlockId || null,
-            })
-
-            setTimeout(() => {
-              el.focus()
-              el.selectionStart = dropPos + 1
-              el.selectionEnd = dropPos + 1
-            }, 0)
-          } catch (error) {
-            logger.error('Failed to handle field drop', { error, fieldId })
-          }
+          onFieldChange(newValue)
+          updateFieldState(fieldId, {
+            cursorPosition: dropPos + 1,
+            showTags: true,
+            activeSourceBlockId: drop.sourceBlockId,
+          })
+          placeCaret(el, dropPos + 1)
         },
         onDragOver: (e: React.DragEvent<HTMLTextAreaElement | HTMLInputElement>) => {
           if (config?.connectionDroppable === false) return
@@ -511,21 +469,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
     [updateFieldState]
   )
 
-  // Create tag select handler for a field
-  const createTagSelectHandler = useCallback(
-    (fieldId: string, onFieldChange: (newValue: string) => void) => {
-      return (newValue: string) => {
-        if (!isPreview && !disabled) {
-          onFieldChange(newValue)
-          hideFieldDropdowns(fieldId)
-        }
-      }
-    },
-    [isPreview, disabled, hideFieldDropdowns]
-  )
-
-  // Create env var select handler for a field
-  const createEnvVarSelectHandler = useCallback(
+  const createSelectHandler = useCallback(
     (fieldId: string, onFieldChange: (newValue: string) => void) => {
       return (newValue: string) => {
         if (!isPreview && !disabled) {
@@ -552,7 +496,6 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
       onDrop: handleDrop,
       onDragOver: handleDragOver,
       onFocus: handleFocus,
-      onScroll,
     },
     workspaceId,
     controls: {
@@ -570,8 +513,7 @@ export function useSubBlockInput(options: UseSubBlockInputOptions): UseSubBlockI
       getFieldState,
       createFieldHandlers,
       hideFieldDropdowns,
-      createTagSelectHandler,
-      createEnvVarSelectHandler,
+      createSelectHandler,
     },
   }
 }

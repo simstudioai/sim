@@ -110,7 +110,6 @@ function vfsPath(file: MockWorkspaceFilePathFields): string {
  * ```
  */
 export const workspaceFileManagerMockFns = {
-  mockMatchesWorkspaceFilePattern: vi.fn(matchesWorkspaceFilePattern),
   mockParseWorkspaceFileKey: vi.fn((key: string): string | null => {
     if (!matchesWorkspaceFilePattern(key)) return null
     const workspaceId = key.match(WORKSPACE_KEY_PATTERN)?.[1]
@@ -124,7 +123,6 @@ export const workspaceFileManagerMockFns = {
   mockRegisterUploadedWorkspaceFile: vi.fn(),
   mockSuffixedName: vi.fn((name: string, n: number) => (n <= 1 ? name : withCopySuffix(name, n))),
   mockTrackChatUpload: vi.fn(),
-  mockFileExistsInWorkspace: vi.fn(),
   mockUpdateWorkspaceFileDimensions: vi.fn(),
   mockGetWorkspaceFileByName: vi.fn(),
   mockListWorkspaceFiles: vi.fn(),
@@ -187,11 +185,8 @@ const fns = workspaceFileManagerMockFns
  * ```
  */
 export const workspaceFileManagerMock = {
-  CHAT_DISPLAY_NAME_INDEX: 'workspace_files_chat_display_name_unique',
   FileConflictError: MockFileConflictError,
   ContentVersionConflictError: MockContentVersionConflictError,
-  WorkspaceFileKeyOwnershipError: MockWorkspaceFileKeyOwnershipError,
-  matchesWorkspaceFilePattern: fns.mockMatchesWorkspaceFilePattern,
   parseWorkspaceFileKey: fns.mockParseWorkspaceFileKey,
   generateWorkspaceFileKey: fns.mockGenerateWorkspaceFileKey,
   allocateUniqueWorkspaceFileName: fns.mockAllocateUniqueWorkspaceFileName,
@@ -199,7 +194,6 @@ export const workspaceFileManagerMock = {
   registerUploadedWorkspaceFile: fns.mockRegisterUploadedWorkspaceFile,
   suffixedName: fns.mockSuffixedName,
   trackChatUpload: fns.mockTrackChatUpload,
-  fileExistsInWorkspace: fns.mockFileExistsInWorkspace,
   updateWorkspaceFileDimensions: fns.mockUpdateWorkspaceFileDimensions,
   getWorkspaceFileByName: fns.mockGetWorkspaceFileByName,
   listWorkspaceFiles: fns.mockListWorkspaceFiles,

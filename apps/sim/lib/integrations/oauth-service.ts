@@ -3,15 +3,16 @@ import {
   INTEGRATION_METADATA,
   type IntegrationMetadata,
 } from '@sim/deployment-config/integration-metadata'
-import type { ServiceAccountProviderId } from '@/components/integrations/connect-service-account-modal'
-import { asServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
+import {
+  asServiceAccountProviderId,
+  type ServiceAccountProviderId,
+} from '@/lib/credentials/service-account-provider-ids'
 import { getServiceConfigByServiceId } from '@/lib/oauth'
 import type { OAuthAuthType } from '@/lib/oauth/types'
 
 /**
  * Shape returned from resolving an integration to its OAuth service entry in
- * `OAUTH_PROVIDERS`. Carries the metadata needed to mount `ConnectOAuthModal`
- * (and optionally `ConnectServiceAccountModal`) for the integration.
+ * `OAUTH_PROVIDERS`: the metadata a connect dialog needs for the integration.
  */
 export interface OAuthServiceMatch {
   providerId: string
@@ -53,7 +54,7 @@ export function resolveOAuthServiceForIntegration(
     providerId: service.providerId,
     requiredScopes: service.scopes ?? [],
     serviceName: service.name,
-    serviceIcon: service.icon as ComponentType<{ className?: string }>,
+    serviceIcon: service.icon,
     authType: service.authType ?? 'oauth',
     ...(service.additionalProviderIds
       ? { additionalProviderIds: service.additionalProviderIds }
@@ -73,10 +74,7 @@ export function resolveOAuthServiceForSlug(slug: string): OAuthServiceMatch | nu
   return resolveOAuthServiceForIntegration(integration)
 }
 
-/**
- * An integration that exposes a service-account connect flow, resolved to the
- * catalog slug whose detail page mounts `ConnectServiceAccountModal`.
- */
+/** An integration that exposes a service-account connect flow, resolved to its catalog slug. */
 export interface ServiceAccountIntegrationMatch {
   slug: string
   serviceAccountProviderId: ServiceAccountProviderId

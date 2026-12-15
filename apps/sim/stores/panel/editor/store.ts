@@ -73,12 +73,15 @@ interface PanelEditorSearchState {
   setActiveSearchTarget: (target: ActiveSearchTarget | null) => void
 }
 
-export const usePanelEditorSearchStore = create<PanelEditorSearchState>()((set) => ({
+export const usePanelEditorSearchStore = create<PanelEditorSearchState>()((set, get) => ({
   activeSearchTarget: null,
   setActiveSearchTarget: (target) => {
+    const previousMatchId = get().activeSearchTarget?.matchId
     set({ activeSearchTarget: target })
-    if (target) {
+    // Only a new match opens the Editor tab; re-publishing the same one leaves the tab chosen.
+    if (target && target.matchId !== previousMatchId) {
       usePanelStore.getState().setActiveTab('editor')
+      useVariablesModalStore.getState().setIsOpen(false)
     }
   },
 }))

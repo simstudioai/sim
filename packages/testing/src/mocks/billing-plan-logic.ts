@@ -9,9 +9,9 @@ type Plan = string | null | undefined
 
 /** Mirrors `@/lib/billing/constants` defaults (env overrides are unset under test). */
 export const DEFAULT_FREE_CREDITS = 5
-export const DEFAULT_PRO_TIER_COST_LIMIT = 20
-export const DEFAULT_TEAM_TIER_COST_LIMIT = 40
-export const DEFAULT_ENTERPRISE_TIER_COST_LIMIT = 200
+const DEFAULT_PRO_TIER_COST_LIMIT = 20
+const DEFAULT_TEAM_TIER_COST_LIMIT = 40
+const DEFAULT_ENTERPRISE_TIER_COST_LIMIT = 200
 export const CREDIT_MULTIPLIER = 200
 export const PRO_TRIAL_USAGE_LIMIT_DOLLARS = 5
 

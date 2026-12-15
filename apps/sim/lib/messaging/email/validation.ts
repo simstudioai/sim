@@ -1,4 +1,4 @@
-import { isValidEmailSyntax } from '@sim/utils/string'
+import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 
 export interface EmailValidationResult {
   isValid: boolean
@@ -125,6 +125,14 @@ export function quickValidateEmail(email: string): EmailValidationResult {
     confidence: 'medium',
     checks,
   }
+}
+
+/** An email field's errors as a sign-in form shows them: required, then the quick format check. */
+export function validateEmailField(value: string): string[] {
+  const email = normalizeEmail(value)
+  if (!email) return ['Email is required.']
+  const validation = quickValidateEmail(email)
+  return validation.isValid ? [] : [validation.reason || 'Enter a valid email address.']
 }
 
 /**

@@ -11,17 +11,18 @@
  * — the same resolution personal API keys use for an organization-level action.
  */
 import { authMockFns, createMockRequest } from '@sim/testing'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import {
   permissionGroupsResolveMock,
   permissionGroupsResolveMockFns,
 } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetUserOrganization } = organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
 const mockGetOrgPermissionConfig =
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
 const { mockListConnectedAccountsForUser, mockDisconnectOAuthAccounts } = vi.hoisted(() => ({
@@ -30,6 +31,7 @@ const { mockListConnectedAccountsForUser, mockDisconnectOAuthAccounts } = vi.hoi
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 

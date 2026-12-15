@@ -5,6 +5,7 @@ import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { useConnectorAvailability } from '@/app/(product)/_lib/data/knowledge/connectors'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -19,7 +20,6 @@ import {
   type SearchIntegrationApproval,
   type SearchIntegrationStatus,
   useGenericSecretSourceRemoval,
-  useSearchAvailability,
   useSettingsSearch,
   useSourceSettings,
 } from '@/app/(product)/_lib/data/search-sources'
@@ -52,7 +52,7 @@ export function LiveSources() {
   const surface = useSurfaceScope()
   const settings = useSourceSettings(organization.id, viewer.isAdmin)
   const { policies, secrets, accounts, added } = settings
-  const availability = useSearchAvailability()
+  const availability = useConnectorAvailability()
   const router = useRouter()
   const [search, setSearch] = useSettingsSearch()
   const [editing, setEditing] = useState<SearchIntegrationApproval | null>(null)
@@ -75,7 +75,7 @@ export function LiveSources() {
   const availableToAdd = [
     ...LIVE_SEARCH_SOURCE_TYPES.filter(
       ([type]) =>
-        (type !== 'zoom' ||
+        (!sourceTypeMeta(type).policyListed ||
           policies.data?.some((row) => row.connectorType === type && row.available !== false)) &&
         LIVE_SEARCH_SCOPE_FIELDS[type] &&
         !added.some((row) => row.connectorType === type)
@@ -83,7 +83,7 @@ export function LiveSources() {
       type,
       name: meta.name,
       availabilityStatus:
-        (type !== 'hubspot' && type !== 'zoom') || accounts.isSuccess
+        !sourceTypeMeta(type).managedConnector || accounts.isSuccess
           ? undefined
           : accounts.isError
             ? ('error' as const)
@@ -93,7 +93,7 @@ export function LiveSources() {
         availableMcpConnectors: accounts.data?.availableMcpConnectors,
         mirroredAccessAvailable: searchAccess.sourceMirrored,
         oauthServiceAvailability: availability.oauthServiceAvailability,
-        isIntegrationAvailabilityReady: availability.isIntegrationAvailabilityReady,
+        isIntegrationAvailabilityReady: availability.isReady,
       }),
     })),
     ...(!secretSource
@@ -283,11 +283,11 @@ export function LiveSources() {
               ])
             )}
             pending={settings.pending}
-            ready={availability.isIntegrationAvailabilityReady}
+            ready={availability.isReady}
             feedback={
               accounts.error ? (
                 <FailureNotice
-                  message={getErrorMessage(accounts.error, 'Could not check account availability')}
+                  message={getErrorMessage(accounts.error, 'Failed to check account availability')}
                   retrying={accounts.isFetching}
                   onRetry={() => void accounts.refetch()}
                 />

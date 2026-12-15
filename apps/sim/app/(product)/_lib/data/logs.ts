@@ -21,9 +21,12 @@ import {
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import { filterHiddenOutputKeys } from '@/lib/logs/execution/trace-spans/trace-spans'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/time-range'
-import { useTraceVisibility, useTroubleshootRun } from '@/app/(product)/_lib/data/tables/execution'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
-import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
+import { toast } from '@/lib/toast/sink'
+import { useChatHandoff } from '@/app/(product)/_lib/data/chat-handoff'
+import {
+  useWorkspaceCapabilities,
+  useWorkspaceRole,
+} from '@/app/(product)/_lib/data/workspace-capabilities'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { CORE_TRIGGER_LABELS, triggerLabel } from '@/app/(product)/_lib/shared/trigger-labels'
 import {
@@ -37,7 +40,11 @@ import {
   type TracePayload,
   type TraceSpan,
 } from '@/app/(product)/_lib/shared/workspace-records'
-import { runListParams } from '@/app/(product)/_lib/workspace-views'
+import {
+  effectiveRunSort,
+  RUN_PERIOD_LABELS,
+  runListParams,
+} from '@/app/(product)/_lib/workspace-views'
 import { isCustomBlockType } from '@/blocks/custom/build-config'
 import { useFolderMap } from '@/hooks/queries/folders'
 import {
@@ -54,7 +61,8 @@ import {
   useRetryExecution,
 } from '@/hooks/queries/logs'
 import { getWorkflowListQueryOptions } from '@/hooks/queries/utils/workflow-list-query'
-import { CORE_TRIGGER_TYPES, type TimeRange } from '@/stores/logs/filters/types'
+import { CORE_TRIGGER_TYPES } from '@/stores/logs/filters/types'
+import type { ChatContext } from '@/stores/panel'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 import { normalizeToolId } from '@/tools/normalize'
 
@@ -63,21 +71,6 @@ type RunListView = inferParserType<typeof runListParams>
 const PAGE_SIZE = 50
 /** How often an open run that is still going is read again, as legacy's details do. */
 const ACTIVE_RUN_REFRESH_MS = 3_000
-/** How often the runs dashboard reads its counts again, as legacy's does. */
-
-const TIME_RANGE: Record<RunListView['period'], TimeRange> = {
-  all: 'All time',
-  '30m': 'Past 30 minutes',
-  '1h': 'Past hour',
-  '6h': 'Past 6 hours',
-  '12h': 'Past 12 hours',
-  '24h': 'Past 24 hours',
-  '3d': 'Past 3 days',
-  '7d': 'Past 7 days',
-  '14d': 'Past 14 days',
-  '30d': 'Past 30 days',
-  custom: 'Custom range',
-}
 
 /** The logs API's `level` for each run status the list filters by. */
 const LEVEL: Record<RunListView['status'], string> = {
@@ -172,7 +165,7 @@ function toRunSummary(log: WorkflowLogSummary & { executionId: string }): RunSum
  * What a run's commands may do, as legacy's row menu decides: retry a failed run of a workflow,
  * stop one still going, and open the workflow while it exists.
  */
-export interface RunCommandsTarget {
+interface RunCommandsTarget {
   executionId: string
   /** The workflow the run belongs to, for Stop and Retry; absent for a Sim job or a deleted workflow. */
   workflowId: string | null
@@ -595,9 +588,9 @@ function toRunDetail(log: WorkflowLogDetail & { executionId: string }, traced: b
 
 /** The view's period as the logs API reads it: a preset's label, or a custom range's local bounds. */
 function periodFilters(view: RunListView): Pick<LogFilters, 'timeRange' | 'startDate' | 'endDate'> {
-  if (view.period !== 'custom') return { timeRange: TIME_RANGE[view.period] }
+  if (view.period !== 'custom') return { timeRange: RUN_PERIOD_LABELS[view.period] }
   return {
-    timeRange: TIME_RANGE.custom,
+    timeRange: RUN_PERIOD_LABELS.custom,
     startDate: view.start ?? undefined,
     endDate: view.end ?? undefined,
   }
@@ -625,10 +618,8 @@ function listFilters(view: RunListView): LogFilters {
 export function useRunListView(workspaceId: string): RunListView {
   const [view] = useQueryStates(runListParams)
   const canViewCost = useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('logs.cost')
-  return useMemo(
-    () => (view.sort === 'cu' && !canViewCost ? { ...view, sort: 'newest' as const } : view),
-    [view, canViewCost]
-  )
+  const sort = effectiveRunSort(view.sort, !canViewCost)
+  return useMemo(() => (sort === view.sort ? view : { ...view, sort }), [view, sort])
 }
 
 /**
@@ -844,12 +835,54 @@ export function useLogResourceExecution(
 }
 
 /**
- * Stop, Retry and Troubleshoot on a run, as legacy offers them: stopping waits until the run is
- * confirmed cancelled and needs edit access; retrying starts a new run from the same input; a failed
- * run can be handed to a new chat.
+ * Whether the viewer's permission group lets them read a run's trace, input and output, as the
+ * legacy log details decide it. `pending` until the policy settles, so nothing shows and then hides;
+ * a failed read shows them, as the legacy default does.
+ */
+function useTraceVisibility(workspaceId: string): 'pending' | 'shown' | 'hidden' {
+  const { policy, isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
+  if (policy.isPending) return 'pending'
+  return isCapabilityAllowed('logs.trace_spans') ? 'shown' : 'hidden'
+}
+
+interface TroubleshootTarget {
+  workspaceId: string
+  executionId: string
+  workflowName: string | null
+}
+
+/**
+ * Hands a failed run to a new chat tagged with its execution, as the legacy log details do: the
+ * message is stored for the organization's chat surface, which sends it as it mounts. Available
+ * only where the viewer can start an agent chat.
+ */
+export function useTroubleshootRun() {
+  const chat = useChatHandoff()
+  return {
+    available: chat.available,
+    troubleshoot({ workspaceId, executionId, workflowName }: TroubleshootTarget) {
+      const context: ChatContext = {
+        kind: 'logs',
+        executionId,
+        label: workflowName ?? 'this run',
+        workspaceId,
+      }
+      const message = workflowName
+        ? `The "${workflowName}" workflow run failed. Investigate the error in this run and help me fix it.`
+        : 'This workflow run failed. Investigate the error in this run and help me fix it.'
+      chat.handOff({ message, contexts: [context], requestMode: 'agent' })
+    },
+  }
+}
+
+/**
+ * Stop, Retry and Troubleshoot on a run, defined once for the list's row menu and the run's page:
+ * stopping waits until the run is confirmed cancelled and needs edit access; retrying starts a new
+ * run from the same input; a failed run can be handed to a new chat. Each command reports its own
+ * outcome, so every place that offers it says the same thing.
  */
 export function useRunCommands(workspaceId: string) {
-  const { canEdit } = useWorkspaceUserPermissions(workspaceId)
+  const { canEdit } = useWorkspaceRole(workspaceId)
   const { isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   const cancel = useCancelExecution(workspaceId)
   const retry = useRetryExecution()
@@ -865,10 +898,22 @@ export function useRunCommands(workspaceId: string) {
     stopping: (executionId: string) =>
       cancel.isPending && cancel.variables?.executionId === executionId,
     retrying: retry.isPending,
-    stop: (workflowId: string, executionId: string) =>
-      cancel.mutateAsync({ workflowId, executionId }),
-    retry: (workflowId: string, executionId: string) =>
-      retry.mutateAsync({ workflowId, executionId }),
+    stop: async (workflowId: string, executionId: string) => {
+      try {
+        await cancel.mutateAsync({ workflowId, executionId })
+        toast.success('Run stopped')
+      } catch (error) {
+        toast.error(getErrorMessage(error, 'Failed to stop run'))
+      }
+    },
+    retry: async (workflowId: string, executionId: string) => {
+      try {
+        await retry.mutateAsync({ workflowId, executionId })
+        toast.success('Retry started')
+      } catch (error) {
+        toast.error(getErrorMessage(error, 'Failed to retry run'))
+      }
+    },
     canTroubleshoot: troubleshoot.available,
     troubleshoot: (executionId: string, workflowName: string) =>
       troubleshoot.troubleshoot({ workspaceId, executionId, workflowName }),

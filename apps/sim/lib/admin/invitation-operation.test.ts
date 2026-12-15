@@ -30,6 +30,7 @@ describe('Admin invitation operation', () => {
 
   it('atomically accepts one durable child per normalized recipient', async () => {
     const now = new Date('2026-08-20T00:00:00.000Z')
+    queueTableRows(schemaMock.organization, [{ name: 'Team', kind: 'team' }])
     queueTableRows(schemaMock.outboxEvent, [])
     queueTableRows(schemaMock.member, [{ id: 'owner-1' }])
     queueTableRows(schemaMock.workspace, [{ id: 'workspace-1' }])

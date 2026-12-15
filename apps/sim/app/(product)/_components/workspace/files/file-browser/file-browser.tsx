@@ -56,7 +56,9 @@ import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   canOpenFileShare,
   DEFAULT_UNTITLED_NAME,
+  fileAbsoluteHref,
   fileBrowserTypeLabel,
+  filePath,
   filesBrowserListParams,
   filesFilterParsers,
   filesFilterUrlKeys,
@@ -656,12 +658,7 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
       })
       const query = new URLSearchParams({ new: '1' })
       if (folderId) query.set('folderId', folderId)
-      push(
-        platformHref(
-          `${workspacePath(workspaceId, 'files')}/${encodeURIComponent(result.file.id)}?${query}`,
-          searchParams
-        )
-      )
+      push(platformHref(`${filePath(workspaceId, result.file.id)}?${query}`, searchParams))
     } catch (error) {
       toast.error(getErrorMessage(error, 'Failed to create file'))
     } finally {
@@ -687,14 +684,9 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
   }
 
   const fileHref = (file: WorkspaceFileRecord) => {
-    const base = `${workspacePath(workspaceId, 'files')}/${encodeURIComponent(file.id)}`
+    const base = filePath(workspaceId, file.id)
     return platformHref(file.folderId ? `${base}?folderId=${file.folderId}` : base, searchParams)
   }
-  const absoluteHref = (file: WorkspaceFileRecord) =>
-    new URL(
-      `${workspacePath(workspaceId, 'files')}/${encodeURIComponent(file.id)}`,
-      window.location.origin
-    ).href
   const togglePin = (resourceType: 'file' | 'folder', id: string, pinned: boolean) =>
     (pinned ? unpinItem : pinItem).mutate({ workspaceId, resourceType, resourceId: id })
   const copy = (text: string, success?: string) => {
@@ -750,7 +742,8 @@ export function FileBrowser({ workspaceId }: FileBrowserProps) {
               id: 'copy-link',
               label: 'Copy link',
               icon: 'link' as const,
-              onSelect: () => copy(absoluteHref(file), 'Copied link to clipboard'),
+              onSelect: () =>
+                copy(fileAbsoluteHref(workspaceId, file.id), 'Copied link to clipboard'),
             },
           ]
         : []),

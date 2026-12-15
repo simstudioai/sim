@@ -109,7 +109,7 @@ export function ProvidersTab({
   if (providers.error) {
     return (
       <FailureNotice
-        message={getErrorMessage(providers.error, 'Could not load provider availability')}
+        message={getErrorMessage(providers.error, 'Failed to load provider availability')}
         retrying={providers.retrying}
         onRetry={providers.retry}
       />

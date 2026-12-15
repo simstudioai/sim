@@ -2,21 +2,20 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { member, permissions, workspace } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
+import type { AdminMutationActor } from '@/lib/admin/dashboard'
+import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
-
-interface AdminActor {
-  id: string | null
-  name: string
-  email: string | null
-}
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 export async function updateDashboardExternalCollaboratorUsageLimit(
   organizationId: string,
   userId: string,
   usageLimitDollars: number | null,
-  actor: AdminActor
+  actor: AdminMutationActor
 ): Promise<void> {
+  /** A personal organization's collaborators are its owner's own: it caps none of them. */
+  await requireAdminTeamOrganization(organizationId)
   await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
 
@@ -26,7 +25,7 @@ export async function updateDashboardExternalCollaboratorUsageLimit(
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
       .limit(1)
     if (internalMember) {
-      throw new Error('Target user is an internal organization member')
+      throw new OrchestrationError('conflict', 'Target user is an internal organization member')
     }
 
     const [externalPermission] = await tx
@@ -39,7 +38,10 @@ export async function updateDashboardExternalCollaboratorUsageLimit(
       .where(and(eq(permissions.userId, userId), eq(workspace.organizationId, organizationId)))
       .limit(1)
     if (!externalPermission) {
-      throw new Error('User is not a current external collaborator for this organization')
+      throw new OrchestrationError(
+        'not_found',
+        'User is not a current external collaborator for this organization'
+      )
     }
 
     await setOrgMemberUsageLimit(

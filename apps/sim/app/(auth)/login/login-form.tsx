@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AuthStack } from '@sim/emcn-auth/stack'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two-factor'
@@ -12,7 +13,7 @@ import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { quickValidateEmail, validateEmailField } from '@/lib/messaging/email/validation'
 import {
   DEFAULT_POST_AUTH_ROUTE,
   isCredentialGroupConnectCallback,
@@ -34,22 +35,6 @@ import {
 import { useCaptureWhenReady } from '@/hooks/use-capture-when-ready'
 
 const logger = createLogger('LoginForm')
-
-const validateEmailField = (emailValue: string): string[] => {
-  const errors: string[] = []
-
-  if (!emailValue || !emailValue.trim()) {
-    errors.push('Email is required.')
-    return errors
-  }
-
-  const validation = quickValidateEmail(normalizeEmail(emailValue))
-  if (!validation.isValid) {
-    errors.push(validation.reason || 'Enter a valid email address.')
-  }
-
-  return errors
-}
 
 const PASSWORD_VALIDATIONS = {
   required: {
@@ -177,8 +162,7 @@ export default function LoginPage({
     }
 
     const formData = new FormData(e.currentTarget)
-    const emailRaw = formData.get('email') as string
-    const email = normalizeEmail(emailRaw)
+    const email = normalizeEmail(String(formData.get('email') ?? ''))
 
     const emailValidationErrors = validateEmailField(email)
     setEmailErrors(emailValidationErrors)
@@ -206,7 +190,7 @@ export default function LoginPage({
           callbackURL: safeCallbackUrl,
         },
         {
-          onError: (ctx: any) => {
+          onError: (ctx) => {
             logger.error('Login error:', ctx.error)
 
             if (ctx.error.code?.includes('EMAIL_NOT_VERIFIED')) {
@@ -273,15 +257,18 @@ export default function LoginPage({
       // cancels that request mid-flight. Otherwise a document navigation, like signup's, lets the
       // workspace shell initialize its own theme store.
       if (!result.data.redirect) window.location.href = safeCallbackUrl
-    } catch (err: any) {
-      if (err.message?.includes('not verified') || err.code?.includes('EMAIL_NOT_VERIFIED')) {
+    } catch (err) {
+      const code = isRecordLike(err) && typeof err.code === 'string' ? err.code : ''
+      const unverified =
+        getErrorMessage(err, '').includes('not verified') || code.includes('EMAIL_NOT_VERIFIED')
+      if (unverified) {
         redirectToVerify(email)
         return
       }
 
       logger.error('Uncaught login error:', err)
       setResetSuccessMessage(null)
-      setPolicyError('Could not connect. Check your connection and try again.')
+      setPolicyError('Failed to connect. Check your connection and try again.')
     } finally {
       if (!navigatingAway) setIsLoading(false)
     }
@@ -419,7 +406,7 @@ export default function LoginPage({
           )}
           <AuthSubmitButton
             loading={isSubmittingReset}
-            loadingLabel='Sending...'
+            loadingLabel='Sending…'
             disabled={!forgotPasswordEmail.trim()}
           >
             Send reset link
@@ -518,7 +505,7 @@ export default function LoginPage({
 
             <AuthSubmitButton
               loading={isLoading}
-              loadingLabel='Signing in...'
+              loadingLabel='Signing in…'
               disabled={!canSubmit}
             >
               Sign in

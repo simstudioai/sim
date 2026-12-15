@@ -32,7 +32,6 @@ const summary = {
   billingBlocked: false,
   billingBlockedReason: null,
   blockedByOrgOwner: false,
-  upgradeWorkspaceId: 'workspace-1',
   userRole: 'admin' as const,
 }
 

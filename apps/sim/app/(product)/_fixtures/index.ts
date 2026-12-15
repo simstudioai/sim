@@ -1,6 +1,5 @@
 import 'server-only'
 import type { RecentItem } from '@sim/emcn-platform/recent-items'
-import type { IntegrationsData } from '@/app/(product)/_lib/integrations/fixture-model'
 import type { PreviewPlan } from '@/app/(product)/_lib/navigation'
 
 export type Scenario = 'empty' | 'full' | 'stress'
@@ -21,8 +20,12 @@ export async function loadShellData(scenario: Scenario) {
   const { resolveSettingsNavigation } = await import(
     '@/app/(product)/_lib/data/settings-navigation'
   )
+  const { shellDestination } = await import('@/app/(product)/_components/destinations')
+  const scope = { routePrefix: FIXTURE_ROUTE_PREFIX }
   return {
     ...shellScenarios[scenario],
+    // People and Meetings read live data only, so example data offers Home and Connect.
+    destinations: [shellDestination(scope, 'home'), shellDestination(scope, 'connect')],
     settingsByPlan: {
       enterprise: resolveSettingsNavigation(settingsSurface(scenario, 'enterprise')),
       team: resolveSettingsNavigation(settingsSurface(scenario, 'team')),
@@ -94,22 +97,8 @@ export async function loadConversationData(scenario: Scenario) {
     chat: { ...chat, composerInventory: inventory },
   }
 }
-export async function loadIntegrationsData(
-  scenario: Scenario,
-  secrets?: string | string[]
-): Promise<IntegrationsData> {
-  const [{ memberIntegrations }, { memberSecretSource }, { connectData }] = await Promise.all([
-    import('@/app/(product)/_fixtures/integration-data'),
-    import('@/app/(product)/_fixtures/member-secret-source'),
-    import('@/app/(product)/_fixtures/connect-data'),
-  ])
-  return {
-    integrations: memberIntegrations(scenario, connectData(scenario)),
-    genericSecrets: memberSecretSource(scenario, secrets),
-  }
-}
-export async function loadConnectData(scenario: Scenario) {
-  return (await import('@/app/(product)/_fixtures/connect-data')).connectData(scenario)
+export async function loadConnectFixture(scenario: Scenario) {
+  return (await import('@/app/(product)/_fixtures/integration-data')).connectFixture(scenario)
 }
 export async function loadIntegrationCatalogEntry(scenario: Scenario, providerId?: string) {
   if (scenario === 'empty' || !providerId) return null

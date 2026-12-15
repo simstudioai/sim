@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { useSkills } from '@/app/(product)/_lib/data/skills'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import {
   connectPageParams,
   serializeConnectPage,
@@ -25,7 +25,7 @@ export function useLiveSkills(workspaceId: string | undefined) {
   })
   const onSkills = view.tab === 'skills' && Boolean(workspaceId)
   const query = useSkills(onSkills && workspaceId ? workspaceId : '')
-  const { canEdit } = useWorkspaceUserPermissions(workspaceId ?? '')
+  const { canEdit } = useWorkspaceRole(workspaceId)
   const listed = query.isPlaceholderData ? undefined : query.data
   const base = hrefFor(pathname)
   const linkTo = (resource: string | null) =>

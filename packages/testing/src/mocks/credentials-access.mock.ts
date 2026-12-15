@@ -80,13 +80,10 @@ export const credentialsAccessMockFns = {
  * ```
  */
 export const credentialsAccessMock = {
-  MANAGED_CREDENTIAL_TYPES,
   SHARED_CREDENTIAL_TYPES,
-  isManagedCredentialType: credentialsAccessMockFns.mockIsManagedCredentialType,
   requireOrdinaryCredentialType: credentialsAccessMockFns.mockRequireOrdinaryCredentialType,
   resolveCredentialTokenIdentity: credentialsAccessMockFns.mockResolveCredentialTokenIdentity,
   isSharedCredentialType: credentialsAccessMockFns.mockIsSharedCredentialType,
-  deriveCredentialAdmin: credentialsAccessMockFns.mockDeriveCredentialAdmin,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
   revokeWorkspaceCredentialMembershipsTx:

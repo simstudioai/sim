@@ -115,21 +115,6 @@ function isServerSurface(rel: string): boolean {
 const ENV_FLAGS_MODULE = path.join(APP_DIR, 'lib/core/config/env-flags.ts')
 const DEPLOYMENT_SHAPE_MODULE = path.join(APP_DIR, 'lib/core/config/deployment-shape.ts')
 
-/**
- * Client modules that read a deployment-shape flag from env-flags since before the rule covered all
- * of `app/`, as `file:flag`. Shrink-only: move one to `useDeploymentShape()` and delete its entry;
- * an entry that no longer matches fails, so the list cannot hide a new read.
- */
-const DEPLOYMENT_SHAPE_BASELINE: ReadonlySet<string> = new Set<string>()
-
-/** Splits found `file:flag` reads into those the baseline does not hold and its stale entries. */
-export function ratchetDeploymentShape(found: readonly string[], baseline: ReadonlySet<string>) {
-  return {
-    fresh: found.filter((read) => !baseline.has(read)),
-    stale: [...baseline].filter((read) => !found.includes(read)),
-  }
-}
-
 /** Surfaces whose shell seeds the server-resolved deployment shape (paths relative to apps/sim). */
 export function isDeploymentShapeSurface(rel: string): boolean {
   return /^(?:app\/(?!api\/)|(?:components\/settings|ee)\/)/.test(rel)
@@ -427,32 +412,18 @@ async function main() {
     })
   }
 
-  const { fresh, stale } = ratchetDeploymentShape(
-    shapeViolations.flatMap((v) => v.flags.map((flag) => `${v.file}:${flag}`)),
-    DEPLOYMENT_SHAPE_BASELINE
-  )
-  const freshViolations = shapeViolations.filter((v) =>
-    v.flags.some((flag) => fresh.includes(`${v.file}:${flag}`))
-  )
-  if (freshViolations.length === 0 && stale.length === 0) {
+  if (shapeViolations.length === 0) {
     console.log('✓ No client code reads deployment-shape flags from env-flags.')
-  }
-  if (freshViolations.length > 0) {
+  } else {
     failed = true
     console.error(
-      `\n✗ ${freshViolations.length} client module(s) read deployment-shape flags from env-flags.\n` +
+      `\n✗ ${shapeViolations.length} client module(s) read deployment-shape flags from env-flags.\n` +
         `  Read them via useDeploymentShape() (components) or getDeploymentShape() (helpers) from @/lib/core/config/deployment-shape;\n` +
         `  import any other env-flags export by name, never as a namespace.\n`
     )
-    for (const v of freshViolations) {
+    for (const v of shapeViolations) {
       console.error(`  ${v.file}:${v.line}  imports ${v.flags.join(', ')} from '${v.specifier}'`)
     }
-  }
-  if (stale.length > 0) {
-    failed = true
-    console.error(
-      `\n✗ DEPLOYMENT_SHAPE_BASELINE holds reads that are gone; delete them:\n${stale.map((read) => `  ${read}`).join('\n')}`
-    )
   }
 
   if (failed && checkMode) process.exit(1)

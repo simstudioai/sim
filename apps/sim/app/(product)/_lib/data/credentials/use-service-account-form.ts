@@ -12,6 +12,7 @@ import {
 } from '@/lib/credentials/client-credential-accounts/descriptors'
 import { getConfigServiceAccountDescriptor } from '@/lib/credentials/config-service-accounts/descriptors'
 import { getDatabaseConnectionDescriptor } from '@/lib/credentials/database-connections/descriptors'
+import { serviceAccountSetupKind } from '@/lib/credentials/service-account-provider-ids'
 import {
   CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountDescriptor,
@@ -23,13 +24,6 @@ import {
   type TokenServiceAccountField,
   tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
-import {
-  ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
-  GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID,
-  OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID,
-  ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID,
-  SLACK_CUSTOM_BOT_PROVIDER_ID,
-} from '@/lib/oauth/types'
 import { useConfigServiceAccountForm } from '@/app/(product)/_lib/data/credentials/config-service-account'
 import {
   useCreateScopedCredential,
@@ -40,48 +34,6 @@ const logger = createLogger('ServiceAccountForm')
 
 const CLIENT_CREDENTIAL_FALLBACK = "We couldn't save this credential. Try again in a moment."
 const CONFIG_FALLBACK = 'Could not verify the credential. Check the details and try again.'
-
-/**
- * The dialog that adds a service account of this provider, as the legacy setup modal dispatches:
- * a pasted token, an app's client credentials and a cloud configuration (AWS, Databricks,
- * Snowflake, a Microsoft app) share one form, a saved PostgreSQL, MySQL or SQL Server connection
- * has its own, and so does each remaining kind.
- */
-export type ServiceAccountSetupKind =
-  | 'form'
-  | 'database-connection'
-  | 'google'
-  | 'atlassian'
-  | 'oci-api-key'
-  | 'oracle-database'
-  | 'slack-bot'
-
-/** Which setup dialog adds this provider's service account, or null when none can. */
-export function serviceAccountSetupKind(
-  providerId: string | undefined
-): ServiceAccountSetupKind | null {
-  if (
-    getTokenServiceAccountDescriptor(providerId) ??
-    getClientCredentialAccountDescriptor(providerId) ??
-    getConfigServiceAccountDescriptor(providerId)
-  )
-    return 'form'
-  if (getDatabaseConnectionDescriptor(providerId)) return 'database-connection'
-  switch (providerId) {
-    case GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID:
-      return 'google'
-    case ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID:
-      return 'atlassian'
-    case OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID:
-      return 'oci-api-key'
-    case ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID:
-      return 'oracle-database'
-    case SLACK_CUSTOM_BOT_PROVIDER_ID:
-      return 'slack-bot'
-    default:
-      return null
-  }
-}
 
 /** Whether the shared service-account dialog can add this provider's account in place. */
 export function hasServiceAccountForm(providerId: string | undefined): boolean {
@@ -497,6 +449,8 @@ export function useServiceAccountForm({
     vendorName: configDescriptor?.serviceLabel,
     connectNoun: descriptor?.connectNoun ?? '',
     docsUrl: descriptor?.docsUrl,
+    /** What the provider needs before the credential works, which no field can say. */
+    setupNote: clientDescriptor?.setupNote,
     fields,
     setField,
     displayName,

@@ -120,8 +120,6 @@ export const mothershipOrganizationChatsMockFns = {
  * ```
  */
 export const mothershipOrganizationChatsMock = {
-  organizationChatOperations: ORGANIZATION_CHAT_OPERATIONS,
-  organizationChatDelegationOperations: ORGANIZATION_CHAT_DELEGATION_OPERATIONS,
   authorizeOrganizationChat: {
     operation: ORGANIZATION_CHAT_OPERATIONS.read,
     execute: mothershipOrganizationChatsMockFns.mockAuthorizeOrganizationChat,

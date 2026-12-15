@@ -41,11 +41,8 @@ import {
 import { ComposerScrollArea } from '@/components/mothership-chat/composer-scroll-area'
 import {
   assistantMessageHasRenderableContent,
-  getOrchestratorMessageText,
   MessageContent,
-  type MessagePhase,
 } from '@/components/mothership-chat/message-content'
-import { parseQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question'
 import { credentialTagHasVisibleCard } from '@/components/mothership-chat/message-content/components/special-tags'
 import type { SearchIntegrationConnectionProps } from '@/components/mothership-chat/message-content/components/special-tags/search-integration-connection'
 import {
@@ -71,12 +68,15 @@ import { UserMessageContent } from '@/components/mothership-chat/user-message-co
 import { useOptionalWorkspacePermissionsContext } from '@/components/workspace-providers/workspace-permissions-provider'
 import { SMOOTH_CHASE_RATE } from '@/lib/core/utils/smooth-bottom-chase'
 import { isLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
+import { getOrchestratorMessageText } from '@/lib/mothership/chat/parse-blocks'
+import { parseQuestionAnswerMessage } from '@/lib/mothership/chat/question-answers'
 import {
   type CredentialSubmissionPayload,
   parseCredentialSubmissionProgress,
   parseLastCredentialTag,
   parseLastQuestionTag,
 } from '@/lib/mothership/chat/special-tags'
+import type { MessagePhase } from '@/lib/mothership/chat/tool-status'
 import type {
   ChatMessage,
   ChatMessageAttachment,

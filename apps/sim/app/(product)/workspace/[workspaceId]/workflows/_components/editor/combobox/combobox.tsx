@@ -1,5 +1,6 @@
 'use client'
 
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   type ChangeEvent,
   type ComponentType,
@@ -34,7 +35,6 @@ import {
   useWorkflowRegistry,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
-  checkEnvVarTrigger,
   clusterOpenModelHosts,
   DEFAULT_BLOCK_MODEL,
   getDependsOnFields,

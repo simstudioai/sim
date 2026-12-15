@@ -50,7 +50,6 @@ export const invitationsCoreMockFns = {
  * ```
  */
 export const invitationsCoreMock = {
-  INVITATION_EXPIRY_DAYS,
   computeInvitationExpiry: invitationsCoreMockFns.mockComputeInvitationExpiry,
   getInvitationById: invitationsCoreMockFns.mockGetInvitationById,
   lockInvitationForMutation: invitationsCoreMockFns.mockLockInvitationForMutation,

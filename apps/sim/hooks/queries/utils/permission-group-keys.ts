@@ -17,6 +17,4 @@ export const permissionGroupKeys = {
   editorCatalogs: () => [...permissionGroupKeys.all, 'editorCatalog'] as const,
   editorCatalog: (organizationId?: string) =>
     [...permissionGroupKeys.editorCatalogs(), organizationId ?? ''] as const,
-  orgWorkspaces: (organizationId?: string) =>
-    [...permissionGroupKeys.all, 'orgWorkspaces', organizationId ?? ''] as const,
 }

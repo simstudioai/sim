@@ -37,5 +37,4 @@ export const billingUsageMonitorMock = {
   checkServerSideUsageLimits: billingUsageMonitorMockFns.mockCheckServerSideUsageLimits,
   checkOrganizationMemberUsageLimit:
     billingUsageMonitorMockFns.mockCheckOrganizationMemberUsageLimit,
-  checkActorUsageLimits: billingUsageMonitorMockFns.mockCheckActorUsageLimits,
 }

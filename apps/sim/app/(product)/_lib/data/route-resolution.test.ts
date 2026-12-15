@@ -1,28 +1,36 @@
 /**
  * @vitest-environment node
  *
- * Failure modes: a member with nothing on the organization surface sent from a `/workspace` URL to
- * the workspace entry, itself a `/workspace` URL, forever; the organization gate, its landing and
- * the workspace entry's hand-off disagreeing, so a viewer bounces between them; the gate locking a
- * member out of Settings or dropping the query; a gate of one organization applied to
- * another whose id shares its prefix; Home with a resource painting before it hands off to the
+ * Failure modes: a member with nothing else on the organization surface sent from a `/workspace`
+ * URL to the workspace entry, itself a `/workspace` URL, forever, or bounced off Connect, which
+ * every organization offers; the landing and the workspace entry's hand-off disagreeing, so a
+ * viewer bounces between them; the landing dropping the query; one organization's rules applied
+ * to another whose id shares its prefix; Home with a resource painting before it hands off to the
  * chat; a chat page answering a member without chat differently from Home; a legacy workspace URL
  * reaching a renamed Settings section through a second redirect, or disclosing the organization of
  * a workspace the viewer cannot open; a malformed path throwing instead of rendering; and a
- * Settings section the viewer may not open streaming its not-found body as a 200, or the shell
- * answering not found for a section, a sibling route or General the viewer may open.
+ * retired organization's link losing its page, or one that excludes the viewer redirecting at all.
  */
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { describe, expect, it, vi } from 'vitest'
 
+const { documentHeaders, mockReadLandingOrganizationSurface } = vi.hoisted(() => ({
+  documentHeaders: new Headers(),
+  mockReadLandingOrganizationSurface: vi.fn(),
+}))
+
 vi.mock('server-only', () => ({}))
-vi.mock('next/headers', () => ({ headers: async () => new Headers(), cookies: async () => ({}) }))
+vi.mock('next/headers', () => ({ headers: async () => documentHeaders, cookies: async () => ({}) }))
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/app/(product)/_lib/data/shell-scope', () => ({
   readWorkspaceShellOrganizationId: vi.fn(),
 }))
+vi.mock('@/app/(product)/_lib/data/surface', () => ({
+  readLandingOrganizationSurface: mockReadLandingOrganizationSurface,
+}))
 
 import { APP_ENTRY_PATH, WORKSPACES_PATH } from '@/lib/navigation/paths'
+import { SHELL_PATH_HEADER } from '@/lib/navigation/shell-scope'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import {
   blockedWorkspaceEntryHref,
@@ -139,28 +147,32 @@ describe('resolveProductRedirect', () => {
     expect(resolve(href, { access: NO_SURFACE, workspaceOrganizationId: 'org-1' })).toBeNull()
   })
 
-  it.each(['/o/org-1', '/o/org-1/home', '/o/org-1/people'])(
-    'sends %s to the workspace entry for a member with nothing on the organization surface',
+  it.each(['/o/org-1', '/o/org-1/home', '/o/org-1/chat'])(
+    'sends %s to Connect for a member with nothing else on the organization surface',
     (href) => {
       expect(resolve(href, { access: NO_SURFACE })).toEqual({
-        href: WORKSPACES_PATH,
+        href: '/o/org-1/connect',
         permanent: false,
       })
     }
   )
 
-  it('keeps the query when the gate sends a member to the workspace entry', () => {
-    expect(resolve('/o/org-1/home?redirect=settings', { access: NO_SURFACE })?.href).toBe(
-      `${WORKSPACES_PATH}?redirect=settings`
+  it('keeps the query when the organization root opens its landing', () => {
+    expect(resolve('/o/org-1?tab=skills', { access: NO_SURFACE })?.href).toBe(
+      '/o/org-1/connect?tab=skills'
     )
   })
 
-  it.each(['/o/org-1/settings', '/o/org-1/settings/general', '/o/org-1/settings/billing'])(
-    'leaves %s to Settings for a member with nothing on the organization surface',
-    (href) => {
-      expect(resolve(href, { access: NO_SURFACE })).toBeNull()
-    }
-  )
+  it.each([
+    '/o/org-1/connect',
+    '/o/org-1/connect/github',
+    '/o/org-1/people',
+    '/o/org-1/settings',
+    '/o/org-1/settings/general',
+    '/o/org-1/settings/billing',
+  ])('renders %s for a member with nothing else on the organization surface', (href) => {
+    expect(resolve(href, { access: NO_SURFACE })).toBeNull()
+  })
 
   it('leaves another organization whose id shares the prefix to its own gates', () => {
     expect(resolve('/o/org-10/home', { access: NO_SURFACE })).toBeNull()
@@ -169,7 +181,7 @@ describe('resolveProductRedirect', () => {
   it.each([
     [{}, '/o/org-1/home'],
     [{ memberScoped: false }, '/o/org-1/home'],
-    [{ mothershipAvailable: false }, WORKSPACES_PATH],
+    [{ mothershipAvailable: false }, '/o/org-1/connect'],
     [{ mothershipAvailable: false, memberScoped: false, people: true }, '/o/org-1/people'],
     [
       { mothershipAvailable: false, memberScoped: false, simLinks: true },
@@ -186,23 +198,25 @@ describe('resolveProductRedirect', () => {
     expect(resolve('/o/org-1/home')).toBeNull()
     expect(resolve('/o/org-1/home', { access: { memberScoped: false } })).toBeNull()
     expect(resolve('/o/org-1/home', { access: { mothershipAvailable: false } })?.href).toBe(
-      WORKSPACES_PATH
+      '/o/org-1/connect'
     )
     expect(
       resolve('/o/org-1/home', {
         access: { mothershipAvailable: false, memberScoped: false, people: true },
       })?.href
-    ).toBe(WORKSPACES_PATH)
+    ).toBe('/o/org-1/people')
   })
 
   it('sends a member without chat from a chat page where Home sends them', () => {
     for (const href of ['/o/org-1/chat', '/o/org-1/chat/chat-1', '/o/org-1/chat/chat-1/extra']) {
       expect(resolve(href)).toBeNull()
-      expect(resolve(href, { access: { mothershipAvailable: false } })?.href).toBe(WORKSPACES_PATH)
+      expect(resolve(href, { access: { mothershipAvailable: false } })?.href).toBe(
+        '/o/org-1/connect'
+      )
       expect(
         resolve(href, { access: { mothershipAvailable: false, memberScoped: false, people: true } })
           ?.href
-      ).toBe(WORKSPACES_PATH)
+      ).toBe('/o/org-1/people')
     }
   })
 
@@ -244,7 +258,7 @@ describe('resolveProductRedirect', () => {
   })
 })
 
-describe('the organization gate, its landing and the workspace entry', () => {
+describe('the organization landing and the workspace entry', () => {
   const both = [false, true]
   const viewers = both.flatMap((chat) =>
     both.flatMap((memberScoped) =>
@@ -268,6 +282,7 @@ describe('the organization gate, its landing and the workspace entry', () => {
     '/o/org-1',
     '/o/org-1/home',
     '/o/org-1/people',
+    '/o/org-1/connect',
     '/o/org-1/chat',
     '/o/org-1/chat/chat-1',
     '/o/org-1/chat/chat-1/extra',
@@ -308,13 +323,23 @@ describe('the organization gate, its landing and the workspace entry', () => {
 })
 
 describe('an organization the viewer can no longer open', () => {
-  it('sends them from a retired one to the app entry, which the table never sends back', () => {
-    expect(deniedSurfaceHref(true)).toBe(APP_ENTRY_PATH)
+  const landing = organization()
+
+  it('sends them from a retired one to the same page where they land now', async () => {
+    documentHeaders.set(SHELL_PATH_HEADER, '/o/org-old/chat/chat-1?mode=assistant')
+    mockReadLandingOrganizationSurface.mockResolvedValue({ status: 'ok', organization: landing })
+    expect(await deniedSurfaceHref(true)).toBe('/o/org-1/chat/chat-1?mode=assistant')
+  })
+
+  it('sends them to the app entry, which the table never sends back, otherwise', async () => {
+    documentHeaders.set(SHELL_PATH_HEADER, '/o/org-old/home')
+    mockReadLandingOrganizationSurface.mockResolvedValue({ status: 'unavailable' })
+    expect(await deniedSurfaceHref(true)).toBe(APP_ENTRY_PATH)
     expect(resolve(APP_ENTRY_PATH)).toBeNull()
     expect(resolve(APP_ENTRY_PATH, { access: NO_SURFACE })).toBeNull()
   })
 
-  it('answers not found from one that excludes them', () => {
-    expect(deniedSurfaceHref(false)).toBeNull()
+  it('answers not found from one that excludes them', async () => {
+    expect(await deniedSurfaceHref(false)).toBeNull()
   })
 })

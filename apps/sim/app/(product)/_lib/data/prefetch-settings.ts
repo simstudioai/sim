@@ -41,6 +41,10 @@ import {
   dataRetentionKeys,
 } from '@/hooks/queries/utils/data-retention-keys'
 import {
+  ORGANIZATION_WORKSPACES_STALE_TIME,
+  organizationKeys,
+} from '@/hooks/queries/utils/organization-keys'
+import {
   PERMISSION_GROUPS_STALE_TIME,
   permissionGroupKeys,
 } from '@/hooks/queries/utils/permission-group-keys'
@@ -71,7 +75,7 @@ async function asViewer<T>(read: (principal: SessionPrincipal) => Promise<T>) {
 /** The organization's workspaces, as `useOrganizationWorkspaces` reads them. */
 function prefetchOrganizationWorkspaces(queryClient: QueryClient, organizationId: string) {
   return queryClient.prefetchQuery({
-    queryKey: permissionGroupKeys.orgWorkspaces(organizationId),
+    queryKey: organizationKeys.workspaces(organizationId),
     queryFn: () =>
       asViewer(async (principal) => {
         const { data } = await listPermissionGroupWorkspaces.execute({
@@ -83,7 +87,7 @@ function prefetchOrganizationWorkspaces(queryClient: QueryClient, organizationId
         })
         return response.workspaces
       }),
-    staleTime: PERMISSION_GROUPS_STALE_TIME,
+    staleTime: ORGANIZATION_WORKSPACES_STALE_TIME,
   })
 }
 

@@ -57,7 +57,7 @@ export function PermissionBulkSelect({ targets, controls }: PermissionBulkSelect
       actions={bulkAccessOptions(editable.every(controls.canRequest)).map((option) => ({
         id: option.value,
         label: option.label,
-        onSelect: () => controls.onSet(editable, option.value as PermissionGroupAccessState),
+        onSelect: () => controls.onSet(editable, option.value),
       }))}
     />
   )
@@ -70,12 +70,16 @@ interface StatusFilterProps {
 
 /** The toolbar filter every permission tab shares: show all, or only one access state. */
 export function StatusFilter({ value, onChange }: StatusFilterProps) {
+  const options = statusFilterOptions(value)
   return (
     <Menu
       label='Filter by access'
       value={value}
-      options={statusFilterOptions(value)}
-      onValueChange={(next) => onChange(next as PermissionStatusFilter)}
+      options={options}
+      onValueChange={(next) => {
+        const picked = options.find((option) => option.value === next)
+        if (picked) onChange(picked.value)
+      }}
     />
   )
 }
@@ -107,6 +111,7 @@ function PermissionRow({
   const inheritedFrom = controls.getInheritedFrom(target)
   const state = controls.getState(target)
   const rowDisabled = disabled || controls.isInherited(target)
+  const options = accessStateOptions(controls.canRequest(target), state, rowDisabled)
   const explanation = [
     description,
     inheritedFrom &&
@@ -122,10 +127,13 @@ function PermissionRow({
           <Menu
             label={label}
             value={state}
-            options={accessStateOptions(controls.canRequest(target), state, rowDisabled)}
+            options={options}
             disabled={rowDisabled}
             disabledReason={rowDisabled ? explanation || undefined : undefined}
-            onValueChange={(next) => controls.onSet([target], next as PermissionGroupAccessState)}
+            onValueChange={(next) => {
+              const picked = options.find((option) => option.value === next)
+              if (picked) controls.onSet([target], picked.value)
+            }}
           />
         </ActionRow>
       </SettingsRow>
@@ -168,9 +176,19 @@ export function PlatformPermissionRow({
   )
 }
 
+/** One choice in a grid, with the policy target it edits. */
+export interface PermissionGridItem {
+  id: string
+  label: string
+  target: AccessRequestTarget
+}
+
+function modelItem(id: string): PermissionGridItem {
+  return { id, label: id, target: { kind: 'model', id } }
+}
+
 interface PermissionGridProps extends ControlsProps {
-  items: readonly { id: string; label: string }[]
-  kind: 'model' | 'tool' | 'knowledge_connector' | 'file_share_auth' | 'chat_deploy_auth'
+  items: readonly PermissionGridItem[]
   loading?: boolean
   searchLabel: string
   emptyLabel: string
@@ -179,7 +197,6 @@ interface PermissionGridProps extends ControlsProps {
 /** Searches items of one target kind and limits bulk edits to the visible, editable rows. */
 export function PermissionGrid({
   items,
-  kind,
   loading,
   searchLabel,
   emptyLabel,
@@ -193,7 +210,6 @@ export function PermissionGrid({
       (item) => item.label.toLowerCase().includes(query) || item.id.toLowerCase().includes(query)
     )
     .sort((a, b) => compareText(a.label, b.label))
-  const targetFor = (id: string) => ({ kind, id }) as AccessRequestTarget
   if (loading) return null
   if (!items.length) return <EmptyState title={emptyLabel} />
   return (
@@ -209,7 +225,7 @@ export function PermissionGrid({
         }
       >
         <PermissionBulkSelect
-          targets={filtered.map((item) => targetFor(item.id))}
+          targets={filtered.map((item) => item.target)}
           controls={controls}
         />
       </ControlBar>
@@ -218,7 +234,7 @@ export function PermissionGrid({
         {filtered.map((item) => (
           <PermissionRow
             key={item.id}
-            target={targetFor(item.id)}
+            target={item.target}
             label={item.label}
             controls={controls}
           />
@@ -235,7 +251,7 @@ function DynamicProviderModels({ provider, controls }: ControlsProps & { provide
   if (isError && !data) {
     return (
       <FailureNotice
-        message={getErrorMessage(error, 'Could not load models')}
+        message={getErrorMessage(error, 'Failed to load models')}
         retrying={isFetching}
         onRetry={() => void refetch()}
       />
@@ -243,8 +259,7 @@ function DynamicProviderModels({ provider, controls }: ControlsProps & { provide
   }
   return (
     <PermissionGrid
-      items={(data?.models ?? []).map((id) => ({ id, label: id }))}
-      kind='model'
+      items={(data?.models ?? []).map(modelItem)}
       loading={isPending}
       searchLabel='Search models…'
       emptyLabel='No models available for this provider'
@@ -277,8 +292,7 @@ export function ProviderRow({ providerId, model, controls }: ProviderRowProps) {
         <DynamicProviderModels provider={providerId} controls={childControls} />
       ) : (
         <PermissionGrid
-          items={model.providerModels(providerId).map((id) => ({ id, label: id }))}
-          kind='model'
+          items={model.providerModels(providerId).map(modelItem)}
           searchLabel='Search models…'
           emptyLabel='No models available for this provider'
           controls={childControls}
@@ -323,8 +337,9 @@ export function BlockToolRow({ block, controls }: BlockToolRowProps) {
     >
       {block.tools.length ? (
         <PermissionGrid
-          items={block.tools}
-          kind='tool'
+          items={block.tools.map(
+            ({ id, label }): PermissionGridItem => ({ id, label, target: { kind: 'tool', id } })
+          )}
           searchLabel='Search tools…'
           emptyLabel='This integration exposes no configurable tools'
           controls={childControls}

@@ -46,7 +46,7 @@ async function getWorkspacePermissionsForAuthorizedViewer(
   const ws = resolvedWorkspace ?? (await getWorkspaceWithOwner(workspaceId))
   const [members, includeInheritedAdmins] = await Promise.all([
     ws ? getUsersWithPermissions(workspaceId, ws) : [],
-    canViewInheritedAdmins(ws?.organizationId ?? null, userId),
+    canViewInheritedAdmins(ws?.teamOrganizationId ?? null, userId),
   ])
   const users = includeInheritedAdmins ? members : members.filter((row) => row.hasWorkspaceGrant)
 

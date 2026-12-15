@@ -73,9 +73,14 @@ async function createOrganization(kind: 'team' | 'personal' = 'team') {
   return { id, ownerId }
 }
 
+/**
+ * A team workspace when `organization` is given; otherwise a personal workspace, organization-less
+ * or (with `personalOrganizationId`) in its owner's personal organization, billed to the owner.
+ */
 async function createWorkspace(params: {
   ownerId: string
   organization?: { id: string; ownerId: string }
+  personalOrganizationId?: string
   forkedFromWorkspaceId?: string
 }) {
   const id = generateId()
@@ -84,7 +89,7 @@ async function createWorkspace(params: {
     id,
     name: `Workspace ${id}`,
     ownerId: params.ownerId,
-    organizationId: params.organization?.id ?? null,
+    organizationId: params.organization?.id ?? params.personalOrganizationId ?? null,
     workspaceMode: params.organization ? WORKSPACE_MODE.ORGANIZATION : WORKSPACE_MODE.PERSONAL,
     billedAccountUserId: params.organization?.ownerId ?? params.ownerId,
     forkedFromWorkspaceId: params.forkedFromWorkspaceId ?? null,
@@ -299,6 +304,50 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(replayed.sourceOrganizationImpact.unpublishedCustomBlocks.map(({ id }) => id)).toEqual([
       outbound.id,
     ])
+  })
+
+  it('moves a workspace out of its owner’s personal organization', async () => {
+    const personal = await createOrganization('personal')
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({
+      ownerId: personal.ownerId,
+      personalOrganizationId: personal.id,
+    })
+
+    const preflight = await getWorkspaceMovePreflight(workspaceId, destination.id)
+    expect(preflight.blockers).toEqual([])
+    expect(preflight.sourceOrganization?.id).toBe(personal.id)
+
+    const operationId = newOperationId()
+    const applied = await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      expectedOwnerId: personal.ownerId,
+      auditOperationId: operationId,
+      operationCorrelationId: operationId,
+      durableOperationId: operationId,
+    })
+
+    expect(applied.sourceOrganization?.id).toBe(personal.id)
+    expect(await readWorkspace(workspaceId)).toEqual({
+      organizationId: destination.id,
+      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+      billedAccountUserId: destination.ownerId,
+    })
+  })
+
+  it('refuses a personal-mode workspace assigned to a team as drift', async () => {
+    const team = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({
+      ownerId: team.ownerId,
+      personalOrganizationId: team.id,
+    })
+
+    await expect(getWorkspaceMovePreflight(workspaceId, destination.id)).rejects.toMatchObject<
+      Partial<WorkspaceMoveError>
+    >({ code: 'already-organization-workspace' })
   })
 
   it('refuses a personal organization as the destination', async () => {

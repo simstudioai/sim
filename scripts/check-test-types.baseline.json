@@ -14,9 +14,6 @@
   "apps/sim/app/(site)/desktop/connect/page.test.tsx": {
     "TS2345": 1
   },
-  "apps/sim/app/.well-known/oauth-protected-resource/api/mcp/search/organizations/[organizationId]/route.ts": {
-    "TS18048": 1
-  },
   "apps/sim/app/api/auth/[...all]/route.test.ts": {
     "TS2554": 8
   },
@@ -60,7 +57,7 @@
     "TS2554": 4
   },
   "apps/sim/app/api/billing/route.test.ts": {
-    "TS2554": 4
+    "TS2554": 1
   },
   "apps/sim/app/api/billing/update-cost/route.test.ts": {
     "TS2554": 50
@@ -549,12 +546,6 @@
   },
   "apps/sim/components/mothership-chat/user-input/components/prompt-editor/use-prompt-editor.test.tsx": {
     "TS2322": 1
-  },
-  "apps/sim/components/settings/navigation.test.ts": {
-    "TS2741": 1
-  },
-  "apps/sim/components/settings/sections/general/components/privacy-view.test.tsx": {
-    "TS2550": 2
   },
   "apps/sim/components/tables/hooks/use-table-event-stream.test.ts": {
     "TS2739": 3
@@ -1062,9 +1053,6 @@
   "apps/sim/lib/credentials/orchestration/index.test.ts": {
     "TS2352": 2,
     "TS2493": 2
-  },
-  "apps/sim/lib/credentials/secret-mount-options.test.ts": {
-    "TS2322": 1
   },
   "apps/sim/lib/custom-tools/application/use-cases.test.ts": {
     "TS2322": 2

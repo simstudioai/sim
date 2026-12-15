@@ -8,8 +8,9 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { CopyField } from '@sim/emcn/field/value-fields'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
+import { ConnectorSettingsFields } from '@/app/(product)/_components/connector-settings-fields/connector-settings-fields'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import {
   ActionRow,
@@ -27,7 +28,9 @@ import {
   describeSearchSource,
   getConnectorSyncState,
   useConnectorActions,
+  useConnectorSettingsForm,
   useOAuthReturnForKBConnectors,
+  useOrganizationConnectorScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
@@ -35,15 +38,15 @@ import {
   type ConnectorData,
   type ConnectorDetailData,
   type ResourceScope,
-  useConnectorSettingsForm,
   useSourceConnection,
   useSourceIntegrationStatus,
 } from '@/app/(product)/_lib/data/search-sources'
 import { requestSettingsLeave } from '@/app/(product)/_lib/data/settings-guard'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { ExternalLink } from '@/app/(product)/o/[organizationId]/settings/_components/section-parts/external-link'
-import { ConnectorSettingsFields } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/connector-settings-fields'
 import { sourceTypeMeta } from '@/app/(product)/o/[organizationId]/settings/_components/sections/integrations/model'
+
+type OrganizationScope = Extract<ResourceScope, { kind: 'organization' }>
 
 interface SourceDetailProps {
   connectorId: string
@@ -53,7 +56,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
   const { organization, viewer } = useOrganization()
   const surface = useSurfaceScope()
   const router = useRouter()
-  const scope: ResourceScope = { kind: 'organization', organizationId: organization.id }
+  const scope: OrganizationScope = { kind: 'organization', organizationId: organization.id }
   const backHref = surfaceHref(surface, '/settings/integrations')
   const { knowledgeBaseId, indexPending, connector, syncing, failure } = useSourceConnection(
     scope,
@@ -76,7 +79,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
         <EmptyState title='This connection is no longer available' />
       ) : (
         <FailureNotice
-          message={getErrorMessage(failure.error, 'Could not load connection')}
+          message={getErrorMessage(failure.error, 'Failed to load connection')}
           retrying={failure.retrying}
           onRetry={failure.retry}
         />
@@ -120,7 +123,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
       queryError={
         failure ? (
           <FailureNotice
-            message={getErrorMessage(failure.error, 'Could not refresh connection')}
+            message={getErrorMessage(failure.error, 'Failed to refresh connection')}
             retrying={failure.retrying}
             onRetry={failure.retry}
           />
@@ -133,7 +136,7 @@ export function SourceDetail({ connectorId }: SourceDetailProps) {
 interface SourceDetailContentProps {
   connector: ConnectorDetailData
   syncing: boolean
-  scope: ResourceScope
+  scope: OrganizationScope
   backHref: string
   backText: string
   queryError?: ReactNode
@@ -218,7 +221,7 @@ function SourceDetailContent({
 interface SourceSettingsEditorProps {
   connector: ConnectorData
   syncing: boolean
-  scope: ResourceScope
+  scope: OrganizationScope
   title: string
   description?: string
   queryError?: ReactNode
@@ -271,13 +274,21 @@ function SourceSettingsForm({
   onDiscard,
 }: SourceSettingsFormProps) {
   const form = useConnectorSettingsForm({
+    connectorScope: useOrganizationConnectorScope(scope),
     connector: baseline,
     syncing,
-    scope,
     knowledgeBaseId: connector.knowledgeBaseId,
     isSearchIndex: true,
     onSaved,
   })
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const save = () => {
+    setSaveError(null)
+    form.save().catch((failure: unknown) => {
+      if (toError(failure).name !== 'AbortError')
+        setSaveError(getErrorMessage(failure, 'Could not save this source.'))
+    })
+  }
   const lifecycle = useConnectorActions({
     connector,
     knowledgeBaseId: connector.knowledgeBaseId,
@@ -325,7 +336,8 @@ function SourceSettingsForm({
         )}
         <FieldStack>
           <CopyField label='Source ID' value={connector.id} />
-          <ConnectorSettingsFields fields={form.fieldsProps} />
+          <ConnectorSettingsFields form={form} />
+          {saveError && <InlineNotice intent='danger' message={saveError} />}
         </FieldStack>
       </SettingsSection>
       <SettingsSaveBar
@@ -333,7 +345,7 @@ function SourceSettingsForm({
         saving={form.saving}
         blocked={!form.canSave}
         blockedReason={form.saveBlockedReason}
-        onSave={form.save}
+        onSave={save}
         onDiscard={onDiscard}
       />
       <AlertDialog

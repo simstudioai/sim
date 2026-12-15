@@ -7,11 +7,11 @@ import {
   type ShareAuthType,
   type ShareRecord,
   useDeploymentShape,
-  useFileAccess,
   useFileShare,
   useUpsertFileShare,
   validateAllowlistEntry,
 } from '@/app/(product)/_lib/data/files'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 
 export interface ShareDialogProps {
   open: boolean
@@ -64,7 +64,7 @@ export function useShareDialog({
     isError: isShareError,
     isFetchedAfterMount,
   } = useFileShare(workspaceId, fileId, { enabled: open })
-  const access = useFileAccess(workspaceId)
+  const access = useWorkspaceCapabilities(workspaceId)
   const upsertShare = useUpsertFileShare()
   const { features } = useDeploymentShape()
 
@@ -168,7 +168,7 @@ export function useShareDialog({
   }
 
   const accessHint = (() => {
-    if (isShareError) return 'Failed to load sharing settings. Close and try again.'
+    if (isShareError) return 'Sharing could not be loaded. Close and try again.'
     if (modeDisallowed) return 'This sharing method is disabled by an admin.'
     if (enableBlockedByPolicy) return 'Public sharing is disabled for this workspace by an admin.'
     if (effectiveMode === 'password')

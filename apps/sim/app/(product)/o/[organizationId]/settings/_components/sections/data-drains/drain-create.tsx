@@ -5,7 +5,6 @@ import { Button } from '@sim/emcn/button'
 import { Checkbox } from '@sim/emcn/checkbox'
 import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
-import { InlineNotice } from '@sim/emcn/status'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
 import {
@@ -141,7 +140,7 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
       toast.success('Drain created')
       onCreated(drain.id)
     } catch (error) {
-      toast.error("Couldn't create drain", { description: toError(error).message })
+      toast.error('Failed to create drain', { description: toError(error).message })
     }
   }
 
@@ -199,9 +198,6 @@ export function DrainCreate({ organizationId, onBack, onCreated }: DrainCreatePr
                 }}
               />
             ))}
-            {createDrain.error && (
-              <InlineNotice intent='danger' message={toError(createDrain.error).message} />
-            )}
           </FieldStack>
         </SettingsSection>
         <ActionRow>

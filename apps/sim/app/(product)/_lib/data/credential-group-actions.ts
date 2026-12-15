@@ -60,7 +60,9 @@ interface InviteFailure {
 
 /**
  * The Credential Groups edits, filled by the session's example on fixtures and by the organization
- * account mutations on live data. Each settles with its change, so a dialog holds on it.
+ * account mutations on live data. Each settles with its change, so a dialog holds on it. `setUp`,
+ * `reinvite` and `resend` start from a button or menu and raise a failure as a toast; the rest
+ * reject, and the dialog that started them shows the reason.
  */
 export interface CredentialGroupActions {
   setUp: () => Promise<void>
@@ -125,26 +127,6 @@ export function useLiveWorkspaceGrantSearch(organizationId: string): WorkspaceGr
     loading: waiting || search.isPending,
     error: search.error?.message,
     retry: () => void search.refetch(),
-  }
-}
-
-/** The example's search: its workspaces without access, filtered in place. */
-export function useFixtureWorkspaceGrantSearch(
-  workspaces: readonly { id: string; name: string }[],
-  grants: readonly WorkspaceGrant[]
-): WorkspaceGrantSearch {
-  const [query, setQuery] = useState('')
-  const term = query.trim().toLowerCase()
-  return {
-    query,
-    setQuery,
-    setOpen: () => {},
-    matches: workspaces.filter(
-      (workspace) =>
-        !grants.some((grant) => grant.workspaceId === workspace.id) &&
-        workspace.name.toLowerCase().includes(term)
-    ),
-    loading: false,
   }
 }
 
@@ -289,31 +271,26 @@ export function useLiveCredentialGroupActions(
       router.refresh()
     },
     saveGrants: async (grants) => {
-      try {
-        await updateAccess.mutateAsync({
-          organizationId,
-          revision: management.accessRevision,
-          grants: grants.map((grant) => ({
-            workspaceId: grant.workspaceId,
-            access:
-              grant.types === 'all'
-                ? { mode: 'all' as const }
-                : {
-                    mode: 'selected' as const,
-                    credentialTypes: grant.types.map((type) => {
-                      if (!isOrganizationCredentialType(type))
-                        throw new Error(`Unknown credential type ${type}`)
-                      return type
-                    }),
-                  },
-          })),
-        })
-        toast.success('Workspace access updated')
-        router.refresh()
-      } catch (error) {
-        toast.error(getErrorMessage(error, 'Could not update workspace access'))
-        throw error
-      }
+      await updateAccess.mutateAsync({
+        organizationId,
+        revision: management.accessRevision,
+        grants: grants.map((grant) => ({
+          workspaceId: grant.workspaceId,
+          access:
+            grant.types === 'all'
+              ? { mode: 'all' as const }
+              : {
+                  mode: 'selected' as const,
+                  credentialTypes: grant.types.map((type) => {
+                    if (!isOrganizationCredentialType(type))
+                      throw new Error(`Unknown credential type ${type}`)
+                    return type
+                  }),
+                },
+        })),
+      })
+      toast.success('Workspace access updated')
+      router.refresh()
     },
   }
 }

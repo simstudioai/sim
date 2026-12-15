@@ -454,20 +454,17 @@ export async function attachOwnedWorkspacesToOrganizationTx(
   const personalMemberIds = new Set(
     memberships.filter((row) => row.kind === 'personal').map((row) => row.userId)
   )
-  const differentOrgMembers = workspaceMemberIds.filter((userId) => {
+  const differentOrgMembers = workspaceMemberIds.flatMap((userId) => {
     const currentOrganizationId = membershipByUser.get(userId)
     return currentOrganizationId !== undefined && currentOrganizationId !== organizationId
+      ? [{ userId, organizationId: currentOrganizationId }]
+      : []
   })
   if (externalMemberPolicy === 'reject' && differentOrgMembers.length > 0) {
-    throw new WorkspaceOrganizationMembershipConflictError(
-      differentOrgMembers.map((userId) => ({
-        userId,
-        organizationId: membershipByUser.get(userId) as string,
-      }))
-    )
+    throw new WorkspaceOrganizationMembershipConflictError(differentOrgMembers)
   }
   const skippedMembers: Array<{ userId: string; reason: string }> = differentOrgMembers.map(
-    (userId) => ({
+    ({ userId }) => ({
       userId,
       reason: 'Already a member of another organization; kept as external workspace member',
     })

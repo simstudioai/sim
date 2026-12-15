@@ -2,16 +2,13 @@
 
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
-import { EmptyState } from '@sim/emcn/empty-state'
 import { Pagination } from '@sim/emcn/pagination'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice, InlineNotice, StatusTag } from '@sim/emcn/status'
 import { MyRequestModal } from '@/app/(product)/_components/access-requests/my-request-modal'
 import { RequestAccessModal } from '@/app/(product)/_components/request-access-modal/request-access-modal'
-import {
-  SettingsRow,
-  SettingsSurface,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
 import type { RequestScope, RequestTarget, useMyRequests } from '@/app/(product)/_lib/data/requests'
 import { useRequestsUrl } from '@/app/(product)/_lib/data/requests'
 
@@ -36,58 +33,60 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
         />
       )}
       {mine.paused && (
-        <InlineNotice message='Your organization has paused new requests. Your request history is still available.' />
+        <InlineNotice message='Your organization has paused new requests; your request history stays available' />
       )}
       {mine.searching || mine.loading ? null : mine.error ? (
         <FailureNotice
-          title='Unable to load access requests'
+          title='Failed to load access requests'
           message={mine.error.message}
           retrying={mine.fetching}
           onRetry={mine.retry}
         />
       ) : view === 'requests' ? (
-        mine.rows.length === 0 ? (
-          <EmptyState
-            title={mine.page > 0 ? 'No requests on this page' : 'No requests yet'}
-            description={
-              mine.page > 0
-                ? 'Go to the previous page to see your requests.'
-                : 'Requests you send will appear here.'
-            }
-          />
-        ) : (
-          <SettingsSurface>
-            {mine.rows.map((row) => (
-              <SettingsRow key={row.id} label={row.title} description={row.date}>
-                <>
-                  <StatusTag label={row.status.label} intent={row.status.intent} />
-                  <Button size='sm' onClick={() => viewRequest(row.id)}>
-                    View
-                  </Button>
-                </>
-              </SettingsRow>
-            ))}
-          </SettingsSurface>
-        )
-      ) : !mine.hasOrganization ? (
-        <EmptyState title='Access requests are available in organization workspaces.' />
-      ) : mine.entries.length === 0 ? (
-        <EmptyState
-          title={
-            mine.query
-              ? 'No matching requests'
+        <SettingsList
+          title='My requests'
+          empty={
+            mine.rows.length > 0
+              ? undefined
               : mine.page > 0
-                ? 'No more access to request'
-                : 'Nothing to request in this organization'
+                ? {
+                    title: 'No requests on this page',
+                    description: 'Go to the previous page to see your requests',
+                  }
+                : { title: 'No requests yet', description: 'Requests you send appear here' }
           }
-          action={
-            mine.query ? (
-              <Button onClick={() => mine.setSearch('')}>Clear search</Button>
-            ) : undefined
-          }
-        />
+        >
+          {mine.rows.map((row) => (
+            <SettingsRow key={row.id} label={row.title} description={row.date}>
+              <>
+                <StatusTag label={row.status.label} intent={row.status.intent} />
+                <Button size='sm' onClick={() => viewRequest(row.id)}>
+                  View
+                </Button>
+              </>
+            </SettingsRow>
+          ))}
+        </SettingsList>
       ) : (
-        <SettingsSurface>
+        <SettingsList
+          title='Browse access'
+          empty={
+            !mine.hasOrganization
+              ? { title: 'Access requests are available in organization workspaces' }
+              : mine.entries.length > 0
+                ? undefined
+                : {
+                    title: mine.query
+                      ? 'No matching requests'
+                      : mine.page > 0
+                        ? 'No more access to request'
+                        : 'Nothing to request in this organization',
+                    action: mine.query ? (
+                      <Button onClick={() => mine.setSearch('')}>Clear search</Button>
+                    ) : undefined,
+                  }
+          }
+        >
           {mine.entries.map((entry) => (
             <SettingsRow key={entry.key} label={entry.label}>
               <>
@@ -110,7 +109,7 @@ export function MyRequests({ scope, view, mine }: MyRequestsProps) {
               </>
             </SettingsRow>
           ))}
-        </SettingsSurface>
+        </SettingsList>
       )}
       {(mine.page > 0 || mine.hasMore) && (
         <Pagination

@@ -112,10 +112,6 @@ export const uploadSessionMockFns = {
 export const uploadSessionMock = {
   UPLOAD_SESSION_PUT_MAX_BYTES: 50 * 1024 * 1024,
   UPLOAD_SESSION_PART_SIZE: 8 * 1024 * 1024,
-  UPLOAD_SESSION_LOCAL_PUT_MAX_BYTES: 8 * 1024 * 1024,
-  UPLOAD_SESSION_MAX_PART_URLS: 100,
-  UPLOAD_SESSION_TTL_MS: 24 * 60 * 60 * 1000,
-  UPLOAD_SESSION_ASSET_MAX_BYTES: 5 * 1024 * 1024,
   UploadSessionError: MockUploadSessionError,
   createUploadSession: uploadSessionMockFns.mockCreateUploadSession,
   getOwnedUploadSession: uploadSessionMockFns.mockGetOwnedUploadSession,

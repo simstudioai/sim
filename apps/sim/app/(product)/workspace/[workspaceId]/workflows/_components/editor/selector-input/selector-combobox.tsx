@@ -4,6 +4,7 @@ import { type DragEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { type SubBlockConfig, useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor'
+import { readConnectionDrop } from '@/app/(product)/_lib/data/workflow-editor/code'
 import {
   getSelectorManifestEntry,
   type SelectorClientContext,
@@ -27,18 +28,6 @@ import { ShortInput } from '@/app/(product)/workspace/[workspaceId]/workflows/_c
 /** A run-time reference resolves later, so it is never looked up or matched against the list. */
 function isReference(value: string): boolean {
   return value.startsWith('<') || value.includes('{{')
-}
-
-/** Whether a drop carries a block connection from the canvas, the start of a reference. */
-function isConnectionDrop(event: DragEvent<HTMLElement>): boolean {
-  try {
-    const data: unknown = JSON.parse(event.dataTransfer.getData('application/json') || 'null')
-    return (
-      typeof data === 'object' && data !== null && 'type' in data && data.type === 'connectionBlock'
-    )
-  } catch {
-    return false
-  }
 }
 
 function readMultiValue(source: unknown): string[] {
@@ -206,7 +195,7 @@ export function SelectorCombobox({
     if (acceptsDrop) event.preventDefault()
   }
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
-    if (!acceptsDrop || !isConnectionDrop(event)) return
+    if (!acceptsDrop || !readConnectionDrop(event.dataTransfer)) return
     event.preventDefault()
     setStoreValue('')
     setReferenceMode(true)

@@ -180,8 +180,10 @@ export function ExpandedCell({
           key={`${expandedCell.rowId}:${expandedCell.columnKey ?? expandedCell.columnName}`}
           initialValue={
             target.column.type === 'date'
-              ? storageToDisplay(formatValueForInput(target.value, 'date'), { seconds: true })
-              : formatValueForInput(target.value, target.column.type)
+              ? storageToDisplay(formatValueForInput(target.value, target.column), {
+                  seconds: true,
+                })
+              : formatValueForInput(target.value, target.column)
           }
           column={target.column}
           rowId={target.row.id}

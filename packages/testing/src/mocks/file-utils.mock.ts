@@ -510,7 +510,6 @@ function extractWorkspaceIdFromExecutionKey(key: string): string | null {
  */
 export const fileUtilsMockFns = {
   mockGetContentType: vi.fn(getContentType),
-  mockIsSupportedFileType: vi.fn((mimeType: string) => mimeType.toLowerCase() in MIME_TYPE_MAPPING),
   mockIsImageFileType: vi.fn((mimeType: string) => getContentType(mimeType) === 'image'),
   mockBufferToBase64: vi.fn((buffer: Buffer) => buffer.toString('base64')),
   mockCreateFileContent: vi.fn((fileBuffer: Buffer, mimeType: string) =>
@@ -563,17 +562,6 @@ export const fileUtilsMockFns = {
     const extension = getExtensionFromMimeType(contentType)
     return extension ? `${fileName}.${extension}` : fileName
   }),
-  mockFormatFileSize: vi.fn(
-    (bytes: number, options?: { includeBytes?: boolean; precision?: number }) => {
-      if (bytes === 0) return '0 Bytes'
-      const k = 1024
-      const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
-      const precision = options?.precision ?? 1
-      const i = Math.floor(Math.log(bytes) / Math.log(k))
-      if (i === 0 && !(options?.includeBytes ?? false)) return '0 Bytes'
-      return `${Number.parseFloat((bytes / k ** i).toFixed(precision))} ${sizes[i]}`
-    }
-  ),
   mockValidateKnowledgeBaseFile: vi.fn(
     (file: { size: number; name: string }, maxSizeBytes: number = 100 * 1024 * 1024) => {
       if (file.size > maxSizeBytes) {
@@ -725,7 +713,6 @@ export const fileUtilsMock = {
   MAX_TEXT_EXTRACTION_BYTES: 25 * 1024 * 1024,
   MAX_RENDERED_DOCUMENT_BYTES: 50 * 1024 * 1024,
   getContentType: fileUtilsMockFns.mockGetContentType,
-  isSupportedFileType: fileUtilsMockFns.mockIsSupportedFileType,
   isImageFileType: fileUtilsMockFns.mockIsImageFileType,
   bufferToBase64: fileUtilsMockFns.mockBufferToBase64,
   createFileContent: fileUtilsMockFns.mockCreateFileContent,
@@ -745,7 +732,6 @@ export const fileUtilsMock = {
   isAbortError: fileUtilsMockFns.mockIsAbortError,
   getExtensionFromMimeType: fileUtilsMockFns.mockGetExtensionFromMimeType,
   ensureFileNameExtension: fileUtilsMockFns.mockEnsureFileNameExtension,
-  formatFileSize: fileUtilsMockFns.mockFormatFileSize,
   validateKnowledgeBaseFile: fileUtilsMockFns.mockValidateKnowledgeBaseFile,
   extractStorageKey: fileUtilsMockFns.mockExtractStorageKey,
   storageKeyOfStoredValue: fileUtilsMockFns.mockStorageKeyOfStoredValue,

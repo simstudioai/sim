@@ -13,7 +13,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { useStoreWithEqualityFn } from 'zustand/traditional'
 import { BlockTile } from '@/app/(product)/_components/workspace/workflows/canvas/block-tile/block-tile'
 import {
-  type BlockConfig,
   type BlockRetryConfig,
   buildCanonicalIndex,
   evaluateSubBlockCondition,
@@ -44,7 +43,6 @@ import {
   useWorkflowScope,
   useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflow-editor'
-import { Box } from '@/app/(product)/_lib/data/workflows'
 import { ActiveSearchTargetProvider } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/editor-panel/editor-panel.module.css'
 import { formatDisplayText } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/formatted-text'
@@ -64,20 +62,6 @@ const SUBFLOWS = {
   loop: { name: 'Loop', docsLink: 'https://docs.sim.ai/workflows/blocks/loop' },
   parallel: { name: 'Parallel', docsLink: 'https://docs.sim.ai/workflows/blocks/parallel' },
 } as const
-
-/** What the layout hook reads while no block is selected: nothing to lay out. */
-const NO_BLOCK_CONFIG: BlockConfig = {
-  type: '',
-  name: '',
-  description: '',
-  category: 'blocks',
-  bgColor: '',
-  icon: Box,
-  subBlocks: [],
-  tools: { access: [] },
-  inputs: {},
-  outputs: {},
-}
 
 /** A key that remounts an MCP field whenever the server or tool it depends on changes. */
 function subBlockKey(blockId: string, subBlock: SubBlockConfig, state: SubBlockValues): string {
@@ -105,7 +89,12 @@ export function EditorPanel() {
       clearCurrentBlock: state.clearCurrentBlock,
     }))
   )
-  const activeSearchTarget = usePanelEditorSearchStore((state) => state.activeSearchTarget)
+  // Deep-equal: the search panel re-publishes an equal target on most of its renders.
+  const activeSearchTarget = useStoreWithEqualityFn(
+    usePanelEditorSearchStore,
+    (state) => state.activeSearchTarget,
+    isEqual
+  )
   const currentWorkflow = useCurrentWorkflow()
   const currentBlock = currentBlockId ? currentWorkflow.getBlockById(currentBlockId) : null
   const blockConfig = currentBlock ? getBlock(currentBlock.type) : null
@@ -215,15 +204,14 @@ export function EditorPanel() {
     [subBlocksForCanonical, canonicalIndex.canonicalIdBySubBlockId, blockSubBlockValues]
   )
 
-  const { subBlocks, stateToUse } = useEditorSubblockLayout(
-    blockConfig ?? NO_BLOCK_CONFIG,
-    currentBlockId || '',
+  const { subBlocks, stateToUse: subBlockState } = useEditorSubblockLayout(
+    blockConfig ?? null,
+    currentBlockId,
     displayAdvancedOptions,
     triggerMode,
     activeWorkflowId,
     blockSubBlockValues
   )
-  const subBlockState = stateToUse as SubBlockValues
 
   const { regularSubBlocks, advancedOnlySubBlocks } = useMemo(() => {
     const regular: SubBlockConfig[] = []
@@ -266,9 +254,12 @@ export function EditorPanel() {
   const [editedName, setEditedName] = useState('')
   const renamingBlockIdRef = useRef<string | null>(null)
 
+  /** The match last scrolled to: a match scrolls into view once, when its field first renders. */
+  const scrolledMatchRef = useRef<string | null>(null)
   useEffect(() => {
     if (!activeSearchTarget || activeSearchTarget.blockId !== currentBlockId) return
     if (activeSearchTarget.targetKind === 'block-name') return
+    if (scrolledMatchRef.current === activeSearchTarget.matchId) return
     const container = subBlocksRef.current
     if (!container) return
     const target =
@@ -278,7 +269,9 @@ export function EditorPanel() {
       container.querySelector<HTMLElement>(
         `[data-workflow-search-canonical-id="${activeSearchTarget.canonicalSubBlockId}"]`
       )
-    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (!target) return
+    scrolledMatchRef.current = activeSearchTarget.matchId
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [activeSearchTarget, currentBlockId, subBlocks])
 
   const nameInputRef = useCallback((element: HTMLInputElement | null) => {

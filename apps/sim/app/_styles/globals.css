@@ -284,16 +284,13 @@
 }
 
 /**
- * CSS-based sidebar and panel widths to prevent SSR hydration mismatches.
- * Default widths are set here and updated via blocking script before React hydrates.
+ * CSS-based panel widths to prevent SSR hydration mismatches.
  *
  * @important These values must stay in sync with stores/constants.ts
  * @see stores/constants.ts for the source of truth
  */
 :root {
-  --sidebar-width: 0px; /* 0 outside workspace; blocking script always sets actual value on workspace pages */
-  --sidebar-collapsed-width: 48px; /* icon rail on web; desktop overrides to 0 before first paint */
-  --sidebar-expanded-width: 256px; /* SIDEBAR_WIDTH.DEFAULT; the width to restore to, held even while collapsed */
+  --sidebar-width: 0px; /* the site root renders no app sidebar */
   --desktop-title-bar-height: 0px; /* macOS traffic-light lane; desktop overrides before first paint */
   --workspace-content-title-bar-inset: 0px; /* lane the content pane must leave clear; only non-zero when the pane, not the sidebar, sits under it */
   --panel-width: 320px; /* PANEL_WIDTH.DEFAULT */
@@ -369,7 +366,6 @@
  * absent entirely, where this block never matches.
  */
 html[data-sim-desktop-title-bar="inset"] {
-  --sidebar-collapsed-width: 0px;
   --desktop-title-bar-height: max(env(titlebar-area-height, 38px), 38px);
 }
 

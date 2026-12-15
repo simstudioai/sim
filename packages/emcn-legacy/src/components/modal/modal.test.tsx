@@ -33,7 +33,7 @@ function renderedModalLayers() {
   )
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')
   if (!overlay || !contentLayer) throw new Error('Modal shell did not render')
-  return { contentLayer, dialog, overlay }
+  return { dialog, overlay }
 }
 
 function FullModal({ open = true }: { open?: boolean }) {
@@ -87,10 +87,7 @@ describe('native-surface modal preparation', () => {
     const layers = renderedModalLayers()
     expect(listener).toHaveBeenCalledOnce()
     expect(layers.overlay.style.visibility).toBe('hidden')
-    expect(layers.overlay.className).toContain('data-[state=open]:[animation-play-state:paused]')
-    expect(layers.contentLayer.className).toContain('pointer-events-auto')
     expect(layers.dialog?.style.visibility).toBe('hidden')
-    expect(layers.dialog?.className).toContain('data-[state=open]:[animation-play-state:paused]')
     expect(layers.dialog?.dataset.nativeSurfaceOcclusion).toBe('modal')
     expect(document.activeElement).toBe(backgroundInput)
     const blockedKey = new KeyboardEvent('keydown', {
@@ -118,10 +115,6 @@ describe('native-surface modal preparation', () => {
 
     const readyLayers = renderedModalLayers()
     expect(readyLayers.overlay.style.visibility).not.toBe('hidden')
-    expect(readyLayers.overlay.className).not.toContain(
-      'data-[state=open]:[animation-play-state:paused]'
-    )
-    expect(readyLayers.contentLayer.className).toContain('pointer-events-none')
     expect(readyLayers.dialog).not.toBeNull()
     expect(readyLayers.dialog?.style.visibility).not.toBe('hidden')
     const modalField = document.querySelector<HTMLInputElement>('[aria-label="Modal field"]')
@@ -162,10 +155,7 @@ describe('native-surface modal preparation', () => {
 
     expect(listener).toHaveBeenCalledOnce()
     expect(layers.overlay.style.visibility).toBe('hidden')
-    expect(layers.overlay.className).toContain('data-[state=open]:[animation-play-state:paused]')
-    expect(layers.contentLayer.className).toContain('pointer-events-auto')
     expect(layers.dialog?.style.visibility).toBe('hidden')
-    expect(layers.dialog?.className).toContain('data-[state=open]:[animation-play-state:paused]')
 
     await act(async () => {
       root?.render(<FullModal open={false} />)

@@ -1,5 +1,6 @@
 'use client'
 
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -32,17 +33,13 @@ import {
   useWorkflowScope,
   useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflow-editor'
-import {
-  checkEnvVarTrigger,
-  readConnectionDrop,
-} from '@/app/(product)/_lib/data/workflow-editor/code'
+import { placeCaret, readConnectionDrop } from '@/app/(product)/_lib/data/workflow-editor/code'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/code.module.css'
 import {
   PYTHON_AI_PROMPT,
   SHELL_AI_PROMPT,
 } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/code/wand-prompts'
-import { placeCaret } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/caret'
 import {
   highlightCode,
   highlightMaskedCode,
@@ -340,14 +337,9 @@ export const Code = memo(function Code({
     recordChange(newValue)
     const caret = dropPosition + 1
     setCursorPosition(caret)
-    setTimeout(() => {
-      if (!textarea) return
-      textarea.focus()
-      textarea.selectionStart = caret
-      textarea.selectionEnd = caret
-      setShowTags(true)
-      if (drop.sourceBlockId) setActiveSourceBlockId(drop.sourceBlockId)
-    })
+    setShowTags(true)
+    if (drop.sourceBlockId) setActiveSourceBlockId(drop.sourceBlockId)
+    placeCaret(textarea, caret)
   }
 
   const handleTagSelect = (newValue: string, newCursorPosition: number) => {

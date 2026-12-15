@@ -24,7 +24,6 @@ export const mothershipClientToolWaiterMockFns = {
 
 /** Static mock module for `@/lib/mothership/request/tools/client`. Covers every runtime export. */
 export const mothershipClientToolWaiterMock = {
-  waitForToolCompletion: mothershipClientToolWaiterMockFns.mockWaitForToolCompletion,
   waitForClientToolCompletion: mothershipClientToolWaiterMockFns.mockWaitForClientToolCompletion,
   waitForWorkflowToolCompletion:
     mothershipClientToolWaiterMockFns.mockWaitForWorkflowToolCompletion,

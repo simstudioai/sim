@@ -1,9 +1,8 @@
 import { db, isPrimaryPoolClient } from '@sim/db'
-import { member, organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import type { DbOrTx } from '@/lib/db/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SecurityPolicy')
 
@@ -68,14 +67,7 @@ export async function getMemberOrganizationId(
   if (cached) return cached.organizationId
 
   try {
-    const [row] = await executor
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
-      .limit(1)
-
-    const organizationId = row?.organizationId ?? null
+    const organizationId = (await getUserTeamMembership(userId, executor))?.organizationId ?? null
     if (isPrimaryPoolClient(executor)) {
       membershipCache.set(userId, { organizationId }, { ttl: membershipCacheTtlMs(organizationId) })
     }

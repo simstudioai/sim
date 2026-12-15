@@ -139,17 +139,22 @@ async function fetchWorkflowMcpTools(
   }
 }
 
-/**
- * Hook to fetch tools for a workflow MCP server
- */
-export function useWorkflowMcpTools(workspaceId: string, serverId: string | null) {
-  return useQuery({
-    queryKey: workflowMcpServerKeys.tools(workspaceId, serverId || ''),
-    queryFn: ({ signal }) => fetchWorkflowMcpTools(workspaceId, serverId!, signal),
+/** Query options for one workflow MCP server's tools, shared by the hook and `useQueries`. */
+export function workflowMcpToolsQueryOptions(workspaceId: string, serverId: string) {
+  return queryOptions({
+    queryKey: workflowMcpServerKeys.tools(workspaceId, serverId),
+    queryFn: ({ signal }) => fetchWorkflowMcpTools(workspaceId, serverId, signal),
     enabled: !!workspaceId && !!serverId,
     retry: false,
     staleTime: WORKFLOW_MCP_TOOLS_STALE_TIME,
   })
+}
+
+/**
+ * Hook to fetch tools for a workflow MCP server
+ */
+export function useWorkflowMcpTools(workspaceId: string, serverId: string | null) {
+  return useQuery(workflowMcpToolsQueryOptions(workspaceId, serverId ?? ''))
 }
 
 /**

@@ -109,7 +109,7 @@ export function ImportModal({ open, onOpenChange, onImported }: ImportModalProps
       open={open}
       onOpenChange={onOpenChange}
       title='Import from your browser'
-      description='Copy cookies, saved passwords, and address-bar suggestions into Sim. Your other browser stays unchanged and nothing is uploaded. Future changes are not synced.'
+      description='Copy cookies, saved passwords, and address-bar suggestions into Sim. Your other browser stays unchanged and nothing is uploaded. Future changes are not synced'
       confirmLabel='Import'
       confirmDisabled={loading || selected === null}
       onConfirm={() => (selected ? importFromBrowser(selected) : false)}

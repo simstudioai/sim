@@ -19,11 +19,6 @@ import { buildSearchCatalog, buildSearchIndex } from '@/lib/search/build'
 
 const logger = createLogger('DocsContent')
 const DOCS_ROOT = path.resolve(import.meta.dirname, '..')
-/** The Shiki scope mapping docs highlight with; it lives in emcn-legacy, outside the docs tree. */
-const SYNTAX_THEME_FILE = path.resolve(
-  DOCS_ROOT,
-  '../../packages/emcn-legacy/src/components/code/syntax-theme.ts'
-)
 /**
  * Files whose change can alter every page's output: their content keys the compile cache, and
  * `--watch` rebuilds when any of them changes.
@@ -34,7 +29,7 @@ const PIPELINE_FILES = [
   path.join(DOCS_ROOT, 'lib/content/markdown.ts'),
   path.join(DOCS_ROOT, 'lib/content/output.ts'),
   path.join(DOCS_ROOT, 'lib/shiki-theme.ts'),
-  SYNTAX_THEME_FILE,
+  path.join(DOCS_ROOT, 'lib/syntax-theme.ts'),
   path.join(DOCS_ROOT, 'components/workflow-preview/examples.ts'),
   path.join(DOCS_ROOT, 'components/workflow-preview/block-display-workflows.ts'),
   path.join(DOCS_ROOT, 'package.json'),

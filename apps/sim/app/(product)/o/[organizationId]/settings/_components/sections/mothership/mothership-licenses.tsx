@@ -8,23 +8,21 @@ import { TextField } from '@sim/emcn/field'
 import { CopyField } from '@sim/emcn/field/value-fields'
 import { DatePicker } from '@sim/emcn/picker/date-picker'
 import { FailureNotice } from '@sim/emcn/status'
+import { getErrorMessage } from '@sim/utils/errors'
+import { toast } from '@/lib/toast/sink'
 import {
   ActionRow,
   FieldStack,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import {
-  SettingsRow,
-  SettingsSection,
-} from '@/app/(product)/_components/settings-parts/settings-section'
+import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
   type LicenseDraft,
-  licenseGeneratorHref,
   type MothershipEnv,
+  useLicenseGenerator,
   useLicenseList,
 } from '@/app/(product)/_lib/data/mothership-admin'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
-import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
 import { formatCalendarDate, formatTimestamp } from '@/app/(product)/_lib/shared/time'
 
 const COLUMNS = [
@@ -35,10 +33,6 @@ const COLUMNS = [
 ] as const
 const EMPTY_DRAFT: LicenseDraft = { name: '', approvalReference: '', expirationDate: null }
 
-interface LicenseFormProps {
-  generate: (draft: LicenseDraft) => string
-}
-
 function expirationDate(value: string | null | undefined) {
   if (!value) return 'Never'
   return /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -46,29 +40,43 @@ function expirationDate(value: string | null | undefined) {
     : formatTimestamp(Date.parse(value), 'UTC')
 }
 
-function LicenseForm({ generate }: LicenseFormProps) {
+interface LicenseFormProps {
+  env: MothershipEnv
+}
+
+function LicenseForm({ env }: LicenseFormProps) {
+  const generator = useLicenseGenerator(env)
   const [draft, setDraft] = useState(EMPTY_DRAFT)
-  const [sample, setSample] = useState('')
+  const [key, setKey] = useState('')
   const name = draft.name.trim()
   const approval = draft.approvalReference.trim()
   useSettingsUnsavedGuard({
-    isDirty: Boolean(name || approval || draft.expirationDate || sample),
+    isDirty: Boolean(name || approval || draft.expirationDate || key),
+    navigationBlocked: generator.pending,
     onDiscard: () => {
       setDraft(EMPTY_DRAFT)
-      setSample('')
+      setKey('')
     },
   })
+  const generate = async () => {
+    try {
+      setKey(await generator.generate(draft))
+      setDraft(EMPTY_DRAFT)
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Failed to generate the license'))
+    }
+  }
   return (
     <SettingsSection title='Generate license'>
-      {sample ? (
+      {key ? (
         <FieldStack>
           <CopyField
-            label='Sample license key'
-            value={sample}
-            hint='This sample appears once and cannot activate a deployment.'
+            label='License key'
+            value={key}
+            hint='Copy it now. It won’t be shown again.'
           />
           <ActionRow>
-            <Button size='sm' onClick={() => setSample('')}>
+            <Button size='sm' onClick={() => setKey('')}>
               Done
             </Button>
           </ActionRow>
@@ -79,6 +87,7 @@ function LicenseForm({ generate }: LicenseFormProps) {
             placeholder='Company name'
             label='Enterprise name'
             required
+            disabled={generator.pending}
             value={draft.name}
             onChange={(value) => setDraft({ ...draft, name: value })}
           />
@@ -86,6 +95,7 @@ function LicenseForm({ generate }: LicenseFormProps) {
             placeholder='Order form or approval reference'
             label='Approval reference'
             required
+            disabled={generator.pending}
             value={draft.approvalReference}
             onChange={(value) => setDraft({ ...draft, approvalReference: value })}
           />
@@ -93,6 +103,7 @@ function LicenseForm({ generate }: LicenseFormProps) {
             label='Expiration'
             optional
             clearable
+            disabled={generator.pending}
             value={draft.expirationDate}
             onValueChange={(value) => setDraft({ ...draft, expirationDate: value })}
           />
@@ -100,13 +111,10 @@ function LicenseForm({ generate }: LicenseFormProps) {
             <Button
               variant='primary'
               size='sm'
-              disabled={!name || !approval}
-              onClick={() => {
-                setSample(generate(draft))
-                setDraft(EMPTY_DRAFT)
-              }}
+              disabled={!name || !approval || generator.pending}
+              onClick={() => void generate()}
             >
-              Generate license
+              {generator.pending ? 'Generating…' : 'Generate license'}
             </Button>
           </ActionRow>
         </FieldStack>
@@ -121,23 +129,9 @@ interface LicensesProps {
 
 export function MothershipLicenses({ env }: LicensesProps) {
   const list = useLicenseList(env)
-  const actions = useFixtureSettingsActions()
   return (
     <SectionStack>
-      {actions ? (
-        <LicenseForm generate={(draft) => actions.generateSampleLicense(env, draft)} />
-      ) : (
-        <SettingsSection title='Generate license'>
-          <SettingsRow
-            label='Enterprise license'
-            description='Issue a license using the approved order reference'
-          >
-            <Button size='sm' href={licenseGeneratorHref(env)}>
-              Generate license
-            </Button>
-          </SettingsRow>
-        </SettingsSection>
-      )}
+      <LicenseForm env={env} />
       {list.data ? (
         list.data.licenses.length ? (
           <DataTable
@@ -157,7 +151,7 @@ export function MothershipLicenses({ env }: LicensesProps) {
           <EmptyState title='No licenses in this environment' />
         )
       ) : list.status === 'error' ? (
-        <FailureNotice message='Couldn’t load licenses.' onRetry={list.retry} />
+        <FailureNotice message='Failed to load licenses' onRetry={list.retry} />
       ) : null}
     </SectionStack>
   )

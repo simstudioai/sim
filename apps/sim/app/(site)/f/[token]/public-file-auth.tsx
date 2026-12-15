@@ -68,7 +68,7 @@ export function PublicFileAuth({ token }: PublicFileAuthProps) {
         <AuthSubmitButton
           disabled={!password.trim()}
           loading={authenticate.isPending}
-          loadingLabel='Authenticating...'
+          loadingLabel='Authenticating…'
         >
           Continue
         </AuthSubmitButton>

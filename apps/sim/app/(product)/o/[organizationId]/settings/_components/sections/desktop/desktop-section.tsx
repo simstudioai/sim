@@ -79,18 +79,18 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
   const { pending: preferencePending, mutate: setPreference } = useDesktopPreferenceMutation(
     (bridge, key: DesktopPreferenceKey, value: boolean) =>
       bridge.settings.setPreference(key, value),
-    'Could not update desktop settings',
+    'Failed to update desktop settings',
     setPreferences
   )
   const { pending: preventSleepPending, mutate: setPreventSleep } = useDesktopPreferenceMutation(
     async (bridge, enabled: boolean) => bridge.settings.setPreventSleepWhileRunning?.(enabled),
-    'Could not update desktop settings',
+    'Failed to update desktop settings',
     setPreferences
   )
   const { pending: fullFileAccessPending, mutate: setFullFileAccess } =
     useDesktopPreferenceMutation(
       async (bridge, enabled: boolean) => bridge.settings.setFullFileAccess?.(enabled),
-      'Could not save file access settings. Your previous setting may return after restarting Sim.',
+      'Failed to save file access settings. Your previous setting may return after restarting Sim.',
       setPreferences
     )
 
@@ -98,14 +98,14 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
     useDesktopPreferenceMutation(
       async (bridge, shortcut: QuickChatShortcut | null) =>
         bridge.settings.setQuickChatShortcut?.(shortcut),
-      'Could not update the quick chat shortcut',
+      'Failed to update the quick chat shortcut',
       setPreferences
     )
   const { pending: meetingShortcutPending, mutate: setMeetingShortcut } =
     useDesktopPreferenceMutation(
       async (bridge, action: MeetingShortcutAction, shortcut: MeetingShortcut | null) =>
         bridge.settings.setMeetingShortcut?.(action, shortcut),
-      'Could not update the meeting shortcut',
+      'Failed to update the meeting shortcut',
       setPreferences
     )
 
@@ -113,7 +113,7 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
     return (
       <>
         <SettingsPageHeader />
-        <FailureNotice message='Could not load desktop settings' onRetry={retry} />
+        <FailureNotice message='Failed to load desktop settings' onRetry={retry} />
       </>
     )
   if (!data) return <SettingsPageHeader />

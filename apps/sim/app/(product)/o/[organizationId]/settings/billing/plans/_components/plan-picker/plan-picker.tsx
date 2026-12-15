@@ -6,7 +6,6 @@ import { DataTable } from '@sim/emcn/data-display'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { FailureNotice, StatusTag } from '@sim/emcn/status'
 import { ToggleGroup } from '@sim/emcn/toggle-group'
-import { useRouter } from 'next/navigation'
 import {
   DirectoryBack,
   DirectoryHeading,
@@ -17,58 +16,67 @@ import {
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
-import { usePlanHost, usePlanPicker } from '@/app/(product)/_lib/data/plans'
+import { usePlanBilling, usePlanPicker } from '@/app/(product)/_lib/data/plans'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 
 interface PlanPickerProps {
   organizationId: string
+  personal: boolean
+  /** Only the organization's admins change its plan; everyone else is told who does. */
+  canManage: boolean
   /** The page heading, chosen by the limit that sent the viewer here. */
   header: string
 }
 
-/** The organization's plans, reached from Billing's Explore plans and from usage-limit prompts. */
-export function PlanPicker({ organizationId, header }: PlanPickerProps) {
+/** The organization's plans, reached from Subscription's Explore plans and usage-limit prompts. */
+export function PlanPicker({ organizationId, personal, canManage, header }: PlanPickerProps) {
   const hrefFor = usePlatformHref()
   const scope = useSurfaceScope()
-  const billingHref = hrefFor(surfaceHref(scope, '/settings/billing'))
-  const host = usePlanHost(organizationId)
   return (
     <DirectoryPage>
-      <DirectoryBack href={billingHref} />
-      {host.status === 'ready' ? (
-        <Plans header={header} billingHref={billingHref} host={host} />
+      <DirectoryBack href={hrefFor(surfaceHref(scope, '/settings/billing'))} />
+      {canManage ? (
+        <ManagedPlans organizationId={organizationId} personal={personal} header={header} />
       ) : (
         <>
           <DirectoryHeading title={header} />
-          {host.status === 'error' && <FailureNotice message={host.message} onRetry={host.retry} />}
-          {host.status === 'none' && (
-            <EmptyState
-              title='Plans unavailable'
-              description='This organization has no workspace to bill yet.'
-            />
-          )}
+          <EmptyState
+            title='Plans unavailable'
+            description='Plans for this organization are managed by its administrators. Contact an organization admin to change its plan.'
+          />
         </>
       )}
     </DirectoryPage>
   )
 }
 
-interface PlansProps {
-  header: string
-  billingHref: string
-  host: Extract<ReturnType<typeof usePlanHost>, { status: 'ready' }>
+function ManagedPlans({ organizationId, personal, header }: Omit<PlanPickerProps, 'canManage'>) {
+  const plan = usePlanBilling(organizationId)
+  if (plan.status !== 'ready')
+    return (
+      <>
+        <DirectoryHeading title={header} />
+        {plan.status === 'error' && <FailureNotice message={plan.message} onRetry={plan.retry} />}
+      </>
+    )
+  return (
+    <Plans
+      organizationId={organizationId}
+      personal={personal}
+      billing={plan.billing}
+      header={header}
+    />
+  )
 }
 
-function Plans({ header, billingHref, host }: PlansProps) {
-  const router = useRouter()
+interface PlansProps extends Parameters<typeof usePlanPicker>[0] {
+  header: string
+}
+
+function Plans({ header, ...options }: PlansProps) {
   const [comparing, setComparing] = useState(false)
-  const picker = usePlanPicker({
-    hostContext: host.hostContext,
-    workspaceId: host.workspaceId,
-    onLeave: () => router.replace(billingHref),
-  })
-  if (picker.hidden) return null
+  const picker = usePlanPicker(options)
   if (picker.unavailable)
     return (
       <>

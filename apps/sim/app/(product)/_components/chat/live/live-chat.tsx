@@ -12,7 +12,6 @@ import {
   type ChatCards,
   ChatCardsProvider,
 } from '@/app/(product)/_components/chat/message/message-segments'
-import { ChatNavigationProvider } from '@/app/(product)/_components/chat/navigation/navigation'
 import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
 import { type OpenedChat, useLiveChatRuntime } from '@/app/(product)/_lib/data/chat'
 import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
@@ -34,8 +33,6 @@ const PLACEHOLDERS = {
 
 interface LiveChatSurfaceProps {
   destination: 'agent' | 'assistant'
-  /** Its links and cards open Sim's pages outside the frame, which must keep its own view. */
-  linksOpenOutside?: boolean
   children: ReactNode
 }
 
@@ -43,16 +40,10 @@ interface LiveChatSurfaceProps {
  * What a live conversation's messages read around them: where their sources count as opened from,
  * and the live credential, usage and receipt cards. The chat page and a chat a page embeds share it.
  */
-export function LiveChatSurface({
-  destination,
-  linksOpenOutside = false,
-  children,
-}: LiveChatSurfaceProps) {
+export function LiveChatSurface({ destination, children }: LiveChatSurfaceProps) {
   return (
     <SourceOpenSurfaceProvider surface={destination}>
-      <ChatNavigationProvider opensOutside={linksOpenOutside}>
-        <ChatCardsProvider value={CARDS}>{children}</ChatCardsProvider>
-      </ChatNavigationProvider>
+      <ChatCardsProvider value={CARDS}>{children}</ChatCardsProvider>
     </SourceOpenSurfaceProvider>
   )
 }

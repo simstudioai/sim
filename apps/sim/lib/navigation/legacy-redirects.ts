@@ -4,7 +4,12 @@
  * read that, after authorizing the viewer, so `next.config.ts` cannot redirect them statically.
  * Pure: the page passes the organization it read, and this decides the destination.
  */
-import { matchPathPattern, organizationRoutes, WORKSPACES_PATH } from '@/lib/navigation/paths'
+import {
+  matchPathPattern,
+  organizationRoutes,
+  WORKSPACES_PATH,
+  withQuery,
+} from '@/lib/navigation/paths'
 import { settingsAliasHref } from '@/lib/navigation/settings-aliases'
 import {
   getAccessRequestsSettingsHref,
@@ -139,11 +144,6 @@ function matchSettingsRedirect(segments: readonly string[]) {
     if (params) return { redirect, params }
   }
   return null
-}
-
-function withQuery(path: string, query: URLSearchParams): string {
-  const search = query.toString()
-  return search ? `${path}?${search}` : path
 }
 
 /**

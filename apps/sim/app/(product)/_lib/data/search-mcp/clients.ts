@@ -1,3 +1,4 @@
+import { isDatabricksHostname } from '@/lib/core/security/databricks-hosts'
 import { isOAuthAppOrigin, isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
 
 /** How a member connects one app to Sim Search: a URL, a terminal command, or a settings file. */
@@ -173,13 +174,6 @@ const SEARCH_MCP_CLIENTS: readonly SearchMcpClient[] = [
 ]
 
 /**
- * Databricks workspaces, each of which calls back to its own address. Mirrors
- * `DATABRICKS_ALLOWED_HOST_SUFFIXES` in `@/lib/core/security/input-validation`.
- */
-const DATABRICKS_HOST =
-  /\.(?:databricks\.com|azuredatabricks\.net|cloud\.databricks\.(?:us|mil)|databricks\.azure\.(?:us|cn))$/
-
-/**
  * The apps the organization's `allowedOAuthApps` policy lets a member connect, so the page offers
  * each app on the same terms sign-in does. Other stands for a listed address no offered app uses.
  */
@@ -195,7 +189,8 @@ export function allowedSearchMcpClients(
   const custom = allowedApps.filter(
     (entry) => isOAuthAppOrigin(entry) && !namedOrigins.includes(entry)
   )
-  const isDatabricks = (origin: string) => DATABRICKS_HOST.test(new URL(origin).hostname)
+  /** A Databricks workspace calls back to its own address. */
+  const isDatabricks = (origin: string) => isDatabricksHostname(new URL(origin).hostname)
   return SEARCH_MCP_CLIENTS.filter((client) => {
     if (client.value === 'databricks') return custom.some(isDatabricks)
     if (client.value === 'other') return custom.some((origin) => !isDatabricks(origin))

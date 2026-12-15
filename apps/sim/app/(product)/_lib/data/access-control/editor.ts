@@ -5,11 +5,10 @@ import { useQueryState } from 'nuqs'
 import type { PermissionGroupEditorCatalog } from '@/lib/api/contracts/permission-groups'
 import type { ModelFacts } from '@/lib/permission-groups/model-gate'
 import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
+import { useSettingsSubview } from '@/app/(product)/_lib/data/settings-subview'
 import { usePermissionGroupEditorCatalog } from '@/ee/access-control/hooks/permission-groups'
 import { createEditorCatalog } from '@/ee/access-control/lib/editor'
 import {
-  groupIdParam,
-  groupIdUrlKeys,
   groupSearchParam,
   groupSearchUrlKeys,
   groupStatusParam,
@@ -152,13 +151,10 @@ export function usePermissionEditorModel(organizationId: string) {
   }
 }
 
-/** The list's search and the group being viewed. */
+/** The list's search and the group being viewed, as a Settings sub-view keyed by `group-id`. */
 export function useAccessControlParams() {
   const [search, setSearch] = useSettingsSearch()
-  const [groupId, setGroupId] = useQueryState(groupIdParam.key, {
-    ...groupIdParam.parser,
-    ...groupIdUrlKeys,
-  })
+  const subview = useSettingsSubview({ idParam: 'group-id' })
   const [, setTab] = useQueryState(groupTabParam.key, {
     ...groupTabParam.parser,
     ...groupTabUrlKeys,
@@ -183,13 +179,13 @@ export function useAccessControlParams() {
   return {
     search,
     setSearch,
-    groupId,
+    groupId: subview.id,
     openGroup: (id: string) => {
-      void setGroupId(id)
+      subview.open(id)
       resetDetail()
     },
     closeGroup: () => {
-      void setGroupId(null, { history: 'replace' })
+      subview.close()
       resetDetail()
     },
   }

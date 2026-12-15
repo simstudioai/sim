@@ -128,7 +128,7 @@ function ReadyInlineDateEditor({
   const timeZone = editTimeZoneRef.current
 
   const isOffsetDate = columnTypeOf(column).editor === 'offset-date'
-  const storedValue = formatValueForInput(value, column.type)
+  const storedValue = formatValueForInput(value, column)
   const initialDraft =
     initialCharacter !== undefined
       ? initialCharacter
@@ -415,7 +415,7 @@ function InlineTextEditor({
 }: InlineEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [draft, setDraft] = useState(() =>
-    initialCharacter !== undefined ? initialCharacter : formatValueForInput(value, column.type)
+    initialCharacter !== undefined ? initialCharacter : formatValueForInput(value, column)
   )
   const [invalid, setInvalid] = useState(false)
   const doneRef = useRef(false)

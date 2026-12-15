@@ -1,11 +1,10 @@
 'use client'
 
-import { isServiceAccountSetupOffered } from '@/components/integrations/connect-service-account-modal/use-service-account-connect'
-import { CredentialWorkspaceContext } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { useSession } from '@/lib/auth/client'
 import { CHAT_PLAN_REQUIRED_REASON } from '@/lib/billing/chat-plan'
 import { buildHostedUpgradeUrl, HOSTED_BILLING_SETTINGS_URL } from '@/lib/billing/upgrade-reasons'
+import { isServiceAccountSetupOffered } from '@/lib/credentials/service-account-setup'
 import { getDesktopBridge } from '@/lib/desktop'
 import type { SearchConnectionTarget } from '@/lib/knowledge/search/connection-target'
 import { formatCredentialSubmissionMessage } from '@/lib/mothership/chat/special-tags'
@@ -16,6 +15,7 @@ import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
+import { CredentialWorkspaceContext } from '@/hooks/mothership-chat/credential-workspace-context'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import {
   usePersonalEnvironment,

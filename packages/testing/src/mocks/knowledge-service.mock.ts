@@ -78,7 +78,6 @@ export const knowledgeServiceMock = {
   KnowledgeBaseConflictError: MockKnowledgeBaseConflictError,
   KnowledgeBasePermissionError: MockKnowledgeBasePermissionError,
   KnowledgeBaseFolderError: MockKnowledgeBaseFolderError,
-  KnowledgeBaseNotFoundError: MockKnowledgeBaseNotFoundError,
   getWorkspaceKnowledgeBases: knowledgeServiceMockFns.mockGetWorkspaceKnowledgeBases,
   createKnowledgeBase: knowledgeServiceMockFns.mockCreateKnowledgeBase,
   createAuthorizedKnowledgeBase: knowledgeServiceMockFns.mockCreateAuthorizedKnowledgeBase,

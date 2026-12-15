@@ -15,11 +15,11 @@ import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspac
 import { isDashboardsEnabled } from '@/lib/dashboards/feature-flag'
 import { isMothershipModelSelectorEnabled } from '@/lib/mothership/feature-flags'
 import { organizationOperations } from '@/lib/organizations/application/operations'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { organizationSurfaceSettingsNavigation } from '@/lib/organizations/settings-sections'
 import {
   getOrganizationSurfaceContext,
   type OrganizationSurfaceContext,
-  resolveOrganizationLanding,
 } from '@/lib/organizations/surface'
 import { canBrowsePeople } from '@/lib/people/feature-flag'
 import { isPlatformAdmin } from '@/lib/permissions/super-user'
@@ -121,7 +121,7 @@ async function resolveOrganizationSurface(
         knowledgeGraphs: flags['mothership-memory-spaces'],
       },
       platformAdmin
-    ).map((item) => item.id),
+    ),
   }
 }
 
@@ -150,7 +150,7 @@ export const readOrganizationSurface: OperationUseCase<
       )
     }
     const { userId } = principal
-    const organizationId = input.organizationId ?? (await resolveOrganizationLanding(userId, null))
+    const organizationId = input.organizationId ?? (await getViewerOrganizationId(userId))
     if (!organizationId) throw new OrganizationMembershipNotFoundError()
     try {
       await authorizeOrganizationOperation(principal, organizationOperations.readSurface, {

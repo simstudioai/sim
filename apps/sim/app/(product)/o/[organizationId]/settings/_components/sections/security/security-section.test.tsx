@@ -19,14 +19,10 @@ import SecuritySection from '@/app/(product)/o/[organizationId]/settings/_compon
 const MAX_HOURS = 'Max session lifetime (hours)'
 const SAVED = { isEnterprise: true, configured: { maxSessionHours: 720, idleTimeoutHours: null } }
 
-/**
- * Only what the section reads: the organization's id, the viewer's role and the deployment's
- * session-policy gate.
- */
+/** Only what the section reads: the organization's id and the deployment's session-policy gate. */
 const organization = {
   organization: { id: 'org-a' },
-  viewer: { isAdmin: true },
-  deployment: { hosted: true, billingEnabled: true, features: { sessionPolicies: true } },
+  deployment: { hosted: true, features: { sessionPolicies: true } },
 } as SettingsSectionProps['organization']
 
 let root: Root

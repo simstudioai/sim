@@ -61,8 +61,6 @@ export const accessReviewSearchParams = {
   ] as const).withDefault('pending'),
 } as const
 
-export const accessRequestUrlOptions = { history: 'replace', clearOnDefault: true } as const
-
 export const accessRequestEntrySearchParams = {
   ...accessRequestSearchParams,
   organizationId: accessRequestIdParser,

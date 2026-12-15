@@ -3,6 +3,7 @@ export {
   type RecentlyDeletedItem,
 } from '@/lib/api/contracts/recently-deleted'
 export { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
+export { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/data/recently-deleted/chats'
 export {
   recentlyDeletedParsers,
   recentlyDeletedSortParams,

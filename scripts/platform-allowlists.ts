@@ -101,12 +101,11 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Access`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Allowed emails`,
       `${PRODUCT_ROUTES}_components/workspace/files/share-modal/share-modal.tsx#Password`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/add-connector-modal/add-connector-modal.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : (form.savedCredentialConfig?.label ?? 'Service account')}`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/add-connector-modal/add-connector-modal.tsx#Sync frequency`,
+      `${PRODUCT_ROUTES}_components/connector-setup-fields/connector-setup-fields.tsx#{members ? 'Account for browsing' : form.canConnectOAuth ? 'Account' : (form.savedCredentialConfig?.label ?? 'Service account')}`,
       `${PRODUCT_ROUTES}_components/workspace/knowledge/add-documents-modal/add-documents-modal.tsx#Documents`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/connector-modal/connector-modal.tsx#{isSearchIndex ? form.requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/connector-modal/connector-modal.tsx#Sync frequency`,
-      `${PRODUCT_ROUTES}_components/workspace/knowledge/connector-selector-field/connector-selector-field.tsx#{label}`,
+      `${PRODUCT_ROUTES}_components/connector-settings-fields/connector-settings-fields.tsx#{form.isSearchIndex ? form.requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`,
+      `${PRODUCT_ROUTES}_components/sync-frequency-field/sync-frequency-field.tsx#Sync frequency`,
+      `${PRODUCT_ROUTES}_components/connector-selector-field/connector-selector-field.tsx#{label}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/enrichments-panel/enrichment-config.tsx#{input.required ? input.name : \`\${input.name} (optional)\`}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/enrichments-panel/enrichment-config.tsx#{output.name}`,
       `${PRODUCT_ROUTES}_components/workspace/tables/row-modal/row-modal.tsx#{column.name}`,
@@ -148,39 +147,29 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     ]
   ),
   [`${PRODUCT_ROUTES}_components/invite-modal/invite-modal.tsx#Email addresses`]:
-    'Seat warning: the state of the plan, shown only when the invites exceed the open seats',
+    'Why invites are blocked, or the seat warning when invites exceed the open seats',
   [`${PRODUCT_ROUTES}_components/service-account-modal/google-service-account-modal.tsx#{field.label}`]:
     "A soft format warning, shown only while a pasted value misses the provider's usual shape",
   [`${PRODUCT_ROUTES}_components/skill-fields/skill-fields.tsx#Name`]:
     'Why a view-only skill cannot be edited; a read-only TextField has no disabledReason',
-  [`${PRODUCT_ROUTES}_components/workspace/knowledge/connector-fields/connector-fields.tsx#{label}`]:
-    "The connector registry's own field description (apps/sim/connectors), shared with the legacy knowledge UI",
+  [`${PRODUCT_ROUTES}_components/connector-fields/connector-fields.tsx#{label}`]:
+    "The connector registry's own field description (apps/sim/connectors), one definition per source field",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/access-control/oauth-app-allowlist.tsx#Allowed apps`]:
     'A security exposure: personal API keys reach apps this list leaves out, shown only while they are allowed',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/connected-accounts/connection-requests.tsx#Email domains`]:
     'A security exposure: a free mail domain lets anyone with such an address be asked, shown only then',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/data-retention/policy-detail.tsx#{label}`]:
     'An irreversible consequence: a shortened meeting period permanently deletes older meetings, shown only then',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/account/two-factor.tsx#Backup codes`]:
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/general/two-factor.tsx#Backup codes`]:
     'One-time secret: each code works once and is shown nowhere else',
-  [`${ORGANIZATION_ROUTES}connect/_components/resource-editor/resource-editor.tsx#Key`]:
-    "Design owner's copy, held for his review: the key's format could move into its placeholder",
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-access.tsx#{slackSetupOnly ? 'Slack app' : allowWorkspace ? 'Connection method' : 'Sync using'}`]:
-    'Why the chosen connection method is unavailable here, shown only then',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-config-fields.tsx#{label}`]:
-    "The connector registry's own field description (apps/sim/connectors), shared with the legacy knowledge UI",
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-selector.tsx#{label}`]:
-    "Forwards a connector registry field's description from connector-config-fields",
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-settings-fields.tsx#{isSearchIndex ? requiresServiceAccount ? 'Service account' : 'Account' : 'Indexing account'}`]:
-    'An empty account picker: the viewer must connect an account in Integrations first',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/connector-settings-fields.tsx#GitHubConnectionField`]:
+  [`${PRODUCT_ROUTES}_components/connector-settings-fields/connector-settings-fields.tsx#GitHubConnectionField`]:
     'Consequence of the pending access change: it keeps the current repository',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/github-connection-field.tsx#GitHub`]:
+  [`${PRODUCT_ROUTES}_components/github-connection-field/github-connection-field.tsx#GitHub`]:
     'Forwards the pending-change consequence from connector-settings-fields',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/integrations/github-connection-field.tsx#GitHub account`]:
+  [`${PRODUCT_ROUTES}_components/github-connection-field/github-connection-field.tsx#GitHub account`]:
     'Forwards the pending-change consequence from connector-settings-fields',
-  [`${ORGANIZATION_ROUTES}settings/_components/sections/mothership/mothership-licenses.tsx#Sample license key`]:
-    'One-time value: the sample appears once and cannot activate a deployment',
+  [`${ORGANIZATION_ROUTES}settings/_components/sections/mothership/mothership-licenses.tsx#License key`]:
+    'One-time secret: the server shows a new license key only once',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#Server URL`]:
     "Renders the selected app's setup steps",
   [`${ORGANIZATION_ROUTES}settings/_components/sections/search-mcp/search-mcp-section.tsx#Terminal command`]:
@@ -189,8 +178,6 @@ const HELPER_COPY_OWNERS: ReasonedAllowlist = {
     'Prevents a failed DNS verification when the provider appends the zone',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/sso/scim-panel.tsx#Token`]:
     'One-time secret: Sim stores only a digest and cannot show the token again',
-  [`${PRODUCT_ROUTES}workspace/[workspaceId]/teammates/_components/invite-teammates-modal/invite-teammates-modal.tsx#Email addresses`]:
-    'Why invites are blocked, or the seat warning when invites exceed the open seats',
   [`${ORGANIZATION_ROUTES}settings/_components/sections/sim-chat/sim-chat-section.tsx#Sim Chat key`]:
     'A one-time secret: the key is shown once, so the warning to copy it cannot live anywhere else',
   [`${PRODUCT_ROUTES}_components/workspace/create-api-key-modal/create-api-key-modal.tsx#API key`]:
@@ -301,8 +288,8 @@ const serverSeamHelpers: ReasonedAllowlist = {
     'The Generic Secrets source use case, read for Integrations and its prefetch',
   'lib/organizations/application/member-roster':
     "The roster use case behind People's route, prefetched",
-  'lib/organizations/surface':
-    'resolveOrganizationLanding, which organization a blocked workspace entry forwards to',
+  'lib/organizations/membership-read':
+    "getViewerOrganizationId, the viewer's organization a blocked workspace entry forwards to",
   'lib/organizations/application/surface':
     'The organization surface use case readOrganizationSurface runs',
   'lib/organizations/application/viewer-organization':
@@ -413,23 +400,23 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/mothership/chat/live-message-id',
       'lib/mothership/chat/selection-clipboard',
       'components/find-bar/use-find-shortcut',
-      'components/mothership-chat/message-content/components/agent-group/agent-group-view',
-      'components/mothership-chat/message-content/components/agent-group/lane-activity',
-      'components/mothership-chat/message-content/components/agent-group/tool-activity-labels',
-      'components/mothership-chat/message-content/components/question/answers',
-      'components/mothership-chat/message-content/components/special-tags/credential-workspace-context',
-      'components/mothership-chat/message-content/components/special-tags/use-oauth-chip-connection',
-      'components/mothership-chat/message-content/parse-blocks',
-      'components/mothership-chat/message-content/resolve-citations',
-      'components/mothership-chat/message-content/tool-status',
+      'lib/mothership/chat/agent-group',
+      'lib/mothership/chat/lane-activity',
+      'lib/mothership/chat/tool-activity-labels',
+      'lib/mothership/chat/question-answers',
+      'hooks/mothership-chat/credential-workspace-context',
+      'hooks/mothership-chat/use-oauth-chip-connection',
+      'lib/mothership/chat/parse-blocks',
+      'lib/mothership/chat/resolve-citations',
+      'lib/mothership/chat/tool-status',
       'hooks/mothership-chat/use-chat',
       'hooks/mothership-chat/use-browser-tab-resources',
       'hooks/mothership-chat/use-terminal-tab-resources',
       'hooks/mothership-chat/use-resource-panel',
       'hooks/mothership-chat/preview/use-file-preview-sessions',
       'hooks/mothership-chat/use-restored-chat-entry',
-      'components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments',
-      'components/assistant-actions/presentation',
+      'components/mothership-chat/user-input/hooks/use-file-attachments',
+      'lib/mothership/chat/assistant-action-presentation',
       'hooks/use-computer-use-status',
       'hooks/use-mothership-chat-events',
       'hooks/use-voice-input',
@@ -508,6 +495,7 @@ const seamHelpers: ReasonedAllowlist = {
       'hooks/sim-search/source-history',
       'lib/organization-secrets/validation',
       'lib/integrations/credential-display',
+      'lib/core/security/databricks-hosts',
       'lib/credential-groups/connect-url',
       'lib/credentials/database-connections/descriptors',
       'lib/credential-groups/providers',
@@ -521,7 +509,6 @@ const seamHelpers: ReasonedAllowlist = {
     [
       'lib/organizations/integrations-search-params',
       'hooks/use-resource-list-preferences',
-      'hooks/use-user-permissions',
       'lib/settings/search-params',
       'lib/settings/section-availability',
       'stores/folders/types',
@@ -539,9 +526,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/messaging/email/validation',
       'lib/navigation/paths',
       'lib/organizations/personal-accounts',
-      'lib/people/read-sheet',
       'lib/people/search-params',
-      'lib/people/validation',
       'lib/sim-links/search-params',
       'lib/sim-links/urls',
       'lib/sim-links/validation',
@@ -551,9 +536,7 @@ const seamHelpers: ReasonedAllowlist = {
     ]
   ),
   ...granted('Knowledge base models and upload and tag hooks the Knowledge tab runs', [
-    'components/knowledge/base/components/consts',
     'hooks/knowledge/use-knowledge-upload',
-    'components/knowledge/search-params',
     'ee/access-requests/components/use-knowledge-connector-access',
     'hooks/kb/use-knowledge',
     'lib/chunkers/constants',
@@ -706,7 +689,6 @@ const seamHelpers: ReasonedAllowlist = {
     'lib/billing/usage-sources',
     'lib/billing/chat-plan',
     'lib/billing/client/utils',
-    'lib/billing/client/billing-scope',
     'lib/billing/client/plan-view',
     'lib/billing/client/upgrade-state',
     'lib/billing/constants',
@@ -755,7 +737,6 @@ const seamHelpers: ReasonedAllowlist = {
     "Workspace Secrets and BYOK settings: the secrets editor's row helpers and record writes, credential-sharing email resolution and the provider brand glyphs.",
     [
       'components/icons',
-      'components/secrets/secret-rows',
       'lib/core/utils/records',
       'lib/workspaces/sharing',
     ]
@@ -779,7 +760,6 @@ const seamHelpers: ReasonedAllowlist = {
       'components/workflow-editor/components/subflows/parallel/parallel-config',
       'components/workflow-editor/components/workflow-block/hooks/use-block-properties',
       'components/workflow-editor/components/workflow-block/hooks/use-block-state',
-      'components/workflow-editor/components/workflow-block/hooks/use-child-workflow',
       'components/workflow-editor/components/workflow-block/hooks/use-webhook-info',
       'components/workflow-editor/components/workflow-block/types',
       'components/workflow-editor/components/workflow-block/utils',
@@ -787,7 +767,6 @@ const seamHelpers: ReasonedAllowlist = {
       'components/workflow-editor/hooks/use-auto-layout',
       'components/workflow-editor/hooks/use-block-current-workflow',
       'components/workflow-editor/hooks/use-block-dimensions',
-      'components/workflow-editor/hooks/use-canvas-context-menu',
       'components/workflow-editor/hooks/use-current-workflow',
       'components/workflow-editor/hooks/use-dynamic-handle-refresh',
       'components/workflow-editor/hooks/use-execution-handoff',
@@ -879,14 +858,12 @@ const seamHelpers: ReasonedAllowlist = {
       'stores/undo-redo',
       'stores/variables/store',
       'stores/workflow-search-replace/store',
-      'stores/workflows',
       'stores/workflows/prepare-block-state',
       'stores/workflows/registry/store',
       'stores/workflows/registry/utils',
       'stores/workflows/subblock/store',
       'stores/workflows/utils',
       'stores/workflows/workflow/store',
-      'stores/workflows/state-port/connect-stores',
       'tools/params',
       'triggers/registry',
     ]
@@ -896,36 +873,23 @@ const seamHelpers: ReasonedAllowlist = {
     [
       'components/custom-tool-editor/custom-tool-schema',
       'components/custom-tool-editor/use-custom-tool-generation',
-      'components/integrations/connect-service-account-modal/use-service-account-connect',
+      'hooks/use-service-account-connect-target',
+      'lib/credentials/service-account-setup',
       'components/settings/sections/sandboxes/utils',
       'lib/skills/authoring',
       'lib/skills/copy',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/missing-option',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/combobox/typed-value',
       'blocks/agent-tools',
       'blocks/blocks/credential',
       'providers/default-model',
       'providers/open-models',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/credential-selector/microsoft-dataverse-policy',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/dropdown/stale-selections',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/components/tool-input/utils',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-dependency-block-type',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-fetched-options',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-mcp-block-config',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-resource-folders',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-selector-setup',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value',
-      'components/workflow-editor/components/panel/components/editor/components/sub-block/utils',
-      'components/workflow-editor/components/panel/components/editor/hooks/use-editor-block-properties',
-      'components/workflow-editor/components/panel/components/editor/hooks/use-editor-subblock-layout',
       'components/workflow-editor/hooks/use-accessible-reference-prefixes',
       'components/workflow-editor/hooks/use-wand',
+      'hooks/use-workspace-invalidation-room',
+      'lib/selectors/context',
+      'lib/workflows/subblocks/context',
+      'lib/workflows/tool-input/hidden-params',
       'components/workflow-editor/hooks/workflow-reference-scope',
       'blocks/utils',
-      'components/mcp/target-options',
       'executor/utils/builder-data',
       'executor/utils/reference-validation',
       'hooks/kb/use-knowledge-base-tag-definitions',
@@ -995,7 +959,6 @@ const seamHelpers: ReasonedAllowlist = {
     'components/workflow-editor/components/panel/components/deploy/hooks/deploy-action-lock',
     'components/workflow-editor/components/panel/components/deploy/hooks/predeploy-checks',
     'components/workflow-editor/components/panel/components/deploy/hooks/use-deploy-readiness',
-    'components/workflow-editor/components/panel/components/deploy/hooks/use-deployment',
     'components/workflow-editor/components/panel/components/deploy/hooks/use-deployment-view-state',
     'components/workflow-editor/components/panel/components/deploy/hooks/use-draft-workflow-state',
     'components/workflow-editor/workflow-diff/components/change-list/ordered-row-diff',
@@ -1050,6 +1013,8 @@ const workflowClosureViews: ReasonedAllowlist = granted(
 const LIVE_ONLY_ROUTES: ReasonedAllowlist = {
   [`${ORGANIZATION_ROUTES}connect/accounts/[credentialId]/page.tsx`]:
     "A connected account's detail exists only for a live credential",
+  [`${ORGANIZATION_ROUTES}connect/secrets/page.tsx`]:
+    "A member's own Generic Secrets editor reads and writes only the live organization's secrets",
   [`${ORGANIZATION_ROUTES}meetings/page.tsx`]:
     'Meetings reads recordings from Sim Desktop and has no example data',
   [`${ORGANIZATION_ROUTES}meetings/[meetingId]/page.tsx`]:

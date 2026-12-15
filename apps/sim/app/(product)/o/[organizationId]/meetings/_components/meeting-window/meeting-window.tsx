@@ -9,7 +9,6 @@ import { ToggleGroup } from '@sim/emcn/toggle-group'
 import { useRouter } from 'next/navigation'
 import {
   explainRefusal,
-  meetingPaths,
   useCanAskAboutMeetings,
   useElapsed,
   useLiveTranscript,
@@ -23,8 +22,10 @@ import {
   type Meeting,
   type MeetingRecording,
   type MeetingWindowBridge,
+  meetingPaths,
   NOTHING_HEARD,
   recordingMessage,
+  recordingPhase,
 } from '@/app/(product)/_lib/data/meetings-model'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { MeetingAsk } from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-ask/meeting-ask'
@@ -52,17 +53,19 @@ interface RecordingControlsProps {
 function RecordingControls({ recording, meetings, pageHref }: RecordingControlsProps) {
   const elapsed = useElapsed(recording)
   const { phase } = recording
+  const state = recordingPhase(recording)
   const resume = async () => explainRefusal(await meetings.resume())
+  const status = (
+    <>
+      <StatusTag live intent={state.intent} label={state.label} />
+      {state.elapsed && <span className={styles.elapsed}>{elapsed}</span>}
+    </>
+  )
 
   if (phase === 'recording' || phase === 'paused')
     return (
       <div className={styles.controls}>
-        <StatusTag
-          live
-          intent={phase === 'recording' ? 'danger' : 'warning'}
-          label={phase === 'recording' ? 'Recording' : 'Paused'}
-        />
-        <span className={styles.elapsed}>{elapsed}</span>
+        {status}
         <span className={styles.actions}>
           {phase === 'recording' ? (
             <Button onClick={() => void meetings.pause()}>Pause</Button>
@@ -77,8 +80,7 @@ function RecordingControls({ recording, meetings, pageHref }: RecordingControlsP
     )
   return (
     <div className={styles.controls}>
-      <StatusTag live label={phase === 'saving' ? 'Saving transcript' : 'Stopped'} />
-      {phase === 'stopped' && <span className={styles.elapsed}>{elapsed}</span>}
+      {status}
       <span className={styles.actions}>
         {recording.resumableUntil && <Button onClick={() => void resume()}>Resume</Button>}
         <Button variant='primary' href={pageHref} target='_blank'>
@@ -222,7 +224,7 @@ const LiveMeeting = memo(function LiveMeeting({
               setView('transcript')
             }}
             onAnswer={() => bridge.answerArrived()}
-            linksOpenOutside
+            opensOutside
           />
         </div>
       )}

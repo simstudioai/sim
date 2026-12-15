@@ -29,6 +29,7 @@ import {
 } from '@/app/(product)/_components/workspace/resource-table/resource-table'
 import { useResourceSelection } from '@/app/(product)/_components/workspace/resource-table/use-resource-selection'
 import { LiveWorkspacePage } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
+import { useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import {
   type ChunkData,
   chunkListParsers,
@@ -46,7 +47,6 @@ import {
   useDocumentChunks,
   useDocumentRecord,
   useFolderMap,
-  useKnowledgeAccess,
   useKnowledgeBase,
   useUpdateChunk,
   useUpdateDocument,
@@ -62,7 +62,7 @@ import {
 import { locateCreatedChunk } from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/chunk-arrival'
 import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/[knowledgeBaseId]/[documentId]/_components/document-view/document-view.module.css'
 
-/** Chunk search feels snappier than the shared window, as it does on the legacy page. */
+/** Chunk search reads sooner than the shared debounce, so results keep up with typing. */
 const SEARCH_DEBOUNCE_MS = 200
 const PAGE_SIZE = 50
 const NO_IDS: readonly string[] = []
@@ -127,7 +127,7 @@ interface DocumentViewProps {
 export function DocumentView({ workspaceId, knowledgeBaseId, documentId }: DocumentViewProps) {
   const router = useRouter()
   const hrefFor = usePlatformHref()
-  const access = useKnowledgeAccess(workspaceId)
+  const access = useResourceListAccess(workspaceId, 'hideKnowledgeBaseTab')
   const [{ page, chunk: openChunkId, search: searchText, enabled }, setParams] = useQueryStates(
     chunkListParsers,
     knowledgeUrlOptions

@@ -11,7 +11,6 @@ import {
   credential,
   invitation,
   member,
-  type OrganizationKind,
   organization,
   permissionGroupMember,
   permissions,
@@ -43,7 +42,7 @@ import { isPaid, sqlIsPro } from '@/lib/billing/plan-helpers'
 import { changeOrganizationWorkspaceBilledAccountsInTx } from '@/lib/billing/storage/payer-transfer'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
-import { resolveSeatCap, validateSeatAvailability } from '@/lib/billing/validation/seat-management'
+import { resolveSeatCap } from '@/lib/billing/validation/seat-management'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   enqueueCancelAtPeriodEndSync,
@@ -68,6 +67,11 @@ import {
   revokePersonalApiKeysTx,
   revokeUserSessionsTx,
 } from '@/lib/organizations/members/revocation'
+import {
+  ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE,
+  getUserOrganization,
+  getUserTeamMembership,
+} from '@/lib/organizations/membership-read'
 import {
   acquirePersonalOrganizationWorkspaceLocksTx,
   createPersonalOrganizationTx,
@@ -135,6 +139,20 @@ export async function acquireOrganizationUserMutationLocks(
   for (const organizationId of organizationIds) {
     await acquireOrgMembershipLock(tx, params.userId, organizationId)
   }
+}
+
+/**
+ * The locks a user joining an organization takes, in the order every join takes them: their
+ * personal organization's workspaces first (the join may retire it, which row-locks them), then
+ * {@link acquireOrganizationUserMutationLocks} for the organization they join.
+ */
+export async function acquireOrganizationJoinLocksTx(
+  tx: DbTransaction,
+  userId: string,
+  organizationId: string
+): Promise<void> {
+  await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
+  await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
 }
 
 export type BillingBlockReason = 'payment_failed' | 'dispute'
@@ -269,20 +287,14 @@ export async function restoreUserProSubscription(userId: string): Promise<Restor
     }
     result.subscriptionId = personalPro.id
 
-    const organizationMemberships = await tx
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-    if (organizationMemberships.length > 0) {
+    const teamMembership = await getUserTeamMembership(userId, tx)
+    if (teamMembership) {
       const paidOrganizationSubscriptions = await tx
         .select({ plan: subscriptionTable.plan })
         .from(subscriptionTable)
         .where(
           and(
-            inArray(
-              subscriptionTable.referenceId,
-              organizationMemberships.map((membership) => membership.organizationId)
-            ),
+            eq(subscriptionTable.referenceId, teamMembership.organizationId),
             inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
           )
         )
@@ -369,21 +381,15 @@ export async function pauseProSubscriptionForOrgCoverage(
      * promises. Callers gate free→paid transition handling on it, so a
      * personal-sub lookup miss must not read as "not covered".
      */
-    const memberships = await tx
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-    if (memberships.length === 0) return
+    const teamMembership = await getUserTeamMembership(userId, tx)
+    if (!teamMembership) return
 
     const organizationSubscriptions = await tx
       .select({ plan: subscriptionTable.plan, referenceId: subscriptionTable.referenceId })
       .from(subscriptionTable)
       .where(
         and(
-          inArray(
-            subscriptionTable.referenceId,
-            memberships.map((membership) => membership.organizationId)
-          ),
+          eq(subscriptionTable.referenceId, teamMembership.organizationId),
           inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
         )
       )
@@ -466,8 +472,6 @@ export interface AddMemberParams {
   skipSeatValidation?: boolean
   /** Restrict billing decisions to an already-resolved entitled organization subscription. */
   organizationSubscriptionId?: string
-  /** When provided, the acceptor's own pending invitation is excluded from the seat count during validation. */
-  acceptingInvitationId?: string
 }
 
 interface AddMemberResult {
@@ -569,7 +573,6 @@ type MembershipAdditionFailureCode =
   | 'user-not-found'
   | 'organization-not-found'
   | 'personal-organization'
-  | 'already-member'
   | 'already-in-other-organization'
   | 'no-seats-available'
 
@@ -639,18 +642,6 @@ async function reassignOwnedOrganizationResourcesTx({
   return reassignedWorkspaces.length
 }
 
-interface MembershipValidationResult {
-  canAdd: boolean
-  reason?: string
-  failureCode?: MembershipAdditionFailureCode
-  existingOrgId?: string
-  seatValidation?: {
-    currentSeats: number
-    maxSeats: number
-    availableSeats: number
-  }
-}
-
 /**
  * Transaction-enlisted invitation acceptance path. Membership, personal-Pro
  * handling, invitation status, and workspace permissions all commit or roll
@@ -673,38 +664,24 @@ export async function ensureUserInOrganizationTx(
     proCancelledAtPeriodEnd: false,
   }
 
-  /** A join may retire the personal organization, which row-locks its workspaces. */
-  await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
-  await acquireOrganizationMutationLock(tx, organizationId)
-  await acquireUserBillingIdentityLock(tx, userId)
-  await acquireOrgMembershipLock(tx, userId, organizationId)
+  await acquireOrganizationJoinLocksTx(tx, userId, organizationId)
 
-  const existingMemberships = await tx
-    .select({ id: member.id, organizationId: member.organizationId, kind: organization.kind })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, userId))
-
-  const sameOrganization = existingMemberships.find(
-    (membership) => membership.organizationId === organizationId
-  )
-  if (sameOrganization) {
+  const existingMembership = await getUserOrganization(userId, tx)
+  if (existingMembership?.organizationId === organizationId) {
     return {
       success: true,
-      memberId: sameOrganization.id,
+      memberId: existingMembership.memberId,
       alreadyMember: true,
       billingActions: emptyBillingActions,
     }
   }
-  const teamMemberships = existingMemberships.filter((membership) => membership.kind === 'team')
-  if (teamMemberships.length > 0) {
+  if (existingMembership?.kind === 'team') {
     return {
       success: false,
       alreadyMember: false,
-      existingOrgId: teamMemberships[0].organizationId,
+      existingOrgId: existingMembership.organizationId,
       failureCode: 'already-in-other-organization',
-      error:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
+      error: ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE,
       billingActions: emptyBillingActions,
     }
   }
@@ -794,7 +771,7 @@ export async function ensureUserInOrganizationTx(
   }
 
   const retirement =
-    existingMemberships.length > 0
+    existingMembership?.kind === 'personal'
       ? await retirePersonalOrganizationTx(tx, {
           userId,
           targetOrganizationId: organizationId,
@@ -1588,28 +1565,20 @@ export async function removeUserFromOrganization(
 
     if (!skipBillingLogic) {
       try {
-        const remainingPaidTeams = await db
-          .select({ orgId: member.organizationId })
-          .from(member)
-          .where(eq(member.userId, userId))
-
-        let hasAnyPaidTeam = false
-        if (remainingPaidTeams.length > 0) {
-          const orgIds = remainingPaidTeams.map((m) => m.orgId)
-          const orgPaidSubs = await db
-            .select()
-            .from(subscriptionTable)
-            .where(
-              and(
-                inArray(subscriptionTable.referenceId, orgIds),
-                inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+        const remainingTeam = await getUserTeamMembership(userId)
+        const remainingTeamSubscriptions = remainingTeam
+          ? await db
+              .select({ plan: subscriptionTable.plan })
+              .from(subscriptionTable)
+              .where(
+                and(
+                  eq(subscriptionTable.referenceId, remainingTeam.organizationId),
+                  inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+                )
               )
-            )
+          : []
 
-          hasAnyPaidTeam = orgPaidSubs.some((s) => isPaid(s.plan))
-        }
-
-        if (!hasAnyPaidTeam) {
+        if (!remainingTeamSubscriptions.some((s) => isPaid(s.plan))) {
           const restoreResult = await restoreUserProSubscription(userId)
           billingActions.proRestored = restoreResult.restored
           billingActions.usageRestored = restoreResult.usageRestored
@@ -2096,13 +2065,8 @@ export async function isSoleOwnerOfPaidOrganization(userId: string): Promise<{
   organizationName?: string
   plan?: string | null
 }> {
-  const [ownerMembership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.role, 'owner')))
-    .limit(1)
-
-  if (!ownerMembership) {
+  const ownerMembership = await getUserTeamMembership(userId)
+  if (ownerMembership?.role !== 'owner') {
     return { isBlocker: false }
   }
 
@@ -2136,272 +2100,23 @@ export async function isSoleOwnerOfPaidOrganization(userId: string): Promise<{
 }
 
 /**
- * Get user's current organization membership (if any).
+ * {@link ensureUserInOrganizationTx} in its own transaction, for callers outside one. A new member
+ * then gets the treatment invitation acceptance gives: the membership cache is invalidated and
+ * sessions created before the join are clamped to the organization's policy (best-effort).
  */
-export async function getUserOrganization(
-  userId: string,
-  executor: DbOrTx = db
-): Promise<{
-  organizationId: string
-  role: string
-  memberId: string
-  kind: OrganizationKind
-} | null> {
-  const [memberRecord] = await executor
-    .select({
-      organizationId: member.organizationId,
-      role: member.role,
-      memberId: member.id,
-      kind: organization.kind,
-    })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, userId))
-    .limit(1)
-
-  return memberRecord || null
-}
-
-/**
- * The user's team membership, or null when they belong to none. A personal organization is no
- * obstacle to joining a team (the join retires it), so join, claim and externality decisions read
- * this rather than {@link getUserOrganization}.
- */
-export async function getUserTeamMembership(
-  userId: string,
-  executor: DbOrTx = db
-): Promise<Awaited<ReturnType<typeof getUserOrganization>>> {
-  const membership = await getUserOrganization(userId, executor)
-  return membership?.kind === 'team' ? membership : null
-}
-
 export async function ensureUserInOrganization(
   params: AddMemberParams
 ): Promise<EnsureMemberResult> {
-  const existingMembership = await getUserOrganization(params.userId)
-
-  if (existingMembership?.organizationId === params.organizationId) {
-    return {
-      success: true,
-      memberId: existingMembership.memberId,
-      alreadyMember: true,
-      billingActions: {
-        proUsageSnapshotted: false,
-        proCancelledAtPeriodEnd: false,
-      },
-    }
-  }
-
-  if (existingMembership?.kind === 'team') {
-    return {
-      success: false,
-      alreadyMember: false,
-      existingOrgId: existingMembership.organizationId,
-      failureCode: 'already-in-other-organization',
-      error:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
-      billingActions: {
-        proUsageSnapshotted: false,
-        proCancelledAtPeriodEnd: false,
-      },
-    }
-  }
-
-  const result = await addUserToOrganization(params)
-
-  if (result.success) {
-    // Invalidates the membership cache and clamps pre-join sessions to the
-    // org policy — same treatment as invite acceptance. Best-effort.
+  const result = await db.transaction((tx) => ensureUserInOrganizationTx(tx, params))
+  if (result.success && !result.alreadyMember) {
+    logger.info('Added user to organization', {
+      userId: params.userId,
+      organizationId: params.organizationId,
+      role: params.role,
+      memberId: result.memberId,
+      billingActions: result.billingActions,
+    })
     await applySessionPolicyToNewMember(params.userId, params.organizationId)
   }
-
-  return {
-    ...result,
-    alreadyMember: false,
-  }
-}
-
-/**
- * Add a user to an organization with full billing logic.
- *
- * Handles:
- * - Single organization constraint validation
- * - Seat availability validation
- * - Member record creation
- * - Pro usage snapshot when joining paid team
- * - Pro subscription cancellation at period end
- * - Usage limit sync
- */
-async function addUserToOrganization(params: AddMemberParams): Promise<AddMemberResult> {
-  const {
-    userId,
-    organizationId,
-    role,
-    skipBillingLogic = false,
-    skipSeatValidation = false,
-    organizationSubscriptionId,
-    acceptingInvitationId,
-  } = params
-
-  const billingActions: AddMemberResult['billingActions'] = {
-    proUsageSnapshotted: false,
-    proCancelledAtPeriodEnd: false,
-  }
-
-  try {
-    if (!skipSeatValidation) {
-      const validation = await validateMembershipAddition(userId, organizationId, {
-        acceptingInvitationId,
-      })
-      if (!validation.canAdd) {
-        return {
-          success: false,
-          error: validation.reason,
-          failureCode: validation.failureCode,
-          billingActions,
-        }
-      }
-    } else {
-      const existingMemberships = await db
-        .select({ organizationId: member.organizationId, kind: organization.kind })
-        .from(member)
-        .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(eq(member.userId, userId))
-
-      if (existingMemberships.some((m) => m.organizationId === organizationId)) {
-        return {
-          success: false,
-          error: 'User is already a member of this organization',
-          failureCode: 'already-member',
-          billingActions,
-        }
-      }
-      if (existingMemberships.some((m) => m.kind === 'team')) {
-        return {
-          success: false,
-          error:
-            'User is already a member of another organization. Users can only belong to one organization at a time.',
-          failureCode: 'already-in-other-organization',
-          billingActions,
-        }
-      }
-    }
-
-    const added = await db.transaction((tx) =>
-      ensureUserInOrganizationTx(tx, {
-        userId,
-        organizationId,
-        role,
-        actor: params.actor,
-        skipBillingLogic,
-        skipSeatValidation,
-        organizationSubscriptionId,
-        acceptingInvitationId,
-      })
-    )
-    if (!added.success || !added.memberId || added.alreadyMember) {
-      return {
-        success: false,
-        error: added.alreadyMember ? 'User is already a member of this organization' : added.error,
-        failureCode: added.alreadyMember ? 'already-member' : added.failureCode,
-        billingActions: added.billingActions,
-      }
-    }
-
-    const memberId = added.memberId
-    billingActions.proUsageSnapshotted = added.billingActions.proUsageSnapshotted
-    billingActions.proCancelledAtPeriodEnd = added.billingActions.proCancelledAtPeriodEnd
-
-    logger.info('Added user to organization', {
-      userId,
-      organizationId,
-      role,
-      memberId,
-      billingActions,
-    })
-
-    return { success: true, memberId, billingActions }
-  } catch (error) {
-    logger.error('Failed to add user to organization', { userId, organizationId, error })
-    return { success: false, error: 'Failed to add user to organization', billingActions }
-  }
-}
-
-/**
- * Validate if a user can be added to an organization.
- * Checks single-org constraint and seat availability.
- */
-async function validateMembershipAddition(
-  userId: string,
-  organizationId: string,
-  options: { acceptingInvitationId?: string } = {}
-): Promise<MembershipValidationResult> {
-  const [userData] = await db.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1)
-
-  if (!userData) {
-    return { canAdd: false, reason: 'User not found', failureCode: 'user-not-found' }
-  }
-
-  const [orgData] = await db
-    .select({ id: organization.id })
-    .from(organization)
-    .where(eq(organization.id, organizationId))
-    .limit(1)
-
-  if (!orgData) {
-    return {
-      canAdd: false,
-      reason: 'Organization not found',
-      failureCode: 'organization-not-found',
-    }
-  }
-
-  const existingMemberships = await db
-    .select({ organizationId: member.organizationId, kind: organization.kind })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, userId))
-
-  if (existingMemberships.some((m) => m.organizationId === organizationId)) {
-    return {
-      canAdd: false,
-      reason: 'User is already a member of this organization',
-      failureCode: 'already-member',
-    }
-  }
-  const teamMembership = existingMemberships.find((m) => m.kind === 'team')
-  if (teamMembership) {
-    return {
-      canAdd: false,
-      reason:
-        'User is already a member of another organization. Users can only belong to one organization at a time.',
-      failureCode: 'already-in-other-organization',
-      existingOrgId: teamMembership.organizationId,
-    }
-  }
-
-  const seatValidation = await validateSeatAvailability(organizationId, 1, {
-    excludePendingInvitationId: options.acceptingInvitationId,
-  })
-  if (!seatValidation.canInvite) {
-    return {
-      canAdd: false,
-      reason: seatValidation.reason || 'No seats available',
-      failureCode: 'no-seats-available',
-      seatValidation: {
-        currentSeats: seatValidation.currentSeats,
-        maxSeats: seatValidation.maxSeats,
-        availableSeats: seatValidation.availableSeats,
-      },
-    }
-  }
-
-  return {
-    canAdd: true,
-    seatValidation: {
-      currentSeats: seatValidation.currentSeats,
-      maxSeats: seatValidation.maxSeats,
-      availableSeats: seatValidation.availableSeats,
-    },
-  }
+  return result
 }

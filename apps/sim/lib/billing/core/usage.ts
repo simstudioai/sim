@@ -23,6 +23,7 @@ import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
 import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { isEnterprise, isFree, isPaid, isTeam } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import type { OrgAllowanceInput } from '@/lib/billing/subscriptions/utils'
@@ -765,11 +766,13 @@ export async function maybeSendUsageThresholdEmail(params: {
     const upgradeCreditsLink = params.workspaceId
       ? `${baseUrl}${buildUpgradeHref('credits')}`
       : `${baseUrl}${APP_ENTRY_PATH}`
-    /** Organization usage is billed in the organization's settings; a user's on their account. */
+    /** Organization usage is billed in the organization's Subscription; a user's in their own. */
     const billingSettingsLink =
       params.scope === 'organization' && params.organizationId
         ? `${baseUrl}${organizationRoutes(params.organizationId).settingsSection('billing')}`
-        : `${baseUrl}/account/settings/billing`
+        : params.userId
+          ? `${baseUrl}${await personalBillingPath(params.userId)}`
+          : `${baseUrl}${APP_ENTRY_PATH}`
 
     if (threshold === 80 && !isFreeUser) {
       const ctaLink = billingSettingsLink

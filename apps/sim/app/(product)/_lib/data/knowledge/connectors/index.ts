@@ -1,7 +1,3 @@
-export {
-  connectorSyncFrequencyHint,
-  SYNC_INTERVALS,
-} from '@/components/knowledge/base/components/consts'
 export type {
   ConnectorAccessMode,
   ConnectorData,
@@ -10,6 +6,8 @@ export type {
   SyncLogData,
   ViewerConnectorMembership,
 } from '@/lib/api/contracts/knowledge/connectors'
+export type { ResourceScope } from '@/lib/core/resource-scope'
+export { saveFile } from '@/lib/core/utils/save-file'
 export { isConnectorFieldRequired } from '@/lib/knowledge/connectors/access-fields'
 export {
   CONNECTOR_SYNC_STALE_LOCK_TTL_MS,
@@ -17,16 +15,33 @@ export {
   CREDENTIAL_REVOKED_SYNC_ERROR,
   MEMBER_SYNC_STALE_LOCK_TTL_MS,
 } from '@/lib/knowledge/connectors/sync-limits'
-export { getCanonicalScopesForProvider, getProviderIdFromServiceId } from '@/lib/oauth'
+export {
+  type Credential,
+  getCanonicalScopesForProvider,
+  getProviderIdFromServiceId,
+} from '@/lib/oauth'
 export { getMissingRequiredScopes } from '@/lib/oauth/utils'
 export type { SourceSelectionLabel } from '@/lib/sim-search/source-identity'
 export { describeSearchSource } from '@/lib/sim-search/source-identity'
-export { useAddConnectorForm } from '@/app/(product)/_lib/data/knowledge/connectors/add-form'
-export { useConnectorScope } from '@/app/(product)/_lib/data/knowledge/connectors/scope'
+export {
+  type AddConnectorForm,
+  useAddConnectorForm,
+} from '@/app/(product)/_lib/data/knowledge/connectors/add-form'
+export {
+  useConnectorAvailability,
+  useOrganizationConnectorScope,
+  useOrganizationConnectorSetupScope,
+  useWorkspaceConnectorScope,
+} from '@/app/(product)/_lib/data/knowledge/connectors/scope'
 export {
   CONNECTOR_SWITCH_NOTICE,
+  type ConnectorSettingsForm,
   useConnectorSettingsForm,
 } from '@/app/(product)/_lib/data/knowledge/connectors/settings-form'
+export {
+  connectorSyncFrequencyHint,
+  SYNC_INTERVALS,
+} from '@/app/(product)/_lib/data/knowledge/connectors/sync-intervals'
 export { getConnectorRequiredScopes, isConnectorCredentialTypeAllowed } from '@/connectors/auth'
 export {
   GITLAB_CSV_FILES,

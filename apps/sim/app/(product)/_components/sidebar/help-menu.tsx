@@ -1,16 +1,15 @@
 'use client'
 
 import { Menu, type MenuAction } from '@sim/emcn/menu'
-import { SESSION_HELP } from '@/app/(product)/_components/session/shell-actions'
 import type { ShellHelp } from '@/app/(product)/_lib/data/models/shell'
 import { openLinkInNewTab } from '@/app/(product)/_lib/shared/row-links'
 
 interface HelpMenuProps {
-  help?: ShellHelp
+  help: ShellHelp
 }
 
 /** The `?` at the foot of the sidebar: a desktop update when one is waiting, the desktop app and the docs (L205–209). */
-export function HelpMenu({ help = SESSION_HELP }: HelpMenuProps) {
+export function HelpMenu({ help }: HelpMenuProps) {
   const { desktopUpdate, downloadUrl } = help
   const actions: MenuAction[] = [
     ...(desktopUpdate

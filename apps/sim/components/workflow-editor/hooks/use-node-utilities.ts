@@ -47,7 +47,7 @@ export function useNodeUtilities(blocks: Record<string, BlockState>) {
    * gap rather than waiting it out: both passes now produce the same number.
    */
   const dimensionsOfBlock = useCallback(
-    (block: any): { width: number; height: number } => {
+    (block: BlockState | undefined): { width: number; height: number } => {
       if (!block) {
         return { width: BLOCK_DIMENSIONS.FIXED_WIDTH, height: BLOCK_DIMENSIONS.MIN_HEIGHT }
       }

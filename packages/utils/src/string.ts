@@ -386,13 +386,6 @@ function identityStarts(length: number): number[] {
 const REGEX_METACHARACTER = /[.*+?^${}()|[\]\\]/
 const REGEX_METACHARACTERS = /[.*+?^${}()|[\]\\]/g
 
-/**
- * Escapes every regex metacharacter in `value` so it matches only itself when
- * interpolated into a `RegExp`.
- *
- * @example
- * new RegExp(escapeRegExp('a.b')) // matches the literal 'a.b', not 'axb'
- */
 /** Escapes the characters HTML treats as markup, so `value` renders as text. */
 export function escapeHtml(value: string): string {
   return value
@@ -403,6 +396,13 @@ export function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
+/**
+ * Escapes every regex metacharacter in `value` so it matches only itself when
+ * interpolated into a `RegExp`.
+ *
+ * @example
+ * new RegExp(escapeRegExp('a.b')) // matches the literal 'a.b', not 'axb'
+ */
 export function escapeRegExp(value: string): string {
   return value.replace(REGEX_METACHARACTERS, '\\$&')
 }

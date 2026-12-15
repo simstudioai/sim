@@ -77,7 +77,6 @@ export const providersAttachmentsMockFns = {
     (_providerId: string): 'inline' | 'files-api' | 'remote-url' => 'inline'
   ),
   mockShouldUseLargeFilePath: vi.fn((_file: unknown, _providerId: string): boolean => false),
-  mockGetAttachmentProvider: vi.fn(getAttachmentProvider),
   mockSupportsFileAttachments: vi.fn((providerId: string): boolean => {
     const provider = getAttachmentProvider(providerId)
     return Boolean(provider && !UNSUPPORTED_FILE_PROVIDERS.has(provider))
@@ -126,7 +125,6 @@ export const providersAttachmentsMock = {
   LARGE_FILE_PATH_THRESHOLD_BYTES: Math.floor((8 * 1024 * 1024) / 4) * 3,
   getProviderFileStrategy: providersAttachmentsMockFns.mockGetProviderFileStrategy,
   shouldUseLargeFilePath: providersAttachmentsMockFns.mockShouldUseLargeFilePath,
-  getAttachmentProvider: providersAttachmentsMockFns.mockGetAttachmentProvider,
   supportsFileAttachments: providersAttachmentsMockFns.mockSupportsFileAttachments,
   getProviderAttachmentMaxBytes: providersAttachmentsMockFns.mockGetProviderAttachmentMaxBytes,
   formatAttachmentSizes: providersAttachmentsMockFns.mockFormatAttachmentSizes,

@@ -51,7 +51,6 @@ function resolveBillingEntityKey(billingEntity: { type: string; id: string }): s
  * ```
  */
 export const billingUsageReservationMockFns = {
-  mockResolveBillingEntityKey: vi.fn(resolveBillingEntityKey),
   mockReserveExecutionSlot: vi.fn(),
   mockRefreshExecutionSlotExpiry: vi.fn(),
   mockReleaseExecutionSlot: vi.fn(),
@@ -68,7 +67,6 @@ export const billingUsageReservationMockFns = {
  */
 export const billingUsageReservationMock = {
   UsageReservationUnavailableError: MockUsageReservationUnavailableError,
-  resolveBillingEntityKey: billingUsageReservationMockFns.mockResolveBillingEntityKey,
   reserveExecutionSlot: billingUsageReservationMockFns.mockReserveExecutionSlot,
   refreshExecutionSlotExpiry: billingUsageReservationMockFns.mockRefreshExecutionSlotExpiry,
   releaseExecutionSlot: billingUsageReservationMockFns.mockReleaseExecutionSlot,

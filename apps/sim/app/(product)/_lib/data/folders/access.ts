@@ -1,30 +1,26 @@
 'use client'
 
-import { getErrorMessage } from '@sim/utils/errors'
-import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
-import { useWorkspacePermissionsQuery } from '@/hooks/queries/workspace'
-import { useUserPermissions } from '@/hooks/use-user-permissions'
+import {
+  useWorkspaceCapabilities,
+  useWorkspaceRole,
+} from '@/app/(product)/_lib/data/workspace-capabilities'
 
 /** The permission-group flag that hides a resource tab. */
 type ResourceTabGate = 'hideTablesTab' | 'hideFilesTab' | 'hideKnowledgeBaseTab'
 
 /**
- * What the viewer may do on a workspace resource list: edit or administer from their workspace
- * role, and whether their permission group hides the tab. Hiding is navigation; every write behind
+ * What the viewer may do on a workspace resource page (Tables, Files, Knowledge bases, their lists
+ * and their records): edit or administer from their workspace role, the permission group's
+ * capability gates, and whether the group hides the tab. Hiding is navigation; every write behind
  * these flags is authorized again by its API.
  */
-export function useResourceListAccess(workspaceId: string, gate: ResourceTabGate) {
-  const permissions = useWorkspacePermissionsQuery(workspaceId)
-  const viewer = useUserPermissions(
-    permissions.data ?? null,
-    permissions.isLoading,
-    permissions.error ? getErrorMessage(permissions.error) : null
-  )
+export function useResourceListAccess(workspaceId: string, configKey: ResourceTabGate) {
+  const role = useWorkspaceRole(workspaceId)
   const { policy, config, isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
   return {
-    canEdit: viewer.canEdit,
-    canAdmin: viewer.canAdmin,
-    hidden: config[gate],
+    canEdit: role.canEdit,
+    canAdmin: role.canAdmin,
+    hidden: config[configKey],
     /** Whether the permission group allows an action, so a withheld one is left out. */
     isCapabilityAllowed,
     /** The policy has answered, so a hidden tab never shows its content first. */

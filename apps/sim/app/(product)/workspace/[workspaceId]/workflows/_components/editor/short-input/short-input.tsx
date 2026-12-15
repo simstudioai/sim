@@ -129,7 +129,7 @@ export const ShortInput = memo(function ShortInput({
     },
   })
 
-  const [, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
+  const [storedValue, setSubBlockValue] = useSubBlockValue<string>(blockId, subBlockId, false, {
     isStreaming: wandHook.isStreaming,
   })
   persistSubBlockValueRef.current = (value: string) => setSubBlockValue(value)
@@ -184,7 +184,8 @@ export const ShortInput = memo(function ShortInput({
     [isPreview, disabled, readOnly, isApiKeyField]
   )
 
-  const baseValue = isPreview ? previewValue : propValue
+  // The editor passes no `value`, so the field's text (and what AI generate sees) is the stored one.
+  const baseValue = isPreview ? previewValue : propValue !== undefined ? propValue : storedValue
   useEffect(() => {
     if (wandHook.isStreaming) return
     setLocalContent((prev) => {

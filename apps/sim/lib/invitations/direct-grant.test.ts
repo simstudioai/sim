@@ -15,6 +15,10 @@ import {
   organizationMembershipMock,
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { outboxServiceMock, outboxServiceMockFns } from '@sim/testing/mocks/outbox-service.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
@@ -29,6 +33,7 @@ const { mockAcquireInvitationMutationLocks } = vi.hoisted(() => ({
 vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 vi.mock('@/lib/invitations/locks', () => ({
   acquireInvitationMutationLocks: mockAcquireInvitationMutationLocks,
@@ -57,8 +62,8 @@ import {
 } from '@/lib/invitations/direct-grant'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
 
-const { mockAcquireOrganizationUserMutationLocks, mockGetUserOrganization } =
-  organizationMembershipMockFns
+const { mockAcquireOrganizationUserMutationLocks } = organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
 const { mockGetEffectiveWorkspacePermission, mockGetWorkspaceWithOwner } = permissionsMockFns
 const mockRevokeInvitationWorkspaceGrantTx =
   invitationsCoreMockFns.mockRevokeInvitationWorkspaceGrantTx

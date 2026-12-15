@@ -128,5 +128,4 @@ export const requestUtilsMock = {
   generateRequestId: requestUtilsMockFns.mockGenerateRequestId,
   getClientIp: requestUtilsMockFns.mockGetClientIp,
   trustedProxies: [],
-  noop: () => {},
 }

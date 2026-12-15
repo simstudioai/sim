@@ -51,8 +51,15 @@ const { mockReconcileOrganizationSeats } = organizationSeatsMockFns
 
 const { mockSyncUsageLimitsFromSubscription } = billingUsageMockFns
 
-const { mockAcquireOrganizationUserMutationLocks, mockEnsureUserInOrganizationTx } =
+const { mockAcquireOrganizationJoinLocksTx, mockEnsureUserInOrganizationTx } =
   organizationMembershipMockFns
+
+const EXISTING_MEMBERSHIP = {
+  memberId: 'member-existing',
+  organizationId: 'org-1',
+  role: 'member',
+  kind: 'team',
+}
 
 const principal = createSessionPrincipal()
 
@@ -72,8 +79,6 @@ function queueIdentity({
   email?: string
 } = {}) {
   queueTableRows(schemaMock.ssoProvider, [{ id: 'sso-1', organizationId }])
-  /** The personal organization whose workspace locks admission takes first: none. */
-  if (organizationId) queueTableRows(schemaMock.member, [])
   queueTableRows(schemaMock.ssoProvider, [
     {
       id: 'sso-1',
@@ -145,7 +150,7 @@ describe('SSO JIT admission', () => {
       kind: 'denied',
       reason: 'provider-not-found',
     })
-    expect(mockAcquireOrganizationUserMutationLocks).not.toHaveBeenCalled()
+    expect(mockAcquireOrganizationJoinLocksTx).not.toHaveBeenCalled()
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
 
@@ -161,9 +166,7 @@ describe('SSO JIT admission', () => {
 
   it('is idempotent for an existing member', async () => {
     queueIdentity()
-    queueTableRows(schemaMock.member, [
-      { id: 'member-existing', organizationId: 'org-1', kind: 'team' },
-    ])
+    queueTableRows(schemaMock.member, [EXISTING_MEMBERSHIP])
 
     await expect(execute()).resolves.toEqual({
       kind: 'already-member',
@@ -181,10 +184,11 @@ describe('SSO JIT admission', () => {
       kind: 'provisioning-disabled',
       organizationId: 'org-1',
     })
-    expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(dbChainMock.db, {
-      userId: 'user-1',
-      organizationIds: ['org-1'],
-    })
+    expect(mockAcquireOrganizationJoinLocksTx).toHaveBeenCalledWith(
+      dbChainMock.db,
+      'user-1',
+      'org-1'
+    )
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
 
@@ -216,7 +220,7 @@ describe('SSO JIT admission', () => {
     queueIdentity()
     queueDirectoryOnly(true)
     mockIsScimEntitledForOrganization.mockResolvedValue(true)
-    queueTableRows(schemaMock.member, [{ id: 'member-existing' }])
+    queueTableRows(schemaMock.member, [EXISTING_MEMBERSHIP])
 
     await expect(execute()).resolves.toEqual({
       kind: 'already-member',
@@ -229,17 +233,18 @@ describe('SSO JIT admission', () => {
 
   it('keeps an existing member active when new provisioning is invite-only', async () => {
     queueIdentity({ jitProvisioningEnabled: false })
-    queueTableRows(schemaMock.member, [{ id: 'member-existing' }])
+    queueTableRows(schemaMock.member, [EXISTING_MEMBERSHIP])
 
     await expect(execute()).resolves.toEqual({
       kind: 'already-member',
       organizationId: 'org-1',
       memberId: 'member-existing',
     })
-    expect(mockAcquireOrganizationUserMutationLocks).toHaveBeenCalledWith(dbChainMock.db, {
-      userId: 'user-1',
-      organizationIds: ['org-1'],
-    })
+    expect(mockAcquireOrganizationJoinLocksTx).toHaveBeenCalledWith(
+      dbChainMock.db,
+      'user-1',
+      'org-1'
+    )
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
 
@@ -291,15 +296,23 @@ describe('SSO JIT admission', () => {
 
   it('rejects a user who belongs to another organization', async () => {
     queueIdentity()
-    queueTableRows(schemaMock.member, [
-      { id: 'member-other', organizationId: 'org-other', kind: 'team' },
-    ])
+    mockEnsureUserInOrganizationTx.mockResolvedValue({
+      success: false,
+      alreadyMember: false,
+      existingOrgId: 'org-other',
+      failureCode: 'already-in-other-organization',
+      error: 'Already in another organization',
+      billingActions: {
+        proUsageSnapshotted: false,
+        proCancelledAtPeriodEnd: false,
+      },
+    })
 
     await expect(execute()).resolves.toEqual({
       kind: 'denied',
       reason: 'organization-conflict',
     })
-    expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
+    expect(auditMock.recordAudit).not.toHaveBeenCalled()
   })
 
   it('returns an actionable denial without creating membership when no seat is available', async () => {
@@ -397,7 +410,7 @@ describe('SSO JIT admission', () => {
         input: { providerId: 'acme-sso' },
       })
     ).rejects.toThrow('Operation sso.jit-admit reached by principal kind workspace_api_key')
-    expect(mockAcquireOrganizationUserMutationLocks).not.toHaveBeenCalled()
+    expect(mockAcquireOrganizationJoinLocksTx).not.toHaveBeenCalled()
     expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
   })
 })

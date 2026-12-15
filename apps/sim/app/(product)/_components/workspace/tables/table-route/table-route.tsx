@@ -6,7 +6,6 @@ import { AvatarGroup } from '@sim/emcn/avatar'
 import { Breadcrumbs } from '@sim/emcn/breadcrumbs'
 import { Button } from '@sim/emcn/button'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
-import { getErrorMessage } from '@sim/utils/errors'
 import dynamic from 'next/dynamic'
 import { notFound, useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
@@ -55,10 +54,8 @@ import {
   type BlockedTableAction,
   type ColumnDefinition,
   captureClientEvent,
-  consumeInitiatedExport,
   type DeletedRowSnapshot,
   describeBlockedAction,
-  downloadExportResult,
   generateColumnName,
   getColumnId,
   LOCK_TOOLTIPS,
@@ -77,19 +74,20 @@ import {
   useCancelTableRuns,
   useDeleteTable,
   useDeleteTableRowsAsync,
-  useExportTable,
   useRenameTable,
   useRunColumn,
+  useTableCsvExport,
   useTableEventStream,
   useTableRecord,
   useTableRoom,
   useUpdateTableMetadata,
-  useWorkspaceExportJobs,
-  useWorkspaceUserPermissions,
   type WorkflowGroup,
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
-import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
+import {
+  useWorkspaceCapabilities,
+  useWorkspaceRole,
+} from '@/app/(product)/_lib/data/workspace-capabilities'
 import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
@@ -184,9 +182,9 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const surfaceScope = useSurfaceScope()
   const embedded = useEmbeddedWorkspacePage()
   const record = useTableRecord(workspaceId, tableId)
-  const permissions = useWorkspaceUserPermissions(workspaceId)
-  const canEdit = permissions.canEdit
-  const canAdmin = permissions.canAdmin
+  const role = useWorkspaceRole(workspaceId)
+  const canEdit = role.canEdit
+  const canAdmin = role.canAdmin
   const canExport = useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('tables.export')
 
   useTableEventStream({
@@ -233,8 +231,6 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const [filterSeed, setFilterSeed] = useState(0)
   /** A read-only member's hidden columns, which stay local instead of saving to the table. */
   const [localHiddenColumns, setLocalHiddenColumns] = useState<string[] | null>(null)
-  /** An export running in the background; its job list is polled until it finishes. */
-  const [exportPending, setExportPending] = useState(false)
 
   const [{ sort: sortColumn, dir: sortDirection }, setTableParams] = useQueryStates(
     tableDetailParsers,
@@ -525,38 +521,10 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const renameTableMutation = useRenameTable(workspaceId)
   const deleteTableMutation = useDeleteTable(workspaceId)
   const deleteRowsAsyncMutation = useDeleteTableRowsAsync({ workspaceId, tableId })
-  const exportTableAsync = useExportTable({ workspaceId, tableId })
-
-  const handleExportCsv = useCallback(async () => {
-    if (!tableData) return
-    try {
-      const exported = await exportTableAsync.mutateAsync({ format: 'csv' })
-      if (exported.status === 'completed') {
-        await downloadExportResult(workspaceId, exported.id)
-      } else {
-        setExportPending(true)
-        toast.success('Export started. The download will begin when it finishes.')
-      }
-      captureClientEvent('table_exported', { table_id: tableData.id, workspace_id: workspaceId })
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to export table'))
-    }
-  }, [tableData, workspaceId, exportTableAsync])
-
-  // The event stream downloads a finished background export; while one runs this also polls the
-  // workspace's export jobs, so a dropped stream still delivers the file.
-  const { data: exportJobs } = useWorkspaceExportJobs(exportPending ? workspaceId : undefined)
-  useEffect(() => {
-    if (!exportPending || !exportJobs) return
-    let running = false
-    for (const job of exportJobs) {
-      if (job.status === 'running') running = true
-      if (job.status === 'ready' && consumeInitiatedExport(job.jobId)) {
-        void downloadExportResult(workspaceId, job.jobId)
-      }
-    }
-    if (!running) setExportPending(false)
-  }, [exportJobs, exportPending, workspaceId])
+  const { exportCsv } = useTableCsvExport(workspaceId)
+  const exportTableCsv = () => {
+    if (tableData?.rowCount) exportCsv(tableId)
+  }
 
   const handleAddColumnOfType = (type: ColumnDefinition['type']) => {
     onOpenColumnConfig({ mode: 'create', proposedName: generateColumnName(columns), type })
@@ -597,10 +565,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           {
             id: 'table-export-csv',
             label: 'Export CSV',
-            run: () => {
-              if (!tableData?.rowCount) return
-              void handleExportCsv()
-            },
+            run: exportTableCsv,
           },
         ]
       : []),
@@ -624,12 +589,12 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   // Announce the lock state once per table on open, once permissions have settled.
   const announcedLockTableIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!tableData || permissions.isLoading) return
+    if (!tableData || role.isPending) return
     if (announcedLockTableIdRef.current === tableData.id) return
     announcedLockTableIdRef.current = tableData.id
     if (lockedNouns(tableData.locks).length === 0) return
     showBlockedToast('status')
-  }, [tableData, permissions.isLoading, showBlockedToast])
+  }, [tableData, role.isPending, showBlockedToast])
 
   // A notice must not outlive the table it describes.
   useEffect(
@@ -792,7 +757,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
           size='sm'
           iconLeft='I049'
           disabled={!tableData || tableData.rowCount === 0}
-          onClick={() => void handleExportCsv()}
+          onClick={exportTableCsv}
         >
           Export CSV
         </Button>
@@ -1039,11 +1004,15 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       <AlertDialog
         target={deletingAll}
         onClose={() => setDeletingAll(null)}
-        title='Delete rows'
-        description={(target) =>
-          `Delete ${target.estimatedCount.toLocaleString(LOCALE)} ${
-            target.estimatedCount === 1 ? 'row' : 'rows'
-          }${effectiveFilter ? ' matching the current filter' : ''}? This can't be undone.`
+        title={(target) =>
+          target.estimatedCount === 1
+            ? 'Delete 1 row'
+            : `Delete ${target.estimatedCount.toLocaleString(LOCALE)} rows`
+        }
+        description={
+          effectiveFilter
+            ? "Only rows matching the current filter are deleted. This can't be undone."
+            : "This can't be undone."
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'
@@ -1061,17 +1030,13 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       <AlertDialog
         target={deletingColumns}
         onClose={() => setDeletingColumns(null)}
-        title={(names) => (names.length > 1 ? `Delete ${names.length} columns` : 'Delete column')}
+        title={(names) =>
+          names.length > 1
+            ? `Delete ${names.length} columns`
+            : `Delete ${columns.find((c) => getColumnId(c) === names[0])?.name ?? 'column'}`
+        }
         description={(names) =>
-          `Are you sure you want to delete ${
-            names.length > 1
-              ? `${names.length} columns`
-              : (columns.find((c) => getColumnId(c) === names[0])?.name ??
-                names[0] ??
-                'this column')
-          }? This will remove all data in ${
-            names.length > 1 ? 'these columns' : 'this column'
-          }. You can undo this action.`
+          `All data in ${names.length > 1 ? 'these columns' : 'this column'} will be removed. You can undo this.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'
@@ -1082,9 +1047,9 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
       <AlertDialog
         target={showDeleteTableConfirm && tableData}
         onClose={() => setShowDeleteTableConfirm(false)}
-        title='Delete table'
+        title={(table) => `Delete ${table.name}`}
         description={(table) =>
-          `Are you sure you want to delete ${table.name}? All ${table.rowCount} rows will be removed. You can restore it from Recently deleted in Settings.`
+          `All ${table.rowCount.toLocaleString(LOCALE)} rows will be removed. You can restore it from Recently deleted in Settings.`
         }
         confirmLabel='Delete'
         pendingLabel='Deleting…'

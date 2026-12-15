@@ -28,8 +28,6 @@ import {
   getIssueBadgeLabel,
   getMcpToolIssue,
   type McpServer,
-  useAllowedMcpDomains,
-  useAvailableEnvVarKeys,
   useDeleteMcpServer,
   useMcpOauthPopup,
   useMcpServers,
@@ -39,7 +37,7 @@ import {
   useStoredMcpTools,
   useUpdateMcpServer,
 } from '@/app/(product)/_lib/data/mcp'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/mcp-details/mcp-details.module.css'
 
 interface McpDetailsProps {
@@ -63,7 +61,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
   const servers = useMcpServers(workspaceId)
   const list = servers.data ?? []
   const server = list.find((candidate) => candidate.id === serverId)
-  const { canEdit } = useWorkspaceUserPermissions(workspaceId)
+  const { canEdit, canAdmin } = useWorkspaceRole(workspaceId)
   const remove = useDeleteMcpServer()
   const refresh = useRefreshMcpServer()
   const update = useUpdateMcpServer()
@@ -75,11 +73,6 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
   const { data: discoveredTools = [], toolsStateByServer } = useMcpToolsQuery(workspaceId)
   const { data: storedTools = [] } = useStoredMcpTools(workspaceId)
   const probe = useMcpServerToolsProbe(workspaceId, serverId, { enabled: manageable })
-  const availableEnvVars = useAvailableEnvVarKeys(workspaceId, { enabled: editing })
-  const domains = useAllowedMcpDomains({ enabled: editing })
-  const domainPolicyError = domains.isError
-    ? 'Unable to load the MCP domain policy. Try again before saving this server.'
-    : undefined
 
   const back = (
     <DirectoryBack
@@ -208,7 +201,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
                   <TextField
                     label='Managed by'
                     placeholder='Managed by'
-                    value='Connected accounts'
+                    value='Credential groups'
                     viewOnly
                   />
                 )}
@@ -260,11 +253,7 @@ export function McpDetails({ workspaceId, serverId, backHref, onBack }: McpDetai
             })
           }}
           workspaceId={workspaceId}
-          availableEnvVars={availableEnvVars}
-          allowedMcpDomains={domains.data ?? null}
-          domainPolicyUnavailable={domains.isPending || domains.isError}
-          domainPolicyError={domainPolicyError}
-          canChangeDestination
+          canChangeDestination={canAdmin}
         />
       )}
       <AlertDialog

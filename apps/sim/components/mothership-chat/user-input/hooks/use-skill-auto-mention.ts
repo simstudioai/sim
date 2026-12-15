@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react'
 import { escapeRegExp } from '@sim/utils/string'
-import { SKILL_CHIP_TRIGGER } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
+import { SKILL_CHIP_TRIGGER } from '@/components/mothership-chat/user-input/utils'
 import { isBuiltinSkillId } from '@/lib/workflows/skills/builtin-skills'
 import type { McpServer } from '@/hooks/queries/mcp'
 import type { SkillDefinition } from '@/hooks/queries/skills'

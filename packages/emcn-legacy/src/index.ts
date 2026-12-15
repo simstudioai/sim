@@ -13,7 +13,6 @@ export { Calendar } from './components/calendar/calendar'
 export { Code } from './components/code/code'
 export { PortalContainerProvider } from './components/portal-container/portal-container'
 export {
-  SCROLL_FADE_BAND_PX,
   scrollFadeAttributes,
   scrollFadeClass,
   scrollFadeXClass,
@@ -39,4 +38,3 @@ export { useScrollEdges } from './hooks/use-scroll-edges'
 export * from './icons'
 export { cn } from './lib/cn'
 export { handleKeyboardActivation } from './lib/keyboard'
-export { bindPreviewWheelZoom } from './lib/preview-wheel-zoom'

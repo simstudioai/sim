@@ -68,7 +68,7 @@ export function RequireSso({ organizationId }: { organizationId: string }) {
         onClose={() => setConfirmingEnable(false)}
         safe
         title='Require single sign-on'
-        description='Members will have to sign in through your identity provider from their next sign-in. Nobody is signed out, and owners keep password sign-in so you can undo this if the provider breaks.'
+        description='Members will have to sign in through your identity provider from their next sign-in. Nobody is signed out, and owners keep password sign-in so you can undo this if the provider breaks'
         confirmLabel='Require SSO'
         pendingLabel='Saving…'
         onConfirm={async () => {

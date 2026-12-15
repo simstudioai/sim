@@ -15,27 +15,18 @@ import type {
   MemberRowModel,
   WorkspaceInvitationRowModel,
   WorkspaceMemberRowModel,
-  WorkspacePermission,
 } from '@/app/(product)/_lib/shared/members'
 import {
+  isAssignableOrganizationRole,
+  isWorkspacePermission,
   ORGANIZATION_ROLE_LABELS,
   ORGANIZATION_ROLE_OPTIONS,
+  WORKSPACE_ROLE_LABELS,
+  WORKSPACE_ROLE_OPTIONS,
 } from '@/app/(product)/_lib/shared/members'
 
 type TableProps = ComponentProps<typeof DataTable>
 type MemberTableRow = TableProps['rows'][number]
-
-const WORKSPACE_ROLES = [
-  { value: 'read', label: 'Read' },
-  { value: 'write', label: 'Write' },
-  { value: 'admin', label: 'Admin' },
-] as const
-
-const WORKSPACE_ROLE_LABELS: Record<WorkspacePermission, string> = {
-  read: 'Read',
-  write: 'Write',
-  admin: 'Admin',
-}
 
 /** The roster's columns: the role column is the organization role, or a workspace's access. */
 export function memberColumns(scope: 'organization' | 'workspace'): TableProps['columns'] {
@@ -49,12 +40,6 @@ export function memberColumns(scope: 'organization' | 'workspace'): TableProps['
       width: 'compact',
     },
   ]
-}
-
-const toOrganizationRole = (value: string) => (value === 'admin' ? 'admin' : 'member')
-
-function toPermission(value: string): WorkspacePermission {
-  return value === 'admin' || value === 'read' ? value : 'write'
 }
 
 interface RowParts {
@@ -132,7 +117,9 @@ export function memberRow(row: MemberRowModel, context: MemberRowHandlers): Memb
           value={row.role}
           disabled={actions.rolePending || row.roleLockReason !== null}
           disabledReason={row.roleLockReason ?? undefined}
-          onValueChange={(next) => void actions.changeRole(row.userId, toOrganizationRole(next))}
+          onValueChange={(next) => {
+            if (isAssignableOrganizationRole(next)) void actions.changeRole(row.userId, next)
+          }}
         />
       </RoleCell>
     ) : undefined,
@@ -211,9 +198,10 @@ export function invitationRow(
             options={ORGANIZATION_ROLE_OPTIONS}
             value={row.role}
             disabled={actions.invitationPending}
-            onValueChange={(next) =>
-              void actions.changeInvitationRole(row.id, toOrganizationRole(next))
-            }
+            onValueChange={(next) => {
+              if (isAssignableOrganizationRole(next))
+                void actions.changeInvitationRole(row.id, next)
+            }}
           />
         </RoleCell>
       ),
@@ -244,13 +232,13 @@ export function workspaceMemberRow(
         <Menu
           label={`Workspace access for ${row.name}`}
           triggerSize='default'
-          options={WORKSPACE_ROLES}
+          options={WORKSPACE_ROLE_OPTIONS}
           value={row.permission}
           disabled={!row.canEditPermission || actions.permissionPending}
           disabledReason={row.lockReason ?? undefined}
-          onValueChange={(next) =>
-            void actions.changePermission(row.userId, workspaceId, toPermission(next))
-          }
+          onValueChange={(next) => {
+            if (isWorkspacePermission(next)) actions.changePermission(row.userId, workspaceId, next)
+          }}
         />
       </RoleCell>
     ),
@@ -293,12 +281,13 @@ export function workspaceInvitationRow(
         <Menu
           label={`Workspace access for ${row.email}`}
           triggerSize='default'
-          options={WORKSPACE_ROLES}
+          options={WORKSPACE_ROLE_OPTIONS}
           value={row.permission}
           disabled={!canManage || actions.invitationPending}
-          onValueChange={(next) =>
-            void actions.changeInvitationPermission(row.id, workspaceId, toPermission(next))
-          }
+          onValueChange={(next) => {
+            if (isWorkspacePermission(next))
+              void actions.changeInvitationPermission(row.id, workspaceId, next)
+          }}
         />
       </RoleCell>
     ),

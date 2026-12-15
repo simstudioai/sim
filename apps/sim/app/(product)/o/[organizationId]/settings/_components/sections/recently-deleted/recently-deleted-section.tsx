@@ -12,7 +12,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/app/(product)/_components/settings-parts/settings-section'
-import { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/shared/recently-deleted'
+import { useDeletedChats, useRestoreChat } from '@/app/(product)/_lib/data/recently-deleted'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 
 const TITLE = 'Deleted chats'

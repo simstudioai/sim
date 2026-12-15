@@ -10,10 +10,7 @@ import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/applic
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { getOrganizationSubscription, getPersonalBillingSummary } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import {
-  getOrganizationBillingBlockState,
-  getUpgradeWorkspaceId,
-} from '@/lib/billing/core/payer-context'
+import { getOrganizationBillingBlockState } from '@/lib/billing/core/payer-context'
 import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
 import { getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
@@ -52,7 +49,6 @@ export interface OrganizationBillingSummaryResult {
   billingBlocked: boolean
   billingBlockedReason: 'payment_failed' | 'dispute' | null
   blockedByOrgOwner: boolean
-  upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
   /** Whether a live sponsorship governs the organization now; false once it ended or continued. */
   sponsored: boolean
@@ -111,7 +107,6 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       entitledSubscription,
       latestSubscriptionRows,
       billingStatus,
-      upgradeWorkspaceId,
       governing,
     ] = await Promise.all([
       db
@@ -138,7 +133,6 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
         .limit(1),
       getOrganizationBillingBlockState(organizationId, actorUserId, db),
-      getUpgradeWorkspaceId({ type: 'organization', id: organizationId }, db),
       // A sponsorship governs only while it is live: never an ended or continued one.
       getOrganizationBillingPolicy(db, organizationId),
     ])
@@ -241,7 +235,6 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       billingPeriodEnd:
         (billingPeriod?.end ?? displayedSubscription?.periodEnd)?.toISOString() ?? null,
       ...billingStatus,
-      upgradeWorkspaceId,
       userRole,
       sponsored: governing.policy.sponsorship !== null,
       enterpriseSelfServe,
@@ -260,10 +253,7 @@ async function getPersonalOrganizationBillingSummary(
   ownerId: string,
   userRole: 'admin' | 'owner'
 ): Promise<OrganizationBillingSummaryResult> {
-  const [personal, upgradeWorkspaceId] = await Promise.all([
-    getPersonalBillingSummary(ownerId, dbReplica, { onError: 'throw' }),
-    getUpgradeWorkspaceId({ type: 'user', id: ownerId }, db),
-  ])
+  const personal = await getPersonalBillingSummary(ownerId, dbReplica)
   const paid = personal.isPaid
   return {
     organizationId,
@@ -283,7 +273,6 @@ async function getPersonalOrganizationBillingSummary(
     billingBlocked: personal.billingBlocked,
     billingBlockedReason: personal.billingBlockedReason,
     blockedByOrgOwner: false,
-    upgradeWorkspaceId,
     userRole,
     sponsored: false,
     enterpriseSelfServe: null,

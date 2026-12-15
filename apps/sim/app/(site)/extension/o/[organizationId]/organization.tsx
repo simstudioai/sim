@@ -10,12 +10,12 @@ import type { ChatRequestMode } from '@/lib/mothership/chat/types'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { OrganizationProvider } from '@/lib/organizations/provider'
 import type { OrganizationSurfaceContext } from '@/lib/organizations/surface'
-import { ExtensionHeader } from '@/app/(site)/extension/[workspaceId]/header'
-import { extensionChatParam } from '@/app/(site)/extension/[workspaceId]/search-params'
+import { ExtensionHeader } from '@/app/(site)/extension/header'
 import { useExtensionComposer } from '@/app/(site)/extension/hooks/use-composer'
 import ExtensionLoading from '@/app/(site)/extension/loading'
 import { PanelConversation } from '@/app/(site)/extension/o/[organizationId]/panel-conversation'
 import { ExtensionSessionExpired } from '@/app/(site)/extension/providers'
+import { extensionChatParam } from '@/app/(site)/extension/search-params'
 import { ExtensionUnavailable } from '@/app/(site)/extension/unavailable'
 import { useOrganizationMothershipChats } from '@/hooks/queries/mothership-chats'
 import { useOrganizationSummary } from '@/hooks/queries/organization'
@@ -170,6 +170,7 @@ function ExtensionOrganizationConversation({
         header={
           <>
             <ExtensionHeader
+              organizationId={context.organization.id}
               scopeName={context.organization.name}
               history={history}
               chatId={selectedChatId}

@@ -1,20 +1,3 @@
-/** Sidebar width constraints */
-export const SIDEBAR_WIDTH = {
-  DEFAULT: 224,
-  /** Narrowest expanded rail width across every surface. */
-  MIN: 224,
-  /** Width when sidebar is collapsed to icon-only mode */
-  COLLAPSED: 48,
-  /**
-   * Absolute ceiling on the expanded width. The percentage below already scales
-   * the rail with the viewport; this keeps a wide monitor from granting a rail
-   * that swallows a third of the page. `getMaxSidebarWidth` combines the two.
-   */
-  MAX: 400,
-  /** Maximum is 30% of viewport (up to `MAX`), enforced dynamically */
-  MAX_PERCENTAGE: 0.3,
-} as const
-
 /** Right panel width constraints */
 export const PANEL_WIDTH = {
   DEFAULT: 320,

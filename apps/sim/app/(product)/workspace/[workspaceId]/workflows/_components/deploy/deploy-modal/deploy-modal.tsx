@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentProps, useEffect, useRef, useState } from 'react'
+import { type ComponentProps, useRef, useState } from 'react'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Dialog } from '@sim/emcn/dialog'
 import { EmptyState } from '@sim/emcn/empty-state'
@@ -13,28 +13,20 @@ import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-
 import { CreateMcpServerModal } from '@/app/(product)/_components/workspace/create-mcp-server-modal/create-mcp-server-modal'
 import {
   type ComparePair,
+  type DeployOutcome,
   type DeploymentViewState,
   type DeployReadiness,
   formatVersionLabel,
   invalidateDeploymentQueries,
-  mergeSubblockState,
-  normalizeName,
-  releaseDeployAction,
   resolveComparePair,
-  runPreDeployChecks,
-  startsWithUuid,
-  syncLocalDraftFromServer,
-  tryAcquireDeployAction,
   useActivateDeploymentVersion,
   useApiKeys,
   useChatDeploymentInfo,
   useDeploymentInfo,
   useDeploymentVersions,
-  useDeployWorkflow,
   useRevertToVersion,
   useSettingsNavigation,
   useUndeployWorkflow,
-  useWorkflowMcpServers,
   useWorkspaceSettings,
 } from '@/app/(product)/_lib/data/workflow-deploy'
 import {
@@ -43,7 +35,6 @@ import {
   useUserPermissionsContext,
   useWorkflowMap,
   useWorkflowRegistry,
-  useWorkflowStore,
 } from '@/app/(product)/_lib/data/workflows'
 import { ApiInfoModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal'
 import { ApiTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab'
@@ -81,12 +72,15 @@ interface DeployModalProps {
   /** The one derived deployment verdict, shared with the Deploy button. */
   deployment: DeploymentViewState
   deployReadiness: DeployReadiness
+  /** The Deploy button's deploy, so both share one lock and one in-flight state. */
+  deploy: (options: { redeploy: boolean }) => Promise<DeployOutcome>
+  isDeploying: boolean
 }
 
 /**
  * The deployment dialog: General (deploy, update, undeploy and the versions), API, MCP and Chat,
- * each with its own footer actions. It mounts only while open, so closing resets every draft and
- * abandons an in-flight deploy's follow-ups.
+ * each with its own footer actions. It mounts only while open, so closing resets every draft; a
+ * deploy in flight still settles, holding the deploy lock until it does.
  */
 export function DeployModal(props: DeployModalProps) {
   if (!props.open || !props.workflowId) return null
@@ -100,6 +94,8 @@ export function DeployModal(props: DeployModalProps) {
       workflowId={props.workflowId}
       deployment={props.deployment}
       deployReadiness={props.deployReadiness}
+      deploy={props.deploy}
+      isDeploying={props.isDeploying}
     />
   )
 }
@@ -117,6 +113,8 @@ function DeployDialog({
   workflowId,
   deployment,
   deployReadiness,
+  deploy: runDeploy,
+  isDeploying,
 }: DeployModalProps & { workflowId: string }) {
   const { status, isDeployed, deployedState, isAwaitingSnapshot, isSettling } = deployment
   const needsRedeployment = status === 'changed'
@@ -128,7 +126,6 @@ function DeployDialog({
   const workflow = workflowMap[workflowId]
 
   const [deployError, setDeployError] = useState<string | null>(null)
-  const [isFinalizingDeploy, setIsFinalizingDeploy] = useState(false)
   const [isActivatingVersion, setIsActivatingVersion] = useState(false)
   const [undeploying, setUndeploying] = useState(false)
   const [describing, setDescribing] = useState<number | null>(null)
@@ -139,7 +136,6 @@ function DeployDialog({
   const [editingApiInfo, setEditingApiInfo] = useState(false)
   const [creatingServer, setCreatingServer] = useState(false)
   const [streamingOutputs, setStreamingOutputs] = useState<string[]>([])
-  const deployActionId = useRef(0)
   const activateInFlight = useRef(false)
 
   const visibleTabs: { id: DeployTab; label: string }[] = [
@@ -164,9 +160,7 @@ function DeployDialog({
   const versionsData = versionsQuery.data
   const versions = versionsData?.versions ?? []
   const chatInfo = useChatDeploymentInfo(workflowId)
-  const { data: mcpServers = [] } = useWorkflowMcpServers(workspaceId)
 
-  const deployMutation = useDeployWorkflow()
   const undeployMutation = useUndeployWorkflow()
   const activateMutation = useActivateDeploymentVersion()
   const revertMutation = useRevertToVersion()
@@ -195,31 +189,6 @@ function DeployDialog({
     isLoadingDeployedState: isAwaitingSnapshot,
   })
 
-  // An open abandons any deploy whose follow-ups were still in flight, and prunes streamed outputs
-  // whose block is gone.
-  useEffect(() => {
-    const blocks = Object.values(useWorkflowStore.getState().blocks)
-    setStreamingOutputs((outputs) =>
-      outputs.filter((outputId) => {
-        if (startsWithUuid(outputId)) {
-          const underscore = outputId.indexOf('_')
-          return (
-            underscore !== -1 && blocks.some((block) => block.id === outputId.slice(0, underscore))
-          )
-        }
-        const [blockName, ...path] = outputId.split('.')
-        if (path.length === 0) return true
-        return blocks.some(
-          (block) => block.name && normalizeName(block.name) === blockName.toLowerCase()
-        )
-      })
-    )
-    return () => {
-      deployActionId.current += 1
-      releaseDeployAction(workflowId)
-    }
-  }, [workflowId])
-
   /** Post-activation warnings ride an `active` attempt, so the Live state alone would hide them. */
   const toastWarnings = (
     title: string,
@@ -229,63 +198,11 @@ function DeployDialog({
     toast.warning(title, { description: result.warnings.join(' ') })
   }
 
-  const syncDraft = async () => {
-    try {
-      await syncLocalDraftFromServer(workflowId)
-    } catch (error) {
-      if (!isStillActive(workflowId)) return
-      logger.warn('Workflow deployed, but local draft sync failed', {
-        workflowId,
-        error: toError(error).message,
-      })
-    }
-  }
-
-  /** Deploys or redeploys after the readiness wait; a redeploy runs the pre-deploy checks first. */
+  /** Deploys or updates the deployment; a failure stays in the dialog. */
   const deploy = async (redeploy: boolean) => {
-    if (!tryAcquireDeployAction(workflowId)) return
-    const actionId = deployActionId.current + 1
-    deployActionId.current = actionId
-    setIsFinalizingDeploy(true)
     setDeployError(null)
-    try {
-      if (!(await deployReadiness.waitUntilReady())) {
-        if (isStillActive(workflowId) && deployActionId.current === actionId)
-          setDeployError(deployReadiness.tooltip)
-        return
-      }
-      if (!isStillActive(workflowId) || deployActionId.current !== actionId) return
-      if (redeploy) {
-        const { blocks, edges, loops, parallels } = useWorkflowStore.getState()
-        const check = runPreDeployChecks({
-          blocks: mergeSubblockState(blocks, workflowId),
-          edges,
-          loops,
-          parallels,
-          workflowId,
-        })
-        if (!check.passed) {
-          setDeployError(check.error || 'Failed to validate workflow')
-          return
-        }
-      }
-      const result = await deployMutation.mutateAsync({ workflowId })
-      if (result.latestDeploymentAttempt?.status === 'active') await syncDraft()
-      if (isStillActive(workflowId))
-        toastWarnings(redeploy ? 'Workflow redeployed' : 'Workflow deployed', result)
-    } catch (error) {
-      if (deployActionId.current !== actionId || !isStillActive(workflowId)) return
-      logger.error(redeploy ? 'Error redeploying workflow' : 'Error deploying workflow', {
-        error,
-      })
-      setDeployError(
-        toError(error).message ||
-          (redeploy ? 'Failed to redeploy workflow' : 'Failed to deploy workflow')
-      )
-    } finally {
-      releaseDeployAction(workflowId)
-      if (deployActionId.current === actionId) setIsFinalizingDeploy(false)
-    }
+    const outcome = await runDeploy({ redeploy })
+    if (!outcome.ok && outcome.error) setDeployError(outcome.error)
   }
 
   const promote = async (version: number) => {
@@ -336,7 +253,7 @@ function DeployDialog({
     return entry ? formatVersionLabel(entry.version, entry.name) : `v${version}`
   }
 
-  const isSubmitting = deployMutation.isPending || isFinalizingDeploy
+  const isSubmitting = isDeploying
   const isUndeploying = undeployMutation.isPending
   const deployBlocked = deployReadiness.isBlocked || isSettling || isSubmitting || isUndeploying
   const blockedMessage =
@@ -393,6 +310,7 @@ function DeployDialog({
           },
         }
       case 'chat':
+        if (chatInfo.isLoading || chatInfo.isError) return {}
         return {
           confirmLabel: chat.actionLabel,
           confirmDisabled: chat.submitting || !chat.isValid,
@@ -410,7 +328,7 @@ function DeployDialog({
           },
         }
       case 'mcp':
-        if (!isDeployed || mcpServers.length === 0) return {}
+        if (!isDeployed || mcpTool.loadError || mcpTool.servers.length === 0) return {}
         return {
           confirmLabel: mcpTool.submitting ? 'Saving…' : 'Save tool',
           confirmDisabled: mcpTool.submitting || !mcpTool.canSave,
@@ -511,8 +429,6 @@ function DeployDialog({
                 )}
                 {entry.id === 'mcp' && (
                   <McpTab
-                    workspaceId={workspaceId}
-                    workflowId={workflowId}
                     isDeployed={isDeployed}
                     isLoadingDeployedState={isAwaitingSnapshot}
                     hasDeployedState={deployedState !== null}
@@ -520,7 +436,13 @@ function DeployDialog({
                     onCreateServer={() => setCreatingServer(true)}
                   />
                 )}
-                {entry.id === 'chat' && !chatInfo.isLoading && (
+                {entry.id === 'chat' && chatInfo.isError && (
+                  <FailureNotice
+                    message={getErrorMessage(chatInfo.error, 'Failed to load the chat')}
+                    onRetry={() => void chatInfo.refetch()}
+                  />
+                )}
+                {entry.id === 'chat' && !chatInfo.isLoading && !chatInfo.isError && (
                   <ChatTab
                     workflowId={workflowId}
                     chat={chat}
@@ -571,15 +493,12 @@ function DeployDialog({
       <AlertDialog
         target={chat.confirmingPassword}
         onClose={() => chat.setConfirmingPassword(false)}
-        title='Change deployment password'
-        description='The chat will be redeployed with the new password.'
-        confirmLabel='Change password and redeploy'
+        title='Change chat password'
+        description='Anyone opening the chat needs the new password.'
+        confirmLabel='Change password'
         pendingLabel='Updating…'
         safe
-        onConfirm={() => {
-          chat.setConfirmingPassword(false)
-          return chat.submit(true)
-        }}
+        onConfirm={() => chat.submit(true)}
       />
       <AlertDialog
         target={chat.confirmingDelete}

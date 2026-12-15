@@ -7,6 +7,7 @@ import type {
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
 import { isLoopbackHostname } from '@sim/security/ssrf'
+import { isSimHostedHostname } from '@sim/utils/site'
 import { writeJsonFileAtomicallySync } from '@/main/atomic-json-file'
 import type { DesktopChannel } from '@/shared/channel-identity'
 
@@ -195,8 +196,7 @@ export function canonicalOrigin(origin: string): string {
  */
 export function isSimCloudOrigin(origin: string): boolean {
   try {
-    const host = new URL(origin).hostname.toLowerCase()
-    return host === 'sim.ai' || host.endsWith('.sim.ai')
+    return isSimHostedHostname(new URL(origin).hostname)
   } catch {
     return false
   }

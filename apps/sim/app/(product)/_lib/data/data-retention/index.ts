@@ -8,7 +8,6 @@ export {
   type PiiStageKey,
   type PiiStagePolicy,
 } from '@/lib/guardrails/pii-entities'
-export { useOrganizationWorkspaces } from '@/ee/access-control/hooks/permission-groups'
 export { type RetentionState, retentionChanges } from '@/ee/data-retention/changes'
 export {
   type DataRetentionResponse,
@@ -33,3 +32,4 @@ export {
   withOverridePolicy,
   withoutOverride,
 } from '@/ee/data-retention/lib/policy-draft'
+export { useOrganizationWorkspaces } from '@/hooks/queries/organization'

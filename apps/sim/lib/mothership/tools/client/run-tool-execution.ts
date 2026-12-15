@@ -49,7 +49,7 @@ import {
   saveExecutionPointer,
   useTerminalConsoleStore,
 } from '@/stores/terminal'
-import { useWorkflowRegistry } from '@/stores/workflows/state-port'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
 const logger = createLogger('CopilotRunToolExecution')
 interface ActiveRunTool {

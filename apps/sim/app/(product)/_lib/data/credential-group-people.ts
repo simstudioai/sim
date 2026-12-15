@@ -5,7 +5,6 @@ import { parseAsString, parseAsStringLiteral, useQueryState } from 'nuqs'
 import {
   type CredentialGroupExpectedAccounts,
   type CredentialGroupPeople,
-  type CredentialGroupPerson,
   toCredentialGroupPerson,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { useOrganizationAccountPeople } from '@/hooks/queries/organization-account-management'
@@ -48,18 +47,5 @@ export function useLiveCredentialGroupPeople(
       error: people.isFetchNextPageError ? 'Failed to load more people' : undefined,
       onLoadMore: () => void people.fetchNextPage(),
     },
-  }
-}
-
-/** The example's whole roster, filtered by the URL's search. */
-export function useFixtureCredentialGroupPeople(
-  people: readonly CredentialGroupPerson[]
-): CredentialGroupPeople {
-  const [search] = useCredentialGroupPeopleSearch()
-  const query = search.trim().toLowerCase()
-  return {
-    rows: people.filter((person) => person.email.toLowerCase().includes(query)),
-    pending: false,
-    failure: null,
   }
 }

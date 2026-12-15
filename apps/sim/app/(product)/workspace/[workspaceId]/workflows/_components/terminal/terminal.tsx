@@ -3,7 +3,6 @@
 import {
   type FocusEvent,
   type MouseEvent,
-  type PointerEvent,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -63,48 +62,6 @@ function withExpanded(previous: Set<string>, ids: readonly string[]) {
   const next = new Set(previous)
   for (const id of ids) next.add(id)
   return next
-}
-
-/**
- * Follows a pointer drag on a resize handle one frame at a time, writing the size straight to the
- * element so the drag renders nothing, then commits the last size once on release.
- */
-function trackDrag(
-  event: PointerEvent<HTMLDivElement>,
-  measure: (pointer: globalThis.PointerEvent) => number,
-  apply: (size: number) => void,
-  commit: (size: number) => void
-) {
-  event.preventDefault()
-  const handle = event.currentTarget
-  const pointerId = event.pointerId
-  handle.setPointerCapture(pointerId)
-  let last: globalThis.PointerEvent | null = null
-  let size: number | null = null
-  let frame = 0
-  const flush = () => {
-    frame = 0
-    if (!last) return
-    size = measure(last)
-    apply(size)
-  }
-  const move = (moveEvent: globalThis.PointerEvent) => {
-    if (moveEvent.pointerId !== pointerId) return
-    last = moveEvent
-    if (!frame) frame = requestAnimationFrame(flush)
-  }
-  const end = (endEvent: globalThis.PointerEvent) => {
-    if (endEvent.pointerId !== pointerId) return
-    if (frame) cancelAnimationFrame(frame)
-    flush()
-    handle.removeEventListener('pointermove', move)
-    handle.removeEventListener('pointerup', end)
-    handle.removeEventListener('pointercancel', end)
-    if (size !== null) commit(size)
-  }
-  handle.addEventListener('pointermove', move)
-  handle.addEventListener('pointerup', end)
-  handle.addEventListener('pointercancel', end)
 }
 
 /**
@@ -430,41 +387,21 @@ export function Terminal() {
     return () => observer.disconnect()
   }, [hasSelection, isMobile, setOutputPanelWidth])
 
-  const startTerminalResize = (event: PointerEvent<HTMLDivElement>) => {
-    const terminal = terminalRef.current
-    if (!terminal) return
-    const bottom = terminal.getBoundingClientRect().bottom
-    trackDrag(
-      event,
-      (pointer) => clampTerminalHeight(bottom - pointer.clientY),
-      (height) => {
-        terminal.style.setProperty('block-size', `${height}px`)
-        // Crossing the folded threshold flips the chevron and Open on run mid-drag, as in legacy.
-        const wasExpanded =
-          useTerminalStore.getState().terminalHeight > TERMINAL_CONFIG.NEAR_MIN_THRESHOLD
-        if (wasExpanded !== height > TERMINAL_CONFIG.NEAR_MIN_THRESHOLD) {
-          useTerminalStore.setState({ terminalHeight: height })
-        }
-      },
-      setTerminalHeight
-    )
+  /** Crossing the folded threshold flips the chevron and Open on run mid-drag, as in legacy. */
+  const previewTerminalHeight = (height: number) => {
+    const wasExpanded =
+      useTerminalStore.getState().terminalHeight > TERMINAL_CONFIG.NEAR_MIN_THRESHOLD
+    if (wasExpanded !== height > TERMINAL_CONFIG.NEAR_MIN_THRESHOLD) {
+      useTerminalStore.setState({ terminalHeight: height })
+    }
   }
 
-  const startOutputResize = (event: PointerEvent<HTMLDivElement>) => {
-    const terminal = terminalRef.current
-    const panel = outputPanelRef.current
-    if (!terminal || !panel) return
-    trackDrag(
-      event,
-      (pointer) => {
-        const bounds = terminal.getBoundingClientRect()
-        const maxWidth = bounds.width - TERMINAL_CONFIG.BLOCK_COLUMN_WIDTH_PX
-        return Math.max(OUTPUT_PANEL_WIDTH.MIN, Math.min(bounds.right - pointer.clientX, maxWidth))
-      },
-      (width) => panel.style.setProperty('inline-size', `${width}px`),
-      setOutputPanelWidth
-    )
-  }
+  /** At least the minimum, and narrow enough to leave the block column its width. */
+  const clampOutputPanelWidth = useCallback((width: number) => {
+    const terminalWidth = terminalRef.current?.getBoundingClientRect().width ?? width
+    const maxWidth = terminalWidth - TERMINAL_CONFIG.BLOCK_COLUMN_WIDTH_PX
+    return Math.max(OUTPUT_PANEL_WIDTH.MIN, Math.min(width, maxWidth))
+  }, [])
 
   const clearLabel = `Clear console (${isMacPlatform() ? '⌘' : 'Ctrl+'}D)`
   const terminalActions: MenuAction[] = [
@@ -548,7 +485,11 @@ export function Terminal() {
         <ResizeHandle
           edge='block-start'
           label='Resize terminal'
-          onPointerDown={startTerminalResize}
+          target={terminalRef}
+          value={terminalHeight}
+          clamp={clampTerminalHeight}
+          onPreview={previewTerminalHeight}
+          onCommit={setTerminalHeight}
         />
       )}
       <div className={styles.body}>
@@ -628,7 +569,9 @@ export function Terminal() {
             onExpand={expandToLastHeight}
             onExportConsole={exportConsole}
             onClearConsole={clearCurrentWorkflowConsole}
-            onResizeStart={startOutputResize}
+            outputPanelWidth={outputPanelWidth}
+            clampWidth={clampOutputPanelWidth}
+            onResize={setOutputPanelWidth}
           />
         )}
       </div>

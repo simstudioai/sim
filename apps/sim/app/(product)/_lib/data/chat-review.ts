@@ -3,14 +3,14 @@
 import { useMemo, useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import { omit } from '@sim/utils/object'
-import {
-  assistantActionFieldPresentation,
-  assistantActionPresentation,
-} from '@/components/assistant-actions/presentation'
 import type {
   AssistantActionReceiptsResponse,
   AssistantActionsResponse,
 } from '@/lib/api/contracts/assistant-actions'
+import {
+  assistantActionFieldPresentation,
+  assistantActionPresentation,
+} from '@/lib/mothership/chat/assistant-action-presentation'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
 import { type ChatMessage, ToolCallStatus } from '@/lib/mothership/chat/types'
 import type {

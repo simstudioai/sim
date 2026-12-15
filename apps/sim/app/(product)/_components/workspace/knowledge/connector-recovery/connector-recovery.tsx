@@ -14,13 +14,12 @@ import {
   getMissingRequiredScopes,
   getProviderIdFromServiceId,
   isConnectorCredentialTypeAllowed,
-  useConnectorScope,
   useCredentialRefreshTriggers,
   useOAuthCredentials,
   useStartConnectorMemberEnrollment,
+  useWorkspaceConnectorScope,
   type ViewerConnectorMembership,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
-import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 
 interface NoticeProps {
   title: string
@@ -118,11 +117,9 @@ export function ConnectorRecovery({
   onOpenSettings,
 }: ConnectorRecoveryProps) {
   const [reconnecting, setReconnecting] = useState(false)
-  const { scope } = useConnectorScope(workspaceId)
-  const { isCapabilityAllowed } = useWorkspaceCapabilities(workspaceId)
+  const { scope, canConnectAccount } = useWorkspaceConnectorScope(workspaceId)
   /** Without a credential to reauthorize, reconnecting connects a new personal account. */
-  const mayReconnect =
-    Boolean(connector.credentialId) || isCapabilityAllowed('credentials.personal')
+  const mayReconnect = Boolean(connector.credentialId) || canConnectAccount
   const meta = CONNECTOR_META_REGISTRY[connector.connectorType]
   const serviceId = meta?.auth.mode === 'oauth' ? meta.auth.provider : undefined
   const providerId = serviceId ? getProviderIdFromServiceId(serviceId) : undefined

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { useWorkflowRegistry } from '@/stores/workflows/state-port'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import {
   type BlockRunStatus,
   defaultWorkflowExecutionState,

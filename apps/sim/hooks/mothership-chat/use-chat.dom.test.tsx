@@ -386,6 +386,9 @@ async function fetchStub(input: RequestInfo | URL, init?: RequestInit): Promise<
 const mountedRoots: Root[] = []
 let queryClient: QueryClient
 
+/** The new-chat route these surfaces reset on, as a host names its own. */
+const isNewChatRoute = (pathname: string) => pathname.endsWith('/home')
+
 function renderUseChat(
   owner: string | { organizationId: string } = 'ws-1',
   requestMode?: 'agent' | 'assistant',
@@ -403,7 +406,7 @@ function renderUseChat(
   let result: ReturnType<typeof useChat> | undefined
 
   function Probe() {
-    result = useChat(owner, undefined, { requestMode, getChatUrl })
+    result = useChat(owner, undefined, { requestMode, getChatUrl, isNewChatRoute })
     return null
   }
 
@@ -466,6 +469,7 @@ function renderUseChatInChat(
   function Probe() {
     const activeResourceState = useState<string | null>(selectedResourceId ?? null)
     result = useChat('ws-1', chatId, {
+      isNewChatRoute,
       ...(selectedResourceId ? { activeResourceState } : {}),
       ...(requestMode ? { requestMode } : {}),
     })
@@ -535,7 +539,7 @@ function renderComposerSwap(): {
   let result: ReturnType<typeof useChat> | undefined
 
   function HomeLike() {
-    result = useChat('ws-1', undefined)
+    result = useChat('ws-1', undefined, { isNewChatRoute })
     return result.messages.length > 0 ? (
       <section key='chat'>
         <ChatSurfaceProvider chatId={result.resolvedChatId}>
@@ -591,7 +595,7 @@ function renderStrictModeHandoffConsumer(): void {
   mountedRoots.push(root)
 
   function Probe() {
-    const { sendMessage } = useChat('ws-1', undefined)
+    const { sendMessage } = useChat('ws-1', undefined, { isNewChatRoute })
     useEffect(() => {
       const handoff = MothershipHandoffStorage.consume('ws-1')
       if (!handoff?.message) return
@@ -2916,7 +2920,7 @@ describe('useChat remount send recovery', () => {
       const root = createRoot(document.createElement('div'))
       mountedRoots.push(root)
       function Surface({ chatId }: { chatId?: string }) {
-        useChat('ws-1', chatId)
+        useChat('ws-1', chatId, { isNewChatRoute })
         return null
       }
       const render = (chatId?: string) =>

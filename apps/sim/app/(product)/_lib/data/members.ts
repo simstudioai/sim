@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import type { OrganizationRoster } from '@/lib/api/contracts/organization'
 import { useSession } from '@/lib/auth/client'
+import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { buildInviteFailureMessage } from '@/lib/invitations/error-messages'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -124,28 +125,23 @@ export function useMembers(organization: PlatformOrganization) {
           }),
           "Couldn't change the invitation"
         ),
+      /** The mutation raises its own failure toast, with the server's reason. */
       changePermission: (userId: string, workspaceId: string, permissions: WorkspacePermission) =>
-        reportFailure(
-          updatePermissions.mutateAsync({
-            workspaceId,
-            organizationId,
-            updates: [{ userId, permissions }],
-          }),
-          "Couldn't change workspace access"
-        ),
+        updatePermissions.mutate({
+          workspaceId,
+          organizationId,
+          updates: [{ userId, permissions }],
+        }),
       /** Rejects on failure, for the confirm that asked to show it. */
       removeFromWorkspace: (userId: string, workspaceId: string) =>
         removeFromWorkspace.mutateAsync({ userId, workspaceId, organizationId }),
-      resendInvitation: async (invitationId: string) => {
-        try {
-          await resendInvitation.mutateAsync({ invitationId, orgId: organizationId })
-          toast.success('Invite sent')
-        } catch (error) {
-          toast.error("Couldn't resend the invite", {
-            description: getErrorMessage(error, 'Please try again in a moment.'),
-          })
-        }
-      },
+      resendInvitation: (invitationId: string) =>
+        reportFailure(
+          resendInvitation
+            .mutateAsync({ invitationId, orgId: organizationId })
+            .then(() => toast.success('Invite sent')),
+          "Couldn't resend the invite"
+        ),
       /** Rejects on failure, for the confirm that asked to show it. */
       revokeInvitation: (invitationId: string) =>
         cancelInvitation.mutateAsync({ invitationId, orgId: organizationId }),
@@ -261,39 +257,53 @@ export function useMemberCredits(userId: string) {
   }
 }
 
+interface InviteScope {
+  /** The organization the invite joins; null for a personal workspace. */
+  organizationId: string | null
+  /** The workspace the invite grants access to; null invites to the organization alone. */
+  workspaceId: string | null
+  /** Whether the viewer administers the organization, so may read its seats. */
+  isOrganizationAdmin: boolean
+  /** The seat model is read only while the dialog is open. */
+  open: boolean
+}
+
+/** The role an invite grants: an organization role, or a workspace's access level. */
+export type InviteRole =
+  | { kind: 'organization'; role: 'member' | 'admin' }
+  | { kind: 'workspace'; permission: WorkspacePermission }
+
 /**
- * Sending invitations from any entry on this surface. The seat hint is advisory by design: the
- * server decides per email, and an existing member or an invitee forced external takes no seat.
+ * Sending invitations, the one flow behind Members and a workspace's Teammates. The seat hint is
+ * advisory by design: the server decides per email, and an existing member or an invitee forced
+ * external takes no seat. A personal workspace's invitee always joins as a new seat.
  */
-export function useInviteMembers(open: boolean) {
-  const organization = useOrganization()
-  const organizationId = organization.organization.id
-  const { billingEnabled } = organization.deployment
-  const { isAdmin, canInviteMembers } = organization.viewer
+export function useInvite({ organizationId, workspaceId, isOrganizationAdmin, open }: InviteScope) {
+  const { billingEnabled } = useDeploymentShape()
   const { data: session } = useSession()
-  const seats = useOrganizationPlanSeats(organizationId, {
-    enabled: open && billingEnabled && isAdmin,
-  })
+  const canSeeSeats = billingEnabled && organizationId !== null && isOrganizationAdmin
+  const seats = useOrganizationPlanSeats(organizationId ?? '', { enabled: open && canSeeSeats })
   const send = useSendWorkspaceInvitations()
   const viewerEmail = session?.user?.email?.toLowerCase()
-  /** Only billing admins can read the seat model. */
-  const seatData = billingEnabled && isAdmin ? seats.data?.data : undefined
+  const seatData = canSeeSeats ? seats.data?.data : undefined
   return {
-    canInvite: canInviteMembers && isAdmin,
     addressProblem: (address: string): string | null => {
       const format = quickValidateEmail(address)
       if (!format.isValid) return format.reason ?? 'Invalid email'
       return address.toLowerCase() === viewerEmail ? 'You cannot invite yourself' : null
     },
-    seatHint: (count: number): string | undefined =>
-      inviteSeatHint(seatData?.seatCapKind, seatData, count),
-    /** Resolves with the addresses to keep, and the reasons when any of them failed. */
-    submit: async (emails: string[], membership: 'member' | 'admin') => {
+    seatHint: (count: number): string | undefined => {
+      if (organizationId !== null) return inviteSeatHint(seatData?.seatCapKind, seatData, count)
+      return billingEnabled ? inviteSeatHint('on-demand', undefined, count) : undefined
+    },
+    /** Resolves with the addresses that failed, and their reasons when any did. */
+    submit: async (emails: string[], grant: InviteRole) => {
       const result = await send.mutateAsync({
-        workspaceIds: [],
+        workspaceIds: workspaceId ? [workspaceId] : [],
         emails,
-        permission: 'write',
-        membership,
+        permission: grant.kind === 'workspace' ? grant.permission : 'write',
+        membership:
+          grant.kind === 'organization' ? grant.role : organizationId ? 'member' : undefined,
         organizationId,
       })
       const sent = [

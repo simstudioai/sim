@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { escapeRegExp } from '@sim/utils/string'
+import { escapeHtml, escapeRegExp } from '@sim/utils/string'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronRight } from '../../icons'
@@ -79,23 +79,6 @@ function usePrism(): PrismModule | null {
   }, [prism])
 
   return prism
-}
-
-/**
- * Escapes HTML special characters so raw code can be safely injected via
- * `dangerouslySetInnerHTML` as the plaintext fallback before Prism loads (and
- * for unknown languages). Matches Prism's own escaping for visual parity.
- *
- * @param text - The raw code text to escape
- * @returns The HTML-escaped text
- */
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 }
 
 /**

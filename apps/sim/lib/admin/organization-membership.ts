@@ -4,14 +4,13 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/ide
 import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
 import {
   attachOwnedWorkspacesToOrganizationTx,
   joinAttachableWorkspaceIds,
   joinAttachSetUnchangedTx,
 } from '@/lib/workspaces/organization-workspaces'
-
-const ADMIN_API_ACTOR = { type: 'system', name: 'Admin API' } as const
 
 /**
  * The target's owned-workspace set changed between the advisory-lock capture
@@ -39,10 +38,12 @@ export async function addOrganizationMemberAsAdmin({
   userId,
   organizationId,
   role,
+  actor,
 }: {
   userId: string
   organizationId: string
   role: Parameters<typeof ensureUserInOrganizationTx>[1]['role']
+  actor: PersonalOrganizationAuditActor
 }) {
   return db.transaction(async (tx) => {
     /**
@@ -78,7 +79,7 @@ export async function addOrganizationMemberAsAdmin({
       userId,
       organizationId,
       role,
-      actor: ADMIN_API_ACTOR,
+      actor,
       skipBillingLogic: !isBillingEnabled,
       skipSeatValidation: isBillingEnabled && !organizationHasFixedSeats,
     })
@@ -126,7 +127,7 @@ export async function addOrganizationMemberAsAdmin({
       includeArchived: true,
       /** A collaborator's fork sharing a Project must not refuse the add. */
       skipSplitProjects: true,
-      actor: ADMIN_API_ACTOR,
+      actor,
     })
     return {
       membership,

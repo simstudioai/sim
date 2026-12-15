@@ -14,7 +14,7 @@ export default function MeetingsSection({ organization }: SettingsSectionProps) 
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SettingsRead query={query} failureMessage='Couldn’t load meeting settings'>
+      <SettingsRead query={query} failureMessage='Failed to load meeting settings'>
         {(settings) => (
           <>
             <SettingsSection title='Sharing'>

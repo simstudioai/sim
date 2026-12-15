@@ -8,7 +8,7 @@ import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { SearchField } from '@sim/emcn/search-field'
 import { FailureNotice } from '@sim/emcn/status'
 import { FilterMenu } from '@/app/(product)/_components/filter-menu/filter-menu'
-import { InviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
+import { OrganizationInviteModal } from '@/app/(product)/_components/invite-modal/invite-modal'
 import { SectionStack } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
@@ -63,7 +63,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
   const [credits, setCredits] = useState<MemberRowModel | null>(null)
   const [workspaceRemoval, setWorkspaceRemoval] = useState<WorkspaceRemoval | null>(null)
   const [revoking, setRevoking] = useState<InvitationRowModel | null>(null)
-  const { roster, actions, canManage } = members
+  const { roster, actions, canManage, viewerId } = members
   const workspaces = roster.model?.workspaces ?? []
   const workspace = workspaces.find((candidate) => candidate.id === workspaceId)
   const visible = roster.model && filterRoster(roster.model, search)
@@ -103,12 +103,16 @@ export function MembersPanel({ organization }: MembersPanelProps) {
             memberRow(row, {
               ...context,
               onRemove: (member) =>
-                setRemoval({
-                  userId: member.userId,
-                  name: member.name || member.email,
-                  isSelf: member.isSelf,
-                  isExternal: member.role === 'external',
-                }),
+                setRemoval(
+                  member.isSelf
+                    ? { userId: member.userId, isSelf: true }
+                    : {
+                        userId: member.userId,
+                        isSelf: false,
+                        name: member.name || member.email,
+                        isExternal: member.role === 'external',
+                      }
+                ),
               onManageCredits: setCredits,
               onTransfer: () => setTransferring(true),
             })
@@ -173,7 +177,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
                 <Button
                   variant='outline'
                   disabled={!members.canInvite}
-                  disabledReason='Invitations are disabled'
+                  disabledReason='Invitations are turned off for this organization'
                   onClick={() => setInviting(true)}
                 >
                   Invite
@@ -186,33 +190,26 @@ export function MembersPanel({ organization }: MembersPanelProps) {
         />
       )}
 
-      {members.canLeave && members.viewerId && (
+      {members.canLeave && viewerId && (
         <SettingsSection title='Membership'>
           <SettingsRow label='Organization membership' description='Leave this organization'>
             <Button
               variant='destructive'
               size='sm'
-              onClick={() =>
-                setRemoval({
-                  userId: members.viewerId ?? '',
-                  name: 'yourself',
-                  isSelf: true,
-                  isExternal: false,
-                })
-              }
+              onClick={() => setRemoval({ userId: viewerId, isSelf: true })}
             >
               Leave organization
             </Button>
           </SettingsRow>
         </SettingsSection>
       )}
-      {canManage && <InviteModal open={inviting} onOpenChange={setInviting} />}
+      {canManage && <OrganizationInviteModal open={inviting} onOpenChange={setInviting} />}
       <RemoveMemberModal target={removal} onClose={() => setRemoval(null)} />
       <AlertDialog
         target={workspaceRemoval}
         onClose={() => setWorkspaceRemoval(null)}
         title={({ name, workspaceName }) => `Remove ${name} from ${workspaceName}`}
-        description='They will lose access to every workflow, table and file in it.'
+        description='They lose access to every workflow, table and file in it'
         confirmLabel='Remove'
         pendingLabel='Removing…'
         onConfirm={({ userId, workspaceId: id }) => actions.removeFromWorkspace(userId, id)}
@@ -221,7 +218,7 @@ export function MembersPanel({ organization }: MembersPanelProps) {
         target={revoking}
         onClose={() => setRevoking(null)}
         title={({ email }) => `Revoke invite for ${email}`}
-        description='The invite link will stop working.'
+        description='The invite link stops working, along with access to every workspace it grants'
         confirmLabel='Revoke'
         pendingLabel='Revoking…'
         onConfirm={({ id }) => actions.revokeInvitation(id)}

@@ -14,23 +14,6 @@ export {
   normalizeBlockRetryWaitMs,
   normalizeWorkflowBlockName,
 } from '@sim/workflow-types/workflow'
-export {
-  useActiveCanonicalSubBlockValue,
-  useCanonicalSubBlockValue,
-} from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-canonical-sub-block-value'
-export { DependencyBlockTypeProvider } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-dependency-block-type'
-export { useDependsOnGate } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-depends-on-gate'
-export { useFetchedOptions } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-fetched-options'
-export { useMcpBlockConfig } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-mcp-block-config'
-export { useResourceFolders } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-resource-folders'
-export { useSelectorSetup } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-selector-setup'
-export { useSubBlockValue } from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/hooks/use-sub-block-value'
-export {
-  parseJsonArrayValue,
-  resolvePreviewContextValue,
-} from '@/components/workflow-editor/components/panel/components/editor/components/sub-block/utils'
-export { useEditorBlockProperties } from '@/components/workflow-editor/components/panel/components/editor/hooks/use-editor-block-properties'
-export { useEditorSubblockLayout } from '@/components/workflow-editor/components/panel/components/editor/hooks/use-editor-subblock-layout'
 export { useAccessibleReferencePrefixes } from '@/components/workflow-editor/hooks/use-accessible-reference-prefixes'
 export { useCurrentWorkflow } from '@/components/workflow-editor/hooks/use-current-workflow'
 export { useWand } from '@/components/workflow-editor/hooks/use-wand'
@@ -53,6 +36,23 @@ export {
   isToolInputOnlySubBlock,
 } from '@/lib/workflows/subblocks/visibility'
 export { useWorkflowPreviewState } from '@/app/(product)/_lib/data/workflow-editor/preview-state'
+export {
+  parseJsonArrayValue,
+  resolvePreviewContextValue,
+} from '@/app/(product)/_lib/data/workflow-editor/sub-block-values'
+export {
+  useActiveCanonicalSubBlockValue,
+  useCanonicalSubBlockValue,
+} from '@/app/(product)/_lib/data/workflow-editor/use-canonical-sub-block-value'
+export { DependencyBlockTypeProvider } from '@/app/(product)/_lib/data/workflow-editor/use-dependency-block-type'
+export { useDependsOnGate } from '@/app/(product)/_lib/data/workflow-editor/use-depends-on-gate'
+export { useEditorBlockProperties } from '@/app/(product)/_lib/data/workflow-editor/use-editor-block-properties'
+export { useEditorSubblockLayout } from '@/app/(product)/_lib/data/workflow-editor/use-editor-subblock-layout'
+export { useFetchedOptions } from '@/app/(product)/_lib/data/workflow-editor/use-fetched-options'
+export { useMcpBlockConfig } from '@/app/(product)/_lib/data/workflow-editor/use-mcp-block-config'
+export { useResourceFolders } from '@/app/(product)/_lib/data/workflow-editor/use-resource-folders'
+export { useSelectorSetup } from '@/app/(product)/_lib/data/workflow-editor/use-selector-setup'
+export { useSubBlockValue } from '@/app/(product)/_lib/data/workflow-editor/use-sub-block-value'
 export { ORGANIZATION_OPERATIONS } from '@/blocks/blocks/credential'
 export { getBlock } from '@/blocks/registry'
 export type { BlockConfig, GenerationType, SubBlockConfig } from '@/blocks/types'

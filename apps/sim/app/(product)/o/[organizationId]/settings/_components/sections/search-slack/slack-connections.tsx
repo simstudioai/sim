@@ -39,7 +39,7 @@ export function SlackConnections({ connections, renderSetup }: SlackConnectionsP
   return (
     <SettingsSection title='Connection'>
       {list === null ? (
-        <FailureNotice message='Could not load Slack connections' onRetry={connections.retry} />
+        <FailureNotice message='Failed to load Slack connections' onRetry={connections.retry} />
       ) : list === undefined ? null : rows.length === 0 ? (
         <SettingsRow
           leading={<Icon providerId='slack' />}

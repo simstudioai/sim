@@ -100,7 +100,7 @@ export function MothershipOverview({
           )}
         </>
       ) : breakdown.status === 'error' ? (
-        <FailureNotice message='Couldn’t load user activity' onRetry={breakdown.retry} />
+        <FailureNotice message='Failed to load user activity' onRetry={breakdown.retry} />
       ) : null}
       {requests.data ? (
         records.length ? (
@@ -186,7 +186,7 @@ export function MothershipOverview({
           />
         )
       ) : requests.status === 'error' ? (
-        <FailureNotice message='Couldn’t load recent requests' onRetry={requests.retry} />
+        <FailureNotice message='Failed to load recent requests' onRetry={requests.retry} />
       ) : null}
     </SectionStack>
   )

@@ -1,30 +1,21 @@
 import { isPlainRecord } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
-import type { AgentGroupItem } from '@/components/mothership-chat/message-content/components/agent-group/agent-group-view'
-import { splitMainLane } from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
-import {
-  getActivityHeaderTool,
-  getActivityStatusTool,
-  getCompletedActivityLabel,
-  getInProgressActivityLabel,
-  withoutRetriedSearchFailures,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
-import { parseQuestionAnswerMessage } from '@/components/mothership-chat/message-content/components/question/answers'
+import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
+import type { AgentGroupItem } from '@/lib/mothership/chat/agent-group'
+import { isChatContext } from '@/lib/mothership/chat/context'
+import { splitMainLane } from '@/lib/mothership/chat/lane-activity'
 import {
   type AgentGroupSegment,
   deriveThinkingLabel,
   getOrchestratorMessageText,
   type MessageSegment,
   parseBlocks,
-} from '@/components/mothership-chat/message-content/parse-blocks'
-import { resolveMessageCitations } from '@/components/mothership-chat/message-content/resolve-citations'
-import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
-import { isSafeHttpUrl } from '@/lib/core/utils/urls'
-import { searchConnectionTargetSchema } from '@/lib/knowledge/search/connection-target'
-import { isChatContext } from '@/lib/mothership/chat/context'
+} from '@/lib/mothership/chat/parse-blocks'
+import { parseQuestionAnswerMessage } from '@/lib/mothership/chat/question-answers'
+import { resolveMessageCitations } from '@/lib/mothership/chat/resolve-citations'
 import { linkSiteName } from '@/lib/mothership/chat/source-link'
 import {
-  type ContentSegment,
   type CredentialItemData,
   parseCredentialSubmissionProgress,
   parseLastCredentialTag,
@@ -32,6 +23,14 @@ import {
   parseSpecialTags,
   type SourceTagData,
 } from '@/lib/mothership/chat/special-tags'
+import {
+  getActivityHeaderTool,
+  getActivityStatusTool,
+  getCompletedActivityLabel,
+  getInProgressActivityLabel,
+  withoutRetriedSearchFailures,
+} from '@/lib/mothership/chat/tool-activity-labels'
+import { isToolDone } from '@/lib/mothership/chat/tool-status'
 import type { ChatMessage, ChatMessageContext, ToolCallData } from '@/lib/mothership/chat/types'
 import type { TurnOrigin } from '@/lib/mothership/generated/protocol'
 import {
@@ -197,7 +196,7 @@ function toSegments(
     if (last?.kind === 'markdown') last.text += text
     else if (text.trim()) segments.push({ kind: 'markdown', text })
   }
-  for (const segment of parsed.segments as ContentSegment[]) {
+  for (const segment of parsed.segments) {
     switch (segment.type) {
       case 'text':
         appendMarkdown(segment.content)

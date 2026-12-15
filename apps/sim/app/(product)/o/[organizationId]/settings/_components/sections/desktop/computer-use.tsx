@@ -90,7 +90,7 @@ export function ComputerUseActivity({
             onClick={() =>
               void getDesktopBridge()
                 ?.computerUse?.cancel()
-                .catch(() => toast.error('Could not stop computer use'))
+                .catch(() => toast.error('Failed to stop computer use'))
             }
           >
             Stop
@@ -134,7 +134,7 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
     try {
       await action()
     } catch {
-      toast.error('Could not update Computer Use settings')
+      toast.error('Failed to update Computer Use settings')
     } finally {
       setPending(false)
     }
@@ -159,7 +159,7 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
         />
         {error && (
           <FailureNotice
-            message='Could not connect to the computer helper'
+            message='Failed to connect to the computer helper'
             onRetry={() => void refresh()}
           />
         )}
@@ -202,7 +202,7 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
       </SettingsSection>
       {askForApps !== false && apps.isError && (
         <FailureNotice
-          message='Could not load approved apps'
+          message='Failed to load approved apps'
           retrying={apps.isFetching}
           onRetry={() => void apps.refetch()}
         />
@@ -216,7 +216,7 @@ export function ComputerUseSettings({ allowed, computerUse }: ComputerUseSetting
                 disabled={revoke.isPending}
                 onClick={() =>
                   revoke.mutate(app.bundleId, {
-                    onError: () => toast.error('Could not revoke that app'),
+                    onError: () => toast.error('Failed to revoke that app'),
                   })
                 }
               >

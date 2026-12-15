@@ -2,17 +2,17 @@
 
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
-import {
-  type StartSlackCredentialGroupConfigurationBody,
-  startSlackCredentialGroupConfigurationContract,
-} from '@/lib/api/contracts/credential-groups'
 import { startOrganizationSlackConfigurationContract } from '@/lib/api/contracts/organization-accounts'
-import { resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import type { ContractBodyInput } from '@/lib/api/contracts/types'
 import {
   credentialGroupKeys,
   fetchWorkspaceAccounts,
   WORKSPACE_ACCOUNTS_STALE_TIME,
 } from '@/hooks/queries/utils/credential-group-queries'
+
+type StartOrganizationSlackConfigurationBody = ContractBodyInput<
+  typeof startOrganizationSlackConfigurationContract
+>
 
 export function useWorkspaceAccounts(workspaceId?: string) {
   return useQuery({
@@ -26,35 +26,21 @@ export function useWorkspaceAccounts(workspaceId?: string) {
   })
 }
 
+/** Starts an organization's Slack managed-users authorization for its credential group. */
 export function useStartSlackCredentialGroupConfiguration() {
   return useMutation({
-    mutationFn: async ({
-      workspaceId,
+    mutationFn: ({
       organizationId,
       credentialGroupId,
       body,
     }: {
+      organizationId: string
       credentialGroupId: string
-      body: StartSlackCredentialGroupConfigurationBody
-    } & (
-      | { workspaceId: string; organizationId?: never }
-      | { organizationId: string; workspaceId?: never }
-    )) => {
-      const scope = resourceScopeFromOwner({ workspaceId, organizationId })
-      if (scope.kind === 'organization') {
-        return requestJson(startOrganizationSlackConfigurationContract, {
-          params: { id: scope.organizationId, groupId: credentialGroupId },
-          body: {
-            appId: body.appId,
-            teamId: body.teamId,
-            requiredScopes: body.requiredScopes,
-          },
-        })
-      }
-      return requestJson(startSlackCredentialGroupConfigurationContract, {
-        params: { id: scope.workspaceId, groupId: credentialGroupId },
+      body: StartOrganizationSlackConfigurationBody
+    }) =>
+      requestJson(startOrganizationSlackConfigurationContract, {
+        params: { id: organizationId, groupId: credentialGroupId },
         body,
-      })
-    },
+      }),
   })
 }

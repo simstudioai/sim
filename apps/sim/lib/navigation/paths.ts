@@ -111,8 +111,8 @@ export function isAppSurfacePath(pathname: string): boolean {
 
 /**
  * Non-app routes that must never appear in search results: deployed chats,
- * paused-run resume links, invitations, unsubscribe links, shared files, the
- * legacy `/w` redirects, and account, self-host, and upgrade utility pages.
+ * paused-run resume links, invitations, unsubscribe links, shared files, and
+ * account, self-host, and upgrade utility pages.
  */
 const NOINDEX_PATH_ROOTS = [
   '/sim',
@@ -122,7 +122,6 @@ const NOINDEX_PATH_ROOTS = [
   '/invite',
   '/unsubscribe',
   '/f',
-  '/w',
   '/account',
   '/selfhost',
   '/upgrade',
@@ -161,6 +160,12 @@ export function matchPathPattern(
     else if (part !== segments[index]) return null
   }
   return params
+}
+
+/** `href` with `query` appended, after any query it already has. */
+export function withQuery(href: string, query: URLSearchParams): string {
+  if (!query.size) return href
+  return `${href}${href.includes('?') ? '&' : '?'}${query}`
 }
 
 /** A page's search params as a query: a repeated key's values in order, an absent one dropped. */

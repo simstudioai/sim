@@ -1,10 +1,9 @@
 import { type ComponentType, Fragment, type ReactNode } from 'react'
 import { omit } from '@sim/utils/object'
-import { isAgentGroupResolved } from '@/components/mothership-chat/message-content/components/agent-group/agent-group-content'
-import type { AgentGroupItem } from '@/components/mothership-chat/message-content/components/agent-group/agent-group-view'
-import { splitMainLane } from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
 import { ToolActivityGroup } from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-group'
 import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
+import { type AgentGroupItem, isAgentGroupResolved } from '@/lib/mothership/chat/agent-group'
+import { splitMainLane } from '@/lib/mothership/chat/lane-activity'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 
 interface MainAgentActivityProps {

@@ -6,7 +6,6 @@ import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
 import { useRegisteredPageCommands } from '@/app/(product)/_components/command-menu/page-commands'
-import { platformDestinations } from '@/app/(product)/_components/destinations'
 import { useComposerHost } from '@/app/(product)/_components/session/composer-host'
 import type { CommandSearch } from '@/app/(product)/_lib/data/models/search'
 import type { ShellChat, ShellData } from '@/app/(product)/_lib/data/models/shell'
@@ -23,7 +22,7 @@ interface CommandMenuProps {
   navigate: (href: string) => void
   chats: readonly ShellChat[]
   workspaces: ShellData['workspaces']
-  destinations?: readonly ShellDestination[]
+  destinations: readonly ShellDestination[]
 }
 
 /**
@@ -114,7 +113,7 @@ export function CommandMenu({
               value: `${COMMAND_PREFIX}${item.id}`,
             })),
           },
-          { items: destinations ?? platformDestinations(scope) },
+          { items: destinations },
           {
             label: 'Workspaces',
             items: workspaces.map((item) => ({

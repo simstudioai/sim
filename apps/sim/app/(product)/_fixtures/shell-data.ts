@@ -4,7 +4,8 @@ import type { ShellData } from '@/app/(product)/_lib/data/models/shell'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
 
-type ShellDetails = Omit<ShellData, 'chats'>
+/** The loader adds the chats and destinations. */
+type ShellDetails = Omit<ShellData, 'chats' | 'destinations'>
 
 const scope = { routePrefix: FIXTURE_ROUTE_PREFIX }
 

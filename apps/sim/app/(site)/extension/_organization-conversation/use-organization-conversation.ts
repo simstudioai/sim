@@ -8,7 +8,7 @@ import { fetchWorkspaceResourceRef } from '@/components/mothership-chat/resolve-
 import {
   type AttachedFile,
   useFileAttachments,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+} from '@/components/mothership-chat/user-input/hooks/use-file-attachments'
 import { requestJson } from '@/lib/api/client/request'
 import type { WorkspaceSearchFilters } from '@/lib/api/contracts/knowledge'
 import { getWorkspaceHostContextContract } from '@/lib/api/contracts/workspaces'
@@ -27,7 +27,7 @@ import {
   isAssistantImageType,
 } from '@/lib/uploads/shared/assistant-images'
 import type { ConversationComposerProps } from '@/app/(site)/extension/_organization-conversation/composer'
-import { getMothershipUseChatOptions, useChat } from '@/hooks/mothership-chat/use-chat'
+import { useChat } from '@/hooks/mothership-chat/use-chat'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -135,13 +135,11 @@ export function useOrganizationConversation({
     { organizationId: organization.id, workspaceId: openedHistory?.workspaceId ?? undefined },
     chatId,
     {
-      ...getMothershipUseChatOptions({
-        requestMode,
-        onResourceEvent: controller.onResourceEvent,
-        activeResourceState: controller.activeResourceState,
-      }),
-      projectsDesktopTabs: false,
+      requestMode,
+      onResourceEvent: controller.onResourceEvent,
+      activeResourceState: controller.activeResourceState,
       onChatIdResolved,
+      onError: (message) => toast.error(message, { noticeId: 'chat-error' }),
     }
   )
   const draftKeyFor = (slot: string) =>
@@ -163,7 +161,7 @@ export function useOrganizationConversation({
   const addResource = panel.addResourceFromUser
   const selectResource = async (ref: WorkspaceResourceRef) => {
     if (!ref.workspaceId) {
-      toast.error('Failed to open this resource')
+      toast.error('This resource is unavailable.')
       return
     }
     const destination = window.open('about:blank', '_blank')
@@ -220,9 +218,6 @@ export function useOrganizationConversation({
       fileAttachments,
     })
   }, [draftKey, files.attachedFiles])
-  useEffect(() => {
-    if (chat.error) toast.error(chat.error)
-  }, [chat.error])
   const { recordQuery } = useSearchHistoryActions()
   const { sendMessage } = chat
   const { mutate: markRead } = useMarkMothershipChatRead({ organizationId: organization.id })

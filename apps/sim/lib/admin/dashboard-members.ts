@@ -1,20 +1,11 @@
-import {
-  getDashboardMemberTransferPreflight,
-  removeDashboardOrganizationMember,
-  updateDashboardOrganizationMember,
-} from '@/lib/admin/dashboard'
+import { getDashboardMemberTransferPreflight } from '@/lib/admin/dashboard'
 import { adminDashboardOperations } from '@/lib/admin/dashboard-operations'
 import {
   getAdminMemberOperation,
   retryAdminMemberFollowUpJob,
   startAdminMemberOperation,
 } from '@/lib/admin/member-operation'
-import { type AdminUseCaseArgs, adminMutated, defineAdminUseCase } from '@/lib/admin/operation'
-
-interface OrganizationMemberInput {
-  organizationId: string
-  memberId: string
-}
+import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 
 interface MemberOperationInput {
   organizationId: string
@@ -49,32 +40,6 @@ export const addMemberUseCase = defineAdminUseCase(
       await actor()
     ),
   })
-)
-
-export const updateOrganizationMemberUseCase = defineAdminUseCase(
-  adminDashboardOperations.updateOrganizationMember,
-  async ({
-    input,
-    actor,
-  }: AdminUseCaseArgs<
-    OrganizationMemberInput & { values: Parameters<typeof updateDashboardOrganizationMember>[2] }
-  >) => {
-    await updateDashboardOrganizationMember(
-      input.organizationId,
-      input.memberId,
-      input.values,
-      await actor()
-    )
-    return adminMutated
-  }
-)
-
-export const removeOrganizationMemberUseCase = defineAdminUseCase(
-  adminDashboardOperations.removeOrganizationMember,
-  async ({ input, actor }: AdminUseCaseArgs<OrganizationMemberInput>) => {
-    await removeDashboardOrganizationMember(input.organizationId, input.memberId, await actor())
-    return adminMutated
-  }
 )
 
 export const getMemberOperationUseCase = defineAdminUseCase(

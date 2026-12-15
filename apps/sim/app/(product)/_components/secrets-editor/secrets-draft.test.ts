@@ -10,7 +10,7 @@ import {
   sameSecretsDraft,
 } from '@/app/(product)/_components/secrets-editor/secrets-draft'
 
-const row = (id: number, key: string, value: string) => ({ id, key, value })
+const row = (id: number, key: string, value: string) => ({ id: String(id), key, value })
 const EMPTY = row(1, '', '')
 
 describe('planSecretsSave', () => {

@@ -16,7 +16,7 @@ import {
   usePromptEditor,
 } from '@/components/mothership-chat/user-input/components/prompt-editor/use-prompt-editor'
 import { usePromptHistory } from '@/components/mothership-chat/user-input/hooks/use-prompt-history'
-import type { AttachedFile } from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/hooks/use-file-attachments'
+import type { AttachedFile } from '@/components/mothership-chat/user-input/hooks/use-file-attachments'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { normalizeMessage } from '@/lib/mothership/chat/persisted-message'
 import { SIM_SELECTION_MIME } from '@/lib/mothership/chat/selection-clipboard'

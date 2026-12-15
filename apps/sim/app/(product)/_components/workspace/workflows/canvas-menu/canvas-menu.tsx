@@ -1,6 +1,5 @@
 'use client'
 
-import type { RefObject } from 'react'
 import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 
 /**
@@ -9,7 +8,6 @@ import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
 interface CanvasMenuProps {
   isOpen: boolean
   position: { x: number; y: number }
-  menuRef: RefObject<HTMLDivElement | null>
   onClose: () => void
   onUndo: () => void
   onRedo: () => void
@@ -37,12 +35,11 @@ interface CanvasMenuProps {
 
 /**
  * Context menu for the workflow canvas: canvas-level actions when right-clicking empty space. The
- * legacy rows, shortcuts and enabled rules, without the floating chat's toggle.
+ * legacy rows and enabled rules, without the floating chat's toggle.
  */
 export function CanvasMenu({
   isOpen,
   position,
-  menuRef,
   onClose,
   onUndo,
   onRedo,
@@ -107,9 +104,9 @@ export function CanvasMenu({
       },
       {
         id: 'auto-layout',
-        label: 'Auto-layout',
+        label: 'Auto layout',
         disabled: disableEdit || hasLockedBlocks,
-        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto-layout' : undefined,
+        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto layout' : undefined,
         onSelect: () => {
           onAutoLayout()
           onClose()
@@ -170,7 +167,6 @@ export function CanvasMenu({
     <ContextMenu
       label='Canvas actions'
       point={isOpen ? position : null}
-      popupRef={menuRef}
       onClose={onClose}
       actions={buildActions}
     />

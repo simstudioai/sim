@@ -35,7 +35,6 @@ export const billingCoreMockFns = {
  * ```
  */
 export const billingCoreMock = {
-  getPlanPricing: billingCoreMockFns.mockGetPlanPricing,
   getOrganizationSubscription: billingCoreMockFns.mockGetOrganizationSubscription,
   getOrganizationSubscriptionsByIds: billingCoreMockFns.mockGetOrganizationSubscriptionsByIds,
   isSubscriptionOrgScoped: billingCoreMockFns.mockIsSubscriptionOrgScoped,

@@ -9,32 +9,24 @@ interface OrganizationLayoutProps {
 }
 
 /**
- * Authorizes the organization the URL names: a viewer outside it gets not found, and a failed read
- * the unavailable state. A client navigation into the organization skips the shell, so the
- * organization gate runs here too, for the location the proxy names (Settings stays reachable).
+ * Authorizes the organization the URL names on a client navigation, which skips the shell: a
+ * viewer outside it gets not found, one whose organization retired goes where they land now, and a
+ * failed read gets the unavailable state.
  */
 export default async function OrganizationLayout({ children, params }: OrganizationLayoutProps) {
   if (resolvePlatformMode() !== 'live') return children
-  const [
-    { organizationId },
-    { readOrganizationSurface },
-    { deniedSurfaceHref, readDocumentLocation, resolveOrganizationGate },
-  ] = await Promise.all([
-    params,
-    import('@/app/(product)/_lib/data/surface'),
-    import('@/app/(product)/_lib/data/route-resolution'),
-  ])
-  const [surface, location] = await Promise.all([
-    readOrganizationSurface(organizationId),
-    readDocumentLocation(),
-  ])
+  const [{ organizationId }, { readOrganizationSurface }, { deniedSurfaceHref }] =
+    await Promise.all([
+      params,
+      import('@/app/(product)/_lib/data/surface'),
+      import('@/app/(product)/_lib/data/route-resolution'),
+    ])
+  const surface = await readOrganizationSurface(organizationId)
   if (surface.status === 'denied') {
-    const href = deniedSurfaceHref(surface.retired)
+    const href = await deniedSurfaceHref(surface.retired)
     if (href) redirect(href)
     notFound()
   }
   if (surface.status !== 'ok') return <SurfaceUnavailable />
-  const gate = resolveOrganizationGate(surface.organization, location)
-  if (gate) redirect(gate)
   return children
 }

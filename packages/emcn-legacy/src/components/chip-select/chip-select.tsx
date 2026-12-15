@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { Check, ChevronDown } from '@sim/emcn-legacy/icons'
+import { Check, ChevronDown } from '../../icons'
 import { MENU_STYLES } from '#menu-styles'
 import { cn } from '../../lib/cn'
 import { chipVariants, TRIGGER_BORDER_CLASS } from '../chip/chip'

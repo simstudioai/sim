@@ -4,10 +4,7 @@ import { organization } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
-import {
-  asPersonalOrganizationRefusal,
-  requireAdminTeamOrganization,
-} from '@/lib/admin/organizations/personal'
+import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
 import type { ContractBody } from '@/lib/api/contracts/types'
 import type {
   adminV1UpdateOrganizationDataRetentionContract,
@@ -40,8 +37,6 @@ export const updateAdminOrganizationDataRetention = defineAdminUseCase(
     await requireAdminTeamOrganization(organizationId)
     const { organizationName } = await saveDataRetention(organizationId, settings, {
       meetingsEnabled: await isMeetingsEnabled(organizationId),
-    }).catch((error: unknown) => {
-      throw asPersonalOrganizationRefusal(error)
     })
 
     recordAudit({
@@ -95,23 +90,19 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
     }
 
     /** The policy and the clamp of issued sessions commit together. */
-    const updated = await db
-      .transaction(async (tx) => {
-        const [row] = await tx
-          .update(organization)
-          .set({
-            sessionPolicySettings: merged,
-            updatedAt: new Date(),
-          })
-          .where(eq(organization.id, organizationId))
-          .returning({ id: organization.id })
-        if (!row) return null
-        await eagerClampOrgSessions(organizationId, merged, tx)
-        return row
-      })
-      .catch((error: unknown) => {
-        throw asPersonalOrganizationRefusal(error)
-      })
+    const updated = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(organization)
+        .set({
+          sessionPolicySettings: merged,
+          updatedAt: new Date(),
+        })
+        .where(eq(organization.id, organizationId))
+        .returning({ id: organization.id })
+      if (!row) return null
+      await eagerClampOrgSessions(organizationId, merged, tx)
+      return row
+    })
     if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
 
     invalidateSessionPolicyCache(organizationId)

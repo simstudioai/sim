@@ -6,12 +6,8 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { InlineNotice, Spinner } from '@sim/emcn/status'
 import Link from 'next/link'
 import { defaultRehypePlugins, Streamdown } from 'streamdown'
-import {
-  meetingPaths,
-  useMeetingActions,
-  useMissingSummaryReason,
-} from '@/app/(product)/_lib/data/meetings'
-import { linkedLine, type Meeting } from '@/app/(product)/_lib/data/meetings-model'
+import { useMeetingActions, useMissingSummaryReason } from '@/app/(product)/_lib/data/meetings'
+import { linkedLine, type Meeting, meetingPaths } from '@/app/(product)/_lib/data/meetings-model'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import styles from '@/app/(product)/o/[organizationId]/meetings/_components/meeting-summary/meeting-summary.module.css'
 

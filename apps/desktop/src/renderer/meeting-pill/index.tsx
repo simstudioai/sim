@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { MEETING_PHASES } from '@sim/desktop-bridge'
 import { Button } from '@sim/emcn/button'
 import { InlineNotice, StatusTag } from '@sim/emcn/status'
 import { formatOffset } from '@sim/utils/formatting'
@@ -14,24 +15,19 @@ const SECOND_MS = 1_000
 interface ElapsedProps {
   /** The time so far, when this was first drawn. */
   fromMs: number
+  /** It goes on counting; otherwise it holds where the recording stopped. */
+  running: boolean
 }
 
-function Elapsed({ fromMs }: ElapsedProps) {
+function Elapsed({ fromMs, running }: ElapsedProps) {
   const [started] = useState(() => performance.now())
   const [now, setNow] = useState(started)
   useEffect(() => {
+    if (!running) return
     const timer = setInterval(() => setNow(performance.now()), SECOND_MS)
     return () => clearInterval(timer)
-  }, [])
+  }, [running])
   return <span className={styles.elapsed}>{formatOffset(fromMs + now - started)}</span>
-}
-
-/** The phase as the meeting window names it. */
-const STATES: Record<PillView['phase'], { label: string; intent?: 'danger' | 'warning' }> = {
-  recording: { label: 'Recording', intent: 'danger' },
-  paused: { label: 'Paused', intent: 'warning' },
-  saving: { label: 'Saving transcript' },
-  stopped: { label: 'Stopped' },
 }
 
 interface PillProps {
@@ -65,13 +61,20 @@ function Pill({ api, initialView }: PillProps) {
 
   if (!view) return null
   const { phase, canResume, message, hasAnswer } = view
+  const state = MEETING_PHASES[phase]
   const isLive = phase === 'recording' || phase === 'paused'
   return (
     <div ref={root} className={styles.pill} data-window-drag=''>
       <div className={styles.row}>
         <span className={styles.state}>
-          <StatusTag live intent={STATES[phase].intent} label={STATES[phase].label} />
-          {phase === 'recording' && <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />}
+          <StatusTag live intent={state.intent} label={state.label} />
+          {state.elapsed && (
+            <Elapsed
+              key={`${phase}:${view.elapsedMs}`}
+              fromMs={view.elapsedMs}
+              running={state.elapsed === 'running'}
+            />
+          )}
         </span>
         {phase === 'recording' && <Button onClick={() => api.send('pause')}>Pause</Button>}
         {(phase === 'paused' || (phase === 'stopped' && canResume)) && (

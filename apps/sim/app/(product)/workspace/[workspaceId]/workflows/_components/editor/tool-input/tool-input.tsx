@@ -17,7 +17,6 @@ import {
   isCanonicalPair,
   resolveCanonicalMode,
   type SubBlockConfig,
-  useAvailableEnvVarKeys,
   useCollaborativeWorkflow,
   useSubBlockStore,
   useSubBlockValue,
@@ -63,7 +62,6 @@ import {
   supportsForcedToolUse,
   supportsToolUsageControlForModel,
   toolInputLogger,
-  useAllowedMcpDomains,
   useCreateMcpServer,
   useCustomBlockOverlayVersion,
   useCustomTools,
@@ -262,8 +260,6 @@ export const ToolInput = memo(function ToolInput({
   const forceRefreshMcpTools = useForceRefreshMcpTools().mutate
   const createMcpServer = useCreateMcpServer()
   const { startOauthForServer } = useMcpOauthPopup({ workspaceId })
-  const { data: allowedMcpDomains = null } = useAllowedMcpDomains()
-  const availableEnvVars = useAvailableEnvVarKeys(workspaceId)
   const mcpDataLoading = mcpLoading || mcpServersLoading
 
   const { data: workflowsList = [] } = useWorkflows(workspaceId)
@@ -1368,8 +1364,6 @@ export const ToolInput = memo(function ToolInput({
           if (result.authType === 'oauth') await startOauthForServer(result.serverId)
         }}
         workspaceId={workspaceId}
-        availableEnvVars={availableEnvVars}
-        allowedMcpDomains={allowedMcpDomains}
       />
     </div>
   )

@@ -125,7 +125,6 @@ export const webhooksPollingUtilsMockFns = {
  * ```
  */
 export const webhooksPollingUtilsMock = {
-  CONCURRENCY: 10,
   PollAdmissionRefusedError,
   PollFetchError,
   isPollBackedOff: webhooksPollingUtilsMockFns.mockIsPollBackedOff,

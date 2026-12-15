@@ -18,7 +18,7 @@ import { toast } from '@/lib/toast/sink'
 import { downloadCsvExport } from '@/app/(product)/_lib/data/csv-export'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
-import { DAY_MS, LOCALE } from '@/app/(product)/_lib/shared/time'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 import { dayLabel, formatDurationMs, toCreditChart } from '@/app/(product)/_lib/shared/usage'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import {
@@ -28,7 +28,7 @@ import {
   type UsageTab,
 } from '@/ee/organization-usage/constants'
 import { formatRate, usageEventLabel } from '@/ee/organization-usage/format'
-import { useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
+import { isUsableCustomRange, useUsageWindow } from '@/ee/organization-usage/hooks/use-usage-window'
 import { serializeOrganizationUsageParams } from '@/ee/organization-usage/search-params'
 import {
   useOrganizationActivityBreakdown,
@@ -82,9 +82,9 @@ export function useUsageView() {
       })
       return false
     },
+    /** The server's own rule for a custom range, so a range it would refuse is never applied. */
     applyRange: (start: string, end: string) => {
-      const days = Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / DAY_MS) + 1
-      if (days > MAX_CUSTOM_RANGE_DAYS) {
+      if (!isUsableCustomRange(start, end)) {
         toast.error(`Select a range of ${MAX_CUSTOM_RANGE_DAYS} days or fewer`)
         return false
       }

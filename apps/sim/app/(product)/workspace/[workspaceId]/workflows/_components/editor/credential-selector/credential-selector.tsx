@@ -34,7 +34,6 @@ import {
   getServiceConfigByServiceId,
   getToolIdForOperation,
   getToolMetadata,
-  type OAuthProvider,
   resolveMicrosoftDataverseCredentialPolicy,
   useCredentialRefreshTriggers,
   useIntegrationAccess,
@@ -102,7 +101,7 @@ export function CredentialSelector({
 
   const serviceId = subBlock.serviceId || ''
   const isAllCredentials = !serviceId
-  const provider = getProviderIdFromServiceId(serviceId) as OAuthProvider
+  const provider = getProviderIdFromServiceId(serviceId)
 
   const { depsSatisfied, dependsOn, dependencyValues } = useDependsOnGate(blockId, subBlock, {
     disabled,

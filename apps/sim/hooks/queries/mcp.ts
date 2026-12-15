@@ -407,7 +407,7 @@ export function useCreateMcpServer() {
  * `state`) or `popup.closed`. `state` is the per-flow OAuth nonce the callback echoes, used to
  * correlate the eventual result back to this exact flow.
  */
-export type StartMcpOauthMutationResult =
+type StartMcpOauthMutationResult =
   | { status: 'redirect'; authorizationUrl: string; state: string }
   | { status: 'already_authorized' }
 
@@ -690,7 +690,7 @@ function useMcpToolsEvents(workspaceId: string) {
   }, [workspaceId, queryClient])
 }
 
-export type McpServerTestConfig = McpServerTestBody & {
+type McpServerTestConfig = McpServerTestBody & {
   workspaceId: string
 }
 

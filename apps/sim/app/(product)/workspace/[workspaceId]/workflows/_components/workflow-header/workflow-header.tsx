@@ -17,24 +17,23 @@ import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { getMyAccessRequestHref } from '@/app/(product)/_lib/data/requests'
 import {
   canDuplicateAny,
+  canRunInEditor,
   createCommand,
   createLogger,
   getWorkflowLockToggleIds,
-  getWorkflowWithValues,
   getWorkspaceUsageLimitAction,
   isWorkflowEffectivelyLocked,
-  loadImportExport,
   useAutoLayout,
   useCollaborativeWorkflow,
   useDeleteWorkflowMutation,
   useDeploymentShape,
   useDuplicateWorkflowMutation,
+  useExportWorkflow,
   useFolderMap,
   useSession,
   useUpdateWorkflow,
   useUserPermissionsContext,
   useVariablesModalStore,
-  useVariablesStore,
   useWorkflowExecution,
   useWorkflowMap,
   useWorkflowRegistry,
@@ -83,33 +82,9 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   const duplicateWorkflow = useDuplicateWorkflowMutation()
   const deleteWorkflow = useDeleteWorkflowMutation()
   const { isDownloading, downloadWorkflowCode } = useDownloadWorkflowCode()
+  const { isExporting, handleExportWorkflow } = useExportWorkflow({ workspaceId })
   const [renaming, setRenaming] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
-
-  const exportJson = useCallback(async () => {
-    if (!workflow) return
-    try {
-      const { downloadFile, generateWorkflowJson, sanitizePathSegment } = await loadImportExport()
-      const withValues = getWorkflowWithValues(workflowId, workspaceId)
-      if (!withValues?.state) throw new Error('No workflow state found')
-      const variables = useVariablesStore.getState().getVariablesByWorkflowId(workflowId)
-      const json = generateWorkflowJson(withValues.state, {
-        workflowId,
-        name: workflow.name,
-        description: workflow.description,
-        variables: variables.map((variable) => ({
-          id: variable.id,
-          name: variable.name,
-          type: variable.type,
-          value: variable.value,
-        })),
-      })
-      downloadFile(json, `${sanitizePathSegment(workflow.name)}.json`, 'application/json')
-    } catch (error) {
-      logger.error('Failed to export workflow as JSON', { error })
-      toast.error('Failed to export workflow')
-    }
-  }, [workflow, workflowId, workspaceId])
 
   const duplicate = useCallback(async () => {
     if (!workflow || !userPermissions.canEdit || duplicateWorkflow.isPending) return
@@ -164,8 +139,8 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       id: 'export',
       label: 'Export workflow',
       icon: 'I049',
-      disabled: !userPermissions.canEdit || !workflow,
-      onSelect: () => void exportJson(),
+      disabled: !userPermissions.canEdit || !workflow || isExporting,
+      onSelect: () => void handleExportWorkflow(workflowId),
     },
     {
       id: 'download-code',
@@ -264,6 +239,8 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
     useShallow((state) => ({ isOpen: state.isOpen, setIsOpen: state.setIsOpen }))
   )
   const { handleRunWorkflow, handleCancelExecution, isExecuting } = useWorkflowExecution()
+  const canRun = canRunInEditor(userPermissions)
+  const runDisabled = !canRun || (!isExecuting && isUsageGateLoading)
 
   const run = useCallback(async () => {
     if (isUsageGateLoading) return
@@ -294,19 +271,8 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
     handleRunWorkflow,
   ])
 
-  useRegisterGlobalCommands(() => [
-    createCommand({
-      id: 'run-workflow',
-      handler: () => {
-        if (isExecuting) void handleCancelExecution()
-        else void run()
-      },
-      overrides: { allowInEditable: false },
-    }),
-  ])
-
   const autoLayout = useCallback(async () => {
-    if (isExecuting || !canMutateWorkflow || isAutoLayouting) return
+    if (isExecuting || !canMutateWorkflow || isAutoLayouting || hasLockedBlocks) return
     setIsAutoLayouting(true)
     try {
       const result = await handleAutoLayout()
@@ -314,7 +280,20 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
     } finally {
       setIsAutoLayouting(false)
     }
-  }, [isExecuting, canMutateWorkflow, isAutoLayouting, handleAutoLayout])
+  }, [isExecuting, canMutateWorkflow, isAutoLayouting, hasLockedBlocks, handleAutoLayout])
+
+  useRegisterGlobalCommands(() => [
+    createCommand({
+      id: 'run-workflow',
+      handler: () => {
+        if (!canRun) return
+        if (isExecuting) void handleCancelExecution()
+        else void run()
+      },
+      overrides: { allowInEditable: false },
+    }),
+    createCommand({ id: 'auto-layout', handler: () => void autoLayout() }),
+  ])
 
   const toggleLock = useCallback(() => {
     const blocks = useWorkflowStore.getState().blocks
@@ -329,14 +308,13 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
         id: 'auto-layout',
         label: 'Auto layout',
         icon: 'I118',
-        shortcut: '⇧L',
         disabled: isExecuting || !canMutateWorkflow || isAutoLayouting || hasLockedBlocks,
-        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto-layout' : undefined,
+        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto layout' : undefined,
         onSelect: () => void autoLayout(),
       },
       {
         id: 'variables',
-        label: variablesOpen ? 'Hide variables' : 'Variables',
+        label: variablesOpen ? 'Close variables' : 'Open variables',
         icon: 'I050',
         onSelect: () => setVariablesOpen(!variablesOpen),
       },
@@ -370,10 +348,6 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
       toggleLock,
     ]
   )
-
-  const canRun = userPermissions.canRead
-  const runDisabled =
-    !isExecuting && (isUsageGateLoading || (!canRun && !userPermissions.isLoading))
 
   return (
     <>

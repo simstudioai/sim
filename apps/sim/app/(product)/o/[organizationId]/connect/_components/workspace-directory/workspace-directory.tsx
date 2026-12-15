@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { workspacePath } from '@/lib/navigation/paths'
 import { useIntegrationsView } from '@/app/(product)/_lib/data/integrations'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceConnections } from '@/app/(product)/_lib/data/workspace-connections'
 import { useWorkspaceMcpServers } from '@/app/(product)/_lib/data/workspace-mcps'
 import { useWorkspaceRestrictions } from '@/app/(product)/_lib/data/workspace-settings/access'
@@ -41,7 +40,8 @@ export interface ConnectWorkspaceScope {
  * that hides Integrations withholds the workspace's apps and credentials, which are then not read.
  * A secret that holds an app's API key opens on that app's page; any other opens on the Credentials
  * tab.
- * Data and actions; the route renders them.
+ * The server sends no apps where the viewer's group hides Integrations. Data and actions; the route
+ * renders them.
  */
 export function useWorkspaceDirectory(
   indexPath: string,
@@ -55,7 +55,7 @@ export function useWorkspaceDirectory(
   const restrictions = useWorkspaceRestrictions(workspace?.id)
   const offersSkills = Boolean(workspace) && !restrictions.skills
   const offersMcps = Boolean(workspace) && !restrictions.mcp
-  const { canEdit } = useWorkspaceUserPermissions(workspace?.id ?? '')
+  const { canEdit } = useWorkspaceRole(workspace?.id)
   // The directory shows Apps in place of a tab it does not offer.
   const shown =
     (tab === 'skills' && !offersSkills) || (tab === 'mcps' && !offersMcps) ? 'apps' : tab
@@ -75,7 +75,7 @@ export function useWorkspaceDirectory(
     keep(connectHref(`${indexPath}/${encodeURIComponent(id)}`, params))
   const credentialsHref = keep(connectHref(indexPath, params))
 
-  const summaries: AppSummary[] = (integrationsWithheld ? [] : apps).map((app) => {
+  const summaries: AppSummary[] = apps.map((app) => {
     if (app.access === 'restricted')
       return {
         id: app.id,
@@ -137,21 +137,6 @@ export function useWorkspaceDirectory(
       },
     ]
   })
-  const workspaceSecrets: AppSummary[] =
-    workspace && !restrictions.secrets
-      ? [
-          {
-            id: 'workspace-secrets',
-            href: workspacePath(workspace.id, 'settings/secrets'),
-            name: 'Secrets',
-            description: `Workspace and personal secrets in ${workspace.name}`,
-            category: 'Credentials',
-            connected: true,
-            scope: 'shared',
-          },
-        ]
-      : []
-
   return {
     workspace,
     workspaces,
@@ -168,14 +153,12 @@ export function useWorkspaceDirectory(
     appHref,
     keep,
     summaries,
-    credentialLinks: [...workspaceSecrets, ...secretCredentials],
+    credentialLinks: secretCredentials,
     /**
      * Whether the viewer may save a workspace secret, from the Credentials tab or as an app's API
      * key: they can write to the workspace and their permission group leaves its secrets open.
      */
     canAddSecrets: Boolean(workspace) && !restrictions.secrets && canEdit,
-    /** Whether every list the view shows has been read, so an empty one is not claimed too early. */
-    settled: !workspace || !readsCredentials || Boolean(credentials),
     requested,
     closeRequest: () => setRequested(null),
   }

@@ -12,7 +12,7 @@ import {
 } from '@/app/(product)/_lib/shared/integrations'
 import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/connect/_components/connection-access/connection-access'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/connect/_components/credential-detail/credential-detail'
-import { WorkspaceCapabilities } from '@/app/(product)/o/[organizationId]/connect/_components/integration-capabilities/workspace-capabilities'
+import { WorkspaceCapabilities } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-capabilities/workspace-capabilities'
 import {
   type ConnectMethod,
   LiveIntegrationDetails,
@@ -121,7 +121,10 @@ export function IntegrationDetails({
       }
   if (!app) return null
 
-  const renderCredential = (credential: IntegrationCredential, disconnect: () => void) => {
+  const renderCredential = (
+    credential: IntegrationCredential,
+    disconnect: (() => void) | undefined
+  ) => {
     const account = accountById.get(credential.id)
     if (account && viewer)
       return (

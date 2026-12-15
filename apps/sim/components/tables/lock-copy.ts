@@ -26,28 +26,28 @@ export const LOCK_FIELDS: LockField[] = [
     kind: 'insert',
     noun: 'inserting rows',
     label: 'Inserting rows',
-    hint: 'Deny blocks all new rows, including from CSV imports, the API, workflows, and Sim.',
+    hint: 'Deny blocks all new rows, including from CSV imports, the API, workflows, and Sim',
   },
   {
     key: 'updateLocked',
     kind: 'update',
     noun: 'updating rows',
     label: 'Updating rows',
-    hint: 'Deny blocks all edits to existing cells. Workflow and enrichment columns still fill in.',
+    hint: 'Deny blocks all edits to existing cells. Workflow and enrichment columns still fill in',
   },
   {
     key: 'deleteLocked',
     kind: 'delete',
     noun: 'deleting rows',
     label: 'Deleting rows',
-    hint: 'Deny blocks deleting rows, deleting the table, and removing or retyping columns.',
+    hint: 'Deny blocks deleting rows, deleting the table, and removing or retyping columns',
   },
   {
     key: 'schemaLocked',
     kind: 'schema',
     noun: 'changing the table schema',
     label: 'Changing table schema',
-    hint: 'Deny blocks adding, renaming, retyping, or removing columns. Removing or retyping also needs Deleting rows set to Allow.',
+    hint: 'Deny blocks adding, renaming, retyping, or removing columns. Removing or retyping also needs Deleting rows set to Allow',
   },
 ]
 

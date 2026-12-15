@@ -11,7 +11,7 @@ import { useNavWarmers } from '@/app/(product)/_lib/data/nav-warmers'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useLiveAccountActions } from '@/app/(product)/_lib/data/shell-actions'
-import type { LiveShell } from '@/app/(product)/_lib/data/shell-context'
+import type { ShellSession } from '@/app/(product)/_lib/data/shell-context'
 import { useWorkspaceActions } from '@/app/(product)/_lib/data/workspaces'
 import type { ShellDestination } from '@/app/(product)/_lib/shared/shell'
 import { workspaceHomePath } from '@/app/(product)/_lib/workspace-navigation'
@@ -25,8 +25,6 @@ import {
   usePinnedWorkspaceIds,
   useWorkspaceCreationPolicy,
 } from '@/hooks/queries/workspace'
-
-/** The legacy sidebar's page size for its Workspaces section, which the Chats section shares. */
 
 /** A workspace opens in the zone, on the page its live data serves first. */
 const liveWorkspaceHome = (workspaceId: string) => workspaceHomePath(workspaceId, 'live')
@@ -46,7 +44,6 @@ function toShellWorkspace(
   }
 }
 
-/** Assistant chats live under Search. */
 function toShellChat(scope: SurfaceScope, chat: MothershipChatMetadata): ShellChat {
   return {
     id: chat.id,
@@ -90,7 +87,7 @@ export interface ShellNavigation {
  * The inbox and tray history stay empty because neither has a backend, and `unbacked` hides what an
  * empty value alone would misrepresent.
  */
-export function useShellData(navigation: ShellNavigation): LiveShell {
+export function useShellData(navigation: ShellNavigation): ShellSession {
   const organization = useOrganization()
   const { id: organizationId } = organization.organization
   const workspaces = useOrderedWorkspacesQuery()

@@ -110,8 +110,6 @@ export const workspacesPolicyMockFns = {
  */
 export const workspacesPolicyMock = {
   WORKSPACE_MODE,
-  UPGRADE_TO_INVITE_REASON,
-  CONTACT_OWNER_TO_UPGRADE_REASON,
   WorkspaceOwnerMissingError: MockWorkspaceOwnerMissingError,
   WorkspaceCreationContextChangedError: MockWorkspaceCreationContextChangedError,
   WorkspaceCreationCapabilityWithheldError: MockWorkspaceCreationCapabilityWithheldError,

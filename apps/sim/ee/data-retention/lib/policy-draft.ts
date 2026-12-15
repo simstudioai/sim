@@ -5,7 +5,6 @@ import {
   emptyPiiStages,
   isEntitySupportedForLanguage,
   PII_STAGES,
-  type PIIEntityType,
   type PIILanguage,
   type PiiStageKey,
   type PiiStagePolicy,
@@ -163,7 +162,7 @@ function anyStageHasContent(stages: PiiStages): boolean {
 
 /** Prune entity selections that the chosen language has no recognizer for. */
 export function pruneEntitiesForLanguage(entityTypes: string[], language: PIILanguage): string[] {
-  return entityTypes.filter((t) => isEntitySupportedForLanguage(t as PIIEntityType, language))
+  return entityTypes.filter((t) => isEntitySupportedForLanguage(t, language))
 }
 
 /** A stage after an edit: `enabled` always follows whether it has anything to redact. */

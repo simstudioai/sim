@@ -17,7 +17,12 @@ import {
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
-export function BenchmarkConsole() {
+interface BenchmarkConsoleProps {
+  /** Admin Settings in the organization the viewer lands in, where they opened Benchmarks from. */
+  settingsHref: string
+}
+
+export function BenchmarkConsole({ settingsHref }: BenchmarkConsoleProps) {
   const [{ organizationId, runAsUserId }, setParams] = useQueryStates(
     benchmarkConsoleParams,
     benchmarkConsoleUrlOptions
@@ -52,7 +57,7 @@ export function BenchmarkConsole() {
       <div className='mx-auto flex w-full max-w-chat flex-col gap-5 px-6 pt-8'>
         <div className='flex items-center justify-between gap-4'>
           <h1 className='text-[var(--text-primary)] text-lg'>Benchmarks</h1>
-          <ChipLink href='/account/settings/admin'>Back to settings</ChipLink>
+          <ChipLink href={settingsHref}>Back to settings</ChipLink>
         </div>
         <p className='text-[var(--text-muted)] text-small'>
           Run a benchmark with a user’s enterprise access. Your admin session stays unchanged.

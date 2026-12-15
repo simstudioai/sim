@@ -123,6 +123,11 @@ export interface ClientCredentialAccountDescriptor {
    * without an `orgId` field puts its guidance in a field `hint` instead.
    */
   helpText?: string
+  /**
+   * What the provider needs before the credential can work that no field can say, shown as the
+   * setup dialog's description.
+   */
+  setupNote?: string
 }
 
 export const ZOOM_SERVICE_ACCOUNT_PROVIDER_ID = 'zoom-service-account' as const
@@ -956,6 +961,8 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     ],
     docsUrl:
       'https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/App-types/Machine-to-machine/',
+    setupNote:
+      'For ACC and BIM 360 data, ask an account admin to add this client ID under Custom Integrations',
   },
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,

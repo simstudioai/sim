@@ -106,11 +106,6 @@ export const simSearchConnectorsMock = {
   SEARCH_CONNECTORS: [] as readonly unknown[],
   SEARCH_SOURCE_TYPES: [] as readonly (readonly [string, unknown])[],
   canConnectPersonally: simSearchConnectorsMockFns.mockCanConnectPersonally,
-  personalSetupFields: simSearchConnectorsMockFns.mockPersonalSetupFields,
-  personalSourceConfigFieldIds: simSearchConnectorsMockFns.mockPersonalSourceConfigFieldIds,
-  withSearchSourceDefaults: simSearchConnectorsMockFns.mockWithSearchSourceDefaults,
-  missingSetupFields: simSearchConnectorsMockFns.mockMissingSetupFields,
   connectorDisplayName: simSearchConnectorsMockFns.mockConnectorDisplayName,
   getConnectorAccessAvailability: simSearchConnectorsMockFns.mockGetConnectorAccessAvailability,
-  isSearchConnectorAvailable: simSearchConnectorsMockFns.mockIsSearchConnectorAvailable,
 }

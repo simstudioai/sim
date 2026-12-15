@@ -4,6 +4,8 @@ import { type ComponentType, Fragment, useState } from 'react'
 import { ActivityStream } from '@/components/mothership-chat/message-content/components/agent-group/activity-stream'
 import { getSearchActivitySources } from '@/components/mothership-chat/message-content/components/agent-group/search-activity-details'
 import { SearchActivityResults } from '@/components/mothership-chat/message-content/components/agent-group/search-activity-results'
+import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
+import { ActivityStatus } from '@/components/ui/activity-status'
 import {
   getActivityHeaderTool,
   getActivityStatusTool,
@@ -12,11 +14,9 @@ import {
   getToolTitle,
   isAwaitingTitle,
   withoutRetriedSearchFailures,
-} from '@/components/mothership-chat/message-content/components/agent-group/tool-activity-labels'
-import type { ToolCallItemProps } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
-import { getActivityAttentionKey } from '@/components/mothership-chat/message-content/components/agent-group/tool-interactions'
-import { isToolDone } from '@/components/mothership-chat/message-content/tool-status'
-import { ActivityStatus } from '@/components/ui/activity-status'
+} from '@/lib/mothership/chat/tool-activity-labels'
+import { getActivityAttentionKey } from '@/lib/mothership/chat/tool-interactions'
+import { isToolDone } from '@/lib/mothership/chat/tool-status'
 import type { ToolCallData } from '@/lib/mothership/chat/types'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'

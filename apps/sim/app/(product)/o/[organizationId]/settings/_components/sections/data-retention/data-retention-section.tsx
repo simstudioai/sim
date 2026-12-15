@@ -5,7 +5,6 @@ import { ActivityRow } from '@sim/emcn/activity-row'
 import { Button } from '@sim/emcn/button'
 import { toError } from '@sim/utils/errors'
 import { toast } from '@/lib/toast/sink'
-import { SettingsList } from '@/app/(product)/_components/settings-parts/settings-list'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import {
   ResourceList,
@@ -221,13 +220,12 @@ export default function DataRetentionSection({ organization }: SettingsSectionPr
   const retention = useOrganizationRetention(organizationId)
   const workspaces = useOrganizationWorkspaces(organizationId)
   const subview = useSettingsSubview({ idParam: 'policy', createParam: 'createOverride' })
-  const gated = organization.deployment.billingEnabled && retention.data?.isEnterprise === false
 
   if ((subview.id !== null || subview.creating) && (retention.isPending || workspaces.isPending)) {
     return null
   }
 
-  if (retention.data && workspaces.data && !gated) {
+  if (retention.data && workspaces.data) {
     const { snapshot, workspaceOptions, workspaceName, withOverrides } = retentionModel(
       retention.data,
       workspaces.data
@@ -237,11 +235,12 @@ export default function DataRetentionSection({ organization }: SettingsSectionPr
         ? subview.id
         : null
     if (subview.creating || openId) {
-      const original = subview.creating
-        ? newOverrideDraft()
-        : openId === ORGANIZATION_POLICY
-          ? orgPolicyDraft(snapshot)
-          : overrideDraft(snapshot, openId as string)
+      const original =
+        subview.creating || openId === null
+          ? newOverrideDraft()
+          : openId === ORGANIZATION_POLICY
+            ? orgPolicyDraft(snapshot)
+            : overrideDraft(snapshot, openId)
       /** Excludes workspaces held by other overrides. */
       const others = new Set(withOverrides.filter((id) => !original.workspaceIds.includes(id)))
       return (
@@ -268,25 +267,18 @@ export default function DataRetentionSection({ organization }: SettingsSectionPr
     <SectionStack>
       <SettingsPageHeader />
       <SettingsRead query={retention} failureMessage='Failed to load data retention settings'>
-        {(data) =>
-          gated ? (
-            <SettingsList
-              title='Retention policies'
-              empty={{ title: 'Data retention is available on Enterprise plans' }}
-            />
-          ) : (
-            <SettingsRead query={workspaces} failureMessage='Failed to load workspaces'>
-              {(workspaceList) => (
-                <RetentionPolicies
-                  data={data}
-                  workspaces={workspaceList}
-                  onOpen={subview.open}
-                  onCreate={subview.create}
-                />
-              )}
-            </SettingsRead>
-          )
-        }
+        {(data) => (
+          <SettingsRead query={workspaces} failureMessage='Failed to load workspaces'>
+            {(workspaceList) => (
+              <RetentionPolicies
+                data={data}
+                workspaces={workspaceList}
+                onOpen={subview.open}
+                onCreate={subview.create}
+              />
+            )}
+          </SettingsRead>
+        )}
       </SettingsRead>
     </SectionStack>
   )

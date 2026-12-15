@@ -19,6 +19,7 @@ import { useAssistantReview } from '@/app/(product)/_lib/data/chat-review'
 import type {
   ChatRuntime,
   ChatSource,
+  EmbeddedChat,
   PlatformPart,
   PlatformTurn,
   ToolDecision,
@@ -27,7 +28,7 @@ import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { plural } from '@/app/(product)/_lib/shared/plural'
-import { getMothershipUseChatOptions, useChat } from '@/hooks/mothership-chat/use-chat'
+import { useChat } from '@/hooks/mothership-chat/use-chat'
 import {
   useChatResourcePanel,
   useResourcePanelController,
@@ -166,6 +167,9 @@ function useAvailableSources(turns: readonly PlatformTurn[]): readonly PlatformT
   }, [turns, gone])
 }
 
+/** One notice for a chat's failures: a new one replaces the last instead of stacking. */
+const CHAT_ERROR_NOTICE = 'chat-error'
+
 /**
  * A chat a route opened, as its server gate read it (`readOpenChat`): its id and, for a workspace
  * chat, the workspace it lives in. Only the gate builds one, so a chat's id never reaches the hook
@@ -181,19 +185,20 @@ interface LiveChatOptions {
   opened?: OpenedChat
   requestMode: ChatRequestMode
   /**
-   * The page a chat is embedded in beside its own subject, such as a meeting's Ask tab: a finished
-   * turn's notification returns there, and with no panel beside it the chat projects no desktop
-   * tabs, keeps no resource in that page's address and opens no resources. Its replies can only be
-   * copied: no rating or fork carries their text out of the chat, since they quote the subject.
+   * Set for a chat a page hosts beside its own subject, such as a meeting's Ask tab: a finished
+   * turn's notification returns to that page, and with no panel beside it the chat projects no
+   * desktop tabs, keeps no resource in that page's address and opens no resources. Its replies can
+   * only be copied: no rating or fork carries their text out of the chat, since they quote the
+   * subject.
    */
-  embeddedAt?: string
+  embedded?: EmbeddedChat
 }
 
 /**
  * Drives the existing chat hook for a Platform surface. Every send, steer, stream, stop and
  * reconnect rule stays in `useChat`; this module only supplies this app's URLs and projects its state.
  */
-export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChatOptions) {
+export function useLiveChatRuntime({ opened, requestMode, embedded }: LiveChatOptions) {
   const surface = useOrganization()
   const { organization } = surface
   const pathFor = (id: string) => surfaceHref(surface, `/chat/${id}`)
@@ -203,22 +208,21 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
   const { data: session } = useSession()
   const chatId = opened?.id
   const chat = useChat({ organizationId, workspaceId: opened?.workspaceId }, chatId, {
-    ...getMothershipUseChatOptions({
-      requestMode,
-      isNewChatRoute: (pathname) => pathname === surfaceHref(surface, '/chat'),
-      // A chat's address keeps only its open resource; its route reads the chat's mode itself.
-      getChatUrl: (id) => {
-        const resource = controller.activeResourceState[0]
-        return `${pathFor(id)}${resource ? `?resource=${encodeURIComponent(resource)}` : ''}`
-      },
-      ...(embeddedAt
-        ? { notificationRoute: () => embeddedAt }
-        : {
-            onResourceEvent: controller.onResourceEvent,
-            activeResourceState: controller.activeResourceState,
-          }),
-    }),
-    ...(embeddedAt ? { projectsDesktopTabs: false } : {}),
+    requestMode,
+    isNewChatRoute: (pathname) => pathname === surfaceHref(surface, '/chat'),
+    // A chat's address keeps only its open resource; its route reads the chat's mode itself.
+    getChatUrl: (id) => {
+      const resource = controller.activeResourceState[0]
+      return `${pathFor(id)}${resource ? `?resource=${encodeURIComponent(resource)}` : ''}`
+    },
+    onError: (message) => toast.error(message, { noticeId: CHAT_ERROR_NOTICE }),
+    ...(embedded
+      ? { notificationRoute: () => embedded.returnTo }
+      : {
+          projectsDesktopTabs: true,
+          onResourceEvent: controller.onResourceEvent,
+          activeResourceState: controller.activeResourceState,
+        }),
   })
   const panel = useChatResourcePanel(chat, controller, session?.user?.id)
   const streaming = chat.isSending || chat.isReconnecting
@@ -246,10 +250,6 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
   useEffect(() => {
     if (chat.resolvedChatId && !streaming) markRead(chat.resolvedChatId)
   }, [chat.resolvedChatId, streaming, markRead])
-
-  useEffect(() => {
-    if (chat.error) toast.error(chat.error)
-  }, [chat.error])
 
   // Taken once the mount settles: a send started in a mount torn down at once (StrictMode's replay,
   // a remount) is withdrawn and handed back to storage after the next mount has already looked.
@@ -337,8 +337,8 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
     panel.expandResource()
   }
 
-  /** What only a chat on its own page offers; an embedded chat drops all of it (`embeddedAt`). */
-  const standalone: Pick<ChatRuntime, 'openResource' | 'viewSources' | 'rate' | 'fork'> = embeddedAt
+  /** What only a chat on its own page offers; an embedded chat drops all of it. */
+  const standalone: Pick<ChatRuntime, 'openResource' | 'viewSources' | 'rate' | 'fork'> = embedded
     ? {}
     : {
         openResource,
@@ -412,6 +412,7 @@ export function useLiveChatRuntime({ opened, requestMode, embeddedAt }: LiveChat
     registerApproval,
     decideTools,
     review,
+    embedded,
     ...standalone,
     finishTerminalHandoff: isTerminalAvailable()
       ? (terminalId) => {

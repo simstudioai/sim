@@ -1,6 +1,6 @@
 import { db, isPrimaryPoolClient } from '@sim/db'
 import { member, organization, user } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { DbOrTx } from '@/lib/db/types'
@@ -106,7 +106,6 @@ export async function getTwoFactorState(
       and(eq(organization.id, member.organizationId), eq(organization.kind, 'team'))
     )
     .where(eq(user.id, userId))
-    .orderBy(sql`${organization.id} nulls last`)
     .limit(1)
 
   return {

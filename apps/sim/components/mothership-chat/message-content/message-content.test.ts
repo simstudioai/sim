@@ -10,15 +10,9 @@ import { describe, expect, it, vi } from 'vitest'
  */
 vi.mock('@/lib/auth/client', () => authClientMock)
 
-import {
-  getTurnLiveIndicators,
-  ownsTurnWait,
-} from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
-import {
-  getOrchestratorMessageText,
-  parseBlocks,
-} from '@/components/mothership-chat/message-content/parse-blocks'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
+import { getTurnLiveIndicators, ownsTurnWait } from '@/lib/mothership/chat/lane-activity'
+import { getOrchestratorMessageText, parseBlocks } from '@/lib/mothership/chat/parse-blocks'
 import { normalizeMessage, stripToolResultOutput } from '@/lib/mothership/chat/persisted-message'
 import type { ContentBlock } from '@/lib/mothership/chat/types'
 

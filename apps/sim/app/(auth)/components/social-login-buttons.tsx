@@ -87,7 +87,7 @@ export function SocialLoginButtons({
               disabled={disabled || loadingProvider !== null}
               onClick={() => signIn(provider, label)}
             >
-              {loadingProvider === provider ? 'Connecting...' : label}
+              {loadingProvider === provider ? 'Connecting…' : label}
             </Chip>
           )
         )}

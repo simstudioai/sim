@@ -36,7 +36,7 @@ import {
 } from '@/lib/mothership/tools/client/resource-display'
 import { getToolDisplayTitle, mvDisplayVerb } from '@/lib/mothership/tools/display'
 import { extractStreamingStringArgument } from '@/lib/mothership/tools/streaming-args'
-import { useWorkflowRegistry } from '@/stores/workflows/state-port'
+import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { getCanvasBlockName } from '@/stores/workflows/workflow/block-names'
 
 export const FILE_SUBAGENT_ID = 'file'

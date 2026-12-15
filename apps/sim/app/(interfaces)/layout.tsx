@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Metadata, Viewport } from 'next'
-import { SITE_METADATA } from '@/app/_shell/site-metadata'
-import { SITE_VIEWPORT, SiteRootLayout } from '@/app/_shell/site-root-layout'
+import { SITE_METADATA, SITE_VIEWPORT } from '@/app/_shell/site-metadata'
+import { SiteRootLayout } from '@/app/_shell/site-root-layout'
 
 export const viewport: Viewport = SITE_VIEWPORT
 

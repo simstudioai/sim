@@ -1,29 +1,13 @@
 import {
-  ACCOUNT_SETTINGS_ITEMS,
-  type AccountSettingsSection,
-  ORGANIZATION_SETTINGS_GROUPS,
-  ORGANIZATION_SETTINGS_ITEMS,
+  ORGANIZATION_SETTINGS_SECTIONS,
   type OrganizationSettingsFeatures,
-  type OrganizationSettingsSection,
-  type SettingsNavigationItem,
-} from '@/components/settings/navigation'
-import { organizationSupportsSettingsSection } from '@/lib/settings/section-availability'
+  organizationSupportsSettingsSection,
+} from '@/lib/settings/section-availability'
 
 /**
- * The account sections the organization surface hosts, rendered by the account
- * plane's own renderer. General is the one that belongs to the person alone: the
- * personal Subscription gives way to the organization's, which sits beside
- * General in the Account group. Platform administration keeps the account
- * plane's access rules; Desktop, Browser, and Terminal are workspace-bound.
- */
-const ORGANIZATION_SURFACE_ACCOUNT_ITEMS: SettingsNavigationItem<AccountSettingsSection>[] =
-  ACCOUNT_SETTINGS_ITEMS.filter((item) => item.id === 'general' || item.group === 'platform')
-
-/**
- * Every section the organization surface's settings sidebar lists: the viewer's
- * account sections, then the organization sections the viewer's role and the
- * deployment allow. The sidebar groups them by {@link ORGANIZATION_SETTINGS_GROUPS},
- * so General leads the Account group and the organization's Subscription follows it.
+ * Every Settings section the organization surface offers the viewer: General, which belongs to
+ * the person alone; platform administration (Admin, Mothership) for platform administrators; then
+ * the organization sections the viewer's role, the plan and the deployment allow.
  */
 export function organizationSurfaceSettingsNavigation(
   isAdmin: boolean,
@@ -35,13 +19,12 @@ export function organizationSurfaceSettingsNavigation(
     knowledgeGraphs?: boolean
   },
   isPlatformAdmin: boolean
-): SettingsNavigationItem<AccountSettingsSection | OrganizationSettingsSection>[] {
+): string[] {
   return [
-    ...ORGANIZATION_SURFACE_ACCOUNT_ITEMS.filter(
-      (item) => item.group !== 'platform' || isPlatformAdmin
-    ),
-    ...ORGANIZATION_SETTINGS_ITEMS.filter((item) =>
-      organizationSupportsSettingsSection(item.id, features, availability, isAdmin)
+    'general',
+    ...(isPlatformAdmin ? ['admin', 'mothership'] : []),
+    ...ORGANIZATION_SETTINGS_SECTIONS.filter((section) =>
+      organizationSupportsSettingsSection(section, features, availability, isAdmin)
     ),
   ]
 }

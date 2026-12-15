@@ -2,10 +2,8 @@
 
 import {
   type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
   type RefObject,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,7 +13,6 @@ import { useShallow } from 'zustand/react/shallow'
 import {
   captureEvent,
   PANEL_WIDTH,
-  usePanelEditorStore,
   usePanelStore,
   usePostHog,
   useVariablesModalStore,
@@ -75,48 +72,14 @@ export function useRightPanelTab(): [RightPanelTab, (tab: RightPanelTab) => void
   return [current, select]
 }
 
-/** Opening a block in the editor takes the panel off Variables, as the Editor tab is where it shows. */
-function useEditorFollowsSelection() {
-  const currentBlockId = usePanelEditorStore((state) => state.currentBlockId)
-  const storedTab = usePanelStore((state) => state.activeTab)
-  const setVariablesOpen = useVariablesModalStore((state) => state.setIsOpen)
-  const previous = useRef({ currentBlockId, storedTab })
-  useEffect(() => {
-    const changed =
-      previous.current.currentBlockId !== currentBlockId || previous.current.storedTab !== storedTab
-    previous.current = { currentBlockId, storedTab }
-    if (changed) setVariablesOpen(false)
-  }, [currentBlockId, storedTab, setVariablesOpen])
-}
-
-/** Width from the persisted panel store, and a drag handle that commits once on release. */
+/** Width from the persisted panel store, painted onto the panel. */
 function usePanelWidth(panelRef: RefObject<HTMLElement | null>) {
   const panelWidth = usePanelStore((state) => state.panelWidth)
   const setPanelWidth = usePanelStore((state) => state.setPanelWidth)
   useLayoutEffect(() => {
     panelRef.current?.style.setProperty('inline-size', `${clampPanelWidth(panelWidth)}px`)
   }, [panelRef, panelWidth])
-  return (event: PointerEvent<HTMLDivElement>) => {
-    const panel = panelRef.current
-    if (!panel) return
-    const handle = event.currentTarget
-    handle.setPointerCapture(event.pointerId)
-    const right = panel.getBoundingClientRect().right
-    let width = panel.getBoundingClientRect().width
-    const move = (moveEvent: globalThis.PointerEvent) => {
-      width = clampPanelWidth(right - moveEvent.clientX)
-      panel.style.setProperty('inline-size', `${width}px`)
-    }
-    const end = () => {
-      handle.removeEventListener('pointermove', move)
-      handle.removeEventListener('pointerup', end)
-      handle.removeEventListener('pointercancel', end)
-      setPanelWidth(width)
-    }
-    handle.addEventListener('pointermove', move)
-    handle.addEventListener('pointerup', end)
-    handle.addEventListener('pointercancel', end)
-  }
+  return { panelWidth, setPanelWidth }
 }
 
 interface RightPanelProps {
@@ -138,8 +101,7 @@ export function RightPanel({ toolbarRef, variables }: RightPanelProps) {
   const posthog = usePostHog()
   const [hasOpenedCode, setHasOpenedCode] = useState(false)
   if (current === 'code' && !hasOpenedCode) setHasOpenedCode(true)
-  useEditorFollowsSelection()
-  const startResize = usePanelWidth(panelRef)
+  const { panelWidth, setPanelWidth } = usePanelWidth(panelRef)
   const tabRefs = useRef<Map<RightPanelTab, HTMLButtonElement> | null>(null)
   tabRefs.current ??= new Map()
   const tabNodes = tabRefs.current
@@ -165,7 +127,14 @@ export function RightPanel({ toolbarRef, variables }: RightPanelProps) {
 
   return (
     <aside ref={panelRef} className={styles.panel} aria-label='Workflow panel'>
-      <ResizeHandle edge='inline-start' label='Resize panel' onPointerDown={startResize} />
+      <ResizeHandle
+        edge='inline-start'
+        label='Resize panel'
+        target={panelRef}
+        value={panelWidth}
+        clamp={clampPanelWidth}
+        onCommit={setPanelWidth}
+      />
       <div className={styles.tabs} role='tablist' aria-label='Panel' onKeyDown={onTabKeyDown}>
         {TABS.map((tab) => (
           <ControlRow

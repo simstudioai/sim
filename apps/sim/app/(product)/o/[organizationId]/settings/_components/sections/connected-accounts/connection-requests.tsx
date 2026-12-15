@@ -67,7 +67,7 @@ export function ConnectionRequests({ organizationId }: ConnectionRequestsProps) 
                 label='Request settings'
                 description={
                   policy.enabled && !inEffect
-                    ? `${summarizeConnectionRequests(policy)} · No selected workspace has access to any of these integrations`
+                    ? `${summarizeConnectionRequests(policy)} · No selected workspace has access to these apps`
                     : summarizeConnectionRequests(policy)
                 }
               >

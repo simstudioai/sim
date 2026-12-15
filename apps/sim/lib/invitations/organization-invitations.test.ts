@@ -29,6 +29,10 @@ import {
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
 import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
+import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
@@ -42,6 +46,7 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: hoisted.seats,
@@ -63,7 +68,7 @@ const mocks = {
   cancel: invitationsSendMockFns.mockCancelPendingInvitation,
   plan: billingSubscriptionMockFns.mockResolveOrganizationPlan,
   policy: permissionCheckMockFns.mockValidateInvitationsAllowed,
-  membership: organizationMembershipMockFns.mockGetUserOrganization,
+  membership: organizationMembershipReadMockFns.mockGetUserOrganization,
   lockOrg: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   lockUser: organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
 }

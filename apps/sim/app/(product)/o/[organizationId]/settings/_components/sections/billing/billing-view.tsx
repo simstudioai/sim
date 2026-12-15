@@ -1,19 +1,16 @@
 'use client'
 
 import { useState } from 'react'
-import { ActivityRow } from '@sim/emcn/activity-row'
 import { AlertDialog } from '@sim/emcn/alert-dialog'
 import { Button } from '@sim/emcn/button'
 import { Input } from '@sim/emcn/field/inputs'
 import { Icon } from '@sim/emcn/icon'
 import { FailureNotice } from '@sim/emcn/status'
-import Link from 'next/link'
 import {
   BooleanRow,
   SavedSettingsSection,
 } from '@/app/(product)/_components/settings-parts/saved-settings'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
-import { ResourceList } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
   SettingsRow,
   SettingsSection,
@@ -23,10 +20,8 @@ import { SwitchRow } from '@/app/(product)/_components/settings-parts/switch-row
 import { useBillingSection, useUsageLimitField } from '@/app/(product)/_lib/data/billing'
 import type { SettingsSectionProps } from '@/app/(product)/o/[organizationId]/settings/_components/section-registry'
 import { AwsMarketplaceSubscription } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/aws-marketplace'
-import {
-  CreditUsage,
-  CreditUsageGlance,
-} from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/credit-usage'
+import { CreditUsageGlance } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/credit-usage'
+import { InvoiceList } from '@/app/(product)/o/[organizationId]/settings/_components/sections/billing/invoice-list'
 import {
   type SponsorshipChoice,
   SponsorshipDialogs,
@@ -60,15 +55,11 @@ function UsageLimit(props: Parameters<typeof useUsageLimitField>[0]) {
   )
 }
 
-export function BillingView({
-  organization,
-  subpath,
-}: Pick<SettingsSectionProps, 'organization' | 'subpath'>) {
+export function BillingView({ organization }: Pick<SettingsSectionProps, 'organization'>) {
   const billing = useBillingSection(organization)
   const [sponsorshipChoice, setSponsorshipChoice] = useState<SponsorshipChoice | null>(null)
   const [confirmingPaidPlan, setConfirmingPaidPlan] = useState(false)
-  const creditUsage = subpath[0] === 'credit-usage'
-  if (billing.status === 'pending') return creditUsage ? null : <SettingsPageHeader />
+  if (billing.status === 'pending') return <SettingsPageHeader />
   if (billing.status === 'error')
     return (
       <>
@@ -76,7 +67,6 @@ export function BillingView({
         <FailureNotice message={billing.error} onRetry={billing.retry} />
       </>
     )
-  if (creditUsage) return <CreditUsage available={billing.showCreditUsage} />
   const sponsorship = billing.sponsorship.details
   const weeklyRefresh = billing.weeklyRefresh && (
     <SettingsRow label='Weekly refresh' description='Credits your plan adds back each week'>
@@ -110,8 +100,7 @@ export function BillingView({
           current={billing.usageLimit.current}
           minimum={billing.usageLimit.minimum}
           canEdit={billing.usageLimit.canEdit}
-          organizationId={billing.usageLimit.organizationId}
-          personal={billing.usageLimit.personal}
+          update={billing.usageLimit.update}
         />
       )}
       {billing.showOnDemand && (
@@ -251,36 +240,12 @@ export function BillingView({
         organizationId={null}
         title='AWS Marketplace subscription on your account'
       />
-      {billing.invoicesFailed && (
-        <FailureNotice message='Couldn’t load invoices.' onRetry={billing.retryInvoices} />
-      )}
-      {billing.invoices.length > 0 && (
-        <SettingsSection title='Invoices'>
-          <ResourceList>
-            {billing.invoices.map((invoice) =>
-              invoice.url ? (
-                <ActivityRow
-                  key={invoice.id}
-                  title={invoice.date}
-                  detail={`${invoice.amount} · ${invoice.description}`}
-                  textMetadata={invoice.statusLabel}
-                  density='comfortable'
-                  render={<Link href={invoice.url} target='_blank' rel='noopener noreferrer' />}
-                />
-              ) : (
-                <ActivityRow
-                  key={invoice.id}
-                  title={invoice.date}
-                  detail={`${invoice.amount} · ${invoice.description}`}
-                  textMetadata={invoice.statusLabel}
-                  density='comfortable'
-                  readOnly
-                />
-              )
-            )}
-          </ResourceList>
-        </SettingsSection>
-      )}
+      <InvoiceList
+        title='Invoices'
+        invoices={billing.invoices}
+        failed={billing.invoicesFailed}
+        retry={billing.retryInvoices}
+      />
       {billing.showCreditUsage && <CreditUsageGlance />}
       {sponsorship && (
         <SponsorshipDialogs

@@ -4,12 +4,14 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { getDisplayPlanName, isPaid } from '@/lib/billing/plan-helpers'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { formatTrialEndDate, hasPaidSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBaseUrl } from '@/lib/core/utils/urls'
+import { organizationRoutes } from '@/lib/navigation/paths'
 
 const logger = createLogger('PlanNotices')
 
@@ -95,9 +97,10 @@ export async function handleTrialWillEnd(event: TrialEndingSubscription): Promis
     'trial-ending-reminder',
     `${stripeSubscription.id}:${trialEnd}`,
     async () => {
-      const [recipient, price] = await Promise.all([
+      const [recipient, price, billingPath] = await Promise.all([
         readRecipient(recorded.referenceId),
         readRenewalCharge(stripeSubscription),
+        personalBillingPath(recorded.referenceId),
       ])
       if (!recipient || !price) return { sent: false }
 
@@ -110,7 +113,7 @@ export async function handleTrialWillEnd(event: TrialEndingSubscription): Promis
         userName: recipient.name || undefined,
         endsOn,
         price,
-        billingLink: `${getBaseUrl()}/account/settings/billing`,
+        billingLink: `${getBaseUrl()}${billingPath}`,
       })
       const result = await sendEmail({
         to: recipient.email,
@@ -154,10 +157,15 @@ export async function sendPlanEndedEmail(
     const { getPlanEndedSubject, renderPlanEndedEmail } = await import('@/components/emails')
     const { sendEmail } = await import('@/lib/messaging/email/mailer')
     const planName = getDisplayPlanName(ended.plan)
+    /** A personal plan references its user; a team's or Enterprise's, the organization it bills. */
+    const billingPath =
+      ended.referenceId === ownerId
+        ? await personalBillingPath(ownerId)
+        : organizationRoutes(ended.referenceId).settingsSection('billing')
     const html = await renderPlanEndedEmail({
       planName,
       userName: recipient.name || undefined,
-      upgradeLink: `${getBaseUrl()}/account/settings/billing`,
+      upgradeLink: `${getBaseUrl()}${billingPath}`,
     })
     const result = await sendEmail({
       to: recipient.email,

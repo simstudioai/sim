@@ -322,6 +322,11 @@ export function ssoFormCallbackUrl(
   )
 }
 
+/** A provider's protocol and domain, as its row and its detail header read it. */
+export function providerSummary(provider: SsoProviderView): string {
+  return `${provider.providerType.toUpperCase()} · ${provider.domain}`
+}
+
 /**
  * Who signs in the domain once the provider is deleted: the first other verified provider by id when
  * deleting the primary, otherwise the domain's current primary. The list arrives ordered by provider

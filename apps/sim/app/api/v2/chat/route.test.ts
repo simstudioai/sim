@@ -73,10 +73,6 @@ vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
 
 vi.mock('@/lib/mothership/environment-context', () => mothershipEnvironmentContextMock)
 
-vi.mock('@/lib/mothership/chat/workspace-context', () => ({
-  generateWorkspaceContext: vi.fn().mockResolvedValue('workspace context'),
-}))
-
 vi.mock('@/lib/mothership/chat/lifecycle', () => mothershipChatLifecycleMock)
 
 vi.mock('@/lib/mothership/chat/messages-store', () => mothershipChatMessagesMock)

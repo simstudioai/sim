@@ -150,7 +150,7 @@ beforeEach(async () => {
       <QueryClientProvider client={client}>
         <NuqsTestingAdapter searchParams='?organization=org&user=user&benchmark=case' hasMemory>
           <SettingsNavigationGuard />
-          <BenchmarkConsole />
+          <BenchmarkConsole settingsHref='/o/org/settings/admin' />
         </NuqsTestingAdapter>
       </QueryClientProvider>
     )

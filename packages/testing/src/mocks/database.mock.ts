@@ -515,7 +515,6 @@ export const databaseMock = {
   resolveDbUrl: databaseMockFns.mockResolveDbUrl,
   ensureRowCountTriggers: databaseMockFns.mockEnsureRowCountTriggers,
   verifyRowCountTriggers: databaseMockFns.mockVerifyRowCountTriggers,
-  sql: createMockSql(),
   ...createMockSqlOperators(),
 }
 

@@ -34,8 +34,8 @@ export function CreateMcpServerModal({
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
-      title='Add MCP server'
-      confirmLabel={createServer.isPending ? 'Adding…' : 'Add server'}
+      title='Create workflow MCP server'
+      confirmLabel={createServer.isPending ? 'Creating…' : 'Create server'}
       confirmDisabled={!name.trim()}
       onConfirm={async () => {
         await createServer.mutateAsync({

@@ -1,4 +1,5 @@
-import type { CompareSide } from '@/components/workflow-editor/components/panel/components/deploy/components/deploy-modal/components/general/components/compare-versions-modal'
+/** One side of a comparison: the draft, or a saved deployment version. */
+export type CompareSide = { kind: 'draft' } | { kind: 'version'; version: number }
 
 export interface ComparePair {
   base: CompareSide

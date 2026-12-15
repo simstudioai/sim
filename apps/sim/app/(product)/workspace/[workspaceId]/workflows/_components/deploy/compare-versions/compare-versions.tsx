@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { Icon } from '@sim/emcn/icon'
 import { Menu } from '@sim/emcn/menu'
 import { useScrollEdges } from '@sim/emcn/scroll-area/use-scroll-edges'
-import { FailureNotice } from '@sim/emcn/status'
+import { FailureNotice, FailureNotificationsProvider } from '@sim/emcn/status'
 import { getPreviewBlockDimensions } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/preview-dimensions'
 import { WorkflowPreview } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-preview/workflow-preview'
 import {
@@ -49,6 +49,8 @@ interface CompareVersionsProps {
  */
 export function CompareVersions({ workflowId, versions, initial, onClose }: CompareVersionsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
+  // Where the current press began: a drag released on the backdrop must not dismiss the dialog.
+  const pressOrigin = useRef<EventTarget | null>(null)
   const titleId = useId()
   const [base, setBase] = useState<CompareSide>(initial.base)
   const [target, setTarget] = useState<CompareSide>(initial.target)
@@ -114,61 +116,68 @@ export function CompareVersions({ workflowId, versions, initial, onClose }: Comp
         event.stopPropagation()
         onClose()
       }}
+      onPointerDown={(event) => {
+        pressOrigin.current = event.target
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose()
+        if (event.target === event.currentTarget && pressOrigin.current === event.currentTarget)
+          onClose()
       }}
     >
-      <div className={styles.layout}>
-        <header className={styles.header}>
-          <h2 id={titleId} data-type='T083'>
-            Compare versions
-          </h2>
-          <Button label='Close' iconLeft='I105' onClick={onClose} />
-        </header>
-        <div className={styles.toolbar}>
-          <Menu
-            label='Compare from'
-            options={options}
-            value={sideToValue(base)}
-            onValueChange={(value) => setBase(valueToSide(value))}
-          />
-          <span className={styles.arrow}>
-            <Icon name='arrow-right' />
-          </span>
-          <Menu
-            label='Compare to'
-            options={options}
-            value={sideToValue(target)}
-            onValueChange={(value) => setTarget(valueToSide(value))}
-          />
-          {summary && <DiffCounts summary={summary} />}
+      {/* The modal makes the rest of the window inert, so a failed read inside it stays here. */}
+      <FailureNotificationsProvider sink={null}>
+        <div className={styles.layout}>
+          <header className={styles.header}>
+            <h2 id={titleId} data-type='T083'>
+              Compare versions
+            </h2>
+            <Button label='Close' iconLeft='I105' onClick={onClose} />
+          </header>
+          <div className={styles.toolbar}>
+            <Menu
+              label='Compare from'
+              options={options}
+              value={sideToValue(base)}
+              onValueChange={(value) => setBase(valueToSide(value))}
+            />
+            <span className={styles.arrow}>
+              <Icon name='arrow-right' />
+            </span>
+            <Menu
+              label='Compare to'
+              options={options}
+              value={sideToValue(target)}
+              onValueChange={(value) => setTarget(valueToSide(value))}
+            />
+            {summary && <DiffCounts summary={summary} />}
+          </div>
+          <div className={styles.body}>
+            {loadError ? (
+              <div className={styles.failure}>
+                <FailureNotice
+                  message={loadError.message || 'Failed to load versions'}
+                  retrying={baseQuery.isFetching || targetQuery.isFetching}
+                  onRetry={() => {
+                    if (baseQuery.isError) void baseQuery.refetch()
+                    if (targetQuery.isError) void targetQuery.refetch()
+                  }}
+                />
+              </div>
+            ) : (
+              summary &&
+              baseState &&
+              targetState && (
+                <DiffView
+                  key={`${sideToValue(base)}:${sideToValue(target)}`}
+                  summary={summary}
+                  baseState={baseState}
+                  targetState={targetState}
+                />
+              )
+            )}
+          </div>
         </div>
-        <div className={styles.body}>
-          {loadError ? (
-            <div className={styles.failure}>
-              <FailureNotice
-                message={loadError.message || 'Failed to load versions'}
-                retrying={baseQuery.isFetching || targetQuery.isFetching}
-                onRetry={() => {
-                  if (baseQuery.isError) void baseQuery.refetch()
-                  if (targetQuery.isError) void targetQuery.refetch()
-                }}
-              />
-            </div>
-          ) : (
-            summary &&
-            baseState &&
-            targetState && (
-              <DiffView
-                key={`${sideToValue(base)}:${sideToValue(target)}`}
-                summary={summary}
-                baseState={baseState}
-                targetState={targetState}
-              />
-            )
-          )}
-        </div>
-      </div>
+      </FailureNotificationsProvider>
     </dialog>
   )
 }

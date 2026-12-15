@@ -8,7 +8,7 @@ import {
   decodePathSegments,
   organizationRoutes,
   searchParamsQuery,
-  WORKSPACES_PATH,
+  withQuery,
 } from '@/lib/navigation/paths'
 import { settingsAliasHref } from '@/lib/navigation/settings-aliases'
 import { SHELL_PATH_HEADER } from '@/lib/navigation/shell-scope'
@@ -18,6 +18,7 @@ import {
   surfaceHref,
 } from '@/app/(product)/_lib/data/organization-model'
 import { readWorkspaceShellOrganizationId } from '@/app/(product)/_lib/data/shell-scope'
+import { readLandingOrganizationSurface } from '@/app/(product)/_lib/data/surface'
 import { workspaceRootHref } from '@/app/(product)/_lib/workspace-navigation'
 
 /**
@@ -67,80 +68,57 @@ function queryRecord(query: URLSearchParams): Record<string, string | string[]> 
 }
 
 /**
- * The first organization page the viewer has, in the legacy organization root's priority order, or
- * `null` when nothing on the organization surface is theirs. The organization gate, the root's
- * landing and the workspace entry's hand-off all read this one answer, so a page the gate lets
- * through is always one the landing can reach, and none of them can send the viewer back to another.
+ * The first organization page the viewer has, in the legacy organization root's priority order,
+ * ending in Connect, which every organization offers. The root's landing, Home and chat without
+ * chat, and the workspace entry's hand-off all read this one answer, so none of them can send the
+ * viewer to a page that sends them on again.
  */
-function organizationLandingHref(organization: PlatformOrganization): string | null {
+function organizationLandingHref(organization: PlatformOrganization): string {
   const { mothershipAvailable, navFlags } = organization
   const routes = organizationRoutes(organization.organization.id)
   if (mothershipAvailable) return routes.home
   if (navFlags.meetings) return routes.meetings
   if (navFlags.people) return routes.people
-  return navFlags.simLinks ? routes.simLinks : null
-}
-
-/** Whether `pathname` is one of the organization's Settings pages, which decide their own sections. */
-function isSettingsPath(organization: PlatformOrganization, pathname: string): boolean {
-  const settings = surfaceHref(organization, '/settings')
-  return pathname === settings || pathname.startsWith(`${settings}/`)
-}
-
-/**
- * Where a member with nothing of theirs on the organization surface goes from an organization page:
- * their workspace, with the query kept. Settings is exempt: its account and
- * per-section pages stay reachable, each deciding its own visibility. The workspace entry hands a
- * viewer back only to {@link organizationLandingHref}, which is never this gate's target, so it
- * never redirects again. The organization layout applies it to a client navigation.
- */
-export function resolveOrganizationGate(
-  organization: PlatformOrganization,
-  location: ProductLocation | null
-): string | null {
-  if (organizationLandingHref(organization)) return null
-  if (location && isSettingsPath(organization, location.pathname)) return null
-  return withQuery(WORKSPACES_PATH, location?.query ?? new URLSearchParams())
+  return navFlags.simLinks ? routes.simLinks : routes.connect
 }
 
 /**
  * Where the bare `/workspace` entry sends a viewer who has no workspace and may not create one: the
- * organization's Settings when the entry asked for them, else its landing page; `null` (the blocked
- * explanation) when nothing on the organization is theirs. Never `/workspace` itself.
+ * organization's Settings when the entry asked for them, else its landing page. Never `/workspace`
+ * itself.
  */
 export function blockedWorkspaceEntryHref(
   organization: PlatformOrganization,
   redirect: string | null
-): string | null {
-  const landing = organizationLandingHref(organization)
-  if (!landing) return null
-  return redirect === 'settings' ? surfaceHref(organization, '/settings') : landing
+): string {
+  return redirect === 'settings'
+    ? surfaceHref(organization, '/settings')
+    : organizationLandingHref(organization)
 }
 
 /**
- * Where a page sends a viewer whose organization surface is denied: from an organization that no
- * longer exists (a personal organization retired when its owner joined a team) to the app entry,
- * which lands them in the organization they belong to now; `null` (not found) from one that
- * excludes them.
+ * Where a page sends a viewer whose organization surface is denied. From an organization that no
+ * longer exists (a personal organization retired when its owner joined a team, whose chats and
+ * settings moved with them): the same page in the organization they land in now, else the app
+ * entry. `null` (not found) from one that excludes them.
  */
-export function deniedSurfaceHref(retired: boolean): string | null {
-  return retired ? APP_ENTRY_PATH : null
+export async function deniedSurfaceHref(retired: boolean): Promise<string | null> {
+  if (!retired) return null
+  const [location, landing] = await Promise.all([
+    readDocumentLocation(),
+    readLandingOrganizationSurface(),
+  ])
+  const [, root, , ...rest] = location?.pathname.split('/') ?? []
+  if (!location || root !== 'o' || landing.status !== 'ok') return APP_ENTRY_PATH
+  return withQuery([landing.organization.routePrefix, ...rest].join('/'), location.query)
 }
 
 /**
- * Where a member without chat goes from Home or a chat page: their workspace. Sim Search is the
- * command palette, on every page.
- */
-function chatlessHref(): string {
-  return WORKSPACES_PATH
-}
-
-/**
- * The legacy Home page's gate (a member without chat goes to {@link chatlessHref}), then its
+ * The legacy Home page's gate (a member without chat goes to the organization's landing), then its
  * resource panel: Home with `?resource=` was a new chat with that panel, which the new chat owns.
  */
 function resolveHomeEntry(organization: PlatformOrganization, query: URLSearchParams) {
-  if (!organization.mothershipAvailable) return chatlessHref()
+  if (!organization.mothershipAvailable) return organizationLandingHref(organization)
   if (!query.get(resourceParam.key)) return null
   return `${surfaceHref(organization, '/chat')}?${query}`
 }
@@ -158,19 +136,13 @@ function resolveSettingsEntry(
   return resolveLegacyRequestLink(organization, key, queryRecord(query))
 }
 
-/** `href` with the query appended, after any query it already has. */
-function withQuery(href: string, query: URLSearchParams): string {
-  if (!query.size) return href
-  return `${href}${href.includes('?') ? '&' : '?'}${query}`
-}
-
 const temporary = (href: string | null): ProductRedirect | null =>
   href ? { href, permanent: false } : null
 
 /**
  * The redirect `location` answers, or `null` to render it. Pure: the caller reads the context. The
- * organization gate applies only under the organization's own prefix; a `/workspace` URL is never
- * sent to the workspace entry, which is itself a `/workspace` URL.
+ * organization's rules apply only under its own prefix, and none sends a `/workspace` URL to the
+ * workspace entry, which is itself a `/workspace` URL.
  */
 export function resolveProductRedirect(
   { pathname, query }: ProductLocation,
@@ -182,15 +154,12 @@ export function resolveProductRedirect(
 
   if (root === 'o') {
     if (`/o/${id}` !== organization.routePrefix) return null
-    const gate = resolveOrganizationGate(organization, { pathname, query })
-    if (gate) return temporary(gate)
     const [section, ...subpath] = segments
-    if (section === undefined)
-      return temporary(withQuery(organizationLandingHref(organization) ?? WORKSPACES_PATH, query))
+    const landing = organizationLandingHref(organization)
+    if (section === undefined) return temporary(withQuery(landing, query))
     if (section === 'home' && !subpath.length)
       return temporary(resolveHomeEntry(organization, query))
-    if (section === 'chat')
-      return temporary(organization.mothershipAvailable ? null : chatlessHref())
+    if (section === 'chat') return temporary(organization.mothershipAvailable ? null : landing)
     if (section === 'settings') {
       const alias = settingsAliasHref(organization.routePrefix, subpath, query)
       if (alias) return { href: alias, permanent: true }

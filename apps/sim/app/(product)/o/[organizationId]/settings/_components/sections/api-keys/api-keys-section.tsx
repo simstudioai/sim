@@ -77,7 +77,7 @@ function CreateKeyModal({ organizationId, onClose }: CreateKeyModalProps) {
                 })
                 setCreated(key.key)
               } catch (error) {
-                throw new Error(getErrorMessage(error, 'Couldn’t create the key. Try again.'))
+                throw new Error(getErrorMessage(error, 'Failed to create the key'))
               }
               return false
             }
@@ -141,7 +141,7 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
   return (
     <SectionStack>
       <SettingsPageHeader />
-      <SettingsRead query={keys} failureMessage='Couldn’t load API keys'>
+      <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
           <>
             <SettingsList title='Keys' empty={data.length ? undefined : { title: 'No API keys yet' }}>
@@ -185,7 +185,7 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
         target={deleting}
         onClose={() => setDeleting(null)}
         title={(key) => `Delete ${key.name}`}
-        description='Automation using it loses access at once.'
+        description='Automation using it loses access at once'
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         onConfirm={async (key) => {

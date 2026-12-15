@@ -193,12 +193,15 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
                       disabled={exporting}
                       onClick={async () => {
                         setExporting(true)
-                        await exportUsageCsv(
-                          organizationId,
-                          window,
-                          tab === 'adoption' ? 'adoption' : 'usage'
-                        )
-                        setExporting(false)
+                        try {
+                          await exportUsageCsv(
+                            organizationId,
+                            window,
+                            tab === 'adoption' ? 'adoption' : 'usage'
+                          )
+                        } finally {
+                          setExporting(false)
+                        }
                       }}
                     >
                       Export

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useMemo, useRef, useState } from 'react'
+import { useId, useMemo } from 'react'
 import { Button } from '@sim/emcn/button'
 import { Combobox } from '@sim/emcn/combobox'
 import { FieldFrame } from '@sim/emcn/field'
@@ -10,20 +10,11 @@ import {
   type SubBlockConfig,
   useAccessibleReferencePrefixes,
   useSubBlockInput,
-  useSubBlockStore,
-  useSubBlockValue,
 } from '@/app/(product)/_lib/data/workflow-editor'
 import {
-  controlValueToFiles,
-  createDefaultInputFormatField,
-  defaultFileFieldMode,
-  filesToControlValue,
-  type InputFormatFieldState,
-  isFileFieldType,
-  parseInputFormatFiles,
-  serializeInputFormatFiles,
+  type StructuredField,
+  useStructuredFieldList,
 } from '@/app/(product)/_lib/data/workflow-editor/structured'
-import type { FileValueUpdate } from '@/app/(product)/_lib/data/workflow-editor/uploads'
 import { useActiveSearchTarget } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/active-search-target/active-search-target'
 import { EntryCard } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/entry-card/entry-card'
 import { ActionField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/field-label-row/field-label-row'
@@ -31,12 +22,6 @@ import { FileUpload } from '@/app/(product)/workspace/[workspaceId]/workflows/_c
 import { getActiveWorkflowSearchHighlight } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/formatted-text/search-highlight'
 import { ReferenceField } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/reference-field/reference-field'
 import styles from '@/app/(product)/workspace/[workspaceId]/workflows/_components/editor/response-format/response-format.module.css'
-
-/** A response field as stored: an id and a name, the rest filled in as the author edits. */
-type ResponseField = Pick<InputFormatFieldState, 'id' | 'name'> &
-  Partial<Omit<InputFormatFieldState, 'id' | 'name'>>
-
-type FileFieldMode = 'upload' | 'json'
 
 const TITLE = 'Field'
 const NAME_PLACEHOLDER = 'output'
@@ -50,9 +35,6 @@ const BOOLEAN_OPTIONS = [
   { label: 'true', value: 'true' },
   { label: 'false', value: 'false' },
 ]
-
-/** Drops control characters, quotes and backslashes from a field name, and trims it. */
-const validateFieldName = (name: string): string => name.replace(/[\x00-\x1F"\\]/g, '').trim()
 
 const highlightJson = (code: string) => highlightSyntax(code, 'json')
 
@@ -80,10 +62,7 @@ export function ResponseFormat({
 }: ResponseFormatProps) {
   const baseId = useId()
   const activeSearchTarget = useActiveSearchTarget()
-  const [storeValue, setStoreValue] = useSubBlockValue<ResponseField[]>(blockId, subBlockId)
   const accessiblePrefixes = useAccessibleReferencePrefixes(blockId)
-  const [fileFieldModes, setFileFieldModes] = useState<Record<string, FileFieldMode>>({})
-  const [fallbackField] = useState<ResponseField>(createDefaultInputFormatField)
 
   const controllerConfig = useMemo<SubBlockConfig>(
     () => ({ id: subBlockId, type: 'response-format', connectionDroppable: true }),
@@ -97,9 +76,17 @@ export function ResponseFormat({
     disabled,
   })
 
-  const value = isPreview ? previewValue : storeValue
-  const fields: ResponseField[] = Array.isArray(value) && value.length > 0 ? value : [fallbackField]
-  const isReadOnly = isPreview || disabled
+  const {
+    fields,
+    isReadOnly,
+    addField,
+    removeField,
+    updateField,
+    toggleCollapse,
+    fileFieldMode,
+    toggleFileFieldMode,
+    updateFieldFiles,
+  } = useStructuredFieldList({ blockId, subBlockId, isPreview, previewValue, disabled })
 
   const searchHighlight = (index: number, key: 'name' | 'value') =>
     getActiveWorkflowSearchHighlight({
@@ -109,75 +96,7 @@ export function ResponseFormat({
       valuePath: [index, key],
     })
 
-  const addField = () => {
-    if (isReadOnly) return
-    setStoreValue([...fields, createDefaultInputFormatField()])
-  }
-
-  const removeField = (id: string) => {
-    if (isReadOnly) return
-    if (fields.length === 1) {
-      setStoreValue([createDefaultInputFormatField()])
-      return
-    }
-    setStoreValue(fields.filter((field) => field.id !== id))
-  }
-
-  const updateField = <Key extends keyof ResponseField>(
-    id: string,
-    key: Key,
-    next: ResponseField[Key]
-  ) => {
-    if (isReadOnly) return
-    const updated = key === 'name' && typeof next === 'string' ? validateFieldName(next) : next
-    setStoreValue(fields.map((field) => (field.id === id ? { ...field, [key]: updated } : field)))
-  }
-
-  const toggleCollapse = (id: string) => {
-    if (isReadOnly) return
-    setStoreValue(
-      fields.map((field) => (field.id === id ? { ...field, collapsed: !field.collapsed } : field))
-    )
-  }
-
-  /**
-   * The uploader is offered only while it can show the stored value losslessly (empty, or every
-   * entry a run-ready file); anything else stays in JSON so saving cannot drop what it cannot show.
-   */
-  const fileFieldMode = (
-    field: ResponseField
-  ): { mode: FileFieldMode; canUseUploader: boolean } => {
-    const canUseUploader = defaultFileFieldMode(field.value) === 'upload'
-    return {
-      mode: canUseUploader ? (fileFieldModes[field.id] ?? 'upload') : 'json',
-      canUseUploader,
-    }
-  }
-
-  const fileFieldModeRef = useRef(fileFieldMode)
-  fileFieldModeRef.current = fileFieldMode
-
-  /**
-   * Writes a file field from the stored fields rather than this render's, which stop tracking
-   * edits once the editor unmounts and an upload can finish after that. Returns false, writing
-   * nothing, when the field no longer holds uploads: the value may be JSON typed meanwhile.
-   */
-  const updateFieldFiles = (id: string, update: FileValueUpdate): boolean => {
-    if (isReadOnly) return false
-    const stored = useSubBlockStore.getState().getValue(blockId, subBlockId)
-    const current: ResponseField[] = Array.isArray(stored) && stored.length > 0 ? stored : fields
-    const field = current.find((candidate) => candidate.id === id)
-    if (!field || !isFileFieldType(field.type) || fileFieldModeRef.current(field).mode !== 'upload')
-      return false
-    const files = parseInputFormatFiles(field.value)
-    const updated = update(filesToControlValue(files))
-    if (updated === undefined) return false
-    const value = serializeInputFormatFiles(controlValueToFiles(updated, files))
-    setStoreValue(current.map((entry) => (entry.id === id ? { ...entry, value } : entry)))
-    return true
-  }
-
-  const renderValueControl = (field: ResponseField, index: number) => {
+  const renderValueControl = (field: StructuredField, index: number) => {
     const fieldValue = field.value ?? ''
     const setValue = (next: string) => updateField(field.id, 'value', next)
 
@@ -253,7 +172,7 @@ export function ResponseFormat({
     )
   }
 
-  const renderFileModeToggle = (field: ResponseField) => {
+  const renderFileModeToggle = (field: StructuredField) => {
     const { mode, canUseUploader } = fileFieldMode(field)
     if (!canUseUploader) return null
     return (
@@ -262,12 +181,7 @@ export function ResponseFormat({
         iconLeft={mode === 'upload' ? 'type-json' : 'I117'}
         size='sm'
         disabled={isReadOnly}
-        onClick={() =>
-          setFileFieldModes((current) => ({
-            ...current,
-            [field.id]: mode === 'upload' ? 'json' : 'upload',
-          }))
-        }
+        onClick={() => toggleFileFieldMode(field)}
       />
     )
   }

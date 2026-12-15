@@ -5,7 +5,7 @@ import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { canReadMemberIntegrations } from '@/lib/credential-groups/member-integrations-access'
 import { getWorkspaceCredentialUseCase } from '@/lib/credentials/application/crud'
 import { resolveIntegrationAccess } from '@/lib/integrations/access'
-import { readWorkspaceShellResolver } from '@/lib/workspaces/application/workspace-shell'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { listAccessibleWorkspaceRowsForUser } from '@/lib/workspaces/utils'
 import { listRecentWorkspaceIds, sortByVisitRecency } from '@/lib/workspaces/visits'
 import { readIntegrationLinks } from '@/app/(product)/_lib/data/integration-links'
@@ -33,20 +33,20 @@ interface IntegrationsWorkspace {
 
 /**
  * The viewer's workspaces whose credentials this organization's Connect page manages: those
- * that open in this organization's shell. That is the organization's own, and any the viewer reaches
- * from outside it (organization-less ones, a guest's, an external collaborator's on another team's
- * workspace), which open in their landing organization, as `/workspace/<id>` URLs do. Most recently
- * visited first, as the workspace list orders them. It reads only the accessible rows and visit
- * order, not the list's invite flags and creation policy, and the viewer's memberships once.
+ * that open in this organization's shell. In the viewer's own organization that is every workspace
+ * they can open (its own, organization-less ones, a guest's, an external collaborator's on another
+ * team's workspace), as `/workspace/<id>` URLs do; elsewhere only the organization's own. Most
+ * recently visited first, as the workspace list orders them. It reads only the accessible rows and
+ * visit order, not the list's invite flags and creation policy.
  */
 async function readIntegrationsWorkspaces(
   organizationId: string
 ): Promise<IntegrationsWorkspace[]> {
   const { principal } = await requireSessionViewer()
-  const [rows, recentIds, shellOf] = await Promise.all([
+  const [rows, recentIds, viewerOrganizationId] = await Promise.all([
     listAccessibleWorkspaceRowsForUser(principal.userId, 'active'),
     listRecentWorkspaceIds(principal.userId),
-    readWorkspaceShellResolver(principal.userId),
+    getViewerOrganizationId(principal.userId),
   ])
   return sortByVisitRecency(
     rows.map(({ workspace }) => workspace),
@@ -54,8 +54,7 @@ async function readIntegrationsWorkspaces(
   )
     .filter(
       (workspace) =>
-        workspace.organizationId === organizationId ||
-        shellOf(workspace.organizationId) === organizationId
+        viewerOrganizationId === organizationId || workspace.organizationId === organizationId
     )
     .map((workspace) => ({ id: workspace.id, name: workspace.name }))
 }
@@ -164,7 +163,8 @@ export async function resolveIntegrationsSection(
     links,
     workspaces,
     workspaceId: workspace?.id ?? null,
-    apps: apps.map(({ example, skills, templates, ...app }) => app),
+    // A group that hides Integrations withholds the workspace's apps; the page shows its prompt.
+    apps: integrationsAllowed ? apps.map(({ example, skills, templates, ...app }) => app) : [],
     integrationsAllowed,
     detail,
     state,

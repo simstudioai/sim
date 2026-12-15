@@ -51,7 +51,6 @@ import {
   retireLegacyOwnerClaimToken,
   revokeLegacyOwnerClaimState,
 } from '@/lib/billing/issued-subscriptions/offers/legacy-claim-state'
-import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { formatSponsorshipDate } from '@/lib/billing/sponsorships/dates'
 import {
   assertSponsorshipIssueEnabled,
@@ -69,6 +68,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 import { sendEmail } from '@/lib/messaging/email/mailer'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SubscriptionOffers')
 

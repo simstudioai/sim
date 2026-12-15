@@ -2,7 +2,7 @@
 
 import { workspacePath } from '@/lib/navigation/paths'
 import { mcpServerIdParam } from '@/lib/settings/search-params'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useMcpServers } from '@/hooks/queries/mcp'
 
 /**
@@ -14,7 +14,7 @@ import { useMcpServers } from '@/hooks/queries/mcp'
  */
 export function useWorkspaceMcpServers(workspaceId: string | undefined, enabled = true) {
   const query = useMcpServers(enabled ? (workspaceId ?? '') : '')
-  const { canEdit } = useWorkspaceUserPermissions(workspaceId ?? '')
+  const { canEdit } = useWorkspaceRole(workspaceId)
   return {
     query,
     servers: workspaceId

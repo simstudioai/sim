@@ -77,7 +77,7 @@ import {
   knowledgeListPreferenceConfig,
   knowledgeParsers,
   knowledgeSortParams,
-  knowledgeUrlKeys,
+  knowledgeUrlOptions,
   MAX_KNOWLEDGE_BATCH_ITEMS,
   useBulkDeleteKnowledgeBases,
   useBulkMoveKnowledgeBases,
@@ -142,8 +142,8 @@ interface KnowledgeListProps {
 }
 
 /**
- * The workspace's knowledge bases and their folders as one list, with the legacy page's search
- * (name and description), filters, sort, pins, moves, deletes and its create, edit and tag dialogs.
+ * The workspace's knowledge bases and their folders as one list, with search (name and
+ * description), filters, sort, pins, moves, deletes, and the create, edit and tag dialogs.
  */
 export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   const pathname = usePathname()
@@ -178,8 +178,8 @@ export function KnowledgeList({ workspaceId }: KnowledgeListProps) {
   const updateFolder = useUpdateFolder()
   const deleteFolder = useDeleteFolderMutation()
 
-  const [filters, setFilters] = useQueryStates(knowledgeParsers, knowledgeUrlKeys)
-  const { sort, dir, onSort: applySort } = useUrlSort(knowledgeSortParams, knowledgeUrlKeys)
+  const [filters, setFilters] = useQueryStates(knowledgeParsers, knowledgeUrlOptions)
+  const { sort, dir, onSort: applySort } = useUrlSort(knowledgeSortParams, knowledgeUrlOptions)
   const preference = useMemo(
     () => ({
       sort: { column: sort, direction: dir },

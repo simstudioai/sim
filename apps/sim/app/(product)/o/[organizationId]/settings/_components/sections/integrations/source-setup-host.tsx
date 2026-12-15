@@ -51,6 +51,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
         )}
         backLabel={backLabel}
         canConnectAccount={setup.canConnectAccount}
+        allowedConnectors={options.allowedConnectors}
         onClose={() => void setup.setSelectedType(null)}
         onCreated={(type, connector) => void setup.handleCreated(type, connector, accessMode)}
       />
@@ -58,7 +59,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
   }
   if (setup.waitingForPreparation) return children
   const { failedQuery, prepare } = setup
-  const availabilityError = setup.integrationAvailabilityError
+  const availabilityError = setup.availability.error
   const dismissedByPending = prepare.isPending
   return (
     <>
@@ -79,18 +80,18 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
         {failedQuery ? (
           <FailureNotice
             title='Source setup'
-            message={getErrorMessage(failedQuery.error, 'Could not load source setup')}
+            message={getErrorMessage(failedQuery.error, 'Failed to load source setup')}
             retrying={failedQuery.isFetching}
             onRetry={() => void failedQuery.refetch()}
           />
         ) : availabilityError ? (
           <FailureNotice
             title='Connection availability'
-            message={getErrorMessage(availabilityError, 'Could not load connection availability')}
-            retrying={setup.isIntegrationAvailabilityFetching}
-            onRetry={() => void setup.refetchIntegrationAvailability()}
+            message={getErrorMessage(availabilityError, 'Failed to load connection availability')}
+            retrying={setup.availability.isFetching}
+            onRetry={setup.availability.refetch}
           />
-        ) : setup.isIntegrationAvailabilityLoading ? null : setup.managedSource ? (
+        ) : setup.availability.isLoading ? null : setup.managedSource ? (
           setup.index.isPending ? null : (
             <EmptyState title='This source is no longer available.' />
           )
@@ -99,7 +100,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
             <EmptyState title={`Not available in this ${scope.kind}`} />
           ) : prepare.error ? (
             <FailureNotice
-              message={getErrorMessage(prepare.error, 'Could not prepare source setup')}
+              message={getErrorMessage(prepare.error, 'Failed to prepare source setup')}
               retrying={setup.preparing}
               onRetry={setup.retryPrepare}
             />

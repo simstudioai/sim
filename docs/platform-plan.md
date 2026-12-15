@@ -31,21 +31,21 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 ## Phase 1 — Repo cleanup (brief L25–66)
 
 ### 1.1 Agent tooling (L25) — done
-- Deleted `.cursor/` (24 generated rule copies) and the code that wrote it: `scripts/sync-skills.ts`, `.husky/pre-commit`, `scripts/check-guidance-refs.ts`, `scripts/ci-plan.ts`, `.gitignore`, `.github/CONTRIBUTING.md`, the README "Set up with Cursor" badge.
-- Moved the Helm skill from `helm/sim/.claude/skills/sim-helm` to `.agents/skills/sim-helm`.
-- `.claude/settings.local.json` is now ignored by the repo, not only by personal gitignores.
+- Deleted `.cursor/` (24 generated rule copies) and the Cursor output of the code that wrote it (`scripts/sync-skills.ts`, `.husky/pre-commit`, `scripts/check-guidance-refs.ts`, `scripts/ci-plan.ts`, `.gitignore`, `.github/CONTRIBUTING.md`), and the README "Set up with Cursor" badge.
+- Moved the Helm skill out of the Helm chart's folder into `.agents/skills/sim-helm`.
+- Personal Claude Code settings (settings.local.json) are now ignored by the repo, not only by personal gitignores.
 - `.husky`, `.github` and root config are all load-bearing (every workflow, script and filter resolves); nothing else to delete. `.turbo/` is an untracked local cache.
-- Deleted untracked leftovers `packages/cli/` and `packages/ts-sdk/` (only caches), and 22 empty local folders.
+- Deleted two untracked package folders that held only caches (cli and ts-sdk), and 22 empty local folders.
 
 ### 1.2 `apps/sim` structure (L29, L45–51)
-- Done: `apps/sim/platform/` folded into the app: `lib/` → `app/(product)/_lib/`, `shared/` → `app/(product)/_lib/shared/`, `fixtures/` → `app/(product)/_fixtures/`, `styles/` → `app/(product)/_styles/`, `checks/` → `scripts/platform-e2e/` (beside the other e2e suites), docs → `app/(product)/` and `_docs/`.
-- Done: deleted `emails/` (static broadcast HTML; the transactional emails in `components/emails/` stay), `auth-migration/` snapshots, the unused shadcn `components.json`, two finished one-off repairs and the analysis harnesses in `scripts/`. `dist/` is a gitignored build output. `enrichments/` stays (L47).
+- Done: the Platform's own folder in `apps/sim` folded into the app: `lib/` → `app/(product)/_lib/`, `shared/` → `app/(product)/_lib/shared/`, `fixtures/` → `app/(product)/_fixtures/`, `styles/` → `app/(product)/_styles/`, `checks/` → `apps/sim/scripts/platform-e2e/` (beside the other e2e suites), docs → `app/(product)/` and `_docs/`.
+- Done: deleted `emails/` (static broadcast HTML; the transactional emails in `components/emails/` stay), `auth-migration/` snapshots, the unused shadcn components config, two finished one-off repairs and the analysis harnesses in `scripts/`. `dist/` is a gitignored build output. `enrichments/` stays (L47).
 - Kept on purpose: the September–October backfills and the GitLab token migration in `scripts/` (not provably run in production), the live test harnesses, and the November ops tools.
 - Done: `.env.example` regrouped (required first, then services, sign-in, Sim Chat, models, email, storage, sandboxes, Search, enterprise, limits, flags), with the missing self-host variables added and Sim Cloud internals removed.
 
 ### 1.3 Landing (L29, L93) — done
-- The landing repo's `reference/legacy/` archive was refreshed from sim `57504589a4` (380 files updated, 297 added; `verify-archive` passes) and five newer marketing redirects were added to its ledger. Both are local commits in `~/landing`.
-- Sim no longer has `app/(landing)`, the content, assets, SEO routes, landing APIs, the SEO e2e suite or the IndexNow job. `/` serves the website's homepage to signed-out hosted visitors through `LANDING_INTERNAL_ORIGIN` (self-hosted `/` goes to sign-in), `/integrations` links redirect to the docs, and legal links point at `SIM_SITE_URL`.
+- The landing repo's legacy reference archive was refreshed from sim `57504589a4` (380 files updated, 297 added; `verify-archive` passes) and five newer marketing redirects were added to its ledger. Both are local commits in `~/landing`.
+- Sim no longer has the landing route group, the content, assets, SEO routes, landing APIs, the SEO e2e suite or the IndexNow job. `/` serves the website's homepage to signed-out hosted visitors through `LANDING_INTERNAL_ORIGIN` (self-hosted `/` goes to sign-in), `/integrations` links redirect to the docs, and legal links point at `SIM_SITE_URL`.
 
 ### 1.4 Desktop (L27)
 - Intended differences only: sidebar spacing for the traffic lights, plus the browser and terminal.
@@ -58,9 +58,9 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 
 ### 1.6 Licensing, `ee`, Sim Chat key (L33–43, L99) — done
 - Root `LICENSE`: "Portions of this software are licensed as follows": `ee/` directories under the Sim Enterprise License, everything else Apache-2.0, Sim Chat a separate hosted service.
-- `apps/sim/ee/LICENSE` rewritten (dev and test free, production needs a key, patches allowed, no circumvention, `ee@sim.ai`); `apps/sim/ee/README.md` lists what the license unlocks and how to get and install a key. Have counsel review the texts and the company name ("Sim Studio, Inc." here, "Sim, Inc." in the CLA).
-- License key: an Ed25519-signed offline token (`@sim/deployment-config/ee/license-key`), set as `SIM_LICENSE_KEY`, checked at load with a 14-day grace. Self-hosted, SSO, SCIM, audit logs, permission groups, retention and PII redaction, drains, session policies and usage monitoring need it; their flags can only switch them off. Minted with `apps/sim/scripts/mint-license-key.ts`; the signing key is at `~/.cache/sim-local/license-signing-key.json` on Emir's machine (move it to Sim's secret manager), its public half in `license-public-keys.ts`.
-- Code moved: `lib/audit-logs`, `lib/data-drains`, `lib/auth/sso` → `ee/<feature>/lib`; `ee/workspace-forking` → `lib/workspace-forking` and `components/workspace-forking`.
+- `apps/sim/ee/LICENSE` rewritten (dev and test free, production needs a key, patches allowed, no circumvention, `ee@sim.ai`); `apps/sim/ee/README.md` lists what the license unlocks and how to get and install a key.
+- License key: an Ed25519-signed offline token (`@sim/deployment-config/ee/license-key`), set as `SIM_LICENSE_KEY`, checked at load with a 14-day grace. Self-hosted, SSO, SCIM, audit logs, permission groups, retention and PII redaction, drains, session policies and usage monitoring need it; their flags can only switch them off. Minted with `apps/sim/scripts/mint-license-key.ts`; the private signing key is kept out of the repo in a secret manager, and its public half is in `license-public-keys.ts`.
+- Code moved: audit logs, data drains and SSO into `ee/<feature>/lib`; workspace forking out of `ee/` into `lib/workspace-forking` and `components/workspace-forking`.
 - Follow-ups: add a `SIM_CI_LICENSE_KEY` GitHub secret (a key minted for CI) before merging, or the self-hosted e2e groups that use permission groups lose them; build the Settings › Sim Chat page (today `sim.ai/selfhost/settings/chat-keys`) when organization Settings is rebuilt.
 - README "Editions" table (Open source, Enterprise, Sim Chat) and the Sim Chat key instructions; docs pages updated.
 
@@ -71,7 +71,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 
 ### 2.1 Instructions
 - Best practice (Anthropic, agents.md, ETH and Vercel studies): a short root file (under 200 lines) of pointers and gotchas, area files loaded by path, and every "never" backed by a check. Agent-written context files hurt; human-written, minimal ones help.
-- Target: root `AGENTS.md` real, `CLAUDE.md` = `@AGENTS.md` everywhere (today four different pairings, and eight nested `AGENTS.md` files Claude Code never loads). One frontend file governs product UI and EMCN; delete the overlapping copies (`platform/AGENTS.md`, `platform/docs/*`, `sim-platform-views`, `sim-styling`, `sim-ui-copy`, `sim-components`, the landing rules once landing is gone).
+- Target: root `AGENTS.md` real, `CLAUDE.md` = `@AGENTS.md` everywhere (today four different pairings, and eight nested `AGENTS.md` files Claude Code never loads). One frontend file governs product UI and EMCN; delete the overlapping copies (the old platform folder's `AGENTS.md` and docs, `sim-platform-views`, `sim-styling`, `sim-ui-copy`, `sim-components`, the landing rules once landing is gone).
 
 ### 2.2 Skills
 - One frontend skill (rename of `implement-platform`) with `paths:` so it loads when touching product UI or EMCN. Delete the three copied taste skills (`design-taste-frontend`, `emil-design-eng`, `make-interfaces-feel-better`, about 2,770 lines that contradict repo rules) and `emcn-legacy-design-review` / `add-settings-page` once their targets are gone.

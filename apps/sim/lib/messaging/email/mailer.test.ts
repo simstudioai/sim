@@ -74,7 +74,6 @@ const { mockGenerateUnsubscribeToken, mockIsUnsubscribed } = emailUnsubscribeMoc
 
 urlsMockFns.mockGetEmailDomain.mockReturnValue('sim.ai')
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://test.sim.ai')
-urlsMockFns.mockGetBaseDomain.mockReturnValue('test.sim.ai')
 afterAll(() => {
   resetUrlsMock()
   resetEnvMock()

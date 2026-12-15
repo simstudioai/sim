@@ -105,7 +105,7 @@ vi.mock('@/hooks/use-execution-stream', () => ({
   SSEStreamInterruptedError: MockSSEStreamInterruptedError,
 }))
 
-vi.mock('@/stores/workflows/state-port', () => workflowRegistryStoreMock)
+vi.mock('@/stores/workflows/registry/store', () => workflowRegistryStoreMock)
 
 import {
   bindRunToolToExecution,

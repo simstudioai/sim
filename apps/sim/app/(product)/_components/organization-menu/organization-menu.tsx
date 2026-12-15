@@ -14,10 +14,10 @@ import type { ShellData, ShellOrganizationActions } from '@/app/(product)/_lib/d
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
 /** Lazy because its form reads real data, which a fixture session never loads. */
-const InviteModal = dynamic(
+const OrganizationInviteModal = dynamic(
   () =>
     import('@/app/(product)/_components/invite-modal/invite-modal').then(
-      (module) => module.InviteModal
+      (module) => module.OrganizationInviteModal
     ),
   { ssr: false }
 )
@@ -108,13 +108,13 @@ export function OrganizationMenu({
         </div>
       </Popover>
       {actions ? (
-        invite && <InviteModal open={invite} onOpenChange={onInviteChange} />
+        invite && <OrganizationInviteModal open={invite} onOpenChange={onInviteChange} />
       ) : (
         <Dialog
           title='Invite people'
           open={invite}
           onOpenChange={onInviteChange}
-          confirmLabel='Invite'
+          confirmLabel='Send invites'
           confirmDisabled
         >
           <RecipientField

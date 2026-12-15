@@ -89,6 +89,5 @@ export const authClientMock = {
   client,
   signOut: mockSignOut,
   useSession: authClientMockFns.mockUseSession,
-  useActiveOrganization: authClientMockFns.mockUseActiveOrganization,
   useSubscription: authClientMockFns.mockUseSubscription,
 }

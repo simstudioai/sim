@@ -27,8 +27,6 @@
         "trigger.config.ts",
         // Playwright discovers the Platform browser checks.
         "scripts/platform-e2e/**/*.spec.ts",
-        // The desktop check's config names its global setup by path.
-        "scripts/platform-e2e/desktop/warm-routes.ts",
         // Started by .github/scripts/http-e2e.sh as the live suite's scripted worker.
         "scripts/platform-e2e/live/support/scripted-agent.ts",
         "background/**/*.ts",
@@ -90,7 +88,6 @@
         "lib/api/contracts/project-file-extraction.ts": ["exports", "types"],
         "lib/api/contracts/v2/project-file-downloads.ts": ["exports", "types"],
         "lib/api/contracts/v2/project-file-extraction.ts": ["exports", "types"],
-        "components/mcp/index.ts": ["files"],
         "triggers/quickbooks/index.ts": ["files"],
         "lib/api/contracts/selectors/index.ts": ["files"],
         "lib/api/contracts/tools/index.ts": ["files"],
@@ -105,7 +102,7 @@
         "use-sync-external-store",
         // docker/app.Dockerfile invokes this binary to rebuild isolated-vm.
         "node-gyp",
-        // Imported inside the generated source string in sandbox/bundles/build.ts.
+        // Imported inside the generated source strings in sandbox/bundles/build.ts.
         "pptxgenjs",
         "@vitest/expect",
         "@vitest/spy",

@@ -15,14 +15,6 @@ import {
   useState,
 } from 'react'
 import {
-  OverflowText,
-  RowActions,
-  rowActionsGroupClass,
-  SCROLL_FADE_BAND_PX,
-  scrollFadeAttributes,
-  scrollFadeXClass,
-} from '@sim/emcn-legacy'
-import {
   AnimatePresence,
   type AnimationPlaybackControls,
   animate,
@@ -32,6 +24,13 @@ import {
 import { Plus, X } from '../../icons'
 import { cn } from '../../lib/cn'
 import { Button } from '../button/button'
+import { OverflowText } from '../overflow-text/overflow-text'
+import { RowActions, rowActionsGroupClass } from '../row-actions/row-actions'
+import {
+  SCROLL_FADE_BAND_PX,
+  scrollFadeAttributes,
+  scrollFadeXClass,
+} from '../scroll-fade/scroll-fade'
 import { Tooltip } from '../tooltip/tooltip'
 import { TabStripAction } from './action'
 

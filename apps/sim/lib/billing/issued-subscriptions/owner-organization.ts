@@ -1,19 +1,17 @@
-import { db } from '@sim/db'
-import { member, organization, user } from '@sim/db/schema'
-import { generateId } from '@sim/utils/id'
+import { user } from '@sim/db/schema'
 import { slugify } from '@sim/utils/string'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
+import {
+  createOrganizationWithOwnerTx,
+  OrganizationOwnerAlreadyInTeamError,
+} from '@/lib/billing/organizations/create-organization'
 import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
 } from '@/lib/billing/organizations/identity-lock'
 import type { DbTransaction } from '@/lib/db/types'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
-import {
-  acquirePersonalOrganizationWorkspaceLocksTx,
-  convertPersonalOrganizationToTeamTx,
-  getPersonalOrganizationId,
-} from '@/lib/organizations/personal'
+import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 /**
  * A request an admin can correct: the owner, organization or terms are not valid for issuing.
@@ -39,13 +37,8 @@ export interface OwnerMembershipSnapshot {
 export async function readOwnerMembershipSnapshot(
   ownerUserId: string
 ): Promise<OwnerMembershipSnapshot | null> {
-  const [snapshot] = await db
-    .select({ role: member.role, organizationId: member.organizationId })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, ownerUserId), eq(organization.kind, 'team')))
-    .limit(1)
-  return snapshot ?? null
+  const membership = await getUserTeamMembership(ownerUserId)
+  return membership ? { role: membership.role, organizationId: membership.organizationId } : null
 }
 
 /**
@@ -69,9 +62,11 @@ function issuedOrganizationSlug(name: string, organizationId: string): string {
 
 /**
  * The organization an issued subscription belongs to: the team the owner already owns, locked, or
- * a new one the owner owns, created inside `tx`. An owner's personal organization becomes that team
- * in place, keeping its id. A user who is a member but not the owner of a team cannot be issued
- * one, and a user with no team needs `organizationName`.
+ * a new one the owner owns, created inside `tx` by {@link createOrganizationWithOwnerTx}. An
+ * owner's personal organization becomes that team in place, keeping its id; its workspaces return
+ * to the organization-less personal state, and the issue attaches the selected ones exactly as it
+ * attaches an owner's personal workspaces. A user who is a member but not the owner of a team
+ * cannot be issued one, and a user with no team needs `organizationName`.
  */
 export async function resolveOwnerOrganizationTx(
   tx: DbTransaction,
@@ -87,60 +82,30 @@ export async function resolveOwnerOrganizationTx(
     actor: PersonalOrganizationAuditActor
   }
 ): Promise<{ organizationId: string; created: boolean }> {
-  let organizationId: string
-  let organizationToCreate: { id: string; name: string; convert: boolean } | null = null
   if (membershipSnapshot) {
     if (membershipSnapshot.role !== 'owner') {
       throw new IssuedSubscriptionError(
         'The selected user is a member, but not the owner, of an organization'
       )
     }
-    organizationId = membershipSnapshot.organizationId
+    const { organizationId } = membershipSnapshot
     await acquireOrganizationMutationLock(tx, organizationId)
     await acquireUserBillingIdentityLock(tx, ownerUserId)
-    const [currentMembership] = await tx
-      .select({ role: member.role, organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, ownerUserId))
-      .limit(1)
+    const currentMembership = await getUserOrganization(ownerUserId, tx)
     if (
       currentMembership?.organizationId !== organizationId ||
       currentMembership.role !== 'owner'
     ) {
       throw new IssuedSubscriptionError('The selected user no longer owns this organization')
     }
-  } else {
-    /**
-     * The personal organization this converts, its workspaces first, is locked before the owner's
-     * identity, as createOrganizationWithOwnerTx does.
-     */
-    await acquirePersonalOrganizationWorkspaceLocksTx(tx, ownerUserId)
-    const personalOrganizationId = await getPersonalOrganizationId(ownerUserId, tx)
-    if (personalOrganizationId) await acquireOrganizationMutationLock(tx, personalOrganizationId)
-    await acquireUserBillingIdentityLock(tx, ownerUserId)
-    const [currentMembership] = await tx
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, ownerUserId))
-      .limit(1)
-    if ((currentMembership?.organizationId ?? null) !== personalOrganizationId) {
-      throw new IssuedSubscriptionError(
-        'The selected user joined an organization while issuance was starting; retry the request'
-      )
-    }
-    if (!organizationName) {
-      throw new IssuedSubscriptionError(
-        'Organization name is required when the owner has no organization'
-      )
-    }
-    organizationId = personalOrganizationId ?? `org_${generateId()}`
-    organizationToCreate = {
-      id: organizationId,
-      name: organizationName,
-      convert: personalOrganizationId !== null,
-    }
+    return { organizationId, created: false }
   }
 
+  if (!organizationName) {
+    throw new IssuedSubscriptionError(
+      'Organization name is required when the owner has no organization'
+    )
+  }
   const [owner] = await tx
     .select({ id: user.id })
     .from(user)
@@ -148,41 +113,20 @@ export async function resolveOwnerOrganizationTx(
     .limit(1)
   if (!owner) throw new IssuedSubscriptionError('Owner user not found')
 
-  if (organizationToCreate?.convert) {
-    /**
-     * Its workspaces return to the organization-less personal state; the issue attaches the
-     * selected ones exactly as it attaches an owner's personal workspaces, and the rest stay
-     * personal.
-     */
-    const converted = await convertPersonalOrganizationToTeamTx(tx, {
-      userId: ownerUserId,
-      name: organizationToCreate.name,
-      slug: issuedOrganizationSlug(organizationToCreate.name, organizationToCreate.id),
-      metadata: {},
+  try {
+    const { organizationId } = await createOrganizationWithOwnerTx(tx, {
+      ownerUserId,
+      name: organizationName,
+      slug: (id) => issuedOrganizationSlug(organizationName, id),
       actor,
     })
-    if (converted?.organizationId !== organizationToCreate.id) {
+    return { organizationId, created: true }
+  } catch (error) {
+    if (error instanceof OrganizationOwnerAlreadyInTeamError) {
       throw new IssuedSubscriptionError(
-        "The selected user's personal organization changed while issuance was starting; retry the request"
+        "The selected user's organization changed while issuance was starting; retry the request"
       )
     }
-  } else if (organizationToCreate) {
-    const now = new Date()
-    await tx.insert(organization).values({
-      id: organizationToCreate.id,
-      name: organizationToCreate.name,
-      slug: issuedOrganizationSlug(organizationToCreate.name, organizationToCreate.id),
-      createdAt: now,
-      updatedAt: now,
-    })
-    await tx.insert(member).values({
-      id: generateId(),
-      userId: ownerUserId,
-      organizationId,
-      role: 'owner',
-      createdAt: now,
-    })
+    throw error
   }
-
-  return { organizationId, created: organizationToCreate !== null }
 }

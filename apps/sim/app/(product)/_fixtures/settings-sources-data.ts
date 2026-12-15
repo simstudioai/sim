@@ -1,5 +1,6 @@
 import 'server-only'
-import { loadIntegrationsData, type Scenario } from '@/app/(product)/_fixtures'
+import { loadConnectFixture, type Scenario } from '@/app/(product)/_fixtures'
+import { providerMetadata } from '@/app/(product)/_lib/integrations/metadata.generated'
 import { searchSourceCatalog } from '@/app/(product)/_lib/integrations/source-catalog.generated'
 import type {
   SearchSource,
@@ -9,7 +10,12 @@ import type {
 
 /** An administrator's available inventory, after deployment and viewer gates. */
 export async function sourceSettings(scenario: Scenario): Promise<SourceSettingsData> {
-  const inventory = await loadIntegrationsData(scenario)
+  const { apps } = await loadConnectFixture(scenario)
+  const assistantProviders = new Set(
+    providerMetadata
+      .filter((provider) => provider.searchResource === null)
+      .map((provider) => provider.id)
+  )
   const populated = scenario !== 'empty'
   const sources: SearchSource[] = searchSourceCatalog.map((provider) => ({
     ...provider,
@@ -36,13 +42,14 @@ export async function sourceSettings(scenario: Scenario): Promise<SourceSettings
       ]
     : []
   return {
-    assistantApps: (inventory?.integrations ?? [])
-      .filter((entry) => entry.searchResource === null && entry.availability !== 'catalog')
-      .map((entry) => ({
-        id: entry.providerId,
-        name: entry.name,
-        account: entry.credentials[0]?.accountLabel ?? null,
-        approved: entry.availability !== 'unconfigured',
+    assistantApps: apps
+      .filter((app) => assistantProviders.has(app.providerId))
+      .map((app) => ({
+        id: app.providerId,
+        name: app.name,
+        account: app.credentials[0]?.accountLabel ?? null,
+        // Slack's sign-in is unconfigured in the examples, so its app awaits approval.
+        approved: app.providerId !== 'slack',
       })),
     sources,
     connections,

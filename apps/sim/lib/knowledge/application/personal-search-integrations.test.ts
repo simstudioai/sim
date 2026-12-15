@@ -28,7 +28,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   sources: vi.fn(),
-  configuredTypes: vi.fn(),
   accounts: vi.fn(),
   completion: vi.fn(),
   providerCatalog: vi.fn(),
@@ -48,9 +47,6 @@ vi.mock('@/lib/core/application/organization-authorization', () => organizationA
 vi.mock('@/lib/knowledge/application/contexts', () => knowledgeContextsMock)
 vi.mock('@/lib/knowledge/application/search-sources', () => ({
   listSearchSources: { execute: hoisted.sources },
-}))
-vi.mock('@/lib/knowledge/application/search-source-overview', () => ({
-  listConfiguredSearchProviderTypes: hoisted.configuredTypes,
 }))
 vi.mock('@/lib/knowledge/search/integration-policy', () => knowledgeSearchIntegrationPolicyMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
@@ -117,7 +113,6 @@ beforeEach(() => {
   queueTableRows(user, [{ emailVerified: true }])
   organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation.mockResolvedValue(undefined)
   m.sources.mockResolvedValue({ sources: [source], nextCursor: null })
-  m.configuredTypes.mockResolvedValue(['gmail'])
   mockListOrganizationSearchApprovals.mockResolvedValue(
     new Map([
       ['gmail', true],

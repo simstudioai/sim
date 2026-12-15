@@ -1,8 +1,8 @@
 'use client'
 
-import { Dialog } from '@sim/emcn/dialog'
-import { SelectField, TextAreaField, TextField } from '@sim/emcn/field'
+import { SelectField, TextField } from '@sim/emcn/field'
 import { SecretField } from '@sim/emcn/field/value-fields'
+import { ServiceAccountDialog } from '@/app/(product)/_components/service-account-modal/service-account-dialog'
 import {
   type ResourceScope,
   useAtlassianServiceAccount,
@@ -44,22 +44,23 @@ export function AtlassianServiceAccountModal({
     setupGuideUrl,
     onCreated,
   })
-  const docsUrl = form.docsUrl
 
   return (
-    <Dialog
+    <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`Add ${serviceName} service account`}
-      confirmLabel={form.isPending ? 'Adding…' : 'Add service account'}
-      confirmDisabled={form.confirmDisabled}
+      verb='Add'
+      subject={`${serviceName} service account`}
+      noun='service account'
       pending={form.isPending}
+      confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}
-      footerStartAction={{
-        label: 'Setup guide',
-        variant: 'default',
-        onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-      }}
+      docsUrl={form.docsUrl}
+      displayName={form.displayName}
+      onDisplayNameChange={form.setDisplayName}
+      displayNamePlaceholder="Defaults to the account's Atlassian display name"
+      description={form.description}
+      onDescriptionChange={form.setDescription}
     >
       <SelectField
         label='Authentication'
@@ -110,22 +111,6 @@ export function AtlassianServiceAccountModal({
         error={form.domainError}
         required
       />
-      <TextField
-        label='Display name'
-        value={form.displayName}
-        onChange={form.setDisplayName}
-        placeholder="Defaults to the account's Atlassian display name"
-        autoComplete='off'
-        optional
-      />
-      <TextAreaField
-        label='Description'
-        value={form.description}
-        onChange={form.setDescription}
-        placeholder='Optional description'
-        maxLength={500}
-        optional
-      />
-    </Dialog>
+    </ServiceAccountDialog>
   )
 }

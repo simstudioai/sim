@@ -40,7 +40,7 @@ import {
   useUpsertSkillMember,
   useWorkspacePermissionsQuery,
 } from '@/app/(product)/_lib/data/skills'
-import { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { resourceDetailParams } from '@/app/(product)/_lib/integrations/connect-navigation'
 import styles from '@/app/(product)/o/[organizationId]/connect/_components/skill-details/skill-details.module.css'
 
@@ -79,7 +79,7 @@ export function SkillDetails({
   const listed = skills.isPlaceholderData ? undefined : skills.data
   const skill = skillId ? listed?.find((item) => item.id === skillId) : undefined
   const builtin = Boolean(skill?.readOnly)
-  const { canEdit: canWrite } = useWorkspaceUserPermissions(workspaceId ?? '')
+  const { canEdit: canWrite } = useWorkspaceRole(workspaceId)
   const editable = skillId === null ? canWrite : Boolean(skill?.canEdit) && !builtin
   const saved = skill ? draftOf(skill) : EMPTY_DRAFT
   const [draft, setDraft] = useState(EMPTY_DRAFT)
@@ -122,7 +122,7 @@ export function SkillDetails({
       setDraft({ name: parsed.name, description: parsed.description, content: parsed.content })
       setErrors({})
     } catch (error) {
-      toast.error('Failed to import skill', {
+      toast.error('Could not import the skill', {
         description: getErrorMessage(error, 'Try a .md or .zip file.'),
       })
     } finally {
@@ -157,7 +157,7 @@ export function SkillDetails({
       if (isSkillNameConflictError(error)) {
         setErrors({ name: getErrorMessage(error, 'This skill name is already taken.') })
       } else {
-        toast.error(skill ? 'Failed to save skill' : 'Failed to create skill', {
+        toast.error(skill ? 'Could not save the skill' : 'Could not create the skill', {
           description: getErrorMessage(error, 'Try again.'),
         })
       }
@@ -307,14 +307,14 @@ export function SkillDetails({
           target={deleting}
           onClose={() => setDeleting(false)}
           title={`Delete ${skill.name}`}
-          description='This removes the skill from your integrations.'
+          description='Workflows and chats in this workspace can no longer use it'
           confirmLabel='Delete'
           pendingLabel='Deleting…'
           onConfirm={async () => {
             try {
               await remove.mutateAsync({ workspaceId, skillId: skill.id })
             } catch (error) {
-              toast.error('Failed to delete skill', {
+              toast.error('Could not delete the skill', {
                 description: getErrorMessage(error, 'Try again.'),
               })
               throw error
@@ -351,7 +351,7 @@ function SkillInvite({ workspaceId, skill, onClose }: SkillInviteProps) {
     <Dialog
       open
       title='Invite editors'
-      description='Let people in this workspace edit this skill.'
+      description='Let people in this workspace edit this skill'
       confirmLabel='Invite'
       confirmDisabled={!recipients.length || rejected}
       onOpenChange={(open) => {
@@ -423,7 +423,7 @@ function SkillEditors({ workspaceId, skill, canEdit }: SkillEditorsProps) {
     <div className={styles.access}>
       {editors.error ? (
         <FailureNotice
-          message='Failed to load editors. You may no longer have access to this skill.'
+          message='Could not load editors. You may no longer have access to this skill.'
           retrying={editors.isFetching}
           onRetry={() => void editors.refetch()}
         />

@@ -43,9 +43,13 @@ interface LiveIntegrationDetailsProps {
   /** Why the viewer cannot connect their own credential, said in place of an empty list. */
   emptyNotice?: string
   pending: boolean
-  /** The open credential's page; `disconnect` asks before removing it. */
-  renderCredential: (credential: IntegrationCredential, disconnect: () => void) => ReactNode
-  onDisconnect: (credential: IntegrationCredential) => Promise<unknown>
+  /** The open credential's page; `disconnect`, where offered, asks before removing it. */
+  renderCredential: (
+    credential: IntegrationCredential,
+    disconnect: (() => void) | undefined
+  ) => ReactNode
+  /** Absent where nothing here can remove a credential. */
+  onDisconnect?: (credential: IntegrationCredential) => Promise<unknown>
   /** Suggested skills and agent templates, below the credentials. */
   capabilities?: ReactNode
 }
@@ -77,7 +81,10 @@ export function LiveIntegrationDetails({
     return (
       <>
         {selected ? (
-          renderCredential(selected, () => setDisconnecting(selected))
+          renderCredential(
+            selected,
+            onDisconnect ? () => setDisconnecting(selected) : undefined
+          )
         ) : (
           <EmptyState
             title='This account is no longer connected.'
@@ -88,19 +95,22 @@ export function LiveIntegrationDetails({
             }
           />
         )}
-        <CredentialRemoval
-          target={disconnecting}
-          onClose={() => setDisconnecting(null)}
-          onConfirm={onDisconnect}
-        />
+        {onDisconnect && (
+          <CredentialRemoval
+            target={disconnecting}
+            onClose={() => setDisconnecting(null)}
+            onConfirm={onDisconnect}
+          />
+        )}
       </>
     )
   }
 
+  const [only] = methods
   const connect =
-    methods.length === 1 ? (
-      <Button variant='outline' disabled={pending} onClick={methods[0].onSelect}>
-        Connect
+    methods.length === 1 && only ? (
+      <Button variant='outline' disabled={pending} onClick={only.onSelect}>
+        {only.oauth ? 'Connect' : only.label}
       </Button>
     ) : methods.length > 1 ? (
       <Menu

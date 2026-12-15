@@ -13,8 +13,8 @@ interface SetNewPasswordFormProps {
   token: string | null
   onSubmit: (password: string) => Promise<void>
   isSubmitting: boolean
-  statusType: 'success' | 'error' | null
-  statusMessage: string
+  /** Why the reset failed, or why the link cannot be used. */
+  error: string | null
   className?: string
 }
 
@@ -22,8 +22,7 @@ export function SetNewPasswordForm({
   token,
   onSubmit,
   isSubmitting,
-  statusType,
-  statusMessage,
+  error,
   className,
 }: SetNewPasswordFormProps) {
   const [password, setPassword] = useState('')
@@ -123,16 +122,16 @@ export function SetNewPasswordForm({
           />
         </AuthField>
 
-        {statusType && statusMessage && (
-          <AuthFormMessage type={statusType === 'success' ? 'success' : 'error'}>
-            <p>{statusMessage}</p>
+        {error && (
+          <AuthFormMessage type='error'>
+            <p>{error}</p>
           </AuthFormMessage>
         )}
       </div>
 
       <AuthSubmitButton
         loading={isSubmitting}
-        loadingLabel='Resetting...'
+        loadingLabel='Resetting…'
         disabled={!token || password.length === 0 || confirmPassword.length === 0}
       >
         Reset password

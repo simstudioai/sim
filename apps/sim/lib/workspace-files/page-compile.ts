@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { truncate } from '@sim/utils/string'
+import { escapeHtml, truncate } from '@sim/utils/string'
 import { JSON_SCHEMA, load } from 'js-yaml'
 import { Marked } from 'marked'
 import { z } from 'zod'
@@ -197,14 +197,6 @@ const accordionItemsSchema = z
   .min(1)
 
 const FENCE_OPEN = /^```(\S*)[ \t]*(.*)$/
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
 
 /**
  * A parser of this module's own, not the `marked` singleton: the rich editor's Markdown engine

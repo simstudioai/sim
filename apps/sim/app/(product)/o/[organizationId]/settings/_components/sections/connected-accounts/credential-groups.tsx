@@ -25,7 +25,7 @@ import { GroupPeople } from '@/app/(product)/o/[organizationId]/settings/_compon
 import { GroupProviders } from '@/app/(product)/o/[organizationId]/settings/_components/sections/connected-accounts/group-providers'
 
 const VIEWS = [
-  { value: 'providers', label: 'Integrations' },
+  { value: 'providers', label: 'Providers' },
   { value: 'people', label: 'People' },
   { value: 'workspace-access', label: 'Access' },
 ] as const

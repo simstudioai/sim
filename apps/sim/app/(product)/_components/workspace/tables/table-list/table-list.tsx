@@ -71,7 +71,6 @@ import {
 } from '@/app/(product)/_lib/data/folders'
 import { usePinItem, usePinnedIds, useUnpinItem } from '@/app/(product)/_lib/data/pins'
 import {
-  exportTable,
   generateUniqueTableName,
   MAX_TABLE_BATCH_ITEMS,
   type TableDefinition,
@@ -84,6 +83,7 @@ import {
   useCreateTable,
   useDeleteTable,
   useRenameTable,
+  useTableCsvExport,
   useTablesList,
   useWorkspaceTablesRoom,
 } from '@/app/(product)/_lib/data/tables'
@@ -147,6 +147,7 @@ export function TableList({ workspaceId }: TableListProps) {
   const canEdit = access.canEdit
   const canCreateTable = canEdit && access.isCapabilityAllowed('tables.create')
   const canExportTable = access.isCapabilityAllowed('tables.export')
+  const { exportCsv } = useTableCsvExport(workspaceId)
 
   // A `workspace-tables-changed` broadcast refetches the list and its folders, as legacy's does.
   useWorkspaceTablesRoom(workspaceId)
@@ -434,15 +435,6 @@ export function TableList({ workspaceId }: TableListProps) {
     void navigator.clipboard.writeText(id).catch(() => toast.error('Failed to copy ID'))
   }
 
-  const exportCsv = async (table: TableDefinition) => {
-    try {
-      if ((await exportTable(workspaceId, table.id)) === 'processing')
-        toast.success('Export started')
-    } catch {
-      toast.error('Failed to export table')
-    }
-  }
-
   const selectionMove = (excludeFolders: readonly string[]): MenuAction => {
     const { folderIds, resourceIds } = splitRowIds(selection.selected)
     return {
@@ -492,7 +484,8 @@ export function TableList({ workspaceId }: TableListProps) {
               id: 'export',
               label: 'Export CSV',
               icon: 'I049' as const,
-              onSelect: () => void exportCsv(table),
+              disabled: table.rowCount === 0,
+              onSelect: () => exportCsv(table.id),
             },
           ]
         : []),
@@ -859,18 +852,20 @@ export function TableList({ workspaceId }: TableListProps) {
         target={confirm}
         onClose={() => setConfirm(null)}
         title={(target) =>
-          target.kind === 'table'
-            ? 'Delete table'
-            : target.kind === 'folder'
-              ? 'Delete folder'
-              : 'Delete selected'
+          `Delete ${
+            target.kind === 'table'
+              ? target.table.name
+              : target.kind === 'folder'
+                ? target.folder.name
+                : target.name
+          }`
         }
         description={(target) =>
           target.kind === 'table'
-            ? `Are you sure you want to delete ${target.table.name}? All ${target.table.rowCount.toLocaleString(LOCALE)} rows will be removed. You can restore it from Recently deleted in Settings.`
+            ? `All ${target.table.rowCount.toLocaleString(LOCALE)} rows will be removed. You can restore it from Recently deleted in Settings.`
             : target.kind === 'folder'
-              ? `Are you sure you want to delete ${target.folder.name}? Every table and subfolder inside it will be deleted too. You can restore those tables from Recently deleted in Settings.`
-              : `Are you sure you want to delete ${target.name}? ${
+              ? 'Every table and subfolder inside it will be deleted too. You can restore those tables from Recently deleted in Settings.'
+              : `${
                   target.folderIds.length
                     ? 'Every table and subfolder inside the selected folders will be deleted too.'
                     : 'All of their rows will be removed.'

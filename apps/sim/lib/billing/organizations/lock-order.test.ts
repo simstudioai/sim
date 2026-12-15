@@ -133,6 +133,7 @@ describe('paid-org join billing lock ordering', () => {
           context.table = table
           return chain
         },
+        innerJoin: () => chain,
         where: () => chain,
         for: () => chain,
         limit: async () =>
@@ -144,7 +145,9 @@ describe('paid-org join billing lock ordering', () => {
                   stripeSubscriptionId: 'stripe-personal',
                 },
               ]
-            : [],
+            : context.table === member
+              ? [{ organizationId: 'org-1' }]
+              : [],
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => {
           const rows =
             context.table === member

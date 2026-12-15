@@ -21,8 +21,6 @@ export interface DeploymentViewState {
    */
   isAwaitingSnapshot: boolean
   isSettling: boolean
-  changeDetected: boolean
-  changedFields: string[]
 }
 
 interface UseDeploymentViewStateProps {
@@ -32,19 +30,10 @@ interface UseDeploymentViewStateProps {
 }
 
 /**
- * Owns every derived answer the deploy surface renders — the chip's label, the
- * modal's preview, the modal's footer — so they cannot disagree.
- *
- * They used to. The chip resolved a status; the modal read raw `isDeployed` and
- * `needsRedeployment`; the General tab decided "not deployed" from the *absence
- * of a snapshot*. That last one is the defect that produced "Deploy your
- * workflow to see a preview" sitting directly above a row reading `v1 (live)`:
- * a missing snapshot is not evidence of anything, and rendering it as one made
- * the modal contradict itself.
- *
- * Which is the same failure this PR fixes one layer down — several derivations
- * of one fact, drifting — so it gets the same treatment: derive once, pass it
- * down, and give the surfaces no raw material to re-derive from.
+ * Owns every derived answer the deploy surface renders — the button's label, the
+ * dialog's status and its footer — so they cannot disagree. A missing snapshot is
+ * not evidence the workflow is undeployed, so no surface reads "not deployed" from
+ * its absence; they read the one verdict this returns.
  */
 export function useDeploymentViewState({
   workflowId,
@@ -109,7 +98,5 @@ export function useDeploymentViewState({
      */
     isAwaitingSnapshot: status === 'unknown' || (snapshotEnabled && deployedState === null),
     isSettling,
-    changeDetected,
-    changedFields,
   }
 }

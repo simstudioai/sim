@@ -9,10 +9,12 @@ import {
   permissionSatisfies,
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
+import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { HttpError } from '@/lib/core/utils/http-error'
 import type { DbOrTx } from '@/lib/db/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 
 export type { PermissionType }
 export interface WorkspaceBasic {
@@ -447,7 +449,7 @@ export async function getUsersWithPermissions(
     }
   }
 
-  return Array.from(byUser.values()).sort((a, b) => a.email.localeCompare(b.email))
+  return Array.from(byUser.values()).sort((a, b) => compareStrings(a.email, b.email))
 }
 
 /** Lightweight profile data for workspace member display (avatars, owner cells). */
@@ -509,10 +511,5 @@ export async function isOrganizationAdminOrOwner(
   userId: string,
   organizationId: string
 ): Promise<boolean> {
-  const [row] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  return isOrgAdminRole(row?.role)
+  return isOrgAdminRole(await getOrganizationMemberRole(organizationId, userId))
 }

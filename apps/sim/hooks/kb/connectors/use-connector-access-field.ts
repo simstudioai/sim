@@ -1,7 +1,7 @@
 'use client'
 
 import type { ConnectorAccessMode } from '@/lib/api/contracts/knowledge/connectors'
-import { type ResourceScope, resourceScopeFromOwner } from '@/lib/core/resource-scope'
+import type { ResourceScope } from '@/lib/core/resource-scope'
 import { connectorMemberProvider } from '@/lib/knowledge/connectors/access-fields'
 import { supportsConnectorAccessMode } from '@/lib/knowledge/connectors/access-modes'
 import { isConnectorCredentialTypeAllowed } from '@/connectors/auth'
@@ -9,8 +9,7 @@ import type { ConnectorMeta } from '@/connectors/types'
 import { useSourceAccounts } from '@/hooks/queries/source-accounts'
 
 interface ConnectorAccessFieldOptions {
-  workspaceId?: string
-  scope?: ResourceScope
+  scope: ResourceScope
   connectorConfig: ConnectorMeta
   value: { accessMode: ConnectorAccessMode }
   canAdmin: boolean
@@ -22,8 +21,7 @@ interface ConnectorAccessFieldOptions {
 
 /** Which connection methods a source offers the viewer, and whether its Slack setup is ready. */
 export function useConnectorAccessField({
-  workspaceId,
-  scope: explicitScope,
+  scope,
   connectorConfig,
   value,
   canAdmin,
@@ -32,7 +30,6 @@ export function useConnectorAccessField({
   allowAdmin,
   allowWorkspace,
 }: ConnectorAccessFieldOptions) {
-  const scope = explicitScope ?? resourceScopeFromOwner({ workspaceId })
   /**
    * Member access needs a supported sign-in provider. Source permissions may
    * also be available for providers authenticated with an API key.

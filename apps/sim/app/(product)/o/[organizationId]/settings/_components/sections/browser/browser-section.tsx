@@ -42,7 +42,7 @@ async function clearBrowsingData() {
   try {
     await browserAgent.clearBrowsingData(BROWSER_DATA_KINDS)
   } catch {
-    throw new Error('Could not clear browsing data')
+    throw new Error('Failed to clear browsing data')
   }
 }
 
@@ -65,31 +65,31 @@ function BrowserSettings({
 
   const { pending: togglePending, mutate: setEnabled } = useDesktopPreferenceMutation(
     (bridge, enabled: boolean) => bridge.settings.setPreference('browserEnabled', enabled),
-    'Could not update browser settings',
+    'Failed to update browser settings',
     setPreferences
   )
   const { pending: searchSuggestionsPending, mutate: setSearchSuggestionsEnabled } =
     useDesktopPreferenceMutation(
       async (bridge, enabled: boolean) =>
         bridge.settings.setBrowserSearchSuggestionsEnabled?.(enabled),
-      'Could not update browser search suggestions',
+      'Failed to update browser search suggestions',
       setPreferences
     )
   const { pending: themePending, mutate: setTheme } = useDesktopPreferenceMutation(
     (bridge, theme: DesktopAppearanceTheme) => bridge.settings.setBrowserTheme(theme),
-    'Could not update browser appearance',
+    'Failed to update browser appearance',
     setPreferences
   )
   const { pending: zoomPending, mutate: setDefaultZoom } = useDesktopPreferenceMutation(
     (bridge, zoom: DesktopZoomPercent) => bridge.settings.setBrowserDefaultZoom(zoom),
-    'Could not update the default browser zoom',
+    'Failed to update the default browser zoom',
     setPreferences
   )
   // A cancelled chooser resolves without preferences, which the hook skips.
   const { pending: downloadDirectoryPending, mutate: chooseDownloadDirectory } =
     useDesktopPreferenceMutation(
       (bridge) => bridge.settings.chooseBrowserDownloadDirectory(),
-      'Could not update the browser download location',
+      'Failed to update the browser download location',
       setPreferences
     )
 
@@ -176,7 +176,7 @@ function BrowserSettings({
           onClearClosed()
         }}
         title='Clear browsing data'
-        description='This signs the browser out of every site and erases its cookies, the drafts and preferences sites store on this device, and cached images and files. Your Sim account and saved passwords are not affected.'
+        description='This signs the browser out of every site and erases its cookies, the drafts and preferences sites store on this device, and cached images and files. Your Sim account and saved passwords are not affected'
         confirmLabel='Clear'
         pendingLabel='Clearing…'
         onConfirm={clearBrowsingData}
@@ -199,7 +199,7 @@ export default function BrowserSection() {
     return (
       <>
         <SettingsPageHeader />
-        <FailureNotice message='Could not load browser settings' onRetry={retry} />
+        <FailureNotice message='Failed to load browser settings' onRetry={retry} />
       </>
     )
   if (!data) return showPasswords ? null : <SettingsPageHeader />

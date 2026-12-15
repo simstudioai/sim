@@ -14,6 +14,7 @@ import { AutofillDecoys } from '@sim/emcn/field/autofill-decoys'
 import { SearchField } from '@sim/emcn/search-field'
 import { InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
+import { generateShortId } from '@sim/utils/id'
 import { toast } from '@/lib/toast/sink'
 import { ControlBar } from '@/app/(product)/_components/control-bar/control-bar'
 import {
@@ -40,7 +41,6 @@ import { SectionStack } from '@/app/(product)/_components/settings-parts/setting
 import {
   clearPendingCredentialCreateRequest,
   createEmptyEnvVar,
-  generateRowId,
   PENDING_CREDENTIAL_CREATE_REQUEST_EVENT,
   type PendingCredentialCreateRequest,
   readPendingCredentialCreateRequest,
@@ -187,7 +187,7 @@ export function SecretRows({
           ...current,
           rows: [
             ...current.rows.filter((row) => row.key || row.value),
-            { key: envKey, value: '', id: generateRowId() },
+            { key: envKey, value: '', id: generateShortId() },
           ],
         }
       })

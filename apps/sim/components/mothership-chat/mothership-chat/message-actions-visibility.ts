@@ -1,4 +1,4 @@
-import type { MessagePhase } from '@/components/mothership-chat/message-content'
+import type { MessagePhase } from '@/lib/mothership/chat/tool-status'
 
 interface AssistantMessageActionsVisibility {
   phase: MessagePhase

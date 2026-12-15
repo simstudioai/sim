@@ -20,6 +20,11 @@ export const RUN_STATUSES = [
   'cancelled',
 ] as const
 export const RUN_SORTS = ['newest', 'oldest', 'duration', 'cu'] as const
+
+/** The sort the runs are read in: where cost is withheld they arrive without it, so newest first. */
+export function effectiveRunSort(sort: (typeof RUN_SORTS)[number], costHidden: boolean) {
+  return sort === 'cu' && costHidden ? 'newest' : sort
+}
 /** Legacy's time ranges; `custom` reads its bounds from `start` and `end`. */
 export const RUN_PERIODS = [
   'all',
@@ -34,6 +39,20 @@ export const RUN_PERIODS = [
   '30d',
   'custom',
 ] as const
+/** Each period's name, as the Period filter shows it and the logs API reads it. */
+export const RUN_PERIOD_LABELS = {
+  all: 'All time',
+  '30m': 'Past 30 minutes',
+  '1h': 'Past hour',
+  '6h': 'Past 6 hours',
+  '12h': 'Past 12 hours',
+  '24h': 'Past 24 hours',
+  '3d': 'Past 3 days',
+  '7d': 'Past 7 days',
+  '14d': 'Past 14 days',
+  '30d': 'Past 30 days',
+  custom: 'Custom range',
+} as const satisfies Record<(typeof RUN_PERIODS)[number], string>
 const RUN_VIEWS = ['runs', 'dashboard'] as const
 
 const parseAsIds = parseAsArrayOf(parseAsString).withDefault([])

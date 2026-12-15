@@ -416,10 +416,6 @@ export {
   MockGrantlessInvitationError,
 } from './invitations-send.mock'
 export {
-  kbConnectorsQueriesMock,
-  kbConnectorsQueriesMockFns,
-} from './kb-connectors-queries.mock'
-export {
   knowledgeAccessScopeMock,
   knowledgeAccessScopeMockFns,
 } from './knowledge-access-scope.mock'
@@ -620,6 +616,10 @@ export {
   organizationMembershipMock,
   organizationMembershipMockFns,
 } from './organization-membership.mock'
+export {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from './organization-membership-read.mock'
 export {
   organizationProviderMock,
   organizationProviderMockFns,

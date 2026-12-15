@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import '@/app/(product)/_styles/bootstrap.css'
 import '@sim/emcn-platform/styles/platform.css'
 import { DEPLOYMENT_SHAPE_ATTRIBUTE } from '@/lib/core/config/deployment-projection'
@@ -12,12 +12,15 @@ import {
 import { isTelemetryDisabled } from '@/lib/monitoring/otlp'
 import { AppAnalytics, AppHead } from '@/app/_shell/app-document'
 import { BrowserTelemetry } from '@/app/_shell/providers/browser-telemetry'
-import { SITE_METADATA } from '@/app/_shell/site-metadata'
+import { SITE_METADATA, SITE_VIEWPORT } from '@/app/_shell/site-metadata'
 import { ConsentBanner } from '@/app/(product)/_components/consent-banner/consent-banner'
 import { DesktopUpdateGate } from '@/app/(product)/_components/desktop-update-gate/desktop-update-gate'
 import { ProductShell } from '@/app/(product)/_components/product-shell'
 
 export const metadata: Metadata = SITE_METADATA
+
+/** The keyboard resizes the shell's `100dvh` frame, so the chat composer stays above it. */
+export const viewport: Viewport = SITE_VIEWPORT
 
 /**
  * The product's own root: the design system's bootstrap and stylesheet, never the site's legacy

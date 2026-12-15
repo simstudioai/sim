@@ -41,7 +41,7 @@ interface LockSettingsModalProps {
  * lock another admin changes while this dialog is open appears here instead of going stale. Save
  * sends just that patch, so it never carries a stale flag over someone else's newer change; a row
  * both admins moved is the only real conflict, and there this admin's explicit choice wins. The
- * server re-checks admin and refuses a write-only caller, which the mutation reports as a toast.
+ * server re-checks admin and refuses a write-only caller; the dialog stays open with that reason.
  */
 export function LockSettingsModal({
   isOpen,
@@ -64,16 +64,6 @@ export function LockSettingsModal({
   const dirty = Object.keys(changed).length > 0
   const choices = LOCK_CHOICES.map((choice) => ({ ...choice, disabled: updateLocks.isPending }))
 
-  async function handleSave() {
-    if (!dirty) return
-    try {
-      await updateLocks.mutateAsync({ tableId, locks: changed })
-    } catch {
-      // The mutation already toasted the failure; stay open with the draft.
-      return false
-    }
-  }
-
   return (
     <Dialog
       open={isOpen}
@@ -81,16 +71,14 @@ export function LockSettingsModal({
         if (!open) onClose()
       }}
       title='Table security'
-      confirmLabel={updateLocks.isPending ? 'Saving…' : 'Save'}
+      confirmLabel='Save'
       confirmDisabled={!dirty}
-      pending={updateLocks.isPending}
-      onConfirm={handleSave}
+      onConfirm={() => updateLocks.mutateAsync({ tableId, locks: changed })}
     >
       {LOCK_FIELDS.map((field) => (
         <SettingsRow key={field.key} label={field.label} description={field.hint}>
           <ToggleGroup
             label={field.label}
-            description={field.hint}
             options={choices}
             value={(overrides[field.key] ?? locks[field.key]) ? 'deny' : 'allow'}
             onSelect={(value) =>

@@ -2,12 +2,12 @@
 
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import {
-  type AgentGroupItem,
   type AgentGroupProps,
   AgentGroupView,
 } from '@/components/mothership-chat/message-content/components/agent-group/agent-group-view'
 import { ToolCallItem } from '@/components/mothership-chat/message-content/components/agent-group/tool-call-item'
 import { CredentialDisplay } from '@/components/mothership-chat/message-content/components/special-tags'
+import type { AgentGroupItem } from '@/lib/mothership/chat/agent-group'
 import type { ToolCallData } from '@/lib/mothership/chat/types'
 
 function renderBrowserTakeover(reason: string) {

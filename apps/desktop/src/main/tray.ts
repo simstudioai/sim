@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { createLogger } from '@sim/logger'
+import { isRecordLike } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import type { MenuItemConstructorOptions, NativeImage } from 'electron'
 import { app, Menu, nativeImage, session, Tray } from 'electron'
@@ -255,10 +256,8 @@ function deriveChatStatus(chat: {
 
 /** The organization id of a `GET /api/organizations/surface` response, or null for any other shape. */
 function parseOrganizationId(payload: unknown): string | null {
-  if (typeof payload !== 'object' || payload === null) return null
-  const organization = (payload as { organization?: unknown }).organization
-  if (typeof organization !== 'object' || organization === null) return null
-  const id = (organization as { id?: unknown }).id
+  if (!isRecordLike(payload) || !isRecordLike(payload.organization)) return null
+  const { id } = payload.organization
   return typeof id === 'string' && id ? id : null
 }
 
@@ -496,11 +495,17 @@ export function installTray(deps: TrayDeps): TrayHandle | null {
     const signedOut = (response: { status: number }) =>
       response.status === 401 || response.status === 403
     const lastOrganizationId = organizationIdFromRoute(deps.lastRoute())
-    const surface = await read(
-      lastOrganizationId
-        ? `${SURFACE_API_PATH}?${new URLSearchParams({ organizationId: lastOrganizationId })}`
-        : SURFACE_API_PATH
-    )
+    const scoped = lastOrganizationId
+      ? await read(
+          `${SURFACE_API_PATH}?${new URLSearchParams({ organizationId: lastOrganizationId })}`
+        )
+      : null
+    // The last route's organization refusing the viewer (they left it, or it was retired) is not a
+    // sign-out: list the organization they land in instead.
+    const surface =
+      scoped && scoped.status !== 403 && scoped.status !== 404
+        ? scoped
+        : await read(SURFACE_API_PATH)
     if (signedOut(surface)) {
       return []
     }

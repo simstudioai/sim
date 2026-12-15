@@ -9,8 +9,6 @@ interface MockOrchestrationFailure {
 
 type MockAccessDenial = { ok: false; status: number; capability?: string }
 
-type MockTableAccessPrincipal =
-  | { kind: 'user'; userId: string }
   | { kind: 'workspace_api_key'; keyCreatorUserId: string }
 
 const ORCHESTRATION_ERROR_CODES = new Set([
@@ -133,9 +131,6 @@ export const tableRouteUtilsMockFns = {
       error.code === 'NO_FILE' ? 'CSV file is required' : `Invalid CSV upload: ${error.message}`
     return Response.json({ error: message }, { status: 400 })
   }),
-  mockCapabilityGovernedUserId: vi.fn((principal: MockTableAccessPrincipal): string | null =>
-    principal.kind === 'user' ? principal.userId : null
-  ),
   mockCheckAccess: vi.fn(),
   mockAccessError: vi.fn(
     (result: MockAccessDenial, _requestId?: string, _context?: string): Response => {
@@ -153,19 +148,6 @@ export const tableRouteUtilsMockFns = {
       return Response.json({ error: message }, { status: result.status })
     }
   ),
-  mockErrorResponse: vi.fn(errorResponse),
-  mockBadRequestResponse: vi.fn(
-    (message: string, details?: unknown): Response => errorResponse(message, 400, details)
-  ),
-  mockUnauthorizedResponse: vi.fn(
-    (message = 'Authentication required'): Response => errorResponse(message, 401)
-  ),
-  mockForbiddenResponse: vi.fn(
-    (message = 'Access denied'): Response => errorResponse(message, 403)
-  ),
-  mockNotFoundResponse: vi.fn(
-    (message = 'Resource not found'): Response => errorResponse(message, 404)
-  ),
 }
 
 /**
@@ -178,7 +160,6 @@ export const tableRouteUtilsMockFns = {
  * ```
  */
 export const tableRouteUtilsMock = {
-  CSV_IMPORT_PROXY_BODY_CAP_BYTES: 10 * 1024 * 1024,
   tableLockErrorResponse: tableRouteUtilsMockFns.mockTableLockErrorResponse,
   tableFilterError: tableRouteUtilsMockFns.mockTableFilterError,
   rootErrorMessage: tableRouteUtilsMockFns.mockRootErrorMessage,
@@ -186,12 +167,6 @@ export const tableRouteUtilsMock = {
   orchestrationOutcomeErrorResponse: tableRouteUtilsMockFns.mockOrchestrationOutcomeErrorResponse,
   csvProxyBodyCapResponse: tableRouteUtilsMockFns.mockCsvProxyBodyCapResponse,
   multipartErrorResponse: tableRouteUtilsMockFns.mockMultipartErrorResponse,
-  capabilityGovernedUserId: tableRouteUtilsMockFns.mockCapabilityGovernedUserId,
   checkAccess: tableRouteUtilsMockFns.mockCheckAccess,
   accessError: tableRouteUtilsMockFns.mockAccessError,
-  errorResponse: tableRouteUtilsMockFns.mockErrorResponse,
-  badRequestResponse: tableRouteUtilsMockFns.mockBadRequestResponse,
-  unauthorizedResponse: tableRouteUtilsMockFns.mockUnauthorizedResponse,
-  forbiddenResponse: tableRouteUtilsMockFns.mockForbiddenResponse,
-  notFoundResponse: tableRouteUtilsMockFns.mockNotFoundResponse,
 }

@@ -14,7 +14,6 @@ import { vi } from 'vitest'
 export const emailMailerMockFns = {
   mockHasEmailService: vi.fn(),
   mockSendEmail: vi.fn(),
-  mockSendBatchEmails: vi.fn(),
 }
 
 /**
@@ -28,5 +27,4 @@ export const emailMailerMockFns = {
 export const emailMailerMock = {
   hasEmailService: emailMailerMockFns.mockHasEmailService,
   sendEmail: emailMailerMockFns.mockSendEmail,
-  sendBatchEmails: emailMailerMockFns.mockSendBatchEmails,
 }

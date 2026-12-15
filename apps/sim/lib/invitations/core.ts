@@ -27,8 +27,6 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/ide
 import {
   acquireOrgMembershipLock,
   ensureUserInOrganizationTx,
-  getUserOrganization,
-  getUserTeamMembership,
 } from '@/lib/billing/organizations/membership'
 import {
   type AcceptancePlanConversion,
@@ -47,6 +45,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
+import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {

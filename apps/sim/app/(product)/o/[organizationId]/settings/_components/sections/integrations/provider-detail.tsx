@@ -18,7 +18,10 @@ import {
   ResourceList,
   SectionStack,
 } from '@/app/(product)/_components/settings-parts/settings-parts'
-import { CONNECTOR_META_REGISTRY } from '@/app/(product)/_lib/data/knowledge/connectors'
+import {
+  CONNECTOR_META_REGISTRY,
+  useConnectorAvailability,
+} from '@/app/(product)/_lib/data/knowledge/connectors'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
@@ -29,7 +32,6 @@ import {
   searchSetupAccessParam,
   searchSetupParam,
   useProviderConnections,
-  useSearchAvailability,
   useSearchFilterValue,
   useSettingsSearch,
 } from '@/app/(product)/_lib/data/search-sources'
@@ -56,7 +58,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
   })
   const { overview, sources, accounts, provider, listed, needsSlackSetup, canRemoveSlackSetup } =
     connections
-  const availability = useSearchAvailability()
+  const availability = useConnectorAvailability()
   const surface = useSurfaceScope()
   const [, setSetup] = useQueryStates(
     {
@@ -74,10 +76,10 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
     memberAccessAvailable: searchAccess.memberScoped,
     mirroredAccessAvailable: searchAccess.sourceMirrored,
     oauthServiceAvailability: availability.oauthServiceAvailability,
-    isIntegrationAvailabilityReady: availability.isIntegrationAvailabilityReady,
+    isIntegrationAvailabilityReady: availability.isReady,
   })
   const unavailable =
-    availability.isIntegrationAvailabilityReady && !access.admin && !access.members
+    availability.isReady && !access.admin && !access.members
   const typeMeta = sourceTypeMeta(connectorType)
   const description =
     approved && unavailable
@@ -88,7 +90,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
           : typeMeta.serviceScope
         : undefined
   const pending =
-    overview.isPending || overview.isError || !availability.isIntegrationAvailabilityReady
+    overview.isPending || overview.isError || !availability.isReady
   const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
   const startSource = () =>
     void setSetup({
@@ -112,7 +114,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
       <SectionStack>
         {header()}
         <FailureNotice
-          message={getErrorMessage(overview.error, 'Could not load integration')}
+          message={getErrorMessage(overview.error, 'Failed to load integration')}
           retrying={overview.isFetching}
           onRetry={() => void overview.refetch()}
         />
@@ -198,19 +200,16 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             }
           />
         )}
-        {availability.integrationAvailabilityError && (
+        {availability.error && (
           <FailureNotice
-            message={getErrorMessage(
-              availability.integrationAvailabilityError,
-              'Could not load connection availability'
-            )}
-            retrying={availability.isIntegrationAvailabilityFetching}
-            onRetry={() => void availability.refetchIntegrationAvailability()}
+            message={getErrorMessage(availability.error, 'Could not load connection availability')}
+            retrying={availability.isFetching}
+            onRetry={availability.refetch}
           />
         )}
         {typeMeta.slackApp && accounts.isError && (
           <FailureNotice
-            message={getErrorMessage(accounts.error, 'Could not load account connections')}
+            message={getErrorMessage(accounts.error, 'Failed to load account connections')}
             retrying={accounts.isFetching}
             onRetry={() => void accounts.refetch()}
           />
@@ -220,8 +219,8 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
             message={getErrorMessage(
               sources.error,
               sources.isFetchNextPageError
-                ? 'Could not load more connections'
-                : 'Could not load connections'
+                ? 'Failed to load more connections'
+                : 'Failed to load connections'
             )}
             retrying={sources.isFetching}
             onRetry={() =>

@@ -6,7 +6,6 @@ import { downloadCsvExport } from '@/lib/core/utils/csv-download'
 import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/time-range'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state/constants'
 import { useFixtureSettingsActions } from '@/app/(product)/_lib/data/settings-providers'
-import { useOrganizationWorkspaces } from '@/ee/access-control/hooks/permission-groups'
 import { type AuditLogFilters, useAuditLogs } from '@/ee/audit-logs/hooks/audit-logs'
 import { auditLogExportUrl } from '@/ee/audit-logs/lib/format'
 import {
@@ -20,6 +19,7 @@ import {
   auditLogFilterUrlKeys,
   DEFAULT_AUDIT_TIME_RANGE,
 } from '@/ee/audit-logs/search-params'
+import { useOrganizationWorkspaces } from '@/hooks/queries/organization'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useSettingsSearch } from '@/hooks/use-settings-search'
 import type { TimeRange } from '@/stores/logs/filters/types'

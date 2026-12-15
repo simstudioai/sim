@@ -1,6 +1,6 @@
 # Platform brief (Emir, 2026-11-12)
 
-The source of truth for the Platform rebuild, the repo cleanup and the frontend guardrails, kept verbatim as Emir wrote it. Read it top-down: later sections build on names defined earlier. Before changing a page or an EMCN component, re-read the section that covers it.
+The source of truth for the Platform rebuild, the repo cleanup and the frontend guardrails, kept verbatim as Emir wrote it (a pasted chat log is summarized as the decision it records, at the same line numbers). Read it top-down: later sections build on names defined earlier. Before changing a page or an EMCN component, re-read the section that covers it.
 
 How this brief maps to work, and which decisions came after it, lives in [platform-plan.md](platform-plan.md). Where the two disagree, this brief wins unless the plan records Emir's later decision.
 
@@ -50,17 +50,17 @@ All else makes sense to me. I might just audit scripts and be sure that's actual
 
 Finally, audit the .env.example that people start out with and ensure that it's actually clean and best practice and contains the services that people need in Sim. 
 
-Waleed and I's conversation about feature flagging:
+Feature flags (decided with the team):
 
 ```text
-Emir Karabeg  [11:51 AM]
-What is the point of feature flagging?
+Every organization is backfilled, so a feature flag is kept for only three reasons:
 
-What are things we currently NEED to keep as feature flags for the new platform, given we will backfill everyone with an org
-3 repliesWaleed Latif  [11:52 AM]
-Most feature flags got removed, the ones we have now are because most users don’t have access to things like Sim Search, Sim links, etc
-[11:53 AM]The only other reason we’d need to keep feature flags are during rollout, when something is breaking then we can’t guarantee that all pods get the latest code at the same time, so we leave it off, then turn it on once all the pods have picked up the latest code. Or when we are awaiting approvals for something and we can only use it internally in the meanwhile until its approved (Slack, Google, etc)
-[11:53 AM]Outside of that, we shouldn’t really have any
+1. Access: the feature is open to some users only (Sim Search, Sim links).
+2. Rollout: pods do not all get new code at the same time, so a change that would
+   break across versions ships off and is turned on once every pod runs it.
+3. Approval: an integration awaiting a provider's approval (Slack, Google) stays
+   internal until it is approved.
+Every other flag is removed.
 ```
 
 Finally, clean up any completely empty folders I have locally. 

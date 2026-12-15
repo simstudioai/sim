@@ -26,6 +26,29 @@ export const ORGANIZATION_ROLE_LABELS = {
   external: 'External',
 }
 
+/** Narrows a picked organization role, so an unknown value changes nothing. */
+export function isAssignableOrganizationRole(value: string): value is 'member' | 'admin' {
+  return value === 'member' || value === 'admin'
+}
+
+/** A workspace's access levels, the default for an invite in the middle. */
+export const WORKSPACE_ROLE_OPTIONS = [
+  { value: 'read', label: 'Read' },
+  { value: 'write', label: 'Write' },
+  { value: 'admin', label: 'Admin' },
+] as const
+
+export const WORKSPACE_ROLE_LABELS: Record<WorkspacePermission, string> = {
+  read: 'Read',
+  write: 'Write',
+  admin: 'Admin',
+}
+
+/** Narrows a picked workspace access level, so an unknown value changes nothing. */
+export function isWorkspacePermission(value: string): value is WorkspacePermission {
+  return value === 'read' || value === 'write' || value === 'admin'
+}
+
 export interface MemberRowModel {
   key: string
   /** The path parameter of `DELETE members/[memberId]`, whatever that parameter's name suggests. */

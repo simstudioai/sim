@@ -20,10 +20,10 @@ import {
   MultiFileUploadAdmissionError,
   useCreateKnowledgeBase,
   useDeleteKnowledgeBase,
-  useKnowledgeAccess,
   useKnowledgeUpload,
   validateKnowledgeBaseFile,
 } from '@/app/(product)/_lib/data/knowledge'
+import { useWorkspaceCapabilities } from '@/app/(product)/_lib/data/workspace-capabilities'
 import styles from '@/app/(product)/workspace/[workspaceId]/knowledge/_components/create-base-modal/create-base-modal.module.css'
 
 const STRATEGIES = [
@@ -71,7 +71,7 @@ function parseSeparators(value: string) {
     .map((separator) => separator.trim().replace(/\\n/g, '\n').replace(/\\t/g, '\t'))
 }
 
-/** The same rules as legacy's form schema, field by field. */
+/** The knowledge base API's rules, field by field, so a draft fails here before it is sent. */
 function validate(draft: Draft): Errors {
   const errors: Errors = {}
   const min = Number(draft.minChunkSize)
@@ -126,7 +126,8 @@ export function CreateBaseModal({
   const createBase = useCreateKnowledgeBase()
   const deleteBase = useDeleteKnowledgeBase()
   const upload = useKnowledgeUpload({ workspaceId })
-  const { canUploadDocuments } = useKnowledgeAccess(workspaceId)
+  const canUploadDocuments =
+    useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('knowledge.upload')
   const [draft, setDraft] = useState(EMPTY_DRAFT)
   const [files, setFiles] = useState<{ id: string; file: File }[]>([])
   const [errors, setErrors] = useState<Errors>({})

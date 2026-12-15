@@ -18,11 +18,12 @@ import { useLiveComposer } from '@/app/(product)/_lib/data/chat-composer'
 import {
   hear,
   type LiveTranscript,
-  type MeetingTab,
   matchingRows,
+  meetingPaths,
   microphoneName,
   NO_RECORDER,
   NOTHING_HEARD,
+  recordingPhase,
   TRACKS,
   transcriptRows,
   transcriptText,
@@ -30,7 +31,6 @@ import {
 } from '@/app/(product)/_lib/data/meetings-model'
 import type { ChatRuntime } from '@/app/(product)/_lib/data/models/chat'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
-import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { loadMoreOf, queryView } from '@/app/(product)/_lib/shared/query-view'
 import { useMeetingChat } from '@/hooks/queries/meeting-chat'
 import { useRecordingPolicy } from '@/hooks/queries/meeting-recording'
@@ -56,17 +56,6 @@ import { useOrganizationRoster } from '@/hooks/queries/organization'
 
 const SECOND_MS = 1_000
 const CATCH_ME_UP = 'Catch me up on the last 2 minutes.'
-
-/** Where the meetings list is, and a meeting's page, one of its tabs, and one of its lines. */
-export function meetingPaths(scope: SurfaceScope, meetingId: string) {
-  const meeting = surfaceHref(scope, `/meetings/${encodeURIComponent(meetingId)}`)
-  return {
-    list: surfaceHref(scope, '/meetings'),
-    meeting,
-    tab: (tab: MeetingTab) => `${meeting}?tab=${tab}`,
-    line: (line: number) => `${meeting}?line=${line}`,
-  }
-}
 
 /** Whether the viewer may ask Sim about a meeting: chat on, and Sim Search scoped to them. */
 export function useCanAskAboutMeetings(): boolean {
@@ -151,8 +140,9 @@ export function useRecording(): DesktopMeetingRecording | null | undefined {
 }
 
 /** How far into the meeting it is, `4:07`, which goes on counting through a pause. */
-export function useElapsed({ phase, elapsedMs }: DesktopMeetingRecording): string {
-  const counting = phase === 'recording' || phase === 'paused'
+export function useElapsed(recording: DesktopMeetingRecording): string {
+  const { elapsedMs } = recording
+  const counting = recordingPhase(recording).elapsed === 'running'
   const [anchor, setAnchor] = useState({ elapsedMs, at: 0 })
   const [now, setNow] = useState(0)
 
@@ -481,18 +471,20 @@ interface MeetingAskOptions {
   chatId: string
   /** An answer is complete. */
   onAnswer?: () => void
+  /** Sim's pages open in a window of their own, as the floating meeting window needs. */
+  opensOutside?: boolean
 }
 
 /**
  * The product chat over a meeting's own chat. While the meeting is being recorded on this Mac, a
  * question waits until what is being said right now is stored, so the answer covers it too.
  */
-export function useMeetingAsk({ meeting, chatId, onAnswer }: MeetingAskOptions) {
+export function useMeetingAsk({ meeting, chatId, onAnswer, opensOutside }: MeetingAskOptions) {
   const paths = meetingPaths(useOrganization(), meeting.id)
   const { runtime } = useLiveChatRuntime({
     opened: { id: chatId },
     requestMode: 'assistant',
-    embeddedAt: paths.tab('ask'),
+    embedded: { returnTo: paths.tab('ask'), opensOutside },
   })
   const composer = useLiveComposer({ draftKey: chatId, requestMode: 'assistant', chatId })
   const live = isRecording(meeting.status)

@@ -6,6 +6,7 @@ import { and, eq, type SQL, sql } from 'drizzle-orm'
 import type { HighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { buildUpgradeHref, type UpgradeReason } from '@/lib/billing/upgrade-reasons'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
@@ -293,7 +294,7 @@ export async function maybeSendLimitThresholdEmail(params: {
       ? buildUpgradeHref(category)
       : scope === 'organization' && params.organizationId
         ? organizationRoutes(params.organizationId).settingsSection('billing')
-        : '/account/settings/billing'
+        : await personalBillingPath(stateId)
     const upgradeLink = `${getBaseUrl()}${billingPath}`
 
     const [{ getLimitEmailSubject, renderLimitThresholdEmail }, { sendEmail }] = await Promise.all([

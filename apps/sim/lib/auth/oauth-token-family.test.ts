@@ -1,14 +1,16 @@
 import { dbChainMockFns, queueTableRows, resetDbChainMock, schemaMock } from '@sim/testing'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { permissionGroupLocksMock } from '@sim/testing/mocks/permission-group-locks.mock'
 import { permissionGroupsResolveMock } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { resetUrlsMock, urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 vi.mock('@/lib/permission-groups/locks', () => permissionGroupLocksMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/permission-groups/capability-assertions', () => ({
@@ -17,7 +19,7 @@ vi.mock('@/lib/permission-groups/capability-assertions', () => ({
 
 import { rotateOAuthRefreshToken } from '@/lib/auth/oauth-token-family'
 
-organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValue(null)
+organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValue(null)
 urlsMockFns.mockGetBaseUrl.mockReturnValue('https://sim.example')
 afterAll(resetUrlsMock)
 

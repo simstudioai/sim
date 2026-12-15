@@ -250,7 +250,7 @@ function SubBlockComponent({
             blockId={blockId}
             subBlockId={config.id}
             config={config}
-            options={config.options as { label: string; id: string }[]}
+            options={config.options}
             defaultValue={textDefault(config)}
             placeholder={config.placeholder}
             isPreview={isPreview}
@@ -279,7 +279,7 @@ function SubBlockComponent({
           <ComboBox
             blockId={blockId}
             subBlockId={config.id}
-            options={config.options as { label: string; id: string }[]}
+            options={config.options}
             defaultValue={textDefault(config)}
             placeholder={config.placeholder}
             isPreview={isPreview}

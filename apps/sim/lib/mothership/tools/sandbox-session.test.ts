@@ -11,17 +11,15 @@ import {
 import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { read, mint, connection, endpoint, workspaceFileCopy, entitlements } = vi.hoisted(() => ({
+const { read, connection, endpoint, workspaceFileCopy, entitlements } = vi.hoisted(() => ({
   connection: vi.fn(),
   entitlements: vi.fn(),
   endpoint: vi.fn(),
   read: vi.fn(),
-  mint: vi.fn(),
   workspaceFileCopy: vi.fn(),
 }))
 vi.mock('@/lib/mothership/transport/connection', () => ({ getSimConnection: connection }))
 vi.mock('node:fs/promises', () => ({ readFile: read }))
-vi.mock('@/lib/mothership/chat/delegation', () => ({ mintDelegationToken: mint }))
 vi.mock('@/lib/mothership/request/worker/fetch', () => mothershipWorkerFetchMock)
 vi.mock('@/lib/mothership/request/headers', () => ({
   mothershipRequestHeaders: () => ({ 'x-api-key': 'worker-test-key' }),
@@ -49,7 +47,6 @@ describe('deployment-owned workbench tooling', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     connection.mockReturnValue({ mode: 'direct' })
-    mint.mockResolvedValue('test-delegation')
     entitlements.mockResolvedValue([])
     endpoint.mockImplementation(async (url) => `${url}/api/mothership/sandbox/owned-token`)
     baseURL.mockResolvedValue('https://worker.test')
@@ -63,7 +60,6 @@ describe('deployment-owned workbench tooling', () => {
     expect(await buildMothershipSandboxSession(request)).toEqual({ key: 'chat' })
     expect(read).not.toHaveBeenCalled()
     expect(fetchBootstrap).not.toHaveBeenCalled()
-    expect(mint).not.toHaveBeenCalled()
   })
 
   it('stages the current deployment bundle and keeps credentials out of installed files', async () => {
@@ -86,7 +82,6 @@ describe('deployment-owned workbench tooling', () => {
     )
     expect(second.cli?.path).not.toBe(first.cli?.path)
     expect(JSON.stringify(first.cli)).not.toContain('test-delegation')
-    expect(mint).not.toHaveBeenCalled()
     expect(JSON.stringify(first)).not.toContain('test-delegation')
     expect(first.envs?.SIM_API_KEY).not.toBe(second.envs?.SIM_API_KEY)
     expect(first.envs).toEqual({
@@ -155,7 +150,6 @@ describe('deployment-owned workbench tooling', () => {
   it('refuses setup when the deployment artifact is missing instead of fetching another CLI release', async () => {
     read.mockRejectedValue(new Error('missing workbench bundle'))
     await expect(buildMothershipSandboxSession(request)).rejects.toThrow('missing workbench bundle')
-    expect(mint).not.toHaveBeenCalled()
   })
 
   it('pins both policy and runtime versions and refuses unavailable or malformed private bootstrap', async () => {
@@ -170,10 +164,8 @@ describe('deployment-owned workbench tooling', () => {
       new Response('Unavailable', { status: 503 }),
       Response.json({ version: 2, entrypoint: 'unknown' }),
     ]) {
-      mint.mockClear()
       fetchBootstrap.mockResolvedValueOnce(response)
       await expect(buildMothershipSandboxSession(request)).rejects.toThrow()
-      expect(mint).not.toHaveBeenCalled()
     }
   })
 
@@ -188,7 +180,6 @@ describe('deployment-owned workbench tooling', () => {
       ).rejects.toThrow('Stopped')
       expect(read).not.toHaveBeenCalled()
       expect(fetchBootstrap).not.toHaveBeenCalled()
-      expect(mint).not.toHaveBeenCalled()
     }
   )
 })
@@ -208,5 +199,4 @@ it('does not inject authentication when no active scoped callback can be establi
   endpoint.mockImplementation(async (url) => url)
   expect((await buildMothershipSandboxSession(request)).envs).toBeUndefined()
   expect(endpoint).toHaveBeenCalledOnce()
-  expect(mint).not.toHaveBeenCalled()
 })

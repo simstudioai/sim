@@ -215,11 +215,9 @@ it('keeps a refused rename’s draft for the user to correct', async () => {
   expect(name.value).toBe('Taken inbox')
 })
 
-/** The page's Connect button, shown when one method or none can connect. */
-function connectButton() {
-  return [...container.querySelectorAll('button')].find(
-    (button) => button.textContent === 'Connect'
-  )
+/** The page's connect button: named by its only method, or Connect when none can connect. */
+function connectButton(label = 'Connect') {
+  return [...container.querySelectorAll('button')].find((button) => button.textContent === label)
 }
 
 function workspaceOnly(app: WorkspaceAppDetail, canAddSecret = true) {
@@ -228,9 +226,9 @@ function workspaceOnly(app: WorkspaceAppDetail, canAddSecret = true) {
 
 const NO_CONNECTION: WorkspaceAppDetail = { ...GMAIL, credentialProviders: [], connections: [] }
 
-it('opens the API key dialog from Connect for an app the catalog lists no connection for', async () => {
+it('opens the API key dialog from Add API key for an app the catalog lists no connection for', async () => {
   await show(workspaceOnly(NO_CONNECTION))
-  const connect = connectButton()
+  const connect = connectButton('Add API key')
   expect(connect?.disabled).toBe(false)
   act(() => connect?.click())
   await settle()

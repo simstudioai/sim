@@ -22,6 +22,8 @@ import styles from '@/app/(product)/_components/mcp-server-form/mcp-server-form.
 import {
   type McpAuthType,
   type McpTransport,
+  useAllowedMcpDomains,
+  useAvailableEnvVarKeys,
   useMcpServerTest,
 } from '@/app/(product)/_lib/data/mcp'
 
@@ -68,11 +70,8 @@ interface McpServerFormModalProps {
   mode: 'add' | 'edit'
   initialData?: McpServerFormData
   onSubmit: (config: McpServerFormConfig) => Promise<void>
+  /** The workspace whose secrets the headers may reference. */
   workspaceId: string
-  availableEnvVars?: Set<string>
-  allowedMcpDomains: string[] | null
-  domainPolicyUnavailable?: boolean
-  domainPolicyError?: string
   /** False locks the URL field: the server refuses a destination change from a non-admin. */
   canChangeDestination?: boolean
 }
@@ -94,8 +93,8 @@ function headersChanged(current: HeaderEntry[], original: HeaderEntry[]): boolea
 
 /**
  * Adds or edits an MCP server: a name, a URL and headers that may hold `{{SECRET}}` references,
- * and an optional OAuth client. Every save tests the connection first; adding also accepts a
- * pasted `mcpServers` JSON block.
+ * and an optional OAuth client. Every save tests the connection first against the deployment's
+ * domain policy; adding also accepts a pasted `mcpServers` JSON block.
  */
 export function McpServerFormModal({
   open,
@@ -104,12 +103,16 @@ export function McpServerFormModal({
   initialData,
   onSubmit,
   workspaceId,
-  availableEnvVars,
-  allowedMcpDomains,
-  domainPolicyUnavailable = false,
-  domainPolicyError,
   canChangeDestination = true,
 }: McpServerFormModalProps) {
+  const availableEnvVars = useAvailableEnvVarKeys(workspaceId, { enabled: open })
+  /** Saving waits for the deployment's MCP domain policy, and refuses while it cannot be read. */
+  const domains = useAllowedMcpDomains({ enabled: open })
+  const allowedMcpDomains = domains.data ?? null
+  const domainPolicyUnavailable = domains.isPending || domains.isError
+  const domainPolicyError = domains.isError
+    ? 'Unable to load the MCP domain policy. Try again before saving this server.'
+    : undefined
   const urlId = useId()
   const headersEdges = useScrollEdges<HTMLDivElement>()
 

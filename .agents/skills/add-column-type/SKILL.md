@@ -48,41 +48,12 @@ Decide what a cell literally holds in `user_table_rows.data` (JSONB). This drive
 
 **Prefer an existing primitive over a new shape.** `currency` stores a plain number and keeps its ISO code as *display metadata* — which is why filtering, sorting, uniqueness, and CSV export all reuse the numeric paths untouched, and why re-denominating a column rewrites zero rows.
 
-## Step 2: Add the icon
+## Step 2: Choose the icons
 
-Create `packages/emcn-legacy/src/icons/type-{name}.tsx`, copying the geometry conventions of its siblings exactly:
+Legacy EMCN (`packages/emcn-legacy`) is maintained, not extended (`apps/sim/app/(product)/AGENTS.md`): never add an icon to it.
 
-```tsx
-import type { SVGProps } from 'react'
-
-/**
- * Type {name} icon component - {what the glyph is} for {name} columns
- * @param props - SVG properties including className, fill, etc.
- */
-export function Type{Pascal}(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width='24'
-      height='24'
-      viewBox='-1.75 -1.5 24 24'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='1.55'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      xmlns='http://www.w3.org/2000/svg'
-      aria-hidden='true'
-      {...props}
-    >
-      <path d='…' />
-    </svg>
-  )
-}
-```
-
-- `viewBox='-1.75 -1.5 24 24'` is the **`type-*` family** value, not the set-wide default. Match the family.
-- Center the glyph on the viewBox's optical center (**y = 10.5**, **x = 10.25**) — every sibling does, and a few tenths off is visible at `size-[14px]`.
-- Export alphabetically **by component name** in `packages/emcn-legacy/src/icons/index.ts`.
+- **Product glyph.** The table's type picker and column header draw an EMCN glyph by name. Add the type to `COLUMN_TYPE_GLYPHS` in `apps/sim/app/(product)/_components/workspace/tables/column-types/column-types.ts` with an existing `IconName` from `@sim/emcn/icon`. An unmapped type reads as `type-text`. If no existing glyph fits, use the closest one and ask the EMCN owner for a new glyph: EMCN's icon set is theirs to extend.
+- **Registry `icon`.** `ColumnTypeDefinition.icon` is still a component reference. Reuse an existing `Type*` glyph from `@sim/emcn-legacy/icons` (the closest sibling's).
 
 ## Step 3: Write the type file
 
@@ -112,7 +83,6 @@ Prefer set-based SQL. When the transform genuinely needs JS (`currency`'s separa
 
 - Type id: lowercase, singular — `currency`, not `Currency` or `currencies`
 - File: `column-types/{id}.ts`, export `const {id}ColumnType`
-- Icon: `type-{kebab}.tsx`, export `Type{Pascal}`
 
 ## Watch out
 

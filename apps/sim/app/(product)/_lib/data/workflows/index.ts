@@ -87,7 +87,6 @@ export { ParallelTool } from '@/components/workflow-editor/components/subflows/p
 export { useBlockProperties } from '@/components/workflow-editor/components/workflow-block/hooks/use-block-properties'
 export { useBlockState } from '@/components/workflow-editor/components/workflow-block/hooks/use-block-state'
 /** What the block card's container reads: summary-row hydration, sunset badges, child deploys. */
-export { useChildWorkflow } from '@/components/workflow-editor/components/workflow-block/hooks/use-child-workflow'
 export { useWebhookInfo } from '@/components/workflow-editor/components/workflow-block/hooks/use-webhook-info'
 export type { WorkflowBlockProps } from '@/components/workflow-editor/components/workflow-block/types'
 export {
@@ -102,7 +101,6 @@ export {
 export { useAutoLayout } from '@/components/workflow-editor/hooks/use-auto-layout'
 export { useBlockCurrentWorkflow } from '@/components/workflow-editor/hooks/use-block-current-workflow'
 export { useBlockDimensions } from '@/components/workflow-editor/hooks/use-block-dimensions'
-export { useCanvasContextMenu } from '@/components/workflow-editor/hooks/use-canvas-context-menu'
 export { useCurrentWorkflow } from '@/components/workflow-editor/hooks/use-current-workflow'
 export { useDynamicHandleRefresh } from '@/components/workflow-editor/hooks/use-dynamic-handle-refresh'
 export { useIsBlockInActiveExecutionHandoff } from '@/components/workflow-editor/hooks/use-execution-handoff'
@@ -279,6 +277,13 @@ export { getUserColor } from '@/lib/workspaces/colors'
 /** The Workflows list's create, delete and export commands: legacy's own naming and hooks. */
 export { generateFolderName, generateSubfolderName } from '@/lib/workspaces/naming'
 /** The legacy document face the canvas's block and note text is set in. */
+export { canRunInEditor, runDeniedReason } from '@/app/(product)/_lib/data/workflows/run-access'
+export { useCanUndoRedo } from '@/app/(product)/_lib/data/workflows/use-can-undo-redo'
+export {
+  type BlockInfo,
+  useCanvasContextMenu,
+} from '@/app/(product)/_lib/data/workflows/use-canvas-context-menu'
+export { useChildWorkflow } from '@/app/(product)/_lib/data/workflows/use-child-workflow'
 export { season } from '@/app/_styles/fonts/season/season'
 export { getBlock } from '@/blocks'
 export {
@@ -381,10 +386,8 @@ export type { ActiveSearchTarget } from '@/stores/panel/editor/store'
 export type { ToolbarSectionKey } from '@/stores/panel/toolbar/store'
 export { usePresenceStore } from '@/stores/presence/store'
 export { useProvidersStore } from '@/stores/providers/store'
-export { useUndoRedoStore } from '@/stores/undo-redo'
 export { useVariablesStore } from '@/stores/variables/store'
 export { useWorkflowSearchReplaceStore } from '@/stores/workflow-search-replace/store'
-export { getWorkflowWithValues } from '@/stores/workflows'
 export { prepareBlockState } from '@/stores/workflows/prepare-block-state'
 export { copyBlocks, preparePasteData } from '@/stores/workflows/registry/clipboard'
 export { useWorkflowRegistry } from '@/stores/workflows/registry/store'

@@ -1,6 +1,7 @@
 export type { WorkspaceCredential } from '@/lib/api/contracts/credentials'
 export { useSession } from '@/lib/auth/client'
 export type { ResourceScope } from '@/lib/core/resource-scope'
+export { serviceAccountSetupKind } from '@/lib/credentials/service-account-provider-ids'
 export { resolveAddEmail } from '@/lib/workspaces/sharing'
 export {
   useAddWorkspaceCredentialMembers,
@@ -25,6 +26,5 @@ export {
   canReconnectServiceAccount,
   hasServiceAccountForm,
   type ServiceAccountFormField,
-  serviceAccountSetupKind,
   useServiceAccountForm,
 } from './use-service-account-form'

@@ -1,7 +1,5 @@
 'use client'
 
-import { Dialog } from '@sim/emcn/dialog'
-import { TextAreaField, TextField } from '@sim/emcn/field'
 import { AtlassianServiceAccountModal } from '@/app/(product)/_components/service-account-modal/atlassian-service-account-modal'
 import { DatabaseConnectionAccountModal } from '@/app/(product)/_components/service-account-modal/database-connection-account-modal'
 import {
@@ -10,6 +8,7 @@ import {
 } from '@/app/(product)/_components/service-account-modal/google-service-account-modal'
 import { OciApiKeyModal } from '@/app/(product)/_components/service-account-modal/oci-api-key-modal'
 import { OracleDatabaseAccountModal } from '@/app/(product)/_components/service-account-modal/oracle-database-account-modal'
+import { ServiceAccountDialog } from '@/app/(product)/_components/service-account-modal/service-account-dialog'
 import { SlackBotModal } from '@/app/(product)/_components/service-account-modal/slack-bot-modal'
 import {
   type ResourceScope,
@@ -181,46 +180,27 @@ function KeyFormModal({
     initialDescription: replacedAccount?.description,
     reconnectCredentialId: replacedAccount?.credentialId,
   })
-  const docsUrl = form.docsUrl
-  const verb = replacedAccount ? 'Reconnect' : 'Add'
-  const pendingLabel = replacedAccount ? 'Reconnecting…' : 'Adding…'
+  const subject = `${form.vendorName ?? serviceName} ${form.connectNoun}`
 
   return (
-    <Dialog
+    <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`${verb} ${form.vendorName ?? serviceName} ${form.connectNoun}`}
-      confirmLabel={form.isPending ? pendingLabel : `${verb} ${form.connectNoun}`}
-      confirmDisabled={form.confirmDisabled}
+      verb={replacedAccount ? 'Reconnect' : 'Add'}
+      subject={subject}
+      noun={form.connectNoun}
       pending={form.isPending}
+      confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}
-      footerStartAction={
-        docsUrl
-          ? {
-              label: 'Setup guide',
-              variant: 'default',
-              onClick: () => window.open(docsUrl, '_blank', 'noopener,noreferrer'),
-            }
-          : undefined
-      }
+      docsUrl={form.docsUrl}
+      setupNote={form.setupNote}
+      displayName={form.displayName}
+      onDisplayNameChange={form.setDisplayName}
+      displayNamePlaceholder={subject}
+      description={form.description}
+      onDescriptionChange={form.setDescription}
     >
       <ServiceAccountFormFields fields={form.fields} onChange={form.setField} />
-      <TextField
-        label='Display name'
-        value={form.displayName}
-        onChange={form.setDisplayName}
-        placeholder={`${form.vendorName ?? serviceName} ${form.connectNoun}`}
-        autoComplete='off'
-        optional
-      />
-      <TextAreaField
-        label='Description'
-        value={form.description}
-        onChange={form.setDescription}
-        placeholder='What will you use this connection for?'
-        maxLength={500}
-        optional
-      />
-    </Dialog>
+    </ServiceAccountDialog>
   )
 }

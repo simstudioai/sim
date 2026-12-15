@@ -1,16 +1,10 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, organization, subscription as subscriptionTable, user } from '@sim/db/schema'
+import { organization, subscription as subscriptionTable, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq, inArray, or } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { ensureOrganizationForTeamSubscription } from '@/lib/billing/organization'
-import {
-  OrganizationOwnerAlreadyInTeamError,
-  OrganizationSlugInvalidError,
-  OrganizationSlugTakenError,
-} from '@/lib/billing/organizations/create-organization'
-import { getUserTeamMembership } from '@/lib/billing/organizations/membership'
 import { isOrgPlan } from '@/lib/billing/plan-helpers'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { recordProjectedUseCaseAuditEntries } from '@/lib/core/application/authorized-workspace-use-case'
@@ -20,6 +14,7 @@ import {
   type OperationUseCase,
 } from '@/lib/core/application/operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import {
   attachOwnedWorkspacesToOrganization,
   OrganizationSeatLimitError,
@@ -57,22 +52,20 @@ export const listAdministeredTeamOrganizations: OperationUseCase<
   operation: teamOrganizationOperations.listAdministered,
   async execute({ principal }) {
     assertOperationPrincipal(principal, teamOrganizationOperations.listAdministered)
-    const organizations = await db
-      .select({ id: organization.id, name: organization.name, role: member.role })
-      .from(member)
-      .innerJoin(organization, eq(member.organizationId, organization.id))
-      .where(
-        and(
-          eq(member.userId, principal.userId),
-          or(eq(member.role, 'owner'), eq(member.role, 'admin')),
-          eq(organization.kind, 'team')
-        )
-      )
-
     /** A personal organization is no team membership: its owner may still start or join one. */
     const teamMembership = await getUserTeamMembership(principal.userId)
-
-    return { organizations, isMemberOfAnyOrg: teamMembership !== null }
+    if (!teamMembership || !isOrgAdminRole(teamMembership.role)) {
+      return { organizations: [], isMemberOfAnyOrg: teamMembership !== null }
+    }
+    const [team] = await db
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, teamMembership.organizationId))
+      .limit(1)
+    const organizations = team
+      ? [{ id: teamMembership.organizationId, name: team.name, role: teamMembership.role }]
+      : []
+    return { organizations, isMemberOfAnyOrg: true }
   },
 }
 
@@ -209,21 +202,6 @@ export const createTeamOrganization: OperationUseCase<
       )
       return { organizationId, created: true, organizationName }
     } catch (error) {
-      if (error instanceof OrganizationSlugInvalidError) {
-        throw new OrchestrationError(
-          'validation',
-          'Organization slug can only contain lowercase letters, numbers, hyphens, and underscores.'
-        )
-      }
-      if (error instanceof OrganizationOwnerAlreadyInTeamError) {
-        throw new OrchestrationError(
-          'conflict',
-          'You are already a member of an organization. Leave your current organization before creating a new one.'
-        )
-      }
-      if (error instanceof OrganizationSlugTakenError) {
-        throw new OrchestrationError('validation', 'This slug is already taken')
-      }
       if (error instanceof OrganizationSeatLimitError) {
         throw new OrchestrationError('validation', error.message)
       }

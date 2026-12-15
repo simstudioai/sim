@@ -43,26 +43,20 @@ import {
   resourceScopeFromOwner,
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
-import {
-  type ClientCredentialAccountProviderId,
-  getClientCredentialAccountDescriptor,
-} from '@/lib/credentials/client-credential-accounts/descriptors'
-import {
-  type DatabaseConnectionProviderId,
-  getDatabaseConnectionDescriptor,
-} from '@/lib/credentials/database-connections/descriptors'
+import { getClientCredentialAccountDescriptor } from '@/lib/credentials/client-credential-accounts/descriptors'
+import { getDatabaseConnectionDescriptor } from '@/lib/credentials/database-connections/descriptors'
 import {
   GOOGLE_DELEGATION_SERVICE_NAMES,
   googleDelegationServiceFor,
   googleKeylessOffer,
   isGoogleKeylessService,
 } from '@/lib/credentials/google-workload-identity'
+import type { ServiceAccountProviderId } from '@/lib/credentials/service-account-provider-ids'
 import type { ServiceAccountSecretFields } from '@/lib/credentials/service-account-secret'
 import {
   CLIENT_CREDENTIALS_AUTH_METHOD,
   getTokenServiceAccountDescriptor,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
-  type TokenServiceAccountProviderId,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import { getServiceAccountCoverageSentence } from '@/lib/integrations/credential-display'
 import {
@@ -82,19 +76,6 @@ import {
 } from '@/hooks/queries/scoped-credentials'
 
 const logger = createLogger('ConnectServiceAccountModal')
-
-export type ServiceAccountProviderId =
-  | typeof GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof SLACK_CUSTOM_BOT_PROVIDER_ID
-  | typeof OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof AWS_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID
-  | typeof MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID
-  | DatabaseConnectionProviderId
-  | TokenServiceAccountProviderId
-  | ClientCredentialAccountProviderId
 
 /** Sim setup guides for each provider, docked bottom-left of each modal. */
 const GOOGLE_SERVICE_ACCOUNT_DOCS_URL = 'https://docs.sim.ai/integrations/google-service-account'

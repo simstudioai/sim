@@ -9,13 +9,3 @@
   overflow-y: auto;
   list-style: none;
 }
-.more {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap-form);
-  padding-block-start: var(--gap-form);
-}
-.tags {
-  display: grid;
-  gap: var(--gap-icon);
-}

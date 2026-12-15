@@ -5,6 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import { useRouter } from 'next/navigation'
+import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/shell-gate/shell-gate.module.css'
 
 interface ShellGateProps {
@@ -82,6 +83,15 @@ export function PageError({ retry, fullPage }: PageErrorProps) {
   )
 }
 
+/** The app entry is answered outside the product root, so it opens with a document navigation. */
+function ReturnHome() {
+  return (
+    <Button variant='primary' onClick={() => window.location.assign(APP_ENTRY_PATH)}>
+      Return home
+    </Button>
+  )
+}
+
 interface PageNotFoundProps {
   fullPage?: boolean
 }
@@ -95,9 +105,7 @@ export function PageNotFound({ fullPage }: PageNotFoundProps) {
       description="This page doesn't exist or has been moved."
     >
       <Button onClick={() => router.back()}>Go back</Button>
-      <Button variant='primary' onClick={() => router.push('/')}>
-        Return home
-      </Button>
+      <ReturnHome />
     </ShellGate>
   )
 }
@@ -114,9 +122,7 @@ export function WorkspacePageNotFound() {
       description="This page doesn't exist, has been moved, or is in a workspace you don't have access to. Ask a workspace administrator for access or choose another workspace."
     >
       <Button onClick={() => router.back()}>Go back</Button>
-      <Button variant='primary' onClick={() => router.push('/')}>
-        Return home
-      </Button>
+      <ReturnHome />
     </ShellGate>
   )
 }

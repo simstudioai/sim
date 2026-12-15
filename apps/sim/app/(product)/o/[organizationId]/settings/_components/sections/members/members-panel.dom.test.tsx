@@ -20,7 +20,7 @@ const seam = vi.hoisted(() => ({
 }))
 
 vi.mock('@/app/(product)/_components/invite-modal/invite-modal', () => ({
-  InviteModal: () => null,
+  OrganizationInviteModal: () => null,
 }))
 vi.mock(
   '@/app/(product)/o/[organizationId]/settings/_components/sections/members/remove-member-modal',

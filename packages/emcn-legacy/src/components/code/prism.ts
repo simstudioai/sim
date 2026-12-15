@@ -1,4 +1,5 @@
 /// <reference path="./prism-core.d.ts" />
+import { escapeHtml } from '@sim/utils/string'
 import type { Grammar } from 'prismjs'
 import { languages, highlight as prismHighlight } from 'prismjs/components/prism-core'
 import 'prismjs/components/prism-markup'
@@ -22,10 +23,6 @@ import 'prismjs/components/prism-toml'
  * keeps the registrations in the dependency graph and lets us degrade to escaped
  * plaintext when a grammar is missing instead of throwing.
  */
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-}
 
 /**
  * Highlights `code` with the given Prism `grammar`, returning HTML markup.

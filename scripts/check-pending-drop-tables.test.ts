@@ -1,4 +1,4 @@
-import { auditFile } from '@scripts/check-pending-drop-tables'
+import { auditFile, mayReferencePendingTable } from '@scripts/check-pending-drop-tables'
 import { describe, expect, it } from 'vitest'
 
 const tables = new Map([['retiringTable', new Set(['retired', 'otherRetired'])]])
@@ -54,5 +54,25 @@ describe('pending-drop query audit', () => {
     expect(audit(statement)).toEqual([
       expect.objectContaining({ pattern: expect.stringContaining('otherRetired') }),
     ])
+  })
+})
+
+describe('pending-table candidate scan', () => {
+  it('finds renamed pending-table imports', () => {
+    expect(
+      mayReferencePendingTable(
+        "import { organization as org } from '@sim/db/schema'",
+        new Set(['organization'])
+      )
+    ).toBe(true)
+  })
+
+  it('decodes escaped schema module literals', () => {
+    expect(
+      mayReferencePendingTable(
+        String.raw`const organization = require('@sim/db/sch\u0065ma')`,
+        new Set(['organization'])
+      )
+    ).toBe(true)
   })
 })

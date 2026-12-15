@@ -17,44 +17,21 @@ function ResetPasswordContent() {
   const token = searchParams.get('token')
 
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [statusMessage, setStatusMessage] = useState<{
-    type: 'success' | 'error' | null
-    text: string
-  }>({
-    type: null,
-    text: '',
-  })
+  const [error, setError] = useState<string | null>(null)
 
   const tokenError = !token ? 'This reset link is invalid. Request a new one.' : null
 
+  /** Sign-in shows the success message, so the page goes there as soon as the reset lands. */
   const handleResetPassword = async (password: string) => {
     if (!token) return
+    setIsSubmitting(true)
+    setError(null)
     try {
-      setIsSubmitting(true)
-      setStatusMessage({ type: null, text: '' })
-
-      await requestJson(resetPasswordContract, {
-        body: {
-          token,
-          newPassword: password,
-        },
-      })
-
-      setStatusMessage({
-        type: 'success',
-        text: 'Password reset. Redirecting to sign in...',
-      })
-
-      setTimeout(() => {
-        router.push('/login?resetSuccess=true')
-      }, 1500)
-    } catch (error) {
-      logger.error('Error resetting password:', { error })
-      setStatusMessage({
-        type: 'error',
-        text: getErrorMessage(error, 'Failed to reset password'),
-      })
-    } finally {
+      await requestJson(resetPasswordContract, { body: { token, newPassword: password } })
+      router.push('/login?resetSuccess=true')
+    } catch (caught) {
+      logger.error('Error resetting password:', { error: caught })
+      setError(getErrorMessage(caught, 'Failed to reset password'))
       setIsSubmitting(false)
     }
   }
@@ -67,8 +44,7 @@ function ResetPasswordContent() {
         token={token}
         onSubmit={handleResetPassword}
         isSubmitting={isSubmitting}
-        statusType={tokenError ? 'error' : statusMessage.type}
-        statusMessage={tokenError ?? statusMessage.text}
+        error={tokenError ?? error}
       />
 
       <AuthNavPrompt href='/login' linkLabel='Back to sign in' />

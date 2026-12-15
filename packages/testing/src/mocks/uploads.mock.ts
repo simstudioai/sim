@@ -37,7 +37,6 @@ export const uploadsMockFns = {
  * ```
  */
 export const uploadsMock = {
-  getStorageConfig: uploadsMockFns.mockGetStorageConfig,
   isUsingCloudStorage: uploadsMockFns.mockIsUsingCloudStorage,
   getFileMetadata: uploadsMockFns.mockGetFileMetadata,
   getServePathPrefix: uploadsMockFns.mockGetServePathPrefix,

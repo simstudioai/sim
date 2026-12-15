@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
-import { member, organization, subscription, user, userStats } from '@sim/db/schema'
+import { organization, subscription, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { count, eq, getTableColumns, or } from 'drizzle-orm'
+import { count, eq, getTableColumns, inArray } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminUser } from '@/lib/admin/records'
@@ -11,6 +11,7 @@ import { getHighestPrioritySubscription } from '@/lib/billing/core/subscription'
 import { ensureUserStatsExists, getUserCurrentUsage } from '@/lib/billing/core/usage'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('AdminUsers')
 
@@ -45,7 +46,10 @@ export const getAdminUser = defineAdminUseCase(
   }
 )
 
-/** A user's billing, with their own and their organizations' subscriptions. Creates no stats row. */
+/**
+ * A user's billing, with their own and their team's subscriptions. Creates no stats row. A personal
+ * organization bills its owner personally, so only a team is listed as a membership.
+ */
 export const getAdminUserBilling = defineAdminUseCase(
   adminUserOperations.getBilling,
   async ({ input }: AdminUseCaseArgs<{ id: string }>) => {
@@ -61,28 +65,20 @@ export const getAdminUserBilling = defineAdminUseCase(
     // The same attributed, refresh-adjusted usage the user sees.
     const currentUsage = await getUserCurrentUsage(userId)
 
-    const memberOrgs = await db
-      .select({
-        organizationId: member.organizationId,
-        organizationName: organization.name,
-        role: member.role,
-      })
-      .from(member)
-      .innerJoin(organization, eq(member.organizationId, organization.id))
-      .where(eq(member.userId, userId))
-
-    const orgIds = memberOrgs.map((m) => m.organizationId)
-    const subscriptions = await db
-      .select()
-      .from(subscription)
-      .where(
-        orgIds.length > 0
-          ? or(
-              eq(subscription.referenceId, userId),
-              ...orgIds.map((orgId) => eq(subscription.referenceId, orgId))
-            )
-          : eq(subscription.referenceId, userId)
-      )
+    const team = await getUserTeamMembership(userId)
+    const [subscriptions, [teamOrganization]] = await Promise.all([
+      db
+        .select()
+        .from(subscription)
+        .where(inArray(subscription.referenceId, team ? [userId, team.organizationId] : [userId])),
+      team
+        ? db
+            .select({ name: organization.name })
+            .from(organization)
+            .where(eq(organization.id, team.organizationId))
+            .limit(1)
+        : [],
+    ])
 
     return {
       data: {
@@ -98,11 +94,16 @@ export const getAdminUserBilling = defineAdminUseCase(
         billingBlocked: stats?.billingBlocked ?? false,
         lastPeriodCopilotCost: stats?.lastPeriodCopilotCost ?? null,
         subscriptions: subscriptions.map(toAdminSubscription),
-        organizationMemberships: memberOrgs.map((m) => ({
-          organizationId: m.organizationId,
-          organizationName: m.organizationName,
-          role: m.role,
-        })),
+        organizationMemberships:
+          team && teamOrganization
+            ? [
+                {
+                  organizationId: team.organizationId,
+                  organizationName: teamOrganization.name,
+                  role: team.role,
+                },
+              ]
+            : [],
       },
     }
   }
@@ -137,18 +138,14 @@ export const updateAdminUserBilling = defineAdminUseCase(
     const userSubscription = await getHighestPrioritySubscription(userId)
     const isOrgScopedMember = isOrgScopedSubscription(userSubscription, userId)
 
-    const [orgMembership] = await db
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
+    const teamMembership = await getUserTeamMembership(userId)
 
     const updateData: Partial<typeof userStats.$inferInsert> = {}
     const updated: string[] = []
     const warnings: string[] = []
 
     if (currentUsageLimit !== undefined) {
-      if (isOrgScopedMember && orgMembership) {
+      if (isOrgScopedMember && teamMembership) {
         warnings.push(
           'User is on an org-scoped subscription. Individual limits are ignored in favor of organization limits.'
         )
@@ -206,7 +203,7 @@ export const updateAdminUserBilling = defineAdminUseCase(
           }
         : null,
       newValues: updateData,
-      isTeamMember: !!orgMembership,
+      isTeamMember: teamMembership !== null,
     })
 
     return { data: { success: true as const, updated, warnings, reason } }

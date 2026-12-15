@@ -3,7 +3,7 @@ import {
   extractContextTokens,
   restoreSkillTriggerText,
   stripMentionTrigger,
-} from '@/components/workflow-editor/components/panel/components/copilot/components/user-input/utils'
+} from '@/components/mothership-chat/user-input/utils'
 import { isWorkspaceOwnedContext } from '@/lib/mothership/chat/context-ownership'
 import type { ChatContext } from '@/stores/panel'
 

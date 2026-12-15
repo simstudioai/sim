@@ -76,3 +76,29 @@ describe('website not-found fallback', () => {
     expect(await fallsBackToWebsite('/definitely-not-a-page', host)).toBe(expected)
   })
 })
+
+describe('cross-origin isolation', () => {
+  /** The headers Next sends for `pathname`: every matching rule applies, and a later key wins. */
+  async function headersFor(pathname: string) {
+    const { getPathMatch } = await import('next/dist/shared/lib/router/utils/path-match')
+    const values = new Map<string, string>()
+    for (const rule of (await nextConfig.headers?.()) ?? []) {
+      if (getPathMatch(rule.source)(pathname) === false) continue
+      for (const { key, value } of rule.headers) values.set(key, value)
+    }
+    return values
+  }
+
+  it.each(['/o/org-1/chat', '/o/org-1/connect', '/workspace/ws-1/workflows'])(
+    'keeps the app surface %s in one browsing-context group with the OAuth popup it opens',
+    async (pathname) => {
+      const [surface, popup] = await Promise.all([
+        headersFor(pathname),
+        headersFor('/oauth/chat-complete'),
+      ])
+      expect(surface.get('Cross-Origin-Opener-Policy')).toBe('same-origin-allow-popups')
+      expect(popup.get('Cross-Origin-Opener-Policy')).toBe('same-origin-allow-popups')
+      expect(surface.get('Cross-Origin-Embedder-Policy')).toBe('unsafe-none')
+    }
+  )
+})

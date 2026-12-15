@@ -113,7 +113,7 @@ import { handleUnifiedChatPost } from '@/lib/mothership/chat/post'
 import { chatRequestScope } from '@/lib/mothership/chat/request-scope'
 import { chatPubSub } from '@/lib/mothership/chat-status'
 import { abortRun } from '@/lib/mothership/request/application/controls'
-import { resolveWorkspaceShellOrganizationId } from '@/lib/workspaces/application/workspace-shell'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { GET as readChat } from '@/app/api/mothership/chats/[chatId]/route'
 
 const userIds: string[] = []
@@ -284,7 +284,7 @@ describe.runIf(Boolean(redisUrl))('chats in the organization shell', () => {
   })
 
   it('renders the guest workspace in the viewer’s own organization', async () => {
-    expect(await resolveWorkspaceShellOrganizationId(null, viewerId)).toBe(shellOrganizationId)
+    expect(await getViewerOrganizationId(viewerId)).toBe(shellOrganizationId)
   })
 
   it('sends and stops a workspace chat under the scope the shell derives, and refuses the organization', async () => {

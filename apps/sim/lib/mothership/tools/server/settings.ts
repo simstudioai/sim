@@ -1,6 +1,5 @@
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { z } from 'zod'
-import { ORGANIZATION_SETTINGS_ITEMS } from '@/components/settings/navigation'
 import {
   type MothershipSettingsInput,
   mothershipSettingsInputSchema,
@@ -19,6 +18,7 @@ import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-ke
 import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
 import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
@@ -58,6 +58,7 @@ import {
   updateOrganizationSettings,
 } from '@/lib/organizations/application/settings'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
+import { isOrganizationSettingsSection } from '@/lib/settings/section-availability'
 import { type SettingsSection, settingsSections } from '@/lib/settings/sections'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 import {
@@ -319,26 +320,29 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
       ? 'integrations'
       : section.uiSection
   if (context.scope === 'organization' && uiSection) {
-    const knownSection = ORGANIZATION_SETTINGS_ITEMS.find((item) => item.id === uiSection)
     const userId = resolvePrincipalSubjectUserId(context.principal)
     if (
-      knownSection &&
+      isOrganizationSettingsSection(uiSection) &&
       (!userId ||
         !(await authorizeOrganizationSettingsSection({
           organizationId: organizationInput(context).organizationId,
           userId,
-          section: knownSection.id,
+          section: uiSection,
         })))
     )
       return null
   }
+  const accountUserId =
+    context.scope === 'account' ? resolvePrincipalSubjectUserId(context.principal) : null
   const setupUrl = !uiSection
     ? undefined
     : context.scope === 'organization'
       ? organizationRoutes(organizationInput(context).organizationId).settingsSection(uiSection)
       : context.scope === 'workspace'
         ? `/workspace/${context.workspaceId}/settings/${uiSection}`
-        : `/account/settings/${uiSection}`
+        : section.id === 'billing' && accountUserId
+          ? await personalBillingPath(accountUserId)
+          : `/account/settings/${uiSection}`
   return {
     ...section,
     ...(setupUrl ? { setupUrl } : {}),

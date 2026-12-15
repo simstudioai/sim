@@ -14,7 +14,6 @@ import { cn } from '@sim/emcn-legacy'
 import { CircleStop } from '@sim/emcn-legacy/icons'
 import { useAssistantActionLayout } from '@/components/assistant-actions'
 import { useChatChrome, useChatSurface } from '@/components/mothership-chat/chat-surface-context'
-import type { AgentGroupItem } from '@/components/mothership-chat/message-content/components'
 import {
   AgentGroup,
   ChatContent,
@@ -22,29 +21,27 @@ import {
   Options,
   PendingTagIndicator,
 } from '@/components/mothership-chat/message-content/components'
+import { WatchActivity } from '@/components/mothership-chat/message-content/components/watch-activity/watch-activity'
+import { collectMessageSources } from '@/components/mothership-chat/message-content/message-sources'
+import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
 import {
+  type AgentGroupItem,
   hasAgentGroupItemContent,
   hasPendingAgentGroup,
-} from '@/components/mothership-chat/message-content/components/agent-group/agent-group-content'
+} from '@/lib/mothership/chat/agent-group'
 import {
   getTurnLiveIndicators,
   ownsTurnWait,
   type TurnLiveIndicators,
-} from '@/components/mothership-chat/message-content/components/agent-group/lane-activity'
-import { WatchActivity } from '@/components/mothership-chat/message-content/components/watch-activity/watch-activity'
-import { collectMessageSources } from '@/components/mothership-chat/message-content/message-sources'
+} from '@/lib/mothership/chat/lane-activity'
 import {
   deriveThinkingLabel,
   type MessageSegment,
   parseBlocks,
-} from '@/components/mothership-chat/message-content/parse-blocks'
-import { resolveMessageCitations } from '@/components/mothership-chat/message-content/resolve-citations'
-import { indexSourcesByUrl } from '@/components/mothership-chat/message-content/sources-by-url'
-import {
-  deriveMessagePhase,
-  type MessagePhase,
-} from '@/components/mothership-chat/message-content/tool-status'
+} from '@/lib/mothership/chat/parse-blocks'
+import { resolveMessageCitations } from '@/lib/mothership/chat/resolve-citations'
 import type { CredentialSubmissionPayload } from '@/lib/mothership/chat/special-tags'
+import { deriveMessagePhase, type MessagePhase } from '@/lib/mothership/chat/tool-status'
 import type { ContentBlock } from '@/lib/mothership/chat/types'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { useToolResourceTitles } from '@/hooks/mothership-chat/use-tool-resource-titles'

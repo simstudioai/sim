@@ -34,6 +34,7 @@ import {
   useTimezoneState,
   useUpdateTableRow,
 } from '@/app/(product)/_lib/data/tables'
+import { LOCALE } from '@/app/(product)/_lib/shared/time'
 
 interface RowModalProps {
   mode: 'add' | 'edit' | 'delete'
@@ -162,8 +163,8 @@ export function RowModal({
       <AlertDialog
         target={isOpen ? idsToDelete : null}
         onClose={onClose}
-        title={`Delete ${isSingleRow ? 'row' : `${deleteCount} rows`}`}
-        description={`Are you sure you want to delete ${isSingleRow ? 'this row' : `these ${deleteCount} rows`}? This will permanently remove all data in ${isSingleRow ? 'this row' : 'these rows'}. This action cannot be undone.`}
+        title={isSingleRow ? 'Delete row' : `Delete ${deleteCount.toLocaleString(LOCALE)} rows`}
+        description={`All data in ${isSingleRow ? 'this row' : 'these rows'} will be removed.`}
         confirmLabel='Delete'
         pendingLabel='Deleting…'
         pending={isSubmitting}
@@ -317,7 +318,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
         label={column.name}
         optional={!column.required}
         hint={hint}
-        value={formatValueForInput(value, column.type)}
+        value={formatValueForInput(value, column)}
         onChange={onChange}
         placeholder='{"key": "value"}'
         spellCheck={false}
@@ -352,7 +353,7 @@ function ColumnField({ column, value, timeZone, onChange }: ColumnFieldProps) {
       type={
         definition.inputMode === 'decimal' && !definition.acceptsFormattedInput ? 'number' : 'text'
       }
-      value={formatValueForInput(value, column.type)}
+      value={formatValueForInput(value, column)}
       onChange={onChange}
       placeholder={`Enter ${column.name}`}
     />
@@ -374,7 +375,7 @@ interface DateTimeFieldProps {
  * set; setting a time before any day uses today, in the zone or offset the value is edited in.
  */
 function DateTimeField({ column, value, timeZone, offset, hint, onChange }: DateTimeFieldProps) {
-  const storedValue = formatValueForInput(value, column.type)
+  const storedValue = formatValueForInput(value, column)
   const offsetParts = offset ? ttlValueToPickerParts(storedValue) : null
   const parts = offsetParts ?? dateValueToLocalParts(storedValue)
   const today = offsetParts

@@ -42,6 +42,7 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
+  fileAbsoluteHref,
   type FileDownloadSource,
   fileBrowserTypeLabel,
   filesParsers,
@@ -57,14 +58,13 @@ import {
   useCanOpenFileShare,
   useDeleteWorkspaceFile,
   useDeriveFileTitle,
-  useFileAccess,
   useRenameWorkspaceFile,
   useWorkspaceFileRecord,
   useWorkspaceFilesRoom,
   type WorkspaceFileRecord,
   workspaceFileRecordState,
 } from '@/app/(product)/_lib/data/files'
-import { useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
+import { useResourceListAccess, useWorkspaceFileFolders } from '@/app/(product)/_lib/data/folders'
 import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import { folderChain } from '@/app/(product)/_lib/folder-chain'
 
@@ -120,7 +120,7 @@ function nextModeAction(file: WorkspaceFileRecord, mode: PreviewMode) {
 export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   const router = useRouter()
   const embedded = useEmbeddedWorkspacePage()
-  const access = useFileAccess(workspaceId)
+  const access = useResourceListAccess(workspaceId, 'hideFilesTab')
   // A `workspace-files-changed` broadcast refetches this file and its folder trail, as on the list.
   useWorkspaceFilesRoom(workspaceId)
   const record = useWorkspaceFileRecord(workspaceId, fileId)
@@ -175,8 +175,10 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
     await saveRef.current()
   }, [])
 
+  // Cmd/Ctrl+S outside the editor; the editors save their own and mark the key handled.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if ((event.metaKey || event.ctrlKey) && event.key === 's') {
         event.preventDefault()
         void save()
@@ -209,7 +211,7 @@ export function FileView({ workspaceId, fileId, stream }: FileViewProps) {
   }, [file])
 
   const copyLink = useCallback(() => {
-    void copy(`${window.location.origin}/workspace/${workspaceId}/files/${fileId}`)
+    void copy(fileAbsoluteHref(workspaceId, fileId))
   }, [copy, workspaceId, fileId])
 
   const folderById = useMemo(

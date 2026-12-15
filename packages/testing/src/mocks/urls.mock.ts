@@ -83,10 +83,6 @@ function getEmailDomainImpl(): string {
   return baseDomain.startsWith('www.') ? baseDomain.substring(4) : baseDomain
 }
 
-function isLoopbackHostnameImpl(hostname: string): boolean {
-  return LOCALHOST_HOSTNAMES_MOCK.has(hostname)
-}
-
 /** Mirrors the real `stripWwwPrefix` from `@/lib/core/utils/urls`. */
 function stripWwwPrefix(host: string): string {
   return host.startsWith('www.') ? host.slice(4) : host
@@ -170,9 +166,7 @@ export const urlsMockFns = {
   mockGetBaseUrl: vi.fn(getBaseUrlImpl),
   mockGetInternalApiBaseUrl: vi.fn(getInternalApiBaseUrlImpl),
   mockEnsureAbsoluteUrl: vi.fn(ensureAbsoluteUrlImpl),
-  mockGetBaseDomain: vi.fn(getBaseDomainImpl),
   mockGetEmailDomain: vi.fn(getEmailDomainImpl),
-  mockIsLoopbackHostname: vi.fn(isLoopbackHostnameImpl),
   mockIsNonCanonicalSimHost: vi.fn(isNonCanonicalSimHostImpl),
   mockIsLocalhostUrl: vi.fn(isLocalhostUrlImpl),
   mockGetBrowserOrigin: vi.fn(getBrowserOriginImpl),
@@ -192,9 +186,7 @@ export function resetUrlsMock(): void {
   urlsMockFns.mockGetBaseUrl.mockReset().mockImplementation(getBaseUrlImpl)
   urlsMockFns.mockGetInternalApiBaseUrl.mockReset().mockImplementation(getInternalApiBaseUrlImpl)
   urlsMockFns.mockEnsureAbsoluteUrl.mockReset().mockImplementation(ensureAbsoluteUrlImpl)
-  urlsMockFns.mockGetBaseDomain.mockReset().mockImplementation(getBaseDomainImpl)
   urlsMockFns.mockGetEmailDomain.mockReset().mockImplementation(getEmailDomainImpl)
-  urlsMockFns.mockIsLoopbackHostname.mockReset().mockImplementation(isLoopbackHostnameImpl)
   urlsMockFns.mockIsNonCanonicalSimHost.mockReset().mockImplementation(isNonCanonicalSimHostImpl)
   urlsMockFns.mockIsLocalhostUrl.mockReset().mockImplementation(isLocalhostUrlImpl)
   urlsMockFns.mockGetBrowserOrigin.mockReset().mockImplementation(getBrowserOriginImpl)
@@ -217,14 +209,10 @@ export function resetUrlsMock(): void {
  */
 export const urlsMock = {
   SITE_URL: 'https://www.sim.ai',
-  LOCALHOST_HOSTNAMES: LOCALHOST_HOSTNAMES_MOCK,
-  CANONICAL_SITE_HOST: CANONICAL_SITE_HOST_MOCK,
   getBaseUrl: urlsMockFns.mockGetBaseUrl,
   getInternalApiBaseUrl: urlsMockFns.mockGetInternalApiBaseUrl,
   ensureAbsoluteUrl: urlsMockFns.mockEnsureAbsoluteUrl,
-  getBaseDomain: urlsMockFns.mockGetBaseDomain,
   getEmailDomain: urlsMockFns.mockGetEmailDomain,
-  isLoopbackHostname: urlsMockFns.mockIsLoopbackHostname,
   isNonCanonicalSimHost: urlsMockFns.mockIsNonCanonicalSimHost,
   isLocalhostUrl: urlsMockFns.mockIsLocalhostUrl,
   getBrowserOrigin: urlsMockFns.mockGetBrowserOrigin,

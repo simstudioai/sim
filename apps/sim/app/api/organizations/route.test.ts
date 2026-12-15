@@ -11,10 +11,11 @@ import {
   billingPlanHelpersMockFns,
 } from '@sim/testing/mocks/billing-plan-helpers.mock'
 import { billingSubscriptionUtilsMock } from '@sim/testing/mocks/billing-subscription-utils.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -41,12 +42,7 @@ vi.mock('@/lib/billing/organization', () => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
-
-vi.mock('@/lib/billing/organizations/create-organization', () => ({
-  OrganizationOwnerAlreadyInTeamError: class OrganizationOwnerAlreadyInTeamError extends Error {},
-  OrganizationSlugInvalidError: class OrganizationSlugInvalidError extends Error {},
-  OrganizationSlugTakenError: class OrganizationSlugTakenError extends Error {},
-}))
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 /** Mirrors the real predicate, which also admits the `team_*` credit tiers. */
 vi.mock('@/lib/billing/plan-helpers', () => billingPlanHelpersMock)
@@ -83,7 +79,7 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
       organizationId: 'legacy-org-id',
       role: 'owner',
       kind: 'team',
@@ -126,7 +122,7 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
       organizationId: 'org-1',
       role: 'member',
       kind: 'team',
@@ -158,7 +154,7 @@ describe('POST /api/organizations', () => {
       }),
       session: { id: 'session-1' },
     })
-    organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
       organizationId: 'legacy-org-id',
       role: 'owner',
       kind: 'team',

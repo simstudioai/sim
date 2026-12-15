@@ -5,8 +5,6 @@ const BILLING_ACCOUNT_DECISION_HEADER = 'x-sim-billing-account-decision'
 const BILLING_ATTRIBUTION_HEADER = 'x-sim-billing-attribution'
 const COPILOT_BILLING_PROTOCOL_HEADER = 'x-sim-billing-protocol'
 const BILLING_REQUEST_ID_HEADER = 'x-sim-billing-request-id'
-const BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES = 2048
-
 /** Copilot billing protocol markers, identical to the generated constant. */
 const COPILOT_BILLING_PROTOCOL = {
   attributed: 'attribution-v1',
@@ -168,7 +166,6 @@ export const billingAttributionMockFns = {
   mockGetWorkspaceBilledAccountUserId: vi.fn(),
   mockResolveWorkspaceBillingPayer: vi.fn(),
   mockResolveBillingAttribution: vi.fn(),
-  mockResolveOrganizationBillingPayer: vi.fn(),
   mockResolveOrganizationBillingAttribution: vi.fn(),
   mockResolveSystemOrganizationBillingAttribution: vi.fn(),
   mockAssertBillingAttributionOwner: vi.fn(),
@@ -197,7 +194,6 @@ export const billingAttributionMockFns = {
  */
 export const billingAttributionMock = {
   BILLING_ACCOUNT_DECISION_HEADER,
-  BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES,
   BILLING_ATTRIBUTION_HEADER,
   BILLING_REQUEST_ID_HEADER,
   COPILOT_BILLING_PROTOCOL,
@@ -224,7 +220,6 @@ export const billingAttributionMock = {
   getWorkspaceBilledAccountUserId: billingAttributionMockFns.mockGetWorkspaceBilledAccountUserId,
   resolveWorkspaceBillingPayer: billingAttributionMockFns.mockResolveWorkspaceBillingPayer,
   resolveBillingAttribution: billingAttributionMockFns.mockResolveBillingAttribution,
-  resolveOrganizationBillingPayer: billingAttributionMockFns.mockResolveOrganizationBillingPayer,
   resolveOrganizationBillingAttribution:
     billingAttributionMockFns.mockResolveOrganizationBillingAttribution,
   resolveSystemOrganizationBillingAttribution:

@@ -37,7 +37,7 @@ export function AdminPanel({ console: admin }: { console: AdminConsole }) {
     <SectionStack>
       <SettingsSection title='Administration'>
         {settings === null ? (
-          <FailureNotice message='Could not load admin settings' onRetry={admin.retrySettings} />
+          <FailureNotice message='Failed to load admin settings' onRetry={admin.retrySettings} />
         ) : (
           settings && (
             <>

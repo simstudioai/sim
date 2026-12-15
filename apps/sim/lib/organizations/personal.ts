@@ -1,4 +1,3 @@
-import { db } from '@sim/db'
 import {
   assistantToolPermission,
   copilotOrganizationRequestStops,
@@ -32,14 +31,21 @@ import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, getTableName, inArray, type SQL, sql } from 'drizzle-orm'
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
   enqueuePersonalOrganizationAuditTx,
   type PersonalOrganizationAuditActor,
 } from '@/lib/organizations/lifecycle-audit'
+import {
+  getPersonalOrganizationMembership,
+  getUserOrganization,
+} from '@/lib/organizations/membership-read'
 import {
   moveMeetingChatsTx,
   rehomePersonalOrganizationChatsTx,
@@ -48,20 +54,6 @@ import { enqueueOrganizationStoredObjectCleanup } from '@/lib/organizations/reso
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 
 const logger = createLogger('PersonalOrganization')
-
-/** The user's personal organization, or null when they have none (or belong to a team). */
-export async function getPersonalOrganizationId(
-  userId: string,
-  executor: DbOrTx = db
-): Promise<string | null> {
-  const [row] = await executor
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'personal')))
-    .limit(1)
-  return row?.organizationId ?? null
-}
 
 /**
  * Row-locks a personal organization for the rest of the transaction. Every insert of a row that
@@ -103,8 +95,28 @@ export async function acquirePersonalOrganizationWorkspaceLocksTx(
   tx: DbTransaction,
   userId: string
 ): Promise<void> {
-  const personalOrganizationId = await getPersonalOrganizationId(userId, tx)
-  if (personalOrganizationId) await acquireOrganizationWorkspaceLocksTx(tx, personalOrganizationId)
+  const personal = await getPersonalOrganizationMembership(userId, tx)
+  if (personal) await acquireOrganizationWorkspaceLocksTx(tx, personal.organizationId)
+}
+
+/**
+ * The locks converting the user's personal organization into a team (or retiring it) takes, in the
+ * order every join takes them: its workspaces, then the organization, then the user's billing
+ * identity. The conversion row-locks those workspaces, so it queues behind an in-flight acceptance
+ * instead of inverting with it. Returns the personal organization's id, or null when they have
+ * none; the user's billing identity is locked either way.
+ */
+export async function lockPersonalOrganizationForConversionTx(
+  tx: DbTransaction,
+  userId: string
+): Promise<string | null> {
+  const personal = await getPersonalOrganizationMembership(userId, tx)
+  if (personal) {
+    await acquireOrganizationWorkspaceLocksTx(tx, personal.organizationId)
+    await acquireOrganizationMutationLock(tx, personal.organizationId)
+  }
+  await acquireUserBillingIdentityLock(tx, userId)
+  return personal?.organizationId ?? null
 }
 
 /** A stable, valid, collision-free slug: users are unique, and so is their personal organization. */
@@ -130,12 +142,7 @@ export async function createPersonalOrganizationTx(
   organizationId = `org_${generateId()}`
 ): Promise<string | null> {
   await acquireUserBillingIdentityLock(tx, userId)
-  const [existing] = await tx
-    .select({ id: member.id })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1)
-  if (existing) return null
+  if (await getUserOrganization(userId, tx)) return null
   const [owner] = await tx
     .select({ name: user.name, email: user.email })
     .from(user)
@@ -240,12 +247,7 @@ export async function convertPersonalOrganizationToTeamTx(
   }
 ): Promise<ConvertPersonalOrganizationResult | null> {
   await acquireUserBillingIdentityLock(tx, userId)
-  const [personal] = await tx
-    .select({ organizationId: member.organizationId, memberId: member.id })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(and(eq(member.userId, userId), eq(organization.kind, 'personal')))
-    .limit(1)
+  const personal = await getPersonalOrganizationMembership(userId, tx)
   if (!personal) return null
   await lockPersonalOrganizationTx(tx, personal.organizationId)
 
@@ -511,14 +513,6 @@ export async function findCascadingOrganizationContentTx(
  * those guards, rather than losing them.
  */
 async function assertNothingCascadesTx(tx: DbTransaction, organizationId: string) {
-  const members = await tx
-    .select({ userId: member.userId })
-    .from(member)
-    .where(eq(member.organizationId, organizationId))
-    .limit(2)
-  if (members.length > 1) {
-    throw new OrchestrationError('conflict', 'A personal organization has more than one member.')
-  }
   const table = await findCascadingOrganizationContentTx(tx, organizationId)
   if (table) {
     logger.error('Personal organization holds rows that would cascade away on retirement', {
@@ -568,8 +562,8 @@ export async function retirePersonalOrganizationTx(
     actor,
   }: { userId: string; targetOrganizationId: string; actor: PersonalOrganizationAuditActor }
 ): Promise<RetirePersonalOrganizationResult> {
-  const personalOrganizationId = await getPersonalOrganizationId(userId, tx)
-  if (!personalOrganizationId) {
+  const personal = await getPersonalOrganizationMembership(userId, tx)
+  if (!personal) {
     return {
       retiredOrganizationId: null,
       detachedWorkspaceIds: [],
@@ -578,9 +572,7 @@ export async function retirePersonalOrganizationTx(
       deletedCounts: {},
     }
   }
-  if (personalOrganizationId === targetOrganizationId) {
-    throw new Error('A personal organization cannot be retired into itself')
-  }
+  const personalOrganizationId = personal.organizationId
   await acquireOrganizationWorkspaceLocksTx(tx, personalOrganizationId)
   await lockPersonalOrganizationTx(tx, personalOrganizationId)
 

@@ -24,11 +24,11 @@ import {
 import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import type { OrganizationSettingsSection } from '@/components/settings/navigation'
 import { isSubscriptionBackedEntitlement } from '@/lib/billing/core/subscription'
 import { isEnterprise } from '@/lib/billing/plan-helpers'
 import { USABLE_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import type { DbOrTx } from '@/lib/db/types'
+import type { OrganizationSettingsSection } from '@/lib/settings/section-availability'
 import { getCustomBlockUsageCounts } from '@/lib/workflows/custom-blocks/operations'
 import { CUSTOM_BLOCK_TYPE_PREFIX } from '@/blocks/custom/build-config'
 

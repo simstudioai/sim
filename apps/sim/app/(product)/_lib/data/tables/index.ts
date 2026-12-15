@@ -152,17 +152,13 @@ export type { InputFormatField } from '@/lib/workflows/types'
 export { getUserColor, USER_COLORS } from '@/lib/workspaces/colors'
 /** Add to Chat opens a new chat with the selection as a draft, the same way the Files tab does. */
 export { useAddToChat } from '@/app/(product)/_lib/data/files/add-to-chat'
-export { useTroubleshootRun } from '@/app/(product)/_lib/data/tables/execution'
-export { useWorkspaceUserPermissions } from '@/app/(product)/_lib/data/tables/permissions'
+export { useTableCsvExport } from '@/app/(product)/_lib/data/tables/csv-export'
 export { useTableRecord } from '@/app/(product)/_lib/data/tables/record'
 export { type RemoteTableSelection, useTableRoom } from '@/app/(product)/_lib/data/tables/room'
 export { ALL_ENRICHMENTS, getEnrichment } from '@/enrichments/registry'
 export type { EnrichmentConfig } from '@/enrichments/types'
 export { type TimezoneState, useTimezone, useTimezoneState } from '@/hooks/queries/general-settings'
 export {
-  consumeInitiatedExport,
-  downloadExportResult,
-  exportTable,
   tableRowsInfiniteOptions,
   useAddTableColumn,
   useAddWorkflowGroup,
@@ -180,7 +176,6 @@ export {
   useDeleteTableRowsAsync,
   useDeleteWorkflowGroup,
   useEnrichmentDetail,
-  useExportTable,
   useFindTableRows,
   useInfiniteTableRows,
   useRenameTable,
@@ -193,7 +188,6 @@ export {
   useUpdateTableMetadata,
   useUpdateTableRow,
   useUpdateWorkflowGroup,
-  useWorkspaceExportJobs,
 } from '@/hooks/queries/tables'
 export {
   countLoadedTableRows,

@@ -13,7 +13,6 @@ import { vi } from 'vitest'
 export const stripeClientMock = {
   requireStripeClient: vi.fn(),
   getStripeClient: vi.fn(),
-  hasValidStripeCredentials: vi.fn(() => true),
 }
 
 /**

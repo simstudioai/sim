@@ -24,10 +24,6 @@ export const chatCleanupMockFns = {
     deleted: 0,
     failed: 0,
   })),
-  mockDeleteStorageFiles: vi.fn(async (_files: unknown[], _label: string) => ({
-    filesDeleted: 0,
-    filesFailed: 0,
-  })),
   mockOrganizationAttachmentsStillReferenced: vi.fn(async (_files: unknown[]) => new Set<string>()),
 }
 
@@ -35,7 +31,5 @@ export const chatCleanupMockFns = {
 export const chatCleanupMock = {
   prepareChatCleanup: chatCleanupMockFns.mockPrepareChatCleanup,
   cleanupCopilotBackend: chatCleanupMockFns.mockCleanupCopilotBackend,
-  deleteStorageFiles: chatCleanupMockFns.mockDeleteStorageFiles,
-  organizationAttachmentsStillReferenced:
     chatCleanupMockFns.mockOrganizationAttachmentsStillReferenced,
 }

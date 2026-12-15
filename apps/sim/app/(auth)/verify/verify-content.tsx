@@ -42,9 +42,9 @@ function VerificationForm({
         title={isVerified ? 'Email verified' : 'Verify your email'}
         description={
           isVerified
-            ? 'Redirecting...'
+            ? 'Redirecting…'
             : !isEmailVerificationEnabled
-              ? 'Email verification is disabled. Redirecting...'
+              ? 'Email verification is disabled. Redirecting…'
               : hasEmailService
                 ? `We sent a verification code to ${email || 'your email'}`
                 : !isProduction

@@ -219,14 +219,14 @@ function ServiceAccountSource({
       )}
       {sources.isError && !sources.isFetchNextPageError && (
         <FailureNotice
-          message={getErrorMessage(sources.error, 'Could not load connections')}
+          message={getErrorMessage(sources.error, 'Failed to load connections')}
           retrying={sources.isFetching}
           onRetry={() => void sources.refetch()}
         />
       )}
       {sources.isFetchNextPageError ? (
         <FailureNotice
-          message={getErrorMessage(sources.error, 'Could not load more connections')}
+          message={getErrorMessage(sources.error, 'Failed to load more connections')}
           retrying={sources.isFetchingNextPage}
           onRetry={() => void sources.fetchNextPage()}
         />

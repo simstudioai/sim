@@ -1,8 +1,6 @@
 'use client'
 
-import { getErrorMessage } from '@sim/utils/errors'
 import { workspacePath } from '@/lib/navigation/paths'
-import { toast } from '@/lib/toast/sink'
 import { useRunPageCommands } from '@/app/(product)/_components/workspace/logs/live-runs/page-commands'
 import {
   type RunFilterOption,
@@ -13,7 +11,6 @@ import { useWorkspaceNavigation } from '@/app/(product)/_components/workspace/wo
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   RUN_TRIGGER_OPTIONS,
-  type RunCommandsTarget,
   runExportHref,
   useLiveRuns,
   useRunCommands,
@@ -44,27 +41,12 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
   const exportHref = runExportHref(workspaceId, view)
   useRunPageCommands({ exportHref, canExport: commands.canExport })
 
-  const stop = async (target: RunCommandsTarget, workflowId: string) => {
-    try {
-      await commands.stop(workflowId, target.executionId)
-      toast.success('Run stopped')
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to stop run'))
-    }
-  }
-  const retry = async (target: RunCommandsTarget, workflowId: string) => {
-    try {
-      await commands.retry(workflowId, target.executionId)
-      toast.success('Retry started')
-    } catch {
-      toast.error('Failed to retry execution')
-    }
-  }
   const openWorkflow = (workflowId: string) =>
-    window.open(
-      workspacePath(workspaceId, `workflows/${encodeURIComponent(workflowId)}`),
-      '_blank',
-      'noopener,noreferrer'
+    push(
+      platformHref(
+        workspacePath(workspaceId, `workflows/${encodeURIComponent(workflowId)}`),
+        search
+      )
     )
   const openSnapshot = (executionId: string) =>
     push(
@@ -91,7 +73,7 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
                 label: commands.retrying ? 'Retrying…' : 'Retry',
                 icon: 'I055' as const,
                 disabled: commands.retrying,
-                onSelect: () => void retry(target, workflowId),
+                onSelect: () => void commands.retry(workflowId, target.executionId),
               },
             ]
           : []),
@@ -102,7 +84,7 @@ export function LiveRuns({ workspaceId, integrationTriggers }: LiveRunsProps) {
                 label: stopping ? 'Stopping…' : 'Stop run',
                 icon: 'I035' as const,
                 disabled: stopping,
-                onSelect: () => void stop(target, workflowId),
+                onSelect: () => void commands.stop(workflowId, target.executionId),
               },
             ]
           : []),

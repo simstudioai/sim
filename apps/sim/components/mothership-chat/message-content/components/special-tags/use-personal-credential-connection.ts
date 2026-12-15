@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from '@sim/emcn-legacy'
-import { useCredentialWorkspaceId } from '@/components/mothership-chat/message-content/components/special-tags/credential-workspace-context'
 import type { PersonalCredential } from '@/lib/api/contracts/credentials'
 import {
   createOAuthChatAttempt,
@@ -16,6 +15,7 @@ import {
 } from '@/lib/credentials/oauth-chat-attempt'
 import { getDesktopBridge } from '@/lib/desktop'
 import { resolveOAuthServiceForSlug } from '@/lib/integrations/oauth-service'
+import { useCredentialWorkspaceId } from '@/hooks/mothership-chat/credential-workspace-context'
 import {
   usePersonalCredentials,
   useStartPersonalCredentialConnection,

@@ -4,13 +4,13 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { billingSwitchPlanContract } from '@/lib/api/contracts/subscription'
-import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { useSubscriptionUpgrade } from '@/lib/billing/client/upgrade'
 import { CREDIT_TIERS } from '@/lib/billing/constants'
 import { getPlanTierCredits, isEnterprise, isFree, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import { toast } from '@/lib/toast/sink'
 import { useAwsMarketplaceBilling } from '@/hooks/queries/aws-marketplace'
 import { invalidateWorkspaceUsage } from '@/hooks/queries/utils/invalidate-usage'
+import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
@@ -19,9 +19,19 @@ const MAX_TIER = CREDIT_TIERS[1]
 
 type TargetPlan = 'pro' | 'team'
 
+/** The organization's current plan, as its billing summary reads it. */
+export interface PlanBilling {
+  plan: string
+  status: string | null
+  isPaid: boolean
+  billingInterval: 'month' | 'year'
+}
+
 interface UseUpgradeStateOptions {
-  hostContext: WorkspaceHostContext
-  workspaceId: string
+  organizationId: string
+  /** A personal organization's plan is its owner's own, checked out without the organization. */
+  personal: boolean
+  billing: PlanBilling
 }
 
 interface UpgradeState {
@@ -40,7 +50,7 @@ interface UpgradeState {
   }
   showUpgradePlans: boolean
   billedThroughMarketplace: boolean
-  /** How this workspace is billed could not be read, so plans stay hidden until a retry succeeds. */
+  /** How this organization is billed could not be read, so plans stay hidden until a retry. */
   billingLookupFailed: boolean
   isRetryingBillingLookup: boolean
   retryBillingLookup: () => void
@@ -61,64 +71,66 @@ interface UpgradeState {
 }
 
 /**
- * Plan-selection state hook for the Upgrade page. Surfaces only what the plan
- * cards and billing-period toggle need: the resolved tier, upgrade/downgrade/
- * interval-switch handlers, and whether to show the upgrade plans at all.
+ * Plan-selection state for an organization's plans page. Surfaces only what the plan cards and
+ * billing-period toggle need: the resolved tier, upgrade/downgrade/interval-switch handlers, and
+ * whether to show the upgrade plans at all.
  *
- * Plan and billing management (payment method, cancellation, invoices, usage
- * limits) lives on the Billing settings page, not here.
+ * Plan and billing management (payment method, cancellation, invoices, usage limits) lives on the
+ * organization's Subscription settings, not here.
  */
 export function useUpgradeState({
-  hostContext,
-  workspaceId,
+  organizationId,
+  personal,
+  billing,
 }: UseUpgradeStateOptions): UpgradeState {
   const { handleUpgrade } = useSubscriptionUpgrade()
   const queryClient = useQueryClient()
-  const { ownerBilling } = hostContext
-  const marketplace = useAwsMarketplaceBilling(hostContext.hostOrganizationId ?? null)
-  const [isAnnual, setIsAnnual] = useState(
-    !ownerBilling.isPaid || ownerBilling.billingInterval === 'year'
-  )
+  /** A personal plan bought on AWS Marketplace is licensed to the owner's account. */
+  const marketplace = useAwsMarketplaceBilling(personal ? null : organizationId)
+  const [isAnnual, setIsAnnual] = useState(!billing.isPaid || billing.billingInterval === 'year')
 
   const subscription = {
-    isFree: isFree(ownerBilling.plan),
-    isPro: isPro(ownerBilling.plan),
-    isTeam: isTeam(ownerBilling.plan),
-    isEnterprise: isEnterprise(ownerBilling.plan),
-    isPaid: ownerBilling.isPaid,
-    isOrgScoped: Boolean(hostContext.hostOrganizationId),
-    plan: ownerBilling.plan,
-    status: ownerBilling.status ?? 'inactive',
+    isFree: isFree(billing.plan),
+    isPro: isPro(billing.plan),
+    isTeam: isTeam(billing.plan),
+    isEnterprise: isEnterprise(billing.plan),
+    isPaid: billing.isPaid,
+    isOrgScoped: !personal,
+    plan: billing.plan,
+    status: billing.status ?? 'inactive',
   }
 
   const isLegacyPlan = subscription.plan === 'pro' || subscription.plan === 'team'
 
   /**
-   * Keeps the toggle aligned when the host context refreshes after a plan change.
+   * Keeps the toggle aligned when the billing summary refreshes after a plan change.
    */
   useEffect(() => {
     if (subscription.isPaid) {
-      setIsAnnual(ownerBilling.billingInterval === 'year')
+      setIsAnnual(billing.billingInterval === 'year')
     }
-  }, [ownerBilling.billingInterval, subscription.isPaid])
+  }, [billing.billingInterval, subscription.isPaid])
 
   /**
-   * A non-redirect plan switch settles server-side immediately, so every read that
-   * describes the plan has to be refetched — the host context the page renders from,
-   * the subscription/usage reads the billing surfaces share, the proration invoice the
-   * switch just produced, and the workspace credit availability that drives the credits
-   * chip and the run gate.
+   * A non-redirect plan switch settles server-side immediately, so every read that describes the
+   * plan has to be refetched — the billing summary the page renders from, the host context of
+   * every workspace it pays for, the subscription/usage reads the billing surfaces share, the
+   * proration invoice the switch just produced, and the workspace credit availability that drives
+   * the credits chip and the run gate.
    */
   const refreshBillingState = useCallback(
     () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: workspaceHostKeys.detail(workspaceId) }),
+        queryClient.invalidateQueries({
+          queryKey: organizationKeys.billingSummary(organizationId),
+        }),
+        queryClient.invalidateQueries({ queryKey: workspaceHostKeys.all }),
         queryClient.invalidateQueries({ queryKey: subscriptionKeys.users() }),
         queryClient.invalidateQueries({ queryKey: subscriptionKeys.usage() }),
         queryClient.invalidateQueries({ queryKey: subscriptionKeys.invoicesAll() }),
         invalidateWorkspaceUsage(queryClient),
       ]),
-    [queryClient, workspaceId]
+    [queryClient, organizationId]
   )
 
   const doUpgrade = useCallback(
@@ -128,18 +140,16 @@ export function useUpgradeState({
           creditTier,
           annual: isAnnual,
           skipTrial: options?.skipTrial,
-          ...(hostContext.hostOrganizationId
-            ? { organizationId: hostContext.hostOrganizationId }
-            : {}),
+          ...(personal ? {} : { organizationId }),
         })
       } catch (error) {
         toast.error(getErrorMessage(error, 'Unknown error occurred'))
       }
     },
-    [handleUpgrade, hostContext.hostOrganizationId, isAnnual]
+    [handleUpgrade, personal, organizationId, isAnnual]
   )
 
-  const currentInterval = ownerBilling.billingInterval
+  const currentInterval = billing.billingInterval
 
   const handleSwitchInterval = useCallback(
     async (interval: 'month' | 'year') => {
@@ -149,11 +159,11 @@ export function useUpgradeState({
         )
       }
       await requestJson(billingSwitchPlanContract, {
-        body: { targetPlanName: subscription.plan, interval, workspaceId },
+        body: { targetPlanName: subscription.plan, interval, organizationId },
       })
       await refreshBillingState()
     },
-    [isLegacyPlan, refreshBillingState, subscription.plan, workspaceId]
+    [isLegacyPlan, refreshBillingState, subscription.plan, organizationId]
   )
 
   const currentCredits = getPlanTierCredits(subscription.plan)
@@ -179,14 +189,14 @@ export function useUpgradeState({
         body: {
           targetPlanName: `${planType}_${MAX_TIER.credits}`,
           interval: isAnnual ? 'year' : 'month',
-          workspaceId,
+          organizationId,
         },
       })
       await refreshBillingState()
     } catch (e) {
       toast.error(getErrorMessage(e, 'Failed to upgrade'))
     }
-  }, [subscription.isTeam, isAnnual, refreshBillingState, workspaceId])
+  }, [subscription.isTeam, isAnnual, refreshBillingState, organizationId])
 
   const onUpgradeToOtherTier = useCallback(async () => {
     const onMax =
@@ -196,13 +206,13 @@ export function useUpgradeState({
     const targetPlanName = `${planType}_${targetTier.credits}`
     try {
       await requestJson(billingSwitchPlanContract, {
-        body: { targetPlanName, workspaceId },
+        body: { targetPlanName, organizationId },
       })
       await refreshBillingState()
     } catch (e) {
       toast.error(getErrorMessage(e, 'Failed to switch plan'))
     }
-  }, [subscription.plan, subscription.isTeam, refreshBillingState, workspaceId])
+  }, [subscription.plan, subscription.isTeam, refreshBillingState, organizationId])
 
   return {
     isLoading: false,

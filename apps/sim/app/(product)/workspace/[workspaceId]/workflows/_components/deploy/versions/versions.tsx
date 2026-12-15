@@ -5,7 +5,8 @@ import { DataTable } from '@sim/emcn/data-display'
 import { Input } from '@sim/emcn/field/inputs'
 import { Menu, type MenuAction } from '@sim/emcn/menu'
 import { OverflowText } from '@sim/emcn/overflow-text'
-import { StatusText } from '@sim/emcn/status'
+import { InlineNotice, StatusText } from '@sim/emcn/status'
+import { getErrorMessage } from '@sim/utils/errors'
 import { useMinuteClock } from '@/app/(product)/_lib/data/clock'
 import {
   type DeploymentVersion,
@@ -60,6 +61,7 @@ export function Versions({
   onLoad,
 }: VersionsProps) {
   const [rename, setRename] = useState<RenameState | null>(null)
+  const [renameError, setRenameError] = useState<string | null>(null)
   const renameMutation = useUpdateDeploymentVersion()
   const now = useMinuteClock()
 
@@ -77,9 +79,14 @@ export function Versions({
       setRename(null)
       return
     }
+    setRenameError(null)
     renameMutation.mutate(
       { workflowId, version: rename.version, name: value },
-      { onSuccess: () => setRename(null) }
+      {
+        onSuccess: () => setRename(null),
+        // The name stays in the field, so the person can retry or press Escape to keep the old one.
+        onError: (error) => setRenameError(getErrorMessage(error, 'Failed to rename the version')),
+      }
     )
   }
 
@@ -91,11 +98,13 @@ export function Versions({
         id: 'rename',
         label: 'Rename',
         icon: 'I036',
-        onSelect: () =>
+        onSelect: () => {
+          setRenameError(null)
           setRename({
             version: version.version,
             value: version.name || `v${version.version}`,
-          }),
+          })
+        },
       },
       {
         id: 'describe',
@@ -145,9 +154,13 @@ export function Versions({
                 version={version.version}
                 value={renameValue}
                 saving={renameMutation.isPending}
+                invalid={renameError !== null}
                 onChange={(value) => setRename({ version: version.version, value })}
                 onSubmit={saveRename}
-                onCancel={() => setRename(null)}
+                onCancel={() => {
+                  setRenameError(null)
+                  setRename(null)
+                }}
               />
             ) : (
               version.name && <OverflowText text={version.name}>{version.name}</OverflowText>
@@ -168,20 +181,34 @@ export function Versions({
     }
   })
 
-  return <DataTable title='Versions' titleHidden columns={COLUMNS} rows={rows} />
+  return (
+    <>
+      {renameError && <InlineNotice intent='danger' message={renameError} />}
+      <DataTable title='Versions' titleHidden columns={COLUMNS} rows={rows} />
+    </>
+  )
 }
 
 interface RenameFieldProps {
   version: number
   value: string
   saving: boolean
+  invalid: boolean
   onChange: (value: string) => void
   onSubmit: () => void
   onCancel: () => void
 }
 
 /** The version's name in place: Enter or leaving the field saves it, Escape keeps the old one. */
-function RenameField({ version, value, saving, onChange, onSubmit, onCancel }: RenameFieldProps) {
+function RenameField({
+  version,
+  value,
+  saving,
+  invalid,
+  onChange,
+  onSubmit,
+  onCancel,
+}: RenameFieldProps) {
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     input.current?.focus()
@@ -209,6 +236,7 @@ function RenameField({ version, value, saving, onChange, onSubmit, onCancel }: R
         onBlur={onSubmit}
         maxLength={100}
         disabled={saving}
+        invalid={invalid}
         autoComplete='off'
         spellCheck={false}
         inputRef={input}
