@@ -346,12 +346,7 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         }
 
         try {
-          // A refresh response may leave `scope` out to mean it is unchanged.
-          await provider.saveTokens({
-            ...refreshed,
-            scope: refreshed.scope ?? tokens.scope,
-            issuer,
-          })
+          await provider.saveTokens({ ...refreshed, issuer })
         } catch (error) {
           if (isGrantChanged(error)) return recoverFromChangedGrant(audience)
           throw error

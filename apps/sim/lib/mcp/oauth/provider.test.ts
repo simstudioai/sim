@@ -125,7 +125,7 @@ interface RecordedRequest {
  * A tenant whose discovery keeps naming itself as the authorization server while pointing one
  * endpoint elsewhere, which the SDK's issuer binding does not notice.
  */
-function tenant(endpoints: { authorize?: string; token?: string } = {}) {
+function tenant(endpoints: { authorize?: string; token?: string; answer?: () => Response } = {}) {
   const requests: RecordedRequest[] = []
   const fetchFn = async (input: string | URL, init?: RequestInit) => {
     const url = String(input)
@@ -147,7 +147,10 @@ function tenant(endpoints: { authorize?: string; token?: string } = {}) {
         response_types_supported: ['code'],
         code_challenge_methods_supported: ['S256'],
       })
-    return json({ access_token: 'issued', token_type: 'bearer', refresh_token: 'rotated' })
+    return (
+      endpoints.answer?.() ??
+      json({ access_token: 'issued', token_type: 'bearer', refresh_token: 'rotated' })
+    )
   }
   const posts = () => requests.filter((request) => request.method === 'POST')
   return { fetchFn, posts }
@@ -262,4 +265,56 @@ describe('a registration pinned to its authorization origin', () => {
       expect(post.authorization).toBeNull()
     }
   )
+
+  /** The SDK path an MCP session refreshes on, which shares the grant the REST reads use. */
+  describe("a person's grant on a pinned registration", () => {
+    const personalGrant = () => {
+      const saves: unknown[] = []
+      const provider = new ManagedMcpOauthProvider({
+        clientRow: { ...grantRow(), clientInformation: null, tokens: null },
+        serverUrl: TENANT_MCP,
+        preregistered: PINNED_CLIENT,
+        tokens: {
+          access_token: 'held',
+          token_type: 'bearer',
+          refresh_token: 'held-refresh',
+          scope: 'MCP SEARCH offline_access',
+          issuer: TENANT,
+        },
+        onSaveTokens: async (tokens) => {
+          saves.push(tokens)
+        },
+      })
+      return { provider, saves }
+    }
+
+    it.each(['invalid_client', 'unauthorized_client'])(
+      'survives the server refusing the organization client with %s',
+      async (error) => {
+        const { provider, saves } = personalGrant()
+        const server = tenant({
+          answer: () =>
+            new Response(JSON.stringify({ error }), {
+              status: 401,
+              headers: { 'content-type': 'application/json' },
+            }),
+        })
+        await expect(
+          auth(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+        ).rejects.toThrow()
+        expect(saves).toEqual([])
+        expect(provider.tokens()?.refresh_token).toBe('held-refresh')
+      }
+    )
+
+    it('keeps its recorded scopes when a refresh response leaves them out', async () => {
+      const { provider, saves } = personalGrant()
+      await expect(
+        auth(provider, { serverUrl: TENANT_MCP, fetchFn: tenant().fetchFn })
+      ).resolves.toBe('AUTHORIZED')
+      expect(saves).toEqual([
+        expect.objectContaining({ access_token: 'issued', scope: 'MCP SEARCH offline_access' }),
+      ])
+    })
+  })
 })

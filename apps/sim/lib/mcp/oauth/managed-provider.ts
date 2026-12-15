@@ -123,8 +123,14 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    await this.onSaveTokens(tokens)
-    this.currentTokens = tokens
+    // A refresh response may leave `scope` out to mean it is unchanged. A pinned registration's
+    // grant is read for its scopes, so the record is carried over rather than dropped.
+    const saved =
+      this.preregistered?.authorizationOrigin && !tokens.scope && this.currentTokens?.scope
+        ? { ...tokens, scope: this.currentTokens.scope }
+        : tokens
+    await this.onSaveTokens(saved)
+    this.currentTokens = saved
   }
 
   async redirectToAuthorization(authorizationUrl: URL): Promise<void> {
@@ -152,6 +158,9 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   async invalidateCredentials(
     scope: 'all' | 'client' | 'tokens' | 'verifier' | 'discovery'
   ): Promise<void> {
+    // The SDK asks for 'all' when the server refuses the client itself. A pinned client is the
+    // organization's static registration, which discarding a person's grant cannot repair.
+    if (scope === 'all' && this.preregistered?.authorizationOrigin) return
     if (scope === 'all' || scope === 'client') {
       await clearClient(this.clientRow.id)
       this.clientRow.clientInformation = null
