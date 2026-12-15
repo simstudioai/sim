@@ -20,6 +20,7 @@ import { lockPersonalEnvMap } from '@/lib/credentials/env-locks'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   getEffectiveWorkspacePermission,
+  getWorkspaceWithOwner,
   hasWorkspaceAdminAccess,
 } from '@/lib/workspaces/permissions/utils'
 
@@ -222,13 +223,15 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
   workspaceId: string
   envKeys: string[]
   userId: string
+  executor?: DbOrTx
 }): Promise<WorkspaceEnvKeyAdminAccess> {
   const { workspaceId, envKeys, userId } = params
+  const executor = params.executor ?? db
   const keys = Array.from(new Set(envKeys))
   if (keys.length === 0) return { adminKeys: new Set(), knownKeys: new Set() }
 
   const [rows, storedKeys] = await Promise.all([
-    db
+    executor
       .select({
         envKey: credential.envKey,
         role: credentialMember.role,
@@ -246,7 +249,7 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
           inArray(credential.envKey, keys)
         )
       ),
-    getStoredWorkspaceEnvKeys(workspaceId),
+    getStoredWorkspaceEnvKeys(workspaceId, executor),
   ])
 
   const knownKeys = new Set(keys.filter((key) => storedKeys.has(key)))
@@ -257,6 +260,28 @@ export async function getWorkspaceEnvKeyAdminAccess(params: {
     if (row.role === 'admin' && row.status === 'active') adminKeys.add(row.envKey)
   }
   return { adminKeys, knownKeys }
+}
+
+/**
+ * The keys of a save that its user may not change, checked again inside the save's transaction
+ * once it holds `lockWorkspaceEnvMap`. Saves authorize before their transaction, and the first
+ * value saved under a name someone else reserved hands the record over under this same lock, so a
+ * save the reserver authorized before that would otherwise land after it as a rotation: replacing
+ * the value and, through the secrets API, making it visible again. Same rule as the authorization:
+ * a key that already exists needs a workspace admin or an admin of that key.
+ */
+export async function getUnwritableWorkspaceEnvKeys(
+  tx: DbTransaction,
+  params: { workspaceId: string; envKeys: string[]; userId: string }
+): Promise<string[]> {
+  const { adminKeys, knownKeys } = await getWorkspaceEnvKeyAdminAccess({ ...params, executor: tx })
+  const unwritable = params.envKeys.filter((key) => knownKeys.has(key) && !adminKeys.has(key))
+  if (unwritable.length === 0) return []
+  const ws = await getWorkspaceWithOwner(params.workspaceId, { executor: tx })
+  const workspaceAdmin =
+    ws !== null &&
+    permissionSatisfies(await getEffectiveWorkspacePermission(params.userId, ws, tx), 'admin')
+  return workspaceAdmin ? [] : unwritable
 }
 
 interface AccessibleEnvCredential {
@@ -430,8 +455,14 @@ export async function syncWorkspaceEnvCredentials(params: {
  * Hands workspace env records that existed before their key had a value to the person saving the
  * first value. The credentials API creates a record for any name and makes its creator the
  * record's admin, so without this, whoever reserved a name could read the value a workspace admin
- * later saves under it. Unless the saver created the record, the saver becomes its admin and every
- * other admin a member. Revoked memberships stay revoked.
+ * later saves under it. Unless the saver created the record, the saver becomes its active admin,
+ * every other admin a member (another member's revoked membership stays revoked), and the record
+ * stops being visible (`unredacted`) to every member unless the saver marks it so.
+ *
+ * Runs under the save's `lockWorkspaceEnvMap` and keeps the records locked until the save commits.
+ * Admin writes re-check admin under the record lock (`lockCredentialForAdminWrite`) and saves
+ * under the map lock (`getUnwritableWorkspaceEnvKeys`), so a grant, visibility change or value the
+ * reserver sent before this ran cannot land after it.
  */
 async function giveReservedWorkspaceEnvCredentialsToSaver(params: {
   workspaceId: string
@@ -452,11 +483,16 @@ async function giveReservedWorkspaceEnvCredentialsToSaver(params: {
         inArray(credential.envKey, envKeys)
       )
     )
+    .for('update')
   const credentialIds = reserved
     .filter((row) => row.createdBy !== actingUserId)
     .map((row) => row.id)
 
   for (const ids of chunkArray(credentialIds, ENV_CREDENTIAL_WRITE_CHUNK_SIZE)) {
+    await executor
+      .update(credential)
+      .set({ unredacted: false, updatedAt: now })
+      .where(inArray(credential.id, ids))
     await executor
       .update(credentialMember)
       .set({ role: 'member', updatedAt: now })
