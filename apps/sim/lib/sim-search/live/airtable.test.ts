@@ -146,7 +146,7 @@ describe('Airtable live search boundary', () => {
   it('reports skipped bases and tables and per-table overflow as partial without a cursor', async () => {
     const bases = [
       { id: 'appNONENONENONENO', permissionLevel: 'none' },
-      ...Array.from({ length: 6 }, (_, index) => ({
+      ...Array.from({ length: 8 }, (_, index) => ({
         id: `app${String(index).repeat(14)}`,
         permissionLevel: 'read',
       })),
@@ -158,13 +158,37 @@ describe('Airtable live search boundary', () => {
       return { records: [record], offset: 'more' }
     })
     const page = await searchAirtable(client, input)
-    expect(calls).toHaveLength(1 + 5 + 5 * 3)
+    expect(calls).toHaveLength(1 + 7 + 7 * 3)
+    expect(calls.some(([path]) => path.includes('7'.repeat(14)))).toBe(false)
     expect(calls.some(([path]) => path.includes('appNONENONENONENO'))).toBe(false)
     expect(page).toMatchObject({ partial: true, hasMore: true })
     expect(page.nextCursor).toBeUndefined()
     expect(page.documents).toHaveLength(10)
-    expect(page.message).toContain('Only the first 5 readable bases were searched.')
+    expect(page.message).toContain('Only the first 7 readable bases were searched.')
     expect(page.message).toContain('Only 3 of 5 tables')
+  })
+
+  it('gives the tables of fewer bases the requests more bases would use, up to 10 per base', async () => {
+    const { client, calls } = airtable((path) => {
+      if (path === '/v0/meta/bases')
+        return {
+          bases: [
+            { id: BASE, permissionLevel: 'read' },
+            { id: OTHER_BASE, permissionLevel: 'read' },
+          ],
+        }
+      if (path.endsWith('/tables'))
+        return { tables: Array.from({ length: 15 }, (_, index) => table(tableId(index))) }
+      return { records: [] }
+    })
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const search = searchAirtable(client, input)
+    await vi.runAllTimersAsync()
+    const page = await search
+    const searched = calls.filter(([path]) => path.endsWith('/listRecords')).map(([path]) => path)
+    for (const base of [BASE, OTHER_BASE])
+      expect(searched.filter((path) => path.startsWith(`/v0/${base}/`))).toHaveLength(10)
+    expect(page.message).toContain(`Only 10 of 15 tables in base ${BASE} were searched.`)
   })
 
   it('keeps one base’s results when another base fails, and says so', async () => {
@@ -271,11 +295,35 @@ describe('Airtable live search boundary', () => {
     )
     await vi.runAllTimersAsync()
     await searches
-    expect(starts).toHaveLength(1 + 2 * 8)
+    expect(starts).toHaveLength(1 + 2 * 10)
     for (const start of starts)
       expect(
         starts.filter((other) => other >= start && other < start + 1000).length
       ).toBeLessThanOrEqual(4)
+  })
+
+  it('splits one base’s table searches between a search’s queries so they fit its deadline', async () => {
+    const { client, calls } = airtable((path) =>
+      path.endsWith('/tables')
+        ? { tables: Array.from({ length: 15 }, (_, index) => table(tableId(index))) }
+        : { records: [] }
+    )
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    const searches = Promise.all(
+      ['acme', 'globex', 'initech', 'umbrella'].map((query) =>
+        searchAirtable(client, { ...input, native: { provider: 'airtable', query, project: BASE } })
+      )
+    )
+    await vi.runAllTimersAsync()
+    const pages = await searches
+    expect(calls.filter(([path]) => path.endsWith('/listRecords'))).toHaveLength(24)
+    const counts = pages.map((page) =>
+      Number(/Only (\d+) of 15 tables/.exec(page.message ?? '')?.[1])
+    )
+    expect(counts.sort((a, b) => a - b)).toEqual([0, 4, 10, 10])
+    expect(
+      pages.filter((page) => page.message?.includes('Other queries in this search'))
+    ).toHaveLength(2)
   })
 
   it('sends nothing more to a base after it answers 429', async () => {
