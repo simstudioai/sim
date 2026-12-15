@@ -688,11 +688,15 @@ export const zaiProvider: ProviderConfig = {
         throw error
       }
 
-      throw new ProviderError(toError(error).message, {
-        startTime: providerStartTimeISO,
-        endTime: providerEndTimeISO,
-        duration: totalDuration,
-      })
+      throw new ProviderError(
+        toError(error).message,
+        {
+          startTime: providerStartTimeISO,
+          endTime: providerEndTimeISO,
+          duration: totalDuration,
+        },
+        { cause: error }
+      )
     }
   },
 }
