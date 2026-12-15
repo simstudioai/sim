@@ -23,7 +23,10 @@ import {
 import type { CustomBlockToolBinding } from '@/lib/workflows/custom-blocks/operations'
 import { isFileFieldType, type WorkflowInputField } from '@/lib/workflows/input-format'
 import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
-import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
+import {
+  createConditionHiddenCheck,
+  omitConditionHiddenParams,
+} from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
@@ -523,20 +526,20 @@ export function findSeededBlockFields(
   const values = { ...storedParams, ...(operation ? { operation } : {}) }
   const seeded = new Set<string>()
   const operationField = subBlocks.find((subBlock) => subBlock.id === 'operation')
+  const isHidden = createConditionHiddenCheck(
+    operationField ? [operationField] : [],
+    storedParams,
+    operation
+  )
   for (const subBlock of subBlocks) {
     if (subBlock.id === 'operation' || toolParamIds.has(subBlock.id)) continue
-    const stored = encodeToolParamValue(storedParams[subBlock.id])
+    if (!Object.hasOwn(storedParams, subBlock.id)) continue
+    const storedValue = storedParams[subBlock.id]
+    const stored = encodeToolParamValue(storedValue)
     if (stored === '') continue
     // Only the definition the operation shows: a duplicate id elsewhere seeds other values.
-    const shown = Object.hasOwn(
-      omitConditionHiddenParams(
-        operationField ? [operationField, subBlock] : [subBlock],
-        storedParams,
-        operation
-      ),
-      subBlock.id
-    )
-    if (shown && seededToolParamValues(subBlock, values).has(stored)) seeded.add(subBlock.id)
+    if (isNonEmptyValue(storedValue) && isHidden(subBlock)) continue
+    if (seededToolParamValues(subBlock, values).has(stored)) seeded.add(subBlock.id)
   }
   return seeded
 }

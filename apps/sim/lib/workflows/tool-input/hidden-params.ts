@@ -24,7 +24,7 @@ type ConditionSubBlock = Pick<
  * does not list, leaves every operation-gated field undecided.
  */
 function isBlockOperation(
-  subBlocks: ConditionSubBlock[],
+  subBlocks: readonly ConditionSubBlock[],
   operation: string,
   values: Record<string, unknown>
 ): boolean {
@@ -206,19 +206,31 @@ export function omitConditionHiddenParams<T>(
   operation: string | undefined
 ): Record<string, T> {
   if (!subBlocks?.length) return params
-  const values: Record<string, unknown> = { ...params, operation }
-  const operationKnown = Boolean(operation && isBlockOperation(subBlocks, operation, values))
-  const isDecidableField = (field: string) =>
-    field === 'operation' ? operationKnown : isDecidableValue(values[field])
+  const isSubBlockHidden = createConditionHiddenCheck(subBlocks, params, operation)
   const isHidden = (paramId: string, value: T): boolean => {
     if (paramId === 'operation' || !isNonEmptyValue(value)) return false
     const writers = getWritingSubBlocks(subBlocks, paramId)
-    return (
-      writers.length > 0 &&
-      writers.every((subBlock) => isConditionHidden(subBlock, values, isDecidableField))
-    )
+    return writers.length > 0 && writers.every(isSubBlockHidden)
   }
   const entries = Object.entries(params)
   const kept = entries.filter(([paramId, value]) => !isHidden(paramId, value))
   return kept.length === entries.length ? params : Object.fromEntries(kept)
+}
+
+/**
+ * Whether the selected operation decidably hides one sub-block definition for this stored row,
+ * by the rules of {@link omitConditionHiddenParams}. The row's decidable values and the operation
+ * lookup are worked out once, so a caller asking about many sub-blocks of one row pays them once.
+ * `subBlocks` only needs to hold the block's `operation` field.
+ */
+export function createConditionHiddenCheck(
+  subBlocks: readonly ConditionSubBlock[],
+  params: Record<string, unknown>,
+  operation: string | undefined
+): (subBlock: ConditionSubBlock) => boolean {
+  const values: Record<string, unknown> = { ...params, operation }
+  const operationKnown = Boolean(operation && isBlockOperation(subBlocks, operation, values))
+  const isDecidableField = (field: string) =>
+    field === 'operation' ? operationKnown : isDecidableValue(values[field])
+  return (subBlock) => isConditionHidden(subBlock, values, isDecidableField)
 }
