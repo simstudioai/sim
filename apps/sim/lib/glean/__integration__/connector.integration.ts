@@ -266,6 +266,24 @@ describe('meetings', () => {
     expect(refs.map((ref) => asMeeting(ref).parts.summary?.externalId)).toEqual([SUMMARY])
   })
 
+  it('takes no attendees from a calendar answer that was cut short', async () => {
+    glean.artifacts = [notesPart()]
+    glean.events = [
+      'events[1]:',
+      '  - endTime: "2026-03-02T10:30:00Z"',
+      '    startTime: "2026-03-02T10:00:00Z"',
+      '    title: Harbour review',
+      'has_more_results: true',
+    ].join('\n')
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { startedAt: undefined, attendees: [] },
+    })
+  })
+
   it('takes no times from an all-day event', async () => {
     glean.artifacts = [notesPart()]
     glean.events =

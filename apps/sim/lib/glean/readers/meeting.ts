@@ -50,6 +50,7 @@ interface Transcript {
 }
 
 const eventsSchema = z.object({
+  has_more_results: z.boolean().optional(),
   events: z.array(
     z.object({
       title: z.string().optional(),
@@ -259,7 +260,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           event.startedAt.getTime() - 15 * MINUTE_MS <= madeAt.getTime() &&
           event.endedAt.getTime() + 30 * MINUTE_MS >= madeAt.getTime()
       )
-    return events.length === 1 ? events[0] : undefined
+    // An event left out of the answer could match as well.
+    return events.length === 1 && !value?.has_more_results ? events[0] : undefined
   }
 
   return {
