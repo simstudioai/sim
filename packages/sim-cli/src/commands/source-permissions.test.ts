@@ -263,10 +263,13 @@ describe('Search permission CSV upload', () => {
   })
 
   it('refuses malformed or oversized records before creating an import', async () => {
-    for (const content of [
-      'user_id,email\n42,"unfinished',
-      `user_id,email\n42,${'x'.repeat(9000)}\n`,
-    ]) {
+    for (const [filename, content] of [
+      ['users.csv', 'user_id,email\n42,"unfinished'],
+      ['users.csv', `user_id,email\n42,${'x'.repeat(9000)}\n`],
+      ['projects.csv', `project_path,user_id\nteam/${'界'.repeat(3000)},42\n`],
+      ['projects.csv', `project_path,user_id\nteam/${'a'.repeat(3000)},${'1'.repeat(2000)}\n`],
+      ['projects.csv', 'project_path,user_ids\nteam/repo,42,43\n'],
+    ] as const) {
       let requests = 0
       let released = false
       const result = await runEmbeddedCli(
@@ -279,9 +282,9 @@ describe('Search permission CSV upload', () => {
           },
         },
         {
-          openFile: async () =>
-            snapshot(content, async () => {
-              released = true
+          openFile: async (path) =>
+            snapshot(path === filename ? content : '42,p@example.com\n', async () => {
+              if (path === filename) released = true
             }),
         }
       )

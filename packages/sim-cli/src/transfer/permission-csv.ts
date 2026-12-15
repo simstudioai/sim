@@ -11,6 +11,7 @@ import { embeddedFileKey } from '#sim-cli/transfer/local-file'
 
 const PART_BYTES = 1024 * 1024
 const PART_ROWS = 5000
+const MAX_RECORD_BYTES = 4096
 const MAX_BYTES = 1024 * 1024 * 1024
 const MAX_PARTS = 4096
 
@@ -151,7 +152,11 @@ export async function stagePermissionCsvs(
           bom: true,
           trim: true,
           skip_empty_lines: true,
-          max_record_size: field === 'projectPermissions' ? PART_BYTES : 8192,
+          max_record_size: field === 'projectPermissions' ? PART_BYTES : MAX_RECORD_BYTES,
+          cast(value, context) {
+            if (context.index > 1) throw new SimApiError(`${field}: expected two CSV columns.`, 0)
+            return value
+          },
         })
         const decoded = Readable.from(decode())
         decoded.on('error', (error) => parser.destroy(error))
@@ -174,11 +179,9 @@ export async function stagePermissionCsvs(
               partBytes = Buffer.byteLength(header)
               continue
             }
-            if (row.length !== 2 || row[0].length > 4096 || (!compact && row[1].length > 4096))
-              throw new SimApiError(
-                `${field}: expected two CSV columns of at most 4,096 characters.`,
-                0
-              )
+            if (row.length !== 2) throw new SimApiError(`${field}: expected two CSV columns.`, 0)
+            if (compact && row[0].length > 1024)
+              throw new SimApiError(`${field}: project paths allow up to 1,024 characters.`, 0)
             if (first && row.every((cell, index) => cell.trim() === definition.header[index])) {
               first = false
               continue
@@ -190,6 +193,8 @@ export async function stagePermissionCsvs(
               throw new SimApiError(`${field}: exceeds ${maxRows} data records.`, 0)
             const record = `${row.map((cell) => (/[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell)).join(',')}\n`
             const bytes = Buffer.byteLength(record)
+            if (!compact && bytes - 1 > MAX_RECORD_BYTES)
+              throw new SimApiError(`${field}: a CSV record exceeds 4,096 bytes.`, 0)
             if (bytes + Buffer.byteLength(header) > PART_BYTES)
               throw new SimApiError(`${field}: a CSV record exceeds the part size limit.`, 0)
             if (partRows === PART_ROWS || partBytes + bytes > PART_BYTES) {
