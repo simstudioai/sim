@@ -413,10 +413,10 @@ export function FileUpload({
 
   // sim-auto has no provider until routed: it may route images to an inline-only model, and
   // routes only to models that read what is attached.
+  const modelId = typeof modelValue === 'string' ? modelValue : ''
   const modelProvider = useMemo(
-    () =>
-      typeof modelValue === 'string' && modelValue ? findConfiguredModelProvider(modelValue) : null,
-    [modelValue]
+    () => (modelId ? findConfiguredModelProvider(modelId) : null),
+    [modelId]
   )
   const maxSizeInBytes = modelProvider
     ? Math.max(maxSize * BYTES_PER_MB, getProviderAttachmentMaxBytes(modelProvider))
@@ -424,14 +424,10 @@ export function FileUpload({
   // A model given by reference is only known at run time, which checks it then.
   const unreadableFileWarning = useMemo(
     () =>
-      checksModelInputs &&
-      modelProvider &&
-      filesArray.length > 0 &&
-      typeof modelValue === 'string' &&
-      !containsReference(modelValue)
-        ? findUnreadableAttachment(modelValue, filesArray)
+      checksModelInputs && modelProvider && filesArray.length > 0 && !containsReference(modelId)
+        ? findUnreadableAttachment(modelId, filesArray)
         : null,
-    [checksModelInputs, modelProvider, modelValue, filesArray]
+    [checksModelInputs, modelProvider, modelId, filesArray]
   )
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
