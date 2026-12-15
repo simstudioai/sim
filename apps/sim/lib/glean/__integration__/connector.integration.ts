@@ -430,6 +430,16 @@ describe('documents', () => {
     ])
   })
 
+  it('leaves a meeting’s parts out of the documents however Glean writes their type', async () => {
+    glean.artifacts = [
+      { ...notesPart(), type: 'SCRIBE' },
+      { ...paper('1'), type: 'Paper' },
+    ]
+    const refs = (await listAll(openSession(), 'artifact')).flatMap((page) => page.refs)
+
+    expect(refs.map((ref) => ref.externalId)).toEqual([id('1')])
+  })
+
   it('tells own from shared in a session that resumes in the middle', async () => {
     glean.pageSize = 1
     glean.artifacts = [
@@ -634,6 +644,24 @@ describe('documents', () => {
     })
     const item = result.status === 'ok' && result.item.kind === 'artifact' ? result.item : undefined
     expect(Buffer.from(item?.file?.bytes ?? []).equals(bytes)).toBe(true)
+  })
+
+  it('refuses a file that came without its bytes', async () => {
+    glean.artifacts = [
+      {
+        ...paper('1'),
+        type: 'image',
+        text: undefined,
+        files: [{ id: 'f1', name: 'a.png', mimeType: 'image/png', bytes: Buffer.alloc(0) }],
+      },
+    ]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      detail: 'resources/read: contents',
+    })
   })
 
   it('never passes off a file’s extracted words as the document', async () => {

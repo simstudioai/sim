@@ -295,6 +295,9 @@ export function createGleanMcp(options: {
       const bytes =
         'blob' in content ? Buffer.from(content.blob, 'base64') : Buffer.from(content.text, 'utf8')
       if (bytes.byteLength > GLEAN_MAX_FILE_BYTES) throw tooLarge()
+      if (bytes.byteLength === 0) {
+        throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
+      }
       return { bytes, mimeType: content.mimeType ?? 'application/octet-stream' }
     },
     async close() {

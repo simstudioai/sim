@@ -5,7 +5,7 @@ import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 export interface GleanSearchResult {
   title: string
   link: string
-  /** Glean's own type, such as `scribe` or `paper`. */
+  /** Glean's own type in lower case, such as `scribe` or `paper`. */
   type?: string
   /** A display name, so never proof of who owns the item. */
   owner?: string
@@ -65,7 +65,10 @@ function parseResult(title: string, lines: string[]): GleanSearchResult {
   return {
     title: title.trim() || 'Untitled',
     link: link?.trim() || refuse('link'),
-    type: fields.find((line) => line.startsWith('- type:'))?.slice('- type:'.length),
+    type: fields
+      .find((line) => line.startsWith('- type:'))
+      ?.slice('- type:'.length)
+      .toLowerCase(),
     owner: /\*\*Owner:\*\* (.+?)(?: • \*\*|$)/.exec(facts)?.[1],
     createdAt,
     updatedAt: dateIn(facts, 'Updated') ?? createdAt ?? refuse('updated'),
