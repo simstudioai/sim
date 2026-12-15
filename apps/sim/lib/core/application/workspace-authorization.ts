@@ -8,7 +8,7 @@ import {
 import {
   type PermissionType,
   permissionSatisfies,
-  resolveEffectiveWorkspacePermission,
+  resolveEffectiveWorkspaceAccess,
 } from '@sim/platform-authz/workspace'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
+import { isWorkspaceRetired, WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 
 /**
  * The person whose permission group governs `principal`, or `null` when no
@@ -104,6 +105,14 @@ export class NoWorkspaceAccessError extends OrchestrationError {
   constructor() {
     super('forbidden', 'Insufficient workspace permissions')
     this.name = 'NoWorkspaceAccessError'
+  }
+}
+
+/** The workspace is retired: it stays readable, and nothing in it can change. */
+export class WorkspaceRetiredError extends ForbiddenOperationError {
+  constructor() {
+    super('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
+    this.name = 'WorkspaceRetiredError'
   }
 }
 
@@ -358,7 +367,7 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
   required: PermissionType,
   options?: WorkspaceAuthorizationOptions<C>
 ): Promise<PermissionType> {
-  const permission = await resolveEffectiveWorkspacePermission(
+  const { permission, retired } = await resolveEffectiveWorkspaceAccess(
     userId,
     context.workspaceId,
     context.workspaceOrganizationId,
@@ -366,7 +375,20 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
     { forUpdate: options?.forUpdate }
   )
   requirePermission(permission, required)
-  return permission
+  /** After the role check, so only someone who could otherwise act learns the workspace is retired. */
+  if (retired && required !== 'read') throw new WorkspaceRetiredError()
+  return retired ? 'read' : permission
+}
+
+/** For principals with no person to resolve a role for: a retired workspace refuses every write. */
+async function refuseRetiredWorkspaceWrite(
+  workspaceId: string,
+  required: PermissionType,
+  executor?: DbOrTx
+): Promise<void> {
+  if (required !== 'read' && (await isWorkspaceRetired(workspaceId, executor))) {
+    throw new WorkspaceRetiredError()
+  }
 }
 
 /**
@@ -458,6 +480,11 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
+      await refuseRetiredWorkspaceWrite(
+        context.workspaceId,
+        operation.minimumRole,
+        options?.executor
+      )
       return
     case 'resource_delegated':
     case 'organization_delegated':
@@ -524,6 +551,11 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * to do, which is a policy question this exemption deliberately leaves
        * open.
        */
+      await refuseRetiredWorkspaceWrite(
+        context.workspaceId,
+        operation.minimumRole,
+        options?.executor
+      )
       return
     }
   }

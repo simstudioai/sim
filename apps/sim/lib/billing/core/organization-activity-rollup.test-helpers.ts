@@ -432,7 +432,7 @@ export function registerRollupFixture() {
   beforeAll(async () => {
     await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
     await connection.unsafe(`
-      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
+      CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
       CREATE TABLE workflow (id text PRIMARY KEY, name text);
       CREATE TABLE "user" (id text PRIMARY KEY, name text, image text);
       CREATE TABLE copilot_chats (id text PRIMARY KEY, workspace_id text, organization_id text);

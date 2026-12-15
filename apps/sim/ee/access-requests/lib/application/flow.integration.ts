@@ -94,7 +94,7 @@ beforeAll(async () => {
       id text PRIMARY KEY, name text NOT NULL, owner_id text REFERENCES "user"(id),
       organization_id text REFERENCES organization(id), workspace_mode text,
       billed_account_user_id text, allow_personal_api_keys boolean DEFAULT true,
-      archived_at timestamp
+      archived_at timestamp, retired_at timestamp
     );
     CREATE TABLE permissions (
       id text PRIMARY KEY, user_id text REFERENCES "user"(id), entity_type text,

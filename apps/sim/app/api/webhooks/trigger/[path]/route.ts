@@ -19,6 +19,7 @@ import {
   handlePreLookupWebhookVerification,
   handleProviderChallenges,
   handleProviderReachabilityTest,
+  isWebhookPathInRetiredWorkspace,
   parseWebhookBody,
   verifyProviderAuth,
   type WebhookDispatchResult,
@@ -219,6 +220,13 @@ async function handleWebhookDelivery(
     )
     if (verificationResponse) {
       return verificationResponse
+    }
+
+    if (await isWebhookPathInRetiredWorkspace(path)) {
+      logger.info('Acknowledged a delivery to a retired workspace without running it', {
+        requestId,
+      })
+      return new NextResponse(null, { status: 200 })
     }
 
     logger.debug('Webhook or workflow not found for path', { requestId })

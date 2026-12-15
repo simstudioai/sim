@@ -3092,11 +3092,18 @@ export const workspace = pgTable(
       .default(false),
     /**
      * The member this organization workspace belongs to, when it is their member workspace (see
-     * `organization.memberWorkspacesEnabled`). Cleared when the member leaves or the workspace
-     * changes organization, which makes it an ordinary organization workspace. Null for every
+     * `organization.memberWorkspacesEnabled`). Kept while the workspace is retired so a rejoin
+     * restores it; cleared when an admin transfers it or it changes organization. Null for every
      * other workspace.
      */
     memberUserId: text('member_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * When the member this workspace belongs to left the organization. A retired workspace runs
+     * nothing and is read-only; it is restored if they rejoin, and archived once it has been
+     * retired for the retention window. Every trigger checks this rather than being switched
+     * off, so restoring changes nothing else.
+     */
+    retiredAt: timestamp('retired_at'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -3135,6 +3142,11 @@ export const workspace = pgTable(
     memberUserIdIdx: index('workspace_member_user_id_idx')
       .on(table.memberUserId)
       .where(sql`${table.memberUserId} IS NOT NULL`)
+      .concurrently(),
+    /** The daily sweep that archives workspaces retired past the retention window. */
+    retiredAtIdx: index('workspace_retired_at_idx')
+      .on(table.retiredAt)
+      .where(sql`${table.retiredAt} IS NOT NULL AND ${table.archivedAt} IS NULL`)
       .concurrently(),
     forkedFromWorkspaceIdx: index('workspace_forked_from_workspace_id_idx').on(
       table.forkedFromWorkspaceId

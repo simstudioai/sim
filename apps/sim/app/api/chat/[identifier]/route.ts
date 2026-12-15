@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { chat } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
 import { deployedChatPostContract } from '@/lib/api/contracts/chats'
 import { parseRequest } from '@/lib/api/server'
@@ -22,6 +22,7 @@ import { preprocessExecution } from '@/lib/execution/preprocessing'
 import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { ChatFiles } from '@/lib/uploads'
 import { formatInternalOutputSelector } from '@/lib/workflows/streaming/output-selector'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { setChatAuthCookie, validateChatAuth } from '@/app/api/chat/utils'
 import { createCodedErrorResponse, createSuccessResponse } from '@/app/api/workflows/utils'
 
@@ -147,6 +148,7 @@ export const POST = withRouteHandler(
           outputConfigs: chat.outputConfigs,
           includeThinking: chat.includeThinking,
           includeToolCalls: chat.includeToolCalls,
+          workspaceRetired: sql<boolean>`NOT (${workflowWorkspaceNotRetired(chat.workflowId)})`,
         })
         .from(chat)
         .where(and(eq(chat.identifier, identifier), isNull(chat.archivedAt)))
@@ -159,7 +161,7 @@ export const POST = withRouteHandler(
 
       const deployment = deploymentResult[0]
 
-      if (!deployment.isActive) {
+      if (!deployment.isActive || deployment.workspaceRetired) {
         logger.warn(`Chat is not active: ${identifier}`)
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }
@@ -444,6 +446,7 @@ export const GET = withRouteHandler(
           outputConfigs: chat.outputConfigs,
           includeThinking: chat.includeThinking,
           includeToolCalls: chat.includeToolCalls,
+          workspaceRetired: sql<boolean>`NOT (${workflowWorkspaceNotRetired(chat.workflowId)})`,
         })
         .from(chat)
         .where(and(eq(chat.identifier, identifier), isNull(chat.archivedAt)))
@@ -456,7 +459,7 @@ export const GET = withRouteHandler(
 
       const deployment = deploymentResult[0]
 
-      if (!deployment.isActive) {
+      if (!deployment.isActive || deployment.workspaceRetired) {
         logger.warn(`Chat is not active: ${identifier}`)
         return createCodedErrorResponse('This chat is currently unavailable', 403)
       }

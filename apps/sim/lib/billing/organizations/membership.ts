@@ -24,7 +24,19 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -593,6 +605,26 @@ type MembershipAdditionFailureCode =
   | 'already-in-other-organization'
   | 'no-seats-available'
 
+async function hasRetiredMemberWorkspaceTx(
+  tx: DbTransaction,
+  organizationId: string,
+  userId: string
+): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        isNotNull(workspace.retiredAt),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
 async function reassignOwnedOrganizationResourcesTx({
   tx,
   userId,
@@ -620,20 +652,22 @@ async function reassignOwnedOrganizationResourcesTx({
   if (workspaceIds.length === 0) return 0
 
   /**
-   * A departed member's member workspace stays in the organization as an ordinary workspace: admins
-   * list it again, and a member who rejoins gets a new one.
+   * A departed member's member workspace is retired, not handed over: it runs nothing, stays
+   * read-only, and is restored if they rejoin (see `workspace.retiredAt`). It keeps naming them.
    */
   await tx
     .update(workspace)
-    .set({ memberUserId: null, updatedAt: new Date() })
+    .set({ retiredAt: new Date(), updatedAt: new Date() })
     .where(
       and(
         eq(workspace.organizationId, organizationId),
         eq(workspace.memberUserId, userId),
+        isNull(workspace.retiredAt),
         inArray(workspace.id, workspaceIds)
       )
     )
 
+  /** The owner becomes the lifecycle anchor of every workspace, retired ones included. */
   const reassignedWorkspaces = await tx
     .update(workspace)
     .set({ ownerId, updatedAt: new Date() })
@@ -646,17 +680,21 @@ async function reassignOwnedOrganizationResourcesTx({
     )
     .returning({
       id: workspace.id,
+      memberUserId: workspace.memberUserId,
     })
 
   if (reassignedWorkspaces.length === 0) {
     return 0
   }
 
+  /** Member workspaces get no grant: the owner's role already makes them an admin there. */
+  const grantedWorkspaces = reassignedWorkspaces.filter((row) => row.memberUserId === null)
   const now = new Date()
+  if (grantedWorkspaces.length === 0) return reassignedWorkspaces.length
   await tx
     .insert(permissions)
     .values(
-      reassignedWorkspaces.map((row) => ({
+      grantedWorkspaces.map((row) => ({
         id: generateId(),
         userId: ownerId,
         entityType: 'workspace',
@@ -825,7 +863,11 @@ export async function ensureUserInOrganizationTx(
     role,
     createdAt: new Date(),
   })
-  if (organizationRow.memberWorkspacesEnabled) {
+  /** Creates their member workspace, or restores the one they left behind whatever the setting. */
+  if (
+    organizationRow.memberWorkspacesEnabled ||
+    (await hasRetiredMemberWorkspaceTx(tx, organizationId, userId))
+  ) {
     await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
   }
 
@@ -1946,11 +1988,14 @@ export async function transferOrganizationOwnership(
           and(
             eq(workspace.organizationId, organizationId),
             eq(workspace.ownerId, currentOwnerUserId),
-            /** The previous owner's member workspace stays theirs; they remain a member. */
-            notAnotherMembersWorkspace(newOwnerUserId)
+            /**
+             * The previous owner's member workspace stays theirs; they remain a member. Retired
+             * ones belong to someone who left, so the new owner anchors them.
+             */
+            or(notAnotherMembersWorkspace(newOwnerUserId), isNotNull(workspace.retiredAt))
           )
         )
-        .returning({ id: workspace.id })
+        .returning({ id: workspace.id, memberUserId: workspace.memberUserId })
 
       result.workspacesReassigned = ownerUpdate.length
       await reassignOrganizationProjects(tx, {
@@ -1978,7 +2023,9 @@ export async function transferOrganizationOwnership(
       const reassignedWorkspaceIds = Array.from(
         new Set([
           ...grantableBilledWorkspaceIds,
-          ...ownerUpdate.map((workspaceRow) => workspaceRow.id),
+          ...ownerUpdate
+            .filter((workspaceRow) => workspaceRow.memberUserId === null)
+            .map((workspaceRow) => workspaceRow.id),
         ])
       )
 

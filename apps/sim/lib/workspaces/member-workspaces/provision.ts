@@ -10,6 +10,7 @@ import {
   emitWorkspaceCreatedPlatformEvent,
   WORKSPACE_USER_FK_CONSTRAINTS,
 } from '@/lib/workspaces/create'
+import { restoreMemberWorkspace } from '@/lib/workspaces/member-workspaces/retired'
 import { WORKSPACE_MODE, WorkspaceCreationContextChangedError } from '@/lib/workspaces/policy'
 
 const logger = createLogger('MemberWorkspaces')
@@ -23,11 +24,12 @@ interface MissingMemberWorkspace {
 }
 
 /**
- * `created` made it now; `exists` lost a race to another creation; `skipped` means there was
- * nothing to create: the person already has one, is not a member, or the organization has member
- * workspaces off or is no longer on Enterprise.
+ * `restored` gave a returning member back their retired workspace; `created` made a new one;
+ * `exists` lost a race to another creation; `skipped` means there was nothing to do: the person
+ * already has one, is not a member, or the organization has member workspaces off or is no
+ * longer on Enterprise.
  */
-type MemberWorkspaceOutcome = 'created' | 'exists' | 'skipped'
+type MemberWorkspaceOutcome = 'restored' | 'created' | 'exists' | 'skipped'
 
 /**
  * Members of organizations with member workspaces on who have no live member workspace yet, in
@@ -140,7 +142,11 @@ async function ensureMissing(
   return createMemberWorkspace(target)
 }
 
-/** Gives a member their member workspace unless they have one. Safe to repeat and to race. */
+/**
+ * Gives a member their member workspace unless they have one: restores the one they left behind
+ * if it is retired, whatever the setting, and otherwise creates one while the setting is on. Safe
+ * to repeat and to race.
+ */
 export async function ensureMemberWorkspace({
   organizationId,
   userId,
@@ -148,6 +154,7 @@ export async function ensureMemberWorkspace({
   organizationId: string
   userId: string
 }): Promise<MemberWorkspaceOutcome> {
+  if (await restoreMemberWorkspace({ organizationId, userId })) return 'restored'
   const [target] = await membersMissingMemberWorkspace(
     and(eq(member.organizationId, organizationId), eq(member.userId, userId))
   ).limit(1)

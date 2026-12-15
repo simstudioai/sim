@@ -33,6 +33,7 @@ import {
   normalizeAutomaticResumeWaitingReason,
   RESUME_TEMPORARILY_UNAVAILABLE_REASON,
 } from '@/lib/workflows/executor/resume-policy'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { PausePoint } from '@/executor/types'
 import { projectResolvedSecretDiagnosticError } from '@/executor/utils/resolved-secret-content-projection'
@@ -101,7 +102,9 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
           // is the one waiting for the cron. Include it alongside fresh 'paused' rows.
           inArray(pausedExecutions.status, ['paused', 'partially_resumed']),
           isNotNull(pausedExecutions.nextResumeAt),
-          lte(pausedExecutions.nextResumeAt, now)
+          lte(pausedExecutions.nextResumeAt, now),
+          /** Waits until the workspace is restored rather than spending its resume retries. */
+          workflowWorkspaceNotRetired(pausedExecutions.workflowId)
         )
       )
       .orderBy(asc(pausedExecutions.nextResumeAt))

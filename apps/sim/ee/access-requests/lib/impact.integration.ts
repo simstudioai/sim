@@ -14,7 +14,7 @@ async function createFixture() {
   await client.unsafe(`CREATE SCHEMA "${schema}"`)
   await client.unsafe(`SET search_path TO "${schema}"`)
   await client.unsafe(`
-    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp);
+    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text, is_default boolean, updated_at timestamp, membership_mode text, created_at timestamp DEFAULT now());
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_id text, entity_type text, permission_type text, updated_at timestamp);
     CREATE TABLE member (id text PRIMARY KEY, user_id text, organization_id text, role text);

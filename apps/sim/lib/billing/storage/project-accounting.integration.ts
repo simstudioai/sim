@@ -103,7 +103,7 @@ describe('Project storage admission, transfer, and reconciliation in PostgreSQL'
       CREATE TABLE workspace (id text PRIMARY KEY, billed_account_user_id text NOT NULL,
         owner_id text NOT NULL DEFAULT 'user-a', archived_at timestamp, updated_at timestamp DEFAULT now(),
         project_id text NOT NULL REFERENCES project(id), organization_id text, storage_used_bytes bigint NOT NULL DEFAULT 0,
-        member_user_id text);
+        member_user_id text, retired_at timestamp);
       CREATE TABLE permissions (id text PRIMARY KEY, user_id text NOT NULL, entity_type text NOT NULL,
         entity_id text NOT NULL, permission_type text NOT NULL);
       CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text,

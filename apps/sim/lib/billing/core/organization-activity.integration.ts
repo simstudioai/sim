@@ -55,7 +55,7 @@ const scope = {
 beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`
-    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text);
+    CREATE TABLE workspace (id text PRIMARY KEY, name text, organization_id text, retired_at timestamp);
     CREATE TABLE workflow (id text PRIMARY KEY, name text);
     CREATE TABLE "user" (id text PRIMARY KEY, name text, image text);
     CREATE TABLE workflow_execution_logs (id text PRIMARY KEY, workspace_id text, workflow_id text,

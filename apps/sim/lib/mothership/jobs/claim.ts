@@ -1,6 +1,7 @@
 import { db, jobExecutionLogs, workflowSchedule } from '@sim/db'
 import { and, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import { jobOccurrenceId, nextJobOccurrence } from '@/lib/mothership/jobs/occurrence'
+import { workspaceNotRetired } from '@/lib/workspaces/retirement/state'
 
 /** The trigger every job run record carries; the logs surface lists runs under it. */
 export const JOB_RUN_TRIGGER = 'mothership'
@@ -15,7 +16,8 @@ export const dueJob = (now: Date) =>
     lte(workflowSchedule.nextRunAt, now),
     isNotNull(workflowSchedule.sourceUserId),
     isNotNull(workflowSchedule.sourceWorkspaceId),
-    isNotNull(workflowSchedule.sourceChatId)
+    isNotNull(workflowSchedule.sourceChatId),
+    workspaceNotRetired(workflowSchedule.sourceWorkspaceId)
   )
 
 interface ClaimedOccurrence {

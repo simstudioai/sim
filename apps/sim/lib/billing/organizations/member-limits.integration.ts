@@ -39,7 +39,7 @@ beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`
     CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text DEFAULT 'member');
-    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp);
+    CREATE TABLE workspace (id text PRIMARY KEY, organization_id text, archived_at timestamp, retired_at timestamp);
     CREATE TABLE permissions (id text PRIMARY KEY, user_id text, entity_type text, entity_id text);
     CREATE TABLE "user" (id text PRIMARY KEY);
     INSERT INTO "user" VALUES ('unrelated');
