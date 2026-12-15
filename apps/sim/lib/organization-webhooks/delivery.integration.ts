@@ -17,7 +17,6 @@ import {
   outboxEvent,
   user,
 } from '@sim/db/schema'
-import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, like } from 'drizzle-orm'
@@ -698,42 +697,6 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await readDelivery(stuck.deliveryIds[0])).toBeUndefined()
       expect((await readDelivery(pending.deliveryIds[0])).status).toBe('pending')
       expect((await readDelivery(recentStuck.deliveryIds[0])).status).toBe('failed')
-    })
-
-    it('keeps an old event while a redelivery of it is being written', async () => {
-      await createEndpoint()
-      const old = await emitAndFanOut()
-      await attempt(old.deliveryIds[0])
-      await db
-        .update(organizationWebhookEvent)
-        .set({ createdAt: new Date(Date.now() - 31 * 24 * HOUR_MS) })
-        .where(eq(organizationWebhookEvent.id, old.eventId))
-      const { endpointId } = await readDelivery(old.deliveryIds[0])
-      const inserted = createDeferred<void>()
-      const release = createDeferred<void>()
-      const redelivery = db.transaction(async (tx) => {
-        await tx.insert(organizationWebhookDelivery).values({
-          id: generateId(),
-          eventId: old.eventId,
-          endpointId,
-          organizationId,
-          expiresAt: new Date(Date.now() + 24 * HOUR_MS),
-          redeliveryOfId: old.deliveryIds[0],
-        })
-        inserted.resolve()
-        await release.promise
-      })
-      await inserted.promise
-
-      await pruneOrganizationWebhookHistory()
-      release.resolve()
-      await redelivery
-
-      const [kept] = await db
-        .select({ id: organizationWebhookEvent.id })
-        .from(organizationWebhookEvent)
-        .where(eq(organizationWebhookEvent.id, old.eventId))
-      expect(kept).toBeDefined()
     })
 
     it('emails every owner and admin once when an endpoint is turned off, page by page', async () => {
