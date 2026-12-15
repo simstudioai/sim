@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
@@ -155,37 +156,14 @@ export const storedAccessRequestDecisionSchema = z.object({
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 
 /**
- * The filer's own record of a request as stored with it: the shape `v2RequestContextSchema`
- * accepts, read back from the column.
+ * Reads back a filer's request context, which `v2RequestContextSchema` validated on the way in.
+ * Lenient on purpose: no length limits, and unknown fields are dropped rather than refused, so a
+ * stored context stays readable whatever that schema later accepts.
  */
-export const storedAccessRequestContextSchema = z
-  .object({
-    externalRef: z
-      .string()
-      .trim()
-      .min(1, 'context.externalRef cannot be empty')
-      .max(200, 'context.externalRef cannot exceed 200 characters')
-      .optional()
-      .describe('Your reference for the request, such as an approval or ticket identifier.'),
-    reason: z
-      .string()
-      .trim()
-      .max(2000, 'context.reason cannot exceed 2000 characters')
-      .optional()
-      .describe('Why your system filed the request.'),
-    approvedBy: z
-      .string()
-      .trim()
-      .max(320, 'context.approvedBy cannot exceed 320 characters')
-      .optional()
-      .describe('Who approved the request, as your system names them.'),
-    evidence: z
-      .array(
-        z.string().trim().min(1).max(2048, 'Each evidence entry cannot exceed 2048 characters')
-      )
-      .max(20, 'context.evidence cannot have more than 20 entries')
-      .optional()
-      .describe('Links or notes supporting the request.'),
-  })
-  .strict()
+export const storedAccessRequestContextSchema = z.object({
+  externalRef: z.string().optional().describe('The filer’s reference for the request.'),
+  reason: z.string().optional().describe('Why the filer filed the request.'),
+  approvedBy: z.string().optional().describe('Who approved the request, as the filer names them.'),
+  evidence: z.array(z.string()).optional().describe('Links or notes supporting the request.'),
+}) satisfies z.ZodType<V2RequestContext>
 export type AccessRequestFilingContext = z.output<typeof storedAccessRequestContextSchema>

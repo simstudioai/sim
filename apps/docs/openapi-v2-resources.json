@@ -14369,7 +14369,7 @@
       "get": {
         "operationId": "discoverWorkspaceAccessRequests",
         "summary": "Discover workspace access requests",
-        "description": "Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request, as that member sees it in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.discover",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -14431,9 +14431,9 @@
             "name": "state",
             "in": "query",
             "required": false,
-            "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+            "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
             "schema": {
-              "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+              "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
               "type": "string",
               "enum": ["allowed", "requestable", "unavailable"]
             }
@@ -14500,7 +14500,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of access targets and the acting user’s current access state.",
+            "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -15066,7 +15066,7 @@
       "get": {
         "operationId": "discoverOrganizationAccessRequests",
         "summary": "Discover organization access requests",
-        "description": "Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request, as that member sees it in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Discover the access of the acting user, or with `forUserId` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "access_requests.discover",
         "x-oauth-scope": "api:read",
         "tags": ["Access Requests"],
@@ -15127,9 +15127,9 @@
             "name": "state",
             "in": "query",
             "required": false,
-            "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+            "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
             "schema": {
-              "description": "Filter by the acting user’s current access. Requestable items can be submitted for review.",
+              "description": "Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.",
               "type": "string",
               "enum": ["allowed", "requestable", "unavailable"]
             }
@@ -15196,7 +15196,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of access targets and the acting user’s current access state.",
+            "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
             "headers": {
               "X-RateLimit-Limit": {
                 "$ref": "#/components/headers/X-RateLimit-Limit"
@@ -30865,7 +30865,7 @@
         "required": ["data", "nextCursor"],
         "additionalProperties": false,
         "title": "Discover workspace access requests response",
-        "description": "A page of access targets and the acting user’s current access state.",
+        "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
         "examples": [
           {
             "data": [
@@ -31241,29 +31241,22 @@
                 "type": "object",
                 "properties": {
                   "externalRef": {
-                    "description": "Your reference for the request, such as an approval or ticket identifier.",
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                    "description": "The filer’s reference for the request.",
+                    "type": "string"
                   },
                   "reason": {
-                    "description": "Why your system filed the request.",
-                    "type": "string",
-                    "maxLength": 2000
+                    "description": "Why the filer filed the request.",
+                    "type": "string"
                   },
                   "approvedBy": {
-                    "description": "Who approved the request, as your system names them.",
-                    "type": "string",
-                    "maxLength": 320
+                    "description": "Who approved the request, as the filer names them.",
+                    "type": "string"
                   },
                   "evidence": {
                     "description": "Links or notes supporting the request.",
-                    "maxItems": 20,
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 2048
+                      "type": "string"
                     }
                   }
                 },
@@ -31731,7 +31724,7 @@
         "required": ["data", "nextCursor"],
         "additionalProperties": false,
         "title": "Discover organization access requests response",
-        "description": "A page of access targets and the acting user’s current access state.",
+        "description": "A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.",
         "examples": [
           {
             "data": [
@@ -32591,29 +32584,22 @@
                     "type": "object",
                     "properties": {
                       "externalRef": {
-                        "description": "Your reference for the request, such as an approval or ticket identifier.",
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "description": "The filer’s reference for the request.",
+                        "type": "string"
                       },
                       "reason": {
-                        "description": "Why your system filed the request.",
-                        "type": "string",
-                        "maxLength": 2000
+                        "description": "Why the filer filed the request.",
+                        "type": "string"
                       },
                       "approvedBy": {
-                        "description": "Who approved the request, as your system names them.",
-                        "type": "string",
-                        "maxLength": 320
+                        "description": "Who approved the request, as the filer names them.",
+                        "type": "string"
                       },
                       "evidence": {
                         "description": "Links or notes supporting the request.",
-                        "maxItems": 20,
                         "type": "array",
                         "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2048
+                          "type": "string"
                         }
                       }
                     },
@@ -33234,29 +33220,22 @@
                     "type": "object",
                     "properties": {
                       "externalRef": {
-                        "description": "Your reference for the request, such as an approval or ticket identifier.",
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "description": "The filer’s reference for the request.",
+                        "type": "string"
                       },
                       "reason": {
-                        "description": "Why your system filed the request.",
-                        "type": "string",
-                        "maxLength": 2000
+                        "description": "Why the filer filed the request.",
+                        "type": "string"
                       },
                       "approvedBy": {
-                        "description": "Who approved the request, as your system names them.",
-                        "type": "string",
-                        "maxLength": 320
+                        "description": "Who approved the request, as the filer names them.",
+                        "type": "string"
                       },
                       "evidence": {
                         "description": "Links or notes supporting the request.",
-                        "maxItems": 20,
                         "type": "array",
                         "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 2048
+                          "type": "string"
                         }
                       }
                     },

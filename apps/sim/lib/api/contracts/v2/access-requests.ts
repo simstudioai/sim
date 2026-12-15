@@ -80,7 +80,7 @@ const v2DiscoverAccessRequestsQuerySchema = z
       .enum(['allowed', 'requestable', 'unavailable'])
       .optional()
       .describe(
-        'Filter by the acting user’s current access. Requestable items can be submitted for review.'
+        'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.'
       ),
     forUserId: nonEmptyIdSchema
       .optional()

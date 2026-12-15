@@ -40,7 +40,7 @@ const requestExample = {
 } as const
 
 const FOR_MEMBER_DISCOVERY =
-  'Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request, as that member sees it in Sim; a key must name a member.'
+  'Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member.'
 const FOR_MEMBER_CREATE =
   'Organization owners and Admins, and organization API keys with `access-requests:create`, can file for one of the organization’s members with `requesterUserId`, and record `context`: the request is the member’s, checked against what they can request and their request limits, and shows who filed it. A key must name a member.'
 const REVIEW_KEY = 'or an organization API key with `access-requests:review`'
@@ -52,11 +52,12 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.discover,
       operationId: 'discoverWorkspaceAccessRequests',
       summary: 'Discover workspace access requests',
-      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover the access of the acting user, or with \`forUserId\` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires access to the workspace; external collaborators use their workspace grant. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
-        description: 'A page of access targets and the acting user’s current access state.',
+        description:
+          'A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -77,7 +78,7 @@ export const accessRequestOpenApiRoutes = [
         v2DiscoverWorkspaceAccessRequestsContract.response.schema,
         'DiscoverWorkspaceAccessRequestsResponse',
         'Discover workspace access requests response',
-        'A page of access targets and the acting user’s current access state.',
+        'A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.',
         [
           {
             data: [
@@ -233,11 +234,12 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.discover,
       operationId: 'discoverOrganizationAccessRequests',
       summary: 'Discover organization access requests',
-      description: `Discover the acting user’s access to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Discover the access of the acting user, or with \`forUserId\` the named member, to features, integrations, models, tools, authentication methods, and member credit limits. Returns an empty list while requests are disabled. Requires organization membership. ${FOR_MEMBER_DISCOVERY} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
-        description: 'A page of access targets and the acting user’s current access state.',
+        description:
+          'A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -258,7 +260,7 @@ export const accessRequestOpenApiRoutes = [
         v2DiscoverOrganizationAccessRequestsContract.response.schema,
         'DiscoverOrganizationAccessRequestsResponse',
         'Discover organization access requests response',
-        'A page of access targets and the acting user’s current access state.',
+        'A page of access targets and the current access state of the acting user, or of the member named by `forUserId`.',
         [
           {
             data: [

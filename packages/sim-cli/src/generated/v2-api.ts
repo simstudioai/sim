@@ -23822,7 +23822,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
       },
       forUserId: {
         kind: 'string',
@@ -23887,7 +23887,7 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
       },
       forUserId: {
         kind: 'string',

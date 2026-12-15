@@ -404,10 +404,16 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         return { request: await presentAccessRequest(executor, closed), changed: true }
       closedRequest = await presentAccessRequest(executor, closed)
     }
+    // Policy reasons speak to the member; someone filing for them gets a neutral refusal.
+    const forMember = actingUserId(actor) !== subjectUserId
     if (policy.state !== 'requestable')
       throw new OrchestrationError(
         'conflict',
-        policy.reason ?? 'You already have access to this item'
+        !forMember
+          ? (policy.reason ?? 'You already have access to this item')
+          : policy.state === 'allowed'
+            ? 'The member already has access to this item'
+            : 'The member cannot request this item'
       )
     const [outstanding] = await executor
       .select({ total: count() })
@@ -422,7 +428,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     if ((outstanding?.total ?? 0) >= ACCESS_REQUEST_MAX_PENDING)
       throw new OrchestrationError(
         'conflict',
-        `You have ${ACCESS_REQUEST_MAX_PENDING} pending requests. Cancel an existing request before sending another.`
+        `${forMember ? 'The member has' : 'You have'} ${ACCESS_REQUEST_MAX_PENDING} pending requests. Cancel an existing request before sending another.`
       )
     const [daily] = await executor
       .select({ total: count() })
@@ -440,7 +446,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     if ((daily?.total ?? 0) >= ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS)
       throw new OrchestrationError(
         'conflict',
-        `You have sent ${ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS} requests in the last 24 hours. Try again later.`
+        `${forMember ? 'The member has' : 'You have'} sent ${ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS} requests in the last 24 hours. Try again later.`
       )
     const [row] = await executor
       .insert(permissionAccessRequest)
@@ -558,7 +564,7 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
         row.scopeKey !== memberLimitScopeKey(row.organizationId))
     )
       throw new OrchestrationError('not_found', 'Access request not found')
-    /** The filer cancels with the organization's authority, which they may since have lost. */
+    // A filer cancels with the organization's authority, which they may since have lost.
     if (filedForAnother)
       await authorizeOrganizationAuthority(
         principal,
@@ -591,6 +597,10 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
             resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
             resourceId: result.request.id,
             workspaceId: result.request.workspaceId,
+            metadata: {
+              requesterId: result.request.requester.id,
+              filedBy: result.request.filedBy,
+            },
           },
         ]
       : [],

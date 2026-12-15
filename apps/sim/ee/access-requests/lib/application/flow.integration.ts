@@ -15,13 +15,27 @@ import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DbOrTx } from '@/lib/db/types'
 
-const { select, transaction } = vi.hoisted(() => ({ select: vi.fn(), transaction: vi.fn() }))
+const { select, transaction, catalogReads } = vi.hoisted(() => ({
+  select: vi.fn(),
+  transaction: vi.fn(),
+  catalogReads: vi.fn(),
+}))
 vi.mock('@/lib/core/config/env-flags', async () => (await import('@sim/testing')).envFlagsMock)
 vi.mock('@sim/db', async () => ({
   ...(await import('@sim/db/schema')),
   db: { select, transaction },
   dbReplica: { select },
 }))
+vi.mock('@/ee/access-requests/lib/catalog', async (original) => {
+  const catalog = await original<typeof import('@/ee/access-requests/lib/catalog')>()
+  return {
+    ...catalog,
+    loadAccessRequestCatalog: (...args: Parameters<typeof catalog.loadAccessRequestCatalog>) => {
+      catalogReads(...args)
+      return catalog.loadAccessRequestCatalog(...args)
+    },
+  }
+})
 vi.mock('@sim/audit', async (original) => ({
   ...(await original<typeof import('@sim/audit')>()),
   recordAudit: vi.fn(),
@@ -814,6 +828,17 @@ describe('access requests filed for a member on PostgreSQL', () => {
     expect((await storedState()).events).toEqual([])
   })
 
+  it('refuses an ordinary member discovering for someone else before reading any catalog', async () => {
+    catalogReads.mockClear()
+    await expect(
+      discoverAccessRequests.execute({
+        principal: session('peer'),
+        input: { ...scope, forUserId: 'member', ...page },
+      })
+    ).rejects.toMatchObject({ detailCode: 'ORGANIZATION_ADMIN_REQUIRED' })
+    expect(catalogReads).not.toHaveBeenCalled()
+  })
+
   it('refuses Chat acting for one member from naming another', async () => {
     const chat = createDelegatedPrincipal({
       subjectUserId: 'member',
@@ -844,33 +869,22 @@ describe('access requests filed for a member on PostgreSQL', () => {
   })
 
   it("answers a key on another organization's workspace exactly like a missing workspace", async () => {
-    const onForeign = createAccessRequest.execute({
-      principal: organizationKey(),
-      input: {
-        scope: { kind: 'workspace', workspaceId: 'foreign' },
-        target,
-        requesterUserId: 'external',
-      },
-    })
-    const onMissing = createAccessRequest.execute({
-      principal: organizationKey(),
-      input: {
-        scope: { kind: 'workspace', workspaceId: 'missing' },
-        target,
-        requesterUserId: 'member',
-      },
-    })
-    const answer = async (attempt: Promise<unknown>) => {
-      const error = await attempt.then(
-        () => null,
-        (caught: unknown) => caught
-      )
+    const answer = async (workspaceId: string, requesterUserId: string) => {
+      const error = await createAccessRequest
+        .execute({
+          principal: organizationKey(),
+          input: { scope: { kind: 'workspace', workspaceId }, target, requesterUserId },
+        })
+        .then(
+          () => null,
+          (caught: unknown) => caught
+        )
       const response = v2AccessRequestErrorPolicy.render(error)
       return { status: response.status, body: await response.json() }
     }
-    const foreign = await answer(onForeign)
+    const foreign = await answer('foreign', 'external')
     expect(foreign.status).toBe(404)
-    expect(foreign).toEqual(await answer(onMissing))
+    expect(foreign).toEqual(await answer('missing', 'member'))
     expect(await filedRows()).toEqual([])
   })
 
@@ -946,7 +960,10 @@ describe('access requests filed for a member on PostgreSQL', () => {
           principal,
           input: { scope, target: writeOnly, requesterUserId: 'member' },
         })
-      ).rejects.toMatchObject({ code: 'conflict' })
+      ).rejects.toMatchObject({
+        code: 'conflict',
+        message: 'The member cannot request this item',
+      })
     }
     expect(await filedRows()).toEqual([])
   })
