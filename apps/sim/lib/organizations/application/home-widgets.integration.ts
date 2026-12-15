@@ -357,13 +357,18 @@ describe('whose mail a widget reads', () => {
 describe('what a widget reports', () => {
   it('refuses a member with no integrations surface, before any provider', async () => {
     serveProviders()
-    const memberScoped = vi.spyOn(knowledgeAvailability, 'isKnowledgeMemberAccessAvailable')
-    memberScoped.mockResolvedValueOnce(false)
-    await expect(
-      readOrganizationHomeEmail.execute({ principal: session(memberId), input })
-    ).rejects.toMatchObject({ code: 'forbidden' })
-    expect(provider).not.toHaveBeenCalled()
-    memberScoped.mockRestore()
+    /** For the whole read: the accounts use case around the widget asks too. */
+    const memberScoped = vi
+      .spyOn(knowledgeAvailability, 'isKnowledgeMemberAccessAvailable')
+      .mockResolvedValue(false)
+    try {
+      await expect(
+        readOrganizationHomeEmail.execute({ principal: session(memberId), input })
+      ).rejects.toMatchObject({ code: 'forbidden' })
+      expect(provider).not.toHaveBeenCalled()
+    } finally {
+      memberScoped.mockRestore()
+    }
   })
 
   it('settles both reads on reconnect when they race a token the provider refuses', async () => {

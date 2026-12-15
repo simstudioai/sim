@@ -19,6 +19,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { updateAdminOrganizationDataRetention } from '@/lib/admin/organizations/settings'
 import {
+  ensureUserInOrganization,
   removeUserFromOrganization,
   transferUserBetweenOrganizations,
 } from '@/lib/billing/organizations/membership'
@@ -728,7 +729,16 @@ it('leaving the organization deletes a person’s meetings and ends their shares
   await expect(
     restoreStoredMeeting({ userId: colleague, organizationId }, theirs.id, async () => {})
   ).rejects.toMatchObject({ code: 'not_found' })
-  await db.insert(member).values(membership)
+  /** Rejoining retires the personal organization leaving gave them. */
+  const rejoined = await ensureUserInOrganization({
+    userId: colleague,
+    organizationId,
+    role: 'member',
+    actor: { type: 'user', userId: colleague },
+    skipBillingLogic: true,
+    skipSeatValidation: true,
+  })
+  expect(rejoined.success).toBe(true)
   await expect(read(shared, colleague)).rejects.toMatchObject({ code: 'not_found' })
   await expect(read(theirs.id, colleague)).rejects.toMatchObject({ code: 'not_found' })
   expect(await read(shared)).toMatchObject({ id: shared })

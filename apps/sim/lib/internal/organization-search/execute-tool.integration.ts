@@ -294,11 +294,11 @@ describe('Organization Search tools in a workflow run', () => {
         {
           source: 'slack',
           status: 'not_connected',
-          connect: { providerId: 'slack', url: expect.stringContaining('/integrations') },
+          connect: { providerId: 'slack', url: expect.stringContaining('/connect') },
         },
       ],
       coverage: 'partial',
-      note: expect.stringMatching(/no connected sources.*\/integrations/),
+      note: expect.stringMatching(/no connected sources.*\/connect/),
     })
   })
 

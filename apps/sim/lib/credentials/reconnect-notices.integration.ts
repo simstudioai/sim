@@ -458,7 +458,7 @@ describe('reconnect emails for managed grants', () => {
     expect(mail.sent).toEqual([
       {
         to: ownerEmail,
-        html: `${getBaseUrl()}/o/${organizationId}/integrations`,
+        html: `${getBaseUrl()}/o/${organizationId}/connect`,
       },
     ])
   })
@@ -556,7 +556,7 @@ describe('reconnect emails for managed grants', () => {
     await deliverPendingNotices()
 
     expect(mail.sent).toEqual([
-      { to: ownerEmail, html: expect.stringContaining(`/o/${organizationId}/integrations`) },
+      { to: ownerEmail, html: expect.stringContaining(`/o/${organizationId}/connect`) },
     ])
   })
 

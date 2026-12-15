@@ -53,6 +53,8 @@ const { inheritedEnv, worker } = await vi.hoisted(async () => {
   process.env.COPILOT_API_KEY = 'personal-chats-fixture-key'
   return { inheritedEnv, worker: Object.assign(worker, { server }) }
 })
+/** A meeting chat is readable only where meeting notes are on. */
+vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
 
 import type { AdminPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
