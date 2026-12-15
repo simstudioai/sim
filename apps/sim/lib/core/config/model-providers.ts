@@ -11,10 +11,9 @@ export const NON_MODEL_PROVIDER_ALLOWLIST_IDS = ['cohere', 'azure-mistral', 'fal
 
 /**
  * Whether `ALLOWED_MODEL_PROVIDERS` lets the deployment send data to `providerId`: true when the
- * setting is unset or lists it. `BLACKLISTED_PROVIDERS` is not consulted, so this is the check
- * for vendor calls the blacklist has never governed (OCR, reranking, AI field generation, Copilot
- * media): setting the allowlist keeps them on the listed vendors without the blacklist newly
- * stopping them.
+ * setting is unset or lists it. `BLACKLISTED_PROVIDERS` is not consulted: this is the check for
+ * vendor calls the blacklist does not govern (OCR, reranking, Copilot media), which the allowlist
+ * keeps on the listed vendors and the blacklist leaves running.
  */
 export function isModelProviderAllowlisted(providerId: string): boolean {
   const allowed = getAllowedModelProvidersFromEnv()

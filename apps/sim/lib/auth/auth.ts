@@ -34,7 +34,6 @@ import {
   getEmailSubject,
   renderExistingAccountEmail,
   renderOTPEmail,
-  renderPasswordResetEmail,
   renderWelcomeEmail,
 } from '@/components/emails'
 import { readAttributionProperties } from '@/lib/analytics/attribution'
@@ -75,6 +74,7 @@ import {
   SIM_CLI_CLIENT_ID,
 } from '@/lib/auth/oauth-provider'
 import { bindOAuthIssuedResource, oauthResourcePlugin } from '@/lib/auth/oauth-resource'
+import { sendPasswordResetEmail } from '@/lib/auth/password-reset-email'
 import { getMemberOrganizationId } from '@/lib/auth/security-policy'
 import { prepareSessionForCreation, wasSessionRefreshedRecently } from '@/lib/auth/session-hooks'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
@@ -1001,23 +1001,7 @@ export const auth = betterAuth({
       ...additionalFields,
       id,
     }),
-    sendResetPassword: async ({ user, url }) => {
-      const username = user.name || ''
-
-      const html = await renderPasswordResetEmail(username, url)
-
-      const result = await sendEmail({
-        to: user.email,
-        subject: getEmailSubject('reset-password'),
-        html,
-        from: getFromEmailAddress(),
-        emailType: 'transactional',
-      })
-
-      if (!result.success) {
-        throw new Error(`Failed to send reset password email: ${result.message}`)
-      }
-    },
+    sendResetPassword: sendPasswordResetEmail,
     /**
      * Re-sweeps sessions after `onPasswordReset`, catching one created while it ran (e.g. a social
      * sign-in).

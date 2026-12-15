@@ -45,6 +45,13 @@ export function Inbox() {
         </SettingsPanel>
       )
     }
+    if (config?.configured === false) {
+      return (
+        <SettingsPanel>
+          <SettingsEmptyState>Sim Mailer isn’t available on this deployment.</SettingsEmptyState>
+        </SettingsPanel>
+      )
+    }
     return (
       <SettingsPanel>
         <SettingsUpgradeNotice
