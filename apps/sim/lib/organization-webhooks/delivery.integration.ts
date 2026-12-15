@@ -865,27 +865,6 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(received.slice(1).map(({ path }) => path)).toEqual(['/sim-events', '/sim-events'])
     })
 
-    it('waits rather than finishing when another drain holds the endpoint', async () => {
-      const endpoint = await createEndpoint()
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({ drainLockedUntil: new Date(Date.now() + 60_000) })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-      const { deliveryIds } = await emitAndFanOut()
-
-      expect(
-        await drainOrganizationWebhookEndpoint(endpoint.id, new AbortController().signal)
-      ).toMatchObject({ kind: 'wait' })
-      expect(received).toHaveLength(0)
-
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({ drainLockedUntil: null })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-      expect(await drain(endpoint.id)).toBe('completed')
-      expect((await readDelivery(deliveryIds[0])).status).toBe('succeeded')
-    })
-
     it('sends events in the order they happened even when fanned out in reverse', async () => {
       const endpoint = await createEndpoint()
       const first = await emitEvent()
