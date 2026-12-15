@@ -6,14 +6,33 @@ import {
   readTestDatabaseUrl,
   readTestRedisUrl,
 } from '@sim/db/testing/test-infrastructure'
+import { LICENSED_FEATURES, signLicenseKey } from '@sim/deployment-config/ee/license-key'
 import Redis from 'ioredis'
-import { afterAll } from 'vitest'
+import { afterAll, vi } from 'vitest'
 
 /**
  * Setup for `vitest run --mode integration`. Suites run against real PostgreSQL and Redis with
  * real application modules: none of the unit-test global mocks are installed here, so a suite
  * that needs a fixture declares it itself.
  */
+/**
+ * Self-hosted, licensed enterprise features (permission groups, SSO, SCIM, audit logs, …) run only
+ * under a key Sim signs. Suites run as a fully licensed deployment, signed by a key made for this
+ * run and trusted in place of Sim's.
+ */
+const licenseSigningKey = vi.hoisted(() => {
+  const { ed25519 } =
+    require('@noble/curves/ed25519.js') as typeof import('@noble/curves/ed25519.js')
+  const secretKey = ed25519.utils.randomSecretKey()
+  return {
+    secretKey,
+    publicKey: Buffer.from(ed25519.getPublicKey(secretKey)).toString('base64url'),
+  }
+})
+vi.mock('@sim/deployment-config/ee/license-public-keys', () => ({
+  LICENSE_PUBLIC_KEYS: { 'integration-test': licenseSigningKey.publicKey },
+}))
+
 isolateIntegrationWorker()
 const databaseUrl = readTestDatabaseUrl()
 const redisUrl = readTestRedisUrl()
@@ -41,6 +60,17 @@ Object.assign(process.env, {
   KNOWLEDGE_MEMBER_ACCESS: 'true',
   CREDENTIAL_GROUPS: 'true',
   ACCESS_CONTROL_ENABLED: 'true',
+  SIM_LICENSE_KEY: signLicenseKey(
+    {
+      kid: 'integration-test',
+      id: 'lic_integration_test',
+      licensee: 'Integration tests',
+      features: [...LICENSED_FEATURES],
+      issuedAt: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    },
+    licenseSigningKey.secretKey
+  ),
   STORAGE_PROVIDER: 'local',
   OCR_PROVIDER: 'local',
   DISABLE_AUTH: 'false',
