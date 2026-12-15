@@ -33,7 +33,10 @@ vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
   getNotificationUrl: vi.fn(() => 'https://sim.test/api/webhooks/trigger/hook-1'),
 }))
 vi.mock('@/lib/webhooks/env-resolver', () => ({
-  resolveBackgroundWebhookEnv: vi.fn(async () => ({ AIRTABLE_TABLE: 'tblRESOLVEDTABLE1' })),
+  resolveBackgroundWebhookEnv: vi.fn(async () => ({
+    AIRTABLE_TABLE: 'tblRESOLVEDTABLE1',
+    TEAMS_CHAT: '19:resolved-chat',
+  })),
   resolveWebhookRecordProviderConfig: vi.fn(
     async (
       record: { providerConfig: Record<string, unknown> },
@@ -142,6 +145,41 @@ describe('Teams subscription renewal route (fire-and-forget)', () => {
         url: 'https://graph.microsoft.com/v1.0/subscriptions/subscription-1',
         organizationId: 'org-1',
       })
+    })
+
+    it('recreates an expired Teams subscription with its {{VAR}} chat ID resolved', async () => {
+      const bodies: string[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === 'PATCH') return new Response(JSON.stringify({}), { status: 404 })
+          bodies.push(String(init?.body))
+          return new Response(
+            JSON.stringify({ id: 'subscription-2', expirationDateTime: '2030-01-01T00:00:00Z' })
+          )
+        })
+      )
+      queueTableRows(schemaMock.webhook, [
+        {
+          workspaceId: 'workspace-1',
+          userId: 'user-1',
+          webhook: {
+            id: 'hook-1',
+            providerConfig: {
+              triggerId: 'microsoftteams_chat_subscription',
+              subscriptionExpiration: new Date(Date.now() + 60_000).toISOString(),
+              credentialId: 'credential-1',
+              externalSubscriptionId: 'subscription-1',
+              chatId: '{{TEAMS_CHAT}}',
+            },
+          },
+        },
+      ])
+
+      await GET(createRequest(), { params: Promise.resolve({}) })
+
+      await vi.waitFor(() => expect(bodies).toHaveLength(1))
+      expect(JSON.parse(bodies[0]).resource).toBe('/chats/19:resolved-chat/messages')
     })
 
     it("checks every Airtable webhook each run through its workspace organization's route", async () => {

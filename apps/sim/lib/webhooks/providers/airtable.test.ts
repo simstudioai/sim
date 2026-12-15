@@ -257,6 +257,17 @@ describe('airtable webhook renewal', () => {
     expect(calls('POST ')).toHaveLength(1)
   })
 
+  it('keeps a lapsed webhook Airtable refused to delete instead of adding a second one', async () => {
+    airtableApi({
+      'GET ': listed({ isHookEnabled: false }),
+      [`DELETE /${OLD_HOOK}`]: () => json({}, 500),
+      'POST ': created,
+    })
+
+    expect(await renew()).toBe(false)
+    expect(calls('POST ')).toHaveLength(0)
+  })
+
   it('recreates a webhook whose refresh finds it gone', async () => {
     airtableApi({
       'GET ': listed(expiringSoon),

@@ -469,13 +469,28 @@ async function recreateAirtableWebhook(
     return false
   }
 
-  await deleteAirtableWebhookById(baseId, externalId, accessToken).catch((error: unknown) => {
-    logger.warn('Failed to delete lapsed Airtable webhook before recreating it', {
-      requestId,
-      webhookId: webhookRecord.id,
-      error: getErrorMessage(error),
-    })
-  })
+  // A lapsed hook still holds one of the integration's 2 per-base slots, so it must be gone
+  // before a replacement is registered; a later run retries a delete Airtable refused.
+  const deleted = await deleteAirtableWebhookById(baseId, externalId, accessToken).catch(
+    (error: unknown) => {
+      logger.warn('Failed to delete lapsed Airtable webhook before recreating it', {
+        requestId,
+        webhookId: webhookRecord.id,
+        error: getErrorMessage(error),
+      })
+      return null
+    }
+  )
+  if (!deleted || (!deleted.ok && deleted.status !== 404)) {
+    if (deleted) {
+      logger.warn('Airtable refused to delete the lapsed webhook; not recreating it', {
+        requestId,
+        webhookId: webhookRecord.id,
+        status: deleted.status,
+      })
+    }
+    return false
+  }
 
   const registration = await registerAirtableWebhook({
     baseId,

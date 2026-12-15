@@ -17,12 +17,12 @@ import {
   resolveBackgroundWebhookEnv,
   resolveWebhookRecordProviderConfig,
 } from '@/lib/webhooks/env-resolver'
+import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
 import {
   getCredentialAccessToken,
   getNotificationUrl,
 } from '@/lib/webhooks/provider-subscription-utils'
 import { getProviderHandler, listRenewableProviders } from '@/lib/webhooks/providers'
-import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
 
 const logger = createLogger('WebhookSubscriptionRenewal')
 
@@ -158,15 +158,17 @@ async function renewSubscription(
     newExpiration = payload.expirationDateTime as string
   }
 
-  const updatedConfig = {
-    ...config,
-    ...(newSubscriptionId ? { externalSubscriptionId: newSubscriptionId } : {}),
-    subscriptionExpiration: newExpiration,
-  }
-
+  // Merge only the renewed fields: `config` has `{{VAR}}` references resolved, which must not
+  // replace the stored references.
   await db
     .update(webhookTable)
-    .set({ providerConfig: updatedConfig, updatedAt: new Date() })
+    .set({
+      providerConfig: mergedProviderConfigSql({
+        ...(newSubscriptionId ? { externalSubscriptionId: newSubscriptionId } : {}),
+        subscriptionExpiration: newExpiration,
+      }),
+      updatedAt: new Date(),
+    })
     .where(eq(webhookTable.id, webhook.id))
 
   logger.info(
@@ -176,23 +178,18 @@ async function renewSubscription(
 }
 
 /**
- * Renews one webhook through its provider's renewal hook, with `{{VAR}}` references in its
- * config resolved the way delivery resolves them.
+ * The webhook with `{{VAR}}` references in its config resolved the way delivery resolves them,
+ * for provider API calls. Renewals persist only the fields they change, never this copy.
  */
-async function renewWithProviderHook(
+async function resolveForRenewal(
   webhook: typeof webhookTable.$inferSelect,
-  renewal: NonNullable<WebhookProviderHandler['renewal']>,
   userId: string,
   workspaceId: string | null
-): Promise<boolean> {
+) {
   const envVars = await resolveBackgroundWebhookEnv(userId, workspaceId ?? undefined)
-  const resolved = await resolveWebhookRecordProviderConfig(
-    webhook,
-    userId,
-    workspaceId ?? undefined,
-    { envVars }
-  )
-  return renewal.renew({ webhook: resolved, requestId: `renewal-${webhook.id}` })
+  return resolveWebhookRecordProviderConfig(webhook, userId, workspaceId ?? undefined, {
+    envVars,
+  })
 }
 
 /**
@@ -252,7 +249,11 @@ async function renewExpiringSubscriptions(): Promise<{
     let renew: () => Promise<boolean>
     if (renewal) {
       if (!renewal.isDue(config, now)) continue
-      renew = () => renewWithProviderHook(webhook, renewal, userId, workspaceId)
+      renew = async () =>
+        renewal.renew({
+          webhook: await resolveForRenewal(webhook, userId, workspaceId),
+          requestId: `renewal-${webhook.id}`,
+        })
     } else {
       if (config.triggerId !== 'microsoftteams_chat_subscription') continue
 
@@ -262,7 +263,10 @@ async function renewExpiringSubscriptions(): Promise<{
       const expiresAt = new Date(expirationStr)
       if (expiresAt > renewalThreshold) continue
 
-      renew = () => renewSubscription(webhook, config, expiresAt)
+      renew = async () => {
+        const resolved = await resolveForRenewal(webhook, userId, workspaceId)
+        return renewSubscription(webhook, resolved.providerConfig ?? {}, expiresAt)
+      }
     }
 
     totalChecked++
