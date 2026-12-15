@@ -277,7 +277,10 @@ export async function lockWorkspaceCreationContext(
       if (
         !currentSubscription ||
         !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        /** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+        (memberWorkspace
+          ? !isEnterprise(currentSubscription.plan)
+          : !isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
       ) {
         throw new WorkspaceCreationContextChangedError()
       }

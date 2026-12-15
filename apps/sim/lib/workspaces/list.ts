@@ -139,8 +139,11 @@ export async function listWorkspacesForViewer(params: {
 
   return {
     workspaces: orderedWorkspaces,
-    /** Visits supersede the settings column, which only predates them. */
-    lastActiveWorkspaceId: lastVisitedId ?? userSettings[0]?.lastActiveWorkspaceId ?? null,
+    /** Visits supersede the settings column, which only predates them and may name an unlisted workspace. */
+    lastActiveWorkspaceId:
+      lastVisitedId ??
+      orderedWorkspaces.find((ws) => ws.id === userSettings[0]?.lastActiveWorkspaceId)?.id ??
+      null,
     pinnedWorkspaceIds: workspacePins.map((row) => row.resourceId),
     creationPolicy,
   }

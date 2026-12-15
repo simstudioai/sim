@@ -10,6 +10,7 @@ import {
   changeWorkspaceStoragePayerInTx,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
+import { listedForOrganizationAdmin } from '@/lib/workspaces/member-workspaces/scope'
 
 const logger = createLogger('WorkspaceUtils')
 
@@ -60,7 +61,8 @@ export async function getWorkspaceBilledAccountUserId(workspaceId: string): Prom
 async function getOrgAdminWorkspaceRows(
   userId: string,
   scope: WorkspaceScope = 'active',
-  organizationId?: string
+  organizationId?: string,
+  omitOtherMembersWorkspaces = false
 ): Promise<Array<typeof workspaceTable.$inferSelect>> {
   const [membership] = await db
     .select({ organizationId: member.organizationId, role: member.role })
@@ -85,7 +87,11 @@ async function getOrgAdminWorkspaceRows(
         ? and(orgFilter, sql`${workspaceTable.archivedAt} IS NOT NULL`)
         : and(orgFilter, isNull(workspaceTable.archivedAt))
 
-  return db.select().from(workspaceTable).where(where).orderBy(desc(workspaceTable.createdAt))
+  return db
+    .select()
+    .from(workspaceTable)
+    .where(and(where, omitOtherMembersWorkspaces ? listedForOrganizationAdmin(userId) : undefined))
+    .orderBy(desc(workspaceTable.createdAt))
 }
 
 /**
@@ -99,7 +105,8 @@ export async function listAccessibleWorkspaceRowsForUser(
   options: {
     /**
      * Leaves out other members' member workspaces that the viewer reaches only through their
-     * organization role, so an admin's own list does not grow with every member.
+     * organization role and has never opened, so an admin's own list does not grow with every
+     * member.
      */
     omitDerivedMemberWorkspaces?: boolean
   } = {}
@@ -136,7 +143,12 @@ export async function listAccessibleWorkspaceRowsForUser(
     )
     .orderBy(desc(workspaceTable.createdAt))
 
-  const orgRows = await getOrgAdminWorkspaceRows(userId, scope, organizationId)
+  const orgRows = await getOrgAdminWorkspaceRows(
+    userId,
+    scope,
+    organizationId,
+    options.omitDerivedMemberWorkspaces ?? false
+  )
   if (orgRows.length === 0) {
     return explicit.map((row) => ({ ...row, viaOrgAdmin: false }))
   }
@@ -151,12 +163,6 @@ export async function listAccessibleWorkspaceRowsForUser(
   )
   const derived = orgRows
     .filter((ws) => !seen.has(ws.id))
-    .filter(
-      (ws) =>
-        !options.omitDerivedMemberWorkspaces ||
-        ws.memberUserId === null ||
-        ws.memberUserId === userId
-    )
     .map((ws) => ({ workspace: ws, permissionType: 'admin' as const, viaOrgAdmin: true }))
 
   return [...elevatedExplicit, ...derived].sort(

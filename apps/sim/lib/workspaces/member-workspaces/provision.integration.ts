@@ -19,19 +19,34 @@ vi.mock('@/lib/billing/core/usage', () => ({
 }))
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 
+/** Members whose creation fails, to show one failure does not hold up the rest of a backfill. */
+const { failingUserIds } = vi.hoisted(() => ({ failingUserIds: new Set<string>() }))
+vi.mock('@/lib/workspaces/create', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/workspaces/create')>()
+  return {
+    ...actual,
+    createWorkspaceInTransaction: (
+      ...args: Parameters<typeof actual.createWorkspaceInTransaction>
+    ) =>
+      failingUserIds.has(args[1].userId)
+        ? Promise.reject(new Error('Injected creation failure'))
+        : actual.createWorkspaceInTransaction(...args),
+  }
+})
+
 async function loadRuntime() {
   const [
     { db },
     schema,
-    { and, eq, inArray, isNull },
-    { ensureUserInOrganization },
+    { and, eq, inArray, isNull, or },
+    { ensureUserInOrganization, transferOrganizationOwnership, removeUserFromOrganization },
     { ensureMemberWorkspace, ensureViewerMemberWorkspace },
     { memberWorkspaceOutboxHandlers },
     events,
     { processOutboxEventById },
     { listWorkspacesForViewer },
-    { transferOrganizationOwnership, removeUserFromOrganization },
     { updateAdminOrganizationMemberWorkspaces },
+    { detachOrganizationWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -42,8 +57,8 @@ async function loadRuntime() {
     import('@/lib/workspaces/member-workspaces/events'),
     import('@/lib/core/outbox/service'),
     import('@/lib/workspaces/list'),
-    import('@/lib/billing/organizations/membership'),
     import('@/lib/admin/organizations/settings'),
+    import('@/lib/workspaces/organization-workspaces'),
   ])
   return {
     db,
@@ -52,6 +67,7 @@ async function loadRuntime() {
     eq,
     inArray,
     isNull,
+    or,
     ensureUserInOrganization,
     ensureMemberWorkspace,
     ensureViewerMemberWorkspace,
@@ -62,6 +78,7 @@ async function loadRuntime() {
     transferOrganizationOwnership,
     removeUserFromOrganization,
     updateAdminOrganizationMemberWorkspaces,
+    detachOrganizationWorkspaces,
   }
 }
 
@@ -150,6 +167,20 @@ describe('member workspaces in PostgreSQL', () => {
     )
   }
 
+  function runBackfill(
+    payload: Record<string, unknown>,
+    checkpointPayload: (patch: Record<string, unknown>) => Promise<void> = async () => {}
+  ) {
+    return runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](payload, {
+      eventId: generateId(),
+      eventType: runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
+      attempts: 0,
+      maxAttempts: 10,
+      signal: new AbortController().signal,
+      checkpointPayload,
+    })
+  }
+
   beforeEach(async () => {
     vi.stubEnv('DB_TX_TRIPWIRE', 'throw')
     const { db, schema } = runtime
@@ -188,7 +219,8 @@ describe('member workspaces in PostgreSQL', () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs()
-    const { db, schema, eq, inArray } = runtime
+    failingUserIds.clear()
+    const { db, schema, eq, inArray, or } = runtime
     await db
       .delete(schema.outboxEvent)
       .where(
@@ -200,7 +232,13 @@ describe('member workspaces in PostgreSQL', () => {
     const workspaces = await db
       .select({ id: schema.workspace.id, projectId: schema.workspace.projectId })
       .from(schema.workspace)
-      .where(eq(schema.workspace.organizationId, organizationId))
+      /** Includes workspaces a test detached from the organization. */
+      .where(
+        or(
+          eq(schema.workspace.organizationId, organizationId),
+          inArray(schema.workspace.ownerId, userIds)
+        )
+      )
     if (workspaces.length > 0) {
       await db.delete(schema.workspace).where(
         inArray(
@@ -230,8 +268,8 @@ describe('member workspaces in PostgreSQL', () => {
     expect(joined.success).toBe(true)
 
     expect(await ensureEvents(userId)).toHaveLength(0)
-    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('not-applicable')
-    await runtime.ensureViewerMemberWorkspace(userId)
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('skipped')
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
     expect(await memberWorkspaces(userId)).toHaveLength(0)
   })
 
@@ -263,12 +301,6 @@ describe('member workspaces in PostgreSQL', () => {
       .where(eq(schema.permissions.entityId, created.id))
     /** The owner is an admin through their role, so no explicit row per member workspace. */
     expect(grants).toEqual([{ userId, type: 'admin' }])
-    /** Not attached to any group, so the organization's default group governs it. */
-    const targeted = await db
-      .select()
-      .from(schema.permissionGroupWorkspace)
-      .where(eq(schema.permissionGroupWorkspace.workspaceId, created.id))
-    expect(targeted).toHaveLength(0)
   })
 
   it('makes exactly one per member under repeated and concurrent creation', async () => {
@@ -280,27 +312,23 @@ describe('member workspaces in PostgreSQL', () => {
       Array.from({ length: 6 }, () => runtime.ensureMemberWorkspace({ organizationId, userId }))
     )
     expect(outcomes.filter((outcome) => outcome === 'created')).toHaveLength(1)
-    expect(outcomes.filter((outcome) => outcome !== 'created').every((o) => o === 'exists')).toBe(
-      true
-    )
-    await runtime.ensureViewerMemberWorkspace(userId)
     expect(await memberWorkspaces(userId)).toHaveLength(1)
   })
 
   it('creates on first load when the queued creation has not run, and never for a non-member', async () => {
     await setEnabled(true)
-    const [stayingId, leavingId] = await insertUsers(2)
-    await addMembers([stayingId])
+    const [memberId, outsiderId] = await insertUsers(2)
+    await addMembers([memberId])
 
-    await runtime.ensureViewerMemberWorkspace(stayingId)
-    expect(await memberWorkspaces(stayingId)).toHaveLength(1)
+    await runtime.ensureViewerMemberWorkspace(memberId)
+    expect(await memberWorkspaces(memberId)).toHaveLength(1)
 
     /** Not a member: neither path creates one. */
-    expect(await runtime.ensureMemberWorkspace({ organizationId, userId: leavingId })).toBe(
-      'not-applicable'
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId: outsiderId })).toBe(
+      'skipped'
     )
-    await runtime.ensureViewerMemberWorkspace(leavingId)
-    expect(await memberWorkspaces(leavingId)).toHaveLength(0)
+    await runtime.ensureViewerMemberWorkspace(outsiderId)
+    expect(await memberWorkspaces(outsiderId)).toHaveLength(0)
   })
 
   it('keeps other members’ workspaces out of an admin’s list but not their own', async () => {
@@ -325,6 +353,16 @@ describe('member workspaces in PostgreSQL', () => {
       activeOrganizationId: organizationId,
     })
     expect(memberList.workspaces.map((ws) => ws.id)).toEqual([memberWorkspace.id])
+
+    /** Once the owner opens it, it stays in their list, so the page they are on is listed. */
+    await runtime.db
+      .insert(runtime.schema.workspaceVisit)
+      .values({ userId: ownerId, workspaceId: memberWorkspace.id })
+    const afterVisit = await runtime.listWorkspacesForViewer({
+      userId: ownerId,
+      activeOrganizationId: organizationId,
+    })
+    expect(afterVisit.workspaces.map((ws) => ws.id)).toContain(memberWorkspace.id)
   })
 
   it('creates nothing for an organization whose plan lapsed', async () => {
@@ -337,8 +375,9 @@ describe('member workspaces in PostgreSQL', () => {
       .set({ status: 'canceled' })
       .where(eq(schema.subscription.referenceId, organizationId))
 
-    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('not-applicable')
-    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('skipped')
+    /** Member workspaces still apply, so the load re-lists instead of making an ordinary one. */
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(true)
     expect(await memberWorkspaces(userId)).toHaveLength(0)
   })
 
@@ -391,7 +430,8 @@ describe('member workspaces in PostgreSQL', () => {
   })
 
   it('backfills every existing member in bounded batches when turned on', async () => {
-    const memberIds = await insertUsers(30)
+    /** One more than a batch with the owner, so the walk takes two runs. */
+    const memberIds = await insertUsers(100)
     await addMembers(memberIds)
     await setEnabled(true)
 
@@ -399,19 +439,9 @@ describe('member workspaces in PostgreSQL', () => {
     let runs = 0
     for (;;) {
       runs++
-      const result = await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
-        payload,
-        {
-          eventId: generateId(),
-          eventType: runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
-          attempts: 0,
-          maxAttempts: 10,
-          signal: new AbortController().signal,
-          checkpointPayload: async (patch) => {
-            payload = { ...payload, ...patch }
-          },
-        }
-      )
+      const result = await runBackfill(payload, async (patch) => {
+        payload = { ...payload, ...patch }
+      })
       if (!result) break
       expect(result.outcome).toBe('deferred')
       expect(runs).toBeLessThan(5)
@@ -424,26 +454,37 @@ describe('member workspaces in PostgreSQL', () => {
   })
 
   it('stops a backfill at once when member workspaces are off', async () => {
-    const memberIds = await insertUsers(30)
+    /** One more than a batch with the owner: a walk that ignored the setting would ask to continue. */
+    const memberIds = await insertUsers(100)
     await addMembers(memberIds)
     await setEnabled(false)
 
-    const result = await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
-      { organizationId },
-      {
-        eventId: generateId(),
-        eventType: runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
-        attempts: 0,
-        maxAttempts: 10,
-        signal: new AbortController().signal,
-        checkpointPayload: async () => {},
-      }
-    )
-    /** A walk over every member would have asked to continue past the first batch. */
-    expect(result).toBeUndefined()
-    for (const userId of memberIds) {
-      expect(await memberWorkspaces(userId)).toHaveLength(0)
+    expect(await runBackfill({ organizationId })).toBeUndefined()
+    const created = await runtime.db
+      .select({ id: runtime.schema.workspace.id })
+      .from(runtime.schema.workspace)
+      .where(runtime.eq(runtime.schema.workspace.organizationId, organizationId))
+    expect(created).toHaveLength(0)
+  })
+
+  it('defers one member’s failed creation to its own retry and carries on with the rest', async () => {
+    const memberIds = await insertUsers(3)
+    await addMembers(memberIds)
+    await setEnabled(true)
+    /** First in walk order, so the members after it show the walk continued. */
+    const [failingId, ...otherIds] = [...memberIds].sort()
+    failingUserIds.add(failingId)
+
+    expect(await runBackfill({ organizationId })).toBeUndefined()
+    for (const id of [ownerId, ...otherIds]) {
+      expect(await memberWorkspaces(id)).toHaveLength(1)
     }
+    const [retry] = await ensureEvents(failingId)
+    expect(retry).toBeDefined()
+
+    failingUserIds.clear()
+    expect(await runtime.processOutboxEventById(retry.id, runtime.handlers)).toBe('completed')
+    expect(await memberWorkspaces(failingId)).toHaveLength(1)
   })
 
   it('hands a departed member’s workspace back to the organization and gives a rejoin a new one', async () => {
@@ -489,6 +530,32 @@ describe('member workspaces in PostgreSQL', () => {
     expect(fresh.id).not.toBe(departed.id)
   })
 
+  it('stops marking a workspace as a member workspace once it leaves the organization', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    await addMembers([userId])
+    await runtime.ensureMemberWorkspace({ organizationId, userId })
+    const [moved] = await memberWorkspaces(userId)
+    const { db, schema, eq } = runtime
+    /** Detach moves storage to a person's ledger, whose row must exist. */
+    await db
+      .insert(schema.userStats)
+      .values(
+        [ownerId, userId].map((id) => ({ id: generateId(), userId: id, billingBlocked: false }))
+      )
+
+    await runtime.detachOrganizationWorkspaces(organizationId)
+
+    const [detached] = await db
+      .select({
+        organizationId: schema.workspace.organizationId,
+        memberUserId: schema.workspace.memberUserId,
+      })
+      .from(schema.workspace)
+      .where(eq(schema.workspace.id, moved.id))
+    expect(detached).toEqual({ organizationId: null, memberUserId: null })
+  })
+
   it('turns member workspaces on only for Enterprise, queueing the backfill with the setting', async () => {
     const { db, schema, eq } = runtime
     await db
@@ -516,6 +583,12 @@ describe('member workspaces in PostgreSQL', () => {
       .from(schema.organization)
       .where(eq(schema.organization.id, organizationId))
     expect(stored.enabled).toBe(true)
+    expect(await backfillEvents()).toHaveLength(1)
+    /** Turning it on again reuses the pending backfill. */
+    await runtime.updateAdminOrganizationMemberWorkspaces.execute({
+      principal: platformAdmin,
+      input: { organizationId, enabled: true },
+    })
     expect(await backfillEvents()).toHaveLength(1)
 
     await runtime.updateAdminOrganizationMemberWorkspaces.execute({

@@ -3092,8 +3092,9 @@ export const workspace = pgTable(
       .default(false),
     /**
      * The member this organization workspace belongs to, when it is their member workspace (see
-     * `organization.memberWorkspacesEnabled`). Unlike `ownerId`, which removal hands to the
-     * organization owner, this keeps naming the member. Null for every other workspace.
+     * `organization.memberWorkspacesEnabled`). Cleared when the member leaves or the workspace
+     * changes organization, which makes it an ordinary organization workspace. Null for every
+     * other workspace.
      */
     memberUserId: text('member_user_id').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -3129,6 +3130,11 @@ export const workspace = pgTable(
     memberWorkspaceUnique: uniqueIndex('workspace_member_user_unique')
       .on(table.organizationId, table.memberUserId)
       .where(sql`${table.memberUserId} IS NOT NULL AND ${table.archivedAt} IS NULL`)
+      .concurrently(),
+    /** A member's workspaces across organizations: departure, and the user foreign key's delete. */
+    memberUserIdIdx: index('workspace_member_user_id_idx')
+      .on(table.memberUserId)
+      .where(sql`${table.memberUserId} IS NOT NULL`)
       .concurrently(),
     forkedFromWorkspaceIdx: index('workspace_forked_from_workspace_id_idx').on(
       table.forkedFromWorkspaceId

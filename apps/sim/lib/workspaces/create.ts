@@ -286,7 +286,7 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
   }
 }
 
-/** The name a workspace Sim creates on a person's behalf starts with. */
+/** Initial name of a workspace Sim creates on a person's behalf. */
 export function defaultWorkspaceName(userName: string | null | undefined): string {
   const firstName = userName?.split(' ')[0] || null
   return firstName ? `${firstName}'s Workspace` : 'My Workspace'

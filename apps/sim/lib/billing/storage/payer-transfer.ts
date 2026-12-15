@@ -479,6 +479,20 @@ async function changeWorkspaceStoragePayers(
         ),
         sql.raw(' ')
       )} ELSE ${workspace.storageUsedBytes} END`,
+      /**
+       * A workspace that changes organization stops being its member's member workspace. Every
+       * organization move and detach changes the payer through this batch.
+       */
+      memberUserId: sql`CASE WHEN ${workspace.id} IN (${sql.join(
+        workspaceUpdates
+          .filter(
+            (update) =>
+              workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
+          )
+          .map((update) => sql`${update.workspaceId}`)
+          .concat(sql`NULL`),
+        sql.raw(', ')
+      )}) THEN NULL ELSE ${workspace.memberUserId} END`,
     })
     .where(inArray(workspace.id, workspaceIds))
 

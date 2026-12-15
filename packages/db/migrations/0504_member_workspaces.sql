@@ -1,8 +1,7 @@
 -- Member workspaces (SIM-1243): an organization setting that gives every member a workspace of
--- their own, and the column marking that workspace with its member. Both are additive: the
--- deployed app never reads them, the setting defaults off, and the column stays null. Every
--- statement is replay-safe.
--- migration-safe: additive for the deployed app; a defaulted boolean, a nullable column, a NOT VALID foreign key on an all-null column, and a new partial unique index built concurrently.
+-- their own, and the column marking that workspace with its member. Every statement is
+-- replay-safe.
+-- migration-safe: additive for the deployed app; a defaulted boolean, a nullable column, a NOT VALID foreign key on an all-null column, and two new partial indexes built concurrently.
 ALTER TABLE "organization" ADD COLUMN IF NOT EXISTS "member_workspaces_enabled" boolean DEFAULT false NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "workspace" ADD COLUMN IF NOT EXISTS "member_user_id" text;
@@ -18,19 +17,24 @@ END $$;
 --> statement-breakpoint
 -- A failed concurrent build leaves an INVALID index that IF NOT EXISTS would skip: move it aside
 -- so the build below replaces it.
-DO $$ BEGIN
-  IF EXISTS (
-    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('workspace_member_user_unique_failed_0504')
-      AND (indisvalid OR indrelid <> 'workspace'::regclass)
-  ) THEN
-    RAISE EXCEPTION 'Refusing to drop unexpected recovery index workspace_member_user_unique_failed_0504';
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('workspace_member_user_unique')
-      AND indrelid = 'workspace'::regclass AND NOT indisvalid
-  ) THEN
-    ALTER INDEX "workspace_member_user_unique" RENAME TO "workspace_member_user_unique_failed_0504";
-  END IF;
+DO $$
+DECLARE target text; recovery_name text;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['workspace_member_user_unique', 'workspace_member_user_id_idx'] LOOP
+    recovery_name := target || '_failed_0504';
+    IF EXISTS (
+      SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(recovery_name)
+        AND (indisvalid OR indrelid <> 'workspace'::regclass)
+    ) THEN
+      RAISE EXCEPTION 'Refusing to drop unexpected recovery index %', recovery_name;
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM pg_index WHERE indexrelid = to_regclass(target)
+        AND indrelid = 'workspace'::regclass AND NOT indisvalid
+    ) THEN
+      EXECUTE format('ALTER INDEX %I RENAME TO %I', target, recovery_name);
+    END IF;
+  END LOOP;
 END $$;
 --> statement-breakpoint
 COMMIT;
@@ -41,6 +45,10 @@ SET lock_timeout = 0;
 --> statement-breakpoint
 DROP INDEX CONCURRENTLY IF EXISTS "workspace_member_user_unique_failed_0504";
 --> statement-breakpoint
+DROP INDEX CONCURRENTLY IF EXISTS "workspace_member_user_id_idx_failed_0504";
+--> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "workspace_member_user_unique" ON "workspace" USING btree ("organization_id","member_user_id") WHERE "workspace"."member_user_id" IS NOT NULL AND "workspace"."archived_at" IS NULL;
+--> statement-breakpoint
+CREATE INDEX CONCURRENTLY IF NOT EXISTS "workspace_member_user_id_idx" ON "workspace" USING btree ("member_user_id") WHERE "workspace"."member_user_id" IS NOT NULL;
 --> statement-breakpoint
 SET lock_timeout = '5s';

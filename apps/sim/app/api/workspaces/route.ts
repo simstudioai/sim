@@ -280,12 +280,12 @@ async function createDefaultWorkspace(
   })
 }
 
-/** A failure leaves the viewer on the empty list; the join's queued creation or a later load retries. */
+/** A failed lookup leaves the viewer on the ordinary empty-list path. */
 async function createViewerMemberWorkspace(userId: string): Promise<boolean> {
   try {
     return await ensureViewerMemberWorkspace(userId)
   } catch (error) {
-    logger.warn('Could not create the viewer member workspace on first load', {
+    logger.warn('Could not check the viewer member workspace on first load', {
       userId,
       error: getErrorMessage(error),
     })

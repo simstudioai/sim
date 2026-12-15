@@ -81,7 +81,12 @@ export const listPublicWorkspaces: OperationUseCase<
       }
     }
 
-    const accessible = await listAccessibleWorkspaceRowsForUser(principal.userId, 'active')
+    const accessible = await listAccessibleWorkspaceRowsForUser(
+      principal.userId,
+      'active',
+      undefined,
+      { omitDerivedMemberWorkspaces: true }
+    )
     const candidates = accessible.filter(({ workspace }) => workspace.allowPersonalApiKeys)
     const governed = await mapWithConcurrency(
       candidates,

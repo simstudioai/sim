@@ -24,19 +24,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import {
-  and,
-  count,
-  desc,
-  eq,
-  getTableColumns,
-  inArray,
-  isNotNull,
-  isNull,
-  ne,
-  or,
-  sql,
-} from 'drizzle-orm'
+import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -81,6 +69,7 @@ import {
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
+import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
@@ -1958,7 +1947,7 @@ export async function transferOrganizationOwnership(
             eq(workspace.organizationId, organizationId),
             eq(workspace.ownerId, currentOwnerUserId),
             /** The previous owner's member workspace stays theirs; they remain a member. */
-            isNull(workspace.memberUserId)
+            notAnotherMembersWorkspace(newOwnerUserId)
           )
         )
         .returning({ id: workspace.id })
@@ -1971,11 +1960,8 @@ export async function transferOrganizationOwnership(
         workspaceIds: ownerUpdate.map((workspaceRow) => workspaceRow.id),
       })
 
-      /**
-       * Other members' member workspaces get no explicit grant: the new owner is an admin of them
-       * through their role, and a grant would list every one in the new owner's switcher.
-       */
-      const otherMemberWorkspaceIds = new Set(
+      /** Billing moves for every workspace; grants skip other members' member workspaces. */
+      const grantableBilledWorkspaceIds =
         billedWorkspaceIds.length === 0
           ? []
           : (
@@ -1985,15 +1971,16 @@ export async function transferOrganizationOwnership(
                 .where(
                   and(
                     inArray(workspace.id, billedWorkspaceIds),
-                    isNotNull(workspace.memberUserId),
-                    ne(workspace.memberUserId, newOwnerUserId)
+                    notAnotherMembersWorkspace(newOwnerUserId)
                   )
                 )
             ).map((row) => row.id)
-      )
       const reassignedWorkspaceIds = Array.from(
-        new Set([...billedWorkspaceIds, ...ownerUpdate.map((workspaceRow) => workspaceRow.id)])
-      ).filter((workspaceId) => !otherMemberWorkspaceIds.has(workspaceId))
+        new Set([
+          ...grantableBilledWorkspaceIds,
+          ...ownerUpdate.map((workspaceRow) => workspaceRow.id),
+        ])
+      )
 
       if (reassignedWorkspaceIds.length > 0) {
         const now = new Date()

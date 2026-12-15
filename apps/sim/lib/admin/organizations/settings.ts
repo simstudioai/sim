@@ -15,7 +15,7 @@ import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import { enqueueOrReschedulePendingOutboxEvent } from '@/lib/core/outbox/service'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
 import { MEMBER_WORKSPACE_BACKFILL_EVENT } from '@/lib/workspaces/member-workspaces/events'
@@ -125,26 +125,36 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
     const { organizationId, enabled } = input
     const existing = await requireAdminOrganization(organizationId, { name: organization.name })
 
-    if (enabled && !(await isOrganizationFeatureEntitled(organizationId, true))) {
-      throw new OrchestrationError(
-        'forbidden',
-        'Member workspaces are available on Enterprise plans only'
-      )
-    }
-
     /**
      * The setting and the backfill that applies it to existing members commit together, under the
      * lock every join holds while it reads the setting: a member joining meanwhile is either
-     * queued by their join or walked by the backfill.
+     * queued by their join or walked by the backfill. Creation itself rechecks the plan, so a
+     * downgrade that lands after this commit creates nothing.
      */
     await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, organizationId)
-      await tx
+      if (
+        enabled &&
+        !(await isOrganizationFeatureEntitled(organizationId, true, tx, { onError: 'throw' }))
+      ) {
+        throw new OrchestrationError(
+          'forbidden',
+          'Member workspaces are available on Enterprise plans only'
+        )
+      }
+      const [updated] = await tx
         .update(organization)
         .set({ memberWorkspacesEnabled: enabled, updatedAt: new Date() })
         .where(eq(organization.id, organizationId))
+        .returning({ id: organization.id })
+      if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
       if (enabled) {
-        await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_BACKFILL_EVENT, { organizationId })
+        await enqueueOrReschedulePendingOutboxEvent(
+          tx,
+          MEMBER_WORKSPACE_BACKFILL_EVENT,
+          { organizationId },
+          { coalesceOn: { payloadKey: 'organizationId', payloadValue: organizationId } }
+        )
       }
     })
 

@@ -34827,6 +34827,22 @@
           "method": "btree",
           "with": {}
         },
+        "workspace_member_user_id_idx": {
+          "name": "workspace_member_user_id_idx",
+          "columns": [
+            {
+              "expression": "member_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"workspace\".\"member_user_id\" IS NOT NULL",
+          "concurrently": true,
+          "method": "btree",
+          "with": {}
+        },
         "workspace_forked_from_workspace_id_idx": {
           "name": "workspace_forked_from_workspace_id_idx",
           "columns": [
