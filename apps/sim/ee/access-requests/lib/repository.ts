@@ -11,7 +11,10 @@ import {
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { storedAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
+import {
+  storedAccessRequestContextSchema,
+  storedAccessRequestTargetSchema,
+} from '@/ee/access-requests/lib/schemas'
 import type {
   AccessRequestList,
   AccessRequestPaging,
@@ -66,7 +69,21 @@ type AccessRequestPresentation = Pick<
   | 'createdAt'
   | 'decidedAt'
   | 'groupName'
+  | 'filedByKind'
+  | 'filedByUserId'
+  | 'filedByApiKeyId'
+  | 'filedByName'
+  | 'requestContext'
 >
+
+function projectFiler(row: AccessRequestPresentation): AccessRequestRecord['filedBy'] {
+  if (!row.filedByKind || row.filedByName === null) return null
+  return {
+    kind: row.filedByKind,
+    id: row.filedByKind === 'user' ? row.filedByUserId : row.filedByApiKeyId,
+    name: row.filedByName,
+  }
+}
 
 function projectAccessRequest(
   row: AccessRequestPresentation,
@@ -85,6 +102,11 @@ function projectAccessRequest(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester,
+    filedBy: projectFiler(row),
+    context:
+      row.requestContext === null
+        ? null
+        : storedAccessRequestContextSchema.parse(row.requestContext),
   }
 }
 
@@ -129,6 +151,11 @@ export async function listAccessRequestRecords(
         createdAt: permissionAccessRequest.createdAt,
         decidedAt: permissionAccessRequest.decidedAt,
         groupName: permissionAccessRequest.groupName,
+        filedByKind: permissionAccessRequest.filedByKind,
+        filedByUserId: permissionAccessRequest.filedByUserId,
+        filedByApiKeyId: permissionAccessRequest.filedByApiKeyId,
+        filedByName: permissionAccessRequest.filedByName,
+        requestContext: permissionAccessRequest.requestContext,
       },
       requester: { id: user.id, name: user.name, email: user.email },
     })

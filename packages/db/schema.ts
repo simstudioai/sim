@@ -1740,7 +1740,13 @@ export const apiKey = pgTable(
 )
 
 /** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -2942,6 +2948,19 @@ export const permissionAccessRequest = pgTable(
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
     decision: jsonb('decision'),
+    /**
+     * Who filed the request for the requester: an organization owner or admin, or an organization
+     * API key. All null when the requester filed it. `filed_by_name` is snapshotted at filing, so
+     * the request still names its filer once the user or key is deleted.
+     */
+    filedByKind: text('filed_by_kind', { enum: ['user', 'organization_api_key'] }),
+    filedByUserId: text('filed_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    filedByApiKeyId: text('filed_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    filedByName: text('filed_by_name'),
+    /** The filer's own record of the request (external reference, approver, evidence), as given. */
+    requestContext: jsonb('request_context'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
@@ -2966,6 +2985,10 @@ export const permissionAccessRequest = pgTable(
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )
@@ -10587,7 +10610,10 @@ export type GleanImportObjectType = (typeof GLEAN_IMPORT_OBJECT_TYPES)[number]
 export interface GleanImportObjectRef {
   type: GleanImportObjectType
   id: string
-  /** A different current value means the person has edited the object since. */
+  /**
+   * What the import last wrote, as opaque text that only the kind's own writer can read. Never
+   * compare it outside that writer: a different value does not always mean the person edited it.
+   */
   revision: string
   /** sha256 of the Glean content written to it. */
   contentHash?: string
@@ -10740,7 +10766,10 @@ export const gleanImportItem = pgTable(
     kind: text('kind').notNull(),
     /** Its Glean ID when first listed. It never changes afterwards. */
     externalId: text('external_id').notNull(),
-    /** A meeting's AI summary and typed notes are two Glean items, either of which may be listed. */
+    /**
+     * A meeting's AI summary and typed notes are two Glean items, either of which may be listed.
+     * An ID once known is never cleared or replaced, even after Glean stops listing that part.
+     */
     summaryExternalId: text('summary_external_id'),
     notesExternalId: text('notes_external_id'),
     /** Its kind, or `shared_artifact` for a document someone else owns. */
@@ -10767,7 +10796,10 @@ export const gleanImportItem = pgTable(
     sortAt: timestamp('sort_at').notNull(),
     /** Its version as last listed. */
     versionKey: text('version_key').notNull(),
-    /** The last version dealt with for good: written, left alone on purpose, or failed for good. */
+    /**
+     * The last version dealt with for good: written, left alone on purpose, or failed for good.
+     * Trying that version again starts by clearing it.
+     */
     handledVersionKey: text('handled_version_key'),
     /** A ticked item whose listed version has not been dealt with, and that may still be written. */
     pending: boolean('pending').generatedAlwaysAs(

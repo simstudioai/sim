@@ -74,11 +74,14 @@ export const GET = withRouteHandler(async (request: Request) => {
         activeOrganizationId,
         scope,
       })
-      return NextResponse.json(
-        refreshed.workspaces.length > 0
-          ? refreshed
-          : { ...refreshed, forwardOrganizationId: await resolveForwardOrganizationId(session) }
-      )
+      if (refreshed.workspaces.length === 0) {
+        return NextResponse.json({
+          ...refreshed,
+          forwardOrganizationId: await resolveForwardOrganizationId(session),
+        })
+      }
+      await ensureWorkflowsHaveWorkspace(session.user.id, refreshed.workspaces[0].id)
+      return NextResponse.json(refreshed)
     }
 
     if (!creationPolicy.canCreate) {

@@ -312,6 +312,9 @@ describe('member workspaces in PostgreSQL', () => {
     )
     expect(outcomes.filter((outcome) => outcome === 'created')).toHaveLength(1)
     expect(await memberWorkspaces(userId)).toHaveLength(1)
+    /** One that already exists is reported as such, so a first load re-lists rather than falling back. */
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('exists')
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(true)
   })
 
   it('creates on first load when the queued creation has not run, and never for a non-member', async () => {
@@ -375,8 +378,8 @@ describe('member workspaces in PostgreSQL', () => {
       .where(eq(schema.subscription.referenceId, organizationId))
 
     expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('skipped')
-    /** Member workspaces still apply, so the load re-lists instead of making an ordinary one. */
-    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(true)
+    /** No member workspace is coming, so the load falls back to the ordinary creation policy. */
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
     expect(await memberWorkspaces(userId)).toHaveLength(0)
   })
 

@@ -1,6 +1,5 @@
 import type { OrganizationApiKeyPrincipal, Principal } from '@sim/auth/principal'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
-import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 /**
@@ -20,19 +19,22 @@ export class OrganizationApiKeyNotPermittedError extends OrchestrationError {
 
 /** Whether `operation` opted in to organization API keys. */
 export function admitsOrganizationApiKey(operation: ApplicationOperation): boolean {
-  return 'organizationApiKeyScope' in operation && Boolean(operation.organizationApiKeyScope)
+  return Boolean(operation.organizationApiKeyScope)
 }
 
-/** Refuses an organization key outside the operation's scope. */
+/**
+ * Refuses an organization key outside the operation's scope. Organization and
+ * workspace operations share it: either opts in through `organizationApiKeyScope`.
+ */
 export function requireOrganizationApiKeyScope(
   principal: OrganizationApiKeyPrincipal,
-  operation: OrganizationOperation
+  operation: ApplicationOperation
 ): void {
   const scope = operation.organizationApiKeyScope
   if (!scope || !principal.scopes.includes(scope)) throw new OrganizationApiKeyNotPermittedError()
 }
 
-/** Refuses an organization key on any surface that names no organization operation. */
+/** Refuses an organization key on any surface whose operation does not admit one. */
 export function refuseOrganizationApiKey(
   principal: Principal
 ): asserts principal is Exclude<Principal, OrganizationApiKeyPrincipal> {

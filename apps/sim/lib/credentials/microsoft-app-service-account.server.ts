@@ -1,7 +1,11 @@
 import { createHash, createPrivateKey, type KeyObject, X509Certificate } from 'node:crypto'
 import { db } from '@sim/db'
 import { credential } from '@sim/db/schema'
-import { MICROSOFT_CLOUD_IDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
+import {
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUDS,
+  type MicrosoftCloudId,
+} from '@sim/deployment-config/microsoft-clouds'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -15,8 +19,7 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
-import { getDeploymentMicrosoftCloud } from '@/lib/credentials/microsoft-endpoints'
+import { getDeploymentMicrosoftCloud, readAadstsCode } from '@/lib/credentials/microsoft-endpoints'
 import { parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {
   providerFailureCode,
@@ -265,17 +268,6 @@ function entraFailureMessage(aadsts: number | undefined, config: MicrosoftAppCon
         ? `Microsoft Entra refused the keyless sign-in${aadsts ? ` (AADSTS${aadsts})` : ''}. ${federationMismatchMessage(config)}`
         : `Microsoft Entra refused the token request${aadsts ? ` (AADSTS${aadsts})` : ''}. Check the tenant ID, client ID, and credential.`
   }
-}
-
-function readAadstsCode(payload: { error_codes?: unknown; error_description?: unknown }) {
-  if (Array.isArray(payload.error_codes) && typeof payload.error_codes[0] === 'number') {
-    return payload.error_codes[0]
-  }
-  const match =
-    typeof payload.error_description === 'string'
-      ? /AADSTS(\d+)/.exec(payload.error_description)
-      : null
-  return match ? Number(match[1]) : undefined
 }
 
 interface CertificateMaterial {

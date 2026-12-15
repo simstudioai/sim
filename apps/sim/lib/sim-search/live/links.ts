@@ -1,4 +1,5 @@
 import { parseGitHubRepository } from '@/lib/oauth/github-repository'
+import { airtableRecordReference } from '@/lib/sim-search/live/airtable'
 import { atlassianSiteId } from '@/lib/sim-search/live/atlassian'
 import { isCommitSha, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
 import { linearIssueReference } from '@/lib/sim-search/live/linear'
@@ -29,6 +30,7 @@ export type DocumentLink =
         | 'github'
         | 'notion'
         | 'fireflies'
+        | 'airtable'
       reference: LinkedReference
     }
   | {
@@ -48,7 +50,7 @@ export type DocumentLink =
 
 /** Providers whose links {@link parseDocumentLinks} recognizes, for the caller's error message. */
 export const LINKABLE_SOURCES =
-  'Google Docs, Sheets, Slides and Drive files, Gmail, Google Calendar events, Slack messages and files, Jira issues, Confluence pages, GitHub, GitLab, Linear, Notion and Fireflies'
+  'Google Docs, Sheets, Slides and Drive files, Gmail, Google Calendar events, Slack messages and files, Jira issues, Confluence pages, GitHub, GitLab, Linear, Notion, Fireflies and Airtable records'
 
 const DRIVE_ID = /^[\w-]{10,}$/
 const GOOGLE_EDITOR_KINDS: Record<string, string> = {
@@ -283,6 +285,11 @@ function firefliesLink(url: URL): DocumentLink | undefined {
   return { provider: 'fireflies', reference: { id, kind: 'meeting' } }
 }
 
+function airtableLink(url: URL): DocumentLink | undefined {
+  const reference = airtableRecordReference(url.pathname)
+  return reference && { provider: 'airtable', reference }
+}
+
 function notionLink(value: string): DocumentLink | undefined {
   const resource = notionResource(value)
   return resource && { provider: 'notion', reference: { id: resource.id, kind: 'mcp' } }
@@ -298,6 +305,7 @@ const HOST_PARSERS = new Map<string, (url: URL) => DocumentLink | undefined>([
   ['github.com', githubLink],
   ['www.github.com', githubLink],
   ['linear.app', linearLink],
+  ['airtable.com', airtableLink],
   ['app.fireflies.ai', firefliesLink],
 ])
 

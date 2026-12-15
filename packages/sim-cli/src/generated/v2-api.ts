@@ -2200,6 +2200,17 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelOrganizationAccessRequestResponse = {
@@ -2574,6 +2585,17 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelWorkspaceAccessRequestResponse = {
@@ -3967,6 +3989,13 @@ export type CreateOrganizationAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateOrganizationAccessRequestResponseRef0 = {
@@ -4058,6 +4087,17 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateOrganizationAccessRequestResponse = {
@@ -5738,6 +5778,13 @@ export type CreateWorkspaceAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateWorkspaceAccessRequestResponseRef0 = {
@@ -5829,6 +5876,17 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateWorkspaceAccessRequestResponse = {
@@ -6816,6 +6874,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -6925,6 +6984,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -12828,6 +12888,17 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyOrganizationAccessRequestsResponse = {
@@ -12937,6 +13008,17 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyWorkspaceAccessRequestsResponse = {
@@ -13047,6 +13129,17 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListOrganizationAccessRequestsResponse = {
@@ -15873,6 +15966,17 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -16034,6 +16138,17 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -17340,6 +17455,15 @@ export type RemoveWorkspaceMemberParams = {
 
 export type RemoveWorkspaceMemberQuery = Record<string, never>
 
+export type RemoveWorkspaceMemberBody = {
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
 type RemoveWorkspaceMemberResponseRef0 = {
   userId: string
   deleted: true
@@ -17846,6 +17970,17 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ResolveOrganizationAccessRequestResponse = {
@@ -18847,6 +18982,38 @@ type SetSecretResponseRef0 = {
 
 export type SetSecretResponse = {
   data: SetSecretResponseRef0
+}
+
+/** `PUT /api/v2/workspaces/[workspaceId]/members/[userId]` */
+export type SetWorkspaceMemberParams = {
+  workspaceId: string
+  userId: string
+}
+
+export type SetWorkspaceMemberQuery = Record<string, never>
+
+export type SetWorkspaceMemberBody = {
+  role: 'admin' | 'write' | 'read'
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type SetWorkspaceMemberResponseRef0 = {
+  userId: string
+  email: string
+  name: string
+  image: string | null
+  role: 'admin' | 'write' | 'read'
+  isExternal: boolean
+  joinedAt: string
+}
+
+export type SetWorkspaceMemberResponse = {
+  data: SetWorkspaceMemberResponseRef0
 }
 
 /** `POST /api/v2/workspaces/[workspaceId]/source/blobs` */
@@ -22348,7 +22515,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createOrganizationInvitation: {
@@ -22979,7 +23160,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createWorkspaceInvitations: {
@@ -23627,7 +23822,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -23687,7 +23887,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -28914,6 +29119,13 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Remove workspace member',
     workspaceKeyUnsupported: true,
+    body: {
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
   },
   renameFile: {
     method: 'PATCH',
@@ -29936,6 +30148,33 @@ export const V2_OPERATIONS = {
         kind: 'boolean',
         describe:
           'Opt the workspace secret out of redaction: its value then appears in plaintext in run logs, model-visible content, and files, including publicly shared log links. Workspace scope only — sending it for a personal secret is rejected. Omit it to leave the current setting untouched.',
+      },
+    },
+  },
+  setWorkspaceMember: {
+    method: 'PUT',
+    path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+    pathParams: ['workspaceId', 'userId'] as const,
+    pathParamDocs: {
+      workspaceId: 'Workspace to grant access to.',
+      userId:
+        "User identifier of a member of the workspace's organization, as returned by List organization members.",
+    },
+    responseMode: 'json',
+    summary: 'Set workspace member',
+    workspaceKeyUnsupported: true,
+    body: {
+      role: {
+        kind: 'enum',
+        required: true,
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
       },
     },
   },

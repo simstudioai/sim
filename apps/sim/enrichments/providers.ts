@@ -38,16 +38,6 @@ export function normalizeDomain(value: unknown): string {
     .replace(/\/.*$/, '')
 }
 
-/**
- * Splits a full name into first / last for providers whose API requires both
- * (e.g. FullEnrich). Returns `null` when the name has fewer than two parts.
- */
-export function splitName(fullName: unknown): { firstName: string; lastName: string } | null {
-  const parts = str(fullName).split(/\s+/).filter(Boolean)
-  if (parts.length < 2) return null
-  return { firstName: parts[0], lastName: parts.slice(1).join(' ') }
-}
-
 /** Projects the standard provider failure contract into a cascade outcome. */
 export function projectEnrichmentProviderFailure(
   failure: EnrichmentProviderFailure

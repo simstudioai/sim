@@ -1,6 +1,8 @@
 {{/*
 helm test pods: the pod-level fields both test pods share (no restart, no
-service account token, pull secrets, a restricted non-root security context).
+service account token, pull secrets, a restricted non-root security context,
+and the scheduling the cron pods use: app.nodeSelector plus the top-level
+affinity and tolerations).
 Usage, under spec: {{- include "sim.tests.podSpec" . | nindent 2 }}
 */}}
 {{- define "sim.tests.podSpec" -}}
@@ -17,6 +19,9 @@ securityContext:
   fsGroup: 65534
   seccompProfile:
     type: RuntimeDefault
+{{- include "sim.nodeSelector" .Values.app }}
+{{- include "sim.affinity" .Values }}
+{{- include "sim.tolerations" .Values }}
 {{- end }}
 
 {{/*

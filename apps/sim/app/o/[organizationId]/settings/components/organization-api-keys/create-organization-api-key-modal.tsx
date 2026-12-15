@@ -27,6 +27,10 @@ import { useCreateOrganizationApiKey } from '@/hooks/queries/organization-api-ke
 export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScopeValue, string> = {
   'org-members:read': 'Read organization members',
   'workspaces:create': 'Create workspaces',
+  'workspace-members:write': 'Manage workspace members',
+  'usage:read': 'Read usage',
+  'access-requests:create': 'File access requests for members',
+  'access-requests:review': 'Review access requests',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({

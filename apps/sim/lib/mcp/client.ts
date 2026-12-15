@@ -194,6 +194,11 @@ export class McpClient {
         logger.warn(`MCP transport error for ${this.config.name}`, fields)
       }
     }
+    // The SDK also closes the transport itself, as when a connect fails or is cancelled; the
+    // requests that close aborts then fail as teardown, not as transport faults.
+    this.client.onclose = () => {
+      this.closing = true
+    }
   }
 
   getResolvedSecretTraceProvenance(): McpClientOptions['resolvedSecretTraceProvenance'] {

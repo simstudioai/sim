@@ -7,6 +7,7 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js'
+import { getMockLogger } from '@sim/testing/mocks/logger.mock'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { McpClient } from '@/lib/mcp/client'
 import { mcpAuthGuarded } from '@/lib/mcp/oauth/auth'
@@ -124,6 +125,36 @@ describe('MCP transport redirects', () => {
     expect(redirected.headers.authorization).toBeUndefined()
     expect(redirected.headers['x-api-key']).toBeUndefined()
     expect(redirected.headers['mcp-session-id']).toBeUndefined()
+  })
+})
+
+describe('MCP transport teardown', () => {
+  it('logs no transport error when a cancelled connect closes its own transport', async () => {
+    const stalled = await startServer((request, _body, respond) => {
+      if (request.method !== 'POST') respond(405, {}, '')
+    })
+    const client = new McpClient({
+      config: {
+        id: 'server-1',
+        name: 'Stalled',
+        transport: 'streamable-http',
+        url: `${stalled.origin}/mcp`,
+      },
+    })
+    const logger = getMockLogger('McpClient')
+    logger.warn.mockClear()
+    const controller = new AbortController()
+    const connecting = client.connect({ signal: controller.signal })
+    await vi.waitFor(() => expect(stalled.requests).toHaveLength(1), { timeout: 5_000 })
+    controller.abort()
+    await expect(connecting).rejects.toThrow()
+    await vi.waitFor(() =>
+      expect(logger.debug).toHaveBeenCalledWith('MCP transport closed', expect.anything())
+    )
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('MCP transport error'),
+      expect.anything()
+    )
   })
 })
 

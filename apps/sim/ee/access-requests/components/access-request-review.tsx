@@ -94,6 +94,11 @@ export function AccessRequestReview({
           <>
             <div className='px-2 text-sm'>
               <p className='break-words text-[var(--text-body)]'>
+                {data.request.filedBy && (
+                  <span className='text-[var(--text-muted)]'>
+                    Filed by {data.request.filedBy.name} for{' '}
+                  </span>
+                )}
                 {data.request.requester.name || data.request.requester.email}
                 {data.request.requester.name && (
                   <span className='text-[var(--text-muted)]'>

@@ -19,6 +19,7 @@ import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 
@@ -41,6 +42,8 @@ async function loadRequest(requestId: string) {
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
       membershipId: permissionAccessRequest.membershipId,
+      filedByUserId: permissionAccessRequest.filedByUserId,
+      decidedBy: permissionAccessRequest.decidedBy,
     })
     .from(permissionAccessRequest)
     .where(eq(permissionAccessRequest.id, requestId))
@@ -70,8 +73,14 @@ async function requesterHasCurrentAccess(request: NotificationRequest): Promise<
   return membership?.membershipId === request.membershipId
 }
 
-function requestLink(request: NotificationRequest, kind: 'created' | 'decided'): string {
-  if (kind === 'decided') {
+/**
+ * Who an email goes to: the requester, or a reviewer — an organization owner or admin, among them
+ * the person who filed a request for the requester.
+ */
+type NotificationRecipient = 'requester' | 'reviewer'
+
+function requestLink(request: NotificationRequest, recipient: NotificationRecipient): string {
+  if (recipient === 'requester') {
     return new URL(
       getMyAccessRequestHref(
         request.workspaceId
@@ -92,13 +101,14 @@ function requestLink(request: NotificationRequest, kind: 'created' | 'decided'):
 
 async function deliverNotification(
   request: NotificationRequest,
-  kind: 'created' | 'decided',
+  kind: 'created' | 'decided' | 'filed-decided',
   recipientUserId: string,
+  recipient: NotificationRecipient,
   context: OutboxEventContext
 ): Promise<void> {
   const html = await renderPermissionAccessRequestEmail({
     kind,
-    requestLink: requestLink(request, kind),
+    requestLink: requestLink(request, recipient),
   })
   const recipientQuery = db
     .select({
@@ -109,9 +119,9 @@ async function deliverNotification(
     })
     .from(user)
     .where(eq(user.id, recipientUserId))
-  const [recipient] = await recipientQuery.limit(1)
-  if (!recipient || isAccountBlocked(recipient)) return
-  if (kind === 'created') {
+  const [recipientRow] = await recipientQuery.limit(1)
+  if (!recipientRow || isAccountBlocked(recipientRow)) return
+  if (recipient === 'reviewer') {
     const [membership] = await db
       .select({ id: member.id })
       .from(member)
@@ -127,10 +137,8 @@ async function deliverNotification(
   }
   context.signal.throwIfAborted()
   const result = await sendEmail({
-    to: recipient.email,
-    subject: getEmailSubject(
-      kind === 'created' ? 'permission-access-request-created' : 'permission-access-request-decided'
-    ),
+    to: recipientRow.email,
+    subject: getEmailSubject(`permission-access-request-${kind}`),
     html,
     emailType: 'transactional',
   })
@@ -193,25 +201,41 @@ export const permissionAccessRequestOutboxHandlers = {
     if (
       !request ||
       request.status !== 'pending' ||
+      recipientUserId === request.filedByUserId ||
       !hasEmailService() ||
       !(await isAccessRequestEnabled(request.organizationId)) ||
       !(await requesterHasCurrentAccess(request))
     ) {
       return
     }
-    await deliverNotification(request, 'created', recipientUserId, context)
+    await deliverNotification(request, 'created', recipientUserId, 'reviewer', context)
   },
   [PERMISSION_ACCESS_REQUEST_DECIDED_EVENT]: async (rawPayload, context) => {
     const { requestId } = notificationPayloadSchema.parse(rawPayload)
     const request = await loadRequest(requestId)
+    if (!request || request.status === 'pending' || !hasEmailService()) return
     if (
-      !request ||
-      request.status === 'pending' ||
-      !hasEmailService() ||
-      !(await requesterHasCurrentAccess(request))
+      request.filedByUserId &&
+      (request.status === 'fulfilled' || request.status === 'declined') &&
+      request.filedByUserId !== request.decidedBy
     ) {
-      return
+      await db
+        .insert(outboxEvent)
+        .values({
+          id: `${PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT}:${requestId}`,
+          eventType: PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
+          payload: { requestId },
+        })
+        .onConflictDoNothing({ target: outboxEvent.id })
     }
-    await deliverNotification(request, 'decided', request.requesterId, context)
+    if (!(await requesterHasCurrentAccess(request))) return
+    await deliverNotification(request, 'decided', request.requesterId, 'requester', context)
+  },
+  /** The person who filed a request for the requester hears it was decided while they still review. */
+  [PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT]: async (rawPayload, context) => {
+    const { requestId } = notificationPayloadSchema.parse(rawPayload)
+    const request = await loadRequest(requestId)
+    if (!request?.filedByUserId || request.status === 'pending' || !hasEmailService()) return
+    await deliverNotification(request, 'filed-decided', request.filedByUserId, 'reviewer', context)
   },
 } satisfies OutboxHandlerRegistry
