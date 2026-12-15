@@ -1,3 +1,4 @@
+import { isValidEmailSyntax } from '@sim/utils/string'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -62,11 +63,15 @@ export default async function DesktopAuthPage({ searchParams }: DesktopAuthPageP
   if (!session?.user) {
     const callbackUrl = buildDesktopAuthPath(state, port)
     // The app passes along the sign-in method the user already picked there,
-    // so the browser does not ask again. Anything unknown or unavailable falls
-    // back to the full login page.
+    // and for SSO the email they entered, so the browser does not ask again.
+    // Anything unknown or unavailable falls back to the full login page.
     const provider = params.provider
     if (provider === 'sso' && isSsoEnabled) {
-      redirect(`/sso?callbackUrl=${encodeURIComponent(callbackUrl)}`)
+      const ssoParams = new URLSearchParams({ callbackUrl })
+      if (typeof params.email === 'string' && isValidEmailSyntax(params.email)) {
+        ssoParams.set('email', params.email)
+      }
+      redirect(`/sso?${ssoParams.toString()}`)
     }
     if (provider === 'google' || provider === 'github' || provider === 'microsoft') {
       const { googleAvailable, githubAvailable, microsoftAvailable } =

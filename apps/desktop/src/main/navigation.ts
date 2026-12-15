@@ -113,6 +113,8 @@ export interface LoginHandoffIntent {
   /** Same-origin path to open once signed in (the login page's `callbackUrl`). */
   returnPath?: string
   provider?: LoginProvider
+  /** The work email an SSO sign-in started with, so the browser does not ask for it again. */
+  email?: string
 }
 
 /**
@@ -137,8 +139,9 @@ export function safeReturnPath(raw: string | null, appOrigin: string): string | 
 
 /**
  * Reads the sign-in the user started in the app window: where the login page
- * would have returned them, and which provider they picked (from the identity
- * provider the page was heading to, or the SSO page it left from).
+ * would have returned them, which provider they picked (from the identity
+ * provider the page was heading to, or the SSO page it left from), and for SSO
+ * the email they entered, which an OIDC provider's URL carries as `login_hint`.
  */
 export function loginHandoffIntent(
   currentUrl: string,
@@ -155,9 +158,12 @@ export function loginHandoffIntent(
       : target
         ? SOCIAL_LOGIN_HOSTS.find(([, hosts]) => matchesHostList(target.hostname, hosts))?.[0]
         : undefined
+  const loginHint = provider === 'sso' ? target?.searchParams.get('login_hint') : null
+  const email = loginHint && isValidEmailSyntax(loginHint) ? loginHint : undefined
   return {
     ...(returnPath ? { returnPath } : {}),
     ...(provider ? { provider } : {}),
+    ...(email ? { email } : {}),
   }
 }
 
