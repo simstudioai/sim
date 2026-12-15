@@ -4,7 +4,7 @@ import type { Logger } from '@sim/logger'
 import { toNumberOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
 import { backoffWithJitter, parseRetryAfter } from '@sim/utils/retry'
-import { and, eq, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { getDeterministicAdmissionRejectionCode } from '@/lib/core/admission/rejection'
 import { isReservationHeadroomDenial } from '@/lib/core/admission/transient-failure'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
@@ -17,10 +17,11 @@ import {
 } from '@/lib/oauth/credential-service'
 import { deliverableWebhookPredicate } from '@/lib/webhooks/delivery-predicate'
 import { notifyWebhookAutoDisabled } from '@/lib/webhooks/polling/disable-notifications'
+import type { WebhookDisableReason } from '@/lib/webhooks/polling/disable-reasons'
 import type { PollOutcome, WebhookRecord, WorkflowRecord } from '@/lib/webhooks/polling/types'
 import type { PolledWebhookEventResult } from '@/lib/webhooks/processor'
 import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
-import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
+import { MAX_CONSECUTIVE_FAILURES, POLLING_PROVIDERS } from '@/triggers/constants'
 
 /** Concurrency limit for parallel webhook processing. Standardized across all providers. */
 const CONCURRENCY = 10
@@ -33,8 +34,8 @@ const POLL_TICK_TOLERANCE_MS = 10_000
 /** Ceiling on a source's own `Retry-After`, so a hostile feed cannot park a trigger for days. */
 const POLL_RETRY_AFTER_MAX_MS = 24 * 60 * 60_000
 
-export const POLL_BACKOFF_UNTIL_KEY = 'pollBackoffUntil'
-export const POLL_SOURCE_FAILURES_KEY = 'pollSourceFailures'
+const POLL_BACKOFF_UNTIL_KEY = 'pollBackoffUntil'
+const POLL_SOURCE_FAILURES_KEY = 'pollSourceFailures'
 
 /**
  * Whether a webhook is inside the backoff window {@link recordPollSourceFailure}
@@ -154,6 +155,23 @@ export function readPollRetryAfterMs(retryAfterHeader: string | null, body: stri
   return floodWait ? Math.min(Number(floodWait[1]) * 1000, POLL_RETRY_AFTER_MAX_MS) : null
 }
 
+/**
+ * The column values that turn a webhook back on: the failure count reset, a poller's source backoff
+ * dropped so it is polled on the next tick instead of waiting out a window earned before it was
+ * off, and the reason Sim recorded when it turned the webhook off cleared.
+ */
+export function enabledWebhookValues(now: Date) {
+  /** Only a poller records backoff, and only an object config can hold it. */
+  const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text)::json ELSE ${webhook.providerConfig} END`
+  return {
+    isActive: true,
+    disabledReason: null,
+    failedCount: 0,
+    providerConfig: clearedBackoff,
+    updatedAt: now,
+  }
+}
+
 /** Config updates that clear a recorded source backoff once a fetch succeeds. */
 export function clearPollBackoff(providerConfig: unknown): Record<string, undefined> {
   const config = toRecord(providerConfig)
@@ -224,7 +242,12 @@ async function disableWebhookForRevokedCredential(webhookId: string, logger: Log
     const now = new Date()
     const [disabled] = await db
       .update(webhook)
-      .set({ isActive: false, lastFailedAt: now, updatedAt: now })
+      .set({
+        isActive: false,
+        disabledReason: 'credential_revoked' satisfies WebhookDisableReason,
+        lastFailedAt: now,
+        updatedAt: now,
+      })
       .where(and(eq(webhook.id, webhookId), eq(webhook.isActive, true)))
       .returning({ id: webhook.id })
     if (!disabled) return
@@ -241,12 +264,15 @@ async function disableWebhookForRevokedCredential(webhookId: string, logger: Log
  * count concurrently is never followed by a disable decided on the old count.
  * The locked `prior` read reports whether this update is the one that disabled
  * the webhook, so a failure on an already-disabled webhook neither logs nor
- * notifies anyone.
+ * notifies anyone, and keeps the reason it was turned off for (none, when a
+ * person paused it).
  */
 export async function markWebhookFailed(webhookId: string, logger: Logger): Promise<void> {
   try {
     const now = new Date()
     const reachesLimit = sql`COALESCE(${webhook.failedCount}, 0) + 1 >= ${MAX_CONSECUTIVE_FAILURES}`
+    const disabledNow = sql`${reachesLimit} AND ${webhook.isActive}`
+    const reason: WebhookDisableReason = 'consecutive_failures'
     const prior = db
       .select({ wasActive: webhook.isActive })
       .from(webhook)
@@ -259,6 +285,7 @@ export async function markWebhookFailed(webhookId: string, logger: Logger): Prom
         failedCount: sql`COALESCE(${webhook.failedCount}, 0) + 1`,
         lastFailedAt: now,
         isActive: sql`CASE WHEN ${reachesLimit} THEN false ELSE ${webhook.isActive} END`,
+        disabledReason: sql`CASE WHEN ${disabledNow} THEN ${reason} ELSE ${webhook.disabledReason} END`,
         updatedAt: now,
       })
       .from(prior)

@@ -14,7 +14,6 @@ import {
   notExists,
   or,
   type SQL,
-  sql,
 } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
@@ -29,16 +28,12 @@ import {
   timestampKey,
 } from '@/lib/api/list-query'
 import { resolveDeployedWebhookUrl } from '@/lib/webhooks/deployed-urls'
-import { POLL_BACKOFF_UNTIL_KEY, POLL_SOURCE_FAILURES_KEY } from '@/lib/webhooks/polling/utils'
+import { enabledWebhookValues } from '@/lib/webhooks/polling/utils'
 import {
   readScheduleDisableReason,
   type ScheduleDisableReason,
 } from '@/lib/workflows/schedules/disable-reasons'
-import {
-  isInternalTriggerProvider,
-  isPollingWebhookProvider,
-  POLLING_PROVIDERS,
-} from '@/triggers/constants'
+import { isInternalTriggerProvider, isPollingWebhookProvider } from '@/triggers/constants'
 
 /**
  * How a deployed trigger is fired: on a cron (`schedule`), by Sim polling a
@@ -338,6 +333,7 @@ class TriggerSwitchConflict extends Error {}
  * asked for it. Enabling a webhook resets the failure count and drops a
  * poller's source backoff, so a re-enabled polling trigger is polled on the
  * next tick instead of waiting out a window earned before it was disabled.
+ * Either direction clears the reason Sim recorded when it turned a webhook off.
  */
 export async function setLiveTriggersEnabled(input: {
   workflowId: string
@@ -385,14 +381,12 @@ export async function setLiveTriggersEnabled(input: {
       }
 
       if (input.webhookIds.length > 0) {
-        /** Only a poller records backoff, and only an object config can hold it. */
-        const clearedBackoff = sql`CASE WHEN ${inArray(webhook.provider, [...POLLING_PROVIDERS])} AND jsonb_typeof(${webhook.providerConfig}::jsonb) = 'object' THEN (${webhook.providerConfig}::jsonb - ${POLL_BACKOFF_UNTIL_KEY}::text - ${POLL_SOURCE_FAILURES_KEY}::text)::json ELSE ${webhook.providerConfig} END`
         const rows = await tx
           .update(webhook)
           .set(
             enabled
-              ? { isActive: true, failedCount: 0, providerConfig: clearedBackoff, updatedAt: now }
-              : { isActive: false, updatedAt: now }
+              ? enabledWebhookValues(now)
+              : { isActive: false, disabledReason: null, updatedAt: now }
           )
           .where(
             and(

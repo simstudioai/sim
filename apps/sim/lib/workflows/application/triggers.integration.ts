@@ -760,7 +760,11 @@ check('a poll failure auto-disables at the threshold in the same write', async (
   await markWebhookFailed(flakyWebhookId, logger)
   expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: true, failedCount: 99 })
   await markWebhookFailed(flakyWebhookId, logger)
-  expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: false, failedCount: 100 })
+  expect(await webhookRow(flakyWebhookId)).toMatchObject({
+    isActive: false,
+    failedCount: 100,
+    disabledReason: 'consecutive_failures',
+  })
   expect(warn).toHaveBeenCalledTimes(1)
 
   await markWebhookFailed(flakyWebhookId, logger)
@@ -768,8 +772,20 @@ check('a poll failure auto-disables at the threshold in the same write', async (
   expect(warn).toHaveBeenCalledTimes(1)
 
   await setBlock('flaky', true)
+  expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: true, disabledReason: null })
   await markWebhookFailed(flakyWebhookId, logger)
   expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: true, failedCount: 1 })
+})
+
+check('pausing a trigger by hand records no reason, even one Sim left on the row', async () => {
+  await db
+    .update(webhook)
+    .set({ isActive: true, disabledReason: 'credential_revoked' })
+    .where(eq(webhook.id, flakyWebhookId))
+
+  await setBlock('flaky', false)
+
+  expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: false, disabledReason: null })
 })
 
 check('overlapping failures at the threshold count every failure and disable once', async () => {

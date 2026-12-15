@@ -42,6 +42,7 @@ import {
   RetrySettings,
   SubBlock,
   SubflowEditor,
+  TriggerStatus,
 } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components'
 import { formatDisplayText } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/formatted-text'
 import {
@@ -67,6 +68,7 @@ import { usePanelEditorSearchStore, usePanelEditorStore } from '@/stores/panel'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
+import { resolveBlockTriggerId } from '@/triggers/webhook-url'
 
 /** Stable empty object to avoid creating new references */
 const EMPTY_SUBBLOCK_VALUES = {} as Record<string, any>
@@ -118,6 +120,10 @@ export function Editor() {
   const isWorkflowBlock =
     currentBlock && (currentBlock.type === 'workflow' || currentBlock.type === 'workflow_input')
   const isNoteBlock = currentBlock?.type === 'note'
+  const deploysTrigger = useMemo(
+    () => Boolean(currentBlock && resolveBlockTriggerId(currentBlock) !== undefined),
+    [currentBlock]
+  )
 
   useEffect(() => {
     if (isNoteBlock) clearCurrentBlock()
@@ -582,6 +588,16 @@ export function Editor() {
               className='subblocks-section flex flex-1 flex-col overflow-hidden'
             >
               <div className='flex-1 overflow-y-auto overflow-x-hidden px-2 pt-3 pb-2 [overflow-anchor:none]'>
+                {deploysTrigger &&
+                  currentBlockId &&
+                  workflowId &&
+                  !currentWorkflow.isSnapshotView && (
+                    <TriggerStatus
+                      blockId={currentBlockId}
+                      workflowId={workflowId}
+                      canEdit={userPermissions.canEdit && !workflowLocked}
+                    />
+                  )}
                 {/* Workflow Preview - only for workflow blocks with a selected child workflow */}
                 {isWorkflowBlock && childWorkflowId && (
                   <>
