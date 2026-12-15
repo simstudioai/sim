@@ -14,19 +14,26 @@ export async function dispatchBackgroundTask<TTask extends AnyTask>(
   payload: TaskPayload<TTask>,
   options: {
     runInProcess: (payload: TaskPayload<TTask>) => Promise<unknown>
-    trigger?: Omit<TriggerOptions, 'region'>
+    trigger?: Omit<TriggerOptions, 'region' | 'idempotencyKey'> & { idempotencyKey?: string }
+    /** The key counts wherever the task is asked for, not only within the task that asks. */
+    globalIdempotency?: boolean
   }
 ): Promise<void> {
   if (!isTriggerDevEnabled) {
     runDetached(id, () => options.runInProcess(payload))
     return
   }
-  const [{ tasks }, { resolveTriggerRegion }] = await Promise.all([
+  const [{ idempotencyKeys, tasks }, { resolveTriggerRegion }] = await Promise.all([
     import('@trigger.dev/sdk'),
     import('@/lib/core/async-jobs/region'),
   ])
+  const key = options.trigger?.idempotencyKey
   await tasks.trigger<TTask>(id, payload, {
     ...options.trigger,
+    ...(key &&
+      options.globalIdempotency && {
+        idempotencyKey: await idempotencyKeys.create(key, { scope: 'global' }),
+      }),
     region: await resolveTriggerRegion(),
   })
 }

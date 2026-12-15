@@ -49,7 +49,7 @@ const DAY_MS = 24 * 60 * MINUTE_MS
 
 /** How long one worker works on a run before handing it to the next. */
 const RUN_SLICE_MS = 10 * MINUTE_MS
-/** How long a run stops each time Glean will not answer. After the last it goes on without. */
+/** How long a run stops each time Glean, or Sim, is in trouble. After the last it goes on without. */
 const WAITS_MS = [2, 5, 15, 30].map((minutes) => minutes * MINUTE_MS)
 
 const BATCH_SIZE = 12
@@ -80,7 +80,7 @@ class SliceOverError extends Error {
   }
 }
 
-/** How the run waits for Glean the next time it will not answer; null once it has waited enough. */
+/** How the run waits the next time something will not work; null once it has waited enough. */
 function nextWait(
   progress: GleanRunProgress
 ): { progress: GleanRunProgress; resumeAt: Date } | null {

@@ -202,10 +202,15 @@ export async function claimRun(
     const error: GleanRunError | null =
       settings.shutoffAt <= now ? 'shut_off' : progress.claims >= MAX_IDLE_CLAIMS ? 'stalled' : null
     if (error) {
-      await endRun(tx, { ...run, trigger: run.trigger as GleanImportRunTrigger }, error, {
-        shutoffAt: settings.shutoffAt,
-        now,
-      })
+      await endRun(
+        tx,
+        { runId, importId: run.importId, trigger: run.trigger as GleanImportRunTrigger },
+        error,
+        {
+          shutoffAt: settings.shutoffAt,
+          now,
+        }
+      )
       return null
     }
     const claimed = { ...progress, claims: progress.claims + 1, resumeAt: undefined }
@@ -355,18 +360,22 @@ export async function handBackRun(
  */
 async function endRun(
   tx: DbTransaction,
-  run: { id: string; importId: string; trigger: GleanImportRunTrigger },
+  run: Pick<GleanRunLease, 'runId' | 'importId' | 'trigger'>,
   error: GleanRunError | null,
   { shutoffAt, now, finished = false }: { shutoffAt: Date; now: Date; finished?: boolean }
 ): Promise<void> {
   await tx
     .update(gleanImportRun)
     .set({ status: error ? 'failed' : 'completed', error, heartbeatAt: now, completedAt: now })
-    .where(eq(gleanImportRun.id, run.id))
+    .where(eq(gleanImportRun.id, run.runId))
   const signIn = error === 'not_signed_in' || error === 'needs_reauth'
   if (run.trigger === 'preview' && !signIn) return
   const [row] = await tx
-    .select()
+    .select({
+      firstImportedAt: gleanImport.firstImportedAt,
+      keepImporting: gleanImport.keepImporting,
+      reconnectNotifiedAt: gleanImport.reconnectNotifiedAt,
+    })
     .from(gleanImport)
     .where(eq(gleanImport.id, run.importId))
     .for('update')
@@ -400,7 +409,7 @@ export async function finishRun(held: GleanRunLease, progress: GleanRunProgress)
   const finish = async (tx: DbTransaction, shutoffAt: Date) => {
     await saveProgressInTx(tx, held, progress, { counts: await countRun(tx, held, progress) })
     const error = progress.unlisted.length > 0 ? 'glean_unavailable' : null
-    await endRun(tx, { ...held, id: held.runId }, error, {
+    await endRun(tx, held, error, {
       shutoffAt,
       now: new Date(),
       finished: true,
@@ -412,6 +421,6 @@ export async function finishRun(held: GleanRunLease, progress: GleanRunProgress)
 /** Ends a run that cannot go on. */
 export async function failRun(held: GleanRunLease, error: GleanRunError): Promise<void> {
   const fail = (tx: DbTransaction, shutoffAt: Date) =>
-    endRun(tx, { ...held, id: held.runId }, error, { shutoffAt, now: new Date() })
+    endRun(tx, held, error, { shutoffAt, now: new Date() })
   await withRun(held, 'update', fail, { ending: true })
 }

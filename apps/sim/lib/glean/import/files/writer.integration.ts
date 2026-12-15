@@ -280,16 +280,17 @@ describe('a document Glean gives as a file', () => {
 })
 
 describe('a document Glean has a file of only later', () => {
+  const asFile: GleanArtifactItem = {
+    ...doc('text'),
+    versionKey: 'file',
+    body: undefined,
+    file: { bytes: Buffer.from('slides'), fileName: 'x.pptx', mimeType: 'application/pptx' },
+  }
+
   it('gets the ending its new content needs', async () => {
     await importNow(doc('text'), document('other', { title: 'Other' }))
-    const file: GleanArtifactItem = {
-      ...doc('text'),
-      versionKey: 'file',
-      body: undefined,
-      file: { bytes: Buffer.from('slides'), fileName: 'x.pptx', mimeType: 'application/pptx' },
-    }
 
-    expect(texts(await importNow(file, document('other', { title: 'Other' })))).toEqual({
+    expect(texts(await importNow(asFile, document('other', { title: 'Other' })))).toEqual({
       'Plan.pptx': 'slides',
       'Other.md': 'Body of other',
     })
@@ -299,13 +300,7 @@ describe('a document Glean has a file of only later', () => {
     const [file] = await importNow(doc('text'))
     await edit(file.id, 'my words')
 
-    const slides: GleanArtifactItem = {
-      ...doc('text'),
-      versionKey: 'file',
-      body: undefined,
-      file: { bytes: Buffer.from('slides'), fileName: 'x.pptx', mimeType: 'application/pptx' },
-    }
-    expect(texts(await importNow(slides))).toEqual({
+    expect(texts(await importNow(asFile))).toEqual({
       'Plan.md': 'my words',
       'Plan (from Glean).pptx': 'slides',
     })
