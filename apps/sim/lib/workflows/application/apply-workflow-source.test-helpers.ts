@@ -327,7 +327,13 @@ export async function queueBehind<T>(
     settled = true
   }
   outcome.then(markSettled, markSettled)
-  await waitForBlocked(Number(self?.pid), () => settled)
+  try {
+    await waitForBlocked(Number(self?.pid), () => settled)
+  } catch (error) {
+    // An apply that failed before queueing reports its own error, not just that it settled.
+    if (settled) await outcome
+    throw error
+  }
   return { outcome }
 }
 
