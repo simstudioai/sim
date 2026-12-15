@@ -183,7 +183,7 @@ export const {Service}Block: BlockConfig = {
 }
 ```
 
-The spread puts trigger sub-blocks in the block's own id space: `getTrigger` (`triggers/index.ts`) renames only display-only fields, so a trigger field and a block field with the same `id` share one stored value, and the same `canonicalParamId` shares one basic/advanced toggle (`block.data.canonicalModes`). Prefix trigger-only ids and canonical ids, as ClickUp does with `triggerWorkspaceId` (`triggers/clickup/subblocks.ts`).
+The spread puts trigger sub-blocks in the block's own id space: `getTrigger` (`triggers/index.ts`) renames only display-only fields, so a trigger field and a block field with the same `id` share one stored value, and the same `canonicalParamId` shares one basic/advanced toggle (`block.data.canonicalModes`). Prefix trigger-only ids and trigger-only canonical ids, as ClickUp does with `triggerWorkspaceId` (`triggers/clickup/subblocks.ts`); the credential keeps `canonicalParamId: 'oauthCredential'` (see Option Lists below).
 
 **Versioned blocks (V1 + V2):** Many integrations have a hidden V1 block and a visible V2 block. Where you add the trigger wiring depends on how V2 inherits from V1:
 

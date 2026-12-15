@@ -67,16 +67,17 @@ existing provider of the same shape (Webflow for a simple one) through each file
 `getUserInfo` returns `{ id, name, email, emailVerified, createdAt, updatedAt }` (`emailVerified` is `false` unless the provider reports the address as verified, as Salesforce does), or `null`
 to fail the connect (rethrow when `isUnavailableFailure(error)`):
 
-- `id` is `` `<providerId>-<stable external id>-${generateId()}` ``. `account.create.after` in
-  `lib/auth/auth.ts` strips the random suffix (`stableExternalAccountId`) and merges earlier rows with
-  the same prefix, so the middle part must identify the authorizing user, never an arbitrary member
-  (see the Attio comment).
+- `id` is `` `<stable external id>-${generateId()}` `` (a `<providerId>-` prefix, as Wealthbox uses, is
+  optional). `account.create.after` in `lib/auth/auth.ts` strips the random suffix
+  (`stableExternalAccountId`) and merges earlier rows of the same user and provider with the same
+  stable part, so it must identify the authorizing user, never an arbitrary member (see the Attio
+  comment).
 - `email` must be truthy or Better Auth rejects the callback: use the real address, else
   `syntheticConnectorEmail(providerId, stableId)` from `@/lib/auth/connector-email`.
 - Call only an identity endpoint that the granted scopes cover or that needs no scope (Attio's
   `/v2/self`). A call that can 403 makes every connection fail. With no identity endpoint, make no
-  call and derive the id from a hash of the refresh token (Wealthbox's fallback); such rows never
-  merge on reconnect.
+  call and derive the id from a hash of the refresh token, or of the access token when there is none
+  (Wealthbox's fallback); such rows merge on reconnect only when the new token hashes the same.
 
 Credential Groups (`lib/credential-groups/providers.ts`) and managed OAuth
 (`lib/auth/connectors/managed-oauth.ts`) are opt-in; a new provider does not need them.

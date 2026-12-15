@@ -59,7 +59,10 @@ getDocument: async (accessToken, sourceConfig, externalId) => {
   const stub = fileToStub(file)
   // Let content-fetch errors propagate so the engine records a failed hydration
   const content = await fetchContent(accessToken, file) // reads under a byte cap
-  if (!content.trim()) return markSkipped(stub, 'Document has no text content')
+  if (!content.trim()) {
+    // The source is now empty: withdraw any indexed copy
+    return { ...markSkipped(stub, 'Document has no text content'), skippedExistingDisposition: 'replace' }
+  }
   return { ...stub, content, contentDeferred: false }
 }
 ```

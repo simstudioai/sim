@@ -46,8 +46,9 @@ export const {service}PollingHandler: PollingProviderHandler = {
         return 'success'
       }
 
-      // Oldest first, inclusive `since`, and a page no larger than the cap
-      const response = await outboundFetch(`https://api.{service}.com/changes?since=${config.lastCheckedTimestamp}&sort=updated_asc&limit=${MAX_ITEMS_PER_POLL}`, {
+      // Sorted by (updated, id), strictly after the saved (updated, id) pair, and a page no larger than the cap.
+      // A timestamp alone stalls once a full page shares one `updated`. With no saved id (just seeded), ask for `updated > since` only
+      const response = await outboundFetch(`https://api.{service}.com/changes?after=${config.lastCheckedTimestamp}&afterId=${config.lastCheckedId ?? ''}&sort=updated_asc,id_asc&limit=${MAX_ITEMS_PER_POLL}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (!response.ok) {
@@ -59,7 +60,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
       let processedCount = 0
       let failedCount = 0
       // The cursor stops at the last item delivered before the first failure; later items re-fetch next poll
-      let nextTimestamp = config.lastCheckedTimestamp
+      let cursor = { lastCheckedTimestamp: config.lastCheckedTimestamp, lastCheckedId: config.lastCheckedId }
       for (const item of items.slice(0, MAX_ITEMS_PER_POLL)) {
         try {
           await pollingIdempotency.executeWithIdempotency('{service}', `${webhookId}:${item.id}:${item.updated}`, async () => {
@@ -71,7 +72,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
             return { itemId: item.id, processed: true }
           })
           processedCount++
-          if (failedCount === 0) nextTimestamp = item.updated
+          if (failedCount === 0) cursor = { lastCheckedTimestamp: item.updated, lastCheckedId: item.id }
         } catch (error) {
           // An admission refusal or egress outage before anything completed skips the whole poll
           if (isUncountedPollFailure(error) && processedCount === 0) throw error
@@ -80,8 +81,8 @@ export const {service}PollingHandler: PollingProviderHandler = {
         }
       }
 
-      // Idempotency skips the items at or before the cursor that already landed
-      await updateWebhookProviderConfig(webhookId, { lastCheckedTimestamp: nextTimestamp }, logger)
+      // Idempotency skips re-fetched items past the cursor that already ran
+      await updateWebhookProviderConfig(webhookId, cursor, logger)
 
       if (failedCount > 0 && processedCount === 0) {
         await markWebhookFailed(webhookId, logger)
@@ -103,8 +104,8 @@ export const {service}PollingHandler: PollingProviderHandler = {
 
 **Key patterns:**
 - Choose the first-poll behavior per source: Google Calendar, Drive, and Sheets seed state and emit nothing; RSS emits items newer than the webhook's `createdAt`, Gmail searches recent mail, and IMAP looks back a fixed window
-- Cap the runs one poll can start (`MAX_EVENTS_PER_POLL` in `google-calendar.ts`, `MAX_ROWS_PER_POLL` in `google-sheets.ts`, `MAX_FILES_PER_POLL` in `google-drive.ts`, `MAX_PAGES_PER_POLL` in `hubspot.ts`) and ask the API for a page no larger than the cap. Items past the cap roll over, so the cursor may only move to the last item delivered, which needs results sorted oldest first: request ascending order, or sort locally before slicing (`hubspot.ts` sorts by `(timestamp, id)`). Keep the cursor filter inclusive (or a `(timestamp, id)` pair, as HubSpot's two filter groups do) so items sharing the cursor's timestamp are not lost; idempotency drops the repeats. A newest-first list cannot roll over: `outlook.ts` sorts `receivedDateTime desc`, stops at its cap, and moves the cursor to now, so a larger burst loses its oldest items. Use an ascending sort whenever the API offers one
-- On an item failure, stop the cursor at the last item delivered before the first failure (`cursorFrozen` in `hubspot.ts`), not at the old cursor: a held cursor re-fetches and re-runs the whole capped batch every poll, so a backlog never drains
+- Cap the runs one poll can start and ask the API for a page no larger than the cap. Clamp any configured limit to a hard maximum: `hubspot.ts` clamps `maxRecordsPerPoll` to `MAX_MAX_RECORDS`, while `MAX_EVENTS_PER_POLL` (`google-calendar.ts`), `MAX_ROWS_PER_POLL` (`google-sheets.ts`), and `MAX_FILES_PER_POLL` (`google-drive.ts`) are only defaults that a `max*PerPoll` config value overrides unclamped. Items past the cap roll over, so the cursor may only move to the last item delivered, which needs results sorted oldest first: request ascending order, or sort locally before slicing (`hubspot.ts` sorts by `(timestamp, id)`). Save the cursor as a `(timestamp, id)` pair and fetch strictly after it, as HubSpot's two filter groups do (`updated > ts`, or `updated = ts` and `id > lastId`), or use a provider page cursor. A timestamp alone stalls: once a full page shares one timestamp, an inclusive filter returns that page forever and an exclusive one skips the rest of the tie. A newest-first list cannot roll over: `outlook.ts` sorts `receivedDateTime desc`, stops at its cap, and moves the cursor to now, so a larger burst loses its oldest items. Use an ascending sort whenever the API offers one
+- On an item failure, stop the cursor at the last item delivered before the first failure (`cursorFrozen` in `hubspot.ts`), not at the old cursor, so items delivered before the failure are not fetched again. A persistently failing item still holds the cursor: the items after it re-fetch every poll and idempotency skips the ones that already ran
 - Wrap each item in its own try/catch, as `google-calendar.ts`, `google-drive.ts`, and `hubspot.ts` do. An item failure counts in `failedCount`; it must never reach the outer catch, whose `recordPollSourceFailure` is for source and credential failures and backs off the next fetch. Rethrow only `isUncountedPollFailure(error)` while `processedCount === 0`. When every item failed, `markWebhookFailed` and return `'failure'`
 - A poller whose cursor can stop mid-batch (IMAP UIDs, Gmail history) first rethrows on `holdsCursorPastCompletedItems(error)` even after items completed, and on another uncounted failure saves its cursor up to the refused item (see `imap.ts` and `gmail.ts`)
 - Use `pollingIdempotency.executeWithIdempotency(provider, key, callback)` for dedup. The key starts with the webhook ID and, when an item can change, includes its version (`${webhookData.id}:${item.id}:${updated}`; Calendar uses `updated`, Drive the change `time`) so an edited item fires again. RSS items never change, so RSS keys on the GUID alone

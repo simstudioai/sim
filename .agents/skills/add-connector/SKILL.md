@@ -208,7 +208,7 @@ The engine (`processDocOps` in `apps/sim/lib/knowledge/connectors/sync-primitive
 - **`null`** only when the source says the document is gone (404, deleted, trashed). For a listed document the engine counts `null` as a failed hydration (`requireHydratedListedDocument` throws); the next reconciliation-safe listing removes it.
 - **Throw** for every other failure.
 
-Never return `content: ''` from `getDocument`: `hasIndexablePayload` fails, the engine records an unverified refresh, and that one document counts as `docsFailed` on every sync with no row explaining why. Copy `getDocument` in `apps/sim/connectors/github/github.ts` (`EMPTY_SKIP_REASON`, `BINARY_SKIP_REASON`, size skips).
+Never return `content: ''` from `getDocument`: `hasIndexablePayload` fails, the engine records an unverified refresh, and that one document counts as `docsFailed` every time the engine refetches it (the stored hash never advances, so a changed document is refetched every sync) with no row explaining why. Copy `getDocument` in `apps/sim/connectors/github/github.ts` (`EMPTY_SKIP_REASON`, `BINARY_SKIP_REASON`, size skips).
 
 ### Cap every fetched body
 
