@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { describeError } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { wandGenerateContract } from '@/lib/api/contracts'
 import { parseRequest } from '@/lib/api/server'
@@ -46,10 +47,10 @@ function errorDetails(error: unknown) {
   }
 }
 
-/** The provider and model a failed generation ran on, and the provider's own error, for logs. */
+/** The provider and model a failed generation ran on, and the root error beneath it, for logs. */
 function providerFailure(error: unknown) {
   return error instanceof WandProviderError
-    ? { provider: error.providerId, model: error.model, cause: errorDetails(error.cause) }
+    ? { provider: error.providerId, model: error.model, cause: describeError(error.cause) }
     : {}
 }
 
