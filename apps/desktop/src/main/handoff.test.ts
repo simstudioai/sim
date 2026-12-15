@@ -181,6 +181,15 @@ describe('login handoff intent', () => {
       returnPath: '/invite/abc',
     })
   })
+
+  it('passes the SSO email to the browser so it is not asked for again', async () => {
+    const deps = makeDeps()
+    const manager = createHandoffManager(deps, makeCallbacks())
+    await manager.begin({ provider: 'sso', email: 'ana@acme.com' })
+    const landing = new URL(vi.mocked(deps.openExternal).mock.calls[0][0])
+    expect(landing.searchParams.get('provider')).toBe('sso')
+    expect(landing.searchParams.get('email')).toBe('ana@acme.com')
+  })
 })
 
 describe('login handoff landing', () => {
