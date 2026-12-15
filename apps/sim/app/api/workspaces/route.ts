@@ -59,18 +59,6 @@ export const GET = withRouteHandler(async (request: Request) => {
   }
   const { scope } = scopeResult.data
 
-  if (scope === 'active') {
-    try {
-      await ensureViewerMemberWorkspace(session.user.id)
-    } catch (error) {
-      /** The join's queued creation retries it; the list still loads without it. */
-      logger.warn('Could not create the viewer member workspace on first load', {
-        userId: session.user.id,
-        error: getErrorMessage(error),
-      })
-    }
-  }
-
   const activeOrganizationId = getActiveOrganizationId(session)
   const payload = await listWorkspacesForViewer({
     userId: session.user.id,
@@ -80,6 +68,12 @@ export const GET = withRouteHandler(async (request: Request) => {
   const { lastActiveWorkspaceId, pinnedWorkspaceIds, creationPolicy } = payload
 
   if (scope === 'active' && payload.workspaces.length === 0) {
+    if (await createViewerMemberWorkspace(session.user.id)) {
+      return NextResponse.json(
+        await listWorkspacesForViewer({ userId: session.user.id, activeOrganizationId, scope })
+      )
+    }
+
     if (!creationPolicy.canCreate) {
       return NextResponse.json({
         workspaces: [],
@@ -284,6 +278,19 @@ async function createDefaultWorkspace(
     observedOrganizationId: creationPolicy.observedOrganizationId,
     governingPermissionGroupOrganizationId: creationPolicy.governingPermissionGroupOrganizationId,
   })
+}
+
+/** A failure leaves the viewer on the empty list; the join's queued creation or a later load retries. */
+async function createViewerMemberWorkspace(userId: string): Promise<boolean> {
+  try {
+    return await ensureViewerMemberWorkspace(userId)
+  } catch (error) {
+    logger.warn('Could not create the viewer member workspace on first load', {
+      userId,
+      error: getErrorMessage(error),
+    })
+    return false
+  }
 }
 
 async function migrateExistingWorkflows(userId: string, workspaceId: string) {

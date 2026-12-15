@@ -29,6 +29,7 @@ async function loadRuntime() {
     events,
     { processOutboxEventById },
     { listWorkspacesForViewer },
+    { transferOrganizationOwnership },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -39,6 +40,7 @@ async function loadRuntime() {
     import('@/lib/workspaces/member-workspaces/events'),
     import('@/lib/core/outbox/service'),
     import('@/lib/workspaces/list'),
+    import('@/lib/billing/organizations/membership'),
   ])
   return {
     db,
@@ -54,6 +56,7 @@ async function loadRuntime() {
     events,
     processOutboxEventById,
     listWorkspacesForViewer,
+    transferOrganizationOwnership,
   }
 }
 
@@ -162,6 +165,7 @@ describe('member workspaces in PostgreSQL', () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     const { db, schema, eq, inArray } = runtime
     await db
       .delete(schema.outboxEvent)
@@ -299,6 +303,69 @@ describe('member workspaces in PostgreSQL', () => {
       activeOrganizationId: organizationId,
     })
     expect(memberList.workspaces.map((ws) => ws.id)).toEqual([memberWorkspace.id])
+  })
+
+  it('creates nothing for an organization whose plan lapsed', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    await addMembers([userId])
+    const { db, schema, eq } = runtime
+    await db
+      .update(schema.subscription)
+      .set({ status: 'canceled' })
+      .where(eq(schema.subscription.referenceId, organizationId))
+
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('not-applicable')
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
+    expect(await memberWorkspaces(userId)).toHaveLength(0)
+  })
+
+  it('keeps member workspaces out of a new owner’s list after an ownership transfer', async () => {
+    await setEnabled(true)
+    const [adminId, userId] = await insertUsers(2)
+    const { db, schema, and, eq, inArray } = runtime
+    await db
+      .insert(schema.member)
+      .values({ id: generateId(), userId: adminId, organizationId, role: 'admin' })
+    await addMembers([userId])
+    await db
+      .insert(schema.userStats)
+      .values(
+        [ownerId, adminId].map((id) => ({ id: generateId(), userId: id, billingBlocked: false }))
+      )
+    for (const id of [ownerId, adminId, userId]) {
+      await runtime.ensureMemberWorkspace({ organizationId, userId: id })
+    }
+    const [previousOwnerWorkspace] = await memberWorkspaces(ownerId)
+    const [newOwnerWorkspace] = await memberWorkspaces(adminId)
+    const [memberWorkspace] = await memberWorkspaces(userId)
+
+    const transfer = await runtime.transferOrganizationOwnership({
+      organizationId,
+      currentOwnerUserId: ownerId,
+      newOwnerUserId: adminId,
+    })
+    expect(transfer.success).toBe(true)
+
+    const newOwnerGrants = await db
+      .select({ workspaceId: schema.permissions.entityId })
+      .from(schema.permissions)
+      .where(
+        and(
+          eq(schema.permissions.userId, adminId),
+          inArray(schema.permissions.entityId, [previousOwnerWorkspace.id, memberWorkspace.id])
+        )
+      )
+    expect(newOwnerGrants).toHaveLength(0)
+
+    const list = await runtime.listWorkspacesForViewer({
+      userId: adminId,
+      activeOrganizationId: organizationId,
+    })
+    expect(list.workspaces.map((ws) => ws.id)).toEqual([newOwnerWorkspace.id])
+
+    const [stillTheirs] = await memberWorkspaces(ownerId)
+    expect(stillTheirs).toMatchObject({ id: previousOwnerWorkspace.id, ownerId })
   })
 
   it('backfills every existing member in bounded batches when turned on', async () => {

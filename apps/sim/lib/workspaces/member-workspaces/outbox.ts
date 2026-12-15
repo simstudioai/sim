@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
 import { member, organization } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { and, eq, gt } from 'drizzle-orm'
 import { z } from 'zod'
 import {
   continueOutboxHandler,
+  enqueueOutboxEvent,
   type OutboxHandler,
   OutboxPermanentError,
 } from '@/lib/core/outbox/service'
@@ -61,19 +63,29 @@ const backfillMemberWorkspacesHandler: OutboxHandler<unknown> = async (rawPayloa
     .limit(BACKFILL_BATCH_SIZE + 1)
 
   const batch = rows.slice(0, BACKFILL_BATCH_SIZE)
+  let lastHandledUserId: string | undefined
   let created = 0
   for (const { userId } of batch) {
-    if ((await ensureMemberWorkspace({ organizationId, userId })) === 'created') created++
+    if (context.signal.aborted) break
+    try {
+      if ((await ensureMemberWorkspace({ organizationId, userId })) === 'created') created++
+    } catch (error) {
+      /** One member's failure retries on its own event instead of holding up everyone after them. */
+      logger.warn('Member workspace backfill deferred a member to its own retry', {
+        organizationId,
+        userId,
+        error: getErrorMessage(error),
+      })
+      await enqueueOutboxEvent(db, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
+    }
+    lastHandledUserId = userId
   }
-  logger.info('Member workspace backfill batch done', {
-    organizationId,
-    members: batch.length,
-    created,
-  })
+  logger.info('Member workspace backfill batch done', { organizationId, created })
 
-  const lastUserId = batch.at(-1)?.userId
-  if (rows.length <= BACKFILL_BATCH_SIZE || !lastUserId) return
-  await context.checkpointPayload({ afterUserId: lastUserId })
+  const finished = rows.length <= BACKFILL_BATCH_SIZE && lastHandledUserId === batch.at(-1)?.userId
+  if (finished) return
+  if (!lastHandledUserId) throw new Error('Member workspace backfill made no progress')
+  await context.checkpointPayload({ afterUserId: lastHandledUserId })
   return continueOutboxHandler('Continuing member workspace backfill')
 }
 

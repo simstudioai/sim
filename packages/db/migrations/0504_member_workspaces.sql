@@ -20,6 +20,12 @@ END $$;
 -- so the build below replaces it.
 DO $$ BEGIN
   IF EXISTS (
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('workspace_member_user_unique_failed_0504')
+      AND (indisvalid OR indrelid <> 'workspace'::regclass)
+  ) THEN
+    RAISE EXCEPTION 'Refusing to drop unexpected recovery index workspace_member_user_unique_failed_0504';
+  END IF;
+  IF EXISTS (
     SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('workspace_member_user_unique')
       AND indrelid = 'workspace'::regclass AND NOT indisvalid
   ) THEN

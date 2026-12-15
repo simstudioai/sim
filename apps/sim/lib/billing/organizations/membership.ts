@@ -24,7 +24,19 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, count, desc, eq, getTableColumns, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 import { revokeUserOAuthGrants } from '@/lib/auth/oauth-access-token'
 import { invalidateMembershipCache } from '@/lib/auth/security-policy'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
@@ -1929,7 +1941,9 @@ export async function transferOrganizationOwnership(
         .where(
           and(
             eq(workspace.organizationId, organizationId),
-            eq(workspace.ownerId, currentOwnerUserId)
+            eq(workspace.ownerId, currentOwnerUserId),
+            /** The previous owner's member workspace stays theirs; they remain a member. */
+            isNull(workspace.memberUserId)
           )
         )
         .returning({ id: workspace.id })
@@ -1942,9 +1956,29 @@ export async function transferOrganizationOwnership(
         workspaceIds: ownerUpdate.map((workspaceRow) => workspaceRow.id),
       })
 
+      /**
+       * Other members' member workspaces get no explicit grant: the new owner is an admin of them
+       * through their role, and a grant would list every one in the new owner's switcher.
+       */
+      const otherMemberWorkspaceIds = new Set(
+        billedWorkspaceIds.length === 0
+          ? []
+          : (
+              await tx
+                .select({ id: workspace.id })
+                .from(workspace)
+                .where(
+                  and(
+                    inArray(workspace.id, billedWorkspaceIds),
+                    isNotNull(workspace.memberUserId),
+                    ne(workspace.memberUserId, newOwnerUserId)
+                  )
+                )
+            ).map((row) => row.id)
+      )
       const reassignedWorkspaceIds = Array.from(
         new Set([...billedWorkspaceIds, ...ownerUpdate.map((workspaceRow) => workspaceRow.id)])
-      )
+      ).filter((workspaceId) => !otherMemberWorkspaceIds.has(workspaceId))
 
       if (reassignedWorkspaceIds.length > 0) {
         const now = new Date()

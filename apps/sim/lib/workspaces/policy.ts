@@ -50,6 +50,16 @@ export function canCreateOrganizationWorkspace(
   )
 }
 
+/** Whether a billed organization's plan lets it hold organization workspaces (a usable Team or Enterprise subscription). */
+export async function organizationPlanAllowsWorkspaces(organizationId: string): Promise<boolean> {
+  const organizationSubscription = await getOrganizationSubscription(organizationId)
+  return Boolean(
+    organizationSubscription &&
+      hasUsableSubscriptionStatus(organizationSubscription.status) &&
+      (isTeam(organizationSubscription.plan) || isEnterprise(organizationSubscription.plan))
+  )
+}
+
 function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
 }
@@ -656,13 +666,7 @@ export async function getWorkspaceCreationPolicy({
   }
 
   if (organizationId && orgRole) {
-    const organizationSubscription = await getOrganizationSubscription(organizationId)
-
-    if (
-      organizationSubscription &&
-      hasUsableSubscriptionStatus(organizationSubscription.status) &&
-      (isTeam(organizationSubscription.plan) || isEnterprise(organizationSubscription.plan))
-    ) {
+    if (await organizationPlanAllowsWorkspaces(organizationId)) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
       if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {

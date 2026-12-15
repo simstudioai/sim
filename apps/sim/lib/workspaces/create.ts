@@ -23,6 +23,7 @@ export const WORKSPACE_USER_FK_CONSTRAINTS = new Set([
   'project_owner_id_user_id_fk',
   'workspace_owner_id_user_id_fk',
   'workspace_billed_account_user_id_user_id_fk',
+  'workspace_member_user_id_user_id_fk',
 ])
 
 const logger = createLogger('WorkspaceCreate')
@@ -285,7 +286,7 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
   }
 }
 
-/** The name a workspace created for someone, rather than by them, starts with. */
+/** The name a workspace Sim creates on a person's behalf starts with. */
 export function defaultWorkspaceName(userName: string | null | undefined): string {
   const firstName = userName?.split(' ')[0] || null
   return firstName ? `${firstName}'s Workspace` : 'My Workspace'

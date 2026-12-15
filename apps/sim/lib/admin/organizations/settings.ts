@@ -12,6 +12,7 @@ import type {
 } from '@/lib/api/contracts/v1/admin/organizations'
 import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/session-policy'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
@@ -131,8 +132,13 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
       )
     }
 
-    /** The setting and the backfill that applies it to existing members commit together. */
+    /**
+     * The setting and the backfill that applies it to existing members commit together, under the
+     * lock every join holds while it reads the setting: a member joining meanwhile is either
+     * queued by their join or walked by the backfill.
+     */
     await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
       await tx
         .update(organization)
         .set({ memberWorkspacesEnabled: enabled, updatedAt: new Date() })

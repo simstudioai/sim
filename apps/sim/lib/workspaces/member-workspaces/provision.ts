@@ -3,13 +3,18 @@ import { member, organization, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull, notExists } from 'drizzle-orm'
+import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import {
   createWorkspaceInTransaction,
   defaultWorkspaceName,
   emitWorkspaceCreatedPlatformEvent,
   WORKSPACE_USER_FK_CONSTRAINTS,
 } from '@/lib/workspaces/create'
-import { WORKSPACE_MODE, WorkspaceCreationContextChangedError } from '@/lib/workspaces/policy'
+import {
+  organizationPlanAllowsWorkspaces,
+  WORKSPACE_MODE,
+  WorkspaceCreationContextChangedError,
+} from '@/lib/workspaces/policy'
 
 const logger = createLogger('MemberWorkspaces')
 
@@ -51,6 +56,13 @@ async function createMemberWorkspace(
   { organizationId, userId }: MemberWorkspaceSubject,
   userName: string
 ): Promise<MemberWorkspaceOutcome> {
+  /**
+   * Checked before the creation transaction, whose locks every invitation and join of the
+   * organization waits on, so a lapsed plan never takes them only to roll back.
+   */
+  if (isBillingEnabled && !(await organizationPlanAllowsWorkspaces(organizationId))) {
+    return 'not-applicable'
+  }
   const name = defaultWorkspaceName(userName)
   let workspaceId: string
   try {
@@ -108,11 +120,10 @@ export async function ensureMemberWorkspace(
 }
 
 /**
- * Creates the viewer's member workspace on their first load if the join's queued creation has
- * not run yet, so nobody lands on an empty workspace list. One indexed read when there is
- * nothing to do.
+ * Creates the viewer's member workspace when their workspace list is empty and the join's queued
+ * creation has not run yet, so nobody lands on an empty list. Returns whether it created one.
  */
-export async function ensureViewerMemberWorkspace(userId: string): Promise<void> {
+export async function ensureViewerMemberWorkspace(userId: string): Promise<boolean> {
   const [target] = await db
     .select({ organizationId: member.organizationId, userName: user.name })
     .from(member)
@@ -131,6 +142,10 @@ export async function ensureViewerMemberWorkspace(userId: string): Promise<void>
       )
     )
     .limit(1)
-  if (!target) return
-  await createMemberWorkspace({ organizationId: target.organizationId, userId }, target.userName)
+  if (!target) return false
+  const outcome = await createMemberWorkspace(
+    { organizationId: target.organizationId, userId },
+    target.userName
+  )
+  return outcome !== 'not-applicable'
 }
