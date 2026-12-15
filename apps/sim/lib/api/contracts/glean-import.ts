@@ -1,14 +1,18 @@
-import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
-import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   GLEAN_IMPORT_CHOICE_MODES,
-  GLEAN_IMPORT_ITEM_FILTERS,
   GLEAN_IMPORT_ITEM_STATUSES,
+  GLEAN_IMPORT_OBJECT_TYPES,
   GLEAN_IMPORT_RUN_STATUSES,
+} from '@sim/db/constants'
+import { z } from 'zod'
+import { MAX_ID_LENGTH, organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { defineRouteContract } from '@/lib/api/contracts/types'
+import {
+  GLEAN_IMPORT_ITEM_FILTERS,
+  GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_RUN_TRIGGERS,
   GLEAN_IMPORT_SECTIONS,
-  GLEAN_SIM_OBJECT_TYPES,
+  GLEAN_ITEM_REASONS,
 } from '@/lib/glean/import/ledger'
 import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
 
@@ -23,8 +27,14 @@ const GLEAN_IMPORT_MAX_NAMED_ITEMS = 500
 
 const params = z.object({ id: organizationIdSchema })
 const cursor = z.string().min(1).max(1024).optional()
-const itemId = z.string().min(1).max(128)
+const id = z.string().min(1).max(MAX_ID_LENGTH)
+const count = z.number().int().min(0)
+const timestamp = z.iso.datetime()
 const section = z.enum(GLEAN_IMPORT_SECTIONS)
+const kind = z.enum(GLEAN_ITEM_KINDS)
+const mode = z.enum(GLEAN_IMPORT_CHOICE_MODES)
+const objectType = z.enum(GLEAN_IMPORT_OBJECT_TYPES)
+const note = z.enum(GLEAN_IMPORT_NOTES)
 
 /**
  * Where a person's Glean sign-in stands. `not_registered` is the organization's to fix, the rest
@@ -34,21 +44,21 @@ const connection = z.enum(['not_registered', 'not_signed_in', 'needs_reauth', 'c
 
 /** Whether a kind can be read with the person's sign-in, and why not when it cannot. */
 const readableKindSchema = z.object({
-  kind: z.enum(GLEAN_ITEM_KINDS),
+  kind,
   readable: z.boolean(),
   reason: z.string().max(500).nullable(),
 })
 
 const sectionCountsSchema = z.object({
   section,
-  found: z.number().int().min(0),
-  selected: z.number().int().min(0),
-  imported: z.number().int().min(0),
-  skipped: z.number().int().min(0),
-  waiting: z.number().int().min(0),
-  failed: z.number().int().min(0),
+  found: count,
+  selected: count,
+  imported: count,
+  skipped: count,
+  waiting: count,
+  failed: count,
   /** Seen in Glean but never importable, such as a meeting with only a transcript. */
-  notImportable: z.number().int().min(0),
+  notImportable: count,
 })
 
 const runSchema = z.object({
@@ -58,9 +68,9 @@ const runSchema = z.object({
   sections: z.array(sectionCountsSchema).max(GLEAN_IMPORT_SECTIONS.length),
   /** Why the run as a whole stopped, as a code; null unless it failed. */
   error: z.string().max(200).nullable(),
-  createdAt: z.iso.datetime(),
-  startedAt: z.iso.datetime().nullable(),
-  completedAt: z.iso.datetime().nullable(),
+  createdAt: timestamp,
+  startedAt: timestamp.nullable(),
+  completedAt: timestamp.nullable(),
 })
 export type GleanImportRun = z.output<typeof runSchema>
 
@@ -69,17 +79,16 @@ const runResponse = { mode: 'json' as const, schema: z.object({ run: runSchema }
 const importSchema = z.object({
   /** False until an admin has registered Glean and set the shutoff date. */
   available: z.boolean(),
-  shutoffAt: z.iso.datetime().nullable(),
+  shutoffAt: timestamp.nullable(),
   paused: z.boolean(),
   connection,
   kinds: z.array(readableKindSchema).max(GLEAN_ITEM_KINDS.length),
   keepImporting: z.boolean(),
   /** False while the person has no personal workspace for files and skills to land in. */
   hasPersonalWorkspace: z.boolean(),
+  /** A queued, running or paused one is the run in progress. */
   latestRun: runSchema.nullable(),
-  /** The run in progress, which is also `latestRun`; null when none is. */
-  unfinishedRunId: z.string().nullable(),
-  firstImportedAt: z.iso.datetime().nullable(),
+  firstImportedAt: timestamp.nullable(),
 })
 export type GleanImport = z.output<typeof importSchema>
 
@@ -100,7 +109,7 @@ export const startGleanImportPreviewContract = defineRouteContract({
 
 const itemSchema = z.object({
   id: z.string(),
-  kind: z.enum(GLEAN_ITEM_KINDS),
+  kind,
   section,
   title: z.string(),
   sourceUrl: z.string().nullable(),
@@ -110,20 +119,20 @@ const itemSchema = z.object({
   gone: z.boolean(),
   /** True when the last attempt failed, which an imported item's status alone does not show. */
   failed: z.boolean(),
-  /** Why the last attempt wrote nothing, as a code. */
-  reason: z.string().max(100).nullable(),
+  /** Why the last attempt wrote nothing. */
+  reason: z.enum(GLEAN_ITEM_REASONS).nullable(),
   detail: z.string().max(500).nullable(),
   /** Short facts from Glean's listing. */
   previewNotes: z.array(z.string().max(500)).max(50),
-  /** What the last write left out or changed, as codes. */
-  notes: z.array(z.string().max(100)).max(50),
-  gleanCreatedAt: z.iso.datetime().nullable(),
-  gleanUpdatedAt: z.iso.datetime().nullable(),
+  /** What the last write left out. */
+  notes: z.array(note).max(GLEAN_IMPORT_NOTES.length),
+  gleanCreatedAt: timestamp.nullable(),
+  gleanUpdatedAt: timestamp.nullable(),
   /** What it became in Sim; null until it is imported. */
-  simObject: z.object({ type: z.enum(GLEAN_SIM_OBJECT_TYPES), id: z.string() }).nullable(),
+  simObject: z.object({ type: objectType, id: z.string() }).nullable(),
   /** The separate copy holding Glean's newer version, beside a file the person edited. */
   conflictObjectId: z.string().nullable(),
-  importedAt: z.iso.datetime().nullable(),
+  importedAt: timestamp.nullable(),
 })
 export type GleanImportItem = z.output<typeof itemSchema>
 
@@ -134,7 +143,6 @@ export const listGleanImportItemsContract = defineRouteContract({
   params,
   query: z.object({
     section,
-    /** `failed` is every item whose last attempt failed, including an imported one whose update did. */
     filter: z.enum(GLEAN_IMPORT_ITEM_FILTERS).optional(),
     /** Matches any part of the title, whatever its case. */
     search: z.string().trim().min(1).max(200).optional(),
@@ -163,11 +171,11 @@ export const updateGleanImportSelectionContract = defineRouteContract({
   body: z
     .strictObject({
       sections: z
-        .array(z.strictObject({ section, mode: z.enum(GLEAN_IMPORT_CHOICE_MODES) }))
+        .array(z.strictObject({ section, mode: mode }))
         .min(1)
         .max(GLEAN_IMPORT_SECTIONS.length),
       items: z
-        .array(z.strictObject({ id: itemId, selected: z.boolean() }))
+        .array(z.strictObject({ id: id, selected: z.boolean() }))
         .min(1)
         .max(GLEAN_IMPORT_MAX_NAMED_ITEMS),
       keepImporting: z.boolean(),
@@ -182,9 +190,9 @@ export const updateGleanImportSelectionContract = defineRouteContract({
         .array(
           z.object({
             section,
-            mode: z.enum(GLEAN_IMPORT_CHOICE_MODES),
-            found: z.number().int().min(0),
-            selected: z.number().int().min(0),
+            mode: mode,
+            found: count,
+            selected: count,
           })
         )
         .max(GLEAN_IMPORT_SECTIONS.length),
@@ -205,7 +213,7 @@ export const startGleanImportRunContract = defineRouteContract({
     z.strictObject({ action: z.literal('import') }),
     z.strictObject({
       action: z.literal('retry'),
-      itemIds: z.array(itemId).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS).optional(),
+      ids: z.array(id).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS).optional(),
     }),
   ]),
   response: runResponse,
@@ -214,17 +222,15 @@ export const startGleanImportRunContract = defineRouteContract({
 export const getGleanImportRunContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/glean-import/runs/[runId]',
-  params: params.extend({ runId: z.string().min(1).max(128) }),
+  params: params.extend({ runId: id }),
   response: runResponse,
 })
 
 const reportSectionSchema = sectionCountsSchema.extend({
   /** Where the section's items landed, such as the person's "From Glean" folder; null when nowhere yet. */
-  destination: z
-    .object({ type: z.enum(GLEAN_SIM_OBJECT_TYPES), id: z.string().nullable() })
-    .nullable(),
+  destination: z.object({ type: objectType, id: z.string().nullable() }).nullable(),
   /** Items that came over with something missing, by note. */
-  notes: z.array(z.object({ note: z.string().max(100), count: z.number().int().min(1) })).max(50),
+  notes: z.array(z.object({ note, count })).max(GLEAN_IMPORT_NOTES.length),
 })
 
 /**
@@ -243,9 +249,9 @@ export const getGleanImportReportContract = defineRouteContract({
         whatsLeft: z
           .array(z.object({ action: z.string().max(100), count: z.number().int().min(1) }))
           .max(50),
-        lastRunCompletedAt: z.iso.datetime().nullable(),
+        lastRunCompletedAt: timestamp.nullable(),
         /** When the report is deleted: 90 days after the organization's shutoff date. */
-        availableUntil: z.iso.datetime().nullable(),
+        availableUntil: timestamp.nullable(),
       }),
     }),
   },
@@ -254,9 +260,9 @@ export const getGleanImportReportContract = defineRouteContract({
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */
   registered: z.boolean(),
-  shutoffAt: z.iso.datetime().nullable(),
+  shutoffAt: timestamp.nullable(),
   paused: z.boolean(),
-  pausedAt: z.iso.datetime().nullable(),
+  pausedAt: timestamp.nullable(),
 })
 export type GleanImportSettings = z.output<typeof settingsSchema>
 
@@ -275,7 +281,7 @@ export const updateGleanImportSettingsContract = defineRouteContract({
   path: '/api/organizations/[id]/glean-import/settings',
   params,
   body: z
-    .strictObject({ shutoffAt: z.iso.datetime(), paused: z.boolean() })
+    .strictObject({ shutoffAt: timestamp, paused: z.boolean() })
     .partial()
     .refine(nonEmpty, 'Provide at least one setting'),
   response: settingsResponse,
@@ -290,28 +296,29 @@ export const getGleanImportAdoptionContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       adoption: z.object({
-        members: z.number().int().min(0),
-        connected: z.number().int().min(0),
-        imported: z.number().int().min(0),
-        notStarted: z.number().int().min(0),
-        shutoffAt: z.iso.datetime().nullable(),
-        daysLeft: z.number().int().nullable(),
+        members: count,
+        /** Members who have signed in to Glean, whether or not they have imported yet. */
+        connected: count,
+        imported: count,
+        shutoffAt: timestamp.nullable(),
         paused: z.boolean(),
       }),
     }),
   },
 })
 
+const adoptionState = z.enum(['not_started', 'connected', 'imported'])
+
 const adoptionMemberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   email: z.string(),
-  state: z.enum(['not_started', 'connected', 'imported']),
-  lastImportAt: z.iso.datetime().nullable(),
-  importedCount: z.number().int().min(0),
-  failedCount: z.number().int().min(0),
+  state: adoptionState,
+  lastImportAt: timestamp.nullable(),
+  importedCount: count,
+  failedCount: count,
   keepImporting: z.boolean(),
-  lastRemindedAt: z.iso.datetime().nullable(),
+  lastRemindedAt: timestamp.nullable(),
 })
 export type GleanImportAdoptionMember = z.output<typeof adoptionMemberSchema>
 
@@ -320,7 +327,7 @@ export const listGleanImportAdoptionMembersContract = defineRouteContract({
   path: '/api/organizations/[id]/glean-import/adoption/members',
   params,
   query: z.object({
-    state: z.enum(['not_started', 'connected', 'imported']).optional(),
+    state: adoptionState.optional(),
     cursor,
   }),
   response: {
@@ -338,13 +345,13 @@ export const remindGleanImportMembersContract = defineRouteContract({
   path: '/api/organizations/[id]/glean-import/adoption/reminders',
   params,
   body: z.strictObject({
-    userIds: z.array(z.string().min(1).max(128)).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS),
+    userIds: z.array(id).min(1).max(GLEAN_IMPORT_MAX_NAMED_ITEMS),
   }),
   response: {
     mode: 'json',
     schema: z.object({
-      reminded: z.number().int().min(0),
-      skipped: z.number().int().min(0),
+      reminded: count,
+      skipped: count,
     }),
   },
 })

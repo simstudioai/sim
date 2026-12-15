@@ -46,3 +46,43 @@ export const TAG_SLOTS = [
   ...DATE_TAG_SLOTS,
   ...BOOLEAN_TAG_SLOTS,
 ] as const
+
+/** Where a meeting that was not recorded in Sim can come from. */
+export const MEETING_IMPORT_SOURCES = ['glean'] as const
+
+/** How a Glean import treats the items of one section that it has not seen before. */
+export const GLEAN_IMPORT_CHOICE_MODES = ['all_except_excluded', 'only_selected'] as const
+
+/** A Glean import run that has not finished. A person has at most one. */
+export const GLEAN_IMPORT_UNFINISHED_RUN_STATUSES = ['queued', 'running', 'paused'] as const
+
+export const GLEAN_IMPORT_RUN_STATUSES = [
+  ...GLEAN_IMPORT_UNFINISHED_RUN_STATUSES,
+  'completed',
+  'failed',
+  'canceled',
+] as const
+
+/** What became of one Glean item. Whether Glean still lists it is recorded apart. */
+export const GLEAN_IMPORT_ITEM_STATUSES = [
+  'found',
+  'imported',
+  'skipped',
+  'waiting',
+  'failed',
+  'deleted_in_sim',
+] as const
+
+/** The Glean item kind whose items are listed apart when someone else owns them, and where. */
+export const GLEAN_IMPORT_SHARED_KIND = 'artifact'
+export const GLEAN_IMPORT_SHARED_SECTION = 'shared_artifact'
+
+/** What an imported Glean item can become in Sim. */
+export const GLEAN_IMPORT_OBJECT_TYPES = [
+  'meeting',
+  'workspace_file',
+  'workspace_folder',
+  'skill',
+  'sim_link',
+  'memory',
+] as const

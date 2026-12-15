@@ -27,7 +27,18 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core'
-import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import {
+  DEFAULT_FREE_CREDITS,
+  GLEAN_IMPORT_CHOICE_MODES,
+  GLEAN_IMPORT_ITEM_STATUSES,
+  type GLEAN_IMPORT_OBJECT_TYPES,
+  GLEAN_IMPORT_RUN_STATUSES,
+  GLEAN_IMPORT_SHARED_KIND,
+  GLEAN_IMPORT_SHARED_SECTION,
+  GLEAN_IMPORT_UNFINISHED_RUN_STATUSES,
+  MEETING_IMPORT_SOURCES,
+  TAG_SLOTS,
+} from './constants'
 import { sealedText } from './sealed-text'
 
 /**
@@ -83,6 +94,14 @@ export function gmailMailbox(column: AnyPgColumn | SQL): SQL<string | null> {
   const isGmail = sql`split_part(${address}, '@', 2) IN ('gmail.com', 'googlemail.com')`
   const inbox = sql`replace(split_part(split_part(${address}, '@', 1), '+', 1), '.', '')`
   return sql<string | null>`(CASE WHEN ${isGmail} THEN ${inbox} || '@gmail.com' END)`
+}
+
+/**
+ * A list of text values as SQL literals, for a CHECK or an index predicate whose values are also a
+ * TypeScript list. Only for constants declared in code: nothing is escaped.
+ */
+function sqlTextList(values: readonly string[]): SQL {
+  return sql.raw(values.map((value) => `'${value}'`).join(', '))
 }
 
 /**
@@ -10303,8 +10322,7 @@ export interface MeetingCalendarEvent {
   description?: string
 }
 
-/** Where a meeting that was not recorded in Sim came from. */
-export type MeetingImportSource = 'glean'
+export type MeetingImportSource = (typeof MEETING_IMPORT_SOURCES)[number]
 
 /**
  * A meeting: personal to its owner, inside the organization they recorded or imported it in. An
@@ -10378,7 +10396,7 @@ export const meeting = pgTable(
     ),
     check(
       'meeting_import_source_check',
-      sql`${table.importSource} IS NULL OR ${table.importSource} IN ('glean')`
+      sql`${table.importSource} IS NULL OR ${table.importSource} IN (${sqlTextList(MEETING_IMPORT_SOURCES)})`
     ),
     check(
       'meeting_import_identity_check',
@@ -10560,29 +10578,14 @@ export const meetingChat = pgTable(
   ]
 )
 
-/** How an import treats the items of one section that it has not seen before. */
-export type GleanImportChoiceMode = 'all_except_excluded' | 'only_selected'
-
-export type GleanImportRunStatus =
-  | 'queued'
-  | 'running'
-  | 'paused'
-  | 'completed'
-  | 'failed'
-  | 'canceled'
-
-/** What became of one Glean item. Whether Glean still lists it is `goneAt`, kept apart. */
-export type GleanImportItemStatus =
-  | 'found'
-  | 'imported'
-  | 'skipped'
-  | 'waiting'
-  | 'failed'
-  | 'deleted_in_sim'
+export type GleanImportChoiceMode = (typeof GLEAN_IMPORT_CHOICE_MODES)[number]
+export type GleanImportRunStatus = (typeof GLEAN_IMPORT_RUN_STATUSES)[number]
+export type GleanImportItemStatus = (typeof GLEAN_IMPORT_ITEM_STATUSES)[number]
+export type GleanImportObjectType = (typeof GLEAN_IMPORT_OBJECT_TYPES)[number]
 
 /** A Sim object an import wrote, as its writer left it. */
 export interface GleanImportObjectRef {
-  type: string
+  type: GleanImportObjectType
   id: string
   /** A different current value means the person has edited the object since. */
   revision: string
@@ -10682,7 +10685,7 @@ export const gleanImportChoice = pgTable(
     primaryKey({ name: 'glean_import_choice_pk', columns: [table.importId, table.section] }),
     check(
       'glean_import_choice_mode_check',
-      sql`${table.mode} IN ('all_except_excluded', 'only_selected')`
+      sql`${table.mode} IN (${sqlTextList(GLEAN_IMPORT_CHOICE_MODES)})`
     ),
   ]
 )
@@ -10695,7 +10698,7 @@ export const gleanImportRun = pgTable(
     importId: text('import_id')
       .notNull()
       .references(() => gleanImport.id, { onDelete: 'cascade' }),
-    /** What started it: `preview`, `manual`, `scheduled` or `retry`. */
+    /** What started it. */
     trigger: text('trigger').notNull(),
     status: text('status').$type<GleanImportRunStatus>().notNull().default('queued'),
     /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
@@ -10714,11 +10717,11 @@ export const gleanImportRun = pgTable(
     /** One run per person at a time. Also how a watchdog finds the runs that could have stalled. */
     uniqueIndex('glean_import_run_one_unfinished_idx')
       .on(table.importId)
-      .where(sql`${table.status} IN ('queued', 'running', 'paused')`),
+      .where(sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_UNFINISHED_RUN_STATUSES)})`),
     index('glean_import_run_import_created_idx').on(table.importId, table.createdAt),
     check(
       'glean_import_run_status_check',
-      sql`${table.status} IN ('queued', 'running', 'paused', 'completed', 'failed', 'canceled')`
+      sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_RUN_STATUSES)})`
     ),
   ]
 )
@@ -10771,7 +10774,7 @@ export const gleanImportItem = pgTable(
       (): SQL =>
         sql`${gleanImportItem.selected} AND ${gleanImportItem.status} <> 'deleted_in_sim' AND ${gleanImportItem.goneAt} IS NULL AND ${gleanImportItem.handledVersionKey} IS DISTINCT FROM ${gleanImportItem.versionKey}`
     ),
-    simObjectType: text('sim_object_type'),
+    simObjectType: text('sim_object_type').$type<GleanImportObjectType>(),
     /** Not a foreign key: this row has to outlive the object. */
     simObjectId: text('sim_object_id'),
     /** The object's revision as the import left it. */
@@ -10816,11 +10819,11 @@ export const gleanImportItem = pgTable(
       .where(sql`${table.simObjectId} IS NOT NULL`),
     check(
       'glean_import_item_status_check',
-      sql`${table.status} IN ('found', 'imported', 'skipped', 'waiting', 'failed', 'deleted_in_sim')`
+      sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_ITEM_STATUSES)})`
     ),
     check(
       'glean_import_item_section_check',
-      sql`${table.section} = CASE WHEN ${table.kind} = 'artifact' AND NOT ${table.ownedByCaller} THEN 'shared_artifact' ELSE ${table.kind} END`
+      sql`${table.section} = CASE WHEN ${table.kind} = ${sqlTextList([GLEAN_IMPORT_SHARED_KIND])} AND NOT ${table.ownedByCaller} THEN ${sqlTextList([GLEAN_IMPORT_SHARED_SECTION])} ELSE ${table.kind} END`
     ),
     /** A meeting is known by its parts, and its own ID is always one of them. */
     check(

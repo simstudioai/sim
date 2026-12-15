@@ -9,12 +9,14 @@ import { getPostgresConstraintName } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import {
   addMeeting,
   addMember,
   addOrganization,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
+import { stopRecording } from '@/lib/meetings/recording'
 
 let organizationId: string
 let owner: string
@@ -26,6 +28,18 @@ const imported = {
   sttModel: null,
   lastHeartbeatAt: null,
   importSource: 'glean' as const,
+}
+
+/** An imported meeting of the owner's, as the meeting import writes one. */
+function importedMeeting(values: Partial<typeof meeting.$inferInsert> = {}, userId = owner) {
+  return addMeeting(
+    { userId, organizationId },
+    { ...imported, importExternalId: generateId(), ...values }
+  )
+}
+
+function meetingItem(values: Partial<typeof gleanImportItem.$inferInsert> = {}) {
+  return item({ kind: 'meeting', section: 'meeting', ...values })
 }
 
 async function refusedBy(write: Promise<unknown>): Promise<string | undefined> {
@@ -59,14 +73,6 @@ function item(values: Partial<typeof gleanImportItem.$inferInsert> = {}) {
   } satisfies typeof gleanImportItem.$inferInsert
 }
 
-async function pendingOf(id: string): Promise<boolean | null> {
-  const [row] = await db
-    .select({ pending: gleanImportItem.pending })
-    .from(gleanImportItem)
-    .where(eq(gleanImportItem.id, id))
-  return row.pending
-}
-
 beforeAll(async () => {
   organizationId = await addOrganization()
   owner = await addMember(organizationId)
@@ -87,10 +93,7 @@ describe('a meeting is recorded or imported, never between', () => {
   )
 
   it('refuses an imported meeting that claims a recorder', async () => {
-    const write = addMeeting(
-      { userId: owner, organizationId },
-      { ...imported, importExternalId: generateId(), recorderDeviceId: 'mac-1' }
-    )
+    const write = importedMeeting({ recorderDeviceId: 'mac-1' })
 
     expect(await refusedBy(write)).toBe('meeting_origin_check')
   })
@@ -98,10 +101,7 @@ describe('a meeting is recorded or imported, never between', () => {
   it.each(['recording', 'paused', 'processing', 'failed'] as const)(
     'refuses an imported meeting that is %s, which a watchdog or the summary job would pick up',
     async (status) => {
-      const write = addMeeting(
-        { userId: owner, organizationId },
-        { ...imported, importExternalId: generateId(), status }
-      )
+      const write = importedMeeting({ status })
 
       expect(await refusedBy(write)).toBe('meeting_origin_check')
     }
@@ -115,12 +115,17 @@ describe('a meeting is recorded or imported, never between', () => {
     ['with a speech model', { sttModel: 'test' }],
     ['with a heartbeat', { lastHeartbeatAt: new Date() }],
   ])('refuses an imported meeting %s, which only a recording has', async (_, values) => {
-    const write = addMeeting(
-      { userId: owner, organizationId },
-      { ...imported, importExternalId: generateId(), ...values }
-    )
+    const write = importedMeeting({ ...values })
 
     expect(await refusedBy(write)).toBe('meeting_origin_check')
+  })
+
+  it('is not a recording to the recorder, so a stray Stop cannot touch an imported meeting', async () => {
+    const meetingId = await importedMeeting()
+
+    const stop = stopRecording({ userId: owner, organizationId }, { meetingId, capture: 1 })
+
+    await expect(stop).rejects.toBeInstanceOf(MeetingNotFoundError)
   })
 
   it('refuses an import source without the ID it was imported under', async () => {
@@ -130,10 +135,7 @@ describe('a meeting is recorded or imported, never between', () => {
   })
 
   it('refuses a source nothing imports from', async () => {
-    const id = await addMeeting(
-      { userId: owner, organizationId },
-      { ...imported, importExternalId: generateId() }
-    )
+    const id = await importedMeeting()
 
     const write = db
       .update(meeting)
@@ -192,8 +194,6 @@ describe('one record per Glean item', () => {
     async (_, shared, other, constraint) => {
       const sharedId = generateId()
       const otherId = generateId()
-      const meetingItem = (values: Partial<typeof gleanImportItem.$inferInsert>) =>
-        item({ kind: 'meeting', section: 'meeting', ...values })
       await db
         .insert(gleanImportItem)
         .values(meetingItem({ externalId: otherId, [other]: otherId, [shared]: sharedId }))
@@ -243,7 +243,7 @@ describe('one record per Glean item', () => {
     ['an imported item that names no Sim object', { status: 'imported' as const }],
     [
       'a Sim object with no revision to tell a later edit by',
-      { simObjectType: 'workspace_file', simObjectId: 'wf_1' },
+      { simObjectType: 'workspace_file' as const, simObjectId: 'wf_1' },
     ],
   ])('refuses %s', async (_, values) => {
     const write = db.insert(gleanImportItem).values(item(values))
@@ -255,6 +255,14 @@ describe('one record per Glean item', () => {
 describe('what a run still has to do', () => {
   const settle = (id: string, values: Partial<typeof gleanImportItem.$inferInsert>) =>
     db.update(gleanImportItem).set(values).where(eq(gleanImportItem.id, id))
+
+  async function pendingOf(id: string): Promise<boolean | null> {
+    const [row] = await db
+      .select({ pending: gleanImportItem.pending })
+      .from(gleanImportItem)
+      .where(eq(gleanImportItem.id, id))
+    return row.pending
+  }
 
   it('is a ticked item until its listed version is dealt with, and again when Glean changes it', async () => {
     const row = item()

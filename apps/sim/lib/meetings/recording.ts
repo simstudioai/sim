@@ -104,12 +104,10 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
-/**
- * When its recorder was last heard from. Only an imported meeting has no heartbeat, and it is never
- * recording, so its start stands in without changing what any caller decides.
- */
+/** When a recording's recorder was last heard from. */
 function lastHeartbeatMs(row: Recording): number {
-  return (row.lastHeartbeatAt ?? row.startedAt).getTime()
+  if (row.lastHeartbeatAt === null) throw new Error('A recorded meeting always has a heartbeat')
+  return row.lastHeartbeatAt.getTime()
 }
 
 function isStale(row: Recording, now: Date): boolean {
@@ -145,7 +143,8 @@ function recordingElsewhere(active?: MeetingConflictError['activeMeeting']): Mee
 
 /**
  * The owner's meeting, locked until commit: `share` for uploads, which may overlap each other,
- * and `update` for anything that changes whether the meeting is recording.
+ * and `update` for anything that changes whether the meeting is recording. An imported meeting was
+ * never a recording, so the recorder does not find it.
  */
 async function lockOwnMeeting(
   tx: DbTransaction,
@@ -156,7 +155,7 @@ async function lockOwnMeeting(
   const [row] = await tx
     .select(recordingColumns)
     .from(meeting)
-    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor)))
+    .where(and(eq(meeting.id, meetingId), ownedMeetings(actor), isNull(meeting.importSource)))
     .for(strength)
   if (!row) throw new MeetingNotFoundError()
   if (row.deletedAt) throw new MeetingGoneError()

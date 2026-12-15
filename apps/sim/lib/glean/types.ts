@@ -85,6 +85,11 @@ interface GleanRefFields {
   previewNotes?: string[]
 }
 
+/** A meeting is its AI summary, the person's typed notes, or both. */
+export type GleanMeetingPartsOf<Part> =
+  | { summary: Part; notes?: Part }
+  | { summary?: Part; notes: Part }
+
 /** One of a meeting's two Glean artifacts, as a listing knows it. */
 export interface GleanMeetingPartRef {
   externalId: string
@@ -92,18 +97,13 @@ export interface GleanMeetingPartRef {
   versionKey: string
 }
 
-/** The parts of a meeting that Glean lists: its AI summary, the person's typed notes, or both. */
-export type GleanMeetingPartRefs =
-  | { summary: GleanMeetingPartRef; notes?: GleanMeetingPartRef }
-  | { summary?: GleanMeetingPartRef; notes: GleanMeetingPartRef }
-
 /**
  * A meeting's `externalId` follows whichever part Glean lists, so its parts are what tell a meeting
  * already imported from a new one. Its `versionKey` is both parts' joined.
  */
 export interface GleanMeetingRef extends GleanRefFields {
   kind: 'meeting'
-  parts: GleanMeetingPartRefs
+  parts: GleanMeetingPartsOf<GleanMeetingPartRef>
 }
 
 export interface GleanOtherRef extends GleanRefFields {
@@ -134,26 +134,20 @@ export interface GleanMeetingAttendee {
   email?: string
 }
 
-/** One of the two Glean artifacts a meeting is imported from. */
-export interface GleanMeetingPart {
-  externalId: string
+/** One of a meeting's two Glean artifacts, in full. Never transcript text. */
+export interface GleanMeetingPart extends GleanMeetingPartRef {
   markdown: string
   updatedAt?: Date
 }
 
-/** A meeting has its AI summary, the person's typed notes, or both. Never transcript text. */
-type GleanMeetingParts =
-  | { aiSummary: GleanMeetingPart; typedNotes?: GleanMeetingPart }
-  | { aiSummary?: GleanMeetingPart; typedNotes: GleanMeetingPart }
-
-export type GleanMeetingItem = GleanItemFields &
-  GleanMeetingParts & {
-    kind: 'meeting'
-    /** When the meeting took place, where Glean says. */
-    startedAt?: Date
-    endedAt?: Date
-    attendees: GleanMeetingAttendee[]
-  }
+export interface GleanMeetingItem extends GleanItemFields {
+  kind: 'meeting'
+  parts: GleanMeetingPartsOf<GleanMeetingPart>
+  /** When the meeting took place, where Glean says. */
+  startedAt?: Date
+  endedAt?: Date
+  attendees: GleanMeetingAttendee[]
+}
 
 export interface GleanFile {
   bytes: Uint8Array

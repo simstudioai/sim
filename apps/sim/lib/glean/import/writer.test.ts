@@ -1,18 +1,25 @@
 /**
  * @vitest-environment node
  */
+import type { GleanImportObjectRef } from '@sim/db/schema'
 import { describe, expect, it } from 'vitest'
-import {
-  type GleanWriteResult,
-  ledgerUpdateFor,
-  type SimObjectRef,
-} from '@/lib/glean/import/writer'
+import { type GleanWriteResult, ledgerUpdateFor } from '@/lib/glean/import/writer'
 
 const now = new Date('2026-12-15T12:00:00.000Z')
 const fresh = { versionKey: 'v2', runId: 'run-1', now, status: 'found' } as const
 const imported = { ...fresh, status: 'imported' } as const
-const file: SimObjectRef = { type: 'workspace_file', id: 'wf_1', revision: '3', contentHash: 'a1' }
-const copy: SimObjectRef = { type: 'workspace_file', id: 'wf_2', revision: '1', contentHash: 'b2' }
+const file: GleanImportObjectRef = {
+  type: 'workspace_file',
+  id: 'wf_1',
+  revision: '3',
+  contentHash: 'a1',
+}
+const copy: GleanImportObjectRef = {
+  type: 'workspace_file',
+  id: 'wf_2',
+  revision: '1',
+  contentHash: 'b2',
+}
 
 describe('ledgerUpdateFor', () => {
   it('records a write as the new baseline for telling a later edit', () => {
