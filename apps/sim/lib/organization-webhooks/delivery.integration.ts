@@ -65,6 +65,7 @@ import {
   rotateOrganizationWebhookSecret,
   updateOrganizationWebhook,
 } from '@/lib/organization-webhooks/application/endpoints'
+import { fanOutOrganizationWebhookEvent } from '@/lib/organization-webhooks/deliveries'
 import { drainOrganizationWebhookEndpoint } from '@/lib/organization-webhooks/drain'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
 import {
@@ -105,6 +106,7 @@ const organizationKey = (
 })
 
 interface ReceivedRequest {
+  path: string
   headers: IncomingHttpHeaders
   body: string
 }
@@ -114,7 +116,7 @@ let respond: (response: ServerResponse) => void = (response) => response.writeHe
 const receiver = createServer(async (request, response) => {
   let body = ''
   for await (const chunk of request) body += chunk
-  received.push({ headers: request.headers, body })
+  received.push({ path: request.url ?? '', headers: request.headers, body })
   respond(response)
 })
 let receiverUrl = ''
@@ -140,8 +142,8 @@ function createEndpoint(principal: Principal = session(ownerId), url = receiverU
   })
 }
 
-/** Emits an event and fans it out; returns the delivery to each subscribed endpoint. */
-async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[] }> {
+/** Records an access request event for the organization, without fanning it out. */
+async function emitEvent(): Promise<string> {
   const eventId = await emitOrganizationWebhookEventTx(db, {
     organizationId,
     type: 'access_request.created',
@@ -157,6 +159,12 @@ async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[]
     },
   })
   if (!eventId) throw new Error('No endpoint subscribed to the fixture event')
+  return eventId
+}
+
+/** Emits an event and fans it out; returns the delivery to each subscribed endpoint. */
+async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[] }> {
+  const eventId = await emitEvent()
   // The row takes the database's clock, which can run a moment ahead of this process's.
   await db
     .update(outboxEvent)
@@ -203,6 +211,11 @@ async function drain(endpointId: string): Promise<string> {
     outcome = await processOutboxEventById(id, organizationWebhookOutboxHandlers)
   }
   return outcome
+}
+
+/** Resolves once the receiver has taken `count` requests. */
+async function receivedAtLeast(count: number) {
+  while (received.length < count) await sleep(10)
 }
 
 /** Makes the deliveries due now, as their retry times arriving would. */
@@ -769,6 +782,120 @@ describe('organization webhooks in PostgreSQL', () => {
       )
       for (const id of queue) expect((await readDelivery(id)).status).toBe('succeeded')
       expect(received.slice(1).map(({ headers }) => headers['x-sim-delivery-id'])).toEqual(queue)
+    })
+
+    it('stops sending once the endpoint is turned off during a run', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        setTimeout(() => response.writeHead(200).end(), 300)
+      }
+      const queue: string[] = []
+      for (let index = 0; index < 3; index++) queue.push((await emitAndFanOut()).deliveryIds[0])
+
+      const draining = drain(endpoint.id)
+      await receivedAtLeast(1)
+      await updateOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, enabled: false },
+      })
+      expect(await draining).toBe('completed')
+
+      expect(received).toHaveLength(1)
+      expect((await readDelivery(queue[0])).status).toBe('succeeded')
+      for (const id of queue.slice(1)) {
+        expect(await readDelivery(id)).toMatchObject({ status: 'cancelled', attempts: 0 })
+      }
+    })
+
+    it('sends the rest of a run to the new URL once it changes mid-run', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        setTimeout(() => response.writeHead(200).end(), 300)
+      }
+      const queue: string[] = []
+      for (let index = 0; index < 3; index++) queue.push((await emitAndFanOut()).deliveryIds[0])
+
+      const draining = drain(endpoint.id)
+      await receivedAtLeast(1)
+      await updateOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, url: `${receiverUrl}/moved` },
+      })
+      await draining
+      respond = (response) => response.writeHead(200).end()
+      await drain(endpoint.id)
+
+      expect(received.map(({ path }) => path)).toEqual([
+        '/sim-events',
+        '/sim-events/moved',
+        '/sim-events/moved',
+      ])
+      expect(received.map(({ headers }) => headers['x-sim-delivery-id'])).toEqual(queue)
+      for (const id of queue) expect((await readDelivery(id)).status).toBe('succeeded')
+    })
+
+    it('keeps the queue due when its URL changes during a failing attempt', async () => {
+      const endpoint = await createEndpoint(session(ownerId), `${receiverUrl}/broken`)
+      respond = (response) => {
+        const failing = response.req.url?.endsWith('/broken')
+        setTimeout(() => response.writeHead(failing ? 503 : 200).end(), failing ? 300 : 0)
+      }
+      const queue = [(await emitAndFanOut()).deliveryIds[0], (await emitAndFanOut()).deliveryIds[0]]
+
+      const draining = drain(endpoint.id)
+      await receivedAtLeast(1)
+      await updateOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, url: receiverUrl },
+      })
+      await draining
+
+      const head = await readDelivery(queue[0])
+      expect(head).toMatchObject({ status: 'pending', attempts: 1, lastResponseStatus: 503 })
+      expect(head.nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now())
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+      const drains = await pendingDrains(endpoint.id)
+      expect(drains.length).toBeGreaterThan(0)
+      for (const row of drains) {
+        expect(row.availableAt.getTime()).toBeLessThanOrEqual(Date.now() + 2_000)
+      }
+
+      await drain(endpoint.id)
+      for (const id of queue) expect((await readDelivery(id)).status).toBe('succeeded')
+      expect(received.slice(1).map(({ path }) => path)).toEqual(['/sim-events', '/sim-events'])
+    })
+
+    it('waits rather than finishing when another drain holds the endpoint', async () => {
+      const endpoint = await createEndpoint()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ drainLockedUntil: new Date(Date.now() + 60_000) })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      const { deliveryIds } = await emitAndFanOut()
+
+      expect(
+        await drainOrganizationWebhookEndpoint(endpoint.id, new AbortController().signal)
+      ).toMatchObject({ kind: 'wait' })
+      expect(received).toHaveLength(0)
+
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ drainLockedUntil: null })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect((await readDelivery(deliveryIds[0])).status).toBe('succeeded')
+    })
+
+    it('sends events in the order they happened even when fanned out in reverse', async () => {
+      const endpoint = await createEndpoint()
+      const first = await emitEvent()
+      await sleep(5)
+      const second = await emitEvent()
+      await fanOutOrganizationWebhookEvent(second)
+      await fanOutOrganizationWebhookEvent(first)
+
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect(received.map(({ headers }) => headers['x-sim-event-id'])).toEqual([first, second])
     })
 
     it('never sends a delivery from two drains running at once', async () => {

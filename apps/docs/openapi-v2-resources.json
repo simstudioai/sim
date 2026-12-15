@@ -30162,7 +30162,7 @@
                 "type": "null"
               }
             ],
-            "description": "While pending, the earliest time of its next attempt; it is also sent only after every older pending delivery to the endpoint."
+            "description": "While pending, the earliest time of its next attempt; it also waits for the endpoint’s pending deliveries of earlier events."
           },
           "expiresAt": {
             "type": "string",

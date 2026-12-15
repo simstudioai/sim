@@ -125,7 +125,7 @@ const v2OrganizationWebhookDeliverySchema = z
     nextAttemptAt: v2TimestampSchema
       .nullable()
       .describe(
-        'While pending, the earliest time of its next attempt; it is also sent only after every older pending delivery to the endpoint.'
+        'While pending, the earliest time of its next attempt; it also waits for the endpoint’s pending deliveries of earlier events.'
       ),
     expiresAt: v2TimestampSchema.describe('When attempts stop, 24 hours after the delivery began.'),
     lastAttemptAt: v2TimestampSchema.nullable().describe('When the last attempt was made.'),

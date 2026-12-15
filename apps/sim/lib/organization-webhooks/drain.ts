@@ -45,6 +45,8 @@ const DRAIN_BUDGET_MS = 45_000
 /** Longer than a run can take, so a live drain never loses it; a dead one's lapses on its own. */
 const DRAIN_LEASE_MS = 120_000
 const DRAIN_BATCH_SIZE = 50
+/** How soon a run that found the endpoint leased looks again once the lease is gone. */
+const LEASE_RETRY_MS = 1_000
 const MAX_RESPONSE_BYTES = 64 * 1024
 const MAX_ERROR_LENGTH = 500
 const USER_AGENT = 'Sim-Webhooks/1.0'
@@ -52,6 +54,14 @@ const USER_AGENT = 'Sim-Webhooks/1.0'
 const LAST_SUCCESS_RESOLUTION_MS = 60_000
 
 type Endpoint = typeof organizationWebhookEndpoint.$inferSelect
+
+/** Queue order; the deliveries query must join the event. */
+const QUEUE_ORDER = [
+  asc(organizationWebhookEvent.createdAt),
+  asc(organizationWebhookEvent.id),
+  asc(organizationWebhookDelivery.createdAt),
+  asc(organizationWebhookDelivery.id),
+]
 
 /** What the drain's outbox row does next. */
 export type DrainOutcome =
@@ -178,7 +188,10 @@ async function sendAttempt(
   }
 }
 
-/** The endpoint's pending deliveries in the order it receives them. */
+/**
+ * The endpoint's pending deliveries in the order it receives them: by when their events happened,
+ * which is usually, though not always, the order they were fanned out.
+ */
 async function nextBatch(endpointId: string): Promise<QueuedDelivery[]> {
   return db
     .select({
@@ -201,8 +214,46 @@ async function nextBatch(endpointId: string): Promise<QueuedDelivery[]> {
         eq(organizationWebhookDelivery.status, 'pending')
       )
     )
-    .orderBy(asc(organizationWebhookDelivery.createdAt), asc(organizationWebhookDelivery.id))
+    .orderBy(...QUEUE_ORDER)
     .limit(DRAIN_BATCH_SIZE)
+}
+
+/**
+ * Whether the delivery may still be sent as this run leased the endpoint: the endpoint is still
+ * active with the same URL and signing secrets, and the delivery is still pending. One read by
+ * primary key, before every send, so a change made while the run is going (turning the endpoint
+ * off, deleting it, changing its URL, rotating its secret) holds from the next send on.
+ */
+async function stillCurrent(
+  endpoint: Endpoint,
+  deliveryId: string
+): Promise<'current' | 'endpoint_gone' | 'endpoint_changed' | 'delivery_settled'> {
+  const [row] = await db
+    .select({
+      deliveryStatus: organizationWebhookDelivery.status,
+      status: organizationWebhookEndpoint.status,
+      url: organizationWebhookEndpoint.url,
+      encryptedSecret: organizationWebhookEndpoint.encryptedSecret,
+      previousEncryptedSecret: organizationWebhookEndpoint.previousEncryptedSecret,
+      previousSecretExpiresAt: organizationWebhookEndpoint.previousSecretExpiresAt,
+    })
+    .from(organizationWebhookDelivery)
+    .innerJoin(
+      organizationWebhookEndpoint,
+      eq(organizationWebhookEndpoint.id, organizationWebhookDelivery.endpointId)
+    )
+    .where(eq(organizationWebhookDelivery.id, deliveryId))
+    .limit(1)
+  if (!row || row.status !== 'active') return 'endpoint_gone'
+  if (
+    row.url !== endpoint.url ||
+    row.encryptedSecret !== endpoint.encryptedSecret ||
+    row.previousEncryptedSecret !== endpoint.previousEncryptedSecret ||
+    row.previousSecretExpiresAt?.getTime() !== endpoint.previousSecretExpiresAt?.getTime()
+  ) {
+    return 'endpoint_changed'
+  }
+  return row.deliveryStatus === 'pending' ? 'current' : 'delivery_settled'
 }
 
 /** Fails the endpoint's pending deliveries whose 24 hours have passed. */
@@ -265,7 +316,8 @@ async function recordSuccess(
       .where(
         and(
           eq(organizationWebhookDelivery.id, delivery.id),
-          // Delivered while the endpoint was being turned off, which cancelled it mid-request.
+          // Delivered while the endpoint was being turned off, which cancelled it mid-request; the
+          // check before each send keeps a delivery cancelled earlier from getting here.
           inArray(organizationWebhookDelivery.status, ['pending', 'cancelled'])
         )
       )
@@ -303,7 +355,8 @@ async function disableFailingEndpointTx(
 /**
  * Records a failed attempt on the delivery, and on the endpoint unless its URL has changed since:
  * `failing_since` marks the first failure since the last success, and 72 hours of it turn the
- * endpoint off. The delivery's next attempt is the endpoint's backoff, since it heads the queue.
+ * endpoint off. The delivery's next attempt is the endpoint's backoff, since it heads the queue,
+ * except after a URL change, when it stays due so the new URL gets it right away.
  */
 async function recordFailure(
   endpoint: Endpoint,
@@ -318,8 +371,13 @@ async function recordFailure(
       .where(eq(organizationWebhookEndpoint.id, endpoint.id))
       .for('update')
     const active = current?.status === 'active'
+    // A failure at a URL the endpoint no longer has says nothing about the new one: the delivery
+    // stays due, so the queue goes to the new URL at once.
+    const urlReplaced = active && current.url !== endpoint.url
     const attempts = delivery.attempts + 1
-    const retryAt = new Date(attemptedAt.getTime() + retryDelayMs(attempts))
+    const retryAt = urlReplaced
+      ? attemptedAt
+      : new Date(attemptedAt.getTime() + retryDelayMs(attempts))
     const retrying = active && retryAt < delivery.expiresAt
     await tx
       .update(organizationWebhookDelivery)
@@ -339,20 +397,19 @@ async function recordFailure(
         )
       )
     if (!active) return { kind: 'done' }
+    if (urlReplaced) return { kind: 'continue' }
 
-    if (current.url === endpoint.url) {
-      const [failing] = await tx
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: sql`coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAt.toISOString()}::timestamp)`,
-        })
-        .where(sameEndpoint(endpoint))
-        .returning({ failingSince: organizationWebhookEndpoint.failingSince })
-      const since = failing?.failingSince
-      if (since && attemptedAt.getTime() - since.getTime() >= DISABLE_AFTER_FAILING_MS) {
-        await disableFailingEndpointTx(tx, endpoint, attemptedAt)
-        return { kind: 'done' }
-      }
+    const [failing] = await tx
+      .update(organizationWebhookEndpoint)
+      .set({
+        failingSince: sql`coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAt.toISOString()}::timestamp)`,
+      })
+      .where(sameEndpoint(endpoint))
+      .returning({ failingSince: organizationWebhookEndpoint.failingSince })
+    const since = failing?.failingSince
+    if (since && attemptedAt.getTime() - since.getTime() >= DISABLE_AFTER_FAILING_MS) {
+      await disableFailingEndpointTx(tx, endpoint, attemptedAt)
+      return { kind: 'done' }
     }
     return {
       kind: 'wait',
@@ -388,6 +445,11 @@ async function drainLeased(
       }
       if (Date.now() - startedAt >= DRAIN_BUDGET_MS) return { kind: 'continue' }
 
+      const state = await stillCurrent(endpoint, delivery.id)
+      if (state === 'endpoint_gone') return { kind: 'done' }
+      // A fresh run leases the endpoint as it is now.
+      if (state !== 'current') return { kind: 'continue' }
+
       signal.throwIfAborted()
       const outcome = await sendAttempt(endpoint, delivery, secrets, signal)
       const attemptedAt = new Date()
@@ -406,11 +468,11 @@ async function drainLeased(
 }
 
 /**
- * Sends one endpoint's pending deliveries oldest first, one at a time, until one fails, none is
+ * Sends one endpoint's pending deliveries in event order, one at a time, until one fails, none is
  * due, or the run's budget is spent. A failure stops the run: that delivery records the attempt
  * and its next one, and the deliveries behind it wait untried, so a dead endpoint costs one
- * attempt per wake however long its queue is. The delivery heading the queue is the only one
- * ever waiting on a retry, so the queue's order is the order the endpoint receives events.
+ * attempt per wake however long its queue is. Before each send the endpoint and delivery are read
+ * again, so a change made during the run applies from the next send.
  */
 export async function drainOrganizationWebhookEndpoint(
   endpointId: string,
@@ -429,12 +491,13 @@ export async function drainOrganizationWebhookEndpoint(
       .from(organizationWebhookEndpoint)
       .where(eq(organizationWebhookEndpoint.id, endpointId))
       .limit(1)
-    if (!current || current.status !== 'active' || !current.drainLockedUntil) {
-      return { kind: 'done' }
-    }
+    if (!current || current.status !== 'active') return { kind: 'done' }
+    // The lease was released or lapsed after the attempt to take it: the holder may have finished
+    // before this run's work was visible to it, so this run waits a moment and drains it.
+    const heldFor = (current.drainLockedUntil?.getTime() ?? 0) - Date.now()
     return {
       kind: 'wait',
-      ms: Math.max(current.drainLockedUntil.getTime() - Date.now(), 1_000),
+      ms: Math.max(heldFor, LEASE_RETRY_MS),
       reason: 'Another drain of this organization webhook endpoint is running',
     }
   }

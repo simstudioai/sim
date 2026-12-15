@@ -2,7 +2,8 @@
  * The organization events an endpoint can subscribe to, and their `data`. Every event reaches an
  * endpoint as `{ id, type, createdAt, organizationId, data }`, signed. Payloads carry only ids and
  * enum values, and change only additively: a breaking change ships as a new event type. Delivery
- * is at least once, in order per endpoint, so receivers dedupe on `id`.
+ * is at least once and usually, not always, in event order per endpoint, so receivers dedupe on `id`
+ * and order by the payload's `createdAt`.
  *
  * Emit from application code, in the transaction that makes the fact true, through
  * `emitOrganizationWebhookEventTx`. Use a database trigger only for a fact with many writers, or

@@ -49,30 +49,24 @@ export async function enqueueEndpointDrainTx(
 
 /**
  * Makes the endpoint's queue go out on the next run, after a URL change that may have fixed it:
- * the head's retry time, the only one that holds the queue back, becomes now, and so does the
- * drain's. Callers hold the endpoint row lock.
+ * every pending delivery waiting on a retry (in practice only the queue's head) becomes due now,
+ * and so does the drain. Callers hold the endpoint row lock.
  */
 export async function restartEndpointQueueTx(
   tx: DbTransaction,
   endpointId: string,
   now: Date
 ): Promise<void> {
-  const [head] = await tx
-    .select({ id: organizationWebhookDelivery.id })
-    .from(organizationWebhookDelivery)
-    .where(
-      and(
-        eq(organizationWebhookDelivery.endpointId, endpointId),
-        eq(organizationWebhookDelivery.status, 'pending')
-      )
-    )
-    .orderBy(asc(organizationWebhookDelivery.createdAt), asc(organizationWebhookDelivery.id))
-    .limit(1)
-  if (!head) return
   await tx
     .update(organizationWebhookDelivery)
     .set({ nextAttemptAt: now })
-    .where(eq(organizationWebhookDelivery.id, head.id))
+    .where(
+      and(
+        eq(organizationWebhookDelivery.endpointId, endpointId),
+        eq(organizationWebhookDelivery.status, 'pending'),
+        sql`${organizationWebhookDelivery.nextAttemptAt} > ${now.toISOString()}::timestamp`
+      )
+    )
   await enqueueEndpointDrainTx(tx, endpointId, { now: true })
 }
 
