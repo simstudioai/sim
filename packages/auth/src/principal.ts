@@ -120,6 +120,8 @@ export type OrganizationApiKeyScope =
   | 'workspaces:create'
   | 'workspace-members:write'
   | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
 
 /**
  * An organization's automation, authenticated by a key the organization owns.

@@ -12,6 +12,7 @@ import {
   ACCESS_REQUEST_MAX_SEARCH_LENGTH,
 } from '@/ee/access-requests/lib/constants'
 import {
+  storedAccessRequestContextSchema,
   storedAccessRequestDecisionSchema,
   storedAccessRequestPolicyChangeSchema,
   storedAccessRequestTargetSchema,
@@ -191,7 +192,23 @@ export const accessRequestRecordSchema = z.object({
       name: z.string().nullable().describe('Requester display name.'),
       email: z.string().max(320).describe('Requester email address.'),
     })
-    .describe('User who submitted the request.'),
+    .describe('User the request is for.'),
+  filedBy: z
+    .object({
+      kind: z
+        .enum(['user', 'organization_api_key'])
+        .describe('Whether an organization owner or admin, or an organization API key, filed it.'),
+      id: z
+        .string()
+        .nullable()
+        .describe('User or organization API key identifier; null once it has been deleted.'),
+      name: z.string().describe('Name of the user or key when the request was filed.'),
+    })
+    .nullable()
+    .describe('Who filed the request for the requester; null when the requester filed it.'),
+  context: storedAccessRequestContextSchema
+    .nullable()
+    .describe('The request context the filer recorded; null when none was given.'),
 })
 export type AccessRequestRecord = z.output<typeof accessRequestRecordSchema>
 export type AccessRequestStatus = AccessRequestRecord['status']

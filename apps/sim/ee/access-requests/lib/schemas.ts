@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { PLATFORM_FEATURES } from '@/lib/permission-groups/features'
 import {
   FILE_SHARE_AUTH_TYPES,
@@ -153,3 +154,16 @@ export const storedAccessRequestDecisionSchema = z.object({
   ),
 })
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
+
+/**
+ * Reads back a filer's request context, which `v2RequestContextSchema` validated on the way in.
+ * Lenient on purpose: no length limits, and unknown fields are dropped rather than refused, so a
+ * stored context stays readable whatever that schema later accepts.
+ */
+export const storedAccessRequestContextSchema = z.object({
+  externalRef: z.string().optional().describe('The filer’s reference for the request.'),
+  reason: z.string().optional().describe('Why the filer filed the request.'),
+  approvedBy: z.string().optional().describe('Who approved the request, as the filer names them.'),
+  evidence: z.array(z.string()).optional().describe('Links or notes supporting the request.'),
+}) satisfies z.ZodType<V2RequestContext>
+export type AccessRequestFilingContext = z.output<typeof storedAccessRequestContextSchema>

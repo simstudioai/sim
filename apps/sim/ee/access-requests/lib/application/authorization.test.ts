@@ -25,6 +25,7 @@ import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import type { DbOrTx } from '@/lib/db/types'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import {
+  authorizeAccessRequestAdministration,
   authorizeAccessRequestScope,
   loadAccessRequestMembership,
 } from '@/ee/access-requests/lib/application/authorization'
@@ -41,6 +42,16 @@ const workspaceScope = { kind: 'workspace' as const, workspaceId: 'workspace' }
 const organizationScope = { kind: 'organization' as const, organizationId: 'org' }
 const activePerson = { suspendedAt: null, banned: false, banExpires: null }
 const canonicalWorkspace = { id: 'workspace', organizationId: 'org', allowPersonalApiKeys: false }
+const inFlight = {
+  actor: { kind: 'user' as const, userId: 'person' },
+  subjectUserId: 'person',
+  context: {
+    organizationId: 'org',
+    workspaceId: 'workspace',
+    membershipId: '["membership","grant"]',
+    role: 'read' as const,
+  },
+}
 
 function queueMembership(orgRole: string | null = 'member', grantId: string | null = 'grant') {
   queueTableRows(user, [activePerson])
@@ -62,6 +73,7 @@ describe('access request membership identity', () => {
       {
         membershipId: '[null,"grant"]',
         role: 'read',
+        organizationMemberId: null,
       }
     )
     expect(mocks.effectiveRole).toHaveBeenCalledWith('person', 'workspace', 'org', db, {
@@ -115,12 +127,10 @@ describe('access request scope authorization', () => {
         principal,
         accessRequestOperations.create,
         workspaceScope,
+        undefined,
         db,
         true,
-        {
-          organizationId: 'org',
-          membershipId: '["membership","grant"]',
-        }
+        inFlight
       )
     ).rejects.toMatchObject({ code: 'not_found' })
     expect(dbChainMockFns.from).toHaveBeenCalledExactlyOnceWith(workspace)
@@ -135,12 +145,10 @@ describe('access request scope authorization', () => {
         principal,
         accessRequestOperations.create,
         workspaceScope,
+        undefined,
         db,
         true,
-        {
-          organizationId: 'org',
-          membershipId: '["membership","grant"]',
-        }
+        inFlight
       )
     ).rejects.toMatchObject({ code: 'not_found' })
   })
@@ -148,15 +156,16 @@ describe('access request scope authorization', () => {
   it('refuses a recreated organization membership for an in-flight operation', async () => {
     queueMembership('admin')
     await expect(
-      authorizeAccessRequestScope(
+      authorizeAccessRequestAdministration(
         principal,
         accessRequestOperations.resolve,
         organizationScope,
         db,
         true,
         {
-          organizationId: 'org',
-          membershipId: '["removed-membership",null]',
+          actor: { kind: 'user', userId: 'person' },
+          actorMembershipId: '["removed-membership",null]',
+          context: { organizationId: 'org', workspaceId: null },
         }
       )
     ).rejects.toMatchObject({ code: 'not_found' })
@@ -167,7 +176,7 @@ describe('access request scope authorization', () => {
     queueMembership('member')
     queueTableRows(member, [{ role: 'member' }])
     await expect(
-      authorizeAccessRequestScope(
+      authorizeAccessRequestAdministration(
         principal,
         accessRequestOperations.resolve,
         organizationScope,
@@ -181,7 +190,11 @@ describe('access request scope authorization', () => {
 
   it('never authorizes organization review from a workspace-scoped request', async () => {
     await expect(
-      authorizeAccessRequestScope(principal, accessRequestOperations.resolve, workspaceScope)
+      authorizeAccessRequestAdministration(
+        principal,
+        accessRequestOperations.resolve,
+        workspaceScope
+      )
     ).rejects.toThrow('Organization administrator access is required')
     expect(dbChainMockFns.select).not.toHaveBeenCalled()
   })
@@ -225,7 +238,7 @@ describe('access request credential policy', () => {
       queueMembership(null)
       await expect(
         authorizeAccessRequestScope(caller, accessRequestOperations.create, workspaceScope)
-      ).resolves.toMatchObject({ membershipId: '[null,"grant"]' })
+      ).resolves.toMatchObject({ context: { membershipId: '[null,"grant"]' } })
       expect(mocks.workspaceConfig).toHaveBeenCalled()
     }
   )
@@ -256,7 +269,11 @@ describe('access request credential policy', () => {
       queueTableRows(member, [{ role: 'member' }])
       mocks.config.mockResolvedValue(null)
       await expect(
-        authorizeAccessRequestScope(caller, accessRequestOperations.resolve, organizationScope)
+        authorizeAccessRequestAdministration(
+          caller,
+          accessRequestOperations.resolve,
+          organizationScope
+        )
       ).rejects.toMatchObject({ detailCode: 'ORGANIZATION_ADMIN_REQUIRED' })
     }
   )
@@ -274,7 +291,11 @@ describe('access request credential policy', () => {
         [restriction]: true,
       })
       await expect(
-        authorizeAccessRequestScope(caller, accessRequestOperations.resolve, organizationScope)
+        authorizeAccessRequestAdministration(
+          caller,
+          accessRequestOperations.resolve,
+          organizationScope
+        )
       ).rejects.toMatchObject({ code: 'forbidden' })
       expect(mocks.config).toHaveBeenCalledWith('org', db)
     }

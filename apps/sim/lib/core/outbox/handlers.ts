@@ -82,6 +82,7 @@ import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
@@ -320,6 +321,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
       PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } = await import(
