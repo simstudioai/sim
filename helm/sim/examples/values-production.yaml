@@ -225,11 +225,13 @@ telemetry:
     requests:
       memory: "512Mi"
       cpu: "200m"
-  # Configure endpoints based on your observability infrastructure
+  # Configure endpoints based on your observability infrastructure. Both point at the `monitoring`
+  # namespace the egress rule above allows.
   prometheus:
     enabled: true
+    endpoint: "http://prometheus-server.monitoring/api/v1/write"
   jaeger:
     enabled: true
     # Jaeger's OTLP gRPC endpoint (the chart exports via otlp/jaeger;
     # Jaeger >=1.35 ingests OTLP natively)
-    endpoint: "jaeger-collector:4317"
+    endpoint: "jaeger-collector.monitoring:4317"

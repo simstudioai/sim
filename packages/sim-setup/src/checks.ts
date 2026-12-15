@@ -255,10 +255,19 @@ function autofixForMissing(
   return undefined
 }
 
+/** Whether a database URL still carries a `.env.example` placeholder password, which is never mirrored. */
+function hasPlaceholderPassword(dsn: string): boolean {
+  try {
+    return isPlaceholder(new URL(dsn).password)
+  } catch {
+    return false
+  }
+}
+
 /**
  * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
- * set but malformed, so a set value gets the same check as a required one. Nothing can have been
- * encrypted with a key the app rejects, so generating a replacement is safe.
+ * set but malformed, so a set value gets the same check as a required one. It may be a damaged
+ * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
  */
 function checkOptionalHexKeys(file: EnvFile, required: readonly string[]): Finding[] {
   const findings: Finding[] = []
@@ -270,8 +279,7 @@ function checkOptionalHexKeys(file: EnvFile, required: readonly string[]): Findi
       group: 'schema',
       status: 'fail',
       message: `${rel(file)}: ${key} ${secretRequirement(key)}`,
-      fix: 'doctor --fix generates a new one',
-      autofix: () => writeEnvValues(file.target, { [key]: generateSecret() }),
+      fix: `restore the key existing data was encrypted with, or, if there is none, set it to the output of \`openssl rand -hex 32\``,
     })
   }
   return findings
@@ -350,7 +358,9 @@ function checkSchema(ctx: CheckContext): Finding[] {
         })
       }
     }
-    findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target)))
+    if (target === 'sim' || target === 'root') {
+      findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target)))
+    }
     if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
       findings.push({
@@ -450,7 +460,12 @@ function checkConsistency(ctx: CheckContext): Finding[] {
   if (sim.exists && db.exists) {
     const simDsn = sim.vars.get('DATABASE_URL')
     const dbDsn = db.vars.get('DATABASE_URL')
-    if (simDsn && dbDsn && !sameEnvValue(sim, db, 'DATABASE_URL')) {
+    if (
+      simDsn &&
+      dbDsn &&
+      !hasPlaceholderPassword(simDsn) &&
+      !sameEnvValue(sim, db, 'DATABASE_URL')
+    ) {
       const blocker = mirrorBlocker(sim, 'DATABASE_URL', simDsn)
       findings.push({
         group: 'consistency',

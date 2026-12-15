@@ -807,8 +807,8 @@ describe('doctor live probes of values written as references', () => {
     const findings = await runChecks(
       {
         ...rootContext({
-          REDIS_URL: 'redis://${REDIS_HOST}:6379',
-          DATABASE_URL: 'postgresql://sim:${DB_PASSWORD}@db/sim',
+          REDIS_URL: `redis://\${REDIS_HOST}:6379`,
+          DATABASE_URL: `postgresql://sim:\${DB_PASSWORD}@db/sim`,
         }),
         live: true,
       },
@@ -828,11 +828,9 @@ describe('doctor checking an optional encryption key', () => {
   it('fails a set API_ENCRYPTION_KEY that is not 64 hex characters', async () => {
     const findings = await runChecks(rootContext({ API_ENCRYPTION_KEY: 'abc123' }), ['schema'])
 
-    expect(
-      findings.some(
-        (finding) => finding.status === 'fail' && finding.message.includes('API_ENCRYPTION_KEY')
-      )
-    ).toBe(true)
+    const finding = findings.find((item) => item.message.includes('API_ENCRYPTION_KEY'))
+    expect(finding?.status).toBe('fail')
+    expect(finding?.autofix).toBeUndefined()
   })
 
   it('leaves an unset API_ENCRYPTION_KEY alone', async () => {
@@ -872,5 +870,28 @@ describe('doctor --fix on copied .env.example files', () => {
       expect(sim.get(key)).toMatch(/^[0-9a-f]{64}$/)
       expect(realtime.get(key)).toBe(sim.get(key))
     }
+  })
+})
+
+describe('doctor --fix with a placeholder database URL', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const dbFile = path.join(fakeRoot, 'packages/db/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('does not copy a URL whose password is still the example placeholder', async () => {
+    const realDsn = 'postgresql://postgres:real-password@localhost:5432/simstudio'
+    for (const [file, content] of [
+      [simFile, 'DATABASE_URL=postgresql://postgres:your_password@localhost:5432/simstudio\n'],
+      [dbFile, `DATABASE_URL=${realDsn}\n`],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+
+    const findings = await runChecks(loadCheckContext(false), ['consistency'])
+    for (const finding of findings) finding.autofix?.()
+
+    expect(parseEnv(readFileSync(dbFile, 'utf8')).get('DATABASE_URL')).toBe(realDsn)
   })
 })
