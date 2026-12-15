@@ -86,7 +86,7 @@ export const BambooHRBlock: BlockConfig = {
   category: 'tools',
   integrationType: IntegrationType.HR,
   authMode: AuthMode.OAuth,
-  bgColor: '#FFFFFF',
+  bgColor: '#73C41D',
   icon: BambooHRIcon,
   preview: true,
   canvasPresentation: {

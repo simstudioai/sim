@@ -49,7 +49,7 @@ export const IruBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/iru',
   category: 'tools',
   integrationType: IntegrationType.Security,
-  bgColor: '#475569',
+  bgColor: '#FFFFFF',
   icon: IruIcon,
   authMode: AuthMode.OAuth,
   preview: true,

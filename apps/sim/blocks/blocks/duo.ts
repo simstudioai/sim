@@ -99,7 +99,7 @@ export const DuoBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/duo',
   category: 'tools',
   integrationType: IntegrationType.Security,
-  bgColor: '#475569',
+  bgColor: '#FFFFFF',
   icon: DuoIcon,
   canvasPresentation: {
     defaultTitle: 'Duo',
