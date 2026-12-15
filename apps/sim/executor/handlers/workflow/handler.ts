@@ -21,6 +21,7 @@ import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
+import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   admitCustomBlockChildExecution,
   buildCustomBlockCorrelation,
@@ -930,6 +931,10 @@ export class WorkflowBlockHandler implements BlockHandler {
           // Propagate in-flight block-output redaction into child workflows so
           // nested blocks mask outputs too (recurses: each child forwards it).
           piiBlockOutputRedaction: ctx.piiBlockOutputRedaction,
+          // A child's file outputs carry their bytes when the invoking run's outputs do. Not a custom
+          // block's: its child reads as the publisher, so the caller's own access decides.
+          includeFileBase64: isCustomBlock ? undefined : ctx.includeFileBase64,
+          base64MaxBytes: isCustomBlock ? undefined : ctx.base64MaxBytes,
           // A workflow test's mocks and spies reach every child it runs, except a custom
           // block's: that workflow is the publisher's, so the test mocks the block whole.
           testHooks: isCustomBlock ? undefined : ctx.testHooks,
@@ -1125,6 +1130,8 @@ export class WorkflowBlockHandler implements BlockHandler {
       // A stopped child abandons its own in-flight work, which is tracked under its own
       // execution id, so only this handler can wait for it.
       await waitForInFlightWork(childExecutionId)
+      // A custom block's child caches file contents under its own id, which no top-level run cleans up.
+      if (childExecutionId) await cleanupExecutionBase64Cache(childExecutionId)
       // Releases the invoking run's drain: reached on every exit path, including
       // when this handler's promise was abandoned by a cancelled parent engine.
       settleChildRun?.()
