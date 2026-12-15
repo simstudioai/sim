@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { type NextRequest, NextResponse } from 'next/server'
 import { verifyCronAuth } from '@/lib/auth/internal'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
@@ -21,9 +20,6 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     return NextResponse.json({ success: true, ...result })
   } catch (error) {
     logger.error('Failed to close expired access requests', { error })
-    return NextResponse.json(
-      { error: getErrorMessage(error, 'Failed to close expired access requests') },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to close expired access requests' }, { status: 500 })
   }
 })

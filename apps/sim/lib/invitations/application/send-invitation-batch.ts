@@ -352,6 +352,18 @@ async function executeInvitationBatch(
             message: 'Your organization role changed. Review the invitation and try again.',
             status: 409,
           })
+        /** An approver adds directly only while approval stands in for withheld invitations. */
+        if (
+          !organizationId ||
+          !(await groupRequiresInvitationApproval(actorId, workspace.id, organizationId, tx))
+        )
+          await assertWorkspaceCapability(
+            actorId,
+            workspace.id,
+            'invitations.send',
+            workspace.organizationId,
+            tx
+          )
       }
       const policy = await getWorkspaceInvitePolicy(workspace, tx)
       if (!policy.allowed) {
@@ -537,7 +549,14 @@ async function executeInvitationBatch(
       recordFailure(error, normalizedEmail)
       continue
     }
-    for (const route of await routeEmail(normalizedEmail)) {
+    let routes: InvitationRoute[]
+    try {
+      routes = await routeEmail(normalizedEmail)
+    } catch (error) {
+      recordFailure(error, normalizedEmail)
+      continue
+    }
+    for (const route of routes) {
       try {
         await runRoute(route, email, normalizedEmail)
       } catch (error) {

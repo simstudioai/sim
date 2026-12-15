@@ -44,7 +44,7 @@ interface AccessRequestExecution<I, E extends DbOrTx, P, L> extends AccessReques
   executor: E
   prepared: P
   /** What the definition's `lock` hook returned in this transaction; undefined without one. */
-  locked: L
+  locked: L | undefined
 }
 
 interface AccessRequestAuditProjection<I, R> extends AccessRequestCall<I> {
@@ -117,7 +117,7 @@ type Authorize<I, A extends Authorization> = (
 type Execute<R, E extends DbOrTx, A extends Authorization, L> = (
   authorization: A,
   executor: E,
-  locked: L
+  locked: L | undefined
 ) => Promise<R>
 
 /**
@@ -181,10 +181,9 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
         try {
           result = await withTransactionRetry(
             async (executor) => {
-              /** A definition without `lock` has `L` of undefined. */
-              const locked = (
-                definition.lock ? await definition.lock({ ...call, executor }) : undefined
-              ) as L
+              const locked = definition.lock
+                ? await definition.lock({ ...call, executor })
+                : undefined
               if (organizationId) await acquireOrganizationMutationLock(executor, organizationId)
               authorization = await authorize(principal, input, executor, initial)
               return execute(authorization, executor, locked)

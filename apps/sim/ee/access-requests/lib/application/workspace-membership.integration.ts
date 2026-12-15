@@ -50,7 +50,20 @@ import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
 import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
-const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }))
+const { sendEmail, groupRequiresInvitationApproval } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  groupRequiresInvitationApproval: vi.fn(),
+}))
+
+/** The batch's approval read, real unless a test stages a change between selection and write. */
+vi.mock('@/ee/access-requests/lib/application/membership-requests', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('@/ee/access-requests/lib/application/membership-requests')
+    >()
+  groupRequiresInvitationApproval.mockImplementation(original.groupRequiresInvitationApproval)
+  return { ...original, groupRequiresInvitationApproval }
+})
 
 /** Counts the invitation emails each test sends, delivering them as usual. */
 vi.mock('@/lib/messaging/email/mailer', async (importOriginal) => {
@@ -427,6 +440,26 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(result).toMatchObject({ added: [emailOf('target')], requested: [], failed: [] })
     expect(await roleOf('target')).toBe('write')
     expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('refuses an organization admin adding a member once approval is turned off mid-batch', async () => {
+    await setGroupConfig({ disableInvitations: true })
+    /** Selection still sees approval; the write transaction reads the group as it now is. */
+    groupRequiresInvitationApproval.mockResolvedValueOnce(true)
+
+    const result = await invite('orgAdmin', ['target'])
+
+    expect(result).toMatchObject({
+      added: [],
+      requested: [],
+      failed: [
+        {
+          email: emailOf('target'),
+          error: "Sending invitations is not available under your organization's permission group",
+        },
+      ],
+    })
+    expect(await roleOf('target')).toBeNull()
   })
 
   it('still refuses an organization admin inviting someone outside the organization', async () => {

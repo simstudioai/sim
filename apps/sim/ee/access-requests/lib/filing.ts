@@ -25,10 +25,6 @@ import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestFiler } from '@/ee/access-requests/lib/types'
 
-// The steps every way of filing a request shares: the organization's preference and the filing
-// lock, the requester's pending request, closing one that no longer stands, the submission caps,
-// the insert, and how every request ends.
-
 /**
  * Refuses filing while the organization has requests turned off, then serializes filing in the
  * organization. Takes the permission-group lock, a leaf: take every other advisory lock first.
