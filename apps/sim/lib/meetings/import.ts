@@ -1,4 +1,5 @@
 import {
+  type GleanImportObjectRef,
   type MeetingImportSource,
   meeting,
   meetingAttendee,
@@ -16,6 +17,7 @@ import {
 } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { isEqual } from 'es-toolkit'
 import type { DbTransaction } from '@/lib/db/types'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanItemWriter, GleanWriteResult } from '@/lib/glean/import/writer'
@@ -138,26 +140,35 @@ function timesOf(item: GleanMeetingItem): { startedAt: Date; endedAt: Date | nul
   return times.length ? { startedAt: new Date(Math.min(...times)), endedAt: null } : null
 }
 
-interface MeetingState {
+interface MeetingText {
   title: string
-  summary: { version: number; editedByOwnerAt: Date | null } | null
-  notes: { version: number } | null
+  summary: { gist: string; body: string } | null
+  notes: string | null
 }
 
-/** Differs once the person has renamed the meeting or edited its summary or notes. */
-function revisionOf({ title, summary, notes }: MeetingState): string {
-  return sha256Hex(
-    JSON.stringify([
-      title,
-      summary?.version ?? null,
-      summary?.editedByOwnerAt?.toISOString() ?? null,
-      notes?.version ?? null,
-    ])
+/**
+ * A hash of each text the import wrote of a meeting, null for a part it never wrote. Kept as the
+ * meeting's revision, it tells what the person edited, added or removed since. Nothing of theirs is
+ * ever put into it, so it goes on telling after the import adds a part.
+ */
+type ImportedText = Record<keyof MeetingText, string | null>
+
+const hashesOf = ({ title, summary, notes }: MeetingText): ImportedText => ({
+  title: sha256Hex(title),
+  summary: summary && sha256Hex(JSON.stringify([summary.gist, summary.body])),
+  notes: notes === null ? null : sha256Hex(notes),
+})
+
+const meetingRef = (id: string, text: ImportedText): GleanImportObjectRef => ({
+  type: 'meeting',
+  id,
+  revision: JSON.stringify(text),
+})
+
+function reportNotes({ summary, notes }: MeetingText): GleanImportNote[] {
+  return [summary?.gist, summary?.body, notes].some(
+    (text) => text && /https?:\/\/([\w-]+\.)*glean\.com\b/i.test(text)
   )
-}
-
-function notesOf(...texts: (string | null | undefined)[]): GleanImportNote[] {
-  return texts.some((text) => text && /https?:\/\/([\w-]+\.)*glean\.com\b/i.test(text))
     ? ['glean_links']
     : []
 }
@@ -177,45 +188,33 @@ async function addAttendees(
   return added.length > 0
 }
 
-const summaryState = {
-  version: meetingSummary.version,
-  editedByOwnerAt: meetingSummary.editedByOwnerAt,
-} as const
-
 /** A summary or notes the import did not find are added, never put over ones made meanwhile. */
 async function saveSummary(
   tx: DbTransaction,
   meetingId: string,
-  current: MeetingState['summary'],
+  current: { version: number } | null,
   values: Pick<typeof meetingSummary.$inferInsert, 'gist' | 'body' | 'generatedAt'>
-): Promise<MeetingState['summary']> {
-  const [saved] = current
-    ? await tx
-        .update(meetingSummary)
-        .set({ ...values, version: current.version + 1 })
-        .where(eq(meetingSummary.meetingId, meetingId))
-        .returning(summaryState)
-    : await tx
-        .insert(meetingSummary)
-        .values({ meetingId, ...values })
-        .returning(summaryState)
-  return saved
+): Promise<void> {
+  if (current)
+    await tx
+      .update(meetingSummary)
+      .set({ ...values, version: current.version + 1 })
+      .where(eq(meetingSummary.meetingId, meetingId))
+  else await tx.insert(meetingSummary).values({ meetingId, ...values })
 }
 
 async function saveNotes(
   tx: DbTransaction,
   meetingId: string,
-  current: MeetingState['notes'],
+  current: { version: number } | null,
   content: string
-): Promise<MeetingState['notes']> {
-  const version = (current?.version ?? 0) + 1
+): Promise<void> {
   if (current)
     await tx
       .update(meetingNote)
-      .set({ content, version, updatedAt: new Date() })
+      .set({ content, version: current.version + 1, updatedAt: new Date() })
       .where(eq(meetingNote.meetingId, meetingId))
-  else await tx.insert(meetingNote).values({ meetingId, content, version })
-  return { version }
+  else await tx.insert(meetingNote).values({ meetingId, content })
 }
 
 /** The person's time zone, which an imported meeting's date is told in. */
@@ -274,18 +273,17 @@ async function createMeeting(
     timeZone: await timeZoneOf(tx, person.userId),
     updatedAt: lastUpdated(item) ?? times.startedAt,
   })
-  const state: MeetingState = { title, summary: null, notes: null }
   if (content.summary)
-    state.summary = await saveSummary(tx, id, null, {
+    await saveSummary(tx, id, null, {
       ...content.summary,
       generatedAt: content.summary.generatedAt ?? times.startedAt,
     })
-  if (content.notes) state.notes = await saveNotes(tx, id, null, content.notes)
+  if (content.notes) await saveNotes(tx, id, null, content.notes)
   await addAttendees(tx, id, content.attendees)
   return {
     outcome: 'created',
-    object: { type: 'meeting', id, revision: revisionOf(state) },
-    notes: notesOf(content.summary?.gist, content.summary?.body, content.notes),
+    object: meetingRef(id, hashesOf({ ...content, title })),
+    notes: reportNotes({ ...content, title }),
   }
 }
 
@@ -308,12 +306,17 @@ async function lockMeeting(tx: DbTransaction, person: MeetingActor, meetingId: s
     .for('update')
   if (!row) return null
   const [summary] = await tx
-    .select({ ...summaryState, gist: meetingSummary.gist, body: meetingSummary.body })
+    .select({
+      gist: meetingSummary.gist,
+      body: meetingSummary.body,
+      version: meetingSummary.version,
+      editedByOwnerAt: meetingSummary.editedByOwnerAt,
+    })
     .from(meetingSummary)
     .where(eq(meetingSummary.meetingId, meetingId))
     .for('update')
   const [notes] = await tx
-    .select({ version: meetingNote.version, content: meetingNote.content })
+    .select({ content: meetingNote.content, version: meetingNote.version })
     .from(meetingNote)
     .where(eq(meetingNote.meetingId, meetingId))
     .for('update')
@@ -337,6 +340,12 @@ function movedTimes(current: LockedMeeting, item: GleanMeetingItem) {
   return moved ? { startedAt, endedAt } : null
 }
 
+const textOf = ({ title, summary, notes }: LockedMeeting): MeetingText => ({
+  title,
+  summary,
+  notes: notes?.content ?? null,
+})
+
 /**
  * Brings a meeting nobody has edited up to what Glean holds now. Its rows are as the last import
  * left them, so what differs from them is what changed in Glean. A part Glean no longer gives stays.
@@ -348,37 +357,92 @@ async function updateMeeting(
   content: ImportedContent
 ): Promise<GleanWriteResult> {
   const { id } = current
-  const title = content.title ?? current.title
+  const before = textOf(current)
+  const after: MeetingText = {
+    title: content.title ?? before.title,
+    summary: content.summary ?? before.summary,
+    notes: content.notes ?? before.notes,
+  }
+  const [was, now] = [hashesOf(before), hashesOf(after)]
   const times = movedTimes(current, item)
-  const { summary, notes } = content
-  const summaryChanged =
-    summary !== null &&
-    (summary.gist !== current.summary?.gist || summary.body !== current.summary.body)
-  const notesChanged = notes !== null && notes !== current.notes?.content
   const joined = await addAttendees(tx, id, content.attendees)
-  if (title === current.title && !times && !summaryChanged && !notesChanged && !joined)
-    return { outcome: 'unchanged' }
+  if (isEqual(was, now) && !times && !joined) return { outcome: 'unchanged' }
 
   const updatedAt = lastUpdated(item) ?? new Date()
   await tx
     .update(meeting)
-    .set({ title, ...times, updatedAt })
+    .set({ title: after.title, ...times, updatedAt })
     .where(eq(meeting.id, id))
-  const state: MeetingState = { title, summary: current.summary, notes: current.notes }
-  if (summaryChanged)
-    state.summary = await saveSummary(tx, id, current.summary, {
-      ...summary,
-      generatedAt: summary.generatedAt ?? updatedAt,
+  if (content.summary && was.summary !== now.summary)
+    await saveSummary(tx, id, current.summary, {
+      ...content.summary,
+      generatedAt: content.summary.generatedAt ?? updatedAt,
     })
-  if (notesChanged) state.notes = await saveNotes(tx, id, current.notes, notes)
+  if (content.notes && was.notes !== now.notes)
+    await saveNotes(tx, id, current.notes, content.notes)
+  return { outcome: 'updated', object: meetingRef(id, now), notes: reportNotes(after) }
+}
+
+/** Whether Glean names someone the meeting does not list. */
+async function missesAttendee(
+  tx: DbTransaction,
+  meetingId: string,
+  attendees: ImportedContent['attendees']
+): Promise<boolean> {
+  const emails = attendees.map(({ email }) => email)
+  const listed = await tx.$count(
+    meetingAttendee,
+    and(eq(meetingAttendee.meetingId, meetingId), inArray(meetingAttendee.email, emails))
+  )
+  return listed < emails.length
+}
+
+/**
+ * Changes nothing of a meeting its owner edited, and adds only a summary or notes that it never
+ * had: one the import wrote before and that is gone now was removed by its owner. Whatever else
+ * Glean changed is held back, and the outcome says so.
+ */
+async function addLateParts(
+  tx: DbTransaction,
+  current: LockedMeeting,
+  imported: ImportedText,
+  item: GleanMeetingItem,
+  content: ImportedContent
+): Promise<GleanWriteResult> {
+  const { id } = current
+  const before = textOf(current)
+  const glean = hashesOf({ ...content, title: content.title ?? '' })
+  const summary = before.summary || imported.summary ? null : content.summary
+  const notes = before.notes !== null || imported.notes ? null : content.notes
+  const held = hashesOf(before)
+  /** New in Glean since the import last wrote it, and not what its owner made of it anyway. */
+  const differs = (part: keyof MeetingText) =>
+    content[part] !== null && glean[part] !== imported[part] && glean[part] !== held[part]
+  const heldBack =
+    differs('title') ||
+    (!summary && differs('summary')) ||
+    (!notes && differs('notes')) ||
+    movedTimes(current, item) !== null ||
+    (await missesAttendee(tx, id, content.attendees))
+  if (!summary && !notes) return { outcome: heldBack ? 'kept_sim_edit' : 'unchanged' }
+
+  const now = new Date()
+  await tx.update(meeting).set({ updatedAt: now }).where(eq(meeting.id, id))
+  if (summary)
+    await saveSummary(tx, id, null, { ...summary, generatedAt: summary.generatedAt ?? now })
+  if (notes) await saveNotes(tx, id, null, notes)
   return {
-    outcome: 'updated',
-    object: { type: 'meeting', id, revision: revisionOf(state) },
-    notes: notesOf(
-      (summary ?? current.summary)?.gist,
-      (summary ?? current.summary)?.body,
-      notes ?? current.notes?.content
-    ),
+    outcome: heldBack ? 'kept_sim_edit' : 'updated',
+    object: meetingRef(id, {
+      title: imported.title,
+      summary: summary ? glean.summary : imported.summary,
+      notes: notes ? glean.notes : imported.notes,
+    }),
+    notes: reportNotes({
+      title: before.title,
+      summary: summary ?? before.summary,
+      notes: notes ?? before.notes,
+    }),
   }
 }
 
@@ -394,12 +458,15 @@ export const gleanMeetingWriter: GleanItemWriter<'meeting'> = {
     const current = prior && (await lockMeeting(tx, person, prior.object.id))
     if (prior && !current) return { outcome: 'deleted_in_sim' }
     if (!item.ownedByCaller) return { outcome: 'skipped', reason: 'not_owned' }
-    if (current && revisionOf(current) !== prior.object.revision)
-      return { outcome: 'kept_sim_edit' }
     const content = contentOf(item)
     if ('outcome' in content) return content
-    return current
-      ? updateMeeting(tx, current, item, content)
-      : createMeeting(tx, person, item, content)
+    if (!current) return createMeeting(tx, person, item, content)
+    const imported: ImportedText = JSON.parse(prior.object.revision)
+    /** An edit undone is none: what the import would write over is its own text again. */
+    const edited =
+      Boolean(current.summary?.editedByOwnerAt) || !isEqual(hashesOf(textOf(current)), imported)
+    return edited
+      ? addLateParts(tx, current, imported, item, content)
+      : updateMeeting(tx, current, item, content)
   },
 }

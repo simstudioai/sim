@@ -489,6 +489,14 @@ describe('a later run', () => {
           .where(eq(meetingSummary.meetingId, id)),
     ],
     [
+      'saved its summary, even as it was',
+      (id: string) =>
+        db
+          .update(meetingSummary)
+          .set({ editedByOwnerAt: new Date() })
+          .where(eq(meetingSummary.meetingId, id)),
+    ],
+    [
       'edited their notes',
       (id: string) =>
         db
@@ -532,8 +540,14 @@ describe('a later run', () => {
           .set({ content: 'Mine', version: 2 })
           .where(eq(meetingNote.meetingId, id)),
     ],
-  ])('waits for an edit of %s already under way, and then leaves it', async (_, edit) => {
-    const { id, again } = await imported()
+    [
+      'its first notes',
+      (tx: DbTransaction, id: string) =>
+        tx.insert(meetingNote).values({ meetingId: id, content: 'Mine' }),
+      { summary: SUMMARY },
+    ],
+  ])('waits for an edit of %s already under way, and then leaves it', async (_, edit, parts?) => {
+    const { id, again } = await imported(parts)
     const [edited, finish] = [createDeferred<void>(), createDeferred<void>()]
     const editing = db.transaction(async (tx) => {
       await edit(tx, id)
@@ -554,6 +568,121 @@ describe('a later run', () => {
     await editing
 
     expect(await run).toBe('kept_sim_edit')
+  })
+
+  it.each([
+    ['notes', { summary: SUMMARY }, { notes: NOTES }],
+    ['summary', { notes: NOTES }, { summary: SUMMARY }],
+  ] as const)(
+    'adds %s that came after its owner renamed it, and keeps the name for good',
+    async (part, first, late) => {
+      const { id, recordId, again } = await imported(first)
+      await rename(id, 'My launch')
+
+      expect(await again({ ...first, ...late })).toBe('updated')
+
+      const added = await page(id)
+      expect(added).toMatchObject({
+        title: 'My launch',
+        summary: { gist: 'The halyard launch moves to May.' },
+        imported: { notes: NOTES },
+      })
+      /** Nothing of Glean's was held back, so there is nothing to report. */
+      expect((await recordOf(recordId)).reason).toBeNull()
+
+      /** The next run neither writes it again nor takes the name for the import's own. */
+      expect(await again({ ...first, ...late })).toBe('unchanged')
+      expect(await page(id)).toEqual(added)
+      const table = part === 'notes' ? meetingNote : meetingSummary
+      const [row] = await db
+        .select({ version: table.version })
+        .from(table)
+        .where(eq(table.meetingId, id))
+      expect(row.version).toBe(1)
+
+      /** From here on it is Sim's, like the rest of the meeting. */
+      const changed = { ...first, ...late, [part]: 'Changed in Glean' }
+      expect(await again(changed)).toBe('kept_sim_edit')
+      expect(await page(id)).toEqual(added)
+      expect((await recordOf(recordId)).reason).toBe('edited_in_sim')
+    }
+  )
+
+  it('adds a late part and still reports the other change it held back', async () => {
+    const { id, recordId, again } = await imported({ notes: NOTES })
+    await rename(id, 'My launch')
+    const link = 'See https://example.glean.com/doc'
+
+    expect(await again({ summary: link, notes: 'Changed in Glean' })).toBe('kept_sim_edit')
+
+    expect(await page(id)).toMatchObject({
+      title: 'My launch',
+      summary: { body: link },
+      imported: { notes: NOTES },
+    })
+    expect(await recordOf(recordId)).toMatchObject({
+      status: 'imported',
+      reason: 'edited_in_sim',
+      notes: ['glean_links'],
+    })
+    /** Removed after it was added late, it is still a part the import once wrote. */
+    await db.delete(meetingSummary).where(eq(meetingSummary.meetingId, id))
+    expect(await again({ summary: 'Changed again', notes: NOTES })).toBe('kept_sim_edit')
+    expect((await page(id)).summary).toBeNull()
+  })
+
+  it('still says a meeting links to Glean once a part without a link is added', async () => {
+    const link = 'See https://example.glean.com/doc'
+    const { id, recordId, again } = await imported({ notes: link })
+    await rename(id, 'My launch')
+
+    expect(await again({ summary: SUMMARY, notes: link })).toBe('updated')
+    expect((await recordOf(recordId)).notes).toEqual(['glean_links'])
+  })
+
+  it.each([
+    ['a summary', meetingSummary, { summary: SUMMARY }, { summary: false, notes: true }],
+    ['notes', meetingNote, { notes: NOTES }, { summary: true, notes: false }],
+  ] as const)(
+    'never brings back %s its owner removed, even as it adds the other part',
+    async (_, table, first, left) => {
+      const { id, again } = await imported(first)
+      await db.delete(table).where(eq(table.meetingId, id))
+      const both = { summary: 'Changed in Glean.', notes: 'Changed in Glean' }
+
+      await again(both)
+      await again({ summary: 'Changed again.', notes: 'Changed again' })
+
+      const { summary, imported: from } = await page(id)
+      expect({ summary: summary !== null, notes: from?.notes !== null }).toEqual(left)
+    }
+  )
+
+  it('never puts notes from Glean over ones its owner wrote first', async () => {
+    const { id, recordId, again } = await imported({ summary: SUMMARY })
+    await db.insert(meetingNote).values({ meetingId: id, content: 'Mine' })
+
+    expect(await again({ summary: SUMMARY, notes: NOTES })).toBe('kept_sim_edit')
+
+    expect((await page(id)).imported?.notes).toBe('Mine')
+    expect((await recordOf(recordId)).reason).toBe('edited_in_sim')
+  })
+
+  it.each([
+    ['another date', { startedAt: ENDED, endedAt: null }],
+    ['another attendee', { attendees: [{ email: 'sam@example.test' }] }],
+    ['another title', { title: 'Changed in Glean' }],
+  ])('reports %s from Glean that a renamed meeting did not take', async (_, change) => {
+    const { id, recordId, again } = await imported()
+    await rename(id, 'My launch')
+    const before = await page(id)
+    const parts = { summary: SUMMARY, notes: NOTES }
+
+    expect(await again(parts)).toBe('unchanged')
+    expect((await recordOf(recordId)).reason).toBeNull()
+    expect(await again(parts, change as Partial<GleanMeetingItem>)).toBe('kept_sim_edit')
+    expect((await recordOf(recordId)).reason).toBe('edited_in_sim')
+    expect(await page(id)).toEqual(before)
   })
 
   it('never writes a meeting its owner deleted, even once it is purged', async () => {
@@ -585,6 +714,15 @@ describe('a later run', () => {
     expect((await recordOf(recordId)).notes).toEqual(['glean_links'])
     await again({ summary: 'It moves to June.', notes: NOTES })
     expect((await recordOf(recordId)).notes).toEqual([])
+  })
+
+  it('has nothing to report once Glean has the name its owner gave the meeting', async () => {
+    const { id, recordId, again } = await imported()
+    await rename(id, 'My launch')
+
+    const parts = { summary: SUMMARY, notes: NOTES }
+    expect(await again(parts, { title: 'My launch' })).toBe('unchanged')
+    expect((await recordOf(recordId)).reason).toBeNull()
   })
 
   it('never brings back the meetings of someone who left and came back', async () => {
