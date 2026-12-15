@@ -148,12 +148,13 @@ describe('MCP transport teardown', () => {
     await vi.waitFor(() => expect(stalled.requests).toHaveLength(1), { timeout: 5_000 })
     controller.abort()
     await expect(connecting).rejects.toThrow()
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    await vi.waitFor(() =>
+      expect(logger.debug).toHaveBeenCalledWith('MCP transport closed', expect.anything())
+    )
     expect(logger.warn).not.toHaveBeenCalledWith(
       expect.stringContaining('MCP transport error'),
       expect.anything()
     )
-    expect(logger.debug).toHaveBeenCalledWith('MCP transport closed', expect.anything())
   })
 })
 

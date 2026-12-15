@@ -244,6 +244,12 @@ async function atlassianPersonClause(
 
 const PRODUCT_NAMES = { jira: 'Jira', confluence: 'Confluence' } as const
 
+/** The first few allowed site hosts, so a long admin list stays readable. */
+const allowedSites = (hosts: string[]) =>
+  hosts.length > 3
+    ? `${hosts.slice(0, 3).join(', ')} and ${hosts.length - 3} more`
+    : hosts.join(', ')
+
 /**
  * The grant's sites the source settings allow. When none remain, the error names the fix: the
  * grant reaches no site at all, or only sites outside the ones the source allows.
@@ -262,7 +268,7 @@ async function policySites(
   const product = PRODUCT_NAMES[provider]
   throw noAccessibleSite(
     granted.length && policy?.sites.length
-      ? `This ${product} connection reaches no site this source allows (${policy.sites.join(', ')}). Reconnect and choose one of those sites.`
+      ? `This ${product} connection reaches no site this source allows (${allowedSites(policy.sites)}). Reconnect and choose one of those sites.`
       : `This ${product} connection reaches no Atlassian site. Reconnect and choose the site that has ${product}.`
   )
 }
@@ -1017,7 +1023,7 @@ export async function readAtlassian(
   const site = (await sites(client)).find((row) => string(row.id) === cloudId)
   if (!site || !cloudId)
     throw noAccessibleSite(
-      `This ${PRODUCT_NAMES[provider]} connection no longer reaches this item's site. Reconnect and choose that site.`
+      `This ${PRODUCT_NAMES[provider]} connection no longer reaches this item's site.`
     )
   if (provider === 'jira')
     return issue(
