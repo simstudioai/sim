@@ -8,12 +8,10 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, type PermissionType } from '@sim/platform-authz/workspace'
-import { getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
@@ -23,44 +21,46 @@ import {
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/core'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import {
+  assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
-  PERMISSIONS_LOCK_TIMEOUT_MS,
   reconcileWorkspacePermissionCredentials,
   WorkspaceBusyError,
+  withWorkspacePermissionTransaction,
 } from '@/lib/workspaces/permissions/management-store'
 import type { WorkspaceMemberRow } from '@/lib/workspaces/public-queries'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { assertWorkspaceAccessNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
-const logger = createLogger('WorkspaceMembershipStore')
-
 /**
- * Who is setting the access. Both act with the organization's authority over its
- * workspaces; an administrator's standing is re-read under lock, since it can be
- * revoked between authorization and the write, while an organization key's
- * authority is the key itself.
+ * Who is changing someone's workspace access: the organization itself, through
+ * its API key, or a person. A person's standing is re-read under lock where the
+ * change needs it, since it can be revoked between authorization and the write.
  */
-export type WorkspaceMembershipAuthority =
+export type WorkspaceMembershipActor =
   | { kind: 'organization'; organizationId: string }
-  | { kind: 'organization_admin'; organizationId: string; userId: string }
+  | { kind: 'user'; userId: string }
 
 /** Proof that {@link acquireWorkspaceMembershipLocks} ran in this transaction. */
 export interface WorkspaceMembershipLocks {
   readonly workspaceId: string
   readonly userId: string
   readonly invitationIds: readonly string[]
+  /** The target as the roster shows them, or `null` for an unknown user. */
+  readonly target: { email: string; name: string; image: string | null } | null
 }
 
 export interface SetWorkspaceMembershipInput {
   workspaceId: string
+  /** The organization that owns the workspace, as authorization saw it. */
+  organizationId: string
   userId: string
   role: PermissionType
-  authority: WorkspaceMembershipAuthority
+  /** A person must be an owner or admin of `organizationId`, checked under lock. */
+  actor: WorkspaceMembershipActor
   /** Who the audit record names, and under which operation. */
   audit: Omit<UseCaseAuditSource, 'workspaceId' | 'organizationId'>
   /** The caller's account of the change, recorded with the audit; never interpreted. */
@@ -69,6 +69,7 @@ export interface SetWorkspaceMembershipInput {
 
 export interface SetWorkspaceMembershipResult {
   outcome: 'added' | 'changed' | 'unchanged'
+  /** The target's effective role before the call: an explicit grant, or derived organization admin. */
   previousRole: PermissionType | null
   role: PermissionType
   /** The member as the workspace roster shows them, read in the same transaction. */
@@ -79,7 +80,7 @@ export interface SetWorkspaceMembershipResult {
  * A pending invitation granting this workspace to the target appeared after the
  * invitation locks were chosen. Nothing was written; retry the transaction.
  */
-class WorkspaceMembershipInvitationsChangedError extends Error {
+export class WorkspaceMembershipInvitationsChangedError extends Error {
   constructor() {
     super('Pending invitations changed while workspace access was being set')
     this.name = 'WorkspaceMembershipInvitationsChangedError'
@@ -107,15 +108,6 @@ async function readPendingWorkspaceInvitationIds(
   return [...new Set(rows.map((row) => row.invitationId))].sort()
 }
 
-async function readUserEmail(executor: DbOrTx, userId: string): Promise<string | undefined> {
-  const [row] = await executor
-    .select({ email: user.email })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1)
-  return row?.email
-}
-
 /**
  * Takes the advisory locks {@link setWorkspaceMembershipTx} requires, in the
  * platform's order (the one invitation acceptance, workspace moves and member
@@ -135,8 +127,12 @@ export async function acquireWorkspaceMembershipLocks(
   tx: DbTransaction,
   params: { workspaceId: string; organizationId: string; userId: string }
 ): Promise<WorkspaceMembershipLocks> {
-  const email = await readUserEmail(tx, params.userId)
-  const candidates = await readPendingWorkspaceInvitationIds(tx, params.workspaceId, email)
+  const [target] = await tx
+    .select({ email: user.email, name: user.name, image: user.image })
+    .from(user)
+    .where(eq(user.id, params.userId))
+    .limit(1)
+  const candidates = await readPendingWorkspaceInvitationIds(tx, params.workspaceId, target?.email)
   await acquireInvitationMutationLocks(tx, {
     invitationIds: candidates,
     workspaceIds: [params.workspaceId],
@@ -146,60 +142,25 @@ export async function acquireWorkspaceMembershipLocks(
     organizationIds: [params.organizationId],
   })
   /** Creating an invitation takes the workspace's key, so the set can no longer grow. */
-  const current = await readPendingWorkspaceInvitationIds(tx, params.workspaceId, email)
+  const current = await readPendingWorkspaceInvitationIds(tx, params.workspaceId, target?.email)
   const locked = new Set(candidates)
   if (current.some((id) => !locked.has(id))) throw new WorkspaceMembershipInvitationsChangedError()
-  return { workspaceId: params.workspaceId, userId: params.userId, invitationIds: current }
-}
-
-/**
- * Refuses taking Admin from `userId` when no other explicit Admin would remain.
- * Organization admins' derived access does not count: it leaves with their
- * organization role, and a workspace must keep an admin of its own.
- */
-export async function assertAnotherExplicitWorkspaceAdmin(
-  executor: DbOrTx,
-  workspaceId: string,
-  userId: string,
-  message: string
-): Promise<void> {
-  const [other] = await executor
-    .select({ id: permissions.id })
-    .from(permissions)
-    .where(
-      and(
-        eq(permissions.entityType, 'workspace'),
-        eq(permissions.entityId, workspaceId),
-        eq(permissions.permissionType, 'admin'),
-        ne(permissions.userId, userId)
-      )
-    )
-    .limit(1)
-  if (!other) throw new OrchestrationError('validation', message)
+  return {
+    workspaceId: params.workspaceId,
+    userId: params.userId,
+    invitationIds: current,
+    target: target ?? null,
+  }
 }
 
 /**
  * Sets a member of the workspace's organization to exactly `role` in the
- * workspace: grants access they lack, changes a role they hold, and changes
- * nothing when they already hold it. Sends no email. A grant revokes this
- * workspace from their pending invitations, which would otherwise grant it again
- * on acceptance.
- *
- * Runs inside the caller's transaction and opens none, so a caller can make the
- * change part of a larger one; the audit record is written in the same
- * transaction. The caller must already hold the locks from
- * {@link acquireWorkspaceMembershipLocks} for this workspace and user. Row locks
- * follow the order the role editor uses: `member`, then `workspace`, then
- * `permissions`. After commit, call `reconcileWorkspacePermissionCredentials`
- * with the workspace and target unless the outcome is `unchanged`.
- *
- * Refuses, writing nothing: a workspace that is missing, archived, or now in
- * another organization (`not_found`); a retired one (`WORKSPACE_RETIRED`); a
- * member workspace (`conflict`); a target outside the organization, including
- * an unknown id (`not_found`); an organization admin, whose access is derived,
- * and the owner or billing account below Admin (`validation`); access a locked
- * directory mapping owns (`SCIM_MANAGED_MEMBERSHIP`); and taking Admin from the
- * last explicit Admin (`validation`).
+ * workspace, without an invitation or email, and withdraws this workspace from
+ * their pending invitations. Runs in the caller's transaction, which must already
+ * hold {@link acquireWorkspaceMembershipLocks} for this workspace and user; row
+ * locks follow member → workspace → permissions. The audit record commits with
+ * the transaction. After commit, call `reconcileWorkspacePermissionCredentials`
+ * unless the outcome is `unchanged`.
  */
 export async function setWorkspaceMembershipTx(
   tx: DbTransaction,
@@ -209,21 +170,18 @@ export async function setWorkspaceMembershipTx(
   if (locks.workspaceId !== input.workspaceId || locks.userId !== input.userId) {
     throw new Error('Workspace membership locks were taken for a different workspace or user')
   }
-  const { workspaceId, userId, role, authority } = input
-  const organizationId = authority.organizationId
+  const { workspaceId, organizationId, userId, role, actor } = input
 
-  const lockUserIds = [
-    ...new Set(authority.kind === 'organization_admin' ? [authority.userId, userId] : [userId]),
-  ]
-  const memberRoles = new Map(
+  const lockUserIds = [...new Set(actor.kind === 'user' ? [actor.userId, userId] : [userId])]
+  const members = new Map(
     (
       await tx
-        .select({ userId: member.userId, role: member.role })
+        .select({ userId: member.userId, role: member.role, createdAt: member.createdAt })
         .from(member)
         .where(and(eq(member.organizationId, organizationId), inArray(member.userId, lockUserIds)))
         .orderBy(member.userId)
         .for('update')
-    ).map((row) => [row.userId, row.role])
+    ).map((row) => [row.userId, row])
   )
 
   const [workspaceRow] = await tx
@@ -239,16 +197,18 @@ export async function setWorkspaceMembershipTx(
     .where(eq(workspace.id, workspaceId))
     .for('update')
     .limit(1)
-  if (!workspaceRow || workspaceRow.archivedAt || workspaceRow.organizationId !== organizationId) {
+  if (
+    !workspaceRow ||
+    workspaceRow.archivedAt ||
+    workspaceRow.organizationId !== organizationId ||
+    (actor.kind === 'organization' && actor.organizationId !== organizationId)
+  ) {
     throw new OrchestrationError('not_found', 'Workspace not found')
   }
   if (workspaceRow.retiredAt) {
     throw new ForbiddenOperationError('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
   }
-  if (
-    authority.kind === 'organization_admin' &&
-    !isOrgAdminRole(memberRoles.get(authority.userId))
-  ) {
+  if (actor.kind === 'user' && !isOrgAdminRole(members.get(actor.userId)?.role)) {
     throw new OrganizationAdminRequiredError()
   }
   if (workspaceRow.memberUserId) {
@@ -258,23 +218,11 @@ export async function setWorkspaceMembershipTx(
     )
   }
 
-  const targetRole = memberRoles.get(userId)
-  if (!targetRole) {
+  const targetMember = members.get(userId)
+  const target = locks.target
+  if (!targetMember || !target) {
     throw new OrchestrationError('not_found', 'User is not a member of this organization')
   }
-  const inheritedViolation = findInheritedRoleViolation([{ userId, permissions: role }], {
-    ownerId: workspaceRow.ownerId,
-    billedAccountUserId: workspaceRow.billedAccountUserId,
-    orgAdminUserIds: new Set(isOrgAdminRole(targetRole) ? [userId] : []),
-  })
-  if (inheritedViolation) throw new OrchestrationError('validation', inheritedViolation)
-
-  await assertWorkspaceAccessNotScimManaged({
-    organizationId,
-    userId,
-    workspaceIds: [workspaceId],
-    executor: tx,
-  })
 
   const [existing] = await tx
     .select({
@@ -292,59 +240,67 @@ export async function setWorkspaceMembershipTx(
     )
     .for('update')
     .limit(1)
-  const previousRole = existing?.permissionType ?? null
 
-  if (previousRole === 'admin' && role !== 'admin') {
-    await assertAnotherExplicitWorkspaceAdmin(
-      tx,
-      workspaceId,
-      userId,
-      'Cannot remove the last admin from a workspace'
-    )
-  }
-
-  const now = new Date()
-  let joinedAt = existing?.createdAt ?? now
+  /** An organization admin already holds Admin through their organization role. */
+  const derivedAdmin = isOrgAdminRole(targetMember.role)
+  const previousRole: PermissionType | null = derivedAdmin
+    ? 'admin'
+    : (existing?.permissionType ?? null)
+  let joinedAt = existing?.createdAt ?? targetMember.createdAt
   let outcome: SetWorkspaceMembershipResult['outcome'] = 'unchanged'
-  if (!existing) {
-    const inserted = await tx
-      .insert(permissions)
-      .values({
-        id: generateId(),
-        entityType: 'workspace',
-        entityId: workspaceId,
-        userId,
-        permissionType: role,
-        createdAt: now,
-        updatedAt: now,
-      })
-      .onConflictDoNothing()
-      .returning({ id: permissions.id })
-    /** A writer outside these locks granted access first; nothing here is decided against it. */
-    if (inserted.length === 0) {
-      throw new OrchestrationError('conflict', "This member's access just changed. Try again.")
+
+  if (!(derivedAdmin && role === 'admin')) {
+    const inheritedViolation = findInheritedRoleViolation([{ userId, permissions: role }], {
+      ownerId: workspaceRow.ownerId,
+      billedAccountUserId: workspaceRow.billedAccountUserId,
+      orgAdminUserIds: new Set(derivedAdmin ? [userId] : []),
+    })
+    if (inheritedViolation) throw new OrchestrationError('validation', inheritedViolation)
+
+    await assertWorkspaceAccessNotScimManaged({
+      organizationId,
+      userId,
+      workspaceIds: [workspaceId],
+      executor: tx,
+    })
+
+    if (previousRole === 'admin' && role !== 'admin') {
+      await assertAnotherExplicitWorkspaceAdmin(tx, workspaceId, [userId])
     }
-    joinedAt = now
-    outcome = 'added'
-  } else if (previousRole !== role) {
-    await tx
-      .update(permissions)
-      .set({ permissionType: role, updatedAt: now })
-      .where(eq(permissions.id, existing.id))
-    outcome = 'changed'
+
+    const now = new Date()
+    if (!existing) {
+      const inserted = await tx
+        .insert(permissions)
+        .values({
+          id: generateId(),
+          entityType: 'workspace',
+          entityId: workspaceId,
+          userId,
+          permissionType: role,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .onConflictDoNothing()
+        .returning({ id: permissions.id })
+      /** A writer outside these locks granted access first; nothing here is decided against it. */
+      if (inserted.length === 0) {
+        throw new OrchestrationError('conflict', "This member's access just changed. Try again.")
+      }
+      joinedAt = now
+      outcome = 'added'
+    } else if (previousRole !== role) {
+      await tx
+        .update(permissions)
+        .set({ permissionType: role, updatedAt: now })
+        .where(eq(permissions.id, existing.id))
+      outcome = 'changed'
+    }
   }
 
   for (const invitationId of locks.invitationIds) {
     await revokeInvitationWorkspaceGrantTx(tx, { invitationId, workspaceId })
   }
-
-  const [target] = await tx
-    .select({ email: user.email, name: user.name, image: user.image })
-    .from(user)
-    .where(eq(user.id, userId))
-    .limit(1)
-  if (!target)
-    throw new OrchestrationError('not_found', 'User is not a member of this organization')
 
   if (outcome !== 'unchanged') {
     await recordUseCaseAuditTx(
@@ -388,51 +344,35 @@ export async function setWorkspaceMembershipTx(
   }
 }
 
-const MEMBERSHIP_LOCK_ATTEMPTS = 5
+const INVITATION_FENCE_ATTEMPTS = 5
 
 /**
  * {@link setWorkspaceMembershipTx} in a transaction of its own, for a caller with
- * nothing else to commit alongside it. Contention the database asks to retry is
- * retried; contention that outlives every attempt is {@link WorkspaceBusyError}.
+ * nothing else to commit alongside it.
  */
 export async function setWorkspaceMembership(
   input: SetWorkspaceMembershipInput
 ): Promise<SetWorkspaceMembershipResult> {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      const result = await withTransactionRetry(async (tx) => {
-        const locks = await acquireWorkspaceMembershipLocks(tx, {
-          workspaceId: input.workspaceId,
-          organizationId: input.authority.organizationId,
-          userId: input.userId,
-        })
-        await tx.execute(
-          sql`select set_config('lock_timeout', ${`${PERMISSIONS_LOCK_TIMEOUT_MS}ms`}, true)`
+      const result = await withWorkspacePermissionTransaction(input.workspaceId, async (tx) =>
+        setWorkspaceMembershipTx(
+          tx,
+          await acquireWorkspaceMembershipLocks(tx, {
+            workspaceId: input.workspaceId,
+            organizationId: input.organizationId,
+            userId: input.userId,
+          }),
+          input
         )
-        return setWorkspaceMembershipTx(tx, locks, input)
-      })
+      )
       if (result.outcome !== 'unchanged') {
         await reconcileWorkspacePermissionCredentials(input.workspaceId, input.userId)
       }
       return result
     } catch (error) {
-      if (
-        error instanceof WorkspaceMembershipInvitationsChangedError &&
-        attempt < MEMBERSHIP_LOCK_ATTEMPTS
-      ) {
-        continue
-      }
-      if (
-        isRetryableTransactionError(error) ||
-        error instanceof WorkspaceMembershipInvitationsChangedError
-      ) {
-        logger.warn('Setting workspace access exhausted retries under contention', {
-          workspaceId: input.workspaceId,
-          code: getPostgresErrorCode(error),
-        })
-        throw new WorkspaceBusyError()
-      }
-      throw error
+      if (!(error instanceof WorkspaceMembershipInvitationsChangedError)) throw error
+      if (attempt >= INVITATION_FENCE_ATTEMPTS) throw new WorkspaceBusyError()
     }
   }
 }

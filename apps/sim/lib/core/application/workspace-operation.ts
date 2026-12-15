@@ -57,17 +57,6 @@ export interface WorkspaceOperation<
    * `api:write` scope (a chat turn, a code run, a new connection). A retired workspace refuses it.
    */
   readonly mutates?: true
-  /**
-   * Set when a person must also administer the workspace's organization, on top of
-   * `minimumRole` in the workspace: an operation that exercises the organization's
-   * authority over its workspaces rather than the workspace's own. A workspace
-   * outside any organization refuses it.
-   *
-   * An organization API key that the operation admits needs no role: it is the
-   * organization's authority. A person still needs `minimumRole` too, which an
-   * organization admin always holds through derived workspace access.
-   */
-  readonly minimumOrganizationRole?: 'admin'
   readonly workspaceApiKey: WorkspaceApiKeyPolicy<Role>
   readonly principalKinds: PrincipalKinds
   readonly delegatedServices?: DelegatedServices

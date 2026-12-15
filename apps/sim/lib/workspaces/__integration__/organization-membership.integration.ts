@@ -20,7 +20,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId, generateShortId } from '@sim/utils/id'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
@@ -461,6 +461,84 @@ describe('organization workspace membership against PostgreSQL', () => {
     expect(await roleOf(f.users.target)).toBeNull()
   })
 
+  it('refuses removing an admin while a concurrent writer lowers the other one', async () => {
+    const scope = f.workspaceIds.lastAdmin
+    await db
+      .update(permissions)
+      .set({ permissionType: 'admin' })
+      .where(and(eq(permissions.entityId, scope), eq(permissions.userId, f.users.writer)))
+
+    let blockerPid!: number
+    let holding!: () => void
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      holding = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    /** Lowers `wsAdmin` under the workspace row lock, as the role editor and PUT do, and waits. */
+    const demotion = db.transaction(async (tx) => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+      blockerPid = backend.pid
+      await tx
+        .select({ id: workspace.id })
+        .from(workspace)
+        .where(eq(workspace.id, scope))
+        .for('update')
+      await tx
+        .update(permissions)
+        .set({ permissionType: 'write' })
+        .where(and(eq(permissions.entityId, scope), eq(permissions.userId, f.users.wsAdmin)))
+      holding()
+      await released
+    })
+    await held
+    const removal = call(f.orgKey, 'DELETE', f.users.writer, { workspace: scope })
+    try {
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db.execute<{ pid: number }>(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
+          `)
+          expect(waiting).toBeDefined()
+        },
+        { timeout: 5_000, interval: 25 }
+      )
+    } finally {
+      release()
+      await demotion
+    }
+
+    const response = await removal
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toMatch(/last admin/)
+    expect(await roleOf(f.users.writer, scope)).toBe('admin')
+  }, 30_000)
+
+  it('lets the role editor keep the last explicit admin too', async () => {
+    const response = await call(f.personalKeys.orgAdmin, 'PATCH', f.users.wsAdmin, {
+      workspace: f.workspaceIds.lastAdmin,
+      body: { role: 'read' },
+    })
+
+    expect(response.status).toBe(400)
+    expect(response.body.error.message).toMatch(/last admin/)
+    expect(await roleOf(f.users.wsAdmin, f.workspaceIds.lastAdmin)).toBe('admin')
+  })
+
+  it('answers an organization admin set to Admin as unchanged, and refuses a lower role', async () => {
+    const admin = await call(f.orgKey, 'PUT', f.users.orgAdmin, { body: { role: 'admin' } })
+    const lower = await call(f.orgKey, 'PUT', f.users.orgAdmin, { body: { role: 'read' } })
+
+    expect(admin).toMatchObject({ status: 200, body: { data: { role: 'admin' } } })
+    expect(lower.status).toBe(400)
+    expect(await roleOf(f.users.orgAdmin)).toBeNull()
+    expect(await auditRows('member.added')).toHaveLength(0)
+  })
+
   it('refuses lowering the last explicit admin, on both methods', async () => {
     const lower = await call(f.orgKey, 'PUT', f.users.wsAdmin, {
       workspace: f.workspaceIds.lastAdmin,
@@ -594,9 +672,10 @@ describe('organization workspace membership against PostgreSQL', () => {
         })
         const result = await setWorkspaceMembershipTx(tx, locks, {
           workspaceId: f.workspaceIds.main,
+          organizationId: f.orgId,
           userId: f.users.target,
           role: 'write',
-          authority: { kind: 'organization', organizationId: f.orgId },
+          actor: { kind: 'organization', organizationId: f.orgId },
           audit: {
             operation: workspaceMemberOperations.set,
             principal: {

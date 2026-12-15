@@ -20,16 +20,21 @@ import {
   authorizeOrganizationOperation,
   type OrganizationContextFor,
 } from '@/lib/core/application/organization-authorization'
-import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
 const logger = createLogger('OrganizationMemberUsageLimits')
 
-export interface OrganizationMemberUsageLimitInput {
+interface OrganizationMemberUsageLimitInput {
   organizationId: string
   userId: string
 }
+
+/** A member or the organization's key; only the read admits a key, and both only read `input`. */
+type MemberUsageLimitReadContext = OrganizationUseCaseContext<
+  OrganizationMemberUsageLimitInput,
+  OrganizationContextFor<typeof memberUsageLimitOperations.read>
+>
 
 export interface UpdateOrganizationMemberUsageLimitInput extends OrganizationMemberUsageLimitInput {
   creditLimit: number | null
@@ -40,12 +45,7 @@ export function requireHostedMemberUsageLimits() {
   if (!isHosted) throw new OrchestrationError('not_found', 'Not found')
 }
 
-async function requireMemberUsageLimitTarget({
-  input,
-}: OrganizationUseCaseContext<
-  OrganizationMemberUsageLimitInput,
-  OrganizationContextFor<OrganizationOperation>
->) {
+async function requireMemberUsageLimitTarget({ input }: MemberUsageLimitReadContext) {
   requireHostedMemberUsageLimits()
   if (!(await isOrgMemberUsageLimitTarget(input.organizationId, input.userId))) {
     throw new OrchestrationError('not_found', 'Member not found')
@@ -55,12 +55,7 @@ async function requireMemberUsageLimitTarget({
 export const getOrganizationMemberUsageLimit = defineAuthorizedOrganizationUseCase({
   operation: memberUsageLimitOperations.read,
   authorizeResource: requireMemberUsageLimitTarget,
-  async execute({
-    input,
-  }: OrganizationUseCaseContext<
-    OrganizationMemberUsageLimitInput,
-    OrganizationContextFor<typeof memberUsageLimitOperations.read>
-  >) {
+  async execute({ input }: MemberUsageLimitReadContext) {
     const [limitDollars, subscription] = await Promise.all([
       getOrgMemberUsageLimit(input.organizationId, input.userId),
       getOrganizationSubscription(input.organizationId),

@@ -17,10 +17,6 @@ import {
   refuseOrganizationApiKey,
   requireOrganizationApiKeyScope,
 } from '@/lib/core/application/organization-api-key-authorization'
-import {
-  OrganizationAdminRequiredError,
-  requireOrganizationAdminRole,
-} from '@/lib/core/application/organization-role'
 import { assertWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import type {
   PrincipalForOperation,
@@ -399,33 +395,6 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
 }
 
 /**
- * The person's workspace role for the operation, then — for an operation that
- * exercises the organization's authority — their organization role. Second, so a
- * caller with no reach into the workspace is still concealed by
- * {@link NoWorkspaceAccessError} rather than told the workspace's organization
- * wants an admin.
- */
-async function requireOperationHumanRole<C extends WorkspaceAuthorizationContext>(
-  userId: string,
-  context: C,
-  operation: WorkspaceOperation,
-  options?: WorkspaceAuthorizationOptions<C>
-): Promise<void> {
-  await requireCurrentHumanRole(
-    userId,
-    context,
-    operation.minimumRole,
-    options,
-    operationMutates(operation)
-  )
-  if (operation.minimumOrganizationRole === 'admin') {
-    await requireOrganizationAdminRole(userId, context.workspaceOrganizationId, {
-      executor: options?.executor,
-    })
-  }
-}
-
-/**
  * Whether an operation changes anything. Most say so through a role stricter than `read`; a few
  * need only `read` and say so with `api:write`, the marker read-only API keys go by, or with
  * `mutates` when they admit no OAuth.
@@ -463,7 +432,13 @@ async function requireCurrentHumanAccess<C extends WorkspaceAuthorizationContext
   operation: WorkspaceOperation,
   options?: WorkspaceAuthorizationOptions<C>
 ): Promise<void> {
-  await requireOperationHumanRole(userId, context, operation, options)
+  await requireCurrentHumanRole(
+    userId,
+    context,
+    operation.minimumRole,
+    options,
+    operationMutates(operation)
+  )
   await requireCapability(userId, context, operation, options?.executor)
 }
 
@@ -504,7 +479,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * capability: the remedies differ, and the narrower one is worth naming
        * first.
        */
-      await requireOperationHumanRole(principal.userId, context, operation, options)
+      await requireCurrentHumanRole(
+        principal.userId,
+        context,
+        operation.minimumRole,
+        options,
+        operationMutates(operation)
+      )
       if (!context.allowPersonalApiKeys) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -513,7 +494,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       return
     /** OAuth scopes and expiry were checked before loading protected context. */
     case 'oauth_access_token': {
-      await requireOperationHumanRole(principal.userId, context, operation, options)
+      await requireCurrentHumanRole(
+        principal.userId,
+        context,
+        operation.minimumRole,
+        options,
+        operationMutates(operation)
+      )
       if (!context.allowPersonalApiKeys) {
         throw new PersonalApiKeysDisabledError()
       }
@@ -535,23 +522,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       }
       if (
         operation.workspaceApiKey !== 'allow' ||
-        !permissionSatisfies('write', operation.minimumRole) ||
-        operation.minimumOrganizationRole !== undefined
+        !permissionSatisfies('write', operation.minimumRole)
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return
-    /**
-     * An organization key acts with the organization's own authority over its
-     * workspaces — what its owners and admins hold as derived workspace admin —
-     * so it meets any `minimumRole` and `minimumOrganizationRole`, but only in a
-     * workspace its organization owns. Anywhere else it has no reach at all, which
-     * every surface conceals exactly as it does a workspace that does not exist. Like a
-     * workspace key it stands for no person, so no permission group applies and
-     * the operation's `capability` does not either; minting the key is itself an
-     * organization-admin act.
-     */
+    /** The organization's own authority, in its own workspaces only; no person, so no capability. */
     case 'organization_api_key':
       if (context.workspaceOrganizationId !== principal.organizationId) {
         throw new NoWorkspaceAccessError()
@@ -593,7 +570,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
          * person, so it must not reach what the person may not.
          */
         if (principal.serviceId === 'executor') {
-          await requireOperationHumanRole(subject.userId, context, operation, options)
+          await requireCurrentHumanRole(
+            subject.userId,
+            context,
+            operation.minimumRole,
+            options,
+            operationMutates(operation)
+          )
           return
         }
         await requireCurrentHumanAccess(subject.userId, context, operation, options)
@@ -604,10 +587,6 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
         principal.delegationContext?.currentWorkflow?.mode !== 'deployment'
       ) {
         throw new DelegatedWorkspaceAuthorizationError()
-      }
-      /** A run on the workspace's behalf holds none of its organization's authority. */
-      if (operation.minimumOrganizationRole !== undefined) {
-        throw new OrganizationAdminRequiredError()
       }
       /**
        * The same reasoning with no subject at all: a deployed workflow acts on

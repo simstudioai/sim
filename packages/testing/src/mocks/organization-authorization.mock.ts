@@ -45,6 +45,7 @@ export const organizationAuthorizationMockFns = {
   mockRequireOrganizationMembership: vi.fn(),
   mockAuthorizeOrganizationOperation: vi.fn(),
   mockAuthorizeOrganizationAuthority: vi.fn(),
+  mockRequireAllowedOrganizationPrincipal: vi.fn(),
 }
 
 /**
@@ -63,4 +64,6 @@ export const organizationAuthorizationMock = {
     organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
   authorizeOrganizationAuthority:
     organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
+  requireAllowedOrganizationPrincipal:
+    organizationAuthorizationMockFns.mockRequireAllowedOrganizationPrincipal,
 }

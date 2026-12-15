@@ -67,14 +67,14 @@ export const workspacePermissionOperations = {
 export const workspaceMemberOperations = {
   /**
    * Sets an organization member's access to one of its workspaces, granting it
-   * without an invitation: the organization's authority over its workspaces, so
-   * only its owners and admins, or its key, may exercise it.
+   * without an invitation: the organization's authority over its workspaces. A
+   * person needs workspace Admin here, and the store refuses anyone but the
+   * organization's owners and admins under lock.
    */
   // permission-group-exempt: organization administration of workspace access; the organization admin role is the gate, as for the organization's other member administration
   set: defineWorkspaceOperation({
     id: 'workspaces.members.set',
     minimumRole: 'admin',
-    minimumOrganizationRole: 'admin',
     workspaceApiKey: 'deny',
     capability: 'none',
     oauthScope: 'api:write',

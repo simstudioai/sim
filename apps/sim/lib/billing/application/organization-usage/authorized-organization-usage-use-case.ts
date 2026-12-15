@@ -11,8 +11,10 @@ import {
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
-import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
-import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationAuthority,
+  requireAllowedOrganizationPrincipal,
+} from '@/lib/core/application/organization-authorization'
 import { isUsageMonitoringEnabled } from '@/lib/core/config/env-flags'
 
 export interface AuthorizedOrganizationUsageContext {
@@ -38,17 +40,12 @@ interface AuthorizedOrganizationUsageDefinition<O extends OrganizationUsageOpera
   }): Promise<R>
 }
 
+/** Narrows to the principal kinds usage operations name; the shared check refuses the rest. */
 function requireOrganizationUsagePrincipal(
   principal: Principal,
   operation: OrganizationUsageOperation
 ): asserts principal is OrganizationUsagePrincipal {
-  if (!operation.principalKinds.some((kind) => kind === principal.kind)) {
-    refuseOrganizationApiKey(principal)
-    throw new ForbiddenOperationError(
-      'PRINCIPAL_KIND_NOT_PERMITTED',
-      `Principal kind ${principal.kind} cannot perform operation ${operation.id}`
-    )
-  }
+  requireAllowedOrganizationPrincipal(principal, operation)
 }
 
 /**
