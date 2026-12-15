@@ -578,11 +578,24 @@ export async function preprocessExecution(
    * Nothing runs in a retired workspace. Refused with no execution log and a code unattended
    * senders do not count as a failure, so its triggers are untouched when it is restored.
    */
-  if (
-    await withDatabaseReadRetry(() => isWorkspaceRetired(workspaceId), {
+  let workspaceRetired: boolean
+  try {
+    workspaceRetired = await withDatabaseReadRetry(() => isWorkspaceRetired(workspaceId), {
       label: 'isWorkspaceRetired',
     })
-  ) {
+  } catch (error) {
+    logger.error('Error reading workspace retirement', { requestId, error, workflowId })
+    return {
+      success: false,
+      error: {
+        message: 'Internal error while fetching workflow',
+        statusCode: 500,
+        retryable: isRetryableInfrastructureError(error),
+        cause: describeRetryableInfrastructureError(error),
+      },
+    }
+  }
+  if (workspaceRetired) {
     logger.info(`Workflow ${workflowId} is in a retired workspace; execution refused`, {
       requestId,
     })

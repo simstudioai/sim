@@ -66,6 +66,7 @@ import {
   mergeInvitationRole,
   partitionInvitationGrantsForWorkspaceMove,
 } from '@/lib/workspaces/invitation-migration-plan'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
 const logger = createLogger('AdminWorkspaceMove')
@@ -1394,6 +1395,9 @@ export async function moveWorkspaceToOrganization(params: {
               sourceOrganizationId,
             })
           : { detachedPermissionGroupIds: [] }
+
+        /** Moving ends a retirement, so a departed member's leftovers are handed over first. */
+        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
 
         await transferWorkspaceProjects(
           tx,

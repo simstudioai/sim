@@ -9,12 +9,10 @@ import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organization
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
-import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
-import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import {
   hasRetiredMemberWorkspace,
   RETIRED_WORKSPACE_RETENTION_DAYS,
@@ -24,8 +22,11 @@ const logger = createLogger('RetiredWorkspaces')
 
 const RETENTION_MS = RETIRED_WORKSPACE_RETENTION_DAYS * 24 * 60 * 60 * 1000
 
-/** Workspaces the daily sweep archives per run; the rest wait for the next day. */
-const ARCHIVE_BATCH_SIZE = 20
+/**
+ * Candidates the daily sweep reads per run, oldest first. Wider than a run usually archives, so a
+ * few that keep failing never hold back the rest; the time budget bounds the run.
+ */
+const ARCHIVE_CANDIDATE_LIMIT = 200
 /** The sweep stops starting archives after this long, inside the cron's request timeout. */
 const ARCHIVE_TIME_BUDGET_MS = 90_000
 
@@ -95,7 +96,24 @@ async function lockRetiredWorkspace(
         isNull(workspace.archivedAt)
       )
     )
-    .for('update')
+    .for('no key update')
+    .limit(1)
+  if (!row) throw new OrchestrationError('not_found', 'Retired workspace not found')
+  return row
+}
+
+async function findRetiredWorkspace(organizationId: string, workspaceId: string) {
+  const [row] = await db
+    .select({ id: workspace.id, name: workspace.name })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.id, workspaceId),
+        eq(workspace.organizationId, organizationId),
+        isNotNull(workspace.retiredAt),
+        isNull(workspace.archivedAt)
+      )
+    )
     .limit(1)
   if (!row) throw new OrchestrationError('not_found', 'Retired workspace not found')
   return row
@@ -251,26 +269,8 @@ export const transferRetiredWorkspace = defineAuthorizedOrganizationUseCase({
         )
       }
       const departedUserId = await retiredWorkspaceMember(tx, organizationId, workspaceId)
-      /**
-       * Handed to someone else, the departed member's resources, credentials and skills in it are
-       * handed over now, as leaving would have done for an ordinary workspace. Before the
-       * workspace row lock, in the project-then-workspace order archiving takes.
-       */
-      if (departedUserId && departedUserId !== userId) {
-        const handoff = await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
-          tx,
-          workspaceIds: [workspaceId],
-          departingUserId: departedUserId,
-        })
-        if (handoff.unresolved.length > 0) {
-          throw new OrchestrationError(
-            'conflict',
-            'The organization owner must be able to take over the departed member’s resources first'
-          )
-        }
-        await revokeWorkspaceCredentialMembershipsTx(tx, [workspaceId], departedUserId)
-        await removeWorkspaceSkillMembershipsTx(tx, [workspaceId], departedUserId)
-      }
+      /** Handed to someone other than its member, what they left in it is handed over first. */
+      if (departedUserId !== userId) await handOverRetiredWorkspacesTx(tx, [workspaceId])
       const retired = await lockRetiredWorkspace(tx, organizationId, workspaceId)
       if (retired.memberUserId !== departedUserId) {
         throw new OrchestrationError('conflict', 'The workspace changed while it was transferred')
@@ -311,9 +311,8 @@ async function archiveRetiredWorkspace(workspaceId: string, requestId: string) {
 export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
   operation: retiredWorkspaceOperations.delete,
   async execute({ input }: { input: { organizationId: string; workspaceId: string } }) {
-    const retired = await db.transaction((tx) =>
-      lockRetiredWorkspace(tx, input.organizationId, input.workspaceId)
-    )
+    /** `requireRetired` is the guard: the archive re-reads the workspace under its row lock. */
+    const retired = await findRetiredWorkspace(input.organizationId, input.workspaceId)
     const result = await archiveRetiredWorkspace(
       retired.id,
       `retired-workspace-delete-${retired.id}`
@@ -350,7 +349,7 @@ export async function archiveExpiredRetiredWorkspaces(
       )
     )
     .orderBy(asc(workspace.retiredAt))
-    .limit(ARCHIVE_BATCH_SIZE)
+    .limit(ARCHIVE_CANDIDATE_LIMIT)
 
   const stopAt = Date.now() + ARCHIVE_TIME_BUDGET_MS
   let archived = 0

@@ -114,7 +114,7 @@ export class NoWorkspaceAccessError extends OrchestrationError {
 }
 
 /** The workspace is retired: it stays readable, and nothing in it can change. */
-export class WorkspaceRetiredError extends ForbiddenOperationError {
+class WorkspaceRetiredError extends ForbiddenOperationError {
   constructor() {
     super('WORKSPACE_RETIRED', WORKSPACE_RETIRED_MESSAGE)
     this.name = 'WorkspaceRetiredError'
@@ -389,9 +389,10 @@ export async function requireCurrentHumanRole<C extends WorkspaceAuthorizationCo
 async function refuseRetiredWorkspaceWrite(
   workspaceId: string,
   required: PermissionType,
-  executor?: DbOrTx
+  options?: { executor?: DbOrTx; allowRetired?: boolean }
 ): Promise<void> {
-  if (required !== 'read' && (await isWorkspaceRetired(workspaceId, executor))) {
+  if (options?.allowRetired) return
+  if (required !== 'read' && (await isWorkspaceRetired(workspaceId, options?.executor))) {
     throw new WorkspaceRetiredError()
   }
 }
@@ -485,11 +486,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
       }
-      await refuseRetiredWorkspaceWrite(
-        context.workspaceId,
-        operation.minimumRole,
-        options?.executor
-      )
+      await refuseRetiredWorkspaceWrite(context.workspaceId, operation.minimumRole, options)
       return
     case 'resource_delegated':
     case 'organization_delegated':
@@ -556,11 +553,7 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
        * to do, which is a policy question this exemption deliberately leaves
        * open.
        */
-      await refuseRetiredWorkspaceWrite(
-        context.workspaceId,
-        operation.minimumRole,
-        options?.executor
-      )
+      await refuseRetiredWorkspaceWrite(context.workspaceId, operation.minimumRole, options)
       return
     }
   }

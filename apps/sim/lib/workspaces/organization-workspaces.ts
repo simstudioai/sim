@@ -17,6 +17,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
 const logger = createLogger('OrganizationWorkspaces')
@@ -535,6 +536,18 @@ export async function detachOrganizationWorkspacesTx(
     throw new OrchestrationError(
       'conflict',
       'Organization invitations changed during detachment; retry'
+    )
+  }
+
+  /**
+   * A detached workspace is no longer retired (see `memberMarkerResets`), so a retired member
+   * workspace hands over what its departed member left first. An ownerless organization has no
+   * one to hand it to; it stays theirs until their account is deleted.
+   */
+  if (organizationOwnerId) {
+    await handOverRetiredWorkspacesTx(
+      tx,
+      organizationWorkspaces.map((organizationWorkspace) => organizationWorkspace.id)
     )
   }
 

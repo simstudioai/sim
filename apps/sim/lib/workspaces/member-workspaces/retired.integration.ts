@@ -39,6 +39,7 @@ async function loadRuntime() {
     { preprocessExecution },
     { archiveWorkspace },
     { removeWorkspaceMember },
+    { detachOrganizationWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -55,6 +56,7 @@ async function loadRuntime() {
     import('@/lib/execution/preprocessing'),
     import('@/lib/workspaces/lifecycle'),
     import('@/lib/workspaces/application/remove-member'),
+    import('@/lib/workspaces/organization-workspaces'),
   ])
   const writeOperation = defineWorkspaceOperation({
     id: 'retired_workspace_suite.write',
@@ -85,6 +87,7 @@ async function loadRuntime() {
     writeOperation,
     readOperation,
     removeWorkspaceMember,
+    detachOrganizationWorkspaces,
     preprocessExecution,
     archiveWorkspace,
   }
@@ -436,14 +439,12 @@ describe('retired member workspaces in PostgreSQL', () => {
       slug: otherOrganizationId,
       createdAt: new Date(),
     })
-    await rt.db
-      .insert(rt.schema.member)
-      .values({
-        id: generateId(),
-        userId: otherAdminId,
-        organizationId: otherOrganizationId,
-        role: 'owner',
-      })
+    await rt.db.insert(rt.schema.member).values({
+      id: generateId(),
+      userId: otherAdminId,
+      organizationId: otherOrganizationId,
+      role: 'owner',
+    })
     const otherAdmin: SessionPrincipal = {
       kind: 'session',
       userId: otherAdminId,
@@ -576,6 +577,20 @@ describe('retired member workspaces in PostgreSQL', () => {
     )
     expect(await rt.ensureMemberWorkspace({ organizationId, userId: leaverId })).toBe('restored')
     expect((await readWorkspace()).retiredAt).toBeNull()
+  })
+
+  it('hands over what a departed member left when a detach ends the retirement', async () => {
+    await removeLeaver()
+    expect(await workflowOwner()).toBe(leaverId)
+
+    await rt.detachOrganizationWorkspaces(organizationId)
+
+    expect(await readWorkspace()).toMatchObject({
+      organizationId: null,
+      retiredAt: null,
+      memberUserId: null,
+    })
+    expect(await workflowOwner()).toBe(ownerId)
   })
 
   it('moves a retired workspace’s anchor, not a grant, to a new organization owner', async () => {
