@@ -200,7 +200,7 @@
     "apps/sim/lib/execution/preprocessing.test.ts": 10,
     "apps/sim/lib/execution/remote-sandbox/daytona.ts": 1,
     "apps/sim/lib/execution/sim-helpers.live.test.ts": 2,
-    "apps/sim/lib/file-parsers/csv-parser.ts": 3,
+    "apps/sim/lib/file-parsers/csv-parser.ts": 1,
     "apps/sim/lib/function-execution/execute-request.test.ts": 2,
     "apps/sim/lib/function-execution/execute-request.ts": 3,
     "apps/sim/lib/logs/execution/logger.test.ts": 15,
