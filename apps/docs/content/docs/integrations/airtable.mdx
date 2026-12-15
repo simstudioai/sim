@@ -12,7 +12,9 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. Accounts connected before the comment and table/field operations were added need to reconnect Airtable to use them. Self-hosted deployments must first enable the new scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [Personal Access Tokens](/integrations/airtable-service-account).
 
-Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`.
+Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
+
+Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration: a webhook registered before `previousFields` and full record data were supported keeps its original options until it is recreated. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [Personal access tokens](/integrations/airtable-service-account).
@@ -503,7 +505,7 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 | `triggerCredentials` | string | Yes | This trigger requires airtable credentials to access your account. |
 | `baseId` | string | Yes | The ID of the Airtable Base this webhook will monitor. |
 | `tableId` | string | Yes | The ID of the table within the Base that the webhook will monitor. |
-| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. |
+| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
 
 #### Output
 
@@ -512,6 +514,8 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 | `payloads` | array | The payloads of the Airtable changes |
 |   ↳ `timestamp` | string | Timestamp of the change |
 |   ↳ `baseTransactionNumber` | number | Transaction number |
+|   ↳ `error` | boolean | True when Airtable reports the webhook can no longer deliver changes \(it is then disabled\) |
+|   ↳ `code` | string | Error code when error is true \(e.g., INVALID_FILTERS, INVALID_HOOK\) |
 | `latestPayload` | object | The most recent payload from Airtable |
 |   ↳ `timestamp` | string | ISO 8601 timestamp of the change |
 |   ↳ `baseTransactionNumber` | number | Transaction number |
@@ -524,17 +528,16 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 |         ↳ `email` | string | User email |
 |         ↳ `name` | string | User name |
 |         ↳ `permissionLevel` | string | User permission level |
-|   ↳ `changedTablesById` | object | Tables that were changed \(keyed by table ID\) |
-|     ↳ `changedRecordsById` | object | Changed records keyed by record ID |
-|       ↳ `current` | object | Current state of the record |
-|         ↳ `cellValuesByFieldId` | object | Cell values keyed by field ID |
-|     ↳ `createdRecordsById` | object | Created records by ID |
-|     ↳ `destroyedRecordIds` | array | Array of destroyed record IDs |
+|   ↳ `changedTablesById` | object | Changes keyed by table ID. Each entry can hold createdRecordsById, changedRecordsById \(with current and previous cellValuesByFieldId\), and destroyedRecordIds. |
+|   ↳ `error` | boolean | True when Airtable reports the webhook can no longer deliver changes \(it is then disabled\) |
+|   ↳ `code` | string | Error code when error is true \(e.g., INVALID_FILTERS, INVALID_HOOK\) |
 | `airtableChanges` | array | Consolidated record creations and updates. Deleted record IDs remain in raw payloads. |
 |   ↳ `tableId` | string | Table ID |
 |   ↳ `recordId` | string | Record ID |
 |   ↳ `changeType` | string | Type of consolidated change: created or updated |
-|   ↳ `cellValuesByFieldId` | object | Cell values by field ID |
+|   ↳ `changedFields` | object | Cell values keyed by field ID: the changed fields, plus the unchanged ones when Include Full Record Data is on |
+|   ↳ `previousFields` | object | Previous values of the changed fields keyed by field ID, for updated records |
+|   ↳ `cellValuesByFieldId` | object | Not populated; use changedFields. |
 
 </ReferenceDetails>
 

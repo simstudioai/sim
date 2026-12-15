@@ -1501,7 +1501,7 @@ cronjobs:
     renewSubscriptions:
       enabled: true
       name: renew-subscriptions
-      description: "Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days"
+      description: "Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh)"
       schedule: "0 */12 * * *"
       path: "/api/cron/renew-subscriptions"
       requestTimeoutSeconds: 120
