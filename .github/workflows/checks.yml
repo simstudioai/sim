@@ -333,7 +333,7 @@ jobs:
       # apt's downloads in a cached folder means a stall only matters when the packages change.
       # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
       - name: Keep apt downloads in a cacheable folder
-        if: matrix.group == 'markdown-viewer'
+        if: matrix.group == 'markdown-viewer-webkit'
         run: |
           mkdir -p "$HOME/apt-archives/partial"
           printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
@@ -341,12 +341,12 @@ jobs:
 
       - name: Restore apt downloads
         id: apt-cache
-        if: matrix.group == 'markdown-viewer'
+        if: matrix.group == 'markdown-viewer-webkit'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/apt-archives/*.deb
-          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
-          restore-keys: apt-playwright-${{ matrix.group }}-
+          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
+          restore-keys: apt-playwright-markdown-viewer-
 
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
@@ -357,7 +357,8 @@ jobs:
 
       # A failed or cancelled build fails this job here instead of leaving it waiting.
       # build (e2e)'s own bound.
-      - name: Wait for the production build
+      - &wait-for-e2e-build
+        name: Wait for the production build
         timeout-minutes: 9
         env:
           GH_TOKEN: ${{ github.token }}
@@ -395,7 +396,7 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
-      # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
+      # p95 5.9 min, slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
         timeout-minutes: 11
@@ -403,11 +404,11 @@ jobs:
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
       - name: Save apt downloads
-        if: always() && matrix.group == 'markdown-viewer' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
+        if: always() && matrix.group == 'markdown-viewer-webkit' && github.ref == 'refs/heads/staging' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
         with:
           path: ~/apt-archives/*.deb
-          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
+          key: apt-playwright-markdown-viewer-${{ hashFiles('bun.lock') }}
 
       - name: Upload acceptance timing and coverage reports
         if: always()
@@ -418,7 +419,7 @@ jobs:
             ${{ runner.temp }}/e2e/**/*.json
             ${{ runner.temp }}/e2e/browser-extension*/**/*.png
             ${{ runner.temp }}/e2e/*-ui-report.json.artifacts/*.png
-            ${{ runner.temp }}/e2e/markdown-viewer-ui-report.json.artifacts/fixture.md
+            ${{ runner.temp }}/e2e/markdown-viewer-*-ui-report.json.artifacts/fixture.md
           if-no-files-found: ignore
           retention-days: 7
 
@@ -557,22 +558,32 @@ jobs:
 
   # Desktop tools exercise the real Electron app against the shared production build.
   # Hosted 4-vCPU runs passed both shards within 14 seconds of 8-vCPU; production peak ~4 GB.
-  # Two runners: the lease-lapse test sleeps through a long import and then a lease (~3 min), as
-  # long as the rest of the spec together, so on one runner it set the time for every run.
+  # Three runners: the lease-lapse test sleeps through a long import and then a lease (~3 min) and
+  # the long-import test through an import past the tool budget (~2 min), each as long as or longer
+  # than every other test together, so sharing a runner they set the time for every run.
+  # Starts beside build (e2e): setup, migrations, Electron's libraries and its bundle overlap the
+  # build, and the job then waits for the build's artifact.
   desktop-live:
     name: desktop-live (${{ matrix.tests }})
-    needs: [changes, e2e-build]
+    needs: changes
     if: needs.changes.outputs.desktop_live == 'true'
     runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
-    timeout-minutes: 10 # p95 5.9 min, slowest 7.0
+    # Wait 9 + suite 10 + about 3 for setup, download and teardown.
+    timeout-minutes: 22
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - tests: lease-lapse
             filter: --grep @lease-lapse
+          - tests: long-import
+            filter: --grep @long-import
           - tests: rest
-            filter: --grep-invert @lease-lapse
+            filter: --grep-invert "@lease-lapse|@long-import"
     services:
       postgres:
         image: pgvector/pgvector:pg17
@@ -619,13 +630,26 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
+      # Linux run does not use.
+      - name: Install Electron's libraries and bundle the shell while the build runs
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
+            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
+          cd apps/desktop && bun run scripts/build.ts
+
+      - *wait-for-e2e-build
+
       - *download-e2e-build
       - *extract-e2e-build
 
       # Chat switches, Stop, sign-out, approval, the dormant-executor round trip, and background
       # runs across a chat switch and a network cut. The spec runs the recording proxy (the app's
       # public origin) and the stand-in worker.
+      # Each of the two long tests allows itself 7 minutes.
       - name: Verify desktop tools in the Electron app against a local app
+        timeout-minutes: 10
         env:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3020
           REDIS_URL: redis://127.0.0.1:6379
@@ -669,13 +693,6 @@ jobs:
             exit "$status"
           }
           trap finish EXIT
-          # The apps boot while the runner installs Electron's libraries and bundles the shell.
-          sudo apt-get update -q
-          sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
-            libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
-          # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging,
-          # which a Linux run does not use.
-          (cd apps/desktop && bun run scripts/build.ts)
           started=$SECONDS
           until curl --fail --silent --max-time 10 http://127.0.0.1:3021/api/health > /dev/null &&
             curl --fail --silent --max-time 10 http://127.0.0.1:3023/health > /dev/null; do
@@ -687,7 +704,7 @@ jobs:
             [ $((SECONDS - started)) -lt "$READY_TIMEOUT_SECONDS" ] || { echo '::error::Local app did not become ready'; exit 1; }
             sleep 2
           done
-          echo "Local apps ready $((SECONDS - started))s after the Electron bundle"
+          echo "Local apps ready after $((SECONDS - started))s"
           cd apps/desktop
           SIM_DESKTOP_E2E_SIM_URL=http://127.0.0.1:3021 \
           SIM_DESKTOP_E2E_PROXY_PORT=3020 \
