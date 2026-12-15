@@ -70,6 +70,7 @@ Fill in the service's source fields. Examples:
 - **GitHub:** specify a repository, branch, and optional file-extension filter.
 - **GitLab:** select one project by path or ID and an instance host, or leave the host blank for GitLab.com in Workspace mode. Choose repository files, wiki pages, issues, or merge requests. Submodules need separate connections.
 - **Confluence:** enter the Atlassian site and select spaces, or **All** for spaces accessible at each sync. Filter by content type or label if needed. See [Confluence attachments](#confluence-attachments) for files and images.
+- **ServiceNow:** enter the instance URL and username, then choose knowledge articles or incidents. Filter articles by state or category, or incidents by state or priority. See [ServiceNow article images](#servicenow-article-images) for screenshots.
 - **Azure DevOps:** choose wiki pages, work items, repository files, or all. Optional fields include work-item type/state, a WIQL query, and repository/branch/path filters.
 - **Amazon S3:** choose a bucket, optional key prefix, and file-extension allowlist. A custom endpoint supports S3-compatible stores such as Cloudflare R2 or MinIO.
 - **YouTube:** choose a channel by `@handle` or ID, or a playlist. Optional filters include published-after date and **Exclude Shorts**, which skips videos shorter than 60 seconds.
@@ -205,6 +206,14 @@ New knowledge-base Confluence connections enable image reading by default. Conne
 The default admission limit is **500 new or changed images per sync**. Remaining images wait for another sync. With **Member accounts**, each run that continues a sync can read up to 500. Self-hosted operators can configure `KB_IMAGE_EXTRACTIONS_PER_SYNC`. Unchanged images reuse their extraction, including during a full resync; transient or malformed responses can cause additional model requests.
 
 Image extraction follows [model billing](/platform/costs): BYOK usage is billed by the provider, while platform-key usage follows the deployment's Sim billing policy. Choose **Don't index** to stop image indexing; the next sync removes indexed images. Switching back processes them again and incurs the applicable model usage.
+
+## ServiceNow article images
+
+**Image Attachments → Read with AI** turns the images shown in knowledge articles into searchable text, with the same formats, limits, Gemini key, and billing as [Confluence image attachments](#image-attachments). New connections enable it by default; connections created before image support keep it off until you choose **Read with AI**.
+
+Each image becomes its own document, named after its article, linked to it, and carrying its tags. Only images stored in ServiceNow and shown in the body of a synced article are read. Images hosted on other sites, files attached to an article but not shown in it, and incident attachments are not. **Max Items** counts articles, not their images.
+
+The connection's ServiceNow user must be able to read attachments. Images hidden from that user are left out, as articles are. If ServiceNow refuses attachment requests altogether, articles still sync and the sync reports the failure, but nothing is removed from the knowledge base until access is fixed or image reading is turned off.
 
 ## Website
 

@@ -7,7 +7,7 @@ export const servicenowConnectorMeta: ConnectorMeta = {
   id: 'servicenow',
   name: 'ServiceNow',
   description: 'Sync Knowledge Base articles and Incidents from ServiceNow',
-  version: '1.0.0',
+  version: '1.1.0',
   icon: ServiceNowIcon,
 
   auth: {
@@ -15,6 +15,12 @@ export const servicenowConnectorMeta: ConnectorMeta = {
     label: 'API Key',
     placeholder: 'Enter your ServiceNow API key or password',
   },
+
+  /** Articles often show their steps as screenshots, so images go through the vision extractor. */
+  imageExtraction: { settingId: 'imageAttachments' },
+
+  /** New connectors read images; existing ones keep them off until their owner opts in. */
+  defaultSourceConfig: { imageAttachments: 'semantic' },
 
   configFields: [
     {
@@ -66,6 +72,20 @@ export const servicenowConnectorMeta: ConnectorMeta = {
       required: false,
       placeholder: 'e.g. IT, HR, General',
       description: 'Filter KB articles by category label',
+    },
+    {
+      id: 'imageAttachments',
+      title: 'Image Attachments',
+      placeholder: "Don't index",
+      type: 'dropdown',
+      required: false,
+      condition: { field: 'contentType', value: 'kb_knowledge' },
+      description:
+        'Read with AI turns the tables, scans and screenshots in articles into searchable text, billed per image. Logos and icons are kept but not searched.',
+      options: [
+        { label: 'Read with AI', id: 'semantic' },
+        { label: "Don't index", id: 'off' },
+      ],
     },
     {
       id: 'incidentState',
