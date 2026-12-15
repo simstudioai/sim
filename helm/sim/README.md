@@ -332,7 +332,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.14; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.15; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
@@ -358,6 +358,8 @@ Covers 1.25.0–1.25.14; 1.24.2 is the previous published chart. Notes for older
 * **Twelve scheduled jobs wait as long as their Compose counterparts** (1.25.14): connector syncs, `cleanup-oauth-tokens`, `cleanup-activity-history`, `renew-subscriptions`, `billing-cycle-close`, `reconcile-inbox-entitlement`, and `reconcile-billing-seats` 120 seconds; `run-data-drains`, `scim-reconcile`, and `cleanup-sandbox-images` 300 seconds. They were cut off at 60.
 * **The Mothership's PostgreSQL and migrations Job honor the top-level `tolerations` and `affinity`** (1.25.14), like the other workloads. If you set them, its PostgreSQL pod restarts once; make sure the affinity still admits the zone of its `ReadWriteOnce` volume, or the pod stays Pending.
 * **Ollama updates with `Recreate`** (1.25.14): the old pod stops before the new one starts, since both need the GPU and the `ReadWriteOnce` model volume. The OpenTelemetry Collector and NVIDIA device plugin pods now restart when their config changes, and once on this upgrade.
+* **The OpenTelemetry Collector's NetworkPolicy appends `networkPolicy.egress`** (1.25.15), like the app and realtime policies, so in-cluster exporters such as Prometheus or Jaeger are reachable with `networkPolicy.enabled`. Before, it allowed only DNS and HTTPS.
+* **A custom `copilot.database.secretKey` reaches the Mothership as `DATABASE_URL`** (1.25.15). Before, only a key named `DATABASE_URL` worked.
 
 ---
 

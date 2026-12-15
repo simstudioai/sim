@@ -201,6 +201,16 @@ podDisruptionBudget:
 # Network policies (restricts pod-to-pod communication for security)
 networkPolicy:
   enabled: true
+  # The telemetry collector below exports to in-cluster Prometheus (port 80) and Jaeger (4317);
+  # pods are otherwise limited to DNS and HTTPS. Narrow the selector to your monitoring namespace.
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 4317
 
 # Telemetry and observability (comprehensive monitoring and tracing)
 telemetry:
