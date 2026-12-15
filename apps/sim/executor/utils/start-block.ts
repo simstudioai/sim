@@ -321,10 +321,9 @@ function describeRejectedValue(value: unknown): string {
  *
  * A Files field must be a list of objects. Each object's shape and storage key
  * are not checked here: a top-level run's files were already resolved by
- * `processInputFileFields` under the caller's stored-file scope, a child's
+ * `processInputFileFields` under the caller's stored-file scope, and a child's
  * caller (a parent workflow, a custom block's consumer, a model calling a
- * workflow tool) could already pass file objects as a list, and every read of
- * a file's bytes is authorized when it happens.
+ * workflow tool) could already pass the same objects through an Array field.
  */
 function unmetDeclaredType(type: string | undefined, coerced: unknown): string | null {
   if (type === 'number') {
