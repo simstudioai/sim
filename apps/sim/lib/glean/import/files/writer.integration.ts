@@ -359,6 +359,20 @@ describe('storage', () => {
     expect(deleted).toContain(staged.find(({ key }) => key !== held.key)?.key)
   })
 
+  it('is named after the kind of file alone, though a title can look like it has an ending', async () => {
+    const files = await importNow({
+      ...document('deck', { title: 'Plan.Acquisition Target' }),
+      body: undefined,
+      file: { bytes: Buffer.from('a deck'), fileName: 'download', mimeType: 'application/pdf' },
+    })
+
+    const [{ key }] = await db
+      .select({ key: workspaceFiles.key })
+      .from(workspaceFiles)
+      .where(eq(workspaceFiles.id, files[0].id))
+    expect(key).toMatch(/-imported\.pdf$/)
+  })
+
   it('does not commit bytes that may have been deleted while the worker was held up', async () => {
     const now = Date.now()
     glean.beforeRead = () => {}

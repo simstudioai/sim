@@ -1,4 +1,3 @@
-import path from 'node:path'
 import { db } from '@sim/db'
 import { workspaceFiles, workspaceFileVersion } from '@sim/db/schema'
 import { eq, exists, or, sql } from 'drizzle-orm'
@@ -17,6 +16,7 @@ import {
   stageFileContent,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { enqueueWorkspaceFileStorageCleanups } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
+import { ensureFileNameExtension } from '@/lib/uploads/utils/file'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 /** Long after any worker that stored bytes could still give them a file. */
@@ -56,7 +56,7 @@ export async function stageFiles<Name extends string>(
         name: file.name,
         contentType: file.contentType,
         content: file.bytes,
-        storageName: `imported${path.extname(file.name)}`,
+        storageName: ensureFileNameExtension('imported', file.contentType),
         beforeUpload: async (key) => {
           await enqueueOutboxEvent<GleanImportStagedFile>(
             db,
