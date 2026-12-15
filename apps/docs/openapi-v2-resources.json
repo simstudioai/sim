@@ -31606,7 +31606,6 @@
             "minLength": 1
           },
           "context": {
-            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.",
             "type": "object",
             "properties": {
               "externalRef": {
@@ -31616,17 +31615,17 @@
                 "maxLength": 200
               },
               "reason": {
-                "description": "Why your system filed the request.",
+                "description": "Why your system filed the request. Stored with the request and its audit record.",
                 "type": "string",
                 "maxLength": 2000
               },
               "approvedBy": {
-                "description": "Who approved the request, as your system names them.",
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
                 "type": "string",
                 "maxLength": 320
               },
               "evidence": {
-                "description": "Links or notes supporting the request.",
+                "description": "Links or notes supporting the request. Stored with the audit record.",
                 "maxItems": 20,
                 "type": "array",
                 "items": {
@@ -31636,7 +31635,8 @@
                 }
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`."
           }
         },
         "required": ["target"],
@@ -32062,7 +32062,6 @@
             "minLength": 1
           },
           "context": {
-            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.",
             "type": "object",
             "properties": {
               "externalRef": {
@@ -32072,17 +32071,17 @@
                 "maxLength": 200
               },
               "reason": {
-                "description": "Why your system filed the request.",
+                "description": "Why your system filed the request. Stored with the request and its audit record.",
                 "type": "string",
                 "maxLength": 2000
               },
               "approvedBy": {
-                "description": "Who approved the request, as your system names them.",
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
                 "type": "string",
                 "maxLength": 320
               },
               "evidence": {
-                "description": "Links or notes supporting the request.",
+                "description": "Links or notes supporting the request. Stored with the audit record.",
                 "maxItems": 20,
                 "type": "array",
                 "items": {
@@ -32092,7 +32091,8 @@
                 }
               }
             },
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`."
           }
         },
         "required": ["target"],

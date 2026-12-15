@@ -16,6 +16,7 @@ import {
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -23,7 +24,6 @@ import {
   v2SearchSchema,
   v2SortFields,
 } from '@/lib/api/contracts/v2/shared'
-import { storedAccessRequestContextSchema } from '@/ee/access-requests/lib/schemas'
 import { ACCESS_REQUEST_TARGET_KINDS } from '@/ee/access-requests/lib/targets'
 
 const v2AccessRequestSchema = accessRequestRecordSchema.meta({ id: 'V2AccessRequest' })
@@ -91,6 +91,13 @@ const v2DiscoverAccessRequestsQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
   .strict()
+const v2AccessRequestContextSchema = v2RequestContextSchema({
+  externalRef: 'Your reference for the request, such as an approval or ticket identifier.',
+  reason: 'Why your system filed the request. Stored with the request and its audit record.',
+  context:
+    'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+})
+
 const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
   .omit({ scope: true })
   .extend({
@@ -105,11 +112,7 @@ const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
       .describe(
         'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
       ),
-    context: storedAccessRequestContextSchema
-      .optional()
-      .describe(
-        'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.'
-      ),
+    context: v2AccessRequestContextSchema.optional(),
   })
   .strict()
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [

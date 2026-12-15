@@ -155,8 +155,8 @@ export const storedAccessRequestDecisionSchema = z.object({
 export type AccessRequestDecision = z.output<typeof storedAccessRequestDecisionSchema>
 
 /**
- * The filer's own record of a request, stored with it and its audit record. The same shape as the
- * request context of `POST /api/v2/organizations/{id}/workspaces`.
+ * The filer's own record of a request as stored with it: the shape `v2RequestContextSchema`
+ * accepts, read back from the column.
  */
 export const storedAccessRequestContextSchema = z
   .object({
