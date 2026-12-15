@@ -68,14 +68,17 @@ export const GET = withRouteHandler(
         }
       }
 
+      // Decided here so the invite page never judges expiry by the browser's clock.
+      const status = inv.status === 'pending' && isInvitationExpired(inv) ? 'expired' : inv.status
+
       /**
        * Supplies the disclosure token acceptance is checked against, so a preview
        * failure must never block viewing or accepting the invitation itself — the
-       * accept path simply runs without the guard. Expired-but-still-pending rows
-       * get no preview; acceptance deterministically rejects them.
+       * accept path simply runs without the guard. Expired rows get no preview;
+       * acceptance deterministically rejects them.
        */
       let joinPreview = null
-      if (isInvitee && inv.status === 'pending' && !isInvitationExpired(inv)) {
+      if (isInvitee && status === 'pending') {
         try {
           joinPreview = await getInvitationJoinPreview(session.user.id, inv)
         } catch (previewError) {
@@ -96,7 +99,7 @@ export const GET = withRouteHandler(
           organizationName: inv.organizationName,
           membershipIntent: inv.membershipIntent,
           role: inv.role,
-          status: inv.status,
+          status,
           expiresAt: inv.expiresAt,
           createdAt: inv.createdAt,
           inviterName: inv.inviterName,
