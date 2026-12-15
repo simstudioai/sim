@@ -41,6 +41,10 @@ export type ProviderId =
 interface ModelTokenPricing {
   input: number // Per 1M tokens
   cachedInput?: number // Per 1M tokens (if supported)
+  /** Per 1M audio input tokens, where the provider prices audio apart from `input`. */
+  audioInput?: number
+  /** Per 1M cached audio input tokens, where the provider prices them apart from `cachedInput`. */
+  cachedAudioInput?: number
   output: number // Per 1M tokens
 }
 
@@ -49,9 +53,21 @@ export interface ModelPricingTier extends ModelTokenPricing {
   aboveInputTokens: number
 }
 
+/** Rates a provider has announced for a later date, replacing the listed ones from then on. */
+interface ScheduledModelPricing extends ModelTokenPricing {
+  /** ISO 8601 timestamp, with the offset the provider bills in, when these rates take effect. */
+  effectiveFrom: string
+  tiers?: ModelPricingTier[]
+}
+
 export interface ModelPricing extends ModelTokenPricing {
   /** Additional input-size tiers; the highest matching threshold wins. */
   tiers?: ModelPricingTier[]
+  /**
+   * An announced price change. Billing applies it from its `effectiveFrom`; the catalog and docs
+   * keep showing the listed rates until they are updated to match.
+   */
+  scheduled?: ScheduledModelPricing
   updatedAt: string // Last updated date
 }
 

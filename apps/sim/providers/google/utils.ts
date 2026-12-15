@@ -6,6 +6,8 @@ import {
   FunctionCallingConfigMode,
   type GenerateContentResponse,
   type GenerateContentResponseUsageMetadata,
+  MediaModality,
+  type ModalityTokenCount,
   type Part,
   type Schema,
   type SchemaUnion,
@@ -140,7 +142,17 @@ export function convertUsageMetadata(
     candidatesTokenCount,
     cachedContentTokenCount: usageMetadata?.cachedContentTokenCount ?? 0,
     totalTokenCount: usageMetadata?.totalTokenCount ?? 0,
+    audioPromptTokenCount: countAudioTokens(usageMetadata?.promptTokensDetails),
+    cachedAudioTokenCount: countAudioTokens(usageMetadata?.cacheTokensDetails),
   }
+}
+
+function countAudioTokens(details: ModalityTokenCount[] | undefined): number {
+  return (details ?? []).reduce(
+    (total, detail) =>
+      detail.modality === MediaModality.AUDIO ? total + (detail.tokenCount ?? 0) : total,
+    0
+  )
 }
 
 /**
