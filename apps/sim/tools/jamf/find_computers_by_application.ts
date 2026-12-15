@@ -7,7 +7,7 @@ import type {
 } from '@/tools/jamf/types'
 import {
   jamfAuthParams,
-  jamfClassicList,
+  jamfClassicEntries,
   jamfClassicRecord,
   jamfOAuth,
   jamfReadRequest,
@@ -64,7 +64,7 @@ function wrappedList(value: unknown, key: string): unknown[] {
 }
 
 function computers(value: unknown): ComputerRef[] {
-  return jamfClassicList(wrappedList(value, 'computer'), 'computer').map((computer) => ({
+  return jamfClassicEntries(wrappedList(value, 'computer'), 'computer').map((computer) => ({
     id: toNumberOrNull(computer.id),
     name: toStringOrNull(computer.name),
     udid: toStringOrNull(computer.udid),

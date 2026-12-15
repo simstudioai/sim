@@ -275,6 +275,10 @@ describe('Jamf find computers by application', () => {
     ['a single version left out of its list', { version: { number: '9.9' } }],
     ['a version wrapper that is not a record', { version: [{ version: '9.9' }] }],
     ['a version without its number', { version: [{ computers: [] }] }],
+    [
+      'a Mac that names nothing',
+      { version: [{ number: '9.9', computers: [{ computer: { udid: 'ABC' } }] }] },
+    ],
   ])('refuses %s, rather than reporting no Macs', async (_case, versions) => {
     const unreadable = { computer_applications: { versions } }
     await expect(outputOf(tool, unreadable, { applicationName: 'App.app' })).rejects.toThrow(
@@ -402,7 +406,11 @@ describe('Jamf reference reads', () => {
           all_computers: false,
           computer_groups: [{ computer_group: { id: 12, name: 'Pilot' } }],
           limit_to_users: { user_groups: [{ user_group: 'Teachers' }] },
-          limitations: { network_segments: [{ network_segment: { id: 3, name: 'Lab' } }] },
+          limitations: {
+            users: [{ user: { name: 'alice' } }],
+            user_groups: [{ user_group: { name: 'Faculty' } }],
+            network_segments: [{ network_segment: { id: 3, name: 'Lab' } }],
+          },
           exclusions: {
             computers: [{ computer: { id: 7, name: 'Kiosk' } }],
             users: [{ user: { name: 'guest' } }, { name: 'visitor' }],
@@ -417,7 +425,11 @@ describe('Jamf reference reads', () => {
       scope: {
         computerGroups: [{ id: 12, name: 'Pilot' }],
         limitToUserGroups: ['Teachers'],
-        limitations: { networkSegments: [{ id: 3, name: 'Lab' }], users: [] },
+        limitations: {
+          users: [{ id: null, name: 'alice' }],
+          userGroups: [{ id: null, name: 'Faculty' }],
+          networkSegments: [{ id: 3, name: 'Lab' }],
+        },
         exclusions: {
           computers: [{ id: 7, name: 'Kiosk' }],
           computerGroups: [],
@@ -471,6 +483,16 @@ describe('Jamf unreadable responses', () => {
       'a policy without its general section',
       jamfTools.jamfGetPolicyTool,
       { policy: { scope: {} } },
+    ],
+    [
+      'a policy target that names nothing',
+      jamfTools.jamfGetPolicyTool,
+      {
+        policy: {
+          general: { id: 9 },
+          scope: { computer_groups: [{ computer_group: { smart: true } }] },
+        },
+      },
     ],
     [
       'OS updates that are not version strings',

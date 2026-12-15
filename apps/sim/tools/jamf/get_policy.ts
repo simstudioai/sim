@@ -4,10 +4,10 @@ import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfGetPolicyParams, JamfGetPolicyResponse } from '@/tools/jamf/types'
 import {
   jamfAuthParams,
+  jamfClassicEntries,
   jamfClassicRecord,
   jamfId,
   jamfOAuth,
-  jamfOptionalClassicList,
   jamfReadRequest,
   jamfRecords,
   jamfText,
@@ -27,7 +27,7 @@ function namedRef(value: unknown): NamedRef | null {
 
 /** A Classic list of id and name pairs, each entry possibly nested under `key`. */
 function namedRefs(value: unknown, key: string): NamedRef[] {
-  return jamfOptionalClassicList(value, key).map((entry) => ({
+  return jamfClassicEntries(value, key).map((entry) => ({
     id: toNumberOrNull(entry.id),
     name: toStringOrNull(entry.name),
   }))
@@ -35,8 +35,8 @@ function namedRefs(value: unknown, key: string): NamedRef[] {
 
 /**
  * Names from a Classic list whose entries carry no id: excluded users (`{ user: { name } }`) and the
- * user groups a policy is limited to (`{ user_group: 'Teachers' }`). As in `jamfClassicList`, an
- * entry may also come without its wrapper, and a list that is present but not an array is refused.
+ * user groups a policy is limited to (`{ user_group: 'Teachers' }`). As in `jamfClassicEntries`,
+ * an entry may also come without its wrapper, and a list that is present but not an array is refused.
  */
 function names(value: unknown, key: string): string[] {
   if (value === undefined || value === null || value === '') return []
@@ -118,7 +118,7 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
       description: toStringOrNull(selfService.self_service_description),
       categories: namedRefs(selfService.self_service_categories, 'category'),
     },
-    scripts: jamfOptionalClassicList(policy.scripts, 'script').map((script) => ({
+    scripts: jamfClassicEntries(policy.scripts, 'script').map((script) => ({
       id: toNumberOrNull(script.id),
       name: toStringOrNull(script.name),
       priority: toStringOrNull(script.priority),
@@ -126,14 +126,13 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
         SCRIPT_PARAMETERS.map((parameter) => [parameter, toStringOrNull(script[parameter])])
       ),
     })),
-    packages: jamfOptionalClassicList(
-      section(policy.package_configuration).packages,
-      'package'
-    ).map((item) => ({
-      id: toNumberOrNull(item.id),
-      name: toStringOrNull(item.name),
-      action: toStringOrNull(item.action),
-    })),
+    packages: jamfClassicEntries(section(policy.package_configuration).packages, 'package').map(
+      (item) => ({
+        id: toNumberOrNull(item.id),
+        name: toStringOrNull(item.name),
+        action: toStringOrNull(item.action),
+      })
+    ),
     userInteraction: {
       messageStart: toStringOrNull(userInteraction.message_start),
       allowUserToDefer: toBooleanOrNull(userInteraction.allow_users_to_defer),

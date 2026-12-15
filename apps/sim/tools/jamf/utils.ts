@@ -591,16 +591,23 @@ export function jamfClassicList(value: unknown, entryKey: string): Record<string
 }
 
 /**
- * A Classic list a record may leave out, such as a policy with no scripts. A value that is present
- * but not a list is refused, so an unexpected shape never reads as an empty scope.
+ * A Classic list a record may leave out, such as a policy with no scripts, each entry read with or
+ * without its type's wrapper. Directory users and groups can come with a name and no id, so either
+ * identifies an entry. A list that is not an array, or an entry that is not a record or names
+ * nothing, is refused rather than skipped, so a malformed response never reads as fewer entries.
  */
-export function jamfOptionalClassicList(
-  value: unknown,
-  entryKey: string
-): Record<string, unknown>[] {
-  return value === undefined || value === null || value === ''
-    ? []
-    : jamfClassicList(value, entryKey)
+export function jamfClassicEntries(value: unknown, entryKey: string): Record<string, unknown>[] {
+  if (value === undefined || value === null || value === '') return []
+  return jamfRecords(value).map((entry) => {
+    const item = entryKey in entry ? entry[entryKey] : entry
+    if (
+      !isRecordLike(item) ||
+      (jamfIdText(item.id) === null && toStringOrNull(item.name) === null)
+    ) {
+      throw new Error('Jamf Pro returned an unexpected response')
+    }
+    return item
+  })
 }
 
 /** A Classic API record, whether or not it is wrapped in its type's name. */
