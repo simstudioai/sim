@@ -1,4 +1,4 @@
-import { toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import {
   MAX_ERROR_MESSAGE_LENGTH,
@@ -340,10 +340,10 @@ export async function getQualysCveScores(
     signal
   )
   const body = await readQualysJson(response, signal)
-  if (body !== null && (typeof body !== 'object' || Array.isArray(body))) {
-    throw new QualysOperationError(502, 'Qualys returned QVS data in an unexpected shape')
+  if (!isRecordLike(body)) {
+    throw new QualysOperationError(502, 'Qualys returned an empty or unexpected reply for QVS')
   }
-  const scores = Object.entries(toRecord(body)).map(([cve, value]) => {
+  const scores = Object.entries(body).map(([cve, value]) => {
     const base = toRecord(toRecord(value).base)
     const factors = toRecord(toRecord(value).contributingFactors)
     return {

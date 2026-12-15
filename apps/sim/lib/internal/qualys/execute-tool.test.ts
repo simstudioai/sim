@@ -299,6 +299,18 @@ describe('executeQualysTool', () => {
     expect(body.error).toContain('code 2003')
   })
 
+  it('fails CVE scores when Qualys answers 200 with an empty body', async () => {
+    mockFetch.mockImplementation(
+      async () => new Response('', { headers: { 'Content-Type': 'application/json' } })
+    )
+
+    const { status } = await json(
+      await executeQualysTool(call('qualys_get_cve_scores', { cves: 'CVE-2021-44228' }))
+    )
+
+    expect(status).toBe(502)
+  })
+
   describe('report download', () => {
     async function download(body: BodyInit) {
       mockFetch.mockImplementation(async () => new Response(body))
