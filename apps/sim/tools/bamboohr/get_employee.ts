@@ -73,7 +73,7 @@ export const bamboohrGetEmployeeTool: ToolConfig<
         employeeId: bambooHRIdOrNull(employee.id),
         employee: omit(employee, ['id']),
         missingFields: parseBambooHRNames(params?.fields).filter(
-          (field) => field !== 'id' && !Object.hasOwn(employee, field)
+          (field) => field !== 'id' && !/^\d+$/.test(field) && !Object.hasOwn(employee, field)
         ),
       },
     }
@@ -85,7 +85,7 @@ export const bamboohrGetEmployeeTool: ToolConfig<
     missingFields: {
       type: 'array',
       description:
-        'Fields BambooHR did not return, because they do not exist or your access hides them',
+        'Fields BambooHR did not return, because they do not exist or your access hides them. Fields asked for by numeric ID are not checked, since BambooHR may return them under their field names',
       items: { type: 'string' },
     },
   },

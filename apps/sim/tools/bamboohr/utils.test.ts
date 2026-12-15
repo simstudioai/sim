@@ -23,6 +23,14 @@ describe('BambooHR requests', () => {
     expect(() => url({ ...AUTH, employeeId: '1', fields })).toThrow('Name at least one')
   })
 
+  it('does not report a field asked for by numeric ID as missing', async () => {
+    const result = await bamboohrGetEmployeeTool.transformResponse?.(
+      new Response(JSON.stringify({ id: '1', hireDate: '2026-01-01' })),
+      { ...AUTH, employeeId: '1', fields: '1349,workEmail' }
+    )
+    expect(result?.output.missingFields).toEqual(['workEmail'])
+  })
+
   it('refuses a termination BambooHR would report as saved and ignore', () => {
     expect(() =>
       bamboohrUpdateEmployeeTool.request.body?.({
