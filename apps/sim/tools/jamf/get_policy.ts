@@ -206,6 +206,9 @@ export const jamfGetPolicyTool: ToolConfig<JamfGetPolicyParams, JamfGetPolicyRes
   },
   transformResponse: async (response) => {
     const policy = jamfClassicRecord(await readJamfRecord(response), 'policy')
+    if (!isRecordLike(policy.general)) {
+      throw new Error('Jamf Pro returned an unexpected response')
+    }
     return { success: true, output: { policy: readPolicy(policy) } }
   },
   outputs: {

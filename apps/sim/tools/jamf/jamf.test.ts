@@ -271,8 +271,12 @@ describe('Jamf find computers by application', () => {
     expect(output?.matchingComputers.map((mac: { id: number }) => mac.id)).toEqual([1, 2])
   })
 
-  it('refuses a version list it cannot read, rather than reporting no Macs', async () => {
-    const unreadable = { computer_applications: { versions: { version: { number: '9.9' } } } }
+  it.each([
+    ['a single version left out of its list', { version: { number: '9.9' } }],
+    ['a version wrapper that is not a record', { version: [{ version: '9.9' }] }],
+    ['a version without its number', { version: [{ computers: [] }] }],
+  ])('refuses %s, rather than reporting no Macs', async (_case, versions) => {
+    const unreadable = { computer_applications: { versions } }
     await expect(outputOf(tool, unreadable, { applicationName: 'App.app' })).rejects.toThrow(
       'unexpected response'
     )
@@ -428,7 +432,9 @@ describe('Jamf reference reads', () => {
 
   it('refuses a policy scope it cannot read, rather than reporting it as empty', async () => {
     const tool = jamfTools.jamfGetPolicyTool
-    const reply = { policy: { scope: { computer_groups: { computer_group: { id: 12 } } } } }
+    const reply = {
+      policy: { general: { id: 9 }, scope: { computer_groups: { computer_group: { id: 12 } } } },
+    }
     await expect(outputOf(tool, reply)).rejects.toThrow('unexpected response')
   })
 })
@@ -454,7 +460,17 @@ describe('Jamf unreadable responses', () => {
     [
       'a policy whose scope is not a record',
       jamfTools.jamfGetPolicyTool,
-      { policy: { scope: 'all' } },
+      { policy: { general: { id: 9 }, scope: 'all' } },
+    ],
+    [
+      'a policy wrapper that is not a record',
+      jamfTools.jamfGetPolicyTool,
+      { policy: 'Install Zoom' },
+    ],
+    [
+      'a policy without its general section',
+      jamfTools.jamfGetPolicyTool,
+      { policy: { scope: {} } },
     ],
     [
       'OS updates that are not version strings',

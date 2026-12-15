@@ -137,8 +137,12 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
       throw new Error('Jamf Pro returned an unexpected response')
     }
     const versions = jamfRecords(wrappedList(record.versions, 'version')).map((item) => {
-      const version = isRecordLike(item.version) ? item.version : item
-      return { number: toStringOrNull(version.number), computers: computers(version.computers) }
+      const version = 'version' in item ? item.version : item
+      const number = isRecordLike(version) ? toStringOrNull(version.number) : null
+      if (!isRecordLike(version) || number === null) {
+        throw new Error('Jamf Pro returned an unexpected response')
+      }
+      return { number, computers: computers(version.computers) }
     })
     const limit = params ? belowLimit(params) : null
     let matchingComputers: ComputerRef[] | null = null
