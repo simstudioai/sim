@@ -104,8 +104,16 @@ export function isActive(row: Pick<Recording, 'status'>): boolean {
   return ACTIVE_STATUSES.some((status) => status === row.status)
 }
 
+/**
+ * When its recorder was last heard from. Only an imported meeting has no heartbeat, and it is never
+ * recording, so its start stands in without changing what any caller decides.
+ */
+function lastHeartbeatMs(row: Recording): number {
+  return (row.lastHeartbeatAt ?? row.startedAt).getTime()
+}
+
 function isStale(row: Recording, now: Date): boolean {
-  return now.getTime() - row.lastHeartbeatAt.getTime() > MEETING_STALE_AFTER_MS
+  return now.getTime() - lastHeartbeatMs(row) > MEETING_STALE_AFTER_MS
 }
 
 /** When a meeting reaches the longest one may be. */
@@ -234,9 +242,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
     .select({ endMs: max(meetingSegment.endMs) })
     .from(meetingSegment)
     .where(eq(meetingSegment.meetingId, row.id))
-  return new Date(
-    Math.max(row.lastHeartbeatAt.getTime(), row.startedAt.getTime() + (last?.endMs ?? 0))
-  )
+  return new Date(Math.max(lastHeartbeatMs(row), row.startedAt.getTime() + (last?.endMs ?? 0)))
 }
 
 /**
@@ -246,7 +252,7 @@ async function lastActivityAt(tx: DbTransaction, row: Recording): Promise<Date> 
 function recordedMsBy(row: Recording, now: Date): number {
   if (row.status !== 'recording' || isStale(row, now)) return row.recordedMs
   const until = Math.min(now.getTime(), latestEnd(row))
-  const sinceHeartbeat = Math.max(until - row.lastHeartbeatAt.getTime(), 0)
+  const sinceHeartbeat = Math.max(until - lastHeartbeatMs(row), 0)
   return row.recordedMs + Math.min(sinceHeartbeat, MEETING_HEARTBEAT_MAX_MS)
 }
 

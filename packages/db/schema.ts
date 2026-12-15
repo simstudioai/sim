@@ -10303,7 +10303,13 @@ export interface MeetingCalendarEvent {
   description?: string
 }
 
-/** A recorded meeting: personal to its owner, inside the organization they recorded it in. */
+/** Where a meeting that was not recorded in Sim came from. */
+export type MeetingImportSource = 'glean'
+
+/**
+ * A meeting: personal to its owner, inside the organization they recorded or imported it in. An
+ * imported one has an `importSource`, no recorder, and is always `ready`.
+ */
 export const meeting = pgTable(
   'meeting',
   {
@@ -10326,6 +10332,10 @@ export const meeting = pgTable(
     ),
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
+    /** Set for a meeting brought in from another product; null for one recorded in Sim. */
+    importSource: text('import_source').$type<MeetingImportSource>(),
+    /** The meeting's ID in that product, as first imported. It never changes afterwards. */
+    importExternalId: text('import_external_id'),
     /** The summary last asked for, which is also its event in the outbox. */
     summaryRequestId: text('summary_request_id'),
     /** The current capture; recorder messages for an earlier one are stale. Grows on each resume. */
@@ -10335,14 +10345,19 @@ export const meeting = pgTable(
     timeZone: text('time_zone').notNull(),
     endedAt: timestamp('ended_at'),
     endedBy: meetingEndedByEnum('ended_by'),
-    lastHeartbeatAt: timestamp('last_heartbeat_at').notNull(),
+    /** Null for an imported meeting, which no recorder ever kept alive. */
+    lastHeartbeatAt: timestamp('last_heartbeat_at'),
     /** Time spent recording, all captures together, as the server counted it from heartbeats. */
     recordedMs: integer('recorded_ms').notNull().default(0),
     /** How much of `recordedMs` has been handed to billing. */
     billedMs: integer('billed_ms').notNull().default(0),
-    /** The desktop install that recorded the meeting, the only one that may resume it. */
-    recorderDeviceId: text('recorder_device_id').notNull(),
-    sttModel: text('stt_model').notNull(),
+    /**
+     * The desktop install that recorded the meeting, the only one that may resume it. Null for an
+     * imported meeting.
+     */
+    recorderDeviceId: text('recorder_device_id'),
+    /** Null for an imported meeting, which has no transcript. */
+    sttModel: text('stt_model'),
     /** Set when transcript retention removed the lines. */
     transcriptDeletedAt: timestamp('transcript_deleted_at'),
     /** Its transcript is withdrawn, and some of the lines may still be waiting to be deleted. */
@@ -10361,6 +10376,29 @@ export const meeting = pgTable(
       'meeting_ended_after_start_check',
       sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`
     ),
+    check(
+      'meeting_import_source_check',
+      sql`${table.importSource} IS NULL OR ${table.importSource} IN ('glean')`
+    ),
+    check(
+      'meeting_import_identity_check',
+      sql`(${table.importSource} IS NULL) = (${table.importExternalId} IS NULL)`
+    ),
+    /**
+     * A recorded meeting always has its recorder's state. An imported one has none and is finished,
+     * so nothing that looks for a live recording or a summary to write can ever pick it up.
+     */
+    check(
+      'meeting_origin_check',
+      sql`(${table.importSource} IS NULL AND ${table.recorderDeviceId} IS NOT NULL AND ${table.sttModel} IS NOT NULL AND ${table.lastHeartbeatAt} IS NOT NULL) OR (${table.importSource} IS NOT NULL AND ${table.recorderDeviceId} IS NULL AND ${table.sttModel} IS NULL AND ${table.lastHeartbeatAt} IS NULL AND ${table.status} = 'ready' AND ${table.endedBy} IS NULL AND ${table.summaryRequestId} IS NULL AND ${table.recordedMs} = 0 AND ${table.billedMs} = 0)`
+    ),
+    /**
+     * One meeting per imported item. It counts deleted meetings too, so one waiting in Recently
+     * deleted is never imported a second time.
+     */
+    uniqueIndex('meeting_import_identity_unique')
+      .on(table.organizationId, table.ownerUserId, table.importSource, table.importExternalId)
+      .where(sql`${table.importSource} IS NOT NULL`),
     /** Also how the watchdog finds abandoned recordings; indexing the heartbeat would cost every one. */
     uniqueIndex('meeting_one_active_recording_idx')
       .on(table.ownerUserId)
@@ -10472,7 +10510,8 @@ export const meetingSummary = pgTable(
     version: integer('version').notNull().default(1),
     /** Set by the owner's first edit, after which no automatic rewrite touches the page. */
     editedByOwnerAt: timestamp('edited_by_owner_at'),
-    model: text('model').notNull(),
+    /** The model that wrote it. Null for a summary imported with its meeting. */
+    model: text('model'),
     generatedAt: timestamp('generated_at').notNull(),
     search: tsvector('search').generatedAlwaysAs(
       (): SQL => sql`to_tsvector('simple', ${meetingSummary.gist} || ' ' || ${meetingSummary.body})`
@@ -10518,5 +10557,281 @@ export const meetingChat = pgTable(
     primaryKey({ name: 'meeting_chat_pk', columns: [table.meetingId, table.userId] }),
     uniqueIndex('meeting_chat_chat_idx').on(table.chatId),
     index('meeting_chat_user_idx').on(table.userId),
+  ]
+)
+
+/** How an import treats the items of one section that it has not seen before. */
+export type GleanImportChoiceMode = 'all_except_excluded' | 'only_selected'
+
+export type GleanImportRunStatus =
+  | 'queued'
+  | 'running'
+  | 'paused'
+  | 'completed'
+  | 'failed'
+  | 'canceled'
+
+/** What became of one Glean item. Whether Glean still lists it is `goneAt`, kept apart. */
+export type GleanImportItemStatus =
+  | 'found'
+  | 'imported'
+  | 'skipped'
+  | 'waiting'
+  | 'failed'
+  | 'deleted_in_sim'
+
+/** A Sim object an import wrote, as its writer left it. */
+export interface GleanImportObjectRef {
+  type: string
+  id: string
+  /** A different current value means the person has edited the object since. */
+  revision: string
+  /** sha256 of the Glean content written to it. */
+  contentHash?: string
+}
+
+/** One more Sim object an item became, such as a skill's second file. */
+export interface GleanImportExtraObject {
+  /** Stable within its item. */
+  key: string
+  /** Null once the person deleted it in Sim, after which it is not written again. */
+  object: GleanImportObjectRef | null
+  /** The copy written beside it after the person edited it. */
+  conflictCopy: GleanImportObjectRef | null
+}
+
+/** An organization's Glean import: when Glean shuts off, and whether its imports are paused. */
+export const gleanImportSettings = pgTable('glean_import_settings', {
+  organizationId: text('organization_id')
+    .primaryKey()
+    .references(() => organization.id, { onDelete: 'cascade' }),
+  /** Daily imports stop here, and each person's report is kept for 90 days after it. */
+  shutoffAt: timestamp('shutoff_at').notNull(),
+  pausedAt: timestamp('paused_at'),
+  pausedBy: text('paused_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+})
+
+/**
+ * One person's import from Glean into one organization. Their sign-in is not recorded here: it is
+ * the person's own grant on the organization's Glean registration, looked up when it is needed.
+ */
+export const gleanImport = pgTable(
+  'glean_import',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    /** When their Glean was first read. Null for someone who has only been reminded. */
+    connectedAt: timestamp('connected_at'),
+    /** Who they signed in to Glean as. A later sign-in as someone else is refused. */
+    gleanPersonId: text('glean_person_id'),
+    /** The Glean host the items were listed from, so they are never compared with another tenant's. */
+    gleanHost: text('glean_host'),
+    /** What their sign-in could read when last checked. */
+    capabilities: jsonb('capabilities'),
+    /** Set when they were told to reconnect, so each lapse tells them once. */
+    reconnectNotifiedAt: timestamp('reconnect_notified_at'),
+    keepImporting: boolean('keep_importing').notNull().default(true),
+    /** When the next daily run is due. */
+    nextRunAt: timestamp('next_run_at'),
+    /** Per kind: when its items were last listed in full, and where the next listing starts. */
+    discoveryState: jsonb('discovery_state').notNull().default({}),
+    /** The folders the import made for them, by role, so a renamed folder is not made again. */
+    destinations: jsonb('destinations').$type<Record<string, string>>().notNull().default({}),
+    firstImportedAt: timestamp('first_imported_at'),
+    lastRunCompletedAt: timestamp('last_run_completed_at'),
+    /** Items that have a Sim object, counted from the items when a run ends. */
+    importedCount: integer('imported_count').notNull().default(0),
+    /** Items whose last attempt failed, counted from the items when a run ends. */
+    failedCount: integer('failed_count').notNull().default(0),
+    lastRemindedAt: timestamp('last_reminded_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('glean_import_organization_user_unique').on(table.organizationId, table.userId),
+    index('glean_import_user_idx').on(table.userId),
+    index('glean_import_due_idx')
+      .on(table.nextRunAt)
+      .where(sql`${table.keepImporting} AND ${table.nextRunAt} IS NOT NULL`),
+  ]
+)
+
+/** A section whose new items start otherwise than its default. */
+export const gleanImportChoice = pgTable(
+  'glean_import_choice',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => gleanImport.id, { onDelete: 'cascade' }),
+    /** A kind of item, or `shared_artifact` for documents other people own. */
+    section: text('section').notNull(),
+    mode: text('mode').$type<GleanImportChoiceMode>().notNull(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'glean_import_choice_pk', columns: [table.importId, table.section] }),
+    check(
+      'glean_import_choice_mode_check',
+      sql`${table.mode} IN ('all_except_excluded', 'only_selected')`
+    ),
+  ]
+)
+
+/** One preview, import, daily run or retry of a person's import. */
+export const gleanImportRun = pgTable(
+  'glean_import_run',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => gleanImport.id, { onDelete: 'cascade' }),
+    /** What started it: `preview`, `manual`, `scheduled` or `retry`. */
+    trigger: text('trigger').notNull(),
+    status: text('status').$type<GleanImportRunStatus>().notNull().default('queued'),
+    /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
+    lease: integer('lease').notNull().default(0),
+    /** The step it has reached, saved before the next one starts. */
+    progress: jsonb('progress').notNull().default({}),
+    /** What it has done so far, for the progress screen. The items are the record. */
+    counts: jsonb('counts').notNull().default({}),
+    error: text('error'),
+    heartbeatAt: timestamp('heartbeat_at').notNull().defaultNow(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    startedAt: timestamp('started_at'),
+    completedAt: timestamp('completed_at'),
+  },
+  (table) => [
+    /** One run per person at a time. Also how a watchdog finds the runs that could have stalled. */
+    uniqueIndex('glean_import_run_one_unfinished_idx')
+      .on(table.importId)
+      .where(sql`${table.status} IN ('queued', 'running', 'paused')`),
+    index('glean_import_run_import_created_idx').on(table.importId, table.createdAt),
+    check(
+      'glean_import_run_status_check',
+      sql`${table.status} IN ('queued', 'running', 'paused', 'completed', 'failed', 'canceled')`
+    ),
+  ]
+)
+
+/**
+ * One Glean item of one person's, from the first time it is listed. It records what the item
+ * became in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
+ */
+export const gleanImportItem = pgTable(
+  'glean_import_item',
+  {
+    id: text('id').primaryKey(),
+    importId: text('import_id')
+      .notNull()
+      .references(() => gleanImport.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull(),
+    /** Its Glean ID when first listed. It never changes afterwards. */
+    externalId: text('external_id').notNull(),
+    /** A meeting's AI summary and typed notes are two Glean items, either of which may be listed. */
+    summaryExternalId: text('summary_external_id'),
+    notesExternalId: text('notes_external_id'),
+    /** Its kind, or `shared_artifact` for a document someone else owns. */
+    section: text('section').notNull(),
+    ownedByCaller: boolean('owned_by_caller').notNull(),
+    title: text('title').notNull(),
+    sourceUrl: text('source_url'),
+    /** The person's tick. Listing the item again never changes it. */
+    selected: boolean('selected').notNull(),
+    status: text('status').$type<GleanImportItemStatus>().notNull().default('found'),
+    /** Set while Glean no longer lists it. Its Sim object is kept. */
+    goneAt: timestamp('gone_at'),
+    /** Why the last attempt wrote nothing, as a code. */
+    reason: text('reason'),
+    /** The named field or short fact behind the reason. */
+    detail: text('detail'),
+    /** Short facts from Glean's listing, shown beside it in the preview. Each listing replaces them. */
+    previewNotes: jsonb('preview_notes').$type<string[]>().notNull().default([]),
+    /** What the last write left out or changed, as codes the report shows. Each write replaces them. */
+    notes: jsonb('notes').$type<string[]>().notNull().default([]),
+    gleanCreatedAt: timestamp('glean_created_at'),
+    gleanUpdatedAt: timestamp('glean_updated_at'),
+    /** Its Glean update time, or when it was first listed if Glean gives none. Lists page on it. */
+    sortAt: timestamp('sort_at').notNull(),
+    /** Its version as last listed. */
+    versionKey: text('version_key').notNull(),
+    /** The last version dealt with for good: written, left alone on purpose, or failed for good. */
+    handledVersionKey: text('handled_version_key'),
+    /** A ticked item whose listed version has not been dealt with, and that may still be written. */
+    pending: boolean('pending').generatedAlwaysAs(
+      (): SQL =>
+        sql`${gleanImportItem.selected} AND ${gleanImportItem.status} <> 'deleted_in_sim' AND ${gleanImportItem.goneAt} IS NULL AND ${gleanImportItem.handledVersionKey} IS DISTINCT FROM ${gleanImportItem.versionKey}`
+    ),
+    simObjectType: text('sim_object_type'),
+    /** Not a foreign key: this row has to outlive the object. */
+    simObjectId: text('sim_object_id'),
+    /** The object's revision as the import left it. */
+    simRevision: text('sim_revision'),
+    /** sha256 of the Glean content last written to the object. */
+    contentHash: text('content_hash'),
+    /** The copy written beside a file the person edited, in place of overwriting it. */
+    conflictObjectId: text('conflict_object_id'),
+    conflictRevision: text('conflict_revision'),
+    conflictContentHash: text('conflict_content_hash'),
+    extraObjects: jsonb('extra_objects').$type<GleanImportExtraObject[]>().notNull().default([]),
+    attempts: integer('attempts').notNull().default(0),
+    /** The last run that listed it. */
+    lastSeenRunId: text('last_seen_run_id'),
+    /** The last run that dealt with it, saved with the item so a run's counts survive a crash. */
+    settledRunId: text('settled_run_id'),
+    importedAt: timestamp('imported_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('glean_import_item_identity_unique').on(
+      table.importId,
+      table.kind,
+      table.externalId
+    ),
+    uniqueIndex('glean_import_item_summary_unique')
+      .on(table.importId, table.summaryExternalId)
+      .where(sql`${table.summaryExternalId} IS NOT NULL`),
+    uniqueIndex('glean_import_item_notes_unique')
+      .on(table.importId, table.notesExternalId)
+      .where(sql`${table.notesExternalId} IS NOT NULL`),
+    /** Read backward for newest first. */
+    index('glean_import_item_list_idx').on(table.importId, table.section, table.sortAt, table.id),
+    /** The work a run has left. */
+    index('glean_import_item_pending_idx')
+      .on(table.importId, table.kind, table.id)
+      .where(sql`${table.pending}`),
+    index('glean_import_item_status_idx').on(table.importId, table.status, table.section),
+    index('glean_import_item_object_idx')
+      .on(table.simObjectId)
+      .where(sql`${table.simObjectId} IS NOT NULL`),
+    check(
+      'glean_import_item_status_check',
+      sql`${table.status} IN ('found', 'imported', 'skipped', 'waiting', 'failed', 'deleted_in_sim')`
+    ),
+    check(
+      'glean_import_item_section_check',
+      sql`${table.section} = CASE WHEN ${table.kind} = 'artifact' AND NOT ${table.ownedByCaller} THEN 'shared_artifact' ELSE ${table.kind} END`
+    ),
+    /** A meeting is known by its parts, and its own ID is always one of them. */
+    check(
+      'glean_import_item_parts_check',
+      sql`CASE WHEN ${table.kind} = 'meeting' THEN ${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
+    ),
+    check(
+      'glean_import_item_object_check',
+      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL)`
+    ),
+    check(
+      'glean_import_item_conflict_check',
+      sql`${table.conflictObjectId} IS NOT NULL OR (${table.conflictRevision} IS NULL AND ${table.conflictContentHash} IS NULL)`
+    ),
   ]
 )

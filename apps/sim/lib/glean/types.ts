@@ -1,0 +1,284 @@
+/**
+ * The contract between the Glean connector, which reads one person's Glean, and the import that
+ * writes what it reads into Sim. The connector returns these shapes and writes nothing.
+ */
+
+export const GLEAN_ITEM_KINDS = [
+  'meeting',
+  'artifact',
+  'memory',
+  'go_link',
+  'project',
+  'agent',
+  'skill',
+  'chat',
+] as const
+
+export type GleanItemKind = (typeof GLEAN_ITEM_KINDS)[number]
+
+/** A lasting reason one item could not be read. A passing failure is thrown instead. */
+export const GLEAN_UNREADABLE_REASONS = [
+  'missing_scope',
+  'toolset_disabled',
+  'unexpected_shape',
+  'too_large',
+] as const
+
+export type GleanUnreadableReason = (typeof GLEAN_UNREADABLE_REASONS)[number]
+
+export interface GleanSession {
+  /** Who the person is and which kinds their sign-in can read. */
+  probe(): Promise<GleanCapabilities>
+  /** One page of the person's items of one kind, without their content. */
+  discover(kind: GleanItemKind, page: GleanDiscoverPage): Promise<GleanDiscoverResult>
+  /** One item in full. Throws on a failure worth retrying, so that is never recorded as a result. */
+  read(ref: GleanItemRef): Promise<GleanReadResult>
+}
+
+export interface GleanPerson {
+  gleanPersonId: string
+  email: string
+  name: string
+}
+
+export type GleanKindReadability = { ok: true } | { ok: false; why: string }
+
+export interface GleanCapabilities {
+  person: GleanPerson
+  grantedScopes: string[]
+  /** The tools Glean's MCP server lists for this sign-in. */
+  mcpTools: string[]
+  readable: Record<GleanItemKind, GleanKindReadability>
+}
+
+export interface GleanDiscoverPage {
+  cursor?: string
+  /** Lower bound on Glean's update time. Ignored where Glean has no such filter. */
+  since?: Date
+}
+
+export interface GleanDiscoverResult {
+  refs: GleanItemRef[]
+  nextCursor?: string
+  /** Glean's own "more results" flag, never inferred from the page size. */
+  hasMore: boolean
+  /**
+   * `since` when Glean applied the page's lower bound, so items it left out may still exist. Only a
+   * `full` listing that reaches its end shows that an unlisted item is gone.
+   */
+  coverage: 'full' | 'since'
+  /** Items on this page that can never be imported, such as a meeting with only a transcript. */
+  notImportable?: number
+}
+
+interface GleanRefFields {
+  /** Stable in Glean and unique per kind. */
+  externalId: string
+  /** Changes whenever the item changes; an item is read again only when it differs. */
+  versionKey: string
+  title: string
+  sourceUrl?: string
+  updatedAt?: Date
+  /** False for an item the person can open but does not own. */
+  ownedByCaller: boolean
+  /** Short facts for the preview, such as an agent whose author Glean hides. */
+  previewNotes?: string[]
+}
+
+/** One of a meeting's two Glean artifacts, as a listing knows it. */
+export interface GleanMeetingPartRef {
+  externalId: string
+  /** Changes whenever this part changes. */
+  versionKey: string
+}
+
+/** The parts of a meeting that Glean lists: its AI summary, the person's typed notes, or both. */
+export type GleanMeetingPartRefs =
+  | { summary: GleanMeetingPartRef; notes?: GleanMeetingPartRef }
+  | { summary?: GleanMeetingPartRef; notes: GleanMeetingPartRef }
+
+/**
+ * A meeting's `externalId` follows whichever part Glean lists, so its parts are what tell a meeting
+ * already imported from a new one. Its `versionKey` is both parts' joined.
+ */
+export interface GleanMeetingRef extends GleanRefFields {
+  kind: 'meeting'
+  parts: GleanMeetingPartRefs
+}
+
+export interface GleanOtherRef extends GleanRefFields {
+  kind: Exclude<GleanItemKind, 'meeting'>
+}
+
+export type GleanItemRef = GleanMeetingRef | GleanOtherRef
+
+export type GleanReadResult =
+  | { status: 'ok'; item: GleanItem }
+  /** Deleted in Glean since it was listed. */
+  | { status: 'gone' }
+  | { status: 'unreadable'; reason: GleanUnreadableReason; detail: string }
+
+export interface GleanOwner {
+  gleanPersonId: string
+  name?: string
+  email?: string
+}
+
+interface GleanItemFields extends GleanRefFields {
+  createdAt?: Date
+  owner?: GleanOwner
+}
+
+export interface GleanMeetingAttendee {
+  name?: string
+  email?: string
+}
+
+/** One of the two Glean artifacts a meeting is imported from. */
+export interface GleanMeetingPart {
+  externalId: string
+  markdown: string
+  updatedAt?: Date
+}
+
+/** A meeting has its AI summary, the person's typed notes, or both. Never transcript text. */
+type GleanMeetingParts =
+  | { aiSummary: GleanMeetingPart; typedNotes?: GleanMeetingPart }
+  | { aiSummary?: GleanMeetingPart; typedNotes: GleanMeetingPart }
+
+export type GleanMeetingItem = GleanItemFields &
+  GleanMeetingParts & {
+    kind: 'meeting'
+    /** When the meeting took place, where Glean says. */
+    startedAt?: Date
+    endedAt?: Date
+    attendees: GleanMeetingAttendee[]
+  }
+
+export interface GleanFile {
+  bytes: Uint8Array
+  fileName: string
+  mimeType: string
+}
+
+export interface GleanArtifactComment {
+  author: string
+  createdAt?: Date
+  text: string
+  threadId: string
+  replyTo?: string
+}
+
+/** An artifact's content is text or a file. */
+type GleanArtifactContent =
+  | { body: string; file?: undefined }
+  | { body?: undefined; file: GleanFile }
+
+export type GleanArtifactItem = GleanItemFields &
+  GleanArtifactContent & {
+    kind: 'artifact'
+    /** Glean's own type, such as `paper`, `slide`, `spreadsheet`, `message`, `html` or `image`. */
+    artifactType: string
+    /** Absent when Glean would not give the comments; the artifact is still whole. */
+    comments?: GleanArtifactComment[]
+    /** The Glean project it sits in. */
+    projectId?: string
+  }
+
+export interface GleanChatCitation {
+  title?: string
+  url: string
+}
+
+export interface GleanChatMessage {
+  role: 'user' | 'assistant'
+  text: string
+  ts?: Date
+  citations?: GleanChatCitation[]
+}
+
+export interface GleanChatItem extends GleanItemFields {
+  kind: 'chat'
+  /** Questions and answers only; progress steps and tool calls are dropped. */
+  messages: GleanChatMessage[]
+}
+
+export interface GleanMemoryItem extends GleanItemFields {
+  kind: 'memory'
+  category: string
+  text: string
+  origin: 'saved' | 'learned'
+}
+
+export interface GleanGoLinkItem extends GleanItemFields {
+  kind: 'go_link'
+  alias: string
+  destinationUrl: string
+  urlTemplate?: string
+  description?: string
+  unlisted: boolean
+  createdBy?: GleanOwner
+}
+
+export type GleanProjectEntry =
+  | { kind: 'artifact'; externalId: string }
+  | { kind: 'document'; url: string; title: string }
+  | { kind: 'chat'; externalId: string }
+
+/** A Glean project or collection. */
+export interface GleanProjectItem extends GleanItemFields {
+  kind: 'project'
+  name: string
+  description?: string
+  items: GleanProjectEntry[]
+}
+
+export interface GleanAgentVersion {
+  versionId: string
+  displayName?: string
+  createdAt?: Date
+  definition: unknown
+}
+
+export interface GleanAgentItem extends GleanItemFields {
+  kind: 'agent'
+  name: string
+  description?: string
+  instructions?: string
+  model?: string
+  inputSchema?: unknown
+  outputSchema?: unknown
+  /** Toolset names and tool definitions, as Glean returns them. */
+  tools: unknown[]
+  trigger?: unknown
+  subagents: unknown[]
+  isDraft: boolean
+  versions: GleanAgentVersion[]
+}
+
+export interface GleanSkillFile {
+  path: string
+  bytes: Uint8Array
+}
+
+export interface GleanSkillItem extends GleanItemFields {
+  kind: 'skill'
+  displayName: string
+  description?: string
+  version: { major: number; minor: number }
+  files: GleanSkillFile[]
+  /** The path of the bundle's `SKILL.md`. */
+  mainFile: string
+}
+
+export type GleanItem =
+  | GleanMeetingItem
+  | GleanArtifactItem
+  | GleanChatItem
+  | GleanMemoryItem
+  | GleanGoLinkItem
+  | GleanProjectItem
+  | GleanAgentItem
+  | GleanSkillItem
+
+export type GleanItemOf<K extends GleanItemKind> = Extract<GleanItem, { kind: K }>

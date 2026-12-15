@@ -108,7 +108,10 @@ export function presentMeeting(row: Awaited<ReturnType<typeof getMeeting>>) {
       summary: row.gist !== null && row.body !== null ? { gist: row.gist, body: row.body } : null,
       transcriptUnavailable: row.transcriptUnavailable,
       transcriptFullAtMs: row.transcriptFullAtMs,
-      recorder: row.isOwner ? { deviceId: row.recorderDeviceId, capture: row.capture } : null,
+      recorder:
+        row.isOwner && row.recorderDeviceId !== null
+          ? { deviceId: row.recorderDeviceId, capture: row.capture }
+          : null,
     },
   }
 }

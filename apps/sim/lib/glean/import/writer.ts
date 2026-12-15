@@ -1,0 +1,200 @@
+import type { GleanImportExtraObject, GleanImportObjectRef, gleanImportItem } from '@sim/db/schema'
+import type { DbTransaction } from '@/lib/db/types'
+import {
+  GLEAN_EDITED_IN_SIM_REASON,
+  type GleanFailReason,
+  type GleanImportNote,
+  type GleanItemStatus,
+  type GleanSimObjectType,
+  type GleanSkipReason,
+  type GleanWaitReason,
+} from '@/lib/glean/import/ledger'
+import type { GleanItemKind, GleanItemOf } from '@/lib/glean/types'
+
+/** A Sim object an import wrote, as its writer left it. */
+export interface SimObjectRef extends GleanImportObjectRef {
+  type: GleanSimObjectType
+}
+
+/** One more Sim object an item became, with the same state the item keeps for its main object. */
+export interface GleanExtraObject extends GleanImportExtraObject {
+  object: SimObjectRef | null
+  conflictCopy: SimObjectRef | null
+}
+
+/** What the import last wrote for an item. */
+export interface GleanPriorWrite {
+  object: SimObjectRef
+  /** The copy beside an object the person edited, if one was ever written. */
+  conflictCopy: SimObjectRef | null
+  extraObjects: GleanExtraObject[]
+}
+
+/** The person an import writes for. Nothing is ever written for anyone else. */
+export interface GleanImportPerson {
+  organizationId: string
+  userId: string
+}
+
+export interface GleanStageInput<K extends GleanItemKind> {
+  person: GleanImportPerson
+  /**
+   * Stable for the item, so staging it again reuses what an interrupted attempt left, and a store
+   * outside Sim's database can refuse to take the same write twice.
+   */
+  ledgerItemId: string
+  item: GleanItemOf<K>
+}
+
+export interface GleanWriteInput<K extends GleanItemKind, Staged> extends GleanStageInput<K> {
+  /** Read while the item's record is locked; null the first time the item is written. */
+  prior: GleanPriorWrite | null
+  /** The folders the import made for the person, by role. */
+  destinations: Readonly<Record<string, string>>
+  staged: Staged
+}
+
+export type GleanWriteResult =
+  | {
+      outcome: 'created' | 'updated'
+      object: SimObjectRef
+      extraObjects?: GleanExtraObject[]
+      notes?: GleanImportNote[]
+    }
+  /** Sim already holds this version. */
+  | { outcome: 'unchanged'; extraObjects?: GleanExtraObject[] }
+  /** The person edited the object, so Glean's version went into a separate copy beside it. */
+  | { outcome: 'conflict_copy'; copy: SimObjectRef; extraObjects?: GleanExtraObject[] }
+  /** The person edited the object, and it was left exactly as they made it. */
+  | { outcome: 'kept_sim_edit'; extraObjects?: GleanExtraObject[] }
+  /** The person deleted the object. It is never written again. */
+  | { outcome: 'deleted_in_sim' }
+  | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
+  | { outcome: 'waiting'; reason: GleanWaitReason }
+  | { outcome: 'failed'; reason: GleanFailReason; detail: string }
+
+/**
+ * Turns one kind of Glean item into Sim objects. The import calls every kind the same way, and owns
+ * the transaction and the item's record: a writer never reads or writes the ledger.
+ */
+export interface GleanItemWriter<K extends GleanItemKind, Staged = undefined> {
+  kind: K
+  /** Work that cannot run in a transaction, such as storing a file's bytes. */
+  stage?(input: GleanStageInput<K>): Promise<Staged>
+  /**
+   * Runs in the import's transaction, after the item's record is locked. It compares each object's
+   * current revision with `prior` under that object's own lock, and never overwrites an edit.
+   */
+  write(tx: DbTransaction, input: GleanWriteInput<K, Staged>): Promise<GleanWriteResult>
+  /** Undoes `stage` when the transaction did not commit. */
+  discard?(staged: Staged): Promise<void>
+}
+
+type GleanItemRecord = typeof gleanImportItem.$inferInsert
+
+type GleanLedgerUpdate = Partial<
+  Pick<
+    GleanItemRecord,
+    | 'status'
+    | 'reason'
+    | 'detail'
+    | 'notes'
+    | 'handledVersionKey'
+    | 'simObjectType'
+    | 'simObjectId'
+    | 'simRevision'
+    | 'contentHash'
+    | 'conflictObjectId'
+    | 'conflictRevision'
+    | 'conflictContentHash'
+    | 'extraObjects'
+    | 'importedAt'
+  >
+> &
+  Pick<GleanItemRecord, 'settledRunId' | 'updatedAt'>
+
+export interface GleanLedgerContext {
+  /** The Glean version the worker read. Not the item's listed version, which may have moved on since. */
+  versionKey: string
+  runId: string
+  now: Date
+  /** The item's status before this write, read while its record is locked. */
+  status: GleanItemStatus
+}
+
+/**
+ * What a write's outcome changes in the item's record. Every kind is recorded through here, so the
+ * rules that protect a person's work hold for all of them: an edit made in Sim is never taken for
+ * the import's own write, an item deleted in Sim is final, and an imported item stays imported.
+ *
+ * @throws If the item was deleted in Sim. Nothing may be written for it again, so no outcome is valid.
+ */
+export function ledgerUpdateFor(
+  result: GleanWriteResult,
+  context: GleanLedgerContext
+): GleanLedgerUpdate {
+  if (context.status === 'deleted_in_sim') {
+    throw new Error('An item deleted in Sim is never written again')
+  }
+  const base = { settledRunId: context.runId, updatedAt: context.now }
+  const settled = { ...base, handledVersionKey: context.versionKey }
+  const unlessImported = (status: GleanItemStatus): GleanItemStatus =>
+    context.status === 'imported' ? 'imported' : status
+  const extras = (extraObjects?: GleanExtraObject[]) =>
+    extraObjects === undefined ? {} : { extraObjects }
+
+  switch (result.outcome) {
+    case 'created':
+    case 'updated':
+      return {
+        ...settled,
+        ...extras(result.extraObjects),
+        ...(result.notes === undefined ? {} : { notes: result.notes }),
+        status: 'imported',
+        reason: null,
+        detail: null,
+        simObjectType: result.object.type,
+        simObjectId: result.object.id,
+        simRevision: result.object.revision,
+        contentHash: result.object.contentHash ?? null,
+        importedAt: context.now,
+      }
+    case 'unchanged':
+      return { ...settled, ...extras(result.extraObjects), reason: null, detail: null }
+    case 'conflict_copy':
+      return {
+        ...settled,
+        ...extras(result.extraObjects),
+        reason: GLEAN_EDITED_IN_SIM_REASON,
+        detail: null,
+        conflictObjectId: result.copy.id,
+        conflictRevision: result.copy.revision,
+        conflictContentHash: result.copy.contentHash ?? null,
+      }
+    case 'kept_sim_edit':
+      return {
+        ...settled,
+        ...extras(result.extraObjects),
+        reason: GLEAN_EDITED_IN_SIM_REASON,
+        detail: null,
+      }
+    case 'deleted_in_sim':
+      return { ...settled, status: 'deleted_in_sim', reason: null, detail: null }
+    case 'skipped':
+      return {
+        ...settled,
+        status: unlessImported('skipped'),
+        reason: result.reason,
+        detail: result.detail ?? null,
+      }
+    case 'waiting':
+      return { ...base, status: unlessImported('waiting'), reason: result.reason, detail: null }
+    case 'failed':
+      return {
+        ...settled,
+        status: unlessImported('failed'),
+        reason: result.reason,
+        detail: result.detail,
+      }
+  }
+}
