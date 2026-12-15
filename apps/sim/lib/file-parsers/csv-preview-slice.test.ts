@@ -23,6 +23,48 @@ function csvWithRows(dataRows: number): string {
 }
 
 describe('getCsvPreviewSlice', () => {
+  it.each([';', '\t'])(
+    'ignores quoted punctuation when detecting the %j delimiter',
+    async (sep) => {
+      mockDownloadFileStream.mockResolvedValue(
+        streamOf(`"City, ""State"", Country"${sep}Count\nParis${sep}3\n`)
+      )
+      await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+        headers: ['City, "State", Country', 'Count'],
+        rows: [['Paris', '3']],
+        truncated: false,
+      })
+    }
+  )
+
+  it.each([';', '\t'])('preserves an inch mark in an unquoted %j header', async (sep) => {
+    mockDownloadFileStream.mockResolvedValue(streamOf(`Width (in 1/2")${sep}Count\n2${sep}3\n`))
+    await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+      headers: ['Width (in 1/2")', 'Count'],
+      rows: [['2', '3']],
+      truncated: false,
+    })
+  })
+
+  it.each([';', '\t'])('keeps a literal quote after a comma in a %j header', async (sep) => {
+    mockDownloadFileStream.mockResolvedValue(
+      streamOf(`${['Width,"', 'Height', 'Count'].join(sep)}\n${['1', '2', '3'].join(sep)}`)
+    )
+    await expect(getCsvPreviewSlice(args)).resolves.toEqual({
+      headers: ['Width,"', 'Height', 'Count'],
+      rows: [['1', '2', '3']],
+      truncated: false,
+    })
+  })
+
+  it.each([';', '\t'])('recognizes a quoted middle field in a %j header', async (sep) => {
+    mockDownloadFileStream.mockResolvedValue(
+      streamOf(`${['First', '"City, State, Country"', 'Count'].join(sep)}\r\n`)
+    )
+    const slice = await getCsvPreviewSlice(args)
+    expect(slice.headers).toEqual(['First', 'City, State, Country', 'Count'])
+  })
+
   it('caps at CSV_PREVIEW_MAX_ROWS and flags truncated', async () => {
     mockDownloadFileStream.mockResolvedValue(streamOf(csvWithRows(CSV_PREVIEW_MAX_ROWS + 500)))
     const slice = await getCsvPreviewSlice(args)
