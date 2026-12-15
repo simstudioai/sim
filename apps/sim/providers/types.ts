@@ -54,7 +54,7 @@ export interface ModelPricingTier extends ModelTokenPricing {
 }
 
 /** Rates a provider has announced for a later date, replacing the listed ones from then on. */
-export interface ScheduledModelPricing extends ModelTokenPricing {
+interface ScheduledModelPricing extends ModelTokenPricing {
   /** ISO 8601 timestamp, with the offset the provider bills in, when these rates take effect. */
   effectiveFrom: string
   tiers?: ModelPricingTier[]
