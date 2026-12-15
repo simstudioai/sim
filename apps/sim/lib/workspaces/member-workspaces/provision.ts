@@ -25,8 +25,8 @@ interface MissingMemberWorkspace {
 
 /**
  * `restored` gave a returning member back their retired workspace; `created` made a new one;
- * `exists` lost a race to another creation; `skipped` means there was nothing to do: the person
- * already has one, is not a member, or the organization has member workspaces off or is no
+ * `exists` means they already have one, or lost a race to another creation; `skipped` means none
+ * applies: the person is not a member, or the organization has member workspaces off or is no
  * longer on Enterprise.
  */
 type MemberWorkspaceOutcome = 'restored' | 'created' | 'exists' | 'skipped'
@@ -133,15 +133,6 @@ export async function createMemberWorkspace({
   return 'created'
 }
 
-async function ensureMissing(
-  target: MissingMemberWorkspace | undefined
-): Promise<MemberWorkspaceOutcome> {
-  if (!target || !(await isMemberWorkspaceOrganizationEntitled(target.organizationId))) {
-    return 'skipped'
-  }
-  return createMemberWorkspace(target)
-}
-
 /**
  * Gives a member their member workspace unless they have one: restores the one they left behind
  * if it is retired, whatever the setting, and otherwise creates one while the setting is on. Safe
@@ -158,7 +149,23 @@ export async function ensureMemberWorkspace({
   const [target] = await membersMissingMemberWorkspace(
     and(eq(member.organizationId, organizationId), eq(member.userId, userId))
   ).limit(1)
-  return ensureMissing(target)
+  if (target) {
+    if (!(await isMemberWorkspaceOrganizationEntitled(organizationId))) return 'skipped'
+    return createMemberWorkspace(target)
+  }
+  /** Nobody is missing one: either the member already has it, or none applies to them. */
+  const [existing] = await db
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return existing ? 'exists' : 'skipped'
 }
 
 /**
