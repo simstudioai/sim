@@ -108,25 +108,22 @@ beforeAll(async () => {
     name,
     managerExternalId,
   })
-  await db
-    .insert(peopleDirectoryEntry)
-    .values([
-      entry(chief, 'Avery Chief'),
-      entry(vice, 'Blake Vice', chief),
-      entry(manager, 'Cameron Manager', vice),
-      entry(engineerOne, 'Dana Engineer', manager),
-      entry(engineerTwo, 'Emery Engineer', manager),
-      entry(orphan, 'Orphan Departed', `departed-${organizationId}`),
-      entry(loop[0], 'Loop One', loop[1]),
-      entry(loop[1], 'Loop Two', loop[0]),
-      entry(loop[2], 'Loop Three', loop[0]),
-      ...depth.map((id, index) => entry(id, `Depth ${pad(index)}`, depth[index - 1])),
-      entry(wideRoot, 'Wide Root'),
-      ...wideLeads.map((id, index) => entry(id, `Wide Lead ${index}`, wideRoot)),
-      ...wideReports.map((id, index) =>
-        entry(id, `Wide Report ${pad(index)}`, wideLeads[index % 3])
-      ),
-    ])
+  await db.insert(peopleDirectoryEntry).values([
+    entry(chief, 'Avery Chief'),
+    entry(vice, 'Blake Vice', chief),
+    entry(manager, 'Cameron Manager', vice),
+    entry(engineerOne, 'Dana Engineer', manager),
+    entry(engineerTwo, 'Emery Engineer', manager),
+    // Publication clears a manager reference it can't match, so a departed manager's report has none.
+    entry(orphan, 'Orphan Departed'),
+    entry(loop[0], 'Loop One', loop[1]),
+    entry(loop[1], 'Loop Two', loop[0]),
+    entry(loop[2], 'Loop Three', loop[0]),
+    ...depth.map((id, index) => entry(id, `Depth ${pad(index)}`, depth[index - 1])),
+    entry(wideRoot, 'Wide Root'),
+    ...wideLeads.map((id, index) => entry(id, `Wide Lead ${index}`, wideRoot)),
+    ...wideReports.map((id, index) => entry(id, `Wide Report ${pad(index)}`, wideLeads[index % 3])),
+  ])
 })
 
 afterAll(async () => {
@@ -201,7 +198,6 @@ it('pages through a large org once each, and rejects a cursor minted for another
 
 it('reports how many synced people have no manager in the directory', async () => {
   const { sync } = await getPeopleSync.execute({ principal, input: { organizationId } })
-  // The chief, the depth chain's head and the wide org's root. A report whose manager left still
-  // names one, so publication counts it among unmatched managers instead.
-  expect(sync?.peopleWithoutManager).toBe(3)
+  // The chief, the depth chain's head, the wide org's root, and a report whose manager left.
+  expect(sync?.peopleWithoutManager).toBe(4)
 })
