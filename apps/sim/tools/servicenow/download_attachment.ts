@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { SERVICENOW_CREDENTIAL_PARAMS } from '@/tools/servicenow/params'
 import type {
   ServiceNowDownloadAttachmentParams,
@@ -57,6 +58,7 @@ export const downloadAttachmentTool = {
   version: '1.0.0',
   effect: 'read',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     instanceUrl: {

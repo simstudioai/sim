@@ -4,6 +4,7 @@ import {
   mapGroupSettings,
   SETTINGS_OBJECT_OUTPUT,
 } from '@/tools/google_groups/types'
+import { assertGroupsSettingsCredential, GROUPS_SETTINGS_SCOPE } from '@/tools/google_groups/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -14,13 +15,15 @@ export const updateSettingsTool: ToolConfig<
   id: 'google_groups_update_settings',
   name: 'Google Groups Update Settings',
   description:
-    'Update the settings for a Google Group including access permissions, moderation, and posting options',
+    'Update the settings for a Google Group including access permissions, moderation, and posting options. Works only with a Google service account that has domain-wide delegation and the apps.groups.settings scope; a signed-in Google account cannot be granted that scope',
   version: '1.0.0',
   effect: 'write',
 
   oauth: {
     required: true,
     provider: 'google-groups',
+    requiredScopes: [GROUPS_SETTINGS_SCOPE],
+    authoritativeParams: ['credentialType'],
   },
 
   params: {
@@ -242,6 +245,7 @@ export const updateSettingsTool: ToolConfig<
 
   request: {
     url: (params) => {
+      assertGroupsSettingsCredential(params.credentialType, 'Update Settings')
       const encodedEmail = safeUrlPathSegment(params.groupEmail, 'groupEmail', {
         allowSeparators: true,
       })

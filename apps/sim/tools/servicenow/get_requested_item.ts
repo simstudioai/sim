@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { DEFAULT_DISPLAY_VALUE, SERVICENOW_TABLES } from '@/tools/servicenow/constants'
 import {
   authParams,
@@ -32,6 +33,7 @@ export const getRequestedItemTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,

@@ -18,7 +18,10 @@ interface OktaBaseParams {
 }
 
 /**
- * Okta User profile object from the API
+ * Okta User profile object from the API.
+ *
+ * The user profile is extensible: orgs add custom attributes through the
+ * Schemas API, and those come back alongside the base attributes.
  */
 interface OktaUserProfile {
   firstName?: string | null
@@ -38,6 +41,7 @@ interface OktaUserProfile {
   costCenter?: string | null
   employeeNumber?: string | null
   userType?: string | null
+  [attribute: string]: unknown
 }
 
 /**
@@ -160,6 +164,7 @@ export interface OktaGetUserResponse extends ToolResponse {
     lastUpdated: string
     statusChanged: string | null
     passwordChanged: string | null
+    profile: Record<string, unknown>
     success: boolean
   }
 }
@@ -173,6 +178,8 @@ export interface OktaCreateUserParams extends OktaBaseParams {
   mobilePhone?: string
   title?: string
   department?: string
+  profileAttributes?: Record<string, unknown> | string
+  groupIds?: string | string[]
   activate?: boolean
 }
 
@@ -186,6 +193,7 @@ export interface OktaCreateUserResponse extends ToolResponse {
     login: string | null
     created: string
     lastUpdated: string
+    profile: Record<string, unknown>
     success: boolean
   }
 }
@@ -199,6 +207,7 @@ export interface OktaUpdateUserParams extends OktaBaseParams {
   mobilePhone?: string
   title?: string
   department?: string
+  profileAttributes?: Record<string, unknown> | string
 }
 
 export interface OktaUpdateUserResponse extends ToolResponse {
@@ -211,6 +220,7 @@ export interface OktaUpdateUserResponse extends ToolResponse {
     login: string | null
     created: string
     lastUpdated: string
+    profile: Record<string, unknown>
     success: boolean
   }
 }
@@ -376,12 +386,43 @@ export interface OktaActivateUserResponse extends ToolResponse {
 export interface OktaResetPasswordParams extends OktaBaseParams {
   userId: string
   sendEmail?: boolean
+  revokeSessions?: boolean
 }
 
 export interface OktaResetPasswordResponse extends ToolResponse {
   output: {
     userId: string
     resetPasswordUrl: string | null
+    success: boolean
+  }
+}
+
+export interface OktaReactivateUserParams extends OktaBaseParams {
+  userId: string
+  sendEmail?: boolean
+}
+
+export interface OktaReactivateUserResponse extends ToolResponse {
+  output: {
+    userId: string
+    reactivated: boolean
+    activationUrl: string | null
+    activationToken: string | null
+    success: boolean
+  }
+}
+
+export interface OktaExpirePasswordParams extends OktaBaseParams {
+  userId: string
+  tempPassword?: boolean
+  revokeSessions?: boolean
+}
+
+export interface OktaExpirePasswordResponse extends ToolResponse {
+  output: {
+    userId: string
+    expired: boolean
+    tempPassword: string | null
     success: boolean
   }
 }

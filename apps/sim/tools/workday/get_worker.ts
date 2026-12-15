@@ -38,7 +38,20 @@ export const getWorkerTool: InternalToolConfig<WorkdayGetWorkerParams, WorkdayGe
       type: 'string',
       required: true,
       visibility: 'user-or-llm',
-      description: 'Employee ID of the worker to retrieve (e.g., 21001)',
+      description: 'ID of the worker to retrieve (e.g., 21001)',
+    },
+    workerIdType: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Type of workerId: Employee_ID (default), Contingent_Worker_ID, or WID',
+    },
+    includeManagementChain: {
+      type: 'boolean',
+      required: false,
+      visibility: 'user-or-llm',
+      description:
+        "Include the worker's supervisory and matrix management chain (managementChainData)",
     },
   },
 
@@ -57,7 +70,8 @@ export const getWorkerTool: InternalToolConfig<WorkdayGetWorkerParams, WorkdayGe
   outputs: {
     worker: {
       type: 'json',
-      description: 'Worker profile with personal, employment, and organization data',
+      description:
+        'Worker profile with personal, employment, compensation, and organization data, plus managementChainData when requested',
     },
   },
 }

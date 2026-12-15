@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { authParams } from '@/tools/servicenow/params'
 import type {
   ServiceNowOrderCatalogItemParams,
@@ -21,10 +22,11 @@ export const orderCatalogItemTool: ToolConfig<
   id: 'servicenow_order_catalog_item',
   name: 'Order ServiceNow Catalog Item',
   description:
-    'Submit a service catalog request for a catalog item using the Service Catalog API order_now endpoint. Returns the generated request number and sys_id.',
+    'Submit a service catalog request for a catalog item using the Service Catalog API order_now endpoint. Returns the generated request number and sys_id, and ordered is false when no request came back.',
   version: '1.0.0',
   effect: 'write',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,
@@ -92,15 +94,20 @@ export const orderCatalogItemTool: ToolConfig<
   transformResponse: async (response: Response) => {
     const data = await parseServiceNowResponse(response)
     const result = toRecordObject(data.result)
+    const sysId = readString(result, 'sys_id')
+    const number = readString(result, 'number')
+    const requestNumber = readString(result, 'request_number')
+    const requestId = readString(result, 'request_id')
 
     return {
       success: true,
       output: {
-        sysId: readString(result, 'sys_id'),
-        number: readString(result, 'number'),
-        requestNumber: readString(result, 'request_number'),
-        requestId: readString(result, 'request_id'),
+        sysId,
+        number,
+        requestNumber,
+        requestId,
         table: readString(result, 'table'),
+        ordered: [sysId, number, requestNumber, requestId].some(Boolean),
       },
     }
   },
@@ -111,5 +118,10 @@ export const orderCatalogItemTool: ToolConfig<
     requestNumber: { type: 'string', description: 'Request number', nullable: true },
     requestId: { type: 'string', description: 'Sys_id of the order request', nullable: true },
     table: { type: 'string', description: 'Table name of the request', nullable: true },
+    ordered: {
+      type: 'boolean',
+      description:
+        'Whether ServiceNow returned a request id or number. False means the call succeeded but no request came back, so the item may not have been ordered',
+    },
   },
 }

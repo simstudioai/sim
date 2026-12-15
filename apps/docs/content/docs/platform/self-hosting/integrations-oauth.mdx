@@ -30,7 +30,7 @@ Use one web OAuth client for the enabled Google services. The same client variab
 
 | Environment variables | Provider IDs |
 | --- | --- |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | `google-email`, `google-drive`, `google-sheets`, `google-docs`, `google-calendar`, `google-contacts`, `google-forms`, `google-tasks`, `google-meet`, `google-groups`, `google-chat`, `google-ads`, `google-bigquery`, `google-vault`, `vertex-ai` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | `google-email`, `google-drive`, `google-sheets`, `google-docs`, `google-calendar`, `google-contacts`, `google-forms`, `google-tasks`, `google-meet`, `google-groups`, `google-chat`, `google-workspace-admin`, `google-ads`, `google-bigquery`, `google-vault`, `vertex-ai` |
 
 1. Select your project in [Google Cloud Console](https://console.cloud.google.com/). Under **APIs & Services → Library**, enable the APIs for your services. Gmail, Drive, Calendar, and Meet use **Gmail API**, **Google Drive API**, **Google Calendar API**, and **Google Meet REST API**, respectively. For native Google Sheets reads through Drive, also enable the **Google Sheets API**; see [Google's API enablement instructions](https://developers.google.com/workspace/sheets/api/quickstart/nodejs#enable_the_api).
 2. Open **Google Auth platform → Branding** and enter the app name and contact details. Under **Audience**, choose **Internal** only for your Workspace organization; otherwise choose **External** and add test users while testing.
@@ -213,6 +213,7 @@ Every OAuth client a deployment can configure that has no section above. Each se
 | [Asana](/integrations/asana#oauth-scopes) | `ASANA_CLIENT_ID`, `ASANA_CLIENT_SECRET` | `/api/auth/oauth2/callback/asana` |
 | [Attio](/integrations/attio#oauth-scopes) | `ATTIO_CLIENT_ID`, `ATTIO_CLIENT_SECRET` | `/api/auth/oauth2/callback/attio` |
 | Autodesk | `AUTODESK_CLIENT_ID`, `AUTODESK_CLIENT_SECRET` | `/api/auth/oauth2/callback/autodesk` |
+| BambooHR | `BAMBOOHR_CLIENT_ID`, `BAMBOOHR_CLIENT_SECRET` | `/api/auth/oauth2/callback/bamboohr` |
 | [Bitbucket](/integrations/bitbucket#oauth-scopes) | `BITBUCKET_CLIENT_ID`, `BITBUCKET_CLIENT_SECRET` | `/api/auth/oauth2/callback/bitbucket` |
 | [Box](/integrations/box#oauth-scopes) | `BOX_CLIENT_ID`, `BOX_CLIENT_SECRET` | `/api/auth/oauth2/callback/box` |
 | [Cal.com](/integrations/calcom#oauth-scopes) | `CALCOM_CLIENT_ID` | `/api/auth/oauth2/callback/calcom` |

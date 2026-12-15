@@ -4,6 +4,7 @@ import {
   mapGroupSettings,
   SETTINGS_OBJECT_OUTPUT,
 } from '@/tools/google_groups/types'
+import { assertGroupsSettingsCredential, GROUPS_SETTINGS_SCOPE } from '@/tools/google_groups/utils'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -14,13 +15,15 @@ export const getSettingsTool: ToolConfig<
   id: 'google_groups_get_settings',
   name: 'Google Groups Get Settings',
   description:
-    'Get the settings for a Google Group including access permissions, moderation, and posting options',
+    'Get the settings for a Google Group including access permissions, moderation, and posting options. Works only with a Google service account that has domain-wide delegation and the apps.groups.settings scope; a signed-in Google account cannot be granted that scope',
   version: '1.0.0',
   effect: 'read',
 
   oauth: {
     required: true,
     provider: 'google-groups',
+    requiredScopes: [GROUPS_SETTINGS_SCOPE],
+    authoritativeParams: ['credentialType'],
   },
 
   params: {
@@ -40,6 +43,7 @@ export const getSettingsTool: ToolConfig<
 
   request: {
     url: (params) => {
+      assertGroupsSettingsCredential(params.credentialType, 'Get Settings')
       const encodedEmail = safeUrlPathSegment(params.groupEmail, 'groupEmail', {
         allowSeparators: true,
       })

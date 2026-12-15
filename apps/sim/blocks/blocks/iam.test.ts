@@ -73,3 +73,23 @@ describe('IAMBlock tool calls', () => {
     expect(result.status).toBe('Active')
   })
 })
+
+describe('IAMBlock service name scoping', () => {
+  const stale = {
+    region: 'us-east-1',
+    accessKeyId: 'AKIAIOSFODNN7EXAMPLE',
+    secretAccessKey: 'secret',
+    userName: 'alice',
+    serviceName: 'codecommit.amazonaws.com',
+  }
+
+  it('keeps a Service Name left from another operation out of List Access Keys', () => {
+    expect(mapParams({ ...stale, operation: 'list_access_keys' }).serviceName).toBeUndefined()
+  })
+
+  it('still sends the Service Name for List Service-Specific Credentials', () => {
+    expect(
+      mapParams({ ...stale, operation: 'list_service_specific_credentials' }).serviceName
+    ).toBe('codecommit.amazonaws.com')
+  })
+})

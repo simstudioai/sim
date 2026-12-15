@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import {
   APPROVAL_STATE,
   DEFAULT_DISPLAY_VALUE,
@@ -29,6 +30,7 @@ export const listApprovalsTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,

@@ -63,13 +63,18 @@ function jiraWebhookSecretField(triggerId: string): SubBlockConfig {
   }
 }
 
-function jiraJqlFilterField(triggerId: string, description: string): SubBlockConfig {
+/**
+ * A copy of the JQL entered on the Jira webhook. Sim never applies it: Jira filters events
+ * before sending them. Kept under `jqlFilter` so saved values stay where they were.
+ */
+function jiraWebhookJqlField(triggerId: string): SubBlockConfig {
   return {
     id: 'jqlFilter',
-    title: 'JQL Filter',
+    title: 'Jira Webhook JQL (reference only)',
     type: 'long-input',
     placeholder: 'project = PROJ AND issuetype = Bug',
-    description: `${description}. Sim does not evaluate this filter: enter the same JQL in the Jira webhook's JQL field so Jira only sends matching events.`,
+    description:
+      "Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching events.",
     required: false,
     mode: 'trigger',
     condition: { field: 'selectedTriggerId', value: triggerId },
@@ -91,18 +96,15 @@ function jiraFieldFiltersField(triggerId: string): SubBlockConfig {
 }
 
 /**
- * Extra fields for Jira triggers (webhook secret, plus an optional JQL filter
+ * Extra fields for Jira triggers (webhook secret, plus the webhook JQL reference
  * for issue-scoped events — project/sprint/version events have no JQL analog).
  * `fieldFilters` is issue_updated-only since it's matched against that
  * event's changelog, which no other Jira webhook carries.
  */
-export function buildJiraExtraFields(
-  triggerId: string,
-  jqlFilterDescription?: string
-): SubBlockConfig[] {
+export function buildJiraExtraFields(triggerId: string, issueScoped = false): SubBlockConfig[] {
   const fields: SubBlockConfig[] = [jiraWebhookSecretField(triggerId)]
-  if (jqlFilterDescription) {
-    fields.push(jiraJqlFilterField(triggerId, jqlFilterDescription))
+  if (issueScoped) {
+    fields.push(jiraWebhookJqlField(triggerId))
   }
   if (triggerId === 'jira_issue_updated') {
     fields.push(jiraFieldFiltersField(triggerId))

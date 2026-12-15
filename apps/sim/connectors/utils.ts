@@ -367,6 +367,15 @@ export function htmlToPlainText(html: string): string {
 }
 
 /**
+ * Plain text of a field that may hold HTML or plain text. Plain text is returned
+ * as it is, because {@link htmlToPlainText} would delete `<john@acme.com>` and
+ * flatten its lines.
+ */
+export function toPlainTextValue(value: string): string {
+  return looksLikeHtml(value) ? htmlToPlainText(value) : value
+}
+
+/**
  * Decodes HTML character references without touching markup or whitespace. Use for text a
  * provider HTML-escapes but does not mark up, such as Gmail message snippets.
  */

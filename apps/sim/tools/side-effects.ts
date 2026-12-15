@@ -381,9 +381,9 @@ export async function redactSideEffectPayload(input: {
  * `dryRunOutput`) the output that request determines, both from params whose secrets are already
  * masked ({@link maskRequestParams}). Both are redacted again in one {@link redactSideEffectPayload}
  * call, so a workspace that redacts PII makes one call per write; the price is that when that
- * pass cannot vouch for the pair, both are null. Each is also null when it cannot be built from the
- * masked params. The write is answered either way, its placeholder the sample alone without an
- * echo.
+ * pass cannot vouch for the pair, both are null, except the echo's booleans. Each is also null
+ * when it cannot be built from the masked params. The write is answered either way, its
+ * placeholder the sample alone without an echo.
  */
 export async function answerUnsentCall(
   write: UnsentCall,
@@ -442,10 +442,22 @@ export async function answerUnsentCall(
     output: write.policy.stubCall({
       ...call,
       request: isPlainRecord(redacted?.request) ? redacted.request : null,
-      echoed: isPlainRecord(redacted?.echoed) ? redacted.echoed : null,
+      echoed: isPlainRecord(redacted?.echoed) ? redacted.echoed : echoedBooleans(echoed?.payload),
       discoveredOutputs: input.discoveredOutputs,
     }),
   }
+}
+
+/**
+ * What survives of an echo the redaction could not vouch for: its top-level booleans, which can
+ * hold neither a secret nor personal data. Without them the sample, whose booleans are all `true`,
+ * would claim an outcome the tool knows an unsent call did not have.
+ */
+function echoedBooleans(payload: unknown): Record<string, unknown> | null {
+  if (!isPlainRecord(payload)) return null
+  return Object.fromEntries(
+    Object.entries(payload).filter(([, value]) => typeof value === 'boolean')
+  )
 }
 
 /**

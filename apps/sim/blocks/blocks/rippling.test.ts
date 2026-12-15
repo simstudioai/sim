@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { RipplingBlock } from '@/blocks/blocks/rippling'
 import type { BlockToolParamsContext } from '@/blocks/types'
+import { ripplingUpdateWorkLocationTool } from '@/tools/rippling/update_work_location'
 
 /** The block's `tools.config.params` mapper; `context` is set on a tool call, absent on the canvas. */
 const buildParams = (
@@ -134,5 +135,18 @@ describe('RipplingBlock custom object field flags', () => {
       enableHistory: saved,
     })
     expect(mapped).toMatchObject({ isUnique: saved === 'true', enableHistory: saved === 'true' })
+  })
+})
+
+describe('RipplingBlock work location address type', () => {
+  it('sends no address when an update leaves the type on No change', () => {
+    const params = canvasRun({
+      operation: 'update_work_location',
+      apiKey: 'key',
+      id: 'loc-1',
+      name: 'HQ',
+      addressType: '',
+    })
+    expect(ripplingUpdateWorkLocationTool.request.body?.(params as never)).toEqual({ name: 'HQ' })
   })
 })

@@ -121,7 +121,12 @@ describe('OAuth Utils', () => {
       )
       expect(installationIdentity).not.toContain('T08CM6ZNYBE')
       expect(redisConfigMockFns.mockAcquireLock.mock.calls[0][2]).toBe(30)
-      expect(mockRefreshOAuthToken).toHaveBeenCalledWith('slack', 'live-rt')
+      expect(mockRefreshOAuthToken).toHaveBeenCalledWith(
+        'slack',
+        'live-rt',
+        undefined,
+        expect.stringMatching(/^T08CM6ZNYBE/)
+      )
       expect(mockSet).toHaveBeenCalledWith(
         expect.objectContaining({ accessToken: 'new-at', refreshToken: 'new-rt' })
       )

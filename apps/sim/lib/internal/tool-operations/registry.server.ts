@@ -99,11 +99,20 @@ const IAM_TOOL_IDS = [
   'iam_create_access_key',
   'iam_create_role',
   'iam_create_user',
+  'iam_deactivate_mfa_device',
   'iam_delete_access_key',
+  'iam_delete_login_profile',
   'iam_delete_role',
+  'iam_delete_service_specific_credential',
+  'iam_delete_signing_certificate',
+  'iam_delete_ssh_public_key',
   'iam_delete_user',
+  'iam_delete_user_permissions_boundary',
+  'iam_delete_user_policy',
+  'iam_delete_virtual_mfa_device',
   'iam_detach_role_policy',
   'iam_detach_user_policy',
+  'iam_get_access_key_last_used',
   'iam_get_policy',
   'iam_get_role',
   'iam_get_user',
@@ -111,9 +120,16 @@ const IAM_TOOL_IDS = [
   'iam_list_attached_role_policies',
   'iam_list_attached_user_policies',
   'iam_list_groups',
+  'iam_list_groups_for_user',
+  'iam_list_mfa_devices',
   'iam_list_policies',
   'iam_list_roles',
+  'iam_list_service_specific_credentials',
+  'iam_list_signing_certificates',
+  'iam_list_ssh_public_keys',
+  'iam_list_user_policies',
   'iam_list_users',
+  'iam_list_virtual_mfa_devices',
   'iam_remove_user_from_group',
   'iam_simulate_principal_policy',
   'iam_update_access_key',
@@ -136,6 +152,12 @@ const IDENTITY_CENTER_TOOL_IDS = [
   'identity_center_describe_user',
   'identity_center_describe_group',
   'identity_center_list_group_memberships',
+  'identity_center_create_group_membership',
+  'identity_center_create_user',
+  'identity_center_delete_group_membership',
+  'identity_center_delete_user',
+  'identity_center_list_group_memberships_for_member',
+  'identity_center_list_users',
 ] as const
 
 const SECRETS_MANAGER_TOOL_IDS = [
@@ -707,6 +729,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_execute_rtr_command',
   'crowdstrike_get_alert_details',
   'crowdstrike_get_case_details',
+  'crowdstrike_get_host_details',
   'crowdstrike_get_host_group_details',
   'crowdstrike_get_indicator_details',
   'crowdstrike_get_rtr_command_status',
@@ -719,6 +742,7 @@ const CROWDSTRIKE_TOOL_IDS = [
   'crowdstrike_query_alerts',
   'crowdstrike_query_cases',
   'crowdstrike_query_host_groups',
+  'crowdstrike_query_hosts',
   'crowdstrike_query_indicators',
   'crowdstrike_query_sensors',
   'crowdstrike_query_vulnerabilities',
@@ -1019,6 +1043,13 @@ const NETSUITE_TOOL_IDS = [
   'netsuite_upsert_record',
 ] as const
 
+const IRU_TOOL_IDS = ['iru_lock_device'] as const
+const JUMPCLOUD_TOOL_IDS = [
+  'jumpcloud_erase_device',
+  'jumpcloud_lock_device',
+  'jumpcloud_restart_device',
+  'jumpcloud_shutdown_device',
+] as const
 const OKTA_TOOL_IDS = ['okta_update_group'] as const
 const SALESFORCE_TOOL_IDS = ['salesforce_update_custom_field'] as const
 
@@ -1159,6 +1190,12 @@ const ZOOM_TOOL_IDS = ['zoom_get_meeting_recordings'] as const
 
 const ZOHO_DESK_TOOL_IDS = ['zoho_desk_get_attachment'] as const
 
+const FRESHSERVICE_TOOL_IDS = [
+  'freshservice_create_ticket',
+  'freshservice_reply_to_ticket',
+  'freshservice_add_ticket_note',
+] as const
+
 const WORDPRESS_TOOL_IDS = ['wordpress_upload_media'] as const
 
 const ELEVENLABS_TOOL_IDS = [
@@ -1189,6 +1226,8 @@ const GOOGLE_SLIDES_TOOL_IDS = ['google_slides_export_presentation'] as const
 
 const GOOGLE_VAULT_TOOL_IDS = ['google_vault_download_export_file'] as const
 
+const GOOGLE_WORKSPACE_ADMIN_TOOL_IDS = ['google_workspace_admin_update_user'] as const
+
 const GOOGLE_DRIVE_TOOL_IDS = [
   'google_drive_download',
   'google_drive_export',
@@ -1209,6 +1248,8 @@ const GITHUB_TOOL_IDS = [
 ] as const
 
 const TWILIO_VOICE_TOOL_IDS = ['twilio_voice_get_recording'] as const
+
+const DUO_TOOL_IDS = ['duo_send_push', 'duo_verify_passcode'] as const
 
 const PERSONA_TOOL_IDS = ['persona_import_accounts'] as const
 
@@ -1237,6 +1278,10 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_approve_access_request',
   'sailpoint_cancel_access_request',
   'sailpoint_decide_certification_review_items',
+  'sailpoint_disable_account',
+  'sailpoint_disable_identity',
+  'sailpoint_enable_account',
+  'sailpoint_enable_identity',
   'sailpoint_get_access_request_config',
   'sailpoint_get_account_selections',
   'sailpoint_get_access_profile',
@@ -1263,17 +1308,22 @@ const SAILPOINT_TOOL_IDS = [
   'sailpoint_list_entitlements',
   'sailpoint_list_identities',
   'sailpoint_list_identity_entitlements',
+  'sailpoint_list_identity_profiles',
+  'sailpoint_list_lifecycle_states',
   'sailpoint_list_pending_access_request_approvals',
   'sailpoint_list_roles',
   'sailpoint_list_sources',
   'sailpoint_load_accounts',
   'sailpoint_load_entitlements',
   'sailpoint_reject_access_request',
+  'sailpoint_remove_account',
   'sailpoint_request_access',
   'sailpoint_search',
   'sailpoint_search_aggregate',
   'sailpoint_search_count',
+  'sailpoint_set_lifecycle_state',
   'sailpoint_sign_off_certification',
+  'sailpoint_unlock_account',
 ] as const
 
 const LATEX_TOOL_IDS = ['latex_compile'] as const
@@ -1462,6 +1512,8 @@ const PALANTIR_FOUNDRY_TOOL_IDS = [
   'palantir_foundry_upload_attachment',
   'palantir_foundry_upload_dataset_file',
 ] as const
+
+const BAMBOOHR_TOOL_IDS = ['bamboohr_upload_employee_file'] as const
 
 const BOX_TOOL_IDS = ['box_upload_file'] as const
 
@@ -1816,6 +1868,12 @@ registerFamily(handlerLoaders, MICROSOFT_AD_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, NETSUITE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/netsuite/execute-tool')).executeNetsuiteTool
 })
+registerFamily(handlerLoaders, IRU_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/iru/execute-tool')).executeIruTool
+})
+registerFamily(handlerLoaders, JUMPCLOUD_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/jumpcloud/execute-tool')).executeJumpCloudTool
+})
 registerFamily(handlerLoaders, OKTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/okta/execute-tool')).executeOktaTool
 })
@@ -1879,6 +1937,9 @@ registerFamily(handlerLoaders, ZOOM_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, ZOHO_DESK_TOOL_IDS, async () => {
   return (await import('@/lib/internal/zoho-desk/execute-tool')).executeZohoDeskTool
 })
+registerFamily(handlerLoaders, FRESHSERVICE_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/freshservice/execute-tool')).executeFreshserviceTool
+})
 registerFamily(handlerLoaders, WORDPRESS_TOOL_IDS, async () => {
   return (await import('@/lib/internal/wordpress/execute-tool')).executeWordPressTool
 })
@@ -1903,6 +1964,10 @@ registerFamily(handlerLoaders, GOOGLE_SLIDES_TOOL_IDS, async () => {
 registerFamily(handlerLoaders, GOOGLE_VAULT_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-vault/execute-tool')).executeGoogleVaultTool
 })
+registerFamily(handlerLoaders, GOOGLE_WORKSPACE_ADMIN_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/google-workspace-admin/execute-tool'))
+    .executeGoogleWorkspaceAdminTool
+})
 registerFamily(handlerLoaders, GOOGLE_DRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/google-drive/execute-tool')).executeGoogleDriveTool
 })
@@ -1917,6 +1982,9 @@ registerFamily(handlerLoaders, GITHUB_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, TWILIO_VOICE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/twilio-voice/execute-tool')).executeTwilioVoiceTool
+})
+registerFamily(handlerLoaders, DUO_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/duo/execute-tool')).executeDuoTool
 })
 registerFamily(handlerLoaders, PERSONA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/persona/execute-tool')).executePersonaTool
@@ -1972,6 +2040,9 @@ registerFamily(handlerLoaders, SMTP_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, PALANTIR_FOUNDRY_TOOL_IDS, async () => {
   return (await import('@/lib/internal/palantir-foundry/execute-tool')).executePalantirFoundryTool
+})
+registerFamily(handlerLoaders, BAMBOOHR_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/bamboohr/execute-tool')).executeBambooHRTool
 })
 registerFamily(handlerLoaders, BOX_TOOL_IDS, async () => {
   return (await import('@/lib/internal/box/execute-tool')).executeBoxTool

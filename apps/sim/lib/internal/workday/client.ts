@@ -59,6 +59,7 @@ interface WorkdayWorkerDataSoap {
   Employment_Data?: Record<string, unknown>
   Compensation_Data?: WorkdayCompensationDataSoap
   Organization_Data?: Record<string, unknown>
+  Management_Chain_Data?: Record<string, unknown>
 }
 
 /**

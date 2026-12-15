@@ -7,6 +7,7 @@ import {
   toolCallArg,
   withSavedCredential,
 } from '@/blocks/utils'
+import { getTrigger } from '@/triggers'
 
 /**
  * Coerces a numeric subBlock value, dropping anything that is not a real number.
@@ -94,7 +95,11 @@ export const OktaBlock: BlockConfig = {
           { text: 'List the groups of user', field: 'userId', core: true },
           { text: ', up to', field: 'limit' },
         ],
+        okta_reactivate_user: [{ text: 'Reactivate user', field: 'userId', core: true }],
         okta_reset_password: [{ text: 'Reset the password of user', field: 'userId', core: true }],
+        okta_expire_password: [
+          { text: 'Expire the password of user', field: 'userId', core: true },
+        ],
         okta_delete_user: [{ text: 'Permanently delete user', field: 'userId', core: true }],
         okta_list_groups: [
           'List groups',
@@ -225,8 +230,10 @@ export const OktaBlock: BlockConfig = {
         { label: 'Deactivate User', id: 'okta_deactivate_user' },
         { label: 'Suspend User', id: 'okta_suspend_user' },
         { label: 'Unsuspend User', id: 'okta_unsuspend_user' },
+        { label: 'Reactivate User', id: 'okta_reactivate_user' },
         { label: 'Unlock User', id: 'okta_unlock_user' },
         { label: 'Reset Password', id: 'okta_reset_password' },
+        { label: 'Expire Password', id: 'okta_expire_password' },
         { label: 'Delete User', id: 'okta_delete_user' },
         { label: 'List Groups', id: 'okta_list_groups' },
         { label: 'Get Group', id: 'okta_get_group' },
@@ -353,9 +360,11 @@ export const OktaBlock: BlockConfig = {
           'okta_deactivate_user',
           'okta_suspend_user',
           'okta_unsuspend_user',
+          'okta_reactivate_user',
           'okta_unlock_user',
           'okta_list_user_groups',
           'okta_reset_password',
+          'okta_expire_password',
           'okta_delete_user',
           'okta_add_user_to_group',
           'okta_remove_user_from_group',
@@ -381,9 +390,11 @@ export const OktaBlock: BlockConfig = {
           'okta_deactivate_user',
           'okta_suspend_user',
           'okta_unsuspend_user',
+          'okta_reactivate_user',
           'okta_unlock_user',
           'okta_list_user_groups',
           'okta_reset_password',
+          'okta_expire_password',
           'okta_delete_user',
           'okta_add_user_to_group',
           'okta_remove_user_from_group',
@@ -500,6 +511,26 @@ export const OktaBlock: BlockConfig = {
       condition: { field: 'operation', value: ['okta_create_user', 'okta_update_user'] },
       mode: 'advanced',
     },
+    {
+      id: 'profileAttributes',
+      title: 'Profile Attributes',
+      type: 'code',
+      language: 'json',
+      placeholder:
+        '{\n  "employeeNumber": "1042",\n  "managerId": "00u1abc",\n  "costCenter": "CC-42"\n}',
+      description:
+        'Any other profile attributes to set, including custom attributes your org defines. The fields above take precedence over the same key here. On update, attributes left out keep their stored values.',
+      condition: { field: 'operation', value: ['okta_create_user', 'okta_update_user'] },
+      mode: 'advanced',
+    },
+    {
+      id: 'groupIds',
+      title: 'Group IDs',
+      type: 'short-input',
+      placeholder: 'Comma-separated group IDs to add the user to',
+      condition: { field: 'operation', value: 'okta_create_user' },
+      mode: 'advanced',
+    },
     /**
      * Okta's `activate` default is inverted between the two operations that take
      * it: creating a user activates unless told otherwise, enrolling a factor
@@ -568,8 +599,31 @@ export const OktaBlock: BlockConfig = {
       type: 'switch',
       condition: {
         field: 'operation',
-        value: ['okta_deactivate_user', 'okta_delete_user', 'okta_remove_user_from_app'],
+        value: [
+          'okta_deactivate_user',
+          'okta_delete_user',
+          'okta_remove_user_from_app',
+          'okta_reactivate_user',
+        ],
       },
+      mode: 'advanced',
+    },
+    {
+      id: 'tempPassword',
+      title: 'Set Temporary Password',
+      type: 'switch',
+      description:
+        'Replace the password with a temporary one, returned in the output, that the user must change at the next sign-in.',
+      condition: { field: 'operation', value: 'okta_expire_password' },
+      mode: 'advanced',
+    },
+    {
+      id: 'revokeSessions',
+      title: 'Sign Out Everywhere',
+      type: 'switch',
+      description:
+        'Also end every existing session of the user. With Expire Password, Okta allows this only together with Set Temporary Password.',
+      condition: { field: 'operation', value: ['okta_reset_password', 'okta_expire_password'] },
       mode: 'advanced',
     },
     // Group rule params
@@ -1045,8 +1099,10 @@ export const OktaBlock: BlockConfig = {
       'okta_deactivate_user',
       'okta_suspend_user',
       'okta_unsuspend_user',
+      'okta_reactivate_user',
       'okta_unlock_user',
       'okta_reset_password',
+      'okta_expire_password',
       'okta_delete_user',
       'okta_list_groups',
       'okta_get_group',
@@ -1187,6 +1243,22 @@ export const OktaBlock: BlockConfig = {
     mobilePhone: { type: 'string', description: 'Mobile phone number' },
     title: { type: 'string', description: 'Job title' },
     department: { type: 'string', description: 'Department' },
+    profileAttributes: {
+      type: 'json',
+      description: 'Other profile attributes to set, as a JSON object, including custom ones',
+    },
+    groupIds: {
+      type: 'string',
+      description: 'Comma-separated IDs of groups to add a new user to',
+    },
+    tempPassword: {
+      type: 'boolean',
+      description: 'Expire the password by replacing it with a temporary one',
+    },
+    revokeSessions: {
+      type: 'boolean',
+      description: 'Also end every existing session of the user',
+    },
     activate: { type: 'boolean', description: 'Activate user immediately on creation' },
     activateFactor: {
       type: 'boolean',
@@ -1197,7 +1269,8 @@ export const OktaBlock: BlockConfig = {
     sendEmail: { type: 'boolean', description: 'Whether to send email notification' },
     sendDeactivationEmail: {
       type: 'boolean',
-      description: 'Whether to send the deactivation or removal email notification',
+      description:
+        'Whether to send the email on operations where Okta does not send one by default (deactivate, delete, remove from app, reactivate)',
     },
     q: { type: 'string', description: 'Keyword search query' },
     after: { type: 'string', description: 'Cursor for the next page of users' },
@@ -1324,6 +1397,12 @@ export const OktaBlock: BlockConfig = {
       type: 'string',
       description: 'Password reset URL (when sendEmail is false)',
     },
+    reactivated: { type: 'boolean', description: 'Whether the user was reactivated' },
+    expired: { type: 'boolean', description: 'Whether the password was expired' },
+    tempPassword: {
+      type: 'string',
+      description: 'Temporary password (when Expire Password set one)',
+    },
     created: { type: 'string', description: 'Creation timestamp' },
     lastUpdated: { type: 'string', description: 'Last update timestamp' },
     events: {
@@ -1360,7 +1439,11 @@ export const OktaBlock: BlockConfig = {
       description:
         'Array of group rules (id, name, type, status, expression, assignUserToGroupIds, excludedUserIds)',
     },
-    profile: { type: 'json', description: 'Factor, application, or app user profile attributes' },
+    profile: {
+      type: 'json',
+      description:
+        'Profile attributes: the full user profile (including custom attributes) on Get, Create, and Update User; otherwise the factor, application, or app user profile',
+    },
     settings: { type: 'json', description: 'Application settings' },
     visibility: { type: 'json', description: 'Application visibility settings' },
     accessibility: { type: 'json', description: 'Application accessibility settings' },
@@ -1538,16 +1621,46 @@ export const OktaBlockMeta = {
   ],
 } as const satisfies BlockMeta
 
+const OKTA_TRIGGER_IDS = [
+  'okta_user_created',
+  'okta_user_activated',
+  'okta_user_deactivated',
+  'okta_user_suspended',
+  'okta_user_unsuspended',
+  'okta_user_reactivated',
+  'okta_user_deletion_initiated',
+  'okta_user_locked',
+  'okta_user_unlocked',
+  'okta_user_unlocked_by_admin',
+  'okta_user_password_reset',
+  'okta_user_password_updated',
+  'okta_user_profile_updated',
+  'okta_user_added_to_group',
+  'okta_user_removed_from_group',
+  'okta_user_assigned_to_app',
+  'okta_user_unassigned_from_app',
+  'okta_user_app_assignment_updated',
+  'okta_webhook',
+]
+
+const oktaSavedCredential = withSavedCredential(OktaBlock, {
+  id: 'credential',
+  type: 'oauth-input',
+  serviceId: 'okta',
+  title: 'Okta Credential',
+})
+
+/** Triggers live on V2 only. V2 spreads V1, so both blocks share every operation and output. */
 export const OktaV2Block: BlockConfig = {
   ...OktaBlock,
   type: 'okta_v2',
   authMode: AuthMode.OAuth,
   hideFromToolbar: false,
   sunset: undefined,
-  ...withSavedCredential(OktaBlock, {
-    id: 'credential',
-    type: 'oauth-input',
-    serviceId: 'okta',
-    title: 'Okta Credential',
-  }),
+  ...oktaSavedCredential,
+  subBlocks: [
+    ...oktaSavedCredential.subBlocks,
+    ...OKTA_TRIGGER_IDS.flatMap((triggerId) => getTrigger(triggerId).subBlocks),
+  ],
+  triggers: { enabled: true, available: [...OKTA_TRIGGER_IDS] },
 }

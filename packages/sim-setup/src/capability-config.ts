@@ -1280,6 +1280,10 @@ const OAUTH_CLIENT_SETUP_FIELDS = {
     SALESFORCE_CLIENT_ID: { input: 'text' },
     SALESFORCE_CLIENT_SECRET: { input: 'secret' },
   },
+  bamboohr: {
+    BAMBOOHR_CLIENT_ID: { input: 'text' },
+    BAMBOOHR_CLIENT_SECRET: { input: 'secret' },
+  },
   shopify: {
     SHOPIFY_CLIENT_ID: { input: 'text' },
     SHOPIFY_CLIENT_SECRET: { input: 'secret' },

@@ -15,6 +15,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 With this integration, you can:
 
 - **Triage alerts**: Search Falcon alerts with Falcon Query Language, pull full alert records by composite ID, and update status, assignment, tags, comments, and console visibility
+- **Find hosts**: Search hosts by hostname, IP address, platform, or any other Falcon Query Language filter, and read full host records, to get the host agent IDs that containment needs
 - **Respond on hosts**: Contain or lift containment on a host, and hide or unhide it from the Falcon console
 - **Manage host groups**: Search groups, read group details, and add or remove hosts from static groups
 - **Manage custom indicators**: Search, read, create, update, and delete indicators of compromise
@@ -25,14 +26,14 @@ With this integration, you can:
 
 Connect a Falcon API client once as a CrowdStrike credential: create the API client in Falcon under **Support and resources > API clients and keys**, then add its client ID and secret and choose the cloud your console signs in to. Sim checks the credential by requesting a token when you save it, and requests a new one before each 30-minute Falcon token expires. An MSSP parent CID can enter a member CID so every call acts on that one child CID. Workflows built with the earlier CrowdStrike block keep the client ID, secret, and cloud they entered in the block.
 
-Each operation maps to a specific Falcon API scope — for example `Alerts: Read` and `Alerts: Write`, `Hosts: Write` for containment, `Host groups: Read`/`Write`, `IOC Management: Read`/`Write`, `Vulnerabilities: Read`, `Real time response: Read`, and `Cases: Read`. Containment and indicator deletion change live protection behavior, so scope the API client to only the operations your workflows need.
+Each operation maps to a specific Falcon API scope — for example `Alerts: Read` and `Alerts: Write`, `Hosts: Read` for finding hosts, `Hosts: Write` for containment, `Host groups: Read`/`Write`, `IOC Management: Read`/`Write`, `Vulnerabilities: Read`, `Real time response: Read`, and `Cases: Read`. Containment and indicator deletion change live protection behavior, so scope the API client to only the operations your workflows need.
 
 Note that CrowdStrike decommissioned the legacy Detects API (September 30, 2025) and the CrowdScore Incidents API (March 9, 2026). This integration uses the current Alerts API and Case Management API in their place.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
 
-Triage alerts, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.
+Triage alerts, find hosts by hostname or other filters, contain hosts, manage host groups and custom indicators of compromise, review Spotlight vulnerabilities, run read-only Real Time Response commands, read Case Management cases, and query Identity Protection sensors.
 
 ## Actions
 
@@ -304,6 +305,31 @@ Get CrowdStrike Falcon Case Management case records for one or more case IDs (PO
 |   ↳ `slaName` | string | SLA name applied to the case |
 |   ↳ `isReadOnly` | boolean | Whether the case is read only |
 | `count` | number | Number of cases returned |
+| `errors` | array | Errors CrowdStrike returned alongside a partially successful response |
+|   ↳ `code` | number | CrowdStrike error code |
+|   ↳ `id` | string | Identifier the error applies to |
+|   ↳ `message` | string | Error message |
+
+</ReferenceDetails>
+
+### CrowdStrike Get Host Details
+
+Get CrowdStrike Falcon host records for one or more host agent IDs (POST /devices/entities/devices/v2), including hostname, status, platform, IP addresses, and last-seen time. Requires the "Hosts: Read" API scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `deviceIds` | json | Yes | JSON array of CrowdStrike host agent IDs \(up to 5000\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `devices` | array | CrowdStrike host records |
+| `count` | number | Number of host records returned |
 | `errors` | array | Errors CrowdStrike returned alongside a partially successful response |
 |   ↳ `code` | number | CrowdStrike error code |
 |   ↳ `id` | string | Identifier the error applies to |
@@ -771,6 +797,34 @@ Search CrowdStrike Falcon host groups with a Falcon Query Language filter and re
 | --------- | ---- | ----------- |
 | `hostGroupIds` | array | Host group IDs matching the query |
 | `count` | number | Number of host group IDs returned |
+| `pagination` | json | Pagination metadata \(limit, offset, total\) |
+|   ↳ `limit` | number | Page size used for the query |
+|   ↳ `offset` | number | Offset returned by CrowdStrike |
+|   ↳ `total` | number | Total records available |
+
+</ReferenceDetails>
+
+### CrowdStrike Query Hosts
+
+Search CrowdStrike Falcon hosts by hostname, IP, platform, or any other Falcon Query Language filter and return their host agent IDs (GET /devices/queries/devices/v1). The IDs are the ones Perform Host Action accepts, for example to contain a host. Requires the "Hosts: Read" API scope.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `filter` | string | No | Falcon Query Language filter over host fields, for example hostname:'LAPTOP-123' or local_ip:'10.0.0.5' |
+| `limit` | number | No | Maximum number of host agent IDs to return \(1-5000\) |
+| `offset` | number | No | Pagination offset for the host query |
+| `sort` | string | No | Sort expression such as "hostname.asc" or "status.desc" |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deviceIds` | array | Host agent IDs \(AIDs\) matching the query |
+| `count` | number | Number of host agent IDs returned |
 | `pagination` | json | Pagination metadata \(limit, offset, total\) |
 |   ↳ `limit` | number | Page size used for the query |
 |   ↳ `offset` | number | Offset returned by CrowdStrike |

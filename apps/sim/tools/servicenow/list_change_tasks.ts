@@ -1,3 +1,4 @@
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import { authParams } from '@/tools/servicenow/params'
 import type {
   ServiceNowChangeTaskListResponse,
@@ -25,6 +26,7 @@ export const listChangeTasksTool: ToolConfig<
   version: '1.0.0',
   effect: 'read',
   oauth: SERVICENOW_CREDENTIAL_OAUTH,
+  errorExtractor: ErrorExtractorId.SERVICENOW_ERRORS,
 
   params: {
     ...authParams,
