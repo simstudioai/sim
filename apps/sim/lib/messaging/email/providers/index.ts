@@ -3,6 +3,7 @@ import { createLogger } from '@sim/logger'
 import { wireServerFallback } from '@/lib/core/config/env-capabilities.server'
 import { createAzureProvider } from '@/lib/messaging/email/providers/azure'
 import { createGmailProvider } from '@/lib/messaging/email/providers/gmail'
+import { createMailkubeProvider } from '@/lib/messaging/email/providers/mailkube'
 import { createResendProvider } from '@/lib/messaging/email/providers/resend'
 import { createSesProvider } from '@/lib/messaging/email/providers/ses'
 import { createSmtpProvider } from '@/lib/messaging/email/providers/smtp'
@@ -16,6 +17,7 @@ const factories = {
   smtp: createSmtpProvider,
   azure: createAzureProvider,
   gmail: createGmailProvider,
+  mailkube: createMailkubeProvider,
 } satisfies FallbackFactories<typeof EMAIL_CAPABILITY, MailProvider>
 
 export const emailFallback = wireServerFallback<typeof EMAIL_CAPABILITY, MailProvider>({

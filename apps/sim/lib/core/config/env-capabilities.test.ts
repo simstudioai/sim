@@ -62,9 +62,10 @@ const READY_EMAIL_VALUES = {
     }),
     GMAIL_SENDER: 'mailer@example.com',
   },
+  mailkube: { MAILKUBE_API_KEY: 'mk_test' },
 } as const
 
-const EMAIL_PROVIDER_ORDER = ['resend', 'ses', 'smtp', 'azure', 'gmail'] as const
+const EMAIL_PROVIDER_ORDER = ['resend', 'ses', 'smtp', 'azure', 'gmail', 'mailkube'] as const
 const E2B_FUNCTION_TEMPLATE_ID = 'sim-function:00000000-0000-4000-8000-000000000001'
 const DAYTONA_FUNCTION_SNAPSHOT_ID = '00000000-0000-4000-8000-000000000002'
 
@@ -278,6 +279,7 @@ describe('env capabilities', () => {
           smtp: () => smtp,
           azure: () => null,
           gmail: () => null,
+          mailkube: () => null,
         },
         onFailure,
       })
@@ -304,6 +306,7 @@ describe('env capabilities', () => {
           smtp: () => null,
           azure: () => null,
           gmail: () => null,
+          mailkube: () => null,
         },
         onFailure,
       })
@@ -327,6 +330,7 @@ describe('env capabilities', () => {
           smtp: () => null,
           azure: () => null,
           gmail: () => null,
+          mailkube: () => null,
         },
         shouldFallback: () => false,
       })
@@ -346,6 +350,7 @@ describe('env capabilities', () => {
             smtp: () => null,
             azure: () => null,
             gmail: () => null,
+            mailkube: () => null,
           },
         })
       ).toThrow(/factory returned null/)

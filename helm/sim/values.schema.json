@@ -276,6 +276,10 @@
               "type": "string",
               "description": "Google Workspace user the Gmail service account impersonates when sending (e.g., noreply@yourdomain.com)."
             },
+            "MAILKUBE_API_KEY": {
+              "type": "string",
+              "description": "Mailkube API key for transactional emails."
+            },
             "GOOGLE_CLIENT_ID": {
               "type": "string",
               "description": "Google OAuth client ID"

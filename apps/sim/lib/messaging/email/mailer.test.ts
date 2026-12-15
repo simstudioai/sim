@@ -1,3 +1,4 @@
+import { jsonResponse } from '@sim/testing/helpers/http'
 import {
   emailUnsubscribeMock,
   emailUnsubscribeMockFns,
@@ -14,8 +15,11 @@ await vi.hoisted(async () => {
     AZURE_COMMUNICATION_EMAIL_DOMAIN: 'test.azurecomm.net',
     NEXT_PUBLIC_APP_URL: 'https://test.sim.ai',
     FROM_EMAIL_ADDRESS: 'Sim <noreply@sim.ai>',
+    MAILKUBE_API_KEY: 'mk_test',
   })
 })
+
+const { mockMailkubeFetch } = vi.hoisted(() => ({ mockMailkubeFetch: vi.fn<typeof fetch>() }))
 
 const mockSend = vi.fn()
 const mockBatchSend = vi.fn()
@@ -44,6 +48,18 @@ vi.mock('@azure/communication-email', () => {
         beginSend = (...args: any[]) => mockAzureBeginSend(...args)
       }
     ),
+  }
+})
+
+vi.mock('@mailkube/mailkube-node', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@mailkube/mailkube-node')>()
+  return {
+    ...actual,
+    Mailkube: class extends actual.Mailkube {
+      constructor(options: ConstructorParameters<typeof actual.Mailkube>[0]) {
+        super({ ...options, fetch: mockMailkubeFetch })
+      }
+    },
   }
 })
 
@@ -182,6 +198,25 @@ describe('mailer', () => {
 
       expect(result.success).toBe(true)
       expect(mockSend).toHaveBeenCalledWith(expect.objectContaining({ to: 'good@example.com' }))
+    })
+
+    it('falls back to Mailkube when the earlier providers fail', async () => {
+      mockSend.mockResolvedValueOnce({ data: null, error: { message: 'Resend is down' } })
+      mockAzurePollUntilDone.mockResolvedValueOnce({ status: 'Failed', id: 'azure-email-id' })
+      mockMailkubeFetch.mockResolvedValueOnce(jsonResponse({ id: 'mk-1' }))
+
+      const result = await sendEmail({ ...testEmailOptions, emailType: 'transactional' })
+
+      expect(result).toEqual({
+        success: true,
+        message: 'Email sent successfully via Mailkube',
+        data: { id: 'mk-1' },
+      })
+      const init = mockMailkubeFetch.mock.calls[0]?.[1]
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        to: 'test@example.com',
+        subject: 'Test Subject',
+      })
     })
   })
 })

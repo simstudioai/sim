@@ -16,7 +16,7 @@ Sim sends workspace invitations, email verification, password resets, and notifi
 
 There is no provider-selection flag. Every configured, usable provider participates in this fallback order:
 
-**Resend → AWS SES → SMTP → Azure Communication Services → Gmail**
+**Resend → AWS SES → SMTP → Azure Communication Services → Gmail → Mailkube**
 
 The first provider handles normal traffic. Later providers are tried only after a failure. Configure a single provider or verify the sender and permissions for every fallback you enable.
 
@@ -30,7 +30,7 @@ The first provider handles normal traffic. Later providers are tried only after 
 
 ## Configure a provider [#providers]
 
-<Tabs items={['Resend', 'AWS SES', 'SMTP', 'Azure ACS', 'Gmail']}>
+<Tabs items={['Resend', 'AWS SES', 'SMTP', 'Azure ACS', 'Gmail', 'Mailkube']}>
 <Tab value="Resend">
 
 ```bash
@@ -117,6 +117,18 @@ For a single-line JSON secret:
 ```bash
 jq -c . service-account-key.json
 ```
+
+</Tab>
+<Tab value="Mailkube">
+
+```bash
+MAILKUBE_API_KEY=mk_...
+FROM_EMAIL_ADDRESS="Sim <noreply@yourdomain.com>"
+```
+
+Verify your sending domain in Mailkube, then create an API key for that domain. A key sends only from its own domain, so `FROM_EMAIL_ADDRESS` must use it. See [Mailkube domain setup](https://docs.mailkube.com/docs/domains).
+
+Mailkube scans each message body before sending. It refuses a message that links to more than 20 domains or to a domain on a link-reputation blocklist, with `body_content_rejected` or `link_reputation_blocked`. Sim's own emails stay well inside this; a help or demo request that quotes many links can reach it. See [Mailkube API errors](https://docs.mailkube.com/api-reference/errors).
 
 </Tab>
 </Tabs>
