@@ -375,8 +375,8 @@ describe('member workspaces in PostgreSQL', () => {
       .where(eq(schema.subscription.referenceId, organizationId))
 
     expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('skipped')
-    /** Member workspaces still apply, so the load re-lists instead of making an ordinary one. */
-    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(true)
+    /** No member workspace is coming, so the load falls back to the ordinary creation policy. */
+    expect(await runtime.ensureViewerMemberWorkspace(userId)).toBe(false)
     expect(await memberWorkspaces(userId)).toHaveLength(0)
   })
 

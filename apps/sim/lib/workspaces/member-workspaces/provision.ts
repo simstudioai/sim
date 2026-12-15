@@ -163,9 +163,10 @@ export async function ensureMemberWorkspace({
 
 /**
  * Creates the viewer's member workspace when their workspace list is empty and the join's queued
- * creation has not run yet, so nobody lands on an empty list. Returns whether member workspaces
- * apply to the viewer, so the caller re-lists instead of creating an ordinary workspace even when
- * this creation lost a race or failed.
+ * creation has not run yet, so nobody lands on an empty list. Returns whether the viewer has a
+ * member workspace now, or one is still on its way because this creation failed, so the caller
+ * re-lists instead of creating an ordinary workspace. `false` when none applies: the setting is
+ * off, or the organization's plan no longer allows them, and the caller's own policy decides.
  */
 export async function ensureViewerMemberWorkspace(userId: string): Promise<boolean> {
   const [membership] = await db
@@ -182,13 +183,16 @@ export async function ensureViewerMemberWorkspace(userId: string): Promise<boole
     .limit(1)
   if (!membership) return false
   try {
-    await ensureMemberWorkspace({ organizationId: membership.organizationId, userId })
+    return (
+      (await ensureMemberWorkspace({ organizationId: membership.organizationId, userId })) !==
+      'skipped'
+    )
   } catch (error) {
     /** The join's queued creation or the next load retries; this load re-lists without it. */
     logger.warn('Could not create the viewer member workspace on load', {
       userId,
       error: getErrorMessage(error),
     })
+    return true
   }
-  return true
 }
