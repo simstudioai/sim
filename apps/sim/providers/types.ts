@@ -313,14 +313,14 @@ export class ProviderError extends Error {
   }
 
   /**
-   * `options.cause` should carry the error being wrapped. `name` is deliberately
-   * overwritten with `'ProviderError'`, so without a cause every classification the
-   * original carried — notably a transport `TimeoutError` — is lost to callers.
+   * `options.cause` is the error being wrapped, and is required: `name` is deliberately
+   * overwritten with `'ProviderError'`, so the original's classification (a transport
+   * `TimeoutError`, an upstream HTTP `status`) survives only on the cause.
    */
   constructor(
     message: string,
     timing: { startTime: string; endTime: string; duration: number },
-    options?: ErrorOptions
+    options: { cause: unknown }
   ) {
     super(message, options)
     this.name = 'ProviderError'

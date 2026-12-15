@@ -37,6 +37,7 @@ import {
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { classifyFailure } from '@/lib/core/errors/failure-log'
 import type { AgentTurnSession } from '@/lib/memory/agent-turn-session'
 import { SIM_AUTO_SYSTEM_PREAMBLE } from '@/lib/model-router/resolve'
 import * as userFileBase64 from '@/lib/uploads/utils/user-file-base64.server'
@@ -3167,6 +3168,19 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('Provider request timed out')
       expect(error.message).toContain('phase=reading-response-body')
       expect(error.message).toContain('status=200')
+    })
+
+    it("logs a rejected provider key as Sim's failure when the provider wraps it", async () => {
+      const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
+      mockGetProviderFromModel.mockReturnValue('openai')
+      const rejected = Object.assign(new Error('Invalid API key'), { status: 401 })
+      const wrapped = new Error(rejected.message, { cause: rejected })
+      wrapped.name = 'ProviderError'
+      mockExecuteProviderRequest.mockRejectedValueOnce(wrapped)
+
+      const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
+
+      expect(classifyFailure(error)).toBe('internal')
     })
 
     /**

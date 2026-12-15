@@ -1,5 +1,5 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { findCause, getErrorMessage, toError } from '@sim/utils/errors'
 import { isPlainRecord, isRecordLike, omit } from '@sim/utils/object'
 import { truncate } from '@sim/utils/string'
 import { markFailureKind } from '@/lib/core/errors/failure-log'
@@ -402,9 +402,13 @@ function describeProviderTransportFailure(error: Error): string | null {
   return null
 }
 
+/** A provider's 401, 402 or 403 at any depth: adapters keep the SDK error as the cause. */
 function isProviderKeyRejection(error: unknown): boolean {
-  const status = isRecordLike(error) ? error.status : undefined
-  return status === 401 || status === 402 || status === 403
+  const rejection = findCause(error, (link): link is Error => {
+    const status = isRecordLike(link) ? link.status : undefined
+    return status === 401 || status === 402 || status === 403
+  })
+  return rejection !== undefined
 }
 
 /**
