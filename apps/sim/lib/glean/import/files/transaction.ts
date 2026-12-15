@@ -19,6 +19,16 @@ import { lockFileDirectories } from '@/lib/workspace-files/locks'
 
 type FileRow = typeof workspaceFiles.$inferSelect
 
+/**
+ * The file's name with the ending this content needs: Glean may have a file today of what it had
+ * only as text before. One whose kind has not changed keeps whatever the person called it.
+ */
+function nameFor(row: FileRow, content: StagedFileContent): string {
+  if (row.contentType === content.contentType) return row.originalName
+  const stem = path.basename(row.originalName, path.extname(row.originalName))
+  return `${stem}${path.extname(content.name)}`
+}
+
 /** What became of one file, with the copy beside it, if it has one. */
 export type FileOutcome =
   | { outcome: 'created' | 'updated'; object: GleanImportObjectRef }
@@ -111,13 +121,10 @@ export class FileTransaction {
     return refTo(row, content)
   }
 
-  /**
-   * Gives a file the ending its new content needs: Glean may have a file today of what it had only
-   * as text before.
-   */
+  /** Gives a file the ending its new content needs. */
   private async renameFor(row: FileRow, content: StagedFileContent): Promise<void> {
-    const extension = path.extname(content.name)
-    const name = `${path.basename(row.originalName, path.extname(row.originalName))}${extension}`
+    const name = nameFor(row, content)
+    if (name === row.originalName) return
     try {
       await renameFileInTx(this.tx, this.owner, row.id, name)
     } catch (error) {
@@ -164,18 +171,21 @@ export class FileTransaction {
 
     const row = await this.lock(prior.object.id)
     if (!row) return { outcome: 'deleted_in_sim' }
-    if (prior.object.contentHash === hash) return { outcome: 'unchanged' }
     /** Moved out of the person's workspace, where it is no longer the import's to change. */
     if (row.workspaceId !== this.workspaceId) return { outcome: 'kept_sim_edit' }
     const edited = row.contentUpdatedAt.toISOString() !== prior.object.revision
+    /** Once there is a copy, that is what Glean's changes go to, even a change back. */
+    if (prior.object.contentHash === hash && !(edited && prior.conflictCopy)) {
+      return { outcome: 'unchanged' }
+    }
     if (!edited && !(await this.wasOpened(row))) {
-      if (row.contentType !== staged.contentType) await this.renameFor(row, staged)
+      await this.renameFor(row, staged)
       return { outcome: 'updated', object: await this.replace(row, staged) }
     }
 
     const copyTo = async (folderId: string | null): Promise<FileOutcome> => ({
       outcome: 'conflict_copy',
-      copy: await this.create(staged, folderId, copyName(row.originalName)),
+      copy: await this.create(staged, folderId, copyName(nameFor(row, staged))),
     })
     if (!prior.conflictCopy) return copyTo(row.folderId)
     if (prior.conflictCopy.contentHash === hash) return { outcome: 'kept_sim_edit' }
@@ -188,7 +198,7 @@ export class FileTransaction {
       return { outcome: 'kept_sim_edit' }
     }
     if (await this.wasOpened(copyRow)) return copyTo(copyRow.folderId)
-    if (copyRow.contentType !== staged.contentType) await this.renameFor(copyRow, staged)
+    await this.renameFor(copyRow, staged)
     return { outcome: 'conflict_copy', copy: await this.replace(copyRow, staged) }
   }
 

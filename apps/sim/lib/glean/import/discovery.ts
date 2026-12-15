@@ -27,11 +27,10 @@ import type {
  */
 const MAX_SHARED_ITEMS = 5_000
 
-/**
- * Pages of nothing new after which a listing is taken to be going round. A listing may run to any
- * length; only documents there is no room for can look like this in good faith.
- */
+/** Pages in a row of nothing new after which a listing is taken to be going round. */
 const MAX_STALE_PAGES = 2_000
+/** Documents there was no room for are not kept, so only their number can tell that they repeat. */
+const MAX_LEFT_OUT = 1_000_000
 
 const TITLE_MAX_LENGTH = 1_000
 const URL_MAX_LENGTH = 4_000
@@ -258,7 +257,9 @@ export async function recordPage(
             now
           )
         : await recordItems(tx, held, kind, refs, modeOf, now)
-    const stalePages = fresh ? 0 : listing.stalePages + 1
+    const leftOutSoFar = (listing.notImportable[GLEAN_IMPORT_SHARED_SECTION] ?? 0) + leftOut
+    const advanced = fresh || (leftOut > 0 && leftOutSoFar < MAX_LEFT_OUT)
+    const stalePages = advanced ? 0 : listing.stalePages + 1
     /** It leads nowhere, or round in a circle: there is no end of it to reach. */
     const broken =
       page.hasMore &&

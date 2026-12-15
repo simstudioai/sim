@@ -2,7 +2,7 @@ import type { GleanImportExtraObject } from '@sim/db/schema'
 import type { DbTransaction } from '@/lib/db/types'
 import { renderArtifact } from '@/lib/glean/import/files/render'
 import {
-  contentsOf,
+  contentsToCommit,
   discardFiles,
   type StagedFiles,
   stageFiles,
@@ -36,6 +36,7 @@ async function writeArtifact(
   { person, item, prior, destinations, staged }: GleanWriteInput<'artifact', StagedArtifact | null>
 ): Promise<GleanWriteResult> {
   if (!staged?.files.document) return { outcome: 'waiting', reason: 'no_personal_workspace' }
+  const contents = contentsToCommit(staged)
   const folderId = folderFor(item, destinations)
   const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
   const main = await files.write(staged.files.document, prior, folderId)
@@ -50,7 +51,7 @@ async function writeArtifact(
     const comments = await files.write(staged.files.comments, known, folderId)
     extraObjects = [asExtra(comments, before)]
   }
-  await files.finish(contentsOf(staged))
+  await files.finish(contents)
 
   switch (main.outcome) {
     case 'created':

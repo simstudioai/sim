@@ -157,6 +157,17 @@ describe('a document that changes in Glean', () => {
     })
   })
 
+  it('follows Glean back to what it said before, in the copy', async () => {
+    const [file] = await importNow(doc('one'))
+    await edit(file.id, 'my words')
+    await importNow(doc('two'))
+
+    expect(texts(await importNow(doc('one', { versionKey: 'back' })))).toEqual({
+      'Plan.md': 'my words',
+      'Plan (from Glean).md': 'one',
+    })
+  })
+
   it('never loses an edit that lands while the new version is being brought', async () => {
     const [file] = await importNow(doc('one'))
     glean.beforeRead = async () => {
@@ -255,6 +266,22 @@ describe('a document Glean has a file of only later', () => {
       'Other.md': 'Body of other',
     })
   })
+
+  it('gives the copy beside an edited file that ending too', async () => {
+    const [file] = await importNow(doc('text'))
+    await edit(file.id, 'my words')
+
+    const slides: GleanArtifactItem = {
+      ...doc('text'),
+      versionKey: 'file',
+      body: undefined,
+      file: { bytes: Buffer.from('slides'), fileName: 'x.pptx', mimeType: 'application/pptx' },
+    }
+    expect(texts(await importNow(slides))).toEqual({
+      'Plan.md': 'my words',
+      'Plan (from Glean).pptx': 'slides',
+    })
+  })
 })
 
 describe('storage', () => {
@@ -307,6 +334,21 @@ describe('storage', () => {
     await deleteUnusedBytes(held.key)
     expect(await cleanups(), 'now held by the file’s history').toBe(before)
     expect(deleted).toContain(staged.find(({ key }) => key !== held.key)?.key)
+  })
+
+  it('does not commit bytes that may have been deleted while the worker was held up', async () => {
+    const now = Date.now()
+    glean.beforeRead = () => {}
+    const { stage } = gleanFileWriter
+    const heldUp = vi.spyOn(gleanFileWriter, 'stage').mockImplementation(async (input) => {
+      const staged = await stage?.(input)
+      return staged ? { ...staged, stagedAt: now - 2 * 3_600_000 } : null
+    })
+    await importNow(doc('one'))
+    heldUp.mockRestore()
+
+    expect(await filesIn(workspaceId)).toEqual([])
+    expect((await itemsOf(person)).doc.pending).toBe(true)
   })
 
   const outboxEvents = async (eventType: string) =>

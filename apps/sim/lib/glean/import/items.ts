@@ -211,11 +211,9 @@ export async function importItem(
       await record(held, row, refusal)
       return 'settled'
     }
-    logger.error('Glean item could not be written', {
-      itemId: row.id,
-      kind: row.kind,
-      error: describeError(error),
-    })
+    /** Not its message, which may name the file, and so what the person called the document. */
+    const { name, code } = describeError(error)
+    logger.error('Glean item could not be written', { itemId: row.id, kind: row.kind, name, code })
     return 'unfinished'
   }
 }
@@ -224,10 +222,8 @@ async function discard(prepared: PreparedGleanItem, row: ItemRow): Promise<void>
   try {
     await prepared.discard()
   } catch (error) {
-    logger.error('What an item had staged could not be undone', {
-      itemId: row.id,
-      error: describeError(error),
-    })
+    const { name, code } = describeError(error)
+    logger.error('What an item had staged could not be undone', { itemId: row.id, name, code })
   }
 }
 

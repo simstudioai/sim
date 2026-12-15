@@ -21,11 +21,14 @@ import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 /** Long after any worker that stored bytes could still give them a file. */
 const UNUSED_AFTER_MS = 6 * 3_600_000
+/** A worker held up for longer than this stores them again, so it never commits deleted bytes. */
+const USABLE_FOR_MS = 3_600_000
 
 /** Files of one item, stored and waiting for a transaction to make them the person's. */
 export interface StagedFiles<Name extends string> {
   workspaceId: string
   files: Partial<Record<Name, StagedFileContent>>
+  stagedAt: number
 }
 
 /**
@@ -43,7 +46,7 @@ export async function stageFiles<Name extends string>(
   if (await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', organizationId)) {
     throw new OrchestrationError('forbidden', 'Your organization has turned off files for you')
   }
-  const staged: StagedFiles<Name> = { workspaceId, files: {} }
+  const staged: StagedFiles<Name> = { workspaceId, files: {}, stagedAt: Date.now() }
   try {
     for (const [name, file] of Object.entries(rendered) as [Name, RenderedFile | null][]) {
       if (!file) continue
@@ -71,7 +74,15 @@ export async function stageFiles<Name extends string>(
   }
 }
 
-export function contentsOf({ files }: StagedFiles<string>): StagedFileContent[] {
+/** The files to commit, refused once they are too old to be sure they are still there. */
+export function contentsToCommit(staged: StagedFiles<string>): StagedFileContent[] {
+  if (Date.now() - staged.stagedAt > USABLE_FOR_MS) {
+    throw new Error('Imported files were stored too long ago to commit')
+  }
+  return contentsOf(staged)
+}
+
+function contentsOf({ files }: StagedFiles<string>): StagedFileContent[] {
   return Object.values(files).filter((file) => file !== undefined)
 }
 
