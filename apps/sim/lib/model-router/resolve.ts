@@ -498,3 +498,38 @@ export async function resolveAutoModel(args: {
   const model = (await pickModelForTier(signals.mediaKind, decision.tier, canServe)) ?? anyServable
   return routed(model, decision.tier, decision.decidedBy, decision.cost, decision.usage)
 }
+
+/**
+ * Re-picks an Auto choice for a request whose files need more than the kind it was routed for,
+ * which happens when conversation memory replays an earlier turn's audio, video or document after
+ * routing ran on the new turn alone. Keeps the router's tier and picks from the wider kind's column
+ * as {@link resolveAutoModel} would have, without asking the router again; returns `routing`
+ * itself when its column already reads everything `mediaKind` needs.
+ */
+export async function widenAutoRouting(args: {
+  ctx: ExecutionContext
+  routing: AutoRoutingResult
+  /** The kind `routing` was resolved for. */
+  routedKind: AutoMediaKind
+  /** The kind of every file the request now carries. */
+  mediaKind: AutoMediaKind
+  fallbackModel: string
+}): Promise<AutoRoutingResult> {
+  const { ctx, routing, routedKind, mediaKind, fallbackModel } = args
+  const routedInputs = COLUMN_INPUTS[routedKind]
+  if (!isHosted || COLUMN_INPUTS[mediaKind].every((input) => routedInputs.includes(input))) {
+    return routing
+  }
+
+  const canServe = createServeCheck(ctx, mediaKind)
+  const tierModel = routing.tier ? await pickModelForTier(mediaKind, routing.tier, canServe) : null
+  const model = tierModel ?? (await pickFallbackModel(fallbackModel, canServe))
+  const tier = tierModel ? routing.tier : null
+  return {
+    ...routing,
+    model,
+    tier,
+    decidedBy: tierModel ? routing.decidedBy : 'fallback',
+    backups: await pickBackupModel(model, mediaKind, tier, canServe),
+  }
+}

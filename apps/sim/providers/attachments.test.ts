@@ -623,4 +623,16 @@ describe('which models can read an attachment', () => {
     expect(findUnreadableAttachment('gemini-3.8-flash', [mkv])).toContain('clip.mkv')
     expect(() => prepareProviderAttachments([mkv], 'google')).toThrow('video/x-matroska')
   })
+
+  it('leaves a mislabeled image to its bytes, which still deliver it as the PNG it is', () => {
+    const pngTypedAsIcon: UserFile = { ...imageFile, name: 'logo.ico', type: 'image/x-icon' }
+
+    for (const [model, providerId] of [
+      ['claude-sonnet-5-5', 'anthropic'],
+      ['bedrock/anthropic.claude-sonnet-5-5', 'bedrock'],
+    ] as const) {
+      expect(findUnreadableAttachment(model, [pngTypedAsIcon])).toBeNull()
+      expect(prepareProviderAttachments([pngTypedAsIcon], providerId)[0].mimeType).toBe('image/png')
+    }
+  })
 })

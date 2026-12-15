@@ -482,7 +482,9 @@ function listModelInputs(inputs: readonly ModelInput[]): string {
  * them all. It checks the kinds the model reads (its `inputs` in `models.ts`) and the formats its
  * provider's adapter delivers, from each file's name and declared type alone, so it runs before
  * anything is downloaded: the agent block calls it for the model it is about to run, and the
- * editor for the model the block has selected.
+ * editor for the model the block has selected. An image's format is left to its bytes, which
+ * {@link prepareProviderAttachments} reads after the download and which can correct a wrong
+ * declared type.
  */
 export function findUnreadableAttachment(
   model: string,
@@ -503,8 +505,16 @@ export function findUnreadableAttachment(
     if (!inputs.includes(contentType)) {
       return `Model "${model}" can't read ${MODEL_INPUT_NOUNS[contentType]} files such as "${file.name}". It reads ${listModelInputs(inputs)}.`
     }
-    const extension = getAttachmentExtension(file, mimeType)
-    if (!provider || !isMimeTypeSupportedByProvider(provider, mimeType, contentType, extension)) {
+    if (
+      !provider ||
+      (contentType !== 'image' &&
+        !isMimeTypeSupportedByProvider(
+          provider,
+          mimeType,
+          contentType,
+          getAttachmentExtension(file, mimeType)
+        ))
+    ) {
       return `Model "${model}" can't read "${file.name}": its provider doesn't accept ${mimeType} files.`
     }
   }

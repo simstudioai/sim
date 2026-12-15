@@ -418,11 +418,13 @@ export function FileUpload({
     const provider = findConfiguredModelProvider(modelValue)
     return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
   }, [modelValue, maxSize])
-  // sim-auto has no provider until routed, and routes to a model that reads what is attached.
+  // sim-auto has no provider until routed, and routes to a model that reads what is attached;
+  // a model given by reference is only known at run time, which checks it then.
   const unreadableFileWarning =
     checksModelInputs &&
     typeof modelValue === 'string' &&
     modelValue !== '' &&
+    !containsReference(modelValue) &&
     findConfiguredModelProvider(modelValue) !== null
       ? findUnreadableAttachment(modelValue, filesArray)
       : null

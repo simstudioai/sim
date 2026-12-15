@@ -35,6 +35,7 @@ import {
   type AutoRoutingSignals,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
+  widenAutoRouting,
 } from '@/lib/model-router/resolve'
 import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
@@ -206,12 +207,18 @@ function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
 }
 
 /**
- * Fails before anything is downloaded when `model` cannot read a file the request would send, so
- * the error names the file and the model instead of surfacing as the provider's refusal.
+ * Fails before anything is downloaded when `model` cannot read a file on a user turn, so the error
+ * names the file and the model instead of surfacing as the provider's refusal. Every provider sends
+ * user turns' files; some adapters drop other roles' files, and those that send them check their
+ * format as they do, so other roles' files are left to the adapter.
  */
 function assertModelReadsAttachments(model: string, messages: Message[] | undefined): void {
   if (!messages?.some((message) => message.files?.length)) return
-  const reason = findUnreadableAttachment(model, selectReplayAttachments(messages).flat())
+  const replayed = selectReplayAttachments(messages)
+  const reason = findUnreadableAttachment(
+    model,
+    messages.flatMap((message, index) => (message.role === 'user' ? replayed[index] : []))
+  )
   if (reason) throw new Error(reason)
 }
 
@@ -510,20 +517,23 @@ export class AgentBlockHandler implements BlockHandler {
 
       let model = configuredModel
       let autoRouting: AutoRoutingResult | null = null
+      let autoRoutedKind: AutoMediaKind = 'none'
       if (isAutoModel(configuredModel)) {
+        const signals = this.buildAutoRoutingSignals(
+          {
+            ...modelInputs,
+            systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
+            userPrompt: filteredInputs.userPrompt
+              ? modelInputs.userPrompt
+              : filteredInputs.userPrompt,
+          },
+          responseFormat
+        )
+        autoRoutedKind = signals.mediaKind
         autoRouting = await resolveAutoModel({
           ctx,
           blockId: block.id,
-          signals: this.buildAutoRoutingSignals(
-            {
-              ...modelInputs,
-              systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
-              userPrompt: filteredInputs.userPrompt
-                ? modelInputs.userPrompt
-                : filteredInputs.userPrompt,
-            },
-            responseFormat
-          ),
+          signals,
           fallbackModel: resolveDeploymentDefaultModel(),
         })
         model = autoRouting.model
@@ -555,7 +565,7 @@ export class AgentBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
 
-      const providerId = getProviderFromModel(model)
+      let providerId = getProviderFromModel(model)
       const formatted = await this.formatTools(
         ctx,
         filteredInputs.tools || [],
@@ -615,6 +625,31 @@ export class AgentBlockHandler implements BlockHandler {
         agentConversation,
         storedConversation
       )
+      if (autoRouting) {
+        const routed = autoRouting
+        autoRouting = await widenAutoRouting({
+          ctx,
+          routing: routed,
+          routedKind: autoRoutedKind,
+          mediaKind: this.resolveMediaKind(
+            messagesWithInputFiles?.flatMap((message) => message.files ?? []) ?? []
+          ),
+          fallbackModel: resolveDeploymentDefaultModel(),
+        })
+        if (autoRouting.model !== routed.model) {
+          model = autoRouting.model
+          await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
+          providerId = getProviderFromModel(model)
+          logger.info(
+            'Re-resolved sim-auto model for files replayed from memory',
+            projectAgentDiagnosticMetadata(
+              ctx,
+              { blockId: block.id, model, tier: autoRouting.tier },
+              { blockId: block.id, tier: autoRouting.tier }
+            )
+          )
+        }
+      }
       assertModelReadsAttachments(model, messagesWithInputFiles)
       /**
        * The primary hydrates before the registries settle and fork, as it always
@@ -800,30 +835,32 @@ export class AgentBlockHandler implements BlockHandler {
       lastMessage,
       messageCount: (inputs.messages?.length ?? 0) + (inputs.userPrompt ? 1 : 0),
       toolNames: (inputs.tools ?? []).map((t) => t.title || t.type || 'tool'),
-      mediaKind: this.resolveMediaKind(inputs, normalizedFiles),
+      mediaKind: this.resolveMediaKind([
+        ...(Array.isArray(normalizedFiles)
+          ? (normalizedFiles as Array<{ name?: string; type?: string }>)
+          : []),
+        ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
+      ]),
       hasResponseFormat: Boolean(responseFormat),
       approxInputTokens: Math.ceil(approxChars / 4),
     }
   }
 
   /**
-   * Classifies what the block attaches, which decides the sim-auto pool column.
+   * Classifies what a request attaches, which decides the sim-auto pool column.
    *
-   * Media reaches the provider by two routes — the block's `files` input and
-   * files already carried on inbound messages (chat deployments, memory, an
-   * upstream block feeding `messages`) — and both count. A file whose MIME type
-   * is missing or unrecognized counts as `file`, the column served by the
-   * providers that accept the most input types, because the alternative is
-   * handing a document to a model whose API models no such content part.
+   * Media reaches the provider by three routes — the block's `files` input,
+   * files already carried on inbound messages (chat deployments, an upstream
+   * block feeding `messages`), and files conversation memory replays — and all
+   * count: routing sees the first two, and the request built with memory is
+   * classified again before it runs. A file whose MIME type is missing or
+   * unrecognized counts as `file`, the column served by the providers that
+   * accept the most input types, because the alternative is handing a document
+   * to a model whose API models no such content part.
    */
-  private resolveMediaKind(inputs: AgentInputs, normalizedFiles: unknown): AutoMediaKind {
-    const attached: Array<{ name?: string; type?: string }> = [
-      ...(Array.isArray(normalizedFiles)
-        ? (normalizedFiles as Array<{ name?: string; type?: string }>)
-        : []),
-      ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
-    ]
-
+  private resolveMediaKind(
+    attached: ReadonlyArray<{ name?: string; type?: string }>
+  ): AutoMediaKind {
     if (attached.length === 0) return 'none'
 
     const mimeTypes = attached.map((file) =>

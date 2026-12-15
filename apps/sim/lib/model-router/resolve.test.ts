@@ -28,6 +28,7 @@ import {
   type AutoRoutingSignals,
   addAutoRoutingCost,
   resolveAutoModel,
+  widenAutoRouting,
 } from '@/lib/model-router/resolve'
 import { ModelRouterRequest } from '@/lib/mothership/generated/model-router'
 import type { ExecutionContext } from '@/executor/types'
@@ -389,5 +390,37 @@ describe('resolveAutoModel', () => {
       fallbackModel: 'caller-fallback',
     })
     expect(result).toMatchObject({ model: 'fireworks/kimi-k3.1-pro', tier: '1', decidedBy: 'llm' })
+  })
+})
+
+describe('widenAutoRouting', () => {
+  beforeEach(() => {
+    mockGetMothershipBaseURL.mockResolvedValue('https://copilot.test')
+    mockValidateModelProvider.mockResolvedValue(undefined)
+    mockGetProviderFromModel.mockImplementation(providerOf)
+    mockHasHostedModelKey.mockResolvedValue(true)
+  })
+
+  it('moves a text turn whose memory replays a video to the media column at the same tier', async () => {
+    mockFetchWorker.mockResolvedValue(routerResponse({ choice: '2' }))
+    const routing = await resolveAutoModel({
+      ctx,
+      blockId: 'b1',
+      signals: makeSignals({ mediaKind: 'none' }),
+      fallbackModel: 'claude-sonnet-5',
+    })
+    expect(routing.model).toBe('fireworks/glm-5.3')
+
+    const widened = await widenAutoRouting({
+      ctx,
+      routing,
+      routedKind: 'none',
+      mediaKind: 'media',
+      fallbackModel: 'claude-sonnet-5',
+    })
+
+    expect(widened).toMatchObject({ model: 'gemini-4-hydrogen', tier: '2', decidedBy: 'llm' })
+    expect(widened.backups).toEqual([])
+    expect(mockFetchWorker).toHaveBeenCalledTimes(1)
   })
 })

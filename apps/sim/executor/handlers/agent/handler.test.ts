@@ -33,6 +33,7 @@ import {
   expect,
   it,
   type Mock,
+  onTestFinished,
   vi,
 } from 'vitest'
 import { resetDeploymentShape } from '@/lib/core/config/deployment-shape'
@@ -1387,6 +1388,44 @@ describe('AgentBlockHandler', () => {
           'gemini-3.8-flash',
         ])
         expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
+      it('runs an Auto follow-up on a model that can watch the video its memory replays', async () => {
+        setEnvFlags({ isHosted: true })
+        const fetch = vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([
+          { role: 'user', content: 'What happens here?', files: [video] },
+          { role: 'assistant', content: 'A cat jumps onto a table.' },
+        ])
+        const append = vi.spyOn(agentMemory.memoryService, 'appendToMemory').mockResolvedValue()
+        onTestFinished(() => {
+          fetch.mockRestore()
+          append.mockRestore()
+        })
+        mockExecuteProviderRequest.mockResolvedValueOnce(providerResponse('gemini-3.8-flash'))
+
+        await handler.execute(mockContext, mockBlock, {
+          model: SIM_AUTO_MODEL_ID,
+          memoryType: 'conversation',
+          conversationId: 'conversation-1',
+          userPrompt: 'And then what?',
+        })
+
+        const [[provider, request]] = mockExecuteProviderRequest.mock.calls
+        expect([provider, request.model]).toEqual(['google', 'gemini-3.8-flash'])
+      })
+
+      it('leaves a video on an assistant turn to a provider that does not send it', async () => {
+        await expect(
+          handler.execute(mockContext, mockBlock, {
+            ...baseInputs,
+            userPrompt: undefined,
+            messages: [
+              { role: 'user', content: 'Make a short clip.' },
+              { role: 'assistant', content: 'Here it is.', files: [video] },
+              { role: 'user', content: 'Describe it in one line.' },
+            ],
+          })
+        ).resolves.toMatchObject({ content: 'Mocked response content' })
       })
     })
 
