@@ -21,6 +21,10 @@ export interface DirectoryPerson {
   startDate: string | null
   /** IANA time zone, when the source records one. */
   timezone: string | null
+  costCenter: string | null
+  division: string | null
+  /** Such as Employee or Contractor: Okta and SCIM `userType`, Entra `employeeType`. */
+  employeeType: string | null
   /** Fields the source returned unusable, which the reader left empty. */
   clearedFields: DirectoryIssueField[]
 }

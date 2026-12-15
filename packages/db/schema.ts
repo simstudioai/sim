@@ -2679,6 +2679,10 @@ export const peopleDirectoryEntry = pgTable(
     startDate: date('start_date'),
     /** IANA time zone the source records for the person. */
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    /** The worker type the source records, such as Employee or Contractor. */
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2724,6 +2728,9 @@ export const peopleDirectoryStage = pgTable(
     location: text('location'),
     startDate: date('start_date'),
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),

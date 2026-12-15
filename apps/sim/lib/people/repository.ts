@@ -43,15 +43,15 @@ const FIELD_COLUMNS = [
   ['title', sql`p.title`],
   ['department', sql`p.department`],
   ['location', sql`p.location`],
+  ['costCenter', sql`p.cost_center`],
+  ['division', sql`p.division`],
+  ['employeeType', sql`p.employee_type`],
 ] as const
 
-export interface PeopleFieldFilters {
-  name?: string
-  email?: string
-  title?: string
-  department?: string
-  location?: string
-}
+/** One filter per searched field, plus `email`, which matches the whole address. */
+export type PeopleFieldFilters = Partial<
+  Record<(typeof FIELD_COLUMNS)[number][0] | 'email', string>
+>
 const MAX_CHAIN_DEPTH = 25
 const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
@@ -166,7 +166,7 @@ function profileRelations(source = sql`links`) {
         CASE WHEN d.source = 'scim' THEN coalesce(d.location, mp.location)
           WHEN d.id IS NULL THEN mp.location ELSE d.location END AS location,
         coalesce(d.start_date, mp.start_date) AS start_date, m.created_at AS joined_at,
-        d.timezone
+        d.timezone, d.cost_center, d.division, d.employee_type
       FROM ${source} l
       LEFT JOIN LATERAL (SELECT user_id, created_at FROM ${member} WHERE id = l.member_id LIMIT 1) m ON true
       LEFT JOIN LATERAL (SELECT name, email, image FROM ${user} WHERE id = m.user_id LIMIT 1) u ON true
@@ -185,6 +185,7 @@ function profileRelations(source = sql`links`) {
 const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
   p.department, p.location, p.start_date::text AS "startDate",
   coalesce(p.timezone, slack.timezone) AS timezone,
+  p.cost_center AS "costCenter", p.division, p.employee_type AS "employeeType",
   slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
   p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
@@ -342,6 +343,9 @@ export type DirectoryIdentity = Pick<
   | 'email'
   | 'title'
   | 'department'
+  | 'costCenter'
+  | 'division'
+  | 'employeeType'
   | 'location'
   | 'slackUserId'
   | 'slackTeamId'
@@ -389,6 +393,7 @@ export async function resolveDirectoryIdentities(
     ? await db.execute<DirectoryIdentity & { foldedEmail: string }>(sql`
         WITH ${identityRelations(organizationId)}, ${profileRelations()}
         SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
+          p.cost_center AS "costCenter", p.division, p.employee_type AS "employeeType",
           slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
           to_jsonb(manager) AS manager, ${foldedEmail(sql`p.email`)} AS "foldedEmail"
         FROM people p ${personJoins(organizationId)}
