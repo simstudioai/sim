@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access|project-files|markdown-viewer|workflow-code-ui|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,7 +21,7 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access|project-files|markdown-viewer|workflow-code-ui|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
@@ -31,6 +31,8 @@ case "$group" in
   assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
+  markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
+  markdown-viewer-webkit) group_browsers=(--only-shell webkit) ;;
   *) group_browsers=() ;;
 esac
 if [ "${2:-}" = --install-browsers ]; then
@@ -311,12 +313,13 @@ case "$group" in
     esac
     ;;
 
-  browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-access)
+  browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access)
     extension_group=all
     case "$group" in
       browser-extension-native) extension_group=native ;;
       browser-extension-navigation) extension_group=navigation ;;
       browser-extension-composer) extension_group=composer ;;
+      browser-extension-capture) extension_group=capture ;;
       browser-extension-access) extension_group=access ;;
     esac
     export NEXT_PUBLIC_FORCE_HOSTED=false
@@ -353,19 +356,23 @@ JS
       bun --no-env-file scripts/test-project-files-e2e.ts
     ;;
 
-  markdown-viewer)
+  # CI runs each browser as its own group, on its own app and database.
+  markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit)
+    markdown_browser=''
+    if [ "$group" != markdown-viewer ]; then markdown_browser=${group#markdown-viewer-}; fi
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=markdown-viewer-http-ci-local-secret-at-least-32-characters
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3027 SOCKET_SERVER_URL=http://127.0.0.1:3027
-    start_browser_install markdown-viewer "${group_browsers[@]}"
-    start_app markdown-viewer 3026 'Markdown viewer' record-http-status
-    start_realtime markdown-viewer 3027
+    start_browser_install "$group" "${group_browsers[@]}"
+    start_app "$group" 3026 'Markdown viewer' record-http-status
+    start_realtime "$group" 3027
     wait_for_browsers
+    MARKDOWN_VIEWER_E2E_BROWSER="$markdown_browser" \
     MARKDOWN_VIEWER_E2E_BASE_URL="$NEXT_PUBLIC_APP_URL" \
     MARKDOWN_VIEWER_E2E_DATABASE_URL="$DATABASE_URL" \
     MARKDOWN_VIEWER_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
-    MARKDOWN_VIEWER_E2E_REPORT_PATH="$report_dir/markdown-viewer-ui-report.json" \
+    MARKDOWN_VIEWER_E2E_REPORT_PATH="$report_dir/$group-ui-report.json" \
       bun run test:markdown-viewer:e2e
     ;;
 
