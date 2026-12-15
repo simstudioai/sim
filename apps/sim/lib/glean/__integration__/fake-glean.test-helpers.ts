@@ -21,6 +21,10 @@ export interface FakeArtifact {
   files?: { id: string; name: string; mimeType: string; bytes: Buffer; size?: number }[]
   threads?: string
   deleted?: boolean
+  /** Set for one that opens but that no search finds. */
+  unlisted?: boolean
+  /** What search shows of its text, when that is not all of it. */
+  snippet?: string
   /** Where its page is, when that is not the library. */
   path?: string
 }
@@ -224,6 +228,7 @@ export class FakeGlean {
             'versions[1]:',
             `  - contentSize: ${artifact.text?.length ?? 0}`,
             `    createdAt: ${quote(artifact.created)}`,
+            `    updatedAt: ${quote(artifact.updated)}`,
             '    createdBy:',
             `      email: ${(artifact.mine ?? artifact.owner === ME.name) ? ME.email : 'kim@acme.example'}`,
             `      name: ${artifact.owner}`,
@@ -267,11 +272,12 @@ export class FakeGlean {
             link: this.link(`transcript/${item.id}`),
           }))
         : this.artifacts
-            .filter(({ deleted }) => !deleted)
+            .filter(({ deleted, unlisted }) => !deleted && !unlisted)
             .filter(({ type }) => filter === undefined || filter === `type:${type}`)
             .filter(({ owner, mine }) => args.owner !== 'me' || (mine ?? owner === ME.name))
             .map((item) => ({
               ...item,
+              text: item.snippet ?? item.text,
               link: item.path ? `${this.origin}${item.path}` : this.link(item.id),
             }))
     const found = listed

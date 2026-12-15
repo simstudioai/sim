@@ -38,6 +38,7 @@ const versionsSchema = z.object({
       z.object({
         version: z.number(),
         createdAt: dateSchema.optional(),
+        updatedAt: dateSchema.optional(),
         createdBy: personSchema.optional(),
         contentSize: z.number().optional(),
       })
@@ -140,6 +141,20 @@ function fileUrisOf(artifactId: string, answer: GleanToolAnswer, files: { uri?: 
 }
 
 /**
+ * An artifact's versions, oldest first: their dates, sizes and makers, and none of its content.
+ *
+ * @throws {GleanGoneError} If Glean no longer has it.
+ */
+export async function readGleanArtifactHistory(mcp: GleanMcp, artifactId: string) {
+  const { versions } = parseGleanAnswer(
+    'list_artifact_versions',
+    versionsSchema,
+    await mcp.call('list_artifact_versions', { artifact_id: artifactId }, { looksUpItem: true })
+  )
+  return [...versions].sort((a, b) => a.version - b.version)
+}
+
+/**
  * Reads the latest version of an artifact in full, as text or as the file it is.
  *
  * `get_artifact_version` is the only tool that promises the whole text and the only way to a file.
@@ -153,14 +168,8 @@ export async function readGleanArtifact(
   if (!ARTIFACT_ID.test(artifactId)) {
     throw new GleanUnreadableError('unexpected_shape', 'search: link')
   }
-  const history = await unlessRefused(async () =>
-    parseGleanAnswer(
-      'list_artifact_versions',
-      versionsSchema,
-      await mcp.call('list_artifact_versions', { artifact_id: artifactId }, { looksUpItem: true })
-    )
-  )
-  const versions = [...(history.value?.versions ?? [])].sort((a, b) => a.version - b.version)
+  const history = await unlessRefused(() => readGleanArtifactHistory(mcp, artifactId))
+  const versions = history.value ?? []
   const latest = versions.at(-1)
   const current = latest
     ? await unlessRefused(async () => {

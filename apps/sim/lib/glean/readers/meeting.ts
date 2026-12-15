@@ -1,8 +1,18 @@
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { z } from 'zod'
-import { gleanArtifactIdOf, gleanDocumentsSchema, readGleanArtifact } from '@/lib/glean/artifacts'
-import { GleanGoneError, GleanUnreadableError, unlessWithheld } from '@/lib/glean/errors'
+import {
+  gleanArtifactIdOf,
+  gleanDocumentsSchema,
+  readGleanArtifact,
+  readGleanArtifactHistory,
+} from '@/lib/glean/artifacts'
+import {
+  GleanGoneError,
+  GleanUnreadableError,
+  unlessRefused,
+  unlessWithheld,
+} from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import { searchAllOfGlean } from '@/lib/glean/search'
@@ -18,13 +28,13 @@ import type {
 const MINUTE_MS = 60 * 1000
 const DAY_MS = 24 * 60 * MINUTE_MS
 const TRANSCRIPTS_PER_READ = 10
-const TRANSCRIPT_READS_AT_ONCE = 4
+const LOOKUPS_AT_ONCE = 4
 
 /** Glean opens the notes with the recording, so they are made within seconds of each other. */
 const NOTES_OPENED_WITHIN_MS = 5_000
 /** The longest meeting whose notes and summary are joined by their title alone. */
 const LONGEST_MEETING_MS = 4 * 60 * MINUTE_MS
-/** The section every summary Glean writes has, as the search tool shows it. */
+/** The section every summary Glean writes has. */
 const SUMMARY_SECTION = /^#{1,6}\s+meeting flow\s*$/im
 const PART_ATTACHMENT = /^ARTIFACTS_scribe_([\w-]+)$/
 
@@ -35,12 +45,15 @@ interface Part {
   link: string
   createdAt?: Date
   updatedAt: Date
+  /** As far as the search result shows. A part that does not may still turn out to be one. */
   readsAsSummary: boolean
 }
 
 type MeetingParts = GleanMeetingPartsOf<Part>
 
 interface Transcript {
+  title: string
+  link: string
   /** When the recording started. */
   createdAt?: Date
   /** When it ended, unless the transcript was changed later. */
@@ -88,6 +101,7 @@ function openedWithRecording(part: Part, transcript: Transcript | undefined): bo
 /**
  * Says what a part with no partner is. People a meeting is shared with see its summary and never
  * its notes, so a part is the summary only when there is evidence for it, and the notes otherwise.
+ * Reading the part in full can still show that such notes are the summary.
  */
 function loneMeeting(part: Part, transcript?: Transcript): MeetingParts {
   return part.readsAsSummary && !openedWithRecording(part, transcript)
@@ -168,7 +182,12 @@ function refOf({ summary, notes }: MeetingParts): GleanMeetingRef {
   return {
     kind: 'meeting',
     externalId: main.id,
-    versionKey: [summary, notes].map((part) => part?.updatedAt.toISOString() ?? '-').join('|'),
+    // In the order of their IDs, so that it stays the same whichever part turns out to be which.
+    versionKey: [summary, notes]
+      .filter(isDefined)
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .map((part) => part.updatedAt.toISOString())
+      .join('|'),
     title: main.title,
     sourceUrl: main.link,
     updatedAt,
@@ -197,7 +216,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         gleanDocumentsSchema,
         await mcp.call('read_document', { urls: batch.map(({ link }) => link) })
       )
-      return batch.flatMap(({ link, createdAt, updatedAt }) => {
+      return batch.flatMap(({ title, link, createdAt, updatedAt }) => {
         const document = documents.find(({ url }) => url === link)
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         // One that cannot be read joins nothing, and says nothing about having no parts.
@@ -205,11 +224,31 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )
-        return [{ createdAt, updatedAt, partIds }]
+        return [{ title, link, createdAt, updatedAt, partIds }]
       })
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
-    return (await mapWithConcurrency(batches, TRANSCRIPT_READS_AT_ONCE, readBatch)).flat()
+    return (await mapWithConcurrency(batches, LOOKUPS_AT_ONCE, readBatch)).flat()
+  }
+
+  /**
+   * A part that a transcript names and search does not find, such as short notes. Its history has
+   * its dates and not its text; its title is the transcript's, as a listed part's is.
+   */
+  const findPart = async (transcript: Transcript, id: string): Promise<Part[]> => {
+    try {
+      const { value } = await unlessRefused(() => readGleanArtifactHistory(mcp, id))
+      const latest = value?.at(-1)
+      const updatedAt = latest?.updatedAt ?? latest?.createdAt
+      if (!updatedAt || latest?.contentSize === 0) return []
+      const link = new URL(`/library/${id}`, transcript.link).href
+      const { title } = transcript
+      const createdAt = value?.[0].createdAt
+      return [{ id, title, link, createdAt, updatedAt, readsAsSummary: false }]
+    } catch (error) {
+      if (error instanceof GleanGoneError) return []
+      throw error
+    }
   }
 
   const readPart = async (
@@ -277,9 +316,17 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         owner: 'me',
         filter: 'type:scribe',
       })
-      const parts = listed.map(partOf)
-      const ids = new Set(parts.map(({ id }) => id))
+      const found = listed.map(partOf)
+      const foundIds = new Set(found.map(({ id }) => id))
       const transcripts = await readTranscripts()
+      const unlisted = transcripts.flatMap((transcript) =>
+        transcript.partIds.filter((id) => !foundIds.has(id)).map((id) => [transcript, id] as const)
+      )
+      const added = await mapWithConcurrency(unlisted, LOOKUPS_AT_ONCE, ([transcript, id]) =>
+        findPart(transcript, id)
+      )
+      const parts = [...found, ...added.flat()]
+      const ids = new Set(parts.map(({ id }) => id))
       return {
         refs: groupIntoMeetings(parts, transcripts).map(refOf),
         hasMore: false,
@@ -294,7 +341,11 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         readPart(ref.parts.summary, ref.sourceUrl),
         readPart(ref.parts.notes, ref.sourceUrl),
       ])
-      const parts = partsOf(summary?.part, notes?.part)
+      // A part listed alone was called the notes for want of evidence, and its full text has that.
+      const isSummary = !ref.parts.summary && SUMMARY_SECTION.test(notes?.part.markdown ?? '')
+      const parts = isSummary
+        ? partsOf(notes?.part, undefined)
+        : partsOf(summary?.part, notes?.part)
       const madeAt = [summary?.createdAt, notes?.createdAt]
         .filter(isDefined)
         .sort((a, b) => a.getTime() - b.getTime())[0]

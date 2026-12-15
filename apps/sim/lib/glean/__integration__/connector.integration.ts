@@ -368,6 +368,97 @@ describe('meetings', () => {
     expect(asMeeting(summary).parts.summary?.externalId).toBe(SUMMARY)
   })
 
+  it('knows a summary by its full text when the search result does not show enough of it', async () => {
+    const truncated = { ...summaryPart(), snippet: 'We chose the blue boat.…' }
+    glean.artifacts = [truncated]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    const result = await session.read(ref)
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: {
+        externalId: SUMMARY,
+        versionKey: ref.versionKey,
+        parts: { summary: { ...asMeeting(ref).parts.notes, markdown: SUMMARY_TEXT } },
+      },
+    })
+    expect(JSON.stringify(result)).not.toContain('"notes"')
+
+    // However the part is called in a listing, it is the same meeting at the same version.
+    expect((await openSession().discover('meeting', {})).refs).toEqual([ref])
+    glean.artifacts = [summaryPart()]
+    const [shown] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(shown).parts.summary).toEqual(asMeeting(ref).parts.notes)
+    expect([shown.externalId, shown.versionKey]).toEqual([ref.externalId, ref.versionKey])
+  })
+
+  it('keeps notes the notes when their full text is no summary either', async () => {
+    glean.artifacts = [{ ...notesPart(), snippet: 'Ask Kim…' }]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    const result = await session.read(ref)
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: { parts: { notes: { markdown: 'Ask Kim about paint' } } },
+    })
+    expect(result).not.toHaveProperty('item.parts.summary')
+  })
+
+  it('lists a part that only its transcript names, and the same one once search finds it', async () => {
+    glean.artifacts = [{ ...notesPart(), title: 'Harbour review', unlisted: true }]
+    glean.transcripts = [transcript([NOTES])]
+    const session = openSession()
+    const listing = await session.discover('meeting', {})
+
+    expect(listing.notImportable).toBe(0)
+    expect(listing.refs).toHaveLength(1)
+    const result = await session.read(listing.refs[0])
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: { title: 'Harbour review', parts: { notes: { markdown: 'Ask Kim about paint' } } },
+    })
+    expect(JSON.stringify([listing, result])).not.toContain('marmalade')
+
+    glean.artifacts = [notesPart()]
+    expect((await openSession().discover('meeting', {})).refs).toEqual(listing.refs)
+  })
+
+  it('joins a part search leaves out to the one it finds', async () => {
+    glean.artifacts = [summaryPart(), { ...notesPart(), unlisted: true }]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const { refs } = await openSession().discover('meeting', {})
+
+    expect(refs).toHaveLength(1)
+    expect(asMeeting(refs[0]).parts).toMatchObject({
+      summary: { externalId: SUMMARY },
+      notes: { externalId: NOTES },
+    })
+  })
+
+  it('leaves out attached parts that are deleted or empty', async () => {
+    glean.artifacts = [
+      { ...summaryPart(), deleted: true },
+      { ...notesPart(), text: '', unlisted: true },
+    ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+
+    expect(await openSession().discover('meeting', {})).toMatchObject({
+      refs: [],
+      notImportable: 1,
+    })
+  })
+
+  it('refuses the listing when it cannot look an attached part up', async () => {
+    glean.transcripts = [transcript([NOTES])]
+    glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
+
+    await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+  })
+
   it('joins parts that are on different pages', async () => {
     glean.pageSize = 1
     glean.artifacts = [
