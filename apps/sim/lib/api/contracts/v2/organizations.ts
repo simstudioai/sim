@@ -184,7 +184,7 @@ const v2OrganizationWorkspaceRequestContextSchema = z
       .max(200, 'context.externalRef cannot exceed 200 characters')
       .optional()
       .describe(
-        'Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference returns the workspace it created.'
+        'Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference and the same body returns the workspace it created; a different body, or a reference whose workspace was deleted, returns 409.'
       ),
     reason: z
       .string()

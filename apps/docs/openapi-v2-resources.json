@@ -25988,7 +25988,7 @@
             "type": "object",
             "properties": {
               "externalRef": {
-                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference returns the workspace it created.",
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference and the same body returns the workspace it created; a different body, or a reference whose workspace was deleted, returns 409.",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 200

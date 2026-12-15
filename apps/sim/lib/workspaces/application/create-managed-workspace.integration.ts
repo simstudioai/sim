@@ -359,6 +359,23 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
     expect((await create(body)).workspace.id).toBe(first.workspace.id)
   })
 
+  it('refuses a permission group on a Team plan and creates nothing', async () => {
+    await rt.db
+      .update(rt.schema.subscription)
+      .set({ plan: 'team', metadata: { plan: 'team', referenceId: organizationId, seats: 10 } })
+      .where(rt.eq(rt.schema.subscription.referenceId, organizationId))
+
+    await expect(create({ permissionGroupId: groupId })).rejects.toMatchObject({
+      detailCode: 'ENTERPRISE_PLAN_REQUIRED',
+    })
+    const rows = await rt.db
+      .select({ id: rt.schema.workspace.id })
+      .from(rt.schema.workspace)
+      .where(rt.eq(rt.schema.workspace.organizationId, organizationId))
+    expect(rows).toHaveLength(0)
+    expect((await create({})).created).toBe(true)
+  })
+
   it('refuses an organization without a Team or Enterprise plan', async () => {
     await rt.db
       .update(rt.schema.subscription)
