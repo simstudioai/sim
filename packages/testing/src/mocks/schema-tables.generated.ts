@@ -758,6 +758,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'forkedFromWorkspaceId',
     'forkSyncNewWorkflowsExcluded',
     'memberUserId',
+    'retiredAt',
     'createdAt',
     'updatedAt',
   ],

@@ -222,6 +222,10 @@ vi.mock('@/lib/public-shares/manager', async (importOriginal) => ({
 vi.mock('@sim/platform-authz/workspace', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sim/platform-authz/workspace')>()),
   resolveEffectiveWorkspacePermission: vi.fn(async () => fixtures.permission),
+  resolveEffectiveWorkspaceAccess: vi.fn(async () => ({
+    permission: fixtures.permission,
+    retired: false,
+  })),
 }))
 vi.mock('@/lib/workspaces/application/context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/workspaces/application/context')>()),

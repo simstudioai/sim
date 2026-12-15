@@ -10,7 +10,10 @@ import { type NextRequest, NextResponse } from 'next/server'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import { tryAdmit } from '@/lib/core/admission/gate'
-import { getDeterministicAdmissionRejectionCode } from '@/lib/core/admission/rejection'
+import {
+  ADMISSION_REJECTION_CODE,
+  getDeterministicAdmissionRejectionCode,
+} from '@/lib/core/admission/rejection'
 import {
   ADMISSION_ERROR_DESCRIPTOR,
   classifyTransientAdmissionFailure,
@@ -398,7 +401,9 @@ export async function findAllWebhooksForPath(
     .where(
       and(
         eq(webhook.path, options.path),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),
@@ -509,7 +514,9 @@ export async function findWebhooksByRoutingKey(
       and(
         eq(webhook.routingKey, routingKey),
         eq(webhook.provider, provider),
-        deliverableWebhookPredicate(webhook),
+        deliverableWebhookPredicate(webhook, 'active_unarchived', {
+          includeRetiredWorkspaces: true,
+        }),
         isNull(workflow.archivedAt),
         or(
           eq(webhook.deploymentVersionId, workflowDeploymentVersion.id),
@@ -995,9 +1002,16 @@ export async function dispatchResolvedWebhookTarget(
     options.requestId
   )
   if (preprocessResult.error) {
+    /**
+     * A retired workspace is acknowledged for every provider, unlike a billing refusal: the
+     * delivery is dropped, and the provider keeps the endpoint for when the workspace is restored.
+     * Reached only after the provider's authentication, so it tells an unauthenticated caller
+     * nothing.
+     */
     if (
-      preprocessResult.admissionRejectionCode &&
-      getProviderHandler(webhookRecord.provider).acknowledgeAdmissionRejections
+      preprocessResult.admissionRejectionCode === ADMISSION_REJECTION_CODE.WORKSPACE_RETIRED ||
+      (preprocessResult.admissionRejectionCode &&
+        getProviderHandler(webhookRecord.provider).acknowledgeAdmissionRejections)
     ) {
       return {
         outcome: 'ignored',

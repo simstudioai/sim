@@ -1639,6 +1639,14 @@ cronjobs:
       path: "/api/cron/cleanup-activity-history"
       requestTimeoutSeconds: 120
 
+    archiveRetiredWorkspaces:
+      enabled: true
+      name: archive-retired-workspaces
+      description: "Archives member workspaces retired more than 90 days ago"
+      schedule: "50 4 * * *"
+      path: "/api/cron/archive-retired-workspaces"
+      requestTimeoutSeconds: 120
+
     cleanupSourceStaging:
       enabled: true
       name: cleanup-source-staging

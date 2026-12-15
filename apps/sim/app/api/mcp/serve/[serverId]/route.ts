@@ -506,7 +506,8 @@ async function getServer(serverId: string) {
       and(
         eq(workflowMcpServer.id, serverId),
         isNull(workflowMcpServer.deletedAt),
-        isNull(workspace.archivedAt)
+        isNull(workspace.archivedAt),
+        isNull(workspace.retiredAt)
       )
     )
     .limit(1)

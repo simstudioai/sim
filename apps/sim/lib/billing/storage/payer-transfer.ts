@@ -373,16 +373,18 @@ async function setStoragePayerUsagesBatch(
 }
 
 /**
- * A workspace that changes organization stops being its member's member workspace. Every
- * organization move and detach changes the payer through this batch.
+ * A workspace that changes organization stops being its member's member workspace, and is no
+ * longer retired there. Every organization move and detach changes the payer through this batch.
  */
 function memberMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
   if (movedOrganization.length === 0) return {}
+  const moved = sql`${workspace.id} IN (${sql.join(
+    movedOrganization.map((update) => sql`${update.workspaceId}`),
+    sql.raw(', ')
+  )})`
   return {
-    memberUserId: sql`CASE WHEN ${workspace.id} IN (${sql.join(
-      movedOrganization.map((update) => sql`${update.workspaceId}`),
-      sql.raw(', ')
-    )}) THEN NULL ELSE ${workspace.memberUserId} END`,
+    memberUserId: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.memberUserId} END`,
+    retiredAt: sql`CASE WHEN ${moved} THEN NULL ELSE ${workspace.retiredAt} END`,
   }
 }
 

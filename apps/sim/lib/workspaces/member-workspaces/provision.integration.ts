@@ -39,7 +39,7 @@ async function loadRuntime() {
     { db },
     schema,
     { and, eq, inArray, isNull, or },
-    { ensureUserInOrganization, transferOrganizationOwnership, removeUserFromOrganization },
+    { ensureUserInOrganization, transferOrganizationOwnership },
     { ensureMemberWorkspace, ensureViewerMemberWorkspace },
     { memberWorkspaceOutboxHandlers },
     events,
@@ -76,7 +76,6 @@ async function loadRuntime() {
     processOutboxEventById,
     listWorkspacesForViewer,
     transferOrganizationOwnership,
-    removeUserFromOrganization,
     updateAdminOrganizationMemberWorkspaces,
     detachOrganizationWorkspaces,
   }
@@ -485,49 +484,6 @@ describe('member workspaces in PostgreSQL', () => {
     failingUserIds.clear()
     expect(await runtime.processOutboxEventById(retry.id, runtime.handlers)).toBe('completed')
     expect(await memberWorkspaces(failingId)).toHaveLength(1)
-  })
-
-  it('hands a departed member’s workspace back to the organization and gives a rejoin a new one', async () => {
-    await setEnabled(true)
-    const [userId] = await insertUsers(1)
-    await addMembers([userId])
-    await runtime.ensureMemberWorkspace({ organizationId, userId })
-    const [departed] = await memberWorkspaces(userId)
-    const { db, schema, and, eq } = runtime
-    const [membership] = await db
-      .select({ id: schema.member.id })
-      .from(schema.member)
-      .where(
-        and(eq(schema.member.userId, userId), eq(schema.member.organizationId, organizationId))
-      )
-
-    const removed = await runtime.removeUserFromOrganization({
-      userId,
-      organizationId,
-      memberId: membership.id,
-      skipBillingLogic: true,
-    })
-    expect(removed.success).toBe(true)
-    const [handedBack] = await db
-      .select({ memberUserId: schema.workspace.memberUserId })
-      .from(schema.workspace)
-      .where(eq(schema.workspace.id, departed.id))
-    expect(handedBack.memberUserId).toBeNull()
-    const ownerList = await runtime.listWorkspacesForViewer({
-      userId: ownerId,
-      activeOrganizationId: organizationId,
-    })
-    expect(ownerList.workspaces.map((ws) => ws.id)).toContain(departed.id)
-
-    const rejoined = await runtime.ensureUserInOrganization({
-      userId,
-      organizationId,
-      role: 'member',
-    })
-    expect(rejoined.success).toBe(true)
-    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('created')
-    const [fresh] = await memberWorkspaces(userId)
-    expect(fresh.id).not.toBe(departed.id)
   })
 
   it('stops marking a workspace as a member workspace once it leaves the organization', async () => {

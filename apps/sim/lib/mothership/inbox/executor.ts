@@ -29,6 +29,7 @@ import {
   getUserEntityPermissions,
   type PermissionType,
 } from '@/lib/workspaces/permissions/utils'
+import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { getWorkspaceBilledAccountUserId } from '@/lib/workspaces/utils'
 
 const logger = createLogger('InboxExecutor')
@@ -69,6 +70,7 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       inboxProviderId: workspace.inboxProviderId,
       inboxSecretScope: workspace.inboxSecretScope,
       inboxMountedSecrets: workspace.inboxMountedSecrets,
+      retiredAt: workspace.retiredAt,
     })
     .from(workspace)
     .where(eq(workspace.id, inboxTask.workspaceId))
@@ -80,6 +82,11 @@ export async function executeInboxTask(taskId: string): Promise<void> {
       workspaceId: inboxTask.workspaceId,
     })
     await markTaskFailed(taskId, 'Workspace not found')
+    return
+  }
+
+  if (ws.retiredAt) {
+    await markTaskFailed(taskId, WORKSPACE_RETIRED_MESSAGE)
     return
   }
 
