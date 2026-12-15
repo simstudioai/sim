@@ -299,7 +299,7 @@ metadata and no `deploymentRequirement`.
 - [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability
 - [ ] The resolved provider exists in `OAUTH_CLIENT_CAPABILITIES`
 - [ ] Every field listed by that capability exists in `apps/sim/lib/core/config/env.ts`
-- [ ] Every capability field has the correct `text` or `secret` entry in `OAUTH_CLIENT_SETUP_FIELDS`; no CLI naming heuristic is required
+- [ ] Every capability field is named so the setup CLI asks for it correctly: only a `*_CLIENT_ID` is shown in the clear
 - [ ] Shared Google/Microsoft service IDs resolve to their provider capability rather than duplicate entries
 - [ ] `npx sim-setup add integration <capabilityId>` is the command emitted by availability; the CLI has only the exhaustive input-mode projection, not a second runtime provider definition
 - [ ] If the canonical OAuth service declares `serviceAccountProviderId`, the generated `SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID[serviceId]` has the same provider ID

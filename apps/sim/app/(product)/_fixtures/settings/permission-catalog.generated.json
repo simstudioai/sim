@@ -6133,7 +6133,22 @@
         {
           "id": "jamf_list_mobile_device_extension_attributes",
           "label": "Jamf List Mobile Device Extension Attributes"
-        }
+        },
+        {
+          "id": "jamf_find_computers_by_application",
+          "label": "Jamf Find Computers by Application"
+        },
+        { "id": "jamf_list_patch_titles", "label": "Jamf List Patch Titles" },
+        { "id": "jamf_get_patch_summary", "label": "Jamf Get Patch Summary" },
+        { "id": "jamf_get_patch_report", "label": "Jamf Get Patch Report" },
+        { "id": "jamf_get_patch_definitions", "label": "Jamf Get Patch Definitions" },
+        { "id": "jamf_list_patch_policies", "label": "Jamf List Patch Policies" },
+        { "id": "jamf_get_patch_policy_logs", "label": "Jamf Get Patch Policy Logs" },
+        { "id": "jamf_get_patch_policy_log_details", "label": "Jamf Get Patch Policy Log Details" },
+        { "id": "jamf_retry_patch_policy", "label": "Jamf Retry Patch Policy" },
+        { "id": "jamf_get_policy", "label": "Jamf Get Policy" },
+        { "id": "jamf_list_scripts", "label": "Jamf List Scripts" },
+        { "id": "jamf_get_available_os_updates", "label": "Jamf Get Available OS Updates" }
       ]
     },
     {

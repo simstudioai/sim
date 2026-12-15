@@ -25,12 +25,10 @@ the OAuth service configuration, deployment availability, and the setup CLI.
 2. For browser OAuth, confirm `resolveOAuthClientCapabilityId(serviceId)` resolves to the intended provider entry in
    `OAUTH_CLIENT_CAPABILITIES` in `packages/deployment-config/src/env-capabilities.ts`. Google and
    Microsoft service IDs deliberately share provider-level capabilities.
-3. For a new browser OAuth provider, add the required client fields to `OAUTH_CLIENT_CAPABILITIES`, add
-   every referenced field to the env schema in `apps/sim/lib/core/config/env.ts`, and add the
-   matching `text` or `secret` entries to `OAUTH_CLIENT_SETUP_FIELDS` in
-   `packages/sim-setup/src/capability-config.ts`. Do not create integration-specific setup logic or
-   infer secret fields from naming; the CLI mapping is exhaustively checked against the runtime
-   fields.
+3. For a new browser OAuth provider, add the required client fields to `OAUTH_CLIENT_CAPABILITIES`,
+   and add every referenced field to the env schema in `apps/sim/lib/core/config/env.ts`. The setup
+   CLI asks for those fields from that list (a `*_CLIENT_ID` in the clear, every other value hidden),
+   so do not create integration-specific setup logic.
 4. If the canonical OAuth service has `serviceAccountProviderId`, run
    `bun run generate:deployment-config` to refresh
    `packages/deployment-config/src/service-account-providers.generated.ts`; never hand-edit the
@@ -121,5 +119,5 @@ requiredScopes: getScopesForService('{service}'),
 - [ ] Block declares exactly one distinct `oauth-input.serviceId`
 - [ ] Browser OAuth resolves to the intended `OAUTH_CLIENT_CAPABILITIES` entry; independent service accounts work without deployment OAuth fields
 - [ ] Every new OAuth capability field exists in `apps/sim/lib/core/config/env.ts`
-- [ ] Runtime OAuth fields live in `OAUTH_CLIENT_CAPABILITIES`; matching CLI input modes live in the exhaustively checked `OAUTH_CLIENT_SETUP_FIELDS`
+- [ ] Runtime OAuth fields live in `OAUTH_CLIENT_CAPABILITIES`, which the setup CLI reads as well
 - [ ] If `serviceAccountProviderId` is configured, `SERVICE_ACCOUNT_METADATA_BY_OAUTH_SERVICE_ID` has the matching projection and deployment requirement

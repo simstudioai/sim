@@ -288,7 +288,7 @@ Import the triggers from `@/triggers/{service}` and add each to `TRIGGER_REGISTR
 
 Do this for every integration that uses the shared credential picker. Before setting the block's
 `authMode` or `oauth-input.serviceId`, or adding OAuth scopes, read `references/deployment-availability.md`:
-it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` and `OAUTH_CLIENT_SETUP_FIELDS` for browser OAuth, every file a new browser OAuth provider touches (type unions, v2 provider list, refresh case, Better Auth connector and its `getUserInfo`),
+it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` for browser OAuth, every file a new browser OAuth provider touches (type unions, v2 provider list, refresh case, Better Auth connector and its `getUserInfo`),
 `service-account-metadata.ts` `deploymentRequirement`, and the centralized scope system
 (`getCanonicalScopesForProvider`, `getScopesForService`). Never add a permissive fallback for
 missing capability metadata, and never hardcode scope arrays.
