@@ -321,6 +321,7 @@ describe('speech sessions', () => {
       model_id: 'scribe_v3_live',
       audio_format: 'pcm_16000',
       commit_strategy: 'vad',
+      vad_silence_threshold_secs: '0.5',
       include_timestamps: 'true',
       multilang_mode: 'true',
       keepalive_interval_ms: '3000',

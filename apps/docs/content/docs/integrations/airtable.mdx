@@ -10,9 +10,11 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, and start workflows from record changes. For token setup, see [Personal Access Tokens](/integrations/airtable-service-account).
+Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. Accounts connected before the comment and table/field operations were added need to reconnect Airtable to use them. Self-hosted deployments must first enable the new scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [Personal Access Tokens](/integrations/airtable-service-account).
 
-Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`.
+Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
+
+Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration: a webhook registered before `previousFields` and full record data were supported keeps its original options until it is recreated. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [Personal access tokens](/integrations/airtable-service-account).
@@ -33,10 +35,13 @@ Sim requests these scopes when someone connects an Airtable account. For a self-
 | `schema.bases:read` | View bases and tables |
 | `user.email:read` | Read email address |
 | `webhook:manage` | Create, view, and delete base webhooks and read their payloads |
+| `data.recordComments:read` | View comments on records |
+| `data.recordComments:write` | Create, edit, and delete comments on records |
+| `schema.bases:write` | Create and change tables and fields |
 
 ## Use the block [#usage-instructions]
 
-List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.
+List bases, list tables (with schema), and create, get, list, update, upsert, or delete records. List and add record comments, and create or update tables and fields. Use trigger mode to start a workflow when a record is created, updated, or deleted in an Airtable table.
 
 ## Actions
 
@@ -114,8 +119,15 @@ Read records from an Airtable table
 | `maxRecords` | number | No | Maximum total number of records to return. Each request returns at most one page \(pageSize, up to 100\); use offset to fetch the next page |
 | `filterFormula` | string | No | Formula to filter records \(e.g., "\(\{Field Name\} = 'Value'\)"\) |
 | `pageSize` | number | No | Number of records per page \(max 100, default 100\) |
-| `offset` | string | No | Pagination offset from a previous response, to fetch the next page of records |
-| `view` | string | No | View name or ID. Only records in the view are returned, sorted in the view order |
+| `offset` | string | No | Pagination offset from a previous response, to fetch the next page of records. Offsets expire after a period of inactivity |
+| `view` | string | No | View name or ID. Only records in the view are returned, sorted in the view order unless sort is set |
+| `fields` | json | No | Field names or IDs to return, as an array or a comma-separated list; other fields are left out. Example: \["Name", "Status"\] |
+| `sort` | json | No | Sort order, overriding the view's. Array of \{ "field": name or ID, "direction": "asc" \(default\) or "desc" \}. Example: \[\{ "field": "Name", "direction": "desc" \}\] |
+| `cellFormat` | string | No | Cell value format: "json" \(default\) or "string" \(user-facing text; requires timeZone and userLocale\) |
+| `timeZone` | string | No | Time zone for formatting dates when cellFormat is "string" \(e.g., "America/New_York"\) |
+| `userLocale` | string | No | Locale for formatting dates when cellFormat is "string" \(e.g., "en-us"\) |
+| `returnFieldsByFieldId` | boolean | No | When true, each record's fields are keyed by field ID instead of field name \(default false\) |
+| `includeCommentCount` | boolean | No | When true, each record includes commentCount, its number of comments |
 
 #### Output
 
@@ -125,6 +137,7 @@ Read records from an Airtable table
 |   ↳ `id` | string | Record ID |
 |   ↳ `createdTime` | string | Record creation timestamp |
 |   ↳ `fields` | json | Record field values |
+|   ↳ `commentCount` | number | Number of comments on the record \(only when includeCommentCount is set\) |
 | `metadata` | json | Operation metadata including pagination offset and total records count |
 |   ↳ `offset` | string | Pagination offset for next page |
 |   ↳ `totalRecords` | number | Number of records returned |
@@ -326,6 +339,153 @@ Get the schema of all tables, fields, and views in an Airtable base
 
 </ReferenceDetails>
 
+### Airtable List Comments
+
+List the comments on an Airtable record
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `tableId` | string | Yes | Table ID \(starts with "tbl"\) or table name |
+| `recordId` | string | Yes | Record ID whose comments to list \(starts with "rec"\) |
+| `pageSize` | number | No | Number of comments per page \(max 100, default 100\) |
+| `offset` | string | No | Pagination offset from a previous response, to fetch the next page of comments |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comments` | array | Comments on the record, newest first |
+| `metadata` | json | Pagination offset and the number of comments returned |
+|   ↳ `offset` | string | Pagination offset for the next page |
+|   ↳ `totalComments` | number | Number of comments returned |
+
+</ReferenceDetails>
+
+### Airtable Create Comment
+
+Add a comment, or a reply to a comment, on an Airtable record
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `tableId` | string | Yes | Table ID \(starts with "tbl"\) or table name |
+| `recordId` | string | Yes | Record ID to comment on \(starts with "rec"\) |
+| `text` | string | Yes | Comment text. Mention a user with @\[usrXXXXXXXXXXXXXX\] |
+| `parentCommentId` | string | No | ID of the comment to reply to \(starts with "com"\), to post a threaded reply |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `comment` | object | The created comment |
+
+</ReferenceDetails>
+
+### Airtable Create Table
+
+Create a table, with its fields, in an Airtable base
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `name` | string | Yes | Name of the new table |
+| `description` | string | No | Table description \(up to 20,000 characters\) |
+| `fields` | json | Yes | Fields to create, each \{ "name", "type", "description"?, "options"? \}. At least one; the first becomes the primary field. Example: \[\{ "name": "Name", "type": "singleLineText" \}\] |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `table` | object | The created table, with its fields and views |
+
+</ReferenceDetails>
+
+### Airtable Update Table
+
+Rename an Airtable table or change its description
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `tableId` | string | Yes | Table ID \(starts with "tbl"\) or table name |
+| `name` | string | No | New table name |
+| `description` | string | No | New table description \(up to 20,000 characters\); an empty string clears it |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `table` | object | The updated table, with its fields and views |
+
+</ReferenceDetails>
+
+### Airtable Create Field
+
+Add a field (column) to an Airtable table
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `tableId` | string | Yes | Table ID \(starts with "tbl"\) |
+| `name` | string | Yes | Name of the new field, unique in the table \(ignoring case\) |
+| `type` | string | Yes | Field type, e.g., singleLineText, number, checkbox, singleSelect, date, multipleRecordLinks, etc. |
+| `description` | string | No | Field description \(non-empty, up to 20,000 characters\) |
+| `options` | json | No | Type-specific options, required by most types. Examples: number \{ "precision": 0 \}; singleSelect \{ "choices": \[\{ "name": "Done" \}\] \}; checkbox \{ "color": "greenBright", "icon": "check" \} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `field` | object | The created field |
+
+</ReferenceDetails>
+
+### Airtable Update Field
+
+Rename an Airtable field, or change its description or a formula field's formula
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `baseId` | string | Yes | Airtable base ID \(starts with "app", e.g., "appXXXXXXXXXXXXXX"\) |
+| `tableId` | string | Yes | Table ID \(starts with "tbl"\) |
+| `fieldId` | string | Yes | ID of the field to update \(starts with "fld"\) |
+| `name` | string | No | New field name |
+| `description` | string | No | New field description \(up to 20,000 characters\); an empty string clears it |
+| `options` | json | No | Options to update. Only a formula field's formula is documented: \{ "formula": "\{Price\} * 2" \} |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `field` | object | The updated field |
+
+</ReferenceDetails>
+
 
 
 ## Triggers
@@ -345,7 +505,7 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 | `triggerCredentials` | string | Yes | This trigger requires airtable credentials to access your account. |
 | `baseId` | string | Yes | The ID of the Airtable Base this webhook will monitor. |
 | `tableId` | string | Yes | The ID of the table within the Base that the webhook will monitor. |
-| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. |
+| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
 
 #### Output
 
@@ -354,6 +514,8 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 | `payloads` | array | The payloads of the Airtable changes |
 |   ↳ `timestamp` | string | Timestamp of the change |
 |   ↳ `baseTransactionNumber` | number | Transaction number |
+|   ↳ `error` | boolean | True when Airtable reports the webhook can no longer deliver changes \(it is then disabled\) |
+|   ↳ `code` | string | Error code when error is true \(e.g., INVALID_FILTERS, INVALID_HOOK\) |
 | `latestPayload` | object | The most recent payload from Airtable |
 |   ↳ `timestamp` | string | ISO 8601 timestamp of the change |
 |   ↳ `baseTransactionNumber` | number | Transaction number |
@@ -366,17 +528,16 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 |         ↳ `email` | string | User email |
 |         ↳ `name` | string | User name |
 |         ↳ `permissionLevel` | string | User permission level |
-|   ↳ `changedTablesById` | object | Tables that were changed \(keyed by table ID\) |
-|     ↳ `changedRecordsById` | object | Changed records keyed by record ID |
-|       ↳ `current` | object | Current state of the record |
-|         ↳ `cellValuesByFieldId` | object | Cell values keyed by field ID |
-|     ↳ `createdRecordsById` | object | Created records by ID |
-|     ↳ `destroyedRecordIds` | array | Array of destroyed record IDs |
+|   ↳ `changedTablesById` | object | Changes keyed by table ID. Each entry can hold createdRecordsById, changedRecordsById \(with current and previous cellValuesByFieldId\), and destroyedRecordIds. |
+|   ↳ `error` | boolean | True when Airtable reports the webhook can no longer deliver changes \(it is then disabled\) |
+|   ↳ `code` | string | Error code when error is true \(e.g., INVALID_FILTERS, INVALID_HOOK\) |
 | `airtableChanges` | array | Consolidated record creations and updates. Deleted record IDs remain in raw payloads. |
 |   ↳ `tableId` | string | Table ID |
 |   ↳ `recordId` | string | Record ID |
 |   ↳ `changeType` | string | Type of consolidated change: created or updated |
-|   ↳ `cellValuesByFieldId` | object | Cell values by field ID |
+|   ↳ `changedFields` | object | Cell values keyed by field ID: the changed fields, plus the unchanged ones when Include Full Record Data is on |
+|   ↳ `previousFields` | object | Previous values of the changed fields keyed by field ID, for updated records |
+|   ↳ `cellValuesByFieldId` | object | Not populated; use changedFields. |
 
 </ReferenceDetails>
 

@@ -3111,6 +3111,7 @@ export type CreateCredentialConnectionBody =
         | 'google-groups'
         | 'google-chat'
         | 'google-meet'
+        | 'google-workspace-admin'
         | 'vertex-ai'
         | 'microsoft-ad'
         | 'microsoft-dataverse'
@@ -3137,6 +3138,7 @@ export type CreateCredentialConnectionBody =
         | 'monday'
         | 'box'
         | 'dropbox'
+        | 'bamboohr'
         | 'shopify'
         | 'slack'
         | 'reddit'
@@ -4088,6 +4090,38 @@ type CreateOrganizationInvitationResponseRef0 = {
 
 export type CreateOrganizationInvitationResponse = {
   data: CreateOrganizationInvitationResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/workspaces` */
+export type CreateOrganizationWorkspaceParams = {
+  organizationId: string
+}
+
+export type CreateOrganizationWorkspaceQuery = Record<string, never>
+
+export type CreateOrganizationWorkspaceBody = {
+  name: string
+  ownerUserId: string
+  permissionGroupId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type CreateOrganizationWorkspaceResponseRef0 = {
+  id: string
+  name: string
+  ownerUserId: string
+  permissionGroupId: string | null
+  externalRef: string | null
+  createdAt: string
+}
+
+export type CreateOrganizationWorkspaceResponse = {
+  data: CreateOrganizationWorkspaceResponseRef0
 }
 
 /** `POST /api/v2/organizations/[organizationId]/permission-groups` */
@@ -9086,6 +9120,7 @@ export type GetSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -13702,6 +13737,7 @@ export type ListSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -22334,6 +22370,33 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  createOrganizationWorkspace: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/workspaces',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create organization workspace',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', required: true, describe: 'Workspace display name.' },
+      ownerUserId: {
+        kind: 'string',
+        required: true,
+        describe:
+          'User identifier of the organization member who owns the workspace and gets admin access to it.',
+      },
+      permissionGroupId: {
+        kind: 'string',
+        describe:
+          "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+      },
+      context: {
+        kind: 'object',
+        describe: 'The request this workspace fulfils. Every field is optional.',
+      },
+    },
+  },
   createPermissionGroup: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/permission-groups',
@@ -24686,6 +24749,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',
@@ -27239,6 +27303,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',

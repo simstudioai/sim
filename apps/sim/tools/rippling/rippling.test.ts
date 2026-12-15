@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { ripplingCreateCustomObjectRecordTool } from '@/tools/rippling/create_custom_object_record'
 import { ripplingCreateDraftHiresTool } from '@/tools/rippling/create_draft_hires'
+import { ripplingCreateLeaveRequestTool } from '@/tools/rippling/create_leave_request'
 import { ripplingGetCustomObjectFieldTool } from '@/tools/rippling/get_custom_object_field'
 import { ripplingListCustomObjectRecordsTool } from '@/tools/rippling/list_custom_object_records'
+import { ripplingListWorkerChangesTool } from '@/tools/rippling/list_worker_changes'
 import { ripplingUpdateCustomObjectRecordTool } from '@/tools/rippling/update_custom_object_record'
+import { ripplingUpdateLeaveRequestTool } from '@/tools/rippling/update_leave_request'
 import type { ToolConfig } from '@/tools/types'
 
 function requestBody<P>(tool: ToolConfig<P>, params: P): unknown {
@@ -125,4 +128,119 @@ describe('Rippling list pagination', () => {
     const result = await ripplingListCustomObjectRecordsTool.transformResponse?.(response)
     expect(result?.output.nextCursor).toBe('cD0y=')
   })
+})
+
+describe('Rippling worker changes filter', () => {
+  it('filters on applied_on in the UTC format Rippling compares dates with', () => {
+    const url = new URL(
+      requestUrl(ripplingListWorkerChangesTool, {
+        apiKey: 'key',
+        since: '2026-11-01T09:30:00-08:00',
+        eventType: 'OFFBOARD',
+      })
+    )
+    expect(url.searchParams.get('filter')).toBe(
+      "applied_on ge 2026-11-01T17:30:00 and event_type eq 'OFFBOARD'"
+    )
+  })
+
+  it('rejects a value that would close its quote and add conditions', () => {
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, {
+        apiKey: 'key',
+        workerId: "w1' or worker_id ne '",
+      })
+    ).toThrow(/worker ID/)
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, { apiKey: 'key', fieldKey: "title' or 'a" })
+    ).toThrow(/field key/)
+    expect(() =>
+      requestUrl(ripplingListWorkerChangesTool, { apiKey: 'key', since: 'yesterday' })
+    ).toThrow(/ISO 8601/)
+  })
+})
+
+describe('Rippling leave request bodies', () => {
+  const statusChange = {
+    apiKey: 'key',
+    id: 'lr_1',
+    workerId: 'w_1',
+    status: 'APPROVED',
+    startDate: '2026-06-01',
+    endDate: '2026-06-05',
+  }
+
+  it('sends a status change with only the current worker and dates', () => {
+    expect(requestBody(ripplingUpdateLeaveRequestTool, statusChange)).toEqual({
+      worker_id: 'w_1',
+      status: 'APPROVED',
+      start_date: '2026-06-01',
+      end_date: '2026-06-05',
+    })
+  })
+
+  it('rejects a status change combined with another field edit', () => {
+    expect(() =>
+      requestBody(ripplingUpdateLeaveRequestTool, { ...statusChange, comments: 'Approved' })
+    ).toThrow(/own update: leave comments blank/)
+  })
+
+  it("sends Pending together with edits, as in the guide's edit example", () => {
+    expect(
+      requestBody(ripplingUpdateLeaveRequestTool, {
+        apiKey: 'key',
+        id: 'lr_1',
+        workerId: 'w_1',
+        status: 'PENDING',
+        startDate: '2026-06-08',
+        endDate: '2026-06-12',
+        leaveTypeId: 'lt_1',
+        comments: 'Updated travel dates',
+      })
+    ).toEqual({
+      worker_id: 'w_1',
+      status: 'PENDING',
+      start_date: '2026-06-08',
+      end_date: '2026-06-12',
+      leave_type_id: 'lt_1',
+      comments: 'Updated travel dates',
+    })
+  })
+
+  it('rejects a status change missing the current worker or dates', () => {
+    expect(() =>
+      requestBody(ripplingUpdateLeaveRequestTool, {
+        ...statusChange,
+        workerId: undefined,
+        endDate: '',
+      })
+    ).toThrow(/needs workerId, endDate set/)
+  })
+
+  it('rejects a create with neither a leave type nor a leave policy', () => {
+    expect(() =>
+      requestBody(ripplingCreateLeaveRequestTool, {
+        apiKey: 'key',
+        workerId: 'w_1',
+        startDate: '2026-06-01',
+        endDate: '2026-06-01',
+      })
+    ).toThrow(/leaveTypeId .* or leavePolicyId/)
+  })
+
+  it.each([Number.NaN, '4h', ' '])(
+    'rejects custom hours %s instead of sending null and clearing them',
+    (hours) => {
+      expect(() =>
+        requestBody(ripplingCreateLeaveRequestTool, {
+          apiKey: 'key',
+          workerId: 'w_1',
+          startDate: '2026-06-01',
+          endDate: '2026-06-01',
+          leaveTypeId: 'lt_1',
+          startDateCustomHours: hours as number,
+        })
+      ).toThrow(/startDateCustomHours must be a number of hours/)
+    }
+  )
 })

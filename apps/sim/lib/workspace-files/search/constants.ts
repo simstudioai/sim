@@ -13,6 +13,12 @@ export const FILE_SEARCH_PATTERN_MAX_DEPTH = 20
 
 /** Total search deadline, including patterns whose literals cannot provide a selective trigram probe. */
 export const FILE_SEARCH_STATEMENT_TIMEOUT_MS = 10 * 1000
+/**
+ * How long a transaction outlives its statement deadline by default. PostgreSQL 17 terminates the
+ * whole session on a transaction timeout, and that timer starts before the statement's, so with
+ * equal limits it wins and the caller sees a dropped connection instead of a canceled statement.
+ */
+export const FILE_SEARCH_TRANSACTION_GRACE_MS = 5 * 1000
 export const FILE_SEARCH_LOCK_TIMEOUT_MS = 5 * 1000
 /** A rendered file's bytes are already fetched, so a contended requeue gives up rather than stall the read. */
 export const FILE_SEARCH_ARTIFACT_READY_LOCK_TIMEOUT_MS = 1000

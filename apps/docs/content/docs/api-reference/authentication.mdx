@@ -33,6 +33,19 @@ Sim shows the complete key once, immediately after creation. Copy it before clos
 
 Delete a key from the same settings page to revoke it. Update applications that used it with a replacement key.
 
+### Organization keys [#organization-keys]
+
+On the Enterprise plan, organization Owners and Admins can create keys the organization owns, for automation that manages the organization. Create one in **Organization settings → API keys** and choose its scopes and expiration. Sim shows it once, like any other key.
+
+An organization key acts as the organization rather than a person, so it keeps working after the Admin who created it leaves. It calls only endpoints that accept organization keys, within its scopes:
+
+| Scope | Allows |
+| --- | --- |
+| **Read organization members** (`org-members:read`) | `GET /api/v2/organizations/{organizationId}/members` |
+| **Create workspaces** (`workspaces:create`) | `POST /api/v2/organizations/{organizationId}/workspaces` |
+
+Any other `/api/v2` request with the key fails with `404`, including one for another organization. Outside `/api/v2`, such as on MCP servers, the key is refused as invalid with `401`, as is an expired key or one whose organization is no longer on the Enterprise plan. It is rate limited per key and per organization, on the organization's plan. Changes it makes are recorded in the audit log under the key's name.
+
 ### Access [#key-access]
 
 | Access | Allows |

@@ -11,7 +11,7 @@ import {
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { MANAGED_MCP_DELEGATION_AUDIENCE } from '@/lib/credentials/application/authorization'
 import { ManagedMcpCredentialError } from '@/lib/credentials/managed-mcp'
-import { createExecutorPrincipalFromExecutionContext } from '@/lib/internal/principals/executor'
+import { resolveMcpOperationPrincipal } from '@/lib/internal/mcp/principal'
 import {
   classifyInternalToolIdentityFault,
   internalToolIdentityFaultMessage,
@@ -148,11 +148,7 @@ export const executeMcpTool: InternalToolOperationHandler = async (request) => {
               createDelegationId: (context) => `copilot-tool:${context.toolCallId}`,
             }
           )
-        : await createExecutorPrincipalFromExecutionContext({
-            context: request.context,
-            audience,
-            resourceScope,
-          })
+        : await resolveMcpOperationPrincipal(request.context, audience, resourceScope)
     request.signal?.throwIfAborted()
     const subject = resolvePrincipalSubject(principal)
     provenance =

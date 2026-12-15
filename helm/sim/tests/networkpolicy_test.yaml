@@ -281,3 +281,26 @@ tests:
             ports:
               - protocol: TCP
                 port: 3002
+
+  - it: telemetry collector policy appends the custom egress rules, so in-cluster exporters work
+    set:
+      <<: *defaults
+      telemetry.enabled: true
+      networkPolicy.egress:
+        - to:
+            - namespaceSelector: {}
+          ports:
+            - protocol: TCP
+              port: 4317
+    documentSelector:
+      path: metadata.name
+      value: t-sim-otel-collector
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector: {}
+            ports:
+              - protocol: TCP
+                port: 4317

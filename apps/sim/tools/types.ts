@@ -151,6 +151,8 @@ export interface OAuthConfig {
   personalTokenSupported?: false
   /** Restricts execution to one stored credential kind after authorized token resolution. */
   credentialKind?: 'oauth' | 'service-account'
+  /** What to tell a caller whose credential `credentialKind` refuses: which credential to select instead. */
+  credentialKindHint?: string
   /** Retry one rejected internal operation after re-authorizing its saved credential. */
   retryOnUnauthorized?: boolean
   /**
@@ -274,13 +276,6 @@ export interface ToolConfig<P = any, R = any> {
       type: string
       required?: boolean
       visibility?: ParameterVisibility
-      /**
-       * Only a person may set this param, in the workflow editor: a destructive operation's
-       * explicit confirmation. Unlike plain `user-only` (which Copilot may still fill with a
-       * `{{VAR}}` reference), it is left out of every model-facing schema, dropped from any
-       * argument a model sends, and refused when Copilot writes it into a workflow.
-       */
-      requiresHumanConfirmation?: true
       default?: any
       description?: string
       items?: ToolParameterItemSchema

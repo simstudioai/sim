@@ -97,9 +97,7 @@ const INVALID_REGULAR_EXPRESSION = '2201B'
 function asFileSearchFault(error: unknown): Error | null {
   const sqlState = getPostgresErrorCode(error)
   if (sqlState === QUERY_CANCELED) {
-    return new FileSearchPatternError(
-      'Search timed out. Narrow the search by adding more literal characters to the pattern.'
-    )
+    return new FileSearchPatternError('Search timed out. Narrow the query or folder scope.')
   }
   if (sqlState === INVALID_REGULAR_EXPRESSION) {
     return new FileSearchPatternError('Invalid search pattern.')

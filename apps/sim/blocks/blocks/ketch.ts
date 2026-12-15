@@ -195,7 +195,11 @@ export const KetchBlock: BlockConfig = {
           environmentCode: params.environmentCode,
         }
 
-        const jurisdictionCode = params.jurisdictionCode || params.jurisdictionCodeOptional
+        // The consent operations' own field beats the model's same-named `jurisdictionCode`.
+        const jurisdictionCode =
+          operation === 'invoke_right'
+            ? params.jurisdictionCode
+            : params.jurisdictionCodeOptional || params.jurisdictionCode
         if (jurisdictionCode) result.jurisdictionCode = jurisdictionCode
 
         if (params.identities) {

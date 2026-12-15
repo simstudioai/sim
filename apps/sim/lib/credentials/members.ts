@@ -12,7 +12,11 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isSharedCredentialType, requireOrdinaryCredentialType } from '@/lib/credentials/access'
+import {
+  isSharedCredentialType,
+  lockCredentialForAdminWrite,
+  requireOrdinaryCredentialType,
+} from '@/lib/credentials/access'
 import type { CredentialAuthorizationContext } from '@/lib/credentials/application/authorized-credential-use-case'
 import type { CredentialRow } from '@/lib/credentials/queries'
 import {
@@ -232,19 +236,22 @@ export async function upsertCredentialMember(
   }
 
   return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(eq(credential.id, params.credential.id))
-      .limit(1)
-      .for('update')
-    if (!locked) throw new OrchestrationError('not_found', 'Credential not found')
+    const actorAccess = await lockCredentialForAdminWrite(tx, {
+      credentialId: params.credential.id,
+      userId: params.actorUserId,
+    })
+    if (actorAccess === 'not_found') {
+      throw new OrchestrationError('not_found', 'Credential not found')
+    }
+    if (actorAccess === 'not_admin') {
+      throw new OrchestrationError('forbidden', 'Credential admin permission required')
+    }
     const [existing] = await tx
       .select({ id: credentialMember.id, role: credentialMember.role })
       .from(credentialMember)
       .where(
         and(
-          eq(credentialMember.credentialId, locked.id),
+          eq(credentialMember.credentialId, params.credential.id),
           eq(credentialMember.userId, params.targetUserId)
         )
       )
@@ -260,7 +267,7 @@ export async function upsertCredentialMember(
     }
     await tx.insert(credentialMember).values({
       id: generateId(),
-      credentialId: locked.id,
+      credentialId: params.credential.id,
       userId: params.targetUserId,
       role: params.role,
       status: 'active',

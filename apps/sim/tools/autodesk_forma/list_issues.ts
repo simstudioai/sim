@@ -24,10 +24,10 @@ import {
   optionalBoolean,
   optionalNumber,
   pageResults,
-  splitList,
   withQuery,
 } from '@/tools/autodesk_forma/utils'
 import { ErrorExtractorId } from '@/tools/error-extractors'
+import { splitList } from '@/tools/shared/list'
 import type { ToolConfig } from '@/tools/types'
 
 /** Comma-joined issue numbers for `filter[displayId]`. Throws on anything but whole numbers. */

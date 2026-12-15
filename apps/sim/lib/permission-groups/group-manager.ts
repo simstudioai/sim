@@ -8,7 +8,7 @@ import {
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   findAllMembersWorkspaceConflict,
   findScopeConflicts,
@@ -23,7 +23,10 @@ import {
   parsePermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { resolveAvailableAgentDefaultModel } from '@/lib/permission-groups/model-access.server'
-import { withPermissionGroupMutation } from '@/lib/permission-groups/mutation'
+import {
+  lockPermissionGroupRegime,
+  withPermissionGroupMutation,
+} from '@/lib/permission-groups/mutation'
 import {
   findWorkspacesNotInOrganization,
   getGroupWorkspaces,
@@ -124,6 +127,30 @@ async function insertWorkspaceLinks(
         createdAt: now,
       }))
     )
+}
+
+/**
+ * Has a permission group of the organization govern a workspace created in this transaction, which
+ * no other group targets yet. The default group already governs every workspace and is refused.
+ */
+export async function linkNewWorkspaceToPermissionGroup(
+  tx: DbTransaction,
+  {
+    organizationId,
+    groupId,
+    workspaceId,
+  }: { organizationId: string; groupId: string; workspaceId: string }
+): Promise<void> {
+  await lockPermissionGroupRegime(tx, organizationId)
+  const group = await loadGroupInOrganization(groupId, organizationId, tx)
+  if (!group)
+    throw new OrchestrationError('validation', 'The permission group is not in this organization')
+  if (group.isDefault)
+    throw new OrchestrationError(
+      'validation',
+      'The default group governs all workspaces and cannot target specific workspaces'
+    )
+  await insertWorkspaceLinks(organizationId, groupId, [workspaceId], new Date(), tx)
 }
 
 export async function createPermissionGroupRecord(

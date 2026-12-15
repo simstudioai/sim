@@ -12,12 +12,14 @@ import {
   HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,
   isClientCredentialAccountProviderId,
   JAMA_SERVICE_ACCOUNT_PROVIDER_ID,
+  JAMF_SERVICE_ACCOUNT_PROVIDER_ID,
   NETSUITE_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_EPM_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_FUSION_SERVICE_ACCOUNT_PROVIDER_ID,
   ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
   PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
   partitionClientCredentialFields,
+  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
   RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
   SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID,
   SALESFORCE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -36,11 +38,13 @@ import { mintFivetranServiceAccountToken } from '@/lib/credentials/client-creden
 import { mintGreenhouseServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/greenhouse'
 import { mintHelpScoutServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/helpscout'
 import { mintJamaServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/jama'
+import { mintJamfServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/jamf'
 import { mintNetSuiteServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/netsuite'
 import { mintOracleEpmServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-epm'
 import { mintOracleFusionServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-fusion'
 import { mintOracleP6ServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-p6'
 import { mintPalantirFoundryServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/palantir-foundry'
+import { mintQualysServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/qualys'
 import { mintRampServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/ramp'
 import { mintSailPointServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/sailpoint'
 import { mintSalesforceServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/salesforce'
@@ -192,6 +196,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   ClientCredentialAccountMinter
 > = {
   [JAMA_SERVICE_ACCOUNT_PROVIDER_ID]: mintJamaServiceAccountToken,
+  [JAMF_SERVICE_ACCOUNT_PROVIDER_ID]: mintJamfServiceAccountToken,
   [ZOOM_SERVICE_ACCOUNT_PROVIDER_ID]: mintZoomServiceAccountToken,
   [BOX_SERVICE_ACCOUNT_PROVIDER_ID]: mintBoxServiceAccountToken,
   [SALESFORCE_SERVICE_ACCOUNT_PROVIDER_ID]: mintSalesforceServiceAccountToken,
@@ -213,6 +218,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: mintZoomInfoServiceAccountToken,
   [ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintZendeskServiceAccountToken,
   [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintAutodeskServiceAccountToken,
+  [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: mintQualysServiceAccountToken,
 }
 
 export function getClientCredentialAccountMinter(

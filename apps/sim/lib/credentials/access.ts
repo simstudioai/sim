@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { account, credential, credentialMember, credentialTypeEnum, member } from '@sim/db/schema'
+import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { and, eq, inArray } from 'drizzle-orm'
 import {
   type ResourceScope,
@@ -7,9 +8,11 @@ import {
   sameResourceScope,
 } from '@/lib/core/resource-scope'
 import { isPersonalOrganizationServiceAccount } from '@/lib/credentials/service-account-provider-ids'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
+  getEffectiveWorkspacePermission,
   getUserEntityPermissions,
+  getWorkspaceWithOwner,
   resolveWorkspaceAccess,
   type WorkspaceAccess,
 } from '@/lib/workspaces/permissions/utils'
@@ -165,6 +168,51 @@ function deriveCredentialAdmin(params: {
     params.memberRole === 'admin' ||
     (isSharedCredentialType(params.credentialType) && params.workspaceCanAdmin)
   )
+}
+
+/**
+ * Locks a credential row inside a write's transaction and re-checks, under that lock, whether the
+ * user is still one of its admins. Surfaces authorize before their transaction opens, so a write
+ * authorized just before the user stopped being admin would otherwise still land. Saving the first
+ * value under a workspace secret name someone else reserved demotes the record's admins while
+ * holding this lock (`createWorkspaceEnvCredentials`).
+ */
+export async function lockCredentialForAdminWrite(
+  tx: DbTransaction,
+  params: { credentialId: string; userId: string }
+): Promise<'admin' | 'not_admin' | 'not_found'> {
+  const [locked] = await tx
+    .select({ type: credential.type, workspaceId: credential.workspaceId })
+    .from(credential)
+    .where(eq(credential.id, params.credentialId))
+    .limit(1)
+    .for('update')
+  if (!locked) return 'not_found'
+  const [memberRow] = await tx
+    .select({ role: credentialMember.role })
+    .from(credentialMember)
+    .where(
+      and(
+        eq(credentialMember.credentialId, params.credentialId),
+        eq(credentialMember.userId, params.userId),
+        eq(credentialMember.status, 'active')
+      )
+    )
+    .limit(1)
+  let workspaceCanAdmin = false
+  if (memberRow?.role !== 'admin' && locked.workspaceId) {
+    const ws = await getWorkspaceWithOwner(locked.workspaceId, { executor: tx })
+    workspaceCanAdmin =
+      ws !== null &&
+      permissionSatisfies(await getEffectiveWorkspacePermission(params.userId, ws, tx), 'admin')
+  }
+  return deriveCredentialAdmin({
+    credentialType: locked.type,
+    memberRole: memberRow?.role,
+    workspaceCanAdmin,
+  })
+    ? 'admin'
+    : 'not_admin'
 }
 
 export interface CredentialActorContext {

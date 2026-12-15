@@ -227,6 +227,12 @@ export interface ExternalDocumentList {
   nextCursor?: string
   /** Stable replay position for this page, persisted before its content is hydrated. */
   currentCursor?: string
+  /**
+   * State the page at `nextCursor` needs, saved beside it and handed back as
+   * `syncContext.listingState`. Absent when a version that predates it saved the
+   * cursor, so a connector must be safe without it.
+   */
+  listingState?: Record<string, unknown>
   hasMore: boolean
   /**
    * Whether absence from this listing is authoritative enough for deletion

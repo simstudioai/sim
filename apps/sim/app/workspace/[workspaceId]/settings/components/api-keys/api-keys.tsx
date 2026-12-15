@@ -5,7 +5,6 @@ import { Chip, ChipConfirmModal, ChipTag, Label, Switch, Tooltip, toast } from '
 import { CircleInfo, Plus } from '@sim/emcn/icons'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { formatDate } from '@sim/utils/formatting'
 import { useParams } from 'next/navigation'
 import { canMutateWorkspaceSettingsSection } from '@/components/settings/navigation'
 import type { ApiKey } from '@/lib/api/contracts/api-keys'
@@ -13,6 +12,7 @@ import { useSession } from '@/lib/auth/client'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capabilities'
 import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
+import { formatApiKeyCaption } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { RowActionsMenu } from '@/app/workspace/[workspaceId]/settings/components/row-actions-menu'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import type { SettingsAction } from '@/app/workspace/[workspaceId]/settings/components/settings-header/settings-header'
@@ -44,32 +44,17 @@ function copyKeyName(name: string) {
   toast.success('Copied name to clipboard')
 }
 
-/** Formats an API key's last-used timestamp, or "Never" when unused. */
-function formatLastUsed(dateString?: string | null): string {
-  if (!dateString) return 'Never'
-  return formatDate(new Date(dateString))
-}
-
 interface ApiKeyRowBadgeProps {
   apiKey: ApiKey
 }
 
 /** The row caption: last use and expiry, after a tag when the key is read-only. */
 function ApiKeyRowBadge({ apiKey }: ApiKeyRowBadgeProps) {
-  const parts = [`last used ${formatLastUsed(apiKey.lastUsed).toLowerCase()}`]
-  if (apiKey.expiresAt) {
-    const expiresAt = new Date(apiKey.expiresAt)
-    parts.push(
-      expiresAt.getTime() <= Date.now()
-        ? 'expired'
-        : `expires ${formatDate(expiresAt).toLowerCase()}`
-    )
-  }
   return (
     <span className='flex items-center gap-2'>
       {apiKey.access === 'read' && <ChipTag variant='gray'>Read only</ChipTag>}
       <span className='whitespace-nowrap text-[var(--text-muted)] text-caption'>
-        {parts.join(' · ')}
+        {formatApiKeyCaption(apiKey)}
       </span>
     </span>
   )

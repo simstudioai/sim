@@ -30,8 +30,11 @@ export interface CompiledFileSearchPattern {
   caseSensitive: boolean
   /** The operand for `LIKE` / `ILIKE` in exact mode, or `~` / `~*` in regex mode. */
   sqlPattern: string
-  /** OR-ed LIKE patterns used only to select conservative chunk candidates. */
-  candidatePatterns: string[] | null
+  /**
+   * OR-ed literal seeds, each short enough to sit whole inside one long-line fragment, used only
+   * to select conservative candidates. `null` when the pattern guarantees none.
+   */
+  candidateSeeds: string[] | null
   /** Exact text to locate for a literal query; regex offsets are resolved by PostgreSQL. */
   literalText: string | null
   /**
@@ -106,9 +109,7 @@ function compileExactPattern(query: string): CompiledFileSearchPattern {
     mode: 'exact',
     caseSensitive,
     sqlPattern: `%${escapeLikePattern(query)}%`,
-    candidatePatterns: [
-      `%${escapeLikePattern([...query].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join(''))}%`,
-    ],
+    candidateSeeds: [[...query].slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')],
     literalText: query,
     findMatchRange: (segment) => findLiteralMatchRange(segment, query, caseSensitive),
   }
@@ -142,8 +143,7 @@ function compileRegexPattern(query: string): CompiledFileSearchPattern {
     mode: 'regex',
     caseSensitive,
     sqlPattern: analysis.postgresSource,
-    candidatePatterns:
-      analysis.candidateLiterals?.map((literal) => `%${escapeLikePattern(literal)}%`) ?? null,
+    candidateSeeds: analysis.candidateLiterals,
     literalText: null,
     findMatchRange: () => null,
   }

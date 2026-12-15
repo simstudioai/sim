@@ -12,6 +12,7 @@ import {
   hashApiKey,
   isEncryptedApiKeyFormat,
   isLegacyApiKeyFormat,
+  isOrganizationApiKeyFormat,
 } from '@/lib/api-key/crypto'
 import { env } from '@/lib/core/config/env'
 
@@ -121,7 +122,10 @@ export async function getApiKeyDisplayFormat(encryptedKey: string): Promise<stri
  * @param apiKey - The API key (plain text)
  * @returns string - The display format like "sk-sim-...r6AA" or "sim_...r6AA"
  */
-function formatApiKeyForDisplay(apiKey: string): string {
+export function formatApiKeyForDisplay(apiKey: string): string {
+  if (isOrganizationApiKeyFormat(apiKey)) {
+    return `sk-sim-org-...${getApiKeyLast4(apiKey)}`
+  }
   if (isEncryptedApiKeyFormat(apiKey)) {
     // For sk-sim- format: "sk-sim-...r6AA"
     const last4 = getApiKeyLast4(apiKey)

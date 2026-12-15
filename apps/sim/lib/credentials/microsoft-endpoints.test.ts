@@ -5,6 +5,7 @@ import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { microsoft } from 'better-auth/social-providers'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  getDeploymentMicrosoftCloud,
   microsoftGraphUrl,
   microsoftOAuthEndpoints,
   microsoftSignInProviderOptions,
@@ -78,5 +79,11 @@ describe('Microsoft deployment endpoints', () => {
       setEnv({ MICROSOFT_CLOUD: 'usgov', MICROSOFT_TENANT_ID: TENANT_GUID })
       expect(microsoftSignInProviderOptions()).toBeNull()
     })
+  })
+
+  it('keeps resolving the cloud for app credentials when only the tenant setting is invalid', () => {
+    setEnv({ MICROSOFT_CLOUD: 'usgov', MICROSOFT_TENANT_ID: 'not a tenant' })
+    expect(getDeploymentMicrosoftCloud()).toBe('usgov')
+    expect(() => microsoftOAuthEndpoints('common')).toThrow('MICROSOFT_TENANT_ID must be')
   })
 })

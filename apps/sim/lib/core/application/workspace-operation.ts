@@ -50,6 +50,11 @@ export interface WorkspaceOperation<
   DelegatedServices extends readonly DelegatedServiceId[] = readonly DelegatedServiceId[],
 > extends ApplicationOperation<Id> {
   readonly minimumRole: Role
+  /**
+   * Set when the operation changes something although it needs only `read` and declares no
+   * `api:write` scope (a chat turn, a code run, a new connection). A retired workspace refuses it.
+   */
+  readonly mutates?: true
   readonly workspaceApiKey: WorkspaceApiKeyPolicy<Role>
   readonly principalKinds: PrincipalKinds
   readonly delegatedServices?: DelegatedServices

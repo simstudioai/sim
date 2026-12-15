@@ -626,6 +626,7 @@ describe('performUpdateCredential — type-scoped fields', () => {
 
   it('applies the flag to a workspace secret and invalidates its environment cache', async () => {
     mockCredential({ type: 'env_workspace', envKey: 'STRIPE_API_KEY', providerId: null })
+    credentialsAccessMockFns.mockLockCredentialForAdminWrite.mockResolvedValue('admin')
 
     const result = await performUpdateCredential({
       credentialId: 'cred-1',

@@ -17,6 +17,7 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
 const logger = createLogger('OrganizationWorkspaces')
@@ -537,6 +538,16 @@ export async function detachOrganizationWorkspacesTx(
       'Organization invitations changed during detachment; retry'
     )
   }
+
+  /**
+   * A detached workspace is no longer retired (see `organizationMarkerResets`), so a retired member
+   * workspace hands over what its departed member left first. With no one to hand it to, the
+   * detach is refused rather than reviving the workspace with the departed member's resources.
+   */
+  await handOverRetiredWorkspacesTx(
+    tx,
+    organizationWorkspaces.map((organizationWorkspace) => organizationWorkspace.id)
+  )
 
   const detachedWorkspaceIds = await (async () => {
     const now = new Date()

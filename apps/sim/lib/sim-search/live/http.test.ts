@@ -180,6 +180,22 @@ describe('native search network boundary', () => {
     })
     await expect(client.json('/drive/v3/files')).rejects.toMatchObject({ status: 'reconnect' })
   })
+  it('reports a file whose owner disabled downloading as unavailable rather than a reconnect', async () => {
+    inputValidationMockFns.mockSecureFetchWithValidation.mockResolvedValue(
+      new Response(JSON.stringify({ error: { errors: [{ reason: 'cannotExportFile' }] } }), {
+        status: 403,
+      })
+    )
+    const client = createNativeClient({
+      origin: 'https://www.googleapis.com',
+      accessToken: 'private',
+      signal: new AbortController().signal,
+    })
+    await expect(client.bytes('/drive/v3/files/a/export')).rejects.toMatchObject({
+      status: 'unavailable',
+      diagnosticCode: 'provider_policy',
+    })
+  })
   it('does not issue any request after cancellation', async () => {
     const controller = new AbortController()
     controller.abort()

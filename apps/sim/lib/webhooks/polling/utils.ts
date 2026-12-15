@@ -19,6 +19,7 @@ import { deliverableWebhookPredicate } from '@/lib/webhooks/delivery-predicate'
 import { notifyWebhookAutoDisabled } from '@/lib/webhooks/polling/disable-notifications'
 import type { PollOutcome, WebhookRecord, WorkflowRecord } from '@/lib/webhooks/polling/types'
 import type { PolledWebhookEventResult } from '@/lib/webhooks/processor'
+import { mergedProviderConfigSql } from '@/lib/webhooks/provider-config-merge'
 import { MAX_CONSECUTIVE_FAILURES } from '@/triggers/constants'
 
 /** Concurrency limit for parallel webhook processing. Standardized across all providers. */
@@ -390,12 +391,8 @@ export async function runWithConcurrency(
 
 /**
  * Atomically merge provider-specific config fields into `webhook.provider_config`.
- * Each provider passes its specific state updates (historyId, lastSeenGuids, etc.).
- *
- * The column is `json` (not `jsonb`), which has no merge operators, so the existing
- * value is cast to `jsonb` for the `||`/`-` merge and the result cast back to `json`
- * for storage. Casting is required — a bare `jsonb` expression cannot be assigned to
- * the `json` column.
+ * Each provider passes its specific state updates (historyId, lastSeenGuids, etc.); a field
+ * set to `undefined` is removed. Failures are logged, not thrown.
  */
 export async function updateWebhookProviderConfig(
   webhookId: string,
@@ -403,26 +400,10 @@ export async function updateWebhookProviderConfig(
   logger: Logger
 ): Promise<void> {
   try {
-    const defined: Record<string, unknown> = {}
-    const removedKeys: string[] = []
-    for (const [key, value] of Object.entries(configUpdates)) {
-      if (value === undefined) removedKeys.push(key)
-      else defined[key] = value
-    }
-
-    const merged = sql`COALESCE(${webhook.providerConfig}::jsonb, '{}'::jsonb) || ${JSON.stringify(defined)}::jsonb`
-    const nextConfig =
-      removedKeys.length > 0
-        ? sql`(${merged}) - ARRAY[${sql.join(
-            removedKeys.map((key) => sql`${key}`),
-            sql`, `
-          )}]::text[]`
-        : merged
-
     await db
       .update(webhook)
       .set({
-        providerConfig: sql`(${nextConfig})::json`,
+        providerConfig: mergedProviderConfigSql(configUpdates),
         updatedAt: new Date(),
       })
       .where(eq(webhook.id, webhookId))

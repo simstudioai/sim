@@ -7,7 +7,7 @@
 #
 #   Each job maps to its own explicit selection flag below. No inferred skip is accepted.
 #
-# Every other skip fails: an ungated job (lint, `changes` itself), a gated job whose flag is
+# Every other skip fails: an ungated job (lint, type-check, `changes` itself), a gated job whose flag is
 # `true`, missing, or anything else (a failed or skipped `changes` leaves no outputs). A failure
 # or a cancellation always fails.
 #
@@ -24,7 +24,7 @@ failed="$(jq -r '
   {"integration": "integration", "e2e": "http", "e2e-build": "e2e_build", "e2e-production": "production", "test": "test",
    "test-types": "test_app", "build": "build", "desktop-live": "desktop_live"} as $gate
   | . as $needs
-  | (($gate | keys) + ["changes", "lint"]) as $required
+  | (($gate | keys) + ["changes", "lint", "type-check"]) as $required
   | ($required - keys) as $missing
   | if ($missing | length) > 0 then
       $missing[] | "\(.): missing"

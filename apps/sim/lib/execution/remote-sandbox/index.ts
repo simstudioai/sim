@@ -1115,6 +1115,7 @@ async function executeInSandboxWithinBudget(
       const errorMessage = `${execution.error.name}: ${execution.error.value}`
       logger.error('Sandbox execution failed', {
         sandboxId,
+        exitCode: execution.exitCode,
         hasTraceback: Boolean(execution.error.traceback),
       })
       const executionResult = {

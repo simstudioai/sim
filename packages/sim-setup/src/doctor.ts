@@ -37,18 +37,25 @@ function render(findings: Finding[], fixedCount: number): void {
   console.log(summary.join(theme.muted(' · ')))
 }
 
+const MAX_FIX_PASSES = 3
+
 export async function runDoctor(options: { fix: boolean; json: boolean }): Promise<number> {
   let findings = await runChecks(loadCheckContext(true))
   let fixedCount = 0
   if (options.fix) {
-    const fixable = findings.filter(
-      (f) => (f.status === 'fail' || f.status === 'warn') && f.autofix
-    )
-    for (const finding of fixable) {
-      finding.autofix?.()
-      fixedCount++
+    // A fix can make another one possible (realtime mirrors the secret the app just got), so
+    // repeat until nothing is left to fix, a few passes at most.
+    for (let pass = 0; pass < MAX_FIX_PASSES; pass++) {
+      const fixable = findings.filter(
+        (f) => (f.status === 'fail' || f.status === 'warn') && f.autofix
+      )
+      if (fixable.length === 0) break
+      for (const finding of fixable) {
+        finding.autofix?.()
+        fixedCount++
+      }
+      findings = await runChecks(loadCheckContext(true))
     }
-    if (fixedCount > 0) findings = await runChecks(loadCheckContext(true))
   }
   if (options.json) {
     console.log(

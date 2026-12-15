@@ -12,8 +12,6 @@ For **Sim Search**, use the live provider workflow in [the federated Search deve
 
 The ingestion instructions below apply to **ordinary knowledge-base connectors**. Sim Search always uses the live backend, so setting `search: true` in metadata does not implement federated search; a provider that serves both needs the live handlers and this KB ingestion path.
 
-You are an expert at adding knowledge base connectors to Sim. A connector syncs documents from an external source (Confluence, Google Drive, Notion, etc.) into a knowledge base.
-
 ## Your Task
 
 When the user asks you to create a connector:
@@ -54,9 +52,7 @@ connectors/{service}/
 
 ## Authentication
 
-Connectors use a discriminated union for auth config (`ConnectorAuthConfig` in `connectors/types.ts`):
-
-See `ConnectorAuthConfig` in `apps/sim/connectors/types.ts`: `oauth` takes `provider`, `requiredScopes`, and optional service-account/admin scopes; `apiKey` takes `label`, `placeholder`, and `optional`.
+Auth config is a discriminated union, `ConnectorAuthConfig` in `apps/sim/connectors/types.ts`: `oauth` takes `provider`, `requiredScopes`, and optional service-account/admin scopes; `apiKey` takes `label`, `placeholder`, and `optional`.
 
 ### OAuth mode
 For services with existing OAuth providers in `apps/sim/lib/oauth/types.ts`. The `provider` must match an `OAuthService`. The modal shows a credential picker and handles token refresh automatically.
@@ -65,8 +61,6 @@ For services with existing OAuth providers in `apps/sim/lib/oauth/types.ts`. The
 For services that use API key / Bearer token auth. The modal shows a password input with the configured `label` and `placeholder`. The API key is encrypted at rest using AES-256-GCM and stored in a dedicated `encryptedApiKey` column on the connector record. The sync engine decrypts it automatically — connectors receive the raw access token in `listDocuments`, `getDocument`, and `validateConfig`.
 
 ## Connector Structure (meta.ts + runtime)
-
-The declarative metadata lives in `meta.ts` (`ConnectorMeta`). The runtime functions live in `{service}.ts` (`ConnectorConfig`), which spreads the meta as its first property.
 
 ### `meta.ts` — client-safe metadata
 
@@ -96,8 +90,6 @@ export const {service}ConnectorMeta: ConnectorMeta = {
   // tagDefinitions: [ ... ],
 }
 ```
-
-Keep `meta.ts` free of any server/runtime import. Only the icon, the `ConnectorMeta` type, and pure-data constants belong here.
 
 ### `{service}.ts` — runtime (OAuth example)
 
@@ -138,40 +130,11 @@ Only map fields in `listDocuments`, `getDocument`, `validateConfig`, and `mapTag
 
 ### API key connector example
 
-The split is identical — `auth` lives in `meta.ts`, runtime functions in `{service}.ts`.
-
-```typescript
-// meta.ts
-export const {service}ConnectorMeta: ConnectorMeta = {
-  id: '{service}',
-  name: '{Service}',
-  description: 'Sync documents from {Service} into your knowledge base',
-  version: '1.0.0',
-  icon: {Service}Icon,
-
-  auth: {
-    mode: 'apiKey',
-    label: 'API Key',                       // Shown above the input field
-    placeholder: 'Enter your {Service} API key',  // Input placeholder
-  },
-
-  configFields: [ /* ... */ ],
-}
-
-// {service}.ts
-export const {service}Connector: ConnectorConfig = {
-  ...{service}ConnectorMeta,
-  listDocuments: async (accessToken, sourceConfig, cursor) => { /* ... */ },
-  getDocument: async (accessToken, sourceConfig, externalId) => { /* ... */ },
-  validateConfig: async (accessToken, sourceConfig) => { /* ... */ },
-}
-```
+Before writing an `apiKey` connector, read `references/api-key-connector.md`. The split is identical: `auth` (`mode: 'apiKey'`, `label`, `placeholder`) lives in `meta.ts`, runtime functions in `{service}.ts`.
 
 ## ConnectorConfigField Types
 
-The add-connector modal renders these automatically — no custom UI needed.
-
-Three field types are supported: `short-input`, `dropdown`, and `selector`.
+The add-connector modal renders the three field types (`short-input`, `dropdown`, `selector`) automatically — no custom UI needed.
 
 ```typescript
 // Text input
@@ -217,124 +180,7 @@ The user sees a toggle button (ArrowLeftRight) to switch between the selector dr
 3. **`canonicalParamId` must match the key the connector expects in `sourceConfig`** (e.g. `baseId`, `channel`, `teamId`). The advanced field's `id` should typically match `canonicalParamId` (connector config fields differ from block subBlocks here; the block rule that `canonicalParamId` must not equal the id of a subblock without a `canonicalParamId` does not apply).
 4. **`dependsOn` references the selector field's `id`**, not the `canonicalParamId`. The modal propagates dependency clearing across canonical siblings automatically — changing either field in a parent pair clears dependent children.
 
-### Selector canonical pair example (Airtable base → table cascade)
-
-```typescript
-configFields: [
-  // Base: selector (basic) + manual (advanced)
-  {
-    id: 'baseSelector',
-    title: 'Base',
-    type: 'selector',
-    selectorKey: 'airtable.bases',     // Must exist in lib/selectors/manifest.ts
-    canonicalParamId: 'baseId',
-    mode: 'basic',
-    placeholder: 'Select a base',
-    required: true,
-  },
-  {
-    id: 'baseId',
-    title: 'Base ID',
-    type: 'short-input',
-    canonicalParamId: 'baseId',
-    mode: 'advanced',
-    placeholder: 'e.g. appXXXXXXXXXXXXXX',
-    required: true,
-  },
-  // Table: selector depends on base (basic) + manual (advanced)
-  {
-    id: 'tableSelector',
-    title: 'Table',
-    type: 'selector',
-    selectorKey: 'airtable.tables',
-    canonicalParamId: 'tableIdOrName',
-    mode: 'basic',
-    dependsOn: ['baseSelector'],       // References the selector field ID
-    placeholder: 'Select a table',
-    required: true,
-  },
-  {
-    id: 'tableIdOrName',
-    title: 'Table Name or ID',
-    type: 'short-input',
-    canonicalParamId: 'tableIdOrName',
-    mode: 'advanced',
-    placeholder: 'e.g. Tasks',
-    required: true,
-  },
-  // Non-selector fields stay as-is
-  { id: 'maxRecords', title: 'Max Records', type: 'short-input', ... },
-]
-```
-
-### Selector with domain dependency (Jira/Confluence pattern)
-
-When a selector depends on a plain `short-input` field (no canonical pair), `dependsOn` references
-that field's `id` directly. Exact references such as `{{JIRA_DOMAIN}}` remain unresolved in the
-browser and are resolved only after workspace authorization on the server.
-
-```typescript
-configFields: [
-  {
-    id: 'domain',
-    title: 'Jira Domain',
-    type: 'short-input',
-    placeholder: 'yoursite.atlassian.net',
-    required: true,
-  },
-  {
-    id: 'projectSelector',
-    title: 'Project',
-    type: 'selector',
-    selectorKey: 'jira.projects',
-    canonicalParamId: 'projectKey',
-    mode: 'basic',
-    dependsOn: ['domain'],
-    placeholder: 'Select a project',
-    required: true,
-  },
-  {
-    id: 'projectKey',
-    title: 'Project Key',
-    type: 'short-input',
-    canonicalParamId: 'projectKey',
-    mode: 'advanced',
-    placeholder: 'e.g. ENG, PROJ',
-    required: true,
-  },
-]
-```
-
-### How `dependsOn` maps to `SelectorContext`
-
-The shared connector context builder projects only active dependencies. A canonical dependency uses
-its active basic or advanced value under `canonicalParamId`; a non-canonical dependency uses its
-field `id`. The resulting key must be a `SelectorContextKey` in
-`apps/sim/lib/selectors/types.ts` and must be explicitly allowed by that selector's manifest entry.
-The browser sends the connector's workspace scope, not the complete connector configuration.
-
-### Available selector keys
-
-Check `apps/sim/lib/selectors/manifest.ts` for the exhaustive selector keys. Common ones for
-connectors:
-
-| SelectorKey | Context Deps | Returns |
-|-------------|-------------|---------|
-| `airtable.bases` | credential | Base ID + name |
-| `airtable.tables` | credential, `baseId` | Table ID + name |
-| `slack.channels` | credential | Channel ID + name |
-| `gmail.labels` | credential | Label ID + name |
-| `google.calendar` | credential | Calendar ID + name |
-| `linear.teams` | credential | Team ID + name |
-| `linear.projects` | credential, `teamId` | Project ID + name |
-| `jira.projects` | credential, `domain` | Project key + name |
-| `confluence.spaces` | credential, `domain` | Space key + name |
-| `notion.databases` | credential | Database ID + name |
-| `asana.workspaces` | credential | Workspace GID + name |
-| `microsoft.teams` | credential | Team ID + name |
-| `microsoft.channels` | credential, `teamId` | Channel ID + name |
-| `webflow.sites` | credential | Site ID + name |
-| `outlook.folders` | credential | Folder ID + name |
+Before writing selector fields, read `references/selectors.md`: the Airtable base → table cascade, the Jira/Confluence pattern where a selector depends on a plain `short-input` (exact references such as `{{JIRA_DOMAIN}}` stay unresolved in the browser), how `dependsOn` maps to `SelectorContext`, and the common selector keys (the exhaustive list is `apps/sim/lib/selectors/manifest.ts`).
 
 ## ExternalDocument Shape
 
@@ -352,6 +198,24 @@ Every document returned from `listDocuments`/`getDocument` must include:
   metadata?: Record<string, unknown>  // Source-specific data (fed to mapTags)
 }
 ```
+
+### What `getDocument` returns
+
+The engine (`processDocOps` in `apps/sim/lib/knowledge/connectors/sync-primitives.ts`) treats each return value differently:
+
+- **A full document** with non-empty `content` (or a `sourceFile`).
+- **`markSkipped(stub, reason)`** (`@/connectors/utils`) when the document exists but is deliberately not indexed: empty body, binary or unsupported type, over the size cap. A new document becomes a visible skipped row; an indexed one keeps its last-known-good content. When the source content itself is now empty or unsupported (a page edited to empty), add `skippedExistingDisposition: 'replace'` so the stale indexed content is removed (`connectors/google-docs/google-docs.ts`, `connectors/onedrive/onedrive.ts`). Size-limit skips leave it off, as `connectors/box/box.ts` does.
+- **`null`** only when the source says the document is gone (404, deleted, trashed). For a listed document the engine counts `null` as a failed hydration (`requireHydratedListedDocument` throws); the next reconciliation-safe listing removes it.
+- **Throw** for every other failure.
+
+Never return `content: ''` from `getDocument`: `hasIndexablePayload` fails, the engine records an unverified refresh, and that one document counts as `docsFailed` every time the engine refetches it (the stored hash never advances, so a changed document is refetched every sync) with no row explaining why. Copy `getDocument` in `apps/sim/connectors/github/github.ts` (`EMPTY_SKIP_REASON`, `BINARY_SKIP_REASON`, size skips).
+
+### Cap every fetched body
+
+Never call `.json()`, `.text()`, or `.arrayBuffer()` on a content response without a byte cap.
+
+- **Files**: at listing, `stubOrSkipBySize(stub, size, CONNECTOR_MAX_FILE_BYTES)`; at fetch, `readBodyWithLimit(response, CONNECTOR_MAX_FILE_BYTES)` and throw `ConnectorFileTooLargeError` when it returns `null`; `getDocument` catches that error and returns `markSkipped(stub, sizeLimitSkipReason(error.limitBytes))`. Copy `apps/sim/connectors/box/box.ts`.
+- **JSON or text API bodies**: read with `readBodyWithLimit` then `JSON.parse` (`fetchDocContent` in `connectors/google-docs/google-docs.ts`), or `readResponseTextWithLimit` from `@/lib/core/utils/stream-limits` (`connectors/otter/otter.ts`). A document assembled from many records (a thread, a transcript) is capped at `CONNECTOR_TEXT_DOCUMENT_MAX_BYTES` (`BoundedLines` in `connectors/slack/slack.ts`).
 
 ## Content Deferral (Required for file/content-download connectors)
 
@@ -380,73 +244,13 @@ Good metadata hash sources:
 - API-provided content hash (e.g., Dropbox `content_hash`)
 - Version number (e.g., Confluence page version)
 
-Format: `{service}:{id}:{changeIndicator}`
-
-```typescript
-// Google Drive: modifiedTime changes on edit
-contentHash: `gdrive:${file.id}:${file.modifiedTime ?? ''}`
-
-// GitHub: blob SHA is a content-addressable hash
-contentHash: `gitsha:${item.sha}`
-
-// Dropbox: API provides content_hash
-contentHash: `dropbox:${entry.id}:${entry.content_hash ?? entry.server_modified}`
-
-// Confluence: version number increments on edit
-contentHash: `confluence:${page.id}:${page.version.number}`
-```
+Format: `{service}:{id}:{changeIndicator}`. Per-service examples are in `references/content-deferral.md`.
 
 **Critical invariant:** The `contentHash` MUST be identical whether produced by `listDocuments` (stub) or `getDocument` (full doc). Both should use the same stub function to guarantee this.
 
 ### Implementation Pattern
 
-```typescript
-// 1. Create a stub function (sync, no API calls)
-function fileToStub(file: ServiceFile): ExternalDocument {
-  return {
-    externalId: file.id,
-    title: file.name || 'Untitled',
-    content: '',
-    contentDeferred: true,
-    mimeType: 'text/plain',
-    sourceUrl: `https://service.com/file/${file.id}`,
-    contentHash: `service:${file.id}:${file.modifiedTime ?? ''}`,
-    metadata: { /* fields needed by mapTags */ },
-  }
-}
-
-// 2. listDocuments returns stubs (fast, metadata only)
-listDocuments: async (accessToken, sourceConfig, cursor) => {
-  const response = await fetchWithRetry(listUrl, { ... })
-  const files = (await response.json()).files
-  const documents = files.map(fileToStub)
-  return { documents, nextCursor, hasMore }
-}
-
-// 3. getDocument fetches content and returns full doc with SAME contentHash
-getDocument: async (accessToken, sourceConfig, externalId) => {
-  const metadata = await fetchWithRetry(metadataUrl, { ... })
-  const file = await metadata.json()
-  if (file.trashed) return null
-
-  try {
-    const content = await fetchContent(accessToken, file)
-    if (!content.trim()) return null
-    const stub = fileToStub(file)
-    return { ...stub, content, contentDeferred: false }
-  } catch (error) {
-    logger.warn(`Failed to fetch content for: ${file.name}`, { error })
-    return null
-  }
-}
-```
-
-### Reference Implementations
-
-- **Google Drive**: `connectors/google-drive/google-drive.ts` — file download/export with `modifiedTime` hash
-- **GitHub**: `connectors/github/github.ts` — git blob SHA hash
-- **Notion**: `connectors/notion/notion.ts` — blocks API with `last_edited_time` hash
-- **Confluence**: `connectors/confluence/confluence.ts` — version number hash
+Before writing a deferred-content connector, read `references/content-deferral.md`: the stub function, `listDocuments` returning stubs, `getDocument` returning the full doc with the same `contentHash`, and the reference implementations (Google Drive, GitHub, Notion, Confluence).
 
 ## tagDefinitions — Declared Tag Definitions
 
@@ -478,6 +282,9 @@ Reuse these instead of inlining the same logic:
 - `parseTagDate(value)` — parse to a valid `Date` or `undefined` (guards Invalid Date). Use in `mapTags` for date fields.
 - `joinTagArray(value)` — validate an array and join to a comma-separated string, or `undefined`. Use in `mapTags` for array/label fields.
 - `parseMultiValue(value)` — normalize a value into a `string[]`.
+- `markSkipped`, `stubOrSkipBySize`, `sizeLimitSkipReason`, `readBodyWithLimit`, `ConnectorFileTooLargeError` — skips and size caps (see What `getDocument` returns and Cap every fetched body).
+- `parseOptionalUnlimitedSafeInteger(value, errorMessage)` — parse a `maxItems`-style cap where blank or `0` means unlimited; throws `errorMessage` on bad input. Call it in both `listDocuments` and `validateConfig` (`connectors/otter/otter.ts`, `maxConversations`).
+- `takeIndexableWithinCap(items, isSkipped, max, alreadyIndexed)` — apply that cap so skipped stubs don't use it up.
 
 ## mapTags — Metadata to Semantic Keys
 
@@ -555,6 +362,8 @@ Rules:
 - Do NOT set it when the source is genuinely exhausted (deleted documents must still reconcile)
 - Do NOT set it for intentional scope filters (e.g. a date cutoff) — out-of-scope documents should be reconciled normally
 
+Leave `permissionScopedListing` unset unless the service docs state that a token's listing returns exactly what that user can read and the OAuth provider is a Credential Group provider (`apps/sim/connectors/permission-scoped-listing.test.ts` enforces the second). When set, list every cap field in `capFieldIds` (`connectors/asana/meta.ts`: `{ capFieldIds: ['maxTasks'] }`).
+
 ## Sync Engine Behavior (Do Not Modify)
 
 The sync engine (`lib/knowledge/connectors/sync-engine.ts`) is connector-agnostic. It:
@@ -568,37 +377,35 @@ You never need to modify the sync engine when adding a connector.
 
 ## Icon
 
-The `icon` field on `ConnectorConfig` is used throughout the UI — in the connector list, the add-connector modal, and as the document icon for connector-sourced documents in the knowledge base table. The icon is read from `CONNECTOR_META_REGISTRY[connectorType].icon` (the client-safe registry) at runtime — no separate icon map to maintain.
-
 If the service already has an icon in `apps/sim/components/icons.tsx` (from a tool integration), reuse it. Otherwise, ask the user to provide the SVG.
 
 ## Registering
 
-Register in BOTH registries, keeping the same alphabetical-by-id ordering in each.
+Register in BOTH registries, keeping the same alphabetical-by-id ordering in each. The connector `id` is snake_case and the folder kebab-case (`id: 'google_drive'` in `connectors/google-drive/`); the registry key must equal the `id` (`connectors/registry.test.ts`).
 
-1. **Server registry** — `apps/sim/connectors/registry.server.ts` (server-only full registry; holds full connectors with runtime functions, imported by the sync engine and knowledge API routes):
+1. **Client-safe meta registry** — `apps/sim/connectors/registry.ts` imports each connector's `meta.ts` only, never the runtime module. Its keys define `ConnectorId`:
+
+```typescript
+import { {service}ConnectorMeta } from '@/connectors/{service}/meta'
+
+const CONNECTOR_METAS = {
+  // ... existing connector metas ...
+  {service_id}: {service}ConnectorMeta,
+} satisfies ConnectorMetaRegistry
+```
+
+2. **Server registry** — `apps/sim/connectors/registry.server.ts` holds the full connectors, imported by the sync engine and knowledge API routes:
 
 ```typescript
 import { {service}Connector } from '@/connectors/{service}'
 
 export const CONNECTOR_REGISTRY: ConnectorRegistry = {
   // ... existing connectors ...
-  {service}: {service}Connector,
-}
+  {service_id}: {service}Connector,
+} satisfies Record<ConnectorId, ConnectorConfig>
 ```
 
-2. **Client-safe meta registry** — `apps/sim/connectors/registry.ts` (imports each connector's `meta.ts` only, so client components can use it without pulling server-only code; the metadata counterpart to `BLOCK_META_REGISTRY`):
-
-```typescript
-import { {service}ConnectorMeta } from '@/connectors/{service}/meta'
-
-export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
-  // ... existing connector metas ...
-  {service}: {service}ConnectorMeta,
-}
-```
-
-`registry.ts` exports `CONNECTOR_META_REGISTRY: ConnectorMetaRegistry` plus the helpers `getConnectorMeta(id)` and `getAllConnectorMeta()`, importing each `@/connectors/{service}/meta` directly — never the runtime module. `registry.server.ts` exports `CONNECTOR_REGISTRY: ConnectorRegistry`.
+The `satisfies Record<ConnectorId, ConnectorConfig>` makes type-check fail when the two registries list different ids.
 
 ## Reference Implementations
 
@@ -628,6 +435,8 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
 - [ ] `syncContext.listingCapped = true` set whenever the listing is truncated (max-items cap or transient per-item error) — required to prevent the engine's deletion reconciliation from removing unseen documents
 - [ ] `contentDeferred: true` used if content requires per-doc API calls (file download, export, blocks fetch)
 - [ ] `contentHash` is metadata-based for deferred-content connectors (inline-content ones may use `computeContentHash`) and identical between stub and `getDocument`
+- [ ] `getDocument` returns `markSkipped(stub, reason)` for empty, binary, or oversized documents, `null` only when the source says it is gone, and never `content: ''`
+- [ ] Every content body is read under a byte cap (`readBodyWithLimit` / `readResponseTextWithLimit`)
 - [ ] `sourceUrl` set on each ExternalDocument (full URL, not relative)
 - [ ] `metadata` includes source-specific data for tag mapping
 - [ ] `tagDefinitions` declared for each semantic key returned by `mapTags`
@@ -636,5 +445,4 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
 - [ ] All external API calls use `fetchWithRetry` (not raw `fetch`)
 - [ ] All optional config fields validated in `validateConfig`
 - [ ] Icon exists in `components/icons.tsx` (or asked user to provide SVG)
-- [ ] Registered the full connector in `connectors/registry.server.ts`
-- [ ] Registered the meta in `connectors/registry.ts` (same alphabetical-by-id ordering as registry.server.ts)
+- [ ] Registered under the same snake_case id in `connectors/registry.ts` (meta) and `connectors/registry.server.ts` (full connector)

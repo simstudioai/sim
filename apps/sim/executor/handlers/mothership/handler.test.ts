@@ -47,13 +47,13 @@ const PRIVATE_PROVENANCE = {
 const {
   mockBuildAuthHeaders,
   mockBuildAPIUrl,
-  mockDiscoverMcpServerToolsAsExecutor,
+  mockDiscoverMcpToolsForOperation,
   mockExtractAPIErrorMessage,
   mockReadUserFileContent,
 } = vi.hoisted(() => ({
   mockBuildAuthHeaders: vi.fn(),
   mockBuildAPIUrl: vi.fn(),
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn(),
+  mockDiscoverMcpToolsForOperation: vi.fn(),
   mockExtractAPIErrorMessage: vi.fn(),
   mockReadUserFileContent: vi.fn(),
 }))
@@ -66,7 +66,7 @@ vi.mock(
 )
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/executor/utils/http', () => ({
@@ -540,7 +540,7 @@ describe('MothershipBlockHandler', () => {
     'rejects an invalid variable mode before making requests: %s',
     async (mode) => {
       block.canonicalModes = { '0:agentToolUsageControl': 'advanced' }
-      mockDiscoverMcpServerToolsAsExecutor.mockClear()
+      mockDiscoverMcpToolsForOperation.mockClear()
       await expect(
         handler.execute(context, block, {
           prompt: 'Use tools',
@@ -554,7 +554,7 @@ describe('MothershipBlockHandler', () => {
         })
       ).rejects.toThrow('mode must resolve to Auto, Force, or None')
       expect(fetchMock).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     }
   )
 

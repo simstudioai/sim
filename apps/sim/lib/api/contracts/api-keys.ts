@@ -171,3 +171,70 @@ export const deleteWorkspaceApiKeysContract = defineRouteContract({
     }),
   },
 })
+
+/**
+ * What an organization API key may be granted. Mirrors `OrganizationApiKeyScope`
+ * in the schema: each endpoint that opts in to organization keys adds its scope,
+ * so an administrator is never offered a grant that reaches nothing.
+ */
+const organizationApiKeyScopeSchema = z.enum(['org-members:read', 'workspaces:create'])
+export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
+export const ORGANIZATION_API_KEY_SCOPES = organizationApiKeyScopeSchema.options
+
+/** The known scopes in a stored value: a retired or malformed one grants nothing. */
+export function parseOrganizationApiKeyScopes(value: unknown): OrganizationApiKeyScopeValue[] {
+  return Array.isArray(value)
+    ? value.filter((scope) => organizationApiKeyScopeSchema.safeParse(scope).success)
+    : []
+}
+
+const organizationApiKeySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  displayKey: z.string(),
+  scopes: z.array(organizationApiKeyScopeSchema),
+  lastUsed: z.string().nullable(),
+  createdAt: z.string(),
+  expiresAt: z.string().nullable(),
+  createdBy: z.string().nullable(),
+})
+
+export type OrganizationApiKey = z.output<typeof organizationApiKeySchema>
+
+const organizationApiKeyParamsSchema = z.object({ id: z.string().min(1) })
+
+export const listOrganizationApiKeysContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/api-keys',
+  params: organizationApiKeyParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ keys: z.array(organizationApiKeySchema) }),
+  },
+})
+
+export const createOrganizationApiKeyContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/api-keys',
+  params: organizationApiKeyParamsSchema,
+  body: z.object({
+    name: z.string().trim().min(1, 'Name is required').max(100),
+    scopes: z
+      .array(organizationApiKeyScopeSchema)
+      .min(1, 'Choose at least one scope')
+      .refine((scopes) => new Set(scopes).size === scopes.length, 'Scopes must be distinct'),
+    expiresAt: apiKeyExpiresAtInputSchema,
+  }),
+  response: {
+    mode: 'json',
+    /** `key` appears here and nowhere else; only its hash is stored. */
+    schema: z.object({ key: organizationApiKeySchema.extend({ key: z.string() }) }),
+  },
+})
+
+export const deleteOrganizationApiKeyContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/organizations/[id]/api-keys/[keyId]',
+  params: organizationApiKeyParamsSchema.extend({ keyId: z.string().min(1) }),
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
+})

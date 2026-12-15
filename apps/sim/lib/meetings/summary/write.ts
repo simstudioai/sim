@@ -4,6 +4,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { isBedrockDeploymentCredentialsEnabled } from '@/lib/core/config/env-flags'
+import { hostedKeyPool } from '@/lib/core/config/key-pool'
 import { isModelProviderHidden } from '@/lib/core/config/model-providers'
 import { SummaryError } from '@/lib/meetings/summary/errors'
 import {
@@ -77,7 +78,7 @@ function selectSummaryModel(): SummaryModel {
     if (provider === 'bedrock' && isBedrockDeploymentCredentialsEnabled) {
       return summaryModelFor(configured, undefined)
     }
-    const pool = provider === 'google' ? 'gemini' : provider
+    const pool = hostedKeyPool(provider)
     if (hasRotatingApiKey(pool)) return summaryModelFor(configured, getRotatingApiKey(pool))
   }
   if (isBuiltInModelRefused()) {

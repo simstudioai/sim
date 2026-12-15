@@ -53,6 +53,9 @@ const oktaPage = z
         managerId: z.unknown(),
         employeeNumber: optionalText.catch(null),
         timezone: optionalText.catch(null),
+        costCenter: displayText.catch(null),
+        division: displayText.catch(null),
+        userType: displayText.catch(null),
         // Okta has no standard start date; these are the custom attribute names HR feeds use.
         startDate: optionalText.catch(null),
         hireDate: optionalText.catch(null),
@@ -73,6 +76,11 @@ const entraPage = z.object({
         department: z.unknown(),
         officeLocation: z.unknown(),
         employeeHireDate: optionalText.catch(null),
+        employeeOrgData: z
+          .object({ costCenter: displayText.catch(null), division: displayText.catch(null) })
+          .nullish()
+          .catch(null),
+        employeeType: displayText.catch(null),
         manager: z.unknown(),
       })
     )
@@ -126,7 +134,7 @@ function usersEndpoint(input: DirectoryAccess, appOnly: boolean): URL {
     const url = new URL(microsoftGraphUrl('/v1.0/users'))
     url.searchParams.set(
       '$select',
-      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate'
+      'id,displayName,mail,userPrincipalName,accountEnabled,jobTitle,department,officeLocation,employeeHireDate,employeeOrgData,employeeType'
     )
     if (appOnly) url.searchParams.set('$filter', 'accountEnabled eq true')
     else url.searchParams.set('$expand', 'manager($select=id)')
@@ -208,6 +216,9 @@ function parseDirectoryPage(
           location: read(person.officeLocation, displayText, 'location') || null,
           startDate: parseStartDate(person.employeeHireDate),
           timezone: null,
+          costCenter: person.employeeOrgData?.costCenter || null,
+          division: person.employeeOrgData?.division || null,
+          employeeType: person.employeeType || null,
           managerExternalId: appOnly
             ? null
             : (read(person.manager, managerRef, 'manager')?.id ?? null),
@@ -244,6 +255,9 @@ function parseDirectoryPage(
           : truncateDirectoryText(place.filter(Boolean).join(', ')) || null,
         startDate: parseStartDate(profile.startDate) ?? parseStartDate(profile.hireDate),
         timezone: directoryTimeZone(profile.timezone),
+        costCenter: profile.costCenter || null,
+        division: profile.division || null,
+        employeeType: profile.userType || null,
         managerExternalId: appOnly
           ? null
           : read(profile.managerId, optionalText, 'manager') || null,

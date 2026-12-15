@@ -321,6 +321,37 @@ const crowdstrikeHostGroupSchema = z.object({
   modifiedTimestamp: crowdstrikeNullableStringSchema,
 })
 
+const crowdstrikeDeviceSchema = z.object({
+  deviceId: crowdstrikeNullableStringSchema,
+  cid: crowdstrikeNullableStringSchema,
+  hostname: crowdstrikeNullableStringSchema,
+  status: crowdstrikeNullableStringSchema,
+  platformName: crowdstrikeNullableStringSchema,
+  osVersion: crowdstrikeNullableStringSchema,
+  osProductName: crowdstrikeNullableStringSchema,
+  productTypeDesc: crowdstrikeNullableStringSchema,
+  agentVersion: crowdstrikeNullableStringSchema,
+  localIp: crowdstrikeNullableStringSchema,
+  externalIp: crowdstrikeNullableStringSchema,
+  connectionIp: crowdstrikeNullableStringSchema,
+  macAddress: crowdstrikeNullableStringSchema,
+  machineDomain: crowdstrikeNullableStringSchema,
+  ou: z.array(z.string()),
+  siteName: crowdstrikeNullableStringSchema,
+  serialNumber: crowdstrikeNullableStringSchema,
+  systemManufacturer: crowdstrikeNullableStringSchema,
+  systemProductName: crowdstrikeNullableStringSchema,
+  lastLoginUser: crowdstrikeNullableStringSchema,
+  email: crowdstrikeNullableStringSchema,
+  hostHiddenStatus: crowdstrikeNullableStringSchema,
+  reducedFunctionalityMode: crowdstrikeNullableStringSchema,
+  groups: z.array(z.string()),
+  tags: z.array(z.string()),
+  firstSeen: crowdstrikeNullableStringSchema,
+  lastSeen: crowdstrikeNullableStringSchema,
+  modifiedTimestamp: crowdstrikeNullableStringSchema,
+})
+
 const crowdstrikeIndicatorSchema = z.object({
   id: crowdstrikeNullableStringSchema,
   type: crowdstrikeNullableStringSchema,
@@ -480,6 +511,14 @@ const crowdstrikeHostGroupIdsResponseSchema = successOutput(
   })
 )
 
+const crowdstrikeDeviceIdsResponseSchema = successOutput(
+  z.object({
+    deviceIds: z.array(z.string()),
+    count: z.number(),
+    pagination: crowdstrikePaginationSchema,
+  })
+)
+
 const crowdstrikeCaseIdsResponseSchema = successOutput(
   z.object({
     caseIds: z.array(z.string()),
@@ -536,6 +575,14 @@ const crowdstrikeAffectedEntitiesResponseSchema = successOutput(
 const crowdstrikeHostGroupsResponseSchema = successOutput(
   z.object({
     hostGroups: z.array(crowdstrikeHostGroupSchema),
+    count: z.number(),
+    errors: crowdstrikeErrorsSchema,
+  })
+)
+
+const crowdstrikeDevicesResponseSchema = successOutput(
+  z.object({
+    devices: z.array(crowdstrikeDeviceSchema),
     count: z.number(),
     errors: crowdstrikeErrorsSchema,
   })
@@ -738,6 +785,24 @@ const queryHostGroupsSchema = baseRequestSchema.extend({
 const getHostGroupDetailsSchema = baseRequestSchema.extend({
   operation: z.literal('crowdstrike_get_host_group_details'),
   hostGroupIds: idsSchema(500, 'host group ID'),
+})
+
+const queryHostsSchema = baseRequestSchema.extend({
+  operation: z.literal('crowdstrike_query_hosts'),
+  filter: nonBlankQuerySchema('Filter'),
+  limit: z
+    .number()
+    .int()
+    .min(1, 'Limit must be at least 1')
+    .max(5000, 'Limit must be at most 5000')
+    .optional(),
+  offset: z.number().int().nonnegative('Offset must be 0 or greater').optional(),
+  sort: nonBlankQuerySchema('Sort'),
+})
+
+const getHostDetailsSchema = baseRequestSchema.extend({
+  operation: z.literal('crowdstrike_get_host_details'),
+  deviceIds: agentIdsSchema(5000, 'CrowdStrike accepts at most 5000 host agent IDs per request'),
 })
 
 const HOST_GROUP_ACTIONS = ['add-hosts', 'remove-hosts'] as const
@@ -1009,6 +1074,8 @@ export const crowdstrikeQueryBodySchema = z
     getAlertDetailsSchema,
     updateAlertsSchema,
     performHostActionSchema,
+    queryHostsSchema,
+    getHostDetailsSchema,
     queryHostGroupsSchema,
     getHostGroupDetailsSchema,
     performHostGroupActionSchema,
@@ -1049,6 +1116,8 @@ const crowdstrikeQueryContract = defineRouteContract({
       crowdstrikeAlertsResponseSchema,
       crowdstrikeUpdatedAlertsResponseSchema,
       crowdstrikeAffectedEntitiesResponseSchema,
+      crowdstrikeDeviceIdsResponseSchema,
+      crowdstrikeDevicesResponseSchema,
       crowdstrikeHostGroupIdsResponseSchema,
       crowdstrikeHostGroupsResponseSchema,
       crowdstrikeIndicatorIdsResponseSchema,

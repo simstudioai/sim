@@ -94,13 +94,17 @@ const SYSTEM_MANAGED_FIELDS = new Set([
   'setupCompleted',
   'subscriptionExpiration',
   'userId',
-  // Zoho Desk provider-managed: the persisted data-center Desk base, set by
-  // createSubscription (not a user trigger field), so it must not count as a
-  // config change that forces delete/recreate.
+  // Provider-managed API origin (Zoho Desk's data center, BambooHR's company),
+  // set by createSubscription rather than a user trigger field, so it must not
+  // count as a config change that forces delete/recreate.
   'apiDomain',
   // Autodesk provider-managed: the APS region the hook was created in (the selected hub's
   // region when the trigger's Region is blank), set by createSubscription and read on delete.
   'hookRegion',
+  // Airtable provider-managed: the payload cursor advanced on every ping, and the MAC secret
+  // returned once when the webhook is created.
+  'externalWebhookCursor',
+  'macSecret',
 ])
 
 /**

@@ -1,11 +1,12 @@
 import { createLogger, type Logger } from '@sim/logger'
-import { omit } from '@sim/utils/object'
+import { canonicalJson, omit } from '@sim/utils/object'
 import {
   buildCanonicalIndex,
   type CanonicalGroup,
   type CanonicalModeOverrides,
   getCanonicalValues,
   isCanonicalPair,
+  isNonEmptyValue,
   resolveCanonicalMode,
   scopeCanonicalModesForTool,
 } from '@sim/workflow-code/catalog/canonical-index'
@@ -22,7 +23,10 @@ import {
 import type { CustomBlockToolBinding } from '@/lib/workflows/custom-blocks/operations'
 import { isFileFieldType, type WorkflowInputField } from '@/lib/workflows/input-format'
 import { resolveActiveCanonicalValue } from '@/lib/workflows/subblocks/visibility'
-import { omitConditionHiddenParams } from '@/lib/workflows/tool-input/hidden-params'
+import {
+  createConditionHiddenCheck,
+  omitConditionHiddenParams,
+} from '@/lib/workflows/tool-input/hidden-params'
 import { resolveBlockToolId } from '@/lib/workflows/tool-input/identity'
 import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/custom/build-config'
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
@@ -58,10 +62,10 @@ import {
   getProviderToolModelInputRegistry,
   registerPreparedProviderToolInputProvenance,
 } from '@/providers/tool-input-provenance'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import { mapToolCallParams } from '@/providers/tool-params-error'
 import type { ModelPricing, ProviderId, ProviderToolConfig } from '@/providers/types'
 import { isNonEmpty, mergeToolParameters, stripModelBlockedParams } from '@/tools/merge-params'
-import { buildToolParamShapes, decodeToolParams } from '@/tools/param-shape'
+import { buildToolParamShapes, decodeToolParams, encodeToolParamValue } from '@/tools/param-shape'
 import type { WorkflowToolExecutionContext } from '@/tools/types'
 
 const logger = createLogger('ProviderUtils')
@@ -475,6 +479,71 @@ function buildCustomBlockInputMappingSchema(
   }
 }
 
+/**
+ * Every value a field can be seeded with before anyone touches it, encoded as a tool row stores
+ * it: `value()` with and without the operation (the editor and a tool row call it with none, the
+ * API builder with the written values), `defaultValue`, a choice's first option, and an unset
+ * switch's off.
+ */
+export function seededToolParamValues(
+  subBlock: Pick<SubBlockConfig, 'type' | 'value' | 'defaultValue' | 'options'>,
+  values: Record<string, unknown>
+): Set<string> {
+  const seeds = new Set<string>()
+  const add = (value: unknown) => {
+    const encoded = encodeToolParamValue(value)
+    if (encoded !== '') seeds.add(encoded)
+  }
+  if (typeof subBlock.value === 'function') {
+    for (const input of [values, {}]) {
+      try {
+        add(subBlock.value(input))
+      } catch {}
+    }
+  }
+  add(subBlock.defaultValue)
+  if (subBlock.type === 'dropdown' || subBlock.type === 'combobox') {
+    try {
+      const options =
+        typeof subBlock.options === 'function' ? subBlock.options({ values }) : subBlock.options
+      add(options?.find((option) => !option.hidden)?.id)
+    } catch {}
+  }
+  if (subBlock.type === 'switch' && subBlock.defaultValue === undefined) add(false)
+  return seeds
+}
+
+/**
+ * The block-only fields a tool row holds at a seeded value. Such a field was never chosen, so a
+ * model argument for the tool param it maps to still wins; a field set to anything else pins.
+ */
+export function findSeededBlockFields(
+  subBlocks: readonly SubBlockConfig[],
+  storedParams: Record<string, unknown>,
+  toolParamIds: ReadonlySet<string>,
+  operation: string | undefined
+): Set<string> {
+  const values = { ...storedParams, ...(operation ? { operation } : {}) }
+  const seeded = new Set<string>()
+  const operationField = subBlocks.find((subBlock) => subBlock.id === 'operation')
+  const isHidden = createConditionHiddenCheck(
+    operationField ? [operationField] : [],
+    storedParams,
+    operation
+  )
+  for (const subBlock of subBlocks) {
+    if (subBlock.id === 'operation' || toolParamIds.has(subBlock.id)) continue
+    if (!Object.hasOwn(storedParams, subBlock.id)) continue
+    const storedValue = storedParams[subBlock.id]
+    const stored = encodeToolParamValue(storedValue)
+    if (stored === '') continue
+    // Only the definition the operation shows: a duplicate id elsewhere seeds other values.
+    if (isNonEmptyValue(storedValue) && isHidden(subBlock)) continue
+    if (seededToolParamValues(subBlock, values).has(stored)) seeded.add(subBlock.id)
+  }
+  return seeded
+}
+
 type BlockToolParamsFn = (
   params: Record<string, any>,
   context?: BlockToolParamsContext
@@ -528,10 +597,21 @@ export function buildBlockToolParamsTransform(config: {
     scopedCanonicalModes,
     storedParams,
   } = config
-  const pinnedParams = new Set(
-    Object.entries(storedParams ?? {})
-      .filter(([, value]) => isNonEmpty(value))
-      .map(([paramId]) => paramId)
+  const storedIds = Object.entries(storedParams ?? {})
+    .filter(([, value]) => isNonEmpty(value))
+    .map(([paramId]) => paramId)
+  const storedIdSet = new Set(storedIds)
+  const toolParamIds = new Set(Object.keys(toolParams ?? {}))
+  // A block-only field still at its seeded value was never chosen, so it does not pin.
+  const seededFields = findSeededBlockFields(
+    blockSubBlocks ?? [],
+    storedParams ?? {},
+    toolParamIds,
+    operation
+  )
+  const pinnedParams = new Set(storedIds.filter((paramId) => !seededFields.has(paramId)))
+  const chosenBlockFields = [...pinnedParams].filter(
+    (paramId) => paramId !== 'operation' && !toolParamIds.has(paramId)
   )
 
   /**
@@ -547,22 +627,50 @@ export function buildBlockToolParamsTransform(config: {
 
   const paramsTransform = needsTransform
     ? (params: Record<string, any>): Record<string, any> => {
-        let result = { ...params }
+        // Pinned values last, so a mapper that walks its params lets them overwrite the model's.
+        // The decode and canonical steps below keep this order.
+        const byPinned = (pinned: boolean) =>
+          Object.entries(params).filter(([paramId]) => pinnedParams.has(paramId) === pinned)
+        let result = Object.fromEntries([...byPinned(false), ...byPinned(true)])
         const decodedMembers = decodeToolParams(params, paramShapes)
+        const pinnedMembers = Object.fromEntries(
+          Object.entries(decodedMembers).filter(([paramId]) => pinnedParams.has(paramId))
+        )
 
         for (const group of canonicalGroups) {
           // Route through the canonical SOT: an explicit scoped override wins, else the value
           // heuristic - no `?? 'basic'` (which dropped an advanced-only value when basic was empty).
+          // A member the tool row pins decides the mode, so the model cannot outvote it by
+          // filling the other member.
           const explicitMode = scopedCanonicalModes?.[group.canonicalId]
+          // `isNonEmptyValue`, as `resolveCanonicalMode` reads it: an emptied builder pins nothing.
+          const pinsAMember = [group.basicId, ...group.advancedIds].some(
+            (memberId) =>
+              memberId !== undefined &&
+              pinnedParams.has(memberId) &&
+              isNonEmptyValue(decodedMembers[memberId])
+          )
+          const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
+          // Members left at their seeds yield to the model's own value for the canonical param,
+          // whichever mode the row saved.
+          const modelNamesIt =
+            !storedIdSet.has(group.canonicalId) &&
+            isNonEmptyValue(params[group.canonicalId]) &&
+            sourceIds.every(
+              (memberId) => !isNonEmptyValue(decodedMembers[memberId]) || seededFields.has(memberId)
+            )
+          if (modelNamesIt) {
+            result = { ...omit(result, sourceIds), [group.canonicalId]: params[group.canonicalId] }
+            continue
+          }
           const mode = resolveCanonicalMode(
             group,
-            decodedMembers,
+            pinsAMember ? pinnedMembers : decodedMembers,
             explicitMode ? { [group.canonicalId]: explicitMode } : undefined
           )
           const { basicValue, advancedValue } = getCanonicalValues(group, result)
           const chosen = mode === 'advanced' ? advancedValue : basicValue
 
-          const sourceIds = [group.basicId, ...group.advancedIds].filter(Boolean) as string[]
           result = omit(result, sourceIds)
 
           if (chosen !== undefined) {
@@ -584,8 +692,48 @@ export function buildBlockToolParamsTransform(config: {
         }
 
         if (blockParamsFn) {
-          const transformed = blockParamsFn(result, { operation, pinnedParams })
-          result = { ...result, ...transformed }
+          const context = { operation, pinnedParams }
+          const mapWith = (input: typeof result): typeof result => ({
+            ...input,
+            ...blockParamsFn(input, context),
+          })
+          const tryMap = (input: typeof result) => {
+            try {
+              return mapWith(input)
+            } catch {
+              return undefined
+            }
+          }
+          const modelArgIds = Object.keys(params).filter((paramId) => !storedIdSet.has(paramId))
+          const seedsReached =
+            modelArgIds.length > 0 && [...seededFields].some((id) => Object.hasOwn(result, id))
+          // The mapper may write to its input, so the later runs start from a copy.
+          const inputs = { ...result }
+          result = mapWith(result)
+          // A model argument loses only to a value the person chose. Where a seeded field decided
+          // the mapped value and no chosen field did, the model's argument wins instead.
+          const unseeded = seedsReached ? tryMap(omit(inputs, [...seededFields])) : undefined
+          if (unseeded) {
+            const differs = (output: typeof result, paramId: string) =>
+              !Object.is(output[paramId], result[paramId]) &&
+              canonicalJson(output[paramId]) !== canonicalJson(result[paramId])
+            let withoutEachChoice: Array<typeof result> | undefined
+            for (const paramId of modelArgIds) {
+              if (!differs(unseeded, paramId)) continue
+              withoutEachChoice ??= chosenBlockFields
+                .filter((fieldId) => Object.hasOwn(inputs, fieldId))
+                .map((fieldId) => tryMap(omit(inputs, [fieldId])))
+                .filter((output) => output !== undefined)
+              // A value a chosen field feeds stays, such as a pinned filter under a seeded mode,
+              // unless it is a seeded field's own value that a chosen field merely switched on.
+              const mapped = canonicalJson(result[paramId])
+              const echoesASeed = [...seededFields].some(
+                (fieldId) => canonicalJson(inputs[fieldId]) === mapped
+              )
+              const followsAChoice = withoutEachChoice.some((output) => differs(output, paramId))
+              if (echoesASeed || !followsAChoice) result[paramId] = unseeded[paramId]
+            }
+          }
         }
 
         if (blockInputDefs) {
@@ -797,13 +945,29 @@ export async function transformBlockTool(
     scopedCanonicalModes
   )
 
+  // A pair member left at its seed does not fill its canonical param, so the model is offered it.
+  const seededFields = findSeededBlockFields(
+    blockDef.subBlocks,
+    userProvidedParams,
+    new Set(Object.keys(toolConfig.params)),
+    operation
+  )
+  const offeredResourceParams =
+    seededFields.size > 0
+      ? resolveCanonicalResourceParams(
+          omit(userProvidedParams, [...seededFields]),
+          canonicalGroups,
+          scopedCanonicalModes
+        )
+      : resolvedResourceParams
+
   const {
     schema: llmSchema,
     enrichedDescription,
     modelBlockedParams,
   } = await createLLMToolSchema(
     toolConfig,
-    resolvedResourceParams,
+    offeredResourceParams,
     enrichmentContext,
     readWorkflowInputFields
   )
@@ -851,12 +1015,18 @@ export async function transformBlockTool(
     storedParams: userProvidedParams,
   })
 
+  // The model is offered only the tool's own params. A block-only field it sends anyway (one the
+  // mapper prefers over a tool param the person pinned) would steer the transform past that value.
+  const blockOnlyFieldIds = ((blockDef?.subBlocks ?? []) as SubBlockConfig[])
+    .map(({ id }) => id)
+    .filter((id) => !Object.hasOwn(toolConfig.params, id))
+
   const providerTool: ProviderToolConfig = {
     id: toolConfig.id,
     description: toolDescription,
     params: userProvidedParams,
     parameters: llmSchema,
-    modelBlockedParams,
+    modelBlockedParams: [...new Set([...(modelBlockedParams ?? []), ...blockOnlyFieldIds])],
     paramsTransform,
     ...(jsonShapedParamKeys.length > 0 && { jsonShapedParamKeys }),
   }
@@ -1541,23 +1711,13 @@ export function prepareToolExecution(
     ? mergeToolParameters(inputProvenance?.projectedParams ?? tool.params ?? {}, modelParams)
     : undefined
 
-  if (tool.paramsTransform) {
-    let transformed = false
+  toolParams = mapToolCallParams(tool, toolParams)
+  if (tool.paramsTransform && projectedToolParams && inputRegistry) {
     try {
-      toolParams = tool.paramsTransform(toolParams)
-      transformed = true
-    } catch (err) {
-      if (err instanceof ToolCallParamsError) throw err
-      logger.warn('paramsTransform failed, using raw params', { error: err })
-    }
-
-    if (transformed && projectedToolParams && inputRegistry) {
-      try {
-        projectedToolParams = tool.paramsTransform(projectedToolParams)
-      } catch {
-        inputRegistry.markIncomplete('tool-params-transform-failed')
-        projectedToolParams = undefined
-      }
+      projectedToolParams = tool.paramsTransform(projectedToolParams)
+    } catch {
+      inputRegistry.markIncomplete('tool-params-transform-failed')
+      projectedToolParams = undefined
     }
   }
 

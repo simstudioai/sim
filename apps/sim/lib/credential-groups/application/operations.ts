@@ -130,6 +130,7 @@ export const credentialGroupOperations = {
   requestConnection: defineWorkspaceOperation({
     id: 'credential_groups.connections.request',
     minimumRole: 'read',
+    mutates: true,
     workspaceApiKey: 'deny',
     capability: 'none',
     principalKinds: ['delegated'],

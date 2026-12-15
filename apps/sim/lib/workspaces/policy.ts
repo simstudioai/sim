@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
@@ -52,6 +52,32 @@ export function canCreateOrganizationWorkspace(
 
 function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
+}
+
+/** Member workspaces are Enterprise only; other organization workspaces need Team or Enterprise. */
+function subscriptionHoldsOrganizationWorkspaces(
+  subscription: Awaited<ReturnType<typeof getOrganizationSubscription>>,
+  { memberWorkspace }: { memberWorkspace: boolean }
+): boolean {
+  return Boolean(
+    subscription &&
+      hasUsableSubscriptionStatus(subscription.status) &&
+      (memberWorkspace
+        ? isEnterprise(subscription.plan)
+        : isTeam(subscription.plan) || isEnterprise(subscription.plan))
+  )
+}
+
+/**
+ * Whether an organization's plan lets it hold workspaces, for a preflight with a clear refusal.
+ * The creation lock checks the plan again, under the subscription row lock.
+ */
+export async function isOrganizationWorkspacePlanActive(organizationId: string): Promise<boolean> {
+  if (!isBillingEnabled) return true
+  return subscriptionHoldsOrganizationWorkspaces(
+    await getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    { memberWorkspace: false }
+  )
 }
 
 export const WORKSPACE_MODE = {
@@ -235,11 +261,18 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    grant,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
+    /**
+     * The organization authorizes this creation, so the member's role is not checked: `member` is
+     * the member workspace its setting gives every member, `managed` one it created through its
+     * API.
+     */
+    grant?: 'member' | 'managed'
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -257,7 +290,10 @@ export async function lockWorkspaceCreationContext(
   let billedAccountUserId = userId
   if (organizationId) {
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
+      if (
+        !currentMembership ||
+        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {
@@ -266,12 +302,21 @@ export async function lockWorkspaceCreationContext(
         forUpdate: true,
       })
       if (
-        !currentSubscription ||
-        !hasUsableSubscriptionStatus(currentSubscription.status) ||
-        (!isTeam(currentSubscription.plan) && !isEnterprise(currentSubscription.plan))
+        !subscriptionHoldsOrganizationWorkspaces(currentSubscription, {
+          memberWorkspace: grant === 'member',
+        })
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
+    }
+
+    if (grant === 'member') {
+      const [settings] = await tx
+        .select({ enabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!settings?.enabled) throw new WorkspaceCreationContextChangedError()
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)

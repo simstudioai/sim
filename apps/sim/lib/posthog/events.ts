@@ -902,6 +902,8 @@ export interface PostHogEventMap {
     /** How many blocks, connections and variables the write added, removed or changed. */
     ops: number
     error_kind?: string
+    /** The distinct codes of a rejected write's error findings, sorted. */
+    error_codes?: string[]
   }
 
   /**
@@ -928,6 +930,8 @@ export interface PostHogEventMap {
     ok: boolean
     ops: number
     error_kind?: string
+    /** The distinct codes of the run's error findings, sorted; absent when it found none. */
+    error_codes?: string[]
   }
 
   /**

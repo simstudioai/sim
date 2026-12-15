@@ -91,6 +91,7 @@ describe('inbox settings application', () => {
       secretScope: 'selected',
       mountedSecrets: ['ALLOWED_SECRET'],
       entitled: true,
+      configured: true,
       taskStats: { total: 4, completed: 3, failed: 1, processing: 0 },
     })
   })

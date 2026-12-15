@@ -114,7 +114,7 @@ async function resolveOrganizationSurfaceContext(
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
-    deployment.hosted && access.isAdmin
+    (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
       : Promise.resolve(false),
     /**

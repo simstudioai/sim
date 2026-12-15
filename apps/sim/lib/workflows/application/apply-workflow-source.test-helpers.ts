@@ -310,8 +310,35 @@ export async function canvasSubBlockSet(
     .where(eq(workflowBlocks.id, blockId))
 }
 
+/**
+ * Starts `run` on its own connection while `tx` holds a lock it needs, and returns once it is
+ * queued behind `tx`. Its outcome is handled from the start: when `tx` commits, the queued apply
+ * can fail on its connection before the commit returns on this one, and a rejection nothing has
+ * awaited yet fails the run as unhandled. Assert on `outcome` after the transaction.
+ */
+export async function queueBehind<T>(
+  tx: DbOrTx,
+  run: () => Promise<T>
+): Promise<{ outcome: Promise<T> }> {
+  const [self] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+  let settled = false
+  const outcome = runOutsideTransactionContext(run)
+  const markSettled = () => {
+    settled = true
+  }
+  outcome.then(markSettled, markSettled)
+  try {
+    await waitForBlocked(Number(self?.pid), () => settled)
+  } catch (error) {
+    // An apply that failed before queueing reports its own error, not just that it settled.
+    if (settled) await outcome
+    throw error
+  }
+  return { outcome }
+}
+
 /** Waits until a session is queued behind the holder; throws if the apply settles first. */
-export function waitForBlocked(holderPid: number, settled: () => boolean): Promise<void> {
+function waitForBlocked(holderPid: number, settled: () => boolean): Promise<void> {
   return runOutsideTransactionContext(async () => {
     for (let attempt = 0; attempt < 400; attempt++) {
       if (settled()) throw new Error('The apply finished before reaching the row lock')

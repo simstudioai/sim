@@ -300,6 +300,11 @@
     "operation": "organizations.workspaces.list"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/workspaces",
+    "operation": "organizations.workspaces.create"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/projects/[projectId]/files/[fileId]/versions",
     "operation": "project_files.versions.list"

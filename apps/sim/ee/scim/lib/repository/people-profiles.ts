@@ -44,6 +44,13 @@ function extraAttribute(name: string, max: number) {
       where lower(entry.key)=${name} and jsonb_typeof(entry.value)='string' order by entry.key limit 1)`
 }
 
+/** An enterprise extension attribute, trimmed and cut to `max`. */
+function enterpriseAttribute(name: 'department' | 'costCenter' | 'division', max: number) {
+  return sql<
+    string | null
+  >`rtrim(left(trim(${scimUser.attributes} #>> ${sql.raw(`'{enterprise,${name}}'`)}),${max}))`
+}
+
 /** Whether `extra` holds the attribute only as a value that isn't text, which a read leaves empty. */
 function extraAttributeUnreadable(name: string) {
   return sql<boolean>`(exists(select 1 from jsonb_each(${scimUser.attributes}->'extra') entry
@@ -76,13 +83,14 @@ function projectedPeople(
       where lower(address->>'type')='work' order by case when address->>'primary'='true' then 0 else 1 end, idx limit 1)`,
       title: extraAttribute('title', max),
       timezone: memberOnly ? sql<null>`null` : extraAttribute('timezone', 64),
-      department: sql<
-        string | null
-      >`rtrim(left(trim(${scimUser.attributes} #>> '{enterprise,department}'),${max}))`,
+      department: enterpriseAttribute('department', max),
       manager: managerReference,
       login,
       titleUnreadable: memberOnly ? sql<boolean>`false` : extraAttributeUnreadable('title'),
       employeeNumber,
+      costCenter: memberOnly ? sql<null>`null` : enterpriseAttribute('costCenter', max),
+      division: memberOnly ? sql<null>`null` : enterpriseAttribute('division', max),
+      employeeType: memberOnly ? sql<null>`null` : extraAttribute('usertype', max),
     })
     .from(scimUser)
     .innerJoin(user, eq(user.id, scimUser.userId))
@@ -214,7 +222,8 @@ export async function stageScimDirectory(
     )
   const source = projectedPeople(tx, organizationId, expectedConnectionId, false)
   const [result] = await tx.execute<{ complete: boolean; total: string }>(sql`
-    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable,employee_number) AS (${source}),
+    WITH source(external_id,email,name,location,title,timezone,department,manager_external_id,login,title_unreadable,employee_number,
+      cost_center,division,employee_type) AS (${source}),
     zones AS (SELECT lower(name) AS zone_key, min(name) AS zone_name FROM pg_timezone_names GROUP BY 1),
     checked AS (
       SELECT source.*,
@@ -223,7 +232,7 @@ export async function stageScimDirectory(
     ),
     staged AS (
       INSERT INTO ${peopleDirectoryStage} (organization_id,run_id,external_id,proposed_id,email,login,employee_number,
-        issue,issue_fields,name,title,department,location,timezone,manager_external_id,reports_complete)
+        issue,issue_fields,name,title,department,location,timezone,cost_center,division,employee_type,manager_external_id,reports_complete)
       SELECT ${organizationId},${runId},external_id,gen_random_uuid()::text,
              CASE WHEN usable THEN email ELSE nullif(left(email,320),'') END,
              nullif(login,''),employee_number,
@@ -231,7 +240,8 @@ export async function stageScimDirectory(
              CASE WHEN usable AND title_unreadable THEN ARRAY['title'] END,
              coalesce(nullif(btrim(name),''),nullif(email,''),external_id),nullif(title,''),
              nullif(department,''),nullif(location,''),
-             zones.zone_name,nullif(manager_external_id,''),true
+             zones.zone_name,nullif(cost_center,''),nullif(division,''),nullif(employee_type,''),
+             nullif(manager_external_id,''),true
       FROM checked LEFT JOIN zones ON zones.zone_key = lower(btrim(checked.timezone))
       WHERE char_length(external_id) BETWEEN 1 AND 512
       ON CONFLICT DO NOTHING RETURNING 1

@@ -15,6 +15,7 @@ import type { UsageUpgradePayer } from '@/lib/billing/usage-upgrade'
 import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
 import { isHosted } from '@/lib/core/config/env-flags'
+import { hostedKeyPool } from '@/lib/core/config/key-pool'
 import { redactDatabaseQueryError } from '@/lib/core/errors/database-query-error'
 import { UserFailure } from '@/lib/core/errors/user-failure'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -324,11 +325,6 @@ async function resolveHostedModelKey(
     if (userProvidedKey) return { apiKey: userProvidedKey, isBYOK: true }
     throw new Error(`No API key available for ${keyPool} ${model}`)
   }
-}
-
-/** The platform key pool that serves a provider's hosted models (Google's is `gemini`). */
-function hostedKeyPool(provider: string): string {
-  return provider === 'google' ? 'gemini' : provider
 }
 
 /**

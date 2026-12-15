@@ -32,14 +32,26 @@ export const organizationOperations = {
     oauthScope: 'api:read',
   }),
   /**
+   * permission-group-exempt: administrators create workspaces on the organization's behalf; `workspace.create` governs members creating their own.
+   */
+  createWorkspace: defineOrganizationOperation({
+    id: 'organizations.workspaces.create',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_api_key'],
+    oauthScope: 'api:write',
+    organizationApiKeyScope: 'workspaces:create',
+  }),
+  /**
    * permission-group-exempt: the application enforces organization.member_directory for ordinary members; administrators retain access to member and seat administration.
    */
   listMembers: defineOrganizationOperation({
     id: 'organizations.members.list',
     minimumRole: 'member',
     capability: 'none',
-    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_api_key'],
     oauthScope: 'api:read',
+    organizationApiKeyScope: 'org-members:read',
   }),
   /**
    * permission-group-exempt: organization administrators manage member roles independently of member-directory visibility.

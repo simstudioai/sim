@@ -1720,6 +1720,46 @@ export const apiKey = pgTable(
   })
 )
 
+/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
+export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
+
+/**
+ * An API key the organization owns, for its own automation.
+ *
+ * Kept apart from `api_key` on purpose: every `api_key` row belongs to a person
+ * and is deleted with them, and every surface that reads `api_key` treats a row
+ * as a personal or workspace key. An organization key has no person behind it
+ * and reaches only the v2 operations that admit it, so no reader of `api_key`
+ * can mistake it for either. Only the hash is stored, so the secret is shown
+ * once at creation.
+ */
+export const organizationApiKey = pgTable(
+  'organization_api_key',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    keyHash: text('key_hash').notNull(),
+    /** The key's prefix and last four characters, for telling keys apart in the settings list. */
+    displayKey: text('display_key').notNull(),
+    scopes: jsonb('scopes').$type<OrganizationApiKeyScope[]>().notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    lastUsed: timestamp('last_used'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    keyHashUnique: uniqueIndex('organization_api_key_key_hash_unique').on(table.keyHash),
+    organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
+      table.organizationId,
+      table.name
+    ),
+  })
+)
+
 export const billingBlockedReasonEnum = pgEnum('billing_blocked_reason', [
   'payment_failed',
   'dispute',
@@ -2312,6 +2352,12 @@ export const organization = pgTable('organization', {
    * always possible, so nobody can be locked out by it.
    */
   requireTwoFactor: boolean('require_two_factor').notNull().default(false),
+  /**
+   * Whether every member gets a member workspace: an organization workspace of their own,
+   * created when they join and by a backfill when this is turned on. Turning it off creates no
+   * more and leaves existing member workspaces in place.
+   */
+  memberWorkspacesEnabled: boolean('member_workspaces_enabled').notNull().default(false),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
@@ -2639,6 +2685,10 @@ export const peopleDirectoryEntry = pgTable(
     startDate: date('start_date'),
     /** IANA time zone the source records for the person. */
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    /** The worker type the source records, such as Employee or Contractor. */
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2684,6 +2734,9 @@ export const peopleDirectoryStage = pgTable(
     location: text('location'),
     startDate: date('start_date'),
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
@@ -3037,6 +3090,35 @@ export const workspace = pgTable(
     forkSyncNewWorkflowsExcluded: boolean('fork_sync_new_workflows_excluded')
       .notNull()
       .default(false),
+    /**
+     * The member this organization workspace belongs to, when it is their member workspace (see
+     * `organization.memberWorkspacesEnabled`). Kept while the workspace is retired so a rejoin
+     * restores it; cleared when an admin transfers it or it changes organization. Null for every
+     * other workspace.
+     */
+    memberUserId: text('member_user_id').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * When the member this workspace belongs to left the organization. A retired workspace runs
+     * nothing and is read-only; it is restored if they rejoin, and archived once it has been
+     * retired for the retention window. Every trigger checks this rather than being switched
+     * off, so restoring changes nothing else.
+     */
+    retiredAt: timestamp('retired_at'),
+    /**
+     * Created by the organization through `POST /api/v2/organizations/{id}/workspaces`: only the
+     * organization's owners and admins can delete it, not its owner. Cleared when the workspace
+     * changes organization.
+     */
+    managedByOrganization: boolean('managed_by_organization').notNull().default(false),
+    /**
+     * The caller's own reference for the request that created this workspace (an approval or
+     * ticket id), unique within the organization so a repeated request returns this workspace.
+     * Kept after the workspace is deleted, so the organization never reuses a reference; cleared
+     * when the workspace leaves the organization.
+     */
+    externalRef: text('external_ref'),
+    /** Hash of the creating request, telling a repeat of it from a different request reusing `externalRef`. */
+    externalRequestFingerprint: text('external_request_fingerprint'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
@@ -3066,6 +3148,26 @@ export const workspace = pgTable(
       sql`${table.storageUsedBytes} >= 0`
     ),
     workspaceModeIdx: index('workspace_mode_idx').on(table.workspaceMode),
+    /** One live member workspace per member of an organization. */
+    memberWorkspaceUnique: uniqueIndex('workspace_member_user_unique')
+      .on(table.organizationId, table.memberUserId)
+      .where(sql`${table.memberUserId} IS NOT NULL AND ${table.archivedAt} IS NULL`)
+      .concurrently(),
+    /** A member's workspaces across organizations: departure, and the user foreign key's delete. */
+    memberUserIdIdx: index('workspace_member_user_id_idx')
+      .on(table.memberUserId)
+      .where(sql`${table.memberUserId} IS NOT NULL`)
+      .concurrently(),
+    /** One workspace per request reference in an organization, deleted ones included. */
+    externalRefUnique: uniqueIndex('workspace_organization_external_ref_unique')
+      .on(table.organizationId, table.externalRef)
+      .where(sql`${table.externalRef} IS NOT NULL`)
+      .concurrently(),
+    /** The daily sweep that archives workspaces retired past the retention window. */
+    retiredAtIdx: index('workspace_retired_at_idx')
+      .on(table.retiredAt)
+      .where(sql`${table.retiredAt} IS NOT NULL AND ${table.archivedAt} IS NULL`)
+      .concurrently(),
     forkedFromWorkspaceIdx: index('workspace_forked_from_workspace_id_idx').on(
       table.forkedFromWorkspaceId
     ),
@@ -4171,11 +4273,13 @@ export const workspaceFileSearchChunk = pgTable(
       'file_search_chunk_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
     ),
-    ownerContentIdx: index('file_search_chunk_owner_content_idx')
+    ownerContentIdx: index('file_search_chunk_owner_build_content_idx')
       .using(
         'gin',
         table.entityType.asc().op('text_ops'),
         table.entityId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
         table.content.asc().op('gin_trgm_ops')
       )
       .where(sql`${table.entityType} = 'project'`)
@@ -4190,9 +4294,20 @@ export const workspaceFileSearchChunk = pgTable(
       table.lineStart,
       table.ordinal
     ),
-    /** Bounded chunk writes must not inherit accumulated pending-list cleanup from other files. */
-    contentIdx: index('workspace_file_search_chunk_content_idx')
-      .using('gin', table.workspaceId.asc().op('text_ops'), table.content.asc().op('gin_trgm_ops'))
+    /**
+     * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
+     * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
+     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
+     * regular chunks are found by the full pattern.
+     */
+    contentIdx: index('workspace_file_search_chunk_build_content_idx')
+      .using(
+        'gin',
+        table.workspaceId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
+        table.content.asc().op('gin_trgm_ops')
+      )
       .with({ fastupdate: 'off' })
       .concurrently(),
     contentSize: check(
