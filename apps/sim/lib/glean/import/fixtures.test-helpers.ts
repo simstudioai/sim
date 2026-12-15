@@ -10,6 +10,7 @@ import {
   gleanImportItem,
   gleanImportRun,
   gleanImportSettings,
+  permissions,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -176,6 +177,13 @@ export async function addPersonalWorkspace(person: GleanImportPerson): Promise<s
     organizationId: person.organizationId,
     memberUserId: person.userId,
     workspaceMode: 'organization',
+  })
+  await db.insert(permissions).values({
+    id: generateId(),
+    userId: person.userId,
+    entityType: 'workspace',
+    entityId: id,
+    permissionType: 'admin',
   })
   return id
 }

@@ -1,9 +1,10 @@
 import { gleanImport, gleanImportItem, gleanImportRun } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, not, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
+  GLEAN_EDITED_IN_SIM_REASON,
   GLEAN_FAIL_REASONS,
   GLEAN_WAIT_REASONS,
-  type GleanImportItemFilter,
 } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
@@ -49,6 +50,18 @@ export const itemWaiting = sql<boolean>`(${or(
 /** It has a Sim object, whatever happened to it later. */
 export const itemHasObject = isNotNull(gleanImportItem.simObjectId)
 
+/**
+ * Glean has changed it since, and the person's edit of it in Sim was left alone. A later attempt
+ * that fails or waits takes the reason's place, but a copy beside it still tells.
+ */
+export const itemKeptSimEdit = sql<boolean>`(${and(
+  eq(gleanImportItem.status, 'imported'),
+  or(
+    eq(gleanImportItem.reason, GLEAN_EDITED_IN_SIM_REASON),
+    isNotNull(gleanImportItem.conflictObjectId)
+  )
+)}) IS TRUE`
+
 /** It is in Sim and nothing is owed on it. */
 export const itemUpToDate = and(
   eq(gleanImportItem.status, 'imported'),
@@ -62,7 +75,7 @@ export const itemPending = sql`${gleanImportItem.pending}`
 /** Literal, as in the partial index it has to match. */
 export const runUnfinished = sql`${gleanImportRun.status} IN ('queued', 'running', 'paused')`
 
-export function itemMatches(filter: GleanImportItemFilter): SQL | undefined {
+export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {
     case 'imported':
       return itemHasObject
@@ -74,5 +87,7 @@ export function itemMatches(filter: GleanImportItemFilter): SQL | undefined {
       return eq(gleanImportItem.status, 'skipped')
     case 'deleted_in_sim':
       return eq(gleanImportItem.status, 'deleted_in_sim')
+    case 'kept_sim_edit':
+      return itemKeptSimEdit
   }
 }

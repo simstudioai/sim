@@ -1,7 +1,7 @@
 import { GLEAN_IMPORT_SHARED_SECTION } from '@sim/db/constants'
 import { type GleanImportChoiceMode, gleanImportChoice, gleanImportItem } from '@sim/db/schema'
 import { eq, or, type SQL } from 'drizzle-orm'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx } from '@/lib/db/types'
 import {
   defaultGleanImportMode,
   type GleanImportSection,
@@ -22,10 +22,10 @@ export function ticks(mode: GleanImportChoiceMode): boolean {
 
 /** How each section's items start, as the person chose or by default. */
 export async function readModes(
-  tx: DbTransaction,
+  executor: DbOrTx,
   importId: string
 ): Promise<(section: GleanImportSection) => GleanImportChoiceMode> {
-  const rows = await tx
+  const rows = await executor
     .select({ section: gleanImportChoice.section, mode: gleanImportChoice.mode })
     .from(gleanImportChoice)
     .where(eq(gleanImportChoice.importId, importId))
