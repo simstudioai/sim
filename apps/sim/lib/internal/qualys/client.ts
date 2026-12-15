@@ -159,7 +159,7 @@ function providerMessage(body: string): { message?: string; code?: string } {
  * names that before anything else.
  */
 const VMDR_TOKEN_REFUSED =
-  'Qualys rejected the token for vulnerability and host reads. These APIs accept tokens from a Qualys API client; credentials connected with a username and password work only for Patch Management and asset inventory. Reconnect with an API client to use these tools.'
+  'Qualys rejected the token for vulnerability and host reads. If this credential uses a username and password, reconnect it with a Qualys API client: these APIs document Bearer access only for API-client tokens, and username-and-password credentials work only for Patch Management and asset inventory.'
 
 /** What a refusal means for the family, in the terms of the Qualys user setup it depends on. */
 function refusalHint(status: number, service: QualysService): string {

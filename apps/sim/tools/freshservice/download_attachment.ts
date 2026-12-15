@@ -11,11 +11,12 @@ import {
   freshserviceId,
   freshserviceUrl,
 } from '@/tools/freshservice/utils'
+import { contentDispositionFileName } from '@/tools/shared/headers'
 import type { ToolConfig } from '@/tools/types'
 
 /** The name the server gave the file, without any folders. */
 function sentFileName(response: Response): string | undefined {
-  const name = /filename="?([^";]+)"?/i.exec(response.headers.get('content-disposition') ?? '')?.[1]
+  const name = contentDispositionFileName(response.headers.get('content-disposition'))
   return name?.split(/[\\/]/).pop()?.trim()
 }
 

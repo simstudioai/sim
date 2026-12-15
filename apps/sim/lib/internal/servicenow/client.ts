@@ -1,4 +1,4 @@
-import { isRecordLike } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
   MAX_JSON_API_RESPONSE_BYTES,
   secureFetchWithValidation,
@@ -7,6 +7,15 @@ import { ServiceNowOperationError } from '@/lib/internal/servicenow/errors'
 import { ErrorExtractorId, extractErrorMessage } from '@/tools/error-extractors'
 import type { ServiceNowAttachment, ServiceNowAuthParams } from '@/tools/servicenow/types'
 import { serviceNowAuthorization } from '@/tools/servicenow/utils'
+
+/** Whether a failed response's JSON names its error, in ServiceNow's envelope or at the top level. */
+function hasErrorMessage(data: unknown): boolean {
+  const body = toRecord(data)
+  const error = toRecord(body.error)
+  return [error.message, error.detail, body.message].some(
+    (value) => typeof value === 'string' && value.trim() !== ''
+  )
+}
 
 export async function uploadServiceNowAttachment(
   input: Omit<ServiceNowAuthParams, 'username'> & {
@@ -44,7 +53,7 @@ export async function uploadServiceNowAttachment(
   )
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const message = isRecordLike(data)
+    const message = hasErrorMessage(data)
       ? extractErrorMessage(
           { status: response.status, statusText: response.statusText, data },
           ErrorExtractorId.SERVICENOW_ERRORS

@@ -48,7 +48,7 @@ export const freshserviceCreateRequesterTool: ToolConfig<
         last_name: params.lastName,
         job_title: params.jobTitle,
         primary_email: params.primaryEmail?.trim(),
-        secondary_emails: freshserviceList(params.secondaryEmails),
+        secondary_emails: freshserviceList(params.secondaryEmails, 'secondaryEmails'),
         work_phone_number: params.workPhone,
         mobile_phone_number: params.mobilePhone,
         department_ids: freshserviceIds(params.departmentIds, 'departmentIds'),

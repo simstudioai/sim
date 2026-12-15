@@ -307,15 +307,21 @@ describe('executeQualysTool', () => {
     expect(status).toBe(502)
   })
 
-  it('explains on a VMDR 401 that these reads need an API-client token', async () => {
-    mockFetch.mockImplementation(async () => new Response('', { status: 401 }))
+  it.each([401, 403])(
+    'on a VMDR %s, asks only username-and-password credentials to reconnect with an API client',
+    async (refusal) => {
+      mockFetch.mockImplementation(async () => new Response('', { status: refusal }))
 
-    const { status, body } = await json(await executeQualysTool(call('qualys_list_hosts')))
+      const { status, body } = await json(await executeQualysTool(call('qualys_list_hosts')))
 
-    expect(status).toBe(401)
-    expect(body.error).toContain('Qualys rejected the token for vulnerability and host reads')
-    expect(body.error).toContain('Reconnect with an API client')
-  })
+      expect(status).toBe(refusal)
+      expect(body.error).toContain('Qualys rejected the token for vulnerability and host reads')
+      expect(body.error).toContain(
+        'If this credential uses a username and password, reconnect it with a Qualys API client'
+      )
+      expect(body.error).not.toContain('Reconnect with an API client')
+    }
+  )
 
   it('reads Patch Management with the same token, and keeps the plain reconnect hint on its 401', async () => {
     mockFetch.mockResolvedValueOnce(Response.json([]))

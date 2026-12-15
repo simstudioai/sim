@@ -101,6 +101,7 @@ const updateUser: InternalToolOperationImplementation<Record<string, unknown>> =
     const current = await outboundFetch(`${url}?fields=relations,organizations`, {
       method: 'GET',
       headers,
+      redirect: 'error',
       signal,
     })
     const existing = await readGoogleJson(current, 'Failed to read the user', signal)
@@ -110,6 +111,7 @@ const updateUser: InternalToolOperationImplementation<Record<string, unknown>> =
     method: 'PUT',
     headers,
     body: JSON.stringify(body),
+    redirect: 'error',
     signal,
   })
   const user = await readGoogleJson(response, 'Failed to update the user', signal)

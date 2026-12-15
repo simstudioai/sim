@@ -49,7 +49,7 @@ export const freshserviceListItamRecordsTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, `/itam/${freshserviceItamKind(params.recordType)}`, {
-        include_cols: freshserviceList(params.includeCols)?.join(','),
+        include_cols: freshserviceList(params.includeCols, 'includeCols')?.join(','),
         ...freshservicePage(params),
       }),
   },

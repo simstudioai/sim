@@ -681,9 +681,8 @@ export const JumpCloudBlock: BlockConfig = {
             : operation === 'jumpcloud_update_user'
               ? params.updateState
               : undefined
-        const dedicatedFilter = JSON_FILTER_SEARCH_OPERATIONS.includes(operation)
-          ? params.filter
-          : operation === 'jumpcloud_list_user_groups'
+        const dedicatedFilter =
+          operation === 'jumpcloud_list_user_groups'
             ? params.groupFilter
             : operation === 'jumpcloud_list_applications'
               ? params.applicationFilter
@@ -692,11 +691,13 @@ export const JumpCloudBlock: BlockConfig = {
                 : undefined
         return {
           state: blockFieldOrToolArg(context, dedicatedState, params.state),
-          filter: blockFieldOrToolArg(context, dedicatedFilter, params.filter),
+          filter: JSON_FILTER_SEARCH_OPERATIONS.includes(operation)
+            ? params.filter || undefined
+            : blockFieldOrToolArg(context, dedicatedFilter, params.filter),
           searchTerm: isEvents
             ? blockFieldOrToolArg(context, params.eventFilter, params.searchTerm)
             : SEARCH_OPERATIONS.includes(operation)
-              ? blockFieldOrToolArg(context, params.searchTerm, params.searchTerm)
+              ? params.searchTerm || undefined
               : undefined,
           limit: parseOptionalNumberInput(
             isEvents ? blockFieldOrToolArg(context, params.eventLimit, params.limit) : params.limit,

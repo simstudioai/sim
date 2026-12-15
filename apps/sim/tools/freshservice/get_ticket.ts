@@ -47,7 +47,7 @@ export const freshserviceGetTicketTool: ToolConfig<
     ...FRESHSERVICE_READ,
     url: (params) =>
       freshserviceUrl(params.domain, `/tickets/${freshserviceId(params.ticketId, 'ticketId')}`, {
-        include: freshserviceList(params.include)?.join(','),
+        include: freshserviceList(params.include, 'include')?.join(','),
       }),
   },
   transformResponse: async (response) => {

@@ -54,7 +54,8 @@ async function appleMdmActionUrl(
   params: JumpCloudDeviceActionParams,
   device: Record<string, unknown>,
   action: JumpCloudDeviceAction,
-  request: RequestInit
+  request: RequestInit,
+  signal: AbortSignal | undefined
 ): Promise<string> {
   const mdm = toRecord(device.mdm)
   const mdmDeviceId = toRecord(mdm.internal).deviceId
@@ -65,9 +66,7 @@ async function appleMdmActionUrl(
   }
   // JumpCloud supports one Apple MDM configuration per organization.
   const configurations = await outboundFetch(jumpcloudV2Url(params, '/applemdms'), request)
-  const appleMdmId = toRecord(
-    toArray(await readJumpCloudBody(configurations, request.signal ?? undefined))[0]
-  ).id
+  const appleMdmId = toRecord(toArray(await readJumpCloudBody(configurations, signal))[0]).id
   if (typeof appleMdmId !== 'string' || !appleMdmId) {
     throw new UserFailure('Apple MDM is not set up in this JumpCloud organization')
   }
@@ -106,7 +105,7 @@ export function runJumpCloudDeviceAction(
       if (PIN_ACTIONS.has(action) && !pin) {
         throw new UserFailure(`Enter a six-digit PIN to ${actionVerb(action)} a Mac`)
       }
-      url = await appleMdmActionUrl(params, device, action, request)
+      url = await appleMdmActionUrl(params, device, action, request, signal)
       if (PIN_ACTIONS.has(action)) body = JSON.stringify({ pin })
     } else if (BUILTIN_OS_FAMILIES.has(osFamily)) {
       url = jumpcloudV1Url(params, `${path}/command/builtin/${action}`)

@@ -84,10 +84,10 @@ export const oktaExpirePasswordTool: ToolConfig<
       await throwOktaError(response, logger, 'Failed to expire password in Okta')
     }
 
-    let tempPassword: string | null = null
+    let temporaryPassword: string | null = null
     try {
       const data = await response.json()
-      tempPassword = typeof data.tempPassword === 'string' ? data.tempPassword : null
+      temporaryPassword = typeof data.tempPassword === 'string' ? data.tempPassword : null
     } catch {
       // The plain expiry answers with the user, never a temporary password
     }
@@ -97,7 +97,7 @@ export const oktaExpirePasswordTool: ToolConfig<
       output: {
         userId: params?.userId ?? '',
         expired: true,
-        tempPassword,
+        temporaryPassword,
         success: true,
       },
     }
@@ -106,7 +106,7 @@ export const oktaExpirePasswordTool: ToolConfig<
   outputs: {
     userId: { type: 'string', description: 'User ID' },
     expired: { type: 'boolean', description: 'Whether the password was expired' },
-    tempPassword: {
+    temporaryPassword: {
       type: 'string',
       description: 'Temporary password (only returned when a temporary password was requested)',
       optional: true,

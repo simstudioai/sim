@@ -613,7 +613,7 @@ export const OktaBlock: BlockConfig = {
       title: 'Set Temporary Password',
       type: 'switch',
       description:
-        'Replace the password with a temporary one, returned in the output, that the user must change at the next sign-in.',
+        'Replace the password with a temporary one that the user must change at the next sign-in. The temporary password appears in the run output.',
       condition: { field: 'operation', value: 'okta_expire_password' },
       mode: 'advanced',
     },
@@ -1399,7 +1399,7 @@ export const OktaBlock: BlockConfig = {
     },
     reactivated: { type: 'boolean', description: 'Whether the user was reactivated' },
     expired: { type: 'boolean', description: 'Whether the password was expired' },
-    tempPassword: {
+    temporaryPassword: {
       type: 'string',
       description: 'Temporary password (when Expire Password set one)',
     },

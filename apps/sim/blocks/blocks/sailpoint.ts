@@ -364,6 +364,8 @@ export const SailPointBlock: BlockConfig = {
       title: 'ID',
       type: 'short-input',
       placeholder: 'Resource ID',
+      tooltip:
+        'The ID of the resource the operation names. Get Identity, List Identity Entitlements and Disable/Enable Identity Login take an identity ID; the account operations take an account ID.',
       condition: { field: 'operation', value: ID_OPERATIONS },
       required: { field: 'operation', value: ID_OPERATIONS },
     },

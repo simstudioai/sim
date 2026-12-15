@@ -49,13 +49,18 @@ describe('Update User', () => {
   })
 
   it.each([
-    ['is refused', () => Response.json({ error: { message: 'Not Authorized' } }, { status: 403 })],
-    ['is not JSON', () => new Response('<html></html>')],
-    ['is not an object', () => Response.json([])],
-  ])('writes nothing when the read of the user %s', async (_case, read) => {
+    [
+      'is refused',
+      () => Response.json({ error: { message: 'Not Authorized' } }, { status: 403 }),
+      403,
+    ],
+    ['is not JSON', () => new Response('<html></html>'), 502],
+    ['is not an object', () => Response.json([]), 502],
+  ])('writes nothing when the read of the user %s', async (_case, read, status) => {
     fetchMock.mockResolvedValueOnce(read())
 
     const result = await updateUser({ department: 'Engineering' })
+    expect(result.status).toBe(status)
     expect(result.body.success).toBe(false)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })

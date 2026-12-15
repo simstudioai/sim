@@ -24,7 +24,6 @@ import type {
   SubscriptionResult,
   WebhookProviderHandler,
 } from '@/lib/webhooks/providers/types'
-import { isWithinSkew } from '@/lib/webhooks/providers/utils'
 import { bambooHRIdOrNull, bambooHRJsonHeaders, parseBambooHRNames } from '@/tools/bamboohr/utils'
 import { getBambooHRTriggerEvent } from '@/triggers/bamboohr/utils'
 
@@ -32,6 +31,7 @@ const logger = createLogger('WebhookProvider:BambooHR')
 
 const REQUEST_TIMEOUT_MS = 15_000
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+const TIMESTAMP_TOLERANCE_MS = 5 * 60 * 1000
 
 interface BambooHRConnection {
   origin: string
@@ -225,7 +225,8 @@ export const bamboohrHandler: WebhookProviderHandler = {
       })
       return new NextResponse('Unauthorized - Invalid BambooHR signature', { status: 401 })
     }
-    if (!isWithinSkew(parseBambooHRTimestamp(timestamp))) {
+    // Negated so an unparseable (NaN) timestamp is refused too.
+    if (!(Math.abs(Date.now() - parseBambooHRTimestamp(timestamp)) <= TIMESTAMP_TOLERANCE_MS)) {
       logger.warn('BambooHR webhook timestamp outside the allowed window', { requestId, timestamp })
       return new NextResponse('Unauthorized - Stale BambooHR timestamp', { status: 401 })
     }

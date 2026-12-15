@@ -95,7 +95,7 @@ export const freshserviceListTicketsTool: ToolConfig<
         updated_since: params.updatedSince?.trim(),
         type: params.ticketType,
         order_type: params.orderType,
-        include: freshserviceList(params.include)?.join(','),
+        include: freshserviceList(params.include, 'include')?.join(','),
         workspace_id: freshserviceNumber(params.workspaceId, 'workspaceId'),
         ...freshservicePage(params),
       }),

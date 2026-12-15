@@ -1,6 +1,10 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TASK_PROPERTIES } from '@/tools/freshservice/outputs'
-import { FRESHSERVICE_TASK_PARAMS, requireFreshserviceParams } from '@/tools/freshservice/params'
+import {
+  FRESHSERVICE_TASK_PARAMS,
+  FRESHSERVICE_WORKSPACE_PARAM,
+  requireFreshserviceParams,
+} from '@/tools/freshservice/params'
 import type {
   FreshserviceCreateTaskParams,
   FreshserviceTaskResponse,
@@ -44,6 +48,7 @@ export const freshserviceCreateTaskTool: ToolConfig<
       description: 'ID of the record, such as 12 or INC-12',
     },
     ...requireFreshserviceParams(FRESHSERVICE_TASK_PARAMS, ['title']),
+    workspaceId: FRESHSERVICE_WORKSPACE_PARAM,
   },
   request: {
     ...FRESHSERVICE_WRITE,

@@ -135,8 +135,6 @@ export interface GoogleGroupsRemoveAliasParams extends GoogleGroupsCommonParams 
  */
 export interface GoogleGroupsGetSettingsParams extends GoogleGroupsCommonParams {
   groupEmail: string
-  /** Set only by credential resolution (an authoritative param), never by the caller. */
-  credentialType?: unknown
 }
 
 /**
@@ -144,8 +142,6 @@ export interface GoogleGroupsGetSettingsParams extends GoogleGroupsCommonParams 
  */
 export interface GoogleGroupsUpdateSettingsParams extends GoogleGroupsCommonParams {
   groupEmail: string
-  /** Set only by credential resolution (an authoritative param), never by the caller. */
-  credentialType?: unknown
   name?: string
   description?: string
   whoCanJoin?: string

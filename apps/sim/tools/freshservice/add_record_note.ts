@@ -68,7 +68,7 @@ export const freshserviceAddRecordNoteTool: ToolConfig<
     body: (params) =>
       freshserviceBody({
         body: params.body,
-        notify_emails: freshserviceList(params.notifyEmails),
+        notify_emails: freshserviceList(params.notifyEmails, 'notifyEmails'),
         private: params.recordType === 'change' ? params.private : undefined,
       }),
   },

@@ -55,7 +55,7 @@ export const freshserviceGetItamRecordTool: ToolConfig<
         params.domain,
         `/itam/${freshserviceItamKind(params.recordType)}/${freshserviceId(params.recordId, 'recordId')}`,
         {
-          include_cols: freshserviceList(params.includeCols)?.join(','),
+          include_cols: freshserviceList(params.includeCols, 'includeCols')?.join(','),
         }
       ),
   },

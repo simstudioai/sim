@@ -150,3 +150,37 @@ describe('RipplingBlock work location address type', () => {
     expect(ripplingUpdateWorkLocationTool.request.body?.(params as never)).toEqual({ name: 'HQ' })
   })
 })
+
+describe('RipplingBlock leave requests', () => {
+  it('sends the leave date fields as the tool start and end dates', () => {
+    const mapped = canvasRun({
+      operation: 'create_leave_request',
+      apiKey: 'key',
+      workerId: 'w-1',
+      leaveStartDate: '2027-01-04',
+      leaveEndDate: '2027-01-05',
+    })
+    expect(mapped).toMatchObject({ startDate: '2027-01-04', endDate: '2027-01-05' })
+  })
+
+  it('takes the model dates under the tool param names on a tool call', () => {
+    const mapped = agentCall('create_leave_request', {
+      workerId: 'w-1',
+      startDate: '2027-01-04',
+      endDate: '2027-01-05',
+    })
+    expect(mapped).toMatchObject({ startDate: '2027-01-04', endDate: '2027-01-05' })
+  })
+
+  it('sends no custom hours typed as whitespace', () => {
+    const mapped = canvasRun({
+      operation: 'update_leave_request',
+      apiKey: 'key',
+      id: 'lr-1',
+      startDateCustomHours: '  ',
+      endDateCustomHours: '4',
+    })
+    expect(mapped).toHaveProperty('startDateCustomHours', undefined)
+    expect(mapped.endDateCustomHours).toBe('4')
+  })
+})

@@ -420,7 +420,7 @@ export interface OktaExpirePasswordResponse extends ToolResponse {
   output: {
     userId: string
     expired: boolean
-    tempPassword: string | null
+    temporaryPassword: string | null
     success: boolean
   }
 }

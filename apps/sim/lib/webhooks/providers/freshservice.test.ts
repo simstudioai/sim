@@ -21,6 +21,7 @@ describe('freshserviceHandler.verifyAuth', () => {
   it.each([
     ['as the API key in the Authorization header', { authorization: 'secret' }],
     ['as a bearer token', { authorization: 'Bearer secret' }],
+    ['as a bearer token with stray spaces', { authorization: 'Bearer  secret' }],
     ['in the X-Sim-Webhook-Secret header', { 'x-sim-webhook-secret': 'secret' }],
   ])('accepts a call that carries the secret %s', async (_case, headers) => {
     expect(await statusFor(headers, 'secret')).toBeNull()

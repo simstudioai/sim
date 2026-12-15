@@ -1,6 +1,6 @@
 import { toRecord } from '@sim/utils/object'
 import { FRESHSERVICE_TASK_PROPERTIES } from '@/tools/freshservice/outputs'
-import { FRESHSERVICE_TASK_PARAMS } from '@/tools/freshservice/params'
+import { FRESHSERVICE_TASK_PARAMS, FRESHSERVICE_WORKSPACE_PARAM } from '@/tools/freshservice/params'
 import type {
   FreshserviceTaskResponse,
   FreshserviceUpdateTaskParams,
@@ -51,6 +51,10 @@ export const freshserviceUpdateTaskTool: ToolConfig<
       description: 'Task ID',
     },
     ...FRESHSERVICE_TASK_PARAMS,
+    workspaceId: {
+      ...FRESHSERVICE_WORKSPACE_PARAM,
+      description: 'Workspace ID to move the task to; the task stays in its workspace when omitted',
+    },
   },
   request: {
     ...FRESHSERVICE_WRITE,

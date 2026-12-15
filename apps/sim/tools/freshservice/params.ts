@@ -784,12 +784,6 @@ export const FRESHSERVICE_TASK_PARAMS = {
     visibility: 'user-or-llm',
     description: 'ID of the group to assign',
   },
-  workspaceId: {
-    type: 'number',
-    required: false,
-    visibility: 'user-or-llm',
-    description: 'Workspace ID; the primary workspace when omitted',
-  },
 } as const satisfies ToolConfig['params']
 
 /** Ticket fields for Create Ticket and Create Child Ticket. */

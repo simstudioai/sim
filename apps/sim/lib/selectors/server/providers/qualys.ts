@@ -82,6 +82,7 @@ function parseCursor(cursor: string | undefined): { platformIndex: number; pageN
 export const qualysSelectorAttachments = {
   'qualys.jobs': definePreparedSelectorAttachment({
     credential,
+    integrationBlockTypes: ['qualys'],
     destination: { kind: 'credential-bound', prepare: prepareQualysDestination },
     execute: async (args, destination) => {
       if (args.request.kind === 'detail') {

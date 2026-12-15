@@ -75,7 +75,7 @@ export const freshserviceAddTicketNoteTool: InternalToolConfig<
       body: freshserviceBody({
         body: params.body,
         private: params.private ?? true,
-        notify_emails: freshserviceList(params.notifyEmails),
+        notify_emails: freshserviceList(params.notifyEmails, 'notifyEmails'),
         user_id: freshserviceNumber(params.userId, 'userId'),
       }),
       files: params.files,

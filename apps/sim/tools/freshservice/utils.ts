@@ -2,6 +2,7 @@ import { isRecordLike, toRecord } from '@sim/utils/object'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { FreshserviceAuthParams, FreshserviceTicketFields } from '@/tools/freshservice/types'
 import { parseJsonParam } from '@/tools/shared/json-param'
+import { readListEntries } from '@/tools/shared/list'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
 export const FRESHSERVICE_ERROR_EXTRACTOR = 'freshservice-errors'
@@ -232,19 +233,20 @@ export function freshserviceArray(value: unknown, name: string): unknown[] | und
   return parsed
 }
 
-/** A list given as an array, a JSON array, or comma-separated text. */
-export function freshserviceList(value: unknown): string[] | undefined {
+/**
+ * A list given as an array, a JSON array, or comma-separated text.
+ * @throws a message naming the param when text starting with `[` is not a JSON array
+ */
+export function freshserviceList(value: unknown, name: string): string[] | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  const entries = Array.isArray(value)
-    ? value
-    : String(value).trim().startsWith('[')
-      ? (freshserviceArray(value, 'list') ?? [])
-      : String(value).split(',')
+  const message = `${name} must be valid JSON`
+  const entries = readListEntries(Array.isArray(value) ? value : String(value), message)
+  if (!Array.isArray(entries)) throw new Error(message)
   return entries.map((entry) => String(entry).trim()).filter(Boolean)
 }
 
 export function freshserviceIds(value: unknown, name: string): number[] | undefined {
-  return freshserviceList(value)?.map((entry) => Number(freshserviceId(entry, name)))
+  return freshserviceList(value, name)?.map((entry) => Number(freshserviceId(entry, name)))
 }
 
 /** Drops fields that were left empty: Freshservice rejects a body with fields it does not expect. */
@@ -277,8 +279,8 @@ export function freshserviceTicketBody(params: FreshserviceTicketFields): Record
     department_id: freshserviceNumber(params.departmentId, 'departmentId'),
     due_by: params.dueBy,
     fr_due_by: params.firstResponseDueBy,
-    cc_emails: freshserviceList(params.ccEmails),
-    tags: freshserviceList(params.tags),
+    cc_emails: freshserviceList(params.ccEmails, 'ccEmails'),
+    tags: freshserviceList(params.tags, 'tags'),
     custom_fields: freshserviceObject(params.customFields, 'customFields'),
   })
 }

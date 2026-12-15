@@ -15,12 +15,14 @@ export function parseJsonParam(value: unknown, name: string): unknown {
   }
 }
 
-/** A value of one shape, given as itself or as JSON text. Blank is undefined. */
-function readJsonShape<T>(
+/**
+ * A JSON object given as an object or as JSON text. Blank is undefined.
+ * @throws `message` for invalid JSON or anything but an object
+ */
+export function readJsonObject(
   value: unknown,
-  message: string,
-  isShape: (parsed: unknown) => parsed is T
-): T | undefined {
+  message: string
+): Record<string, unknown> | undefined {
   if (value === undefined || value === null) return undefined
   if (typeof value === 'string' && !value.trim()) return undefined
   let parsed: unknown = value
@@ -31,25 +33,6 @@ function readJsonShape<T>(
       throw new Error(message)
     }
   }
-  if (!isShape(parsed)) throw new Error(message)
+  if (!isRecordLike(parsed)) throw new Error(message)
   return parsed
-}
-
-/**
- * A JSON object given as an object or as JSON text. Blank is undefined.
- * @throws `message` for invalid JSON or anything but an object
- */
-export function readJsonObject(
-  value: unknown,
-  message: string
-): Record<string, unknown> | undefined {
-  return readJsonShape(value, message, isRecordLike)
-}
-
-/**
- * A JSON array given as an array or as JSON text. Blank is undefined.
- * @throws `message` for invalid JSON or anything but an array
- */
-export function readJsonArray(value: unknown, message: string): unknown[] | undefined {
-  return readJsonShape(value, message, (parsed): parsed is unknown[] => Array.isArray(parsed))
 }

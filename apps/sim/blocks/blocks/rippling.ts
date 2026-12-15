@@ -2,6 +2,7 @@ import { RipplingIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
@@ -310,8 +311,8 @@ export const RipplingBlock: BlockConfig = {
         get_leave_request: [{ text: 'Fetch leave request', field: 'id', core: true }],
         create_leave_request: [
           { text: 'Request leave for worker', field: 'workerId', core: true },
-          { text: ' from', field: 'startDate', core: true },
-          { text: ' to', field: 'endDate', core: true },
+          { text: ' from', field: 'leaveStartDate', core: true },
+          { text: ' to', field: 'leaveEndDate', core: true },
         ],
         update_leave_request: [
           { text: 'Update leave request', field: 'id', core: true },
@@ -789,7 +790,7 @@ export const RipplingBlock: BlockConfig = {
       condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
     },
     {
-      id: 'startDate',
+      id: 'leaveStartDate',
       title: 'Start Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
@@ -797,7 +798,7 @@ export const RipplingBlock: BlockConfig = {
       required: { field: 'operation', value: 'create_leave_request' },
     },
     {
-      id: 'endDate',
+      id: 'leaveEndDate',
       title: 'End Date',
       type: 'short-input',
       placeholder: 'YYYY-MM-DD',
@@ -1541,9 +1542,14 @@ Return ONLY the sort expression - no explanations, no extra text.`,
         if ((LEAVE_REQUEST_WRITE_OPS as readonly string[]).includes(op)) {
           if (params.leaveStatus != null && params.leaveStatus !== '')
             mapped.status = params.leaveStatus
+          const leaveDates = {
+            startDate: blockFieldOrToolArg(context, params.leaveStartDate, params.startDate),
+            endDate: blockFieldOrToolArg(context, params.leaveEndDate, params.endDate),
+          }
+          for (const [key, value] of Object.entries(leaveDates)) {
+            if (value != null && value !== '') mapped[key] = value
+          }
           for (const key of [
-            'startDate',
-            'endDate',
             'leaveTypeId',
             'leavePolicyId',
             'comments',
@@ -1555,8 +1561,9 @@ Return ONLY the sort expression - no explanations, no extra text.`,
           ] as const) {
             if (params[key] != null && params[key] !== '') mapped[key] = params[key]
           }
+          /** Assigned even when blank: the executor merges the raw whitespace otherwise. */
           for (const key of ['startDateCustomHours', 'endDateCustomHours'] as const) {
-            if (params[key] != null && String(params[key]).trim() !== '') mapped[key] = params[key]
+            mapped[key] = String(params[key] ?? '').trim() === '' ? undefined : params[key]
           }
         }
 
@@ -1857,8 +1864,8 @@ Return ONLY the sort expression - no explanations, no extra text.`,
       type: 'string',
       description: 'Leave request status: PENDING, APPROVED, REJECTED, or CANCELED',
     },
-    startDate: { type: 'string', description: 'First day of leave (YYYY-MM-DD)' },
-    endDate: { type: 'string', description: 'Last day of leave (YYYY-MM-DD)' },
+    leaveStartDate: { type: 'string', description: 'First day of leave (YYYY-MM-DD)' },
+    leaveEndDate: { type: 'string', description: 'Last day of leave (YYYY-MM-DD)' },
     leaveTypeId: { type: 'string', description: 'Leave type ID' },
     leavePolicyId: { type: 'string', description: 'Leave policy ID' },
     comments: { type: 'string', description: 'Comments on the leave request' },

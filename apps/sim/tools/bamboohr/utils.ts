@@ -8,7 +8,7 @@ import type {
   BambooHRTimeOffRequest,
   BambooHRTimeOffRequestComment,
 } from '@/tools/bamboohr/types'
-import { readJsonArray, readJsonObject } from '@/tools/shared/json-param'
+import { readJsonObject } from '@/tools/shared/json-param'
 import { readListEntries } from '@/tools/shared/list'
 import type { OutputProperty, ToolConfig, ToolRetryConfig } from '@/tools/types'
 
@@ -114,7 +114,19 @@ export function parseBambooHRValues(value: unknown, label: string): Record<strin
 
 /** Reads a time off request's `dailyAmounts`, which may arrive as JSON text. Blank is none. */
 export function parseBambooHRDailyAmounts(value: unknown): unknown[] | undefined {
-  return readJsonArray(value, 'Daily Amounts must be a JSON array')
+  const message = 'Daily Amounts must be a JSON array'
+  if (value === undefined || value === null) return undefined
+  if (typeof value === 'string' && !value.trim()) return undefined
+  let parsed: unknown = value
+  if (typeof value === 'string') {
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new Error(message)
+    }
+  }
+  if (!Array.isArray(parsed)) throw new Error(message)
+  return parsed
 }
 
 /** Fields that belong to the employment status table. BambooHR ignores them on the record itself. */
