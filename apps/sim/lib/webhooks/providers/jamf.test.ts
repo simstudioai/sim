@@ -1,7 +1,11 @@
 import { NextRequest } from 'next/server'
 import { describe, expect, it } from 'vitest'
 import { jamfHandler } from '@/lib/webhooks/providers/jamf'
-import type { AuthContext, EventMatchContext } from '@/lib/webhooks/providers/types'
+import type {
+  AuthContext,
+  EventMatchContext,
+  FormatInputContext,
+} from '@/lib/webhooks/providers/types'
 
 async function authStatus(
   headers: Record<string, string>,
@@ -48,5 +52,55 @@ describe('Jamf webhooks', () => {
   it('never runs on a SCEP challenge, which carries a password', async () => {
     expect(await matches('jamf_webhook', 'SCEPChallenge')).toBe(false)
     expect(await matches('jamf_webhook', 'ComputerAdded')).toBe(true)
+  })
+})
+
+describe('Jamf patch policy completed', () => {
+  const sample = {
+    webhook: {
+      eventTimestamp: 1_765_000_000_000,
+      id: 4,
+      name: 'Patch completed',
+      webhookEvent: 'ComputerPatchPolicyCompleted',
+    },
+    event: {
+      computer: { jssID: 7, deviceName: 'Mac 7', serialNumber: 'C02', managementId: 'm-7' },
+      deployedVersion: '12.4.1',
+      eventActions: { action: 'Installed' },
+      patchPolicyId: 3,
+      patchPolicyName: 'Chrome',
+      softwareTitleId: 9,
+      successful: true,
+    },
+  }
+
+  it('runs only on patch policy completion, not on a plain policy finishing', async () => {
+    expect(
+      await matches('jamf_computer_patch_policy_completed', 'ComputerPatchPolicyCompleted')
+    ).toBe(true)
+    expect(await matches('jamf_computer_patch_policy_completed', 'ComputerPolicyFinished')).toBe(
+      false
+    )
+  })
+
+  it('reads the Mac from event.computer and keeps a single action as a list', async () => {
+    const result = await jamfHandler.formatInput?.({
+      body: sample,
+      webhook: { providerConfig: { triggerId: 'jamf_computer_patch_policy_completed' } },
+      workflow: {},
+      headers: {},
+      requestId: 'request',
+    } as unknown as FormatInputContext)
+    expect(result?.input).toMatchObject({
+      eventType: 'ComputerPatchPolicyCompleted',
+      deviceId: 7,
+      deviceName: 'Mac 7',
+      managementId: 'm-7',
+      patchPolicyId: 3,
+      softwareTitleId: 9,
+      deployedVersion: '12.4.1',
+      successful: true,
+      actions: ['Installed'],
+    })
   })
 })

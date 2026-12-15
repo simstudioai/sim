@@ -44,6 +44,24 @@ export const jamfPageParams = {
   },
 } as const satisfies ToolConfig['params']
 
+export const JAMF_PATCH_TITLE_ID_PARAM = {
+  titleId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'Patch title configuration ID (a number) from List Patch Titles',
+  },
+} as const satisfies ToolConfig['params']
+
+export const JAMF_PATCH_POLICY_ID_PARAM = {
+  patchPolicyId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'Patch policy ID (a number) from List Patch Policies',
+  },
+} as const satisfies ToolConfig['params']
+
 /** The inventory fields both update tools can change. */
 export const jamfDeviceFieldParams = {
   name: {
@@ -392,6 +410,27 @@ export function jamfText(value: unknown): string | undefined {
   return String(value ?? '').trim() || undefined
 }
 
+/** A Jamf Pro API ID, which the API sends as a string; a number is read as one too. */
+export function jamfIdText(value: unknown): string | null {
+  return typeof value === 'number' ? String(value) : toStringOrNull(value)
+}
+
+/**
+ * An RSQL filter that ANDs the filled-in comparisons, each value quoted. A value holding a quote
+ * or backslash is refused, since Jamf does not document how it escapes them.
+ */
+export function jamfRsql(
+  comparisons: readonly [field: string, operator: '==' | '!=', value: unknown][]
+): string | undefined {
+  const clauses = comparisons.flatMap(([field, operator, value]) => {
+    const text = jamfText(value)
+    if (text === undefined) return []
+    if (/["\\]/.test(text)) throw new Error(`${field} cannot contain a quote or a backslash`)
+    return [`${field}${operator}"${text}"`]
+  })
+  return clauses.length > 0 ? clauses.join(';') : undefined
+}
+
 /** Refuses a disruptive action unless the user turned its confirmation on. */
 export function requireJamfConfirmation(
   confirmed: unknown,
@@ -528,6 +567,19 @@ export function jamfClassicList(value: unknown, entryKey: string): Record<string
     const item = isRecordLike(record[entryKey]) ? record[entryKey] : record
     return item.id === undefined ? [] : [item]
   })
+}
+
+/**
+ * A Classic list a record may leave out, such as a policy with no scripts. A value that is present
+ * but not a list is refused, so an unexpected shape never reads as an empty scope.
+ */
+export function jamfOptionalClassicList(
+  value: unknown,
+  entryKey: string
+): Record<string, unknown>[] {
+  return value === undefined || value === null || value === ''
+    ? []
+    : jamfClassicList(value, entryKey)
 }
 
 /** A Classic API record, whether or not it is wrapped in its type's name. */

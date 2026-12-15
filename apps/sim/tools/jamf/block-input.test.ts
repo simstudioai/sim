@@ -179,11 +179,31 @@ describe('Jamf writes from an agent', () => {
     ['jamf_unmanage_mobile_device', 'confirmUnmanage'],
     ['jamf_erase_computer', 'confirmErase'],
     ['jamf_erase_mobile_device', 'confirmErase'],
+    ['jamf_retry_patch_policy', 'confirmAction'],
   ])('never lets an agent or Copilot confirm %s', async (operation, confirmation) => {
     const { offered, call } = await agentTool(operation)
     expect(offered).not.toContain(confirmation)
     expect(call({ [confirmation]: true })).toMatchObject({ [confirmation]: false })
     const copilot = createUserToolSchema(toolFor(operation), { surface: 'copilot' })
     expect(Object.keys(copilot.properties)).not.toContain(confirmation)
+  })
+})
+
+describe('Jamf allowed groups', () => {
+  it('never lets an agent or Copilot widen the groups a person allowed', async () => {
+    const operation = 'jamf_update_computer_group_members'
+    const { offered, call } = await agentTool(operation, { allowedGroupIds: '12' })
+    expect(offered).not.toContain('allowedGroupIds')
+    const params = call({
+      groupId: '15',
+      membershipAction: 'add',
+      deviceIds: '7',
+      allowedGroupIds: '15',
+    })
+    expect(params).toMatchObject({ allowedGroupIds: '12' })
+    const url = toolFor(operation).request.url as (input: unknown) => string
+    expect(() => url(params)).toThrow('not in Allowed Group IDs')
+    const copilot = createUserToolSchema(toolFor(operation), { surface: 'copilot' })
+    expect(Object.keys(copilot.properties)).not.toContain('allowedGroupIds')
   })
 })

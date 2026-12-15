@@ -1,5 +1,6 @@
 export { jamfComputerAddedTrigger } from '@/triggers/jamf/computer_added'
 export { jamfComputerInventoryCompletedTrigger } from '@/triggers/jamf/computer_inventory_completed'
+export { jamfComputerPatchPolicyCompletedTrigger } from '@/triggers/jamf/computer_patch_policy_completed'
 export { jamfComputerPolicyFinishedTrigger } from '@/triggers/jamf/computer_policy_finished'
 export { jamfDeviceAddedToDepTrigger } from '@/triggers/jamf/device_added_to_dep'
 export { jamfMobileDeviceCommandCompletedTrigger } from '@/triggers/jamf/mobile_device_command_completed'

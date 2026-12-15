@@ -165,6 +165,7 @@ export interface JamfUpdateComputerGroupMembersParams extends JamfAuth {
   groupId: string
   membershipAction: string
   deviceIds: string | string[]
+  allowedGroupIds: string | string[]
 }
 
 export interface JamfUpdateComputerGroupMembersResponse extends ToolResponse {
@@ -328,5 +329,306 @@ export interface JamfGetComputerHistoryParams extends JamfAuth {
 export interface JamfGetComputerHistoryResponse extends ToolResponse {
   output: {
     history: Record<string, unknown>
+  }
+}
+
+interface JamfComputerRef {
+  id: number | null
+  name: string | null
+  udid: string | null
+  serialNumber: string | null
+}
+
+interface JamfNamedRef {
+  id: number | null
+  name: string | null
+}
+
+export interface JamfFindComputersByApplicationParams extends JamfAuth {
+  applicationName: string
+  version?: string
+  belowVersion?: string
+}
+
+export interface JamfFindComputersByApplicationResponse extends ToolResponse {
+  output: {
+    versions: { number: string | null; computers: JamfComputerRef[] }[]
+    uniqueComputers: JamfComputerRef[]
+    matchingComputers: JamfComputerRef[] | null
+    unparsedVersions: string[] | null
+  }
+}
+
+export type JamfListPatchTitlesParams = JamfAuth
+
+export interface JamfListPatchTitlesResponse extends ToolResponse {
+  output: {
+    titles: {
+      id: string | null
+      displayName: string | null
+      softwareTitleName: string | null
+      softwareTitlePublisher: string | null
+      softwareTitleId: string | null
+      jamfOfficial: boolean | null
+      patchSourceName: string | null
+      siteId: string | null
+    }[]
+  }
+}
+
+export interface JamfGetPatchSummaryParams extends JamfAuth {
+  titleId: string
+}
+
+export interface JamfGetPatchSummaryResponse extends ToolResponse {
+  output: {
+    summary: {
+      title: string | null
+      latestVersion: string | null
+      releaseDate: string | null
+      upToDate: number | null
+      outOfDate: number | null
+    }
+  }
+}
+
+export interface JamfGetPatchReportParams extends JamfAuth, JamfPaged {
+  titleId: string
+  version?: string
+  notVersion?: string
+  sort?: string
+}
+
+export interface JamfGetPatchReportResponse extends ToolResponse {
+  output: {
+    patchReport: {
+      computerName: string | null
+      deviceId: string | null
+      username: string | null
+      operatingSystemVersion: string | null
+      lastCheckIn: string | null
+      buildingName: string | null
+      departmentName: string | null
+      siteName: string | null
+      version: string | null
+    }[]
+    totalCount: number | null
+  }
+}
+
+export interface JamfGetPatchDefinitionsParams extends JamfAuth, JamfPaged {
+  titleId: string
+}
+
+export interface JamfGetPatchDefinitionsResponse extends ToolResponse {
+  output: {
+    definitions: {
+      version: string | null
+      minimumOperatingSystem: string | null
+      releaseDate: string | null
+      rebootRequired: boolean | null
+      killApps: { appName: string | null }[]
+      absoluteOrderId: string | null
+    }[]
+    totalCount: number | null
+  }
+}
+
+export interface JamfListPatchPoliciesParams extends JamfAuth, JamfPaged {
+  titleConfigurationId?: string
+  policyEnabled?: boolean
+}
+
+export interface JamfListPatchPoliciesResponse extends ToolResponse {
+  output: {
+    patchPolicies: {
+      id: string | null
+      policyName: string | null
+      policyEnabled: boolean | null
+      policyTargetVersion: string | null
+      policyDeploymentMethod: string | null
+      softwareTitle: string | null
+      softwareTitleConfigurationId: string | null
+      pending: number | null
+      completed: number | null
+      deferred: number | null
+      failed: number | null
+    }[]
+    totalCount: number | null
+  }
+}
+
+export interface JamfGetPatchPolicyLogsParams extends JamfAuth, JamfPaged {
+  patchPolicyId: string
+  status?: string
+  computerId?: string
+}
+
+export interface JamfGetPatchPolicyLogsResponse extends ToolResponse {
+  output: {
+    logs: {
+      patchPolicyId: string | null
+      deviceId: string | null
+      deviceName: string | null
+      statusCode: number | null
+      statusEnum: string | null
+      statusDate: string | null
+      attemptNumber: number | null
+    }[]
+    totalCount: number | null
+  }
+}
+
+export interface JamfGetPatchPolicyLogDetailsParams extends JamfAuth {
+  patchPolicyId: string
+  computerId: string
+}
+
+export interface JamfGetPatchPolicyLogDetailsResponse extends ToolResponse {
+  output: {
+    attempts: {
+      attemptNumber: number | null
+      actions: { actionOrder: number | null; action: string | null }[]
+    }[]
+  }
+}
+
+export interface JamfRetryPatchPolicyParams extends JamfAuth {
+  patchPolicyId: string
+  deviceIds: string | string[]
+  confirmAction: boolean
+}
+
+export interface JamfRetryPatchPolicyResponse extends ToolResponse {
+  output: {
+    accepted: boolean
+    patchPolicyId: string
+    deviceIds: string[]
+  }
+}
+
+export interface JamfGetPolicyParams extends JamfAuth {
+  policyId: string
+}
+
+export interface JamfGetPolicyResponse extends ToolResponse {
+  output: {
+    policy: {
+      id: number | null
+      general: {
+        name: string | null
+        enabled: boolean | null
+        frequency: string | null
+        triggers: {
+          checkin: boolean | null
+          enrollmentComplete: boolean | null
+          login: boolean | null
+          startup: boolean | null
+          networkStateChanged: boolean | null
+          customEvent: string | null
+        }
+        category: JamfNamedRef | null
+        site: JamfNamedRef | null
+      }
+      scope: {
+        allComputers: boolean | null
+        computers: JamfNamedRef[]
+        computerGroups: JamfNamedRef[]
+        buildings: JamfNamedRef[]
+        departments: JamfNamedRef[]
+        exclusions: {
+          computers: JamfNamedRef[]
+          computerGroups: JamfNamedRef[]
+          buildings: JamfNamedRef[]
+          departments: JamfNamedRef[]
+        }
+      }
+      selfService: {
+        enabled: boolean | null
+        displayName: string | null
+        description: string | null
+        categories: JamfNamedRef[]
+      }
+      scripts: {
+        id: number | null
+        name: string | null
+        priority: string | null
+        parameters: Record<string, string | null>
+      }[]
+      packages: { id: number | null; name: string | null; action: string | null }[]
+      userInteraction: {
+        messageStart: string | null
+        allowUserToDefer: boolean | null
+        messageFinish: string | null
+      }
+    }
+  }
+}
+
+export interface JamfListScriptsParams extends JamfAuth, JamfPaged {
+  nameFilter?: string
+  categoryName?: string
+  includeContents?: boolean
+}
+
+export interface JamfListScriptsResponse extends ToolResponse {
+  output: {
+    scripts: Record<string, unknown>[]
+    totalCount: number | null
+  }
+}
+
+export interface JamfListExtensionAttributesParams extends JamfAuth, JamfPaged {
+  nameFilter?: string
+}
+
+export interface JamfListExtensionAttributesResponse extends ToolResponse {
+  output: {
+    extensionAttributes: {
+      id: string | null
+      name: string | null
+      description: string | null
+      dataType: string | null
+      inputType: string | null
+      enabled: boolean | null
+      inventoryDisplayType: string | null
+      popupMenuChoices: string[]
+    }[]
+    totalCount: number | null
+  }
+}
+
+export type JamfListBuildingsParams = JamfAuth & JamfPaged
+
+export interface JamfListBuildingsResponse extends ToolResponse {
+  output: {
+    buildings: {
+      id: string | null
+      name: string | null
+      streetAddress1: string | null
+      streetAddress2: string | null
+      city: string | null
+      stateProvince: string | null
+      zipPostalCode: string | null
+      country: string | null
+    }[]
+    totalCount: number | null
+  }
+}
+
+export type JamfListDepartmentsParams = JamfAuth & JamfPaged
+
+export interface JamfListDepartmentsResponse extends ToolResponse {
+  output: {
+    departments: { id: string | null; name: string | null }[]
+    totalCount: number | null
+  }
+}
+
+export type JamfGetAvailableOsUpdatesParams = JamfAuth
+
+export interface JamfGetAvailableOsUpdatesResponse extends ToolResponse {
+  output: {
+    macOSVersions: string[]
   }
 }

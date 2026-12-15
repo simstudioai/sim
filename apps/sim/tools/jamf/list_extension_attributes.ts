@@ -1,0 +1,112 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toArray } from '@sim/utils/object'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import type {
+  JamfListExtensionAttributesParams,
+  JamfListExtensionAttributesResponse,
+} from '@/tools/jamf/types'
+import {
+  JAMF_TOTAL_OUTPUT,
+  jamfAuthParams,
+  jamfIdText,
+  jamfOAuth,
+  jamfPage,
+  jamfPageParams,
+  jamfReadRequest,
+  jamfRsql,
+  jamfUrl,
+  readJamfPage,
+} from '@/tools/jamf/utils'
+import type { ToolConfig } from '@/tools/types'
+
+/**
+ * The definitions name two types differently from computer inventory; they are read with
+ * inventory's names, so a definition matches the values Get Computer returns.
+ */
+const INVENTORY_NAMES: Record<string, string> = {
+  DATE: 'DATE_TIME',
+  DIRECTORY_SERVICE_ATTRIBUTE_MAPPING: 'LDAP',
+}
+
+function inventoryName(value: unknown): string | null {
+  const name = toStringOrNull(value)
+  return name === null ? null : (INVENTORY_NAMES[name] ?? name)
+}
+
+export const jamfListExtensionAttributesTool: ToolConfig<
+  JamfListExtensionAttributesParams,
+  JamfListExtensionAttributesResponse
+> = {
+  id: 'jamf_list_extension_attributes',
+  name: 'Jamf List Extension Attributes',
+  description:
+    'List the custom inventory fields defined for computers, with their type and pop-up choices. Types use the names computer inventory uses: DATE_TIME and LDAP',
+  version: '1.0.0',
+  effect: 'read',
+  errorExtractor: ErrorExtractorId.JAMF_ERRORS,
+  oauth: jamfOAuth,
+  params: {
+    ...jamfAuthParams,
+    nameFilter: {
+      type: 'string',
+      required: false,
+      visibility: 'user-or-llm',
+      description: 'Only attributes with this name; use * as a wildcard, such as *Owner*',
+    },
+    ...jamfPageParams,
+  },
+  request: {
+    ...jamfReadRequest,
+    method: 'GET',
+    url: (params) =>
+      jamfUrl(params.instanceUrl, 'api', '/v1/computer-extension-attributes', {
+        filter: jamfRsql([['name', '==', params.nameFilter]]),
+        ...jamfPage(params),
+      }),
+  },
+  transformResponse: async (response) => {
+    const { results, totalCount } = await readJamfPage(response)
+    return {
+      success: true,
+      output: {
+        extensionAttributes: results.map((entry) => ({
+          id: jamfIdText(entry.id),
+          name: toStringOrNull(entry.name),
+          description: toStringOrNull(entry.description),
+          dataType: inventoryName(entry.dataType),
+          inputType: inventoryName(entry.inputType),
+          enabled: toBooleanOrNull(entry.enabled),
+          inventoryDisplayType: toStringOrNull(entry.inventoryDisplayType),
+          popupMenuChoices: toArray(entry.popupMenuChoices).filter(
+            (choice): choice is string => typeof choice === 'string'
+          ),
+        })),
+        totalCount,
+      },
+    }
+  },
+  outputs: {
+    extensionAttributes: {
+      type: 'array',
+      description: 'Extension attributes on this page',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Definition ID, as in a computer record' },
+          name: { type: 'string', description: 'Name' },
+          description: { type: 'string', description: 'Description' },
+          dataType: { type: 'string', description: 'STRING, INTEGER, or DATE_TIME' },
+          inputType: { type: 'string', description: 'SCRIPT, TEXT, POPUP, or LDAP' },
+          enabled: { type: 'boolean', description: 'Whether it is collected' },
+          inventoryDisplayType: { type: 'string', description: 'Inventory section it shows in' },
+          popupMenuChoices: {
+            type: 'array',
+            description: 'Choices of a pop-up attribute',
+            items: { type: 'string', description: 'Choice' },
+          },
+        },
+      },
+    },
+    totalCount: JAMF_TOTAL_OUTPUT,
+  },
+}

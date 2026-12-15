@@ -1,0 +1,94 @@
+import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
+import { toArray, toRecord } from '@sim/utils/object'
+import { ErrorExtractorId } from '@/tools/error-extractors'
+import type {
+  JamfGetPatchDefinitionsParams,
+  JamfGetPatchDefinitionsResponse,
+} from '@/tools/jamf/types'
+import {
+  JAMF_PATCH_TITLE_ID_PARAM,
+  JAMF_TOTAL_OUTPUT,
+  jamfAuthParams,
+  jamfId,
+  jamfIdText,
+  jamfOAuth,
+  jamfPage,
+  jamfPageParams,
+  jamfReadRequest,
+  jamfUrl,
+  readJamfPage,
+} from '@/tools/jamf/utils'
+import type { ToolConfig } from '@/tools/types'
+
+export const jamfGetPatchDefinitionsTool: ToolConfig<
+  JamfGetPatchDefinitionsParams,
+  JamfGetPatchDefinitionsResponse
+> = {
+  id: 'jamf_get_patch_definitions',
+  name: 'Jamf Get Patch Definitions',
+  description:
+    'List the versions of a patch title with the macOS each needs, whether it restarts the Mac, and the apps that must quit before it installs',
+  version: '1.0.0',
+  effect: 'read',
+  errorExtractor: ErrorExtractorId.JAMF_ERRORS,
+  oauth: jamfOAuth,
+  params: { ...jamfAuthParams, ...JAMF_PATCH_TITLE_ID_PARAM, ...jamfPageParams },
+  request: {
+    ...jamfReadRequest,
+    method: 'GET',
+    url: (params) =>
+      jamfUrl(
+        params.instanceUrl,
+        'api',
+        `/v3/patch-software-title-configurations/${jamfId(params.titleId, 'Title ID')}/definitions`,
+        jamfPage(params)
+      ),
+  },
+  transformResponse: async (response) => {
+    const { results, totalCount } = await readJamfPage(response)
+    return {
+      success: true,
+      output: {
+        definitions: results.map((entry) => ({
+          version: toStringOrNull(entry.version),
+          minimumOperatingSystem: toStringOrNull(entry.minimumOperatingSystem),
+          releaseDate: toStringOrNull(entry.releaseDate),
+          rebootRequired: toBooleanOrNull(entry.rebootRequired),
+          killApps: toArray(entry.killApps).map((app) => ({
+            appName: toStringOrNull(toRecord(app).appName),
+          })),
+          absoluteOrderId: jamfIdText(entry.absoluteOrderId),
+        })),
+        totalCount,
+      },
+    }
+  },
+  outputs: {
+    definitions: {
+      type: 'array',
+      description: 'Versions of the title on this page',
+      items: {
+        type: 'object',
+        properties: {
+          version: { type: 'string', description: 'Version' },
+          minimumOperatingSystem: { type: 'string', description: 'Oldest macOS it installs on' },
+          releaseDate: { type: 'string', description: 'Release date' },
+          rebootRequired: { type: 'boolean', description: 'Whether installing restarts the Mac' },
+          killApps: {
+            type: 'array',
+            description: 'Apps that must quit before the update installs',
+            items: {
+              type: 'object',
+              properties: { appName: { type: 'string', description: 'App name' } },
+            },
+          },
+          absoluteOrderId: {
+            type: 'string',
+            description: "Position of the version in Jamf's ordering of the title",
+          },
+        },
+      },
+    },
+    totalCount: JAMF_TOTAL_OUTPUT,
+  },
+}
