@@ -3,6 +3,7 @@ import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   getPauseContextDetailContract,
+  type PausePointAutomaticResume,
   resumeWorkflowExecutionContract,
 } from '@/lib/api/contracts/workflows'
 import type { ResumeStatus } from '@/executor/types'
@@ -45,7 +46,7 @@ export interface PausePointWithQueue {
   response: any
   registeredAt: string
   resumeStatus: ResumeStatus
-  automaticResumeWaitingReason?: string
+  automaticResume?: PausePointAutomaticResume | null
   snapshotReady: boolean
   resumeLinks?: ResumeLinks
   queuePosition?: number | null
@@ -55,6 +56,8 @@ export interface PausePointWithQueue {
   loopScope?: any
   pauseKind?: 'human' | 'time'
   resumeAt?: string
+  /** Set on a timed wait: whether its `resumeAt` has passed. */
+  isDue?: boolean
 }
 
 interface PausedExecutionSummary {
@@ -106,20 +109,17 @@ function shouldRetryResumeExecutionDetail(failureCount: number, error: unknown):
   return failureCount < 1
 }
 
-/**
- * Loads the paused execution detail (all pause points for an execution). The
- * contract models pause points loosely (`z.record`); the resume UI works against
- * the richer `PausedExecutionDetail` interface, hence the bridging cast.
- */
+/** Loads the paused execution detail: every pause point for an execution, timed waits included. */
 export function useResumeExecutionDetail(workflowId: string, executionId: string) {
   return useQuery({
     queryKey: resumeKeys.execution(workflowId, executionId),
     queryFn: async ({ signal }): Promise<PausedExecutionDetail> => {
       const raw = await requestJson(resumeWorkflowExecutionContract, {
         params: { workflowId, executionId },
+        query: { includeTimePauses: true },
         signal,
       })
-      // double-cast-allowed: contract models pause points as z.record; the resume UI uses the richer PausedExecutionDetail interface
+      // double-cast-allowed: contract models pause points loosely; the resume UI uses the richer PausedExecutionDetail interface
       return raw as unknown as PausedExecutionDetail
     },
     enabled: Boolean(workflowId && executionId),
@@ -139,9 +139,10 @@ export function usePauseContextDetail(workflowId: string, executionId: string, c
       try {
         const raw = await requestJson(getPauseContextDetailContract, {
           params: { workflowId, executionId, contextId: contextId as string },
+          query: { includeTimePauses: true },
           signal,
         })
-        // double-cast-allowed: contract models the pause point as z.record; the resume UI uses the richer PauseContextDetail interface
+        // double-cast-allowed: contract models the pause point loosely; the resume UI uses the richer PauseContextDetail interface
         return raw as unknown as PauseContextDetail
       } catch (error) {
         if (isApiClientError(error) && error.status === 404) return null

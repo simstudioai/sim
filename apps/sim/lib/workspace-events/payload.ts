@@ -45,6 +45,7 @@ function basePayload(params: {
     durationMs: null,
     cost: null,
     finalOutput: null,
+    resumeUrl: null,
     triggeringRun: null,
     version: null,
     schedule: null,

@@ -1,8 +1,11 @@
+import type { SessionPrincipal } from '@sim/auth/principal'
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { asOrchestrationError } from '@/lib/core/orchestration/types'
+import { ForbiddenOperationError } from '@/lib/core/application'
+import { asOrchestrationError, type OrchestrationError } from '@/lib/core/orchestration/types'
 import { readPausedWorkflowExecution } from '@/lib/workflows/application/read-paused-workflow-execution'
+import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
 import { ResumeExecutionUnavailable } from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-execution-unavailable'
 import ResumeExecutionPage from '@/app/(interfaces)/resume/[workflowId]/[executionId]/resume-page-client'
 
@@ -17,6 +20,26 @@ export const dynamic = 'force-dynamic'
 interface PageParams {
   workflowId: string
   executionId: string
+}
+
+/** The refusal an authorization answered with, or null when it admits the viewer. */
+async function refusalOf(authorization: Promise<void>): Promise<OrchestrationError | null> {
+  try {
+    await authorization
+    return null
+  } catch (error) {
+    const refusal = asOrchestrationError(error)
+    if (refusal?.code === 'forbidden' || refusal?.code === 'not_found') return refusal
+    throw error
+  }
+}
+
+/** A refused resume as the viewer reads it: a named cause's own message, else a neutral line. */
+function resumeRefusalHint(refusal: OrchestrationError): string {
+  if (!(refusal instanceof ForbiddenOperationError)) return "You can't resume this run."
+  return refusal.detailCode === 'INSUFFICIENT_WORKSPACE_ROLE'
+    ? 'You need edit access to resume this run.'
+    : refusal.message
 }
 
 export default async function ResumeExecutionPageWrapper({
@@ -43,29 +66,35 @@ export default async function ResumeExecutionPageWrapper({
   }
   if (!session.session?.id) throw new Error('Authenticated session is missing its session ID')
 
-  try {
-    if (!readPausedWorkflowExecution.authorize) {
-      throw new Error('Paused execution read use case does not expose authorization')
-    }
-    await readPausedWorkflowExecution.authorize({
-      principal: {
-        kind: 'session',
-        userId: session.user.id,
-        sessionId: session.session.id,
-      },
-      input: { workflowId, executionId },
-    })
-  } catch (error) {
-    const classified = asOrchestrationError(error)
-    if (classified?.code !== 'forbidden' && classified?.code !== 'not_found') throw error
-    return <ResumeExecutionUnavailable />
+  const principal: SessionPrincipal = {
+    kind: 'session',
+    userId: session.user.id,
+    sessionId: session.session.id,
   }
+  const readRefusal = await refusalOf(
+    readPausedWorkflowExecution.authorize({ principal, input: { workflowId, executionId } })
+  )
+  if (readRefusal) return <ResumeExecutionUnavailable />
+  const resumeRefusal = await refusalOf(
+    resumeWorkflowRun.authorize({
+      principal,
+      // Authorizing a resume reads only the run, so the pause and input are placeholders.
+      input: {
+        workflowId,
+        runId: executionId,
+        contextId: '',
+        resumeInput: undefined,
+        surface: 'legacy',
+      },
+    })
+  )
 
   return (
     <ResumeExecutionPage
       key={`${workflowId}:${executionId}:${initialContextId ?? ''}`}
       params={resolvedParams}
       initialContextId={initialContextId}
+      resumeRefusal={resumeRefusal ? resumeRefusalHint(resumeRefusal) : null}
     />
   )
 }

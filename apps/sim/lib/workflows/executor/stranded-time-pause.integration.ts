@@ -1,8 +1,9 @@
 /**
  * A timed wait that comes due while it cannot be admitted, against real PostgreSQL: a usage limit
  * or a short outage keeps the wait scheduled for the poller instead of stranding it, a refusal
- * that will not clear strands it once and tells the workspace once, a person's refused resume is never
- * queued twice, and a person can resume a due wait by hand but never skip one that is not due.
+ * that will not clear strands it once and tells the workspace once with a link to resume it, a
+ * person's refused resume is never queued twice, the resume page shows a wait with why Sim is not
+ * resuming it, and a person can resume a due wait by hand but never skip one that is not due.
  */
 import { db } from '@sim/db'
 import {
@@ -18,6 +19,7 @@ import {
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
 import {
   executionPreprocessingMock,
   executionPreprocessingMockFns,
@@ -29,6 +31,7 @@ import {
 } from '@sim/testing/mocks/webhooks-processor.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import {
   afterAll,
   afterEach,
@@ -44,14 +47,20 @@ import { ADMISSION_REJECTION_CODE } from '@/lib/core/admission/rejection'
 import { getExecutionSignalHub } from '@/lib/execution/signal'
 import { resumeWorkflowRun } from '@/lib/workflows/application/resume-run'
 import { PauseResumeManager } from '@/lib/workflows/executor/human-in-the-loop-manager'
-import type { AutomaticResumeFailureKind } from '@/lib/workflows/executor/resume-policy'
+import {
+  type AutomaticResumeFailureKind,
+  MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES,
+} from '@/lib/workflows/executor/resume-policy'
+import { GET as getPauseContext } from '@/app/api/resume/[workflowId]/[executionId]/[contextId]/route'
+import { GET as getResumeExecution } from '@/app/api/resume/[workflowId]/[executionId]/route'
 import { GET as pollDueWaits } from '@/app/api/resume/poll/route'
 import type { ExecutionResumer } from '@/executor/types'
 
 vi.hoisted(() => {
   process.env.CRON_SECRET = 'stranded-wait-cron-secret'
 })
-/** Admission and event delivery are the edges; the poller, manager and event matching are real. */
+/** Admission, event delivery and the session are the edges; the routes, poller, manager and event matching are real. */
+vi.mock('@/lib/auth', () => authMock)
 vi.mock('@/lib/execution/preprocessing', () => executionPreprocessingMock)
 vi.mock('@/lib/webhooks/processor', () => webhooksProcessorMock)
 
@@ -335,6 +344,7 @@ describe('a due timed wait that is not admitted', () => {
       workflowId,
       runId: wait.executionId,
       finalOutput: { error: expect.stringContaining('Account suspended') },
+      resumeUrl: `http://localhost:3000/resume/${workflowId}/${wait.executionId}?contextId=wait`,
     })
   })
 
@@ -516,6 +526,70 @@ describe('a resume run that is refused', () => {
 
     expect(await resumeStatusOf(pause.id)).toBe('paused')
     expect(deliverEvent).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the resume page', () => {
+  beforeEach(() => {
+    authMockFns.mockGetSession.mockResolvedValue({
+      user: { id: ownerId },
+      session: { id: generateId() },
+    })
+  })
+
+  /** The two reads the resume page makes, over their routes. */
+  async function readForResumePage(wait: PausedFixture, includeTimePauses = true) {
+    const { executionId } = wait
+    const url = `http://localhost:3000/api/resume/${workflowId}/${executionId}`
+    const query = includeTimePauses ? '?includeTimePauses=true' : ''
+    const [execution, context] = await Promise.all([
+      getResumeExecution(new NextRequest(`${url}${query}`), {
+        params: Promise.resolve({ workflowId, executionId }),
+      }),
+      getPauseContext(new NextRequest(`${url}/wait${query}`), {
+        params: Promise.resolve({ workflowId, executionId, contextId: 'wait' }),
+      }),
+    ])
+    return { execution, context }
+  }
+
+  it.each([
+    {
+      failure: 'usage_limited',
+      reason: 'Usage limit exceeded',
+      retryCount: MAX_USAGE_LIMITED_RESUME_ADMISSION_RETRIES,
+      state: 'intervention_required',
+    },
+    { failure: 'transient', reason: 'Service overloaded', retryCount: 0, state: 'waiting' },
+  ] as const)(
+    'shows a due wait with why Sim is not resuming it: $state after $failure',
+    async ({ failure, reason, retryCount, state }) => {
+      const wait = await pausedWait(new Date(Date.now() - 1000), retryCount)
+      await PauseResumeManager.setAutomaticResumeWaiting({
+        pausedExecutionId: wait.id,
+        contextId: 'wait',
+        reason,
+        failure,
+      })
+
+      const { execution, context } = await readForResumePage(wait)
+
+      const shown = { contextId: 'wait', isDue: true, automaticResume: { state, reason, failure } }
+      expect((await execution.json()).pausePoints).toEqual([expect.objectContaining(shown)])
+      expect((await context.json()).pausePoint).toMatchObject(shown)
+    }
+  )
+
+  it('shows a wait that is not due as not due, and hides timed waits from a read that does not ask for them', async () => {
+    const wait = await pausedWait(new Date(Date.now() + HOUR_MS))
+
+    const asked = await readForResumePage(wait)
+    expect((await asked.context.json()).pausePoint).toMatchObject({
+      isDue: false,
+      automaticResume: null,
+    })
+    const unasked = await readForResumePage(wait, false)
+    expect([unasked.execution.status, unasked.context.status]).toEqual([404, 404])
   })
 })
 

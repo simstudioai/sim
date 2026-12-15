@@ -52,6 +52,7 @@ import { namePausePoints } from '@/lib/workflows/executor/pause-block-names'
 import { reviewerPauseResponse } from '@/lib/workflows/executor/pause-reviewer-response'
 import {
   createPausedExecutionResumeMetadata,
+  getPausePointAutomaticResume,
   parsePausedExecutionResumeMetadata,
   readablePausedExecutionMetadata,
 } from '@/lib/workflows/executor/paused-execution-metadata'
@@ -455,6 +456,12 @@ interface PausePointWithQueue extends PausePoint {
   latestResumeEntry?: ResumeQueueEntrySummary | null
 }
 
+interface ViewedPausePoint extends PausePointWithQueue {
+  automaticResume: ReturnType<typeof getPausePointAutomaticResume>
+  /** Set on a timed wait: whether its `resumeAt` has passed. */
+  isDue?: boolean
+}
+
 interface PausedExecutionSummary {
   id: string
   workflowId: string
@@ -509,6 +516,10 @@ interface PausedExecutionKey {
   executionId: string
 }
 
+interface PausedExecutionViewOptions extends PausedExecutionKey {
+  includeTimePauses?: boolean
+}
+
 function pausedExecutionKeyFilter({ workflowId, executionId }: PausedExecutionKey) {
   return and(
     eq(pausedExecutions.workflowId, workflowId),
@@ -518,12 +529,13 @@ function pausedExecutionKeyFilter({ workflowId, executionId }: PausedExecutionKe
 
 /** A paused execution with its resume queue, read without the execution snapshot. */
 interface PausedExecutionView extends PausedExecutionSummary {
+  pausePoints: ViewedPausePoint[]
   queue: ResumeQueueEntrySummary[]
 }
 
 interface PauseContextDetail {
   execution: PausedExecutionSummary
-  pausePoint: PausePointWithQueue
+  pausePoint: ViewedPausePoint
   queue: ResumeQueueEntrySummary[]
   activeResumeEntry?: ResumeQueueEntrySummary | null
 }
@@ -2682,6 +2694,7 @@ export class PauseResumeManager {
         stranded = {
           workflowId: pausedExecution.workflowId,
           executionId: pausedExecution.executionId,
+          contextId: args.contextId,
           reason: automaticResumeWaitingReason,
         }
       }
@@ -3646,6 +3659,7 @@ export class PauseResumeManager {
         stranded = {
           workflowId: pausedExecution.workflowId,
           executionId: pausedExecution.executionId,
+          contextId: args.contextId,
           reason,
         }
       }
@@ -3723,16 +3737,19 @@ export class PauseResumeManager {
     return rows[0] ?? null
   }
 
-  /** A paused execution's human pause points and resume queue, read without the execution snapshot. */
+  /**
+   * A paused execution's pause points, each with where its automatic resume stands, and its resume
+   * queue, read without the execution snapshot. Timed waits are left out unless `includeTimePauses`.
+   */
   static async getPausedExecutionView(
-    options: PausedExecutionKey
+    options: PausedExecutionViewOptions
   ): Promise<PausedExecutionView | null> {
     const [row] = await execDb
       .select(pausedExecutionViewColumns)
       .from(pausedExecutions)
       .where(pausedExecutionKeyFilter(options))
       .limit(1)
-    return row ? PauseResumeManager.buildPausedExecutionView(row) : null
+    return row ? PauseResumeManager.buildPausedExecutionView(row, options.includeTimePauses) : null
   }
 
   /** What a resume restores the run from, whatever kind of pause it waits at. */
@@ -3755,7 +3772,8 @@ export class PauseResumeManager {
   }
 
   private static async buildPausedExecutionView(
-    row: PausedExecutionSummaryRow & { pausePoints: unknown }
+    row: PausedExecutionSummaryRow & { pausePoints: unknown },
+    includeTimePauses = false
   ): Promise<PausedExecutionView | null> {
     const queueEntries = await execDb
       .select()
@@ -3764,24 +3782,31 @@ export class PauseResumeManager {
       .orderBy(asc(resumeQueue.queuedAt))
 
     const queue = queueEntries.map((entry) => PauseResumeManager.normalizeQueueEntry(entry))
-    const humanPoints = PauseResumeManager.mapPausePoints(
+    const now = new Date()
+    const viewedPoints = PauseResumeManager.mapPausePoints(
       row.pausePoints,
       PauseResumeManager.computeQueuePositions(queue),
       PauseResumeManager.computeLatestEntriesByContext(queue)
-    ).filter((point) => point.pauseKind !== 'time')
-    if (humanPoints.length === 0) return null
+    )
+      .filter((point) => includeTimePauses || point.pauseKind !== 'time')
+      .map(
+        (point): ViewedPausePoint => ({
+          ...point,
+          automaticResume: getPausePointAutomaticResume(point, row.metadata),
+          ...(point.pauseKind === 'time' ? { isDue: isResumeDue(point.resumeAt, now) } : {}),
+        })
+      )
+    if (viewedPoints.length === 0) return null
 
-    const pausePoints = await namePausePoints(row.workflowId, row.executionId, humanPoints)
+    const pausePoints = await namePausePoints(row.workflowId, row.executionId, viewedPoints)
     return { ...PauseResumeManager.normalizePausedExecution(row, pausePoints), queue }
   }
 
-  static async getPauseContextDetail(options: {
-    workflowId: string
-    executionId: string
-    contextId: string
-  }): Promise<PauseContextDetail | null> {
-    const { workflowId, executionId, contextId } = options
-    const view = await PauseResumeManager.getPausedExecutionView({ workflowId, executionId })
+  static async getPauseContextDetail(
+    options: PausedExecutionViewOptions & { contextId: string }
+  ): Promise<PauseContextDetail | null> {
+    const { contextId } = options
+    const view = await PauseResumeManager.getPausedExecutionView(options)
     const pausePoint = view?.pausePoints.find((point) => point.contextId === contextId)
     if (!view || !pausePoint) {
       return null
@@ -3956,10 +3981,10 @@ export class PauseResumeManager {
     }
   }
 
-  private static normalizePausedExecution(
+  private static normalizePausedExecution<P extends PausePointWithQueue>(
     row: PausedExecutionSummaryRow,
-    pausePoints: PausePointWithQueue[]
-  ): PausedExecutionSummary {
+    pausePoints: P[]
+  ): PausedExecutionSummary & { pausePoints: P[] } {
     return {
       id: row.id,
       workflowId: row.workflowId,

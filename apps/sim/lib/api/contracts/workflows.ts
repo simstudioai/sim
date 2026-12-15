@@ -6,6 +6,7 @@ import {
 } from '@sim/workflow-types/workflow'
 import { z } from 'zod'
 import {
+  booleanQueryFlagSchema,
   privateSecretProvenanceBundleSchema,
   requiredFieldSchema,
   workflowIdSchema,
@@ -413,6 +414,14 @@ const resumeExecutionContextParamsSchema = z.object({
   contextId: z.string().min(1),
 })
 
+/**
+ * The resume page asks for timed waits too, so a person can resume one Sim stopped resuming on
+ * its own. Other readers see only human pauses.
+ */
+const resumeExecutionViewQuerySchema = z.object({
+  includeTimePauses: booleanQueryFlagSchema.optional(),
+})
+
 const workflowExecutionStreamQuerySchema = z.object({
   from: z.preprocess((value) => {
     if (typeof value !== 'string') return 0
@@ -490,6 +499,39 @@ const workflowVariablesResponseSchema = z.object({
   success: z.literal(true),
 })
 
+const automaticResumeFailureSchema = z.enum([
+  'usage_limited',
+  'workspace_retired',
+  'transient',
+  'permanent',
+])
+
+export type AutomaticResumeFailure = z.output<typeof automaticResumeFailureSchema>
+
+/**
+ * A pause Sim could not resume: it is retrying (`waiting`) or has stopped (`intervention_required`).
+ * `reason` is text Sim wrote. `failure` is why admission refused a timed wait, when recorded, and
+ * always null for a human pause.
+ */
+const pausePointAutomaticResumeSchema = z.object({
+  state: z.enum(['waiting', 'intervention_required']),
+  reason: z.string(),
+  failure: automaticResumeFailureSchema.nullable(),
+})
+
+export type PausePointAutomaticResume = z.output<typeof pausePointAutomaticResumeSchema>
+
+/**
+ * A pause point is modeled loosely (its `response.data` is block- and user-defined). A paused
+ * execution's view adds `automaticResume` to each point, and `isDue` to each timed wait.
+ */
+const pausePointSchema = z
+  .object({
+    isDue: z.boolean().optional(),
+    automaticResume: pausePointAutomaticResumeSchema.nullable().optional(),
+  })
+  .catchall(z.unknown())
+
 const pausedWorkflowExecutionSummarySchema = z
   .object({
     id: z.string(),
@@ -503,7 +545,7 @@ const pausedWorkflowExecutionSummarySchema = z
     expiresAt: z.string().nullable(),
     metadata: z.record(z.string(), z.unknown()).nullable(),
     triggerIds: z.array(z.string()),
-    pausePoints: z.array(z.record(z.string(), z.unknown())),
+    pausePoints: z.array(pausePointSchema),
   })
   .passthrough()
 
@@ -909,6 +951,7 @@ export const resumeWorkflowExecutionContract = defineRouteContract({
   method: 'GET',
   path: '/api/resume/[workflowId]/[executionId]',
   params: resumeExecutionParamsSchema,
+  query: resumeExecutionViewQuerySchema,
   response: {
     mode: 'json',
     schema: pausedWorkflowExecutionDetailSchema,
@@ -928,13 +971,13 @@ export const resumeWorkflowExecutionContextContract = defineRouteContract({
 /**
  * Detail for a single pause context. The `pausePoint`/`queue`/`activeResumeEntry`
  * shapes are modeled loosely (the pause point's `response.data` is block- and
- * user-defined) — consistent with how the parent execution detail contract
- * (`pausedWorkflowExecutionDetailSchema`) keeps its pause points as records.
+ * user-defined), as the parent execution detail contract
+ * (`pausedWorkflowExecutionDetailSchema`) models its pause points.
  */
 const pauseContextDetailResponseSchema = z
   .object({
     execution: pausedWorkflowExecutionSummarySchema,
-    pausePoint: z.record(z.string(), z.unknown()),
+    pausePoint: pausePointSchema,
     queue: z.array(z.record(z.string(), z.unknown())),
     activeResumeEntry: z.record(z.string(), z.unknown()).nullable().optional(),
   })
@@ -944,6 +987,7 @@ export const getPauseContextDetailContract = defineRouteContract({
   method: 'GET',
   path: '/api/resume/[workflowId]/[executionId]/[contextId]',
   params: resumeExecutionContextParamsSchema,
+  query: resumeExecutionViewQuerySchema,
   response: {
     mode: 'json',
     schema: pauseContextDetailResponseSchema,
