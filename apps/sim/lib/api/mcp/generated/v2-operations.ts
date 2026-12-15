@@ -888,7 +888,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2CreateOrganizationWebhookContract,
     summary: 'Create organization webhook',
     description:
-      'Register an endpoint to receive signed organization events; an organization can register at most 10 (`409` past that). The signing secret is returned only here and by Rotate organization webhook secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. See the [organization webhooks guide](/api-reference/organization-webhooks). Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      'Register an endpoint to receive signed organization events; an organization can register at most 10 (`409` past that). The hosted service requires HTTPS to a public address; self-hosted deployments may also allow operator-allowlisted hosts over plain HTTP. Endpoints must answer within 5 seconds. The signing secret is returned only here and by Rotate organization webhook secret. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. See the [organization webhooks guide](/api-reference/organization-webhooks). Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/webhooks/route').then(
@@ -2277,7 +2277,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListOrganizationWebhookDeliveriesContract,
     summary: 'List organization webhook deliveries',
     description:
-      "List an endpoint's deliveries, newest first, with each one's attempts and last result. Deliveries are kept for 30 days. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+      "List an endpoint's deliveries, newest first by default, with each one's attempts and last result. Deliveries are kept for 30 days. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import(

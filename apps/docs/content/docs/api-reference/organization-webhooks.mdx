@@ -3,7 +3,7 @@ title: Organization webhooks
 description: Receive signed events when access requests and workspace memberships change.
 ---
 
-Register an HTTPS endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
+Register an endpoint and Sim sends it a signed `POST` whenever an access request is created or decided, or a workspace member is added or removed. Your approval or provisioning automation reacts to the event instead of polling.
 
 ## Set up an endpoint [#set-up]
 
@@ -22,7 +22,7 @@ curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \
 
 The response includes the endpoint's signing secret, `whsec_…`. Sim shows it only here and when you rotate it, so store it now. An organization can register up to 10 endpoints.
 
-The URL must resolve to a public address. Sim checks it when you save it and again before every delivery, and never follows a redirect.
+On Sim's hosted service the URL must use HTTPS and resolve to a public address. A self-hosted deployment applies the same rule, except that plain HTTP and private addresses are allowed for a host its operator allowlists in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, and for the server's own loopback address. Sim checks the URL when you save it and again before every delivery, and never follows a redirect. See the [SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the allowlist.
 
 ## Events [#events]
 
@@ -92,7 +92,7 @@ After you rotate the secret, deliveries carry a `v1` for the new secret and one 
 
 ## Delivery and retries [#delivery]
 
-Reply with any `2xx` status within 10 seconds. Anything else, including a redirect, is a failure.
+Reply with any `2xx` status within 5 seconds. Anything else, including a timeout or a redirect, is a failure, so acknowledge first and process the event asynchronously.
 
 - Delivery is **at least once** and events can arrive **in any order**. Use `id` to drop duplicates, and `createdAt` to order events.
 - A failed delivery is retried after about 1, 5, 15 and 30 minutes, 1 and 2 hours, then every 4 hours, for 24 hours. Each retry is signed again with a fresh timestamp.

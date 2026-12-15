@@ -4631,7 +4631,7 @@ sim organizations webhooks create <organizationId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--url <value>` | Yes | HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed. |
+| `--url <value>` | Yes | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
 | `--event-types <json\|@file>` | Yes | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
 | `--description <value>` | No | Your description of the endpoint. |
 
@@ -4726,7 +4726,7 @@ sim organizations webhooks update <organizationId> <webhookId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
-| `--url <value>` | No | HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed. |
+| `--url <value>` | No | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
 | `--event-types <json\|@file>` | No | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
 | `--description <value>` | No | Your description of the endpoint; null clears it. (--description null sends the word, not JSON null). |
 | `--enabled` | No | False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state. |

@@ -60,10 +60,9 @@ function presentEndpoint(row: EndpointRow): V2OrganizationWebhook {
   }
 }
 
-/** The URL as audit entries record it: without credentials, query or fragment, which can carry tokens. */
+/** The URL as audit entries record it: its origin only, since a path or query can carry a token. */
 function auditableUrl(url: string): string {
-  const parsed = new URL(url)
-  return `${parsed.origin}${parsed.pathname}`
+  return new URL(url).origin
 }
 
 /** The same private-network and scheme checks every outbound request to the URL will get. */

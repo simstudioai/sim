@@ -94,7 +94,7 @@ export const organizationWebhookOpenApiRoutes = [
       applicationOperation: organizationWebhookOperations.create,
       operationId: 'createOrganizationWebhook',
       summary: 'Create organization webhook',
-      description: `Register an endpoint to receive signed organization events; an organization can register at most 10 (\`409\` past that). The signing secret is returned only here and by Rotate organization webhook secret. ${ACCESS} Requires the Enterprise plan. ${GUIDE} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Register an endpoint to receive signed organization events; an organization can register at most 10 (\`409\` past that). The hosted service requires HTTPS to a public address; self-hosted deployments may also allow operator-allowlisted hosts over plain HTTP. Endpoints must answer within 5 seconds. The signing secret is returned only here and by Rotate organization webhook secret. ${ACCESS} Requires the Enterprise plan. ${GUIDE} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -279,7 +279,7 @@ export const organizationWebhookOpenApiRoutes = [
       applicationOperation: organizationWebhookOperations.listDeliveries,
       operationId: 'listOrganizationWebhookDeliveries',
       summary: 'List organization webhook deliveries',
-      description: `List an endpoint's deliveries, newest first, with each one's attempts and last result. Deliveries are kept for 30 days. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `List an endpoint's deliveries, newest first by default, with each one's attempts and last result. Deliveries are kept for 30 days. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: { description: 'A page of deliveries.', headers: RATE_LIMIT_HEADERS },

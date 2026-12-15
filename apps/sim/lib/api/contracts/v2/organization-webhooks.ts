@@ -39,7 +39,7 @@ const webhookUrlSchema = z
     }
   )
   .describe(
-    'HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed.'
+    'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.'
   )
 const webhookDescriptionSchema = z
   .string()

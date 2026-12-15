@@ -23122,7 +23122,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed.',
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
       },
       eventTypes: { kind: 'array', required: true, describe: 'Event types the endpoint receives.' },
       description: { kind: 'string', describe: 'Your description of the endpoint.' },
@@ -31440,7 +31440,7 @@ export const V2_OPERATIONS = {
       url: {
         kind: 'string',
         describe:
-          'HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed.',
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
       },
       eventTypes: { kind: 'array', describe: 'Event types the endpoint receives.' },
       description: {
