@@ -9,7 +9,8 @@ import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, notExists, or, sql } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -26,6 +27,8 @@ import {
 import { signOrganizationWebhookBody } from '@/lib/organization-webhooks/signing'
 
 const logger = createLogger('OrganizationWebhookDelivery')
+
+const olderDelivery = alias(organizationWebhookDelivery, 'older_delivery')
 
 /** How long a delivery keeps retrying after it is created. */
 const DELIVERY_WINDOW_MS = 24 * 60 * 60_000
@@ -212,10 +215,19 @@ async function signingSecrets(target: DeliveryTarget, now: Date): Promise<string
 
 /**
  * One signed POST. The address is resolved and checked against the egress policy on every
- * attempt, redirects are refused, and only the status is kept from the response.
+ * attempt, redirects are refused, and only the status is kept from the response. The whole
+ * attempt, DNS included, ends at {@link ATTEMPT_TIMEOUT_MS}: the request's own `timeout` only
+ * bounds inactivity, so a receiver trickling bytes would otherwise hold the shared worker. When
+ * the outbox aborts the handler instead, that rethrows, so the outbox decides what happens next
+ * and the endpoint is not counted as failing.
  */
-async function sendAttempt(target: DeliveryTarget, signal: AbortSignal): Promise<AttemptOutcome> {
-  const resolved = await validateUrlWithDNS(target.url, 'url', 'configuredEndpoint')
+async function sendAttempt(
+  target: DeliveryTarget,
+  handlerSignal: AbortSignal
+): Promise<AttemptOutcome> {
+  const signal = AbortSignal.any([handlerSignal, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)])
+  const resolved = await validateUrlWithDNS(target.url, 'url', 'configuredEndpoint', { signal })
+  handlerSignal.throwIfAborted()
   if (!resolved.isValid) return { ok: false, status: null, error: resolved.error }
 
   const body = JSON.stringify(target.payload)
@@ -249,6 +261,14 @@ async function sendAttempt(target: DeliveryTarget, signal: AbortSignal): Promise
       error: `The endpoint responded with HTTP ${response.status}`,
     }
   } catch (error) {
+    handlerSignal.throwIfAborted()
+    if (signal.aborted) {
+      return {
+        ok: false,
+        status: null,
+        error: `The endpoint did not respond within ${ATTEMPT_TIMEOUT_MS / 1000} seconds`,
+      }
+    }
     return { ok: false, status: null, error: toError(error).message }
   }
 }
@@ -497,7 +517,8 @@ async function holdForFailingEndpoint(
 /**
  * Claims the one attempt a failing endpoint gets per minute. A conditional UPDATE on the endpoint
  * row, so of several workers reaching the endpoint at once exactly one wins and the rest hold.
- * Nothing is claimed while the last failure or the last claim is under a minute old.
+ * Nothing is claimed while the last failure or the last claim is under a minute old, and only
+ * the endpoint's oldest pending delivery may claim, so newer deliveries cannot starve it.
  */
 async function claimProbe(target: DeliveryTarget, now: Date): Promise<boolean> {
   const windowStart = new Date(now.getTime() - FAILING_ENDPOINT_PROBE_INTERVAL_MS)
@@ -515,6 +536,18 @@ async function claimProbe(target: DeliveryTarget, now: Date): Promise<boolean> {
         or(
           isNull(organizationWebhookEndpoint.probeClaimedAt),
           lt(organizationWebhookEndpoint.probeClaimedAt, windowStart)
+        ),
+        notExists(
+          db
+            .select({ id: olderDelivery.id })
+            .from(olderDelivery)
+            .where(
+              and(
+                eq(olderDelivery.endpointId, target.endpointId),
+                eq(olderDelivery.status, 'pending'),
+                sql`(${olderDelivery.createdAt}, ${olderDelivery.id}) < (select ${organizationWebhookDelivery.createdAt}, ${organizationWebhookDelivery.id} from ${organizationWebhookDelivery} where ${organizationWebhookDelivery.id} = ${target.id})`
+              )
+            )
         )
       )
     )

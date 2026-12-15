@@ -1826,7 +1826,7 @@ export const organizationWebhookEndpoint = pgTable(
     ),
     disabledStateCheck: check(
       'organization_webhook_endpoint_disabled_state_check',
-      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
+      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} is not null and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
     ),
   })
 )
@@ -1900,6 +1900,10 @@ export const organizationWebhookDelivery = pgTable(
       .where(sql`${table.status} = 'pending'`),
     /** Backs the event delete cascade, which the partial indexes cannot serve. */
     eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
+    /** Finds pending deliveries whose window has ended, for the retention sweep. */
+    pendingExpiresIdx: index('organization_webhook_delivery_pending_expires_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending'`),
     endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
       table.endpointId,
       table.createdAt.desc(),

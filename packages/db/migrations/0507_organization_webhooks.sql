@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_endpoint" (
 	CONSTRAINT "organization_webhook_endpoint_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action,
 	CONSTRAINT "organization_webhook_endpoint_created_by_user_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action,
 	CONSTRAINT "organization_webhook_endpoint_status_check" CHECK ("organization_webhook_endpoint"."status" in ('active', 'disabled')),
-	CONSTRAINT "organization_webhook_endpoint_disabled_state_check" CHECK (("organization_webhook_endpoint"."status" = 'active' and "organization_webhook_endpoint"."disabled_reason" is null and "organization_webhook_endpoint"."disabled_at" is null) or ("organization_webhook_endpoint"."status" = 'disabled' and "organization_webhook_endpoint"."disabled_reason" in ('manual', 'failing') and "organization_webhook_endpoint"."disabled_at" is not null))
+	CONSTRAINT "organization_webhook_endpoint_disabled_state_check" CHECK (("organization_webhook_endpoint"."status" = 'active' and "organization_webhook_endpoint"."disabled_reason" is null and "organization_webhook_endpoint"."disabled_at" is null) or ("organization_webhook_endpoint"."status" = 'disabled' and "organization_webhook_endpoint"."disabled_reason" is not null and "organization_webhook_endpoint"."disabled_reason" in ('manual', 'failing') and "organization_webhook_endpoint"."disabled_at" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "organization_webhook_event" (
@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_delivery" (
 CREATE UNIQUE INDEX IF NOT EXISTS "organization_webhook_delivery_fan_out_unique" ON "organization_webhook_delivery" USING btree ("event_id","endpoint_id") WHERE "organization_webhook_delivery"."redelivery_of_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "organization_webhook_delivery_pending_unique" ON "organization_webhook_delivery" USING btree ("event_id","endpoint_id") WHERE "organization_webhook_delivery"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_event_idx" ON "organization_webhook_delivery" USING btree ("event_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_pending_expires_idx" ON "organization_webhook_delivery" USING btree ("expires_at") WHERE "organization_webhook_delivery"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_endpoint_created_idx" ON "organization_webhook_delivery" USING btree ("endpoint_id","created_at" DESC NULLS LAST,"id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_endpoint_org_created_idx" ON "organization_webhook_endpoint" USING btree ("organization_id","created_at","id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_endpoint_active_org_idx" ON "organization_webhook_endpoint" USING btree ("organization_id") WHERE "organization_webhook_endpoint"."status" = 'active';--> statement-breakpoint

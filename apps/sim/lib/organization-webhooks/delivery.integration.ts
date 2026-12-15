@@ -43,6 +43,7 @@ import {
   rotateOrganizationWebhookSecret,
   updateOrganizationWebhook,
 } from '@/lib/organization-webhooks/application/endpoints'
+import { attemptOrganizationWebhookDelivery } from '@/lib/organization-webhooks/deliveries'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
 import {
   ORGANIZATION_WEBHOOK_DELIVER_EVENT,
@@ -438,8 +439,11 @@ describe('organization webhooks in PostgreSQL', () => {
 
       await outlastProbeInterval(endpoint.id)
       expect(await attempt(deliveries[1])).toBe('pending')
+      expect(received).toHaveLength(1)
+      expect(await attempt(deliveries[0])).toBe('pending')
       expect(received).toHaveLength(2)
-      expect((await readDelivery(deliveries[1])).attempts).toBe(1)
+      expect((await readDelivery(deliveries[0])).attempts).toBe(2)
+      expect((await readDelivery(deliveries[1])).attempts).toBe(0)
     })
 
     it('probes every minute through the oldest delivery and holds the rest longer as failure persists', async () => {
@@ -504,10 +508,67 @@ describe('organization webhooks in PostgreSQL', () => {
         'pending',
       ])
       expect(received).toHaveLength(1)
+      expect(received[0].headers['sim-delivery-id']).toBe(deliveries[0])
       const attempts = await Promise.all(
         deliveries.map(async (id) => (await readDelivery(id)).attempts)
       )
-      expect(attempts.sort()).toEqual([0, 0, 1])
+      expect(attempts).toEqual([1, 0, 0])
+    })
+
+    it('stops an attempt at 5 seconds however slowly the endpoint keeps sending', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        const socket = response.socket
+        if (!socket) return
+        socket.write('HTTP/1.1 200 OK\r\n')
+        const trickle = setInterval(() => {
+          if (socket.destroyed) clearInterval(trickle)
+          else socket.write('X-Slow: 1\r\n')
+        }, 500)
+        setTimeout(() => clearInterval(trickle), 15_000)
+      }
+      const { deliveryIds } = await emitAndFanOut()
+
+      const startedAt = Date.now()
+      expect(await attempt(deliveryIds[0])).toBe('pending')
+      expect(Date.now() - startedAt).toBeLessThan(8_000)
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({
+        attempts: 1,
+        lastError: 'The endpoint did not respond within 5 seconds',
+      })
+      expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
+    }, 20_000)
+
+    it('leaves the delivery and endpoint untouched when the outbox aborts the attempt', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        setTimeout(() => response.writeHead(200).end(), 2_000)
+      }
+      const { deliveryIds } = await emitAndFanOut()
+      const aborted = new AbortController()
+      setTimeout(() => aborted.abort(new Error('lease lost')), 200)
+
+      await expect(
+        attemptOrganizationWebhookDelivery(deliveryIds[0], aborted.signal)
+      ).rejects.toThrow('lease lost')
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+      })
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+    })
+
+    it('refuses an endpoint turned off without a reason', async () => {
+      const endpoint = await createEndpoint()
+      await expect(
+        db
+          .update(organizationWebhookEndpoint)
+          .set({ status: 'disabled', disabledReason: null, disabledAt: new Date() })
+          .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      ).rejects.toMatchObject({
+        cause: { constraint_name: 'organization_webhook_endpoint_disabled_state_check' },
+      })
     })
 
     it('fans out nothing while the plan lacks webhooks, without turning endpoints off', async () => {
@@ -779,6 +840,20 @@ describe('organization webhooks in PostgreSQL', () => {
         input: { organizationId, webhookId: endpoint.id, expirePreviousNow: true },
       })
       expect(expired.previousSecretExpiresAt).toBeNull()
+
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({
+          previousEncryptedSecret: (await readEndpoint(endpoint.id)).encryptedSecret,
+          previousSecretExpiresAt: new Date(Date.now() - 1_000),
+        })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      expect(
+        await getOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id },
+        })
+      ).toMatchObject({ previousSecretExpiresAt: null })
       await attempt((await emitAndFanOut()).deliveryIds[0])
       expect(signatureCount(received[1])).toBe(1)
       expect(verifiedSignatures(received[1], expired.secret)).toBe(1)
