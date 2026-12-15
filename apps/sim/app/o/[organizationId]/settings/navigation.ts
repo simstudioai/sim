@@ -3,7 +3,6 @@ import {
   type AccountSettingsSection,
   getSettingsSectionMeta,
   isOrganizationSettingsSectionAvailable,
-  ORGANIZATION_SETTINGS_GROUPS,
   ORGANIZATION_SETTINGS_ITEMS,
   type OrganizationSettingsFeatures,
   type OrganizationSettingsSection,
@@ -86,6 +85,7 @@ function organizationSettingsNavigation(
     connectedAccounts: boolean
     search: boolean
     meetings: boolean
+    gleanImport: boolean
     knowledgeGraphs?: boolean
   }
 ) {
@@ -93,6 +93,8 @@ function organizationSettingsNavigation(
     (item) =>
       (item.id !== 'knowledge-graphs' || availability.knowledgeGraphs === true) &&
       (item.id !== 'meetings' || availability.meetings) &&
+      (item.id !== 'glean-import' ||
+        (availability.search && (isAdmin || availability.gleanImport))) &&
       (item.id !== 'connected-accounts' || availability.connectedAccounts) &&
       ((item.id !== 'search-mcp' && item.id !== 'search-slack' && item.id !== 'integrations') ||
         availability.search) &&
@@ -118,6 +120,7 @@ export function organizationSurfaceSettingsNavigation(
     connectedAccounts: boolean
     search: boolean
     meetings: boolean
+    gleanImport: boolean
     knowledgeGraphs?: boolean
     /** Whether the desktop app hosts this page; Desktop settings exist only there. */
     desktopSettings?: boolean

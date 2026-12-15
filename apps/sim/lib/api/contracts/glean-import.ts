@@ -156,6 +156,7 @@ export const listGleanImportItemsContract = defineRouteContract({
     }),
   },
 })
+export type GleanImportItemsQuery = z.input<NonNullable<typeof listGleanImportItemsContract.query>>
 
 const nonEmpty = (body: Record<string, unknown>) =>
   Object.values(body).some((value) => value !== undefined)
@@ -199,6 +200,9 @@ export const updateGleanImportSelectionContract = defineRouteContract({
     }),
   },
 })
+export type UpdateGleanImportSelectionBody = z.input<
+  NonNullable<typeof updateGleanImportSelectionContract.body>
+>
 
 /**
  * Starts an import of everything ticked, or tries again the items whose last attempt failed: all of
@@ -218,6 +222,7 @@ export const startGleanImportRunContract = defineRouteContract({
   ]),
   response: runResponse,
 })
+export type StartGleanImportRunBody = z.input<NonNullable<typeof startGleanImportRunContract.body>>
 
 export const getGleanImportRunContract = defineRouteContract({
   method: 'GET',
@@ -256,6 +261,9 @@ export const getGleanImportReportContract = defineRouteContract({
     }),
   },
 })
+export type GleanImportReport = z.output<
+  typeof getGleanImportReportContract.response.schema
+>['report']
 
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */
@@ -286,6 +294,9 @@ export const updateGleanImportSettingsContract = defineRouteContract({
     .refine(nonEmpty, 'Provide at least one setting'),
   response: settingsResponse,
 })
+export type UpdateGleanImportSettingsBody = z.input<
+  NonNullable<typeof updateGleanImportSettingsContract.body>
+>
 
 /** Who has connected and imported. Counts only, never anyone's items. */
 export const getGleanImportAdoptionContract = defineRouteContract({

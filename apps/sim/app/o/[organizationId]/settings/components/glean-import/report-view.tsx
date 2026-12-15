@@ -1,0 +1,272 @@
+'use client'
+
+import { Badge, Chip, ChipLink, OverflowText, toast } from '@sim/emcn'
+import { Loader } from '@sim/emcn/icons'
+import { getErrorMessage } from '@sim/utils/errors'
+import type {
+  GleanImport,
+  GleanImportItemsQuery,
+  GleanImportReport,
+} from '@/lib/api/contracts/glean-import'
+import { organizationRoutes } from '@/lib/navigation/paths'
+import { DailyImporting } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
+import {
+  describeLeftToDo,
+  describeNote,
+  describeNotImportable,
+  formatDay,
+  formatMoment,
+  IMPORTED_SECTIONS,
+  type ImportedSection,
+  ITEM_REASONS,
+  SECTION_COPY,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
+import {
+  isRunGoing,
+  useGleanImportItems,
+  useUpdateGleanImportSelection,
+} from '@/hooks/queries/glean-import'
+
+const PROBLEMS = [
+  { filter: 'failed', count: 'failed', label: 'Failed', variant: 'red' },
+  { filter: 'waiting', count: 'waiting', label: 'Waiting', variant: 'amber' },
+  { filter: 'skipped', count: 'skipped', label: 'Skipped', variant: 'gray' },
+] as const
+
+interface ProblemItemsProps {
+  organizationId: string
+  section: ImportedSection
+  problem: (typeof PROBLEMS)[number]
+  asOf: string
+  /** Null where trying again cannot work now. */
+  onRetry: ((id: string) => void) | null
+}
+
+/** The items of one type that share an outcome, each with its reason. */
+function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
+  const filter: GleanImportItemsQuery['filter'] = problem.filter
+  const list = useGleanImportItems(organizationId, { section, filter, asOf })
+  const items = list.data?.pages.flatMap((page) => page.items) ?? []
+  return (
+    <>
+      {items.map((item) => (
+        <li key={item.id} className='flex items-start gap-3 py-1.5 text-sm'>
+          <Badge variant={problem.variant} size='sm' className='mt-0.5 w-[58px] justify-center'>
+            {problem.label}
+          </Badge>
+          <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+            <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
+            <span className='text-pretty text-[var(--text-muted)] text-caption'>
+              {item.simObject && 'The version in Sim is older. '}
+              {item.reason ? ITEM_REASONS[item.reason] : "It didn't come over."}
+            </span>
+          </div>
+          <div className='flex shrink-0 items-center gap-1'>
+            {item.sourceUrl && (
+              <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
+                Open in Glean
+              </ChipLink>
+            )}
+            {problem.filter === 'failed' && onRetry && (
+              <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
+            )}
+          </div>
+        </li>
+      ))}
+      {list.hasNextPage && (
+        <li>
+          <Chip onClick={() => void list.fetchNextPage()} disabled={list.isFetchingNextPage}>
+            {list.isFetchingNextPage ? 'Loading' : 'Show more'}
+          </Chip>
+        </li>
+      )}
+    </>
+  )
+}
+
+interface ReportViewProps {
+  organizationId: string
+  state: GleanImport
+  report: GleanImportReport
+  asOf: string
+  isOver: boolean
+  account: React.ReactNode
+  onRetry: ((ids?: string[]) => void) | null
+}
+
+/** What came over, what didn't and why, and what is left for the person to do. */
+export function ReportView({
+  organizationId,
+  state,
+  report,
+  asOf,
+  isOver,
+  account,
+  onRetry,
+}: ReportViewProps) {
+  const update = useUpdateGleanImportSelection(organizationId)
+  const { latestRun: run } = state
+  const sections = IMPORTED_SECTIONS.flatMap((section) => {
+    const counts = report.sections.find((row) => row.section === section)
+    return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
+  })
+  const sum = (key: 'imported' | 'skipped' | 'waiting' | 'failed') =>
+    sections.reduce((total, { counts }) => total + counts[key], 0)
+  const totals = {
+    imported: sum('imported'),
+    skipped: sum('skipped'),
+    waiting: sum('waiting'),
+    failed: sum('failed'),
+  }
+  const problems = sections.flatMap(({ section, counts }) =>
+    PROBLEMS.filter(({ count }) => counts[count] > 0).map((problem) => ({ section, problem }))
+  )
+  const notes = sections.flatMap(({ section, counts }) => [
+    ...counts.notes.map(({ note, count }) => ({
+      key: `${section}-${note}`,
+      text: describeNote(note, count),
+    })),
+    ...(counts.notImportable > 0
+      ? [
+          {
+            key: `${section}-left`,
+            text: `${SECTION_COPY[section].label}: ${describeNotImportable(section, counts.notImportable)}`,
+          },
+        ]
+      : []),
+  ])
+  const leftToDo = report.whatsLeft.flatMap(({ action }) => describeLeftToDo(action) ?? [])
+  const activity =
+    run && isRunGoing(run) && run.status !== 'paused'
+      ? run.trigger === 'retry'
+        ? 'Trying again'
+        : 'Checking Glean for anything new'
+      : null
+
+  return (
+    <>
+      <div className='flex flex-col gap-1.5 text-sm'>
+        <p className='text-[var(--text-body)] tabular-nums'>
+          {totals.imported.toLocaleString()} imported
+          {totals.skipped > 0 && `, ${totals.skipped.toLocaleString()} skipped`}
+          {totals.waiting > 0 && `, ${totals.waiting.toLocaleString()} waiting`}
+          {totals.failed > 0 && (
+            <>
+              {', '}
+              <span className='text-[var(--text-error)]'>
+                {totals.failed.toLocaleString()} failed
+              </span>
+            </>
+          )}
+        </p>
+        <p className='flex items-center gap-2 text-[var(--text-muted)] text-caption' role='status'>
+          {activity ? (
+            <>
+              <Loader animate className='size-[12px]' />
+              {activity}
+            </>
+          ) : (
+            report.lastRunCompletedAt && `Last checked ${formatMoment(report.lastRunCompletedAt)}`
+          )}
+        </p>
+      </div>
+
+      <SettingsSection label='Imported' action={account}>
+        <ul className='flex flex-col gap-1'>
+          {sections.map(({ section, counts }) => (
+            <li key={section} className='flex min-h-[30px] items-center gap-3 text-sm'>
+              <span className='min-w-0 flex-1 text-[var(--text-body)]'>
+                {SECTION_COPY[section].label}
+              </span>
+              <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
+                {counts.imported.toLocaleString()} of{' '}
+                {Math.max(counts.selected, counts.imported).toLocaleString()}
+              </span>
+              <span className='flex w-[124px] shrink-0 justify-end'>
+                {counts.destination?.type === 'meeting' ? (
+                  <ChipLink href={organizationRoutes(organizationId).meetings}>
+                    Open Meetings
+                  </ChipLink>
+                ) : (
+                  counts.destination && (
+                    <span className='text-[var(--text-muted)]'>
+                      {SECTION_COPY[section].landsIn}
+                    </span>
+                  )
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </SettingsSection>
+
+      {problems.length > 0 && (
+        <SettingsSection
+          label="Didn't come over"
+          action={
+            onRetry && totals.failed > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>
+          }
+        >
+          <ul className='flex flex-col'>
+            {problems.map(({ section, problem }) => (
+              <ProblemItems
+                key={`${section}-${problem.filter}`}
+                organizationId={organizationId}
+                section={section}
+                problem={problem}
+                asOf={asOf}
+                onRetry={onRetry && ((id) => onRetry([id]))}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      {notes.length > 0 && (
+        <SettingsSection label='Good to know'>
+          <ul className='flex flex-col gap-2 text-[var(--text-body)] text-sm'>
+            {notes.map(({ key, text }) => (
+              <li key={key} className='text-pretty'>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      {leftToDo.length > 0 && (
+        <SettingsSection label="What's left">
+          <ul className='flex flex-col gap-2 text-[var(--text-body)] text-sm'>
+            {leftToDo.map((text) => (
+              <li key={text} className='text-pretty'>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
+
+      {!isOver && (
+        <DailyImporting
+          shutoffAt={state.shutoffAt}
+          checked={state.keepImporting}
+          onCheckedChange={(keepImporting) =>
+            update.mutate(
+              { body: { keepImporting } },
+              {
+                onError: (error) =>
+                  toast.error(getErrorMessage(error, "Couldn't change daily importing")),
+              }
+            )
+          }
+        />
+      )}
+      {report.availableUntil && (
+        <p className='text-[var(--text-muted)] text-caption'>
+          This report is kept until {formatDay(report.availableUntil)}. What you imported stays.
+        </p>
+      )}
+    </>
+  )
+}

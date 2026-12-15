@@ -38,7 +38,7 @@ export async function sendNotice(notice: GleanImportNotice): Promise<void> {
       kind: notice.kind,
       organizationName: recipient.organizationName,
       shutoffAt: settings.shutoffAt,
-      link: `${getBaseUrl()}${notice.kind === 'reminder' ? routes.search : routes.settings}`,
+      link: `${getBaseUrl()}${notice.kind === 'reminder' ? routes.gleanImport : `${routes.gleanImport}?view=setup`}`,
     }),
     emailType: 'transactional',
   })

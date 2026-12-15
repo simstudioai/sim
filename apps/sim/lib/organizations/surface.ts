@@ -13,6 +13,7 @@ import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
 import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { hasGleanImport } from '@/lib/glean/import/availability'
 import { resolveKnowledgeAccessAvailability } from '@/lib/knowledge/access/availability'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import {
@@ -61,6 +62,8 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
+  /** Whether an admin has set up importing from Glean, and its reports are still kept. */
+  gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
 }
@@ -102,6 +105,7 @@ async function resolveOrganizationSurfaceContext(
     [{ memberCount }],
     connectedAccountsAvailable,
     meetingsAvailable,
+    gleanImportAvailable,
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
@@ -113,6 +117,7 @@ async function resolveOrganizationSurfaceContext(
       .where(eq(member.organizationId, organizationId)),
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
+    hasGleanImport(organizationId),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)
@@ -155,6 +160,7 @@ async function resolveOrganizationSurfaceContext(
     },
     connectedAccountsAvailable,
     meetingsAvailable,
+    gleanImportAvailable,
     ...projectOrganizationChatAccess({ role: access.role, config, searchAccess }),
     settingsFeatures: getOrganizationSettingsFeatures(
       hasEnterprisePlan,
