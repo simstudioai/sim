@@ -8,7 +8,6 @@ import {
   InvalidGrantError,
   UnauthorizedClientError,
 } from '@modelcontextprotocol/sdk/server/auth/errors.js'
-import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { db } from '@sim/db'
 import { credential, credentialGroup, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -23,7 +22,7 @@ import {
 } from '@/lib/credentials/managed-mcp'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { withMcpOauthRefreshLock } from '@/lib/mcp/oauth'
-import { McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
+import { failOnTokenEndpointOutage, McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 const logger = createLogger('GleanTokenSource')
@@ -100,14 +99,6 @@ export class GleanRegistrationRejectedError extends Error {
   constructor(readonly problem: GleanRegistrationProblem) {
     super(`The organization's Glean registration needs attention (${problem})`)
     this.name = 'GleanRegistrationRejectedError'
-  }
-}
-
-/** Glean's token endpoint answered with a server error. Retry later; the grant is unchanged. */
-export class GleanTokenEndpointUnavailableError extends Error {
-  constructor(readonly status: number) {
-    super(`Glean token endpoint answered ${status}`)
-    this.name = 'GleanTokenEndpointUnavailableError'
   }
 }
 
@@ -217,21 +208,6 @@ function isGrantChanged(error: unknown): boolean {
   return error instanceof ManagedMcpCredentialError && error.statusCode === 401
 }
 
-/**
- * A 5xx is an outage whatever its body says, so it is decided here: the SDK picks its error
- * class from the body alone and would read a 503 carrying `invalid_grant` as a lost sign-in.
- */
-function tokenEndpointFetch(fetchFn: FetchLike, signal?: AbortSignal): FetchLike {
-  return async (url, init) => {
-    const response = await fetchFn(url, { ...init, ...(signal ? { signal } : {}) })
-    if (response.status >= 500) {
-      await response.body?.cancel()
-      throw new GleanTokenEndpointUnavailableError(response.status)
-    }
-    return response
-  }
-}
-
 /** The token a caller is acting on, so a refresh can tell whether someone else already replaced it. */
 interface HeldToken {
   accessToken: string
@@ -332,7 +308,9 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
             refreshToken: tokens.refresh_token,
             resource,
             addClientAuthentication,
-            fetchFn: tokenEndpointFetch(guardedFetch, signal),
+            fetchFn: failOnTokenEndpointOutage((url, init) =>
+              guardedFetch(url, { ...init, ...(signal ? { signal } : {}) })
+            ),
           })
         } catch (error) {
           if (error instanceof InvalidGrantError) return markNeedsReauth()

@@ -62,6 +62,10 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
     }
   }
 
+  get isPinnedToAuthorizationOrigin(): boolean {
+    return Boolean(this.preregistered?.authorizationOrigin)
+  }
+
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
   get authorizationScope(): string | undefined {
     return this.preregistered?.scope

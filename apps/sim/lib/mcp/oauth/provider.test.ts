@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 
+import { mcpAuthGuarded } from '@/lib/mcp/oauth/auth'
 import { ManagedMcpOauthProvider } from '@/lib/mcp/oauth/managed-provider'
 import { McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { SimMcpOauthProvider } from '@/lib/mcp/oauth/provider'
@@ -306,6 +307,23 @@ describe('a registration pinned to its authorization origin', () => {
         expect(provider.tokens()?.refresh_token).toBe('held-refresh')
       }
     )
+
+    it('survives a token endpoint outage whose body names a terminal OAuth error', async () => {
+      const { provider, saves } = personalGrant()
+      const server = tenant({
+        answer: () =>
+          new Response(JSON.stringify({ error: 'invalid_grant' }), {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          }),
+      })
+      await expect(
+        mcpAuthGuarded(provider, { serverUrl: TENANT_MCP, fetchFn: server.fetchFn })
+      ).rejects.toThrow()
+      expect(server.posts()).toHaveLength(1)
+      expect(saves).toEqual([])
+      expect(provider.tokens()?.refresh_token).toBe('held-refresh')
+    })
 
     it('keeps its recorded scopes when a refresh response leaves them out', async () => {
       const { provider, saves } = personalGrant()

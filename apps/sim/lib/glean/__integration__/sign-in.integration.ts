@@ -39,11 +39,11 @@ import {
   GleanRegistrationRejectedError,
   GleanSignInRequiredError,
   type GleanToken,
-  GleanTokenEndpointUnavailableError,
   GleanTokenRefreshConflictError,
   loadOwnGleanGrant,
 } from '@/lib/glean/token-source'
 import * as domainCheck from '@/lib/mcp/domain-check'
+import { McpOauthTokenEndpointUnavailableError } from '@/lib/mcp/oauth/origin-pin'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import * as pinnedFetch from '@/lib/mcp/pinned-fetch'
 import { mcpService } from '@/lib/mcp/service'
@@ -632,7 +632,7 @@ describe('signing in to Glean', () => {
       await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       answerToken = () => tokens({ error: 'invalid_grant' }, 503)
       await expect(source().getToken('rest')).rejects.toBeInstanceOf(
-        GleanTokenEndpointUnavailableError
+        McpOauthTokenEndpointUnavailableError
       )
     })
 

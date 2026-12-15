@@ -1,4 +1,5 @@
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 
 /** A pinned registration was about to present its credentials or its user to another origin. */
 export class McpOauthOriginPinError extends Error {
@@ -41,5 +42,28 @@ export function pinnedClientAuthentication(
     }
     params.set('client_id', client.clientId)
     if (client.clientSecret) params.set('client_secret', client.clientSecret)
+  }
+}
+
+/** The token endpoint answered with a server error. Retry later; nothing about the grant changed. */
+export class McpOauthTokenEndpointUnavailableError extends Error {
+  constructor(readonly status: number) {
+    super(`MCP OAuth token endpoint answered ${status}`)
+    this.name = 'McpOauthTokenEndpointUnavailableError'
+  }
+}
+
+/**
+ * A 5xx from a token endpoint is an outage whatever its body says. The SDK picks its error class
+ * from the body alone, so a 503 carrying `invalid_grant` would otherwise discard a working grant.
+ */
+export function failOnTokenEndpointOutage(fetchFn: FetchLike): FetchLike {
+  return async (url, init) => {
+    const response = await fetchFn(url, init)
+    if (init?.method?.toUpperCase() === 'POST' && response.status >= 500) {
+      await response.body?.cancel()
+      throw new McpOauthTokenEndpointUnavailableError(response.status)
+    }
+    return response
   }
 }

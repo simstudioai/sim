@@ -136,6 +136,10 @@ export class SimMcpOauthProvider implements OAuthClientProvider {
     if (this.preserveGrant) throw new McpOauthGrantPreservedError(step)
   }
 
+  get isPinnedToAuthorizationOrigin(): boolean {
+    return Boolean(this.preregistered?.authorizationOrigin)
+  }
+
   /** Deployment registrations may restrict consent even when discovery advertises more tools. */
   get authorizationScope(): string | undefined {
     return this.preregistered?.scope
