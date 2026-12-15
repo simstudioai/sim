@@ -2,13 +2,9 @@ import { db } from '@sim/db'
 import {
   peopleDirectoryScimChange as change,
   peopleDirectoryEntry as entry,
-  foldedEmail,
   peopleDirectoryIssue as issue,
-  member,
-  memberProfile,
   scimConnection,
   peopleDirectorySync as sync,
-  user,
 } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'
@@ -25,7 +21,7 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { oktaDirectoryHost } from '@/lib/people/provider-import'
-import { lockProfiles } from '@/lib/people/repository'
+import { countDirectoryPeopleWithoutManager, lockProfiles } from '@/lib/people/repository'
 import { CLEARED_RUN, RELEASED, runDirectorySync } from '@/lib/people/sync/runner'
 import { pendingScimChange, scimSyncPaused } from '@/lib/people/sync/scim-changes'
 import { discardStage } from '@/lib/people/sync/stage'
@@ -75,20 +71,8 @@ const ISSUE_SINCE = sql`to_char(i.since, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
 
 /** The organization's published people and its issue counts; the dialog polls these with the status. */
 async function issueSummary(organizationId: string) {
-  const [summary] = await db.execute<
-    PeopleSyncStatus['issueCounts'] & { peopleCount: number; peopleWithoutManager: number }
-  >(sql`
+  const [summary] = await db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
     SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
-      (SELECT count(*)::int FROM ${entry} e WHERE e.organization_id = ${organizationId}
-        AND e.manager_external_id IS NULL AND NOT EXISTS (
-          SELECT 1 FROM ${entry} r WHERE r.organization_id = e.organization_id
-            AND r.manager_external_id = e.external_id
-        ) AND NOT EXISTS (
-          SELECT 1 FROM ${memberProfile} mp
-          JOIN ${member} m ON m.id = mp.manager_member_id AND m.organization_id = e.organization_id
-          JOIN ${user} u ON u.id = m.user_id
-          WHERE ${foldedEmail(sql`u.email`)} = ${foldedEmail(sql`e.email`)}
-        )) AS "peopleWithoutManager",
       count(DISTINCT email) FILTER (WHERE category = 'resolved')::int AS resolved,
       count(*) FILTER (WHERE category = 'kept')::int AS kept,
       count(*) FILTER (WHERE category = 'skipped')::int AS skipped,
@@ -104,7 +88,10 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     .from(sync)
     .where(eq(sync.organizationId, organizationId))
   if (!row) return null
-  const summary = await issueSummary(organizationId)
+  const [summary, peopleWithoutManager] = await Promise.all([
+    issueSummary(organizationId),
+    countDirectoryPeopleWithoutManager(organizationId),
+  ])
   const now = Date.now()
   const nextSyncAt =
     row.changedAt && row.changedAt < row.nextSyncAt ? row.changedAt : row.nextSyncAt
@@ -133,7 +120,7 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     lastError: row.lastError,
     nextSyncAt: row.paused ? null : nextSyncAt.toISOString(),
     peopleCount: summary.peopleCount,
-    peopleWithoutManager: summary.peopleWithoutManager,
+    peopleWithoutManager,
     unmatchedManagers: row.unmatchedManagers,
     issueCounts: {
       resolved: summary.resolved,

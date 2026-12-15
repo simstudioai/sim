@@ -519,6 +519,20 @@ export async function getChartBranch(
 }
 
 /**
+ * People the chart shows from the organization's directory with no manager who also lead no one,
+ * read from the same reporting edges every chart read uses, so a leader at the top never counts.
+ */
+export async function countDirectoryPeopleWithoutManager(organizationId: string): Promise<number> {
+  const [row] = await db.execute<{ count: number }>(sql`
+    WITH ${identityRelations(organizationId)}
+    SELECT count(DISTINCT l.directory_id)::int AS count FROM links l
+    WHERE l.directory_id IS NOT NULL AND l.manager_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM links r WHERE r.manager_id = l.id)
+  `)
+  return row?.count ?? 0
+}
+
+/**
  * Serializes profile writes in one organization for the rest of `tx`, so a reporting loop
  * can't be assembled from two writes that each checked a chain the other was changing.
  */

@@ -197,20 +197,28 @@ it('pages through a large org once each, and rejects a cursor minted for another
 })
 
 it('reports how many synced people have no manager and lead no one', async () => {
+  const id = () => generateId()
   // A synced leader whose only report is a native member, matched to their account by email.
-  const [soloEntry, soloUser, soloMember, soloReportUser, soloReport] = Array.from(
-    { length: 5 },
-    () => generateId()
-  )
-  users.push(soloUser, soloReportUser)
+  const [soloEntry, soloUser, soloMember, soloReportUser, soloReport] = [
+    id(),
+    id(),
+    id(),
+    id(),
+    id(),
+  ]
+  // A synced person whose only report is a stale profile link from Blake Vice, whom the directory
+  // places under the chief: the chart follows the directory, so this person leads no one.
+  const [staleEntry, staleUser, staleMember] = [id(), id(), id()]
+  users.push(soloUser, soloReportUser, staleUser)
   const now = new Date()
   await db.insert(user).values(
     [
       [soloUser, email(soloEntry)],
       [soloReportUser, email(soloReportUser)],
-    ].map(([id, address]) => ({
-      id,
-      name: 'Solo fixture',
+      [staleUser, email(staleEntry)],
+    ].map(([userId, address]) => ({
+      id: userId,
+      name: 'Count fixture',
       email: address,
       emailVerified: true,
       createdAt: now,
@@ -220,18 +228,27 @@ it('reports how many synced people have no manager and lead no one', async () =>
   await db.insert(member).values([
     { id: soloMember, organizationId, userId: soloUser, role: 'member' },
     { id: soloReport, organizationId, userId: soloReportUser, role: 'member' },
+    { id: staleMember, organizationId, userId: staleUser, role: 'member' },
   ])
-  await db.insert(memberProfile).values({ memberId: soloReport, managerMemberId: soloMember })
-  await db.insert(peopleDirectoryEntry).values({
-    id: soloEntry,
-    organizationId,
-    source: 'okta',
-    externalId: soloEntry,
-    email: email(soloEntry),
-    name: 'Solo Lead',
-  })
+  await db.insert(memberProfile).values([
+    { memberId: soloReport, managerMemberId: soloMember },
+    { memberId: viceMember, managerMemberId: staleMember },
+  ])
+  await db.insert(peopleDirectoryEntry).values(
+    [
+      [soloEntry, 'Solo Lead'],
+      [staleEntry, 'Stale Lead'],
+    ].map(([entryId, name]) => ({
+      id: entryId,
+      organizationId,
+      source: 'okta' as const,
+      externalId: entryId,
+      email: email(entryId),
+      name,
+    }))
+  )
   const { sync } = await getPeopleSync.execute({ principal, input: { organizationId } })
-  // Only the report whose manager left. The chief, the depth chain's head, the wide org's root and
-  // the solo leader lead someone, so they are not counted.
-  expect(sync?.peopleWithoutManager).toBe(1)
+  // The report whose manager left and the stale leader. The chief, the depth chain's head, the
+  // wide org's root and the solo leader lead someone, so they are not counted.
+  expect(sync?.peopleWithoutManager).toBe(2)
 })
