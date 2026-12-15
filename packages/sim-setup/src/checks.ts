@@ -453,10 +453,8 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     for (const key of SHARED_KEYS) {
       const simValue = sim.vars.get(key)
       const realtimeValue = realtime.vars.get(key)
-      // The schema check reports and fixes placeholders; mirroring one would copy it.
-      if (!simValue || !realtimeValue || isPlaceholder(simValue) || isPlaceholder(realtimeValue)) {
-        continue
-      }
+      // The app's own placeholder is fixed by the schema check; mirroring it would copy it.
+      if (!simValue || !realtimeValue || isPlaceholder(simValue)) continue
       if (!sameEnvValue(sim, realtime, key)) {
         const blocker = mirrorBlocker(sim, key, simValue)
         findings.push({

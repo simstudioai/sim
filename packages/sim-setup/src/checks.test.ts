@@ -909,3 +909,26 @@ describe('doctor --fix with a placeholder database URL', () => {
     ).toBe('fail')
   })
 })
+
+describe('doctor mirroring a shared setting into realtime', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const realtimeFile = path.join(fakeRoot, 'apps/realtime/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('replaces a realtime placeholder with the app value', async () => {
+    const secret = 'a'.repeat(64)
+    for (const [file, content] of [
+      [simFile, `BETTER_AUTH_SECRET=${secret}\n`],
+      [realtimeFile, 'BETTER_AUTH_SECRET=your_better_auth_secret_min_32_chars\n'],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+
+    const findings = await runChecks(loadCheckContext(false), ['consistency'])
+    for (const finding of findings) finding.autofix?.()
+
+    expect(parseEnv(readFileSync(realtimeFile, 'utf8')).get('BETTER_AUTH_SECRET')).toBe(secret)
+  })
+})
