@@ -119,10 +119,15 @@ beforeEach(() => {
   instance.attachments = []
   instance.attachmentListing = undefined
   instance.file = () => new Response(Buffer.from('image bytes'))
-  vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async function follow(input: string, init: RequestInit = {}) {
     const url = new URL(input)
     requests.push({ url, init })
-    return answer(url)
+    const response = url.origin === INSTANCE_URL ? await answer(url) : new Response('elsewhere')
+    const location = response.headers.get('location')
+    /** Real fetch follows a redirect unless told not to. */
+    if (location && response.status >= 300 && response.status < 400 && init.redirect !== 'manual')
+      return follow(new URL(location, url).href, init)
+    return response
   })
 })
 
@@ -209,15 +214,27 @@ describe('listing article images', () => {
 
     expect(requests.some(({ url }) => url.pathname.endsWith('/file'))).toBe(true)
     expect(new Set(requests.map(({ url }) => url.origin))).toEqual(new Set([INSTANCE_URL]))
-    /** A followed redirect could leave the instance. */
-    for (const { url, init } of requests) {
-      if (url.pathname.startsWith('/api/now/attachment')) expect(init.redirect).toBe('manual')
-    }
   })
+
+  it.each(['lookup', 'download'])(
+    'does not follow a %s redirect off the instance',
+    async (request) => {
+      instance.articles = [{ id: 1, text: `Text ${shows(10)}` }]
+      instance.attachments = [{ id: 10 }]
+      const away = () =>
+        new Response(null, { status: 302, headers: { location: 'https://evil.example.com/x' } })
+      if (request === 'lookup') instance.attachmentListing = away
+      else instance.file = away
+
+      await servicenowConnector.getDocument('key', CONFIG, imageId(1, 10)).catch(() => undefined)
+
+      expect(new Set(requests.map(({ url }) => url.origin))).toEqual(new Set([INSTANCE_URL]))
+    }
+  )
 
   it('leaves out files that are not readable images of a knowledge record', async () => {
     instance.articles = [
-      { id: 1, text: `Text ${[10, 11, 12, 13, 14, 15, 16, 17].map(shows).join('')}` },
+      { id: 1, text: `Text ${[10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map(shows).join('')}` },
     ]
     instance.attachments = [
       { id: 10, type: 'image/svg+xml' },
@@ -228,9 +245,13 @@ describe('listing article images', () => {
       { id: 14, type: 'image/jpg; charset=binary' },
       { id: 15, table: 'ZZ_YYkb_knowledge' },
       { id: 16, table: 'x_acme_article', recordId: sysId(1) },
+      /** Knowledge tables that hold no article content. */
+      { id: 17, table: 'kb_submission' },
+      { id: 18, table: 'kb_feedback' },
+      { id: 19, table: 'kb_template_how_to' },
     ]
 
-    expect(await listedIds()).toEqual([sysId(1), ...[14, 15, 16].map((id) => imageId(1, id))])
+    expect(await listedIds()).toEqual([sysId(1), ...[14, 15, 16, 19].map((id) => imageId(1, id))])
   })
 
   it('lists no images of an article the connector filters out', async () => {
@@ -348,6 +369,27 @@ describe('an attachment listing that fails', () => {
     expect(page).toMatchObject({ reconciliationSafe: false, listingFailures: { count: 1 } })
   })
 
+  it('counts a failure once when the sync replays its page', async () => {
+    instance.articles = Array.from({ length: 250 }, (_, id) => ({
+      id: id + 1,
+      text: `Text ${shows(1_000 + id)}`,
+    }))
+    instance.attachmentListing = () => new Response('unavailable', { status: 500 })
+    const syncContext: Record<string, unknown> = {}
+    const first = await servicenowConnector.listDocuments('key', CONFIG, undefined, syncContext)
+    const replay = async () => {
+      syncContext.listingState = structuredClone(first.listingState)
+      return servicenowConnector.listDocuments('key', CONFIG, first.nextCursor, syncContext)
+    }
+
+    const counts = [
+      (await replay()).listingFailures?.count,
+      (await replay()).listingFailures?.count,
+    ]
+
+    expect(counts).toEqual([2, 2])
+  })
+
   it('stops asking after repeated failures, so articles do not wait on them', async () => {
     instance.articles = Array.from({ length: 450 }, (_, id) => ({
       id: id + 1,
@@ -394,6 +436,15 @@ describe('reading an article image', () => {
       mimeType: 'image/png',
     })
     expect(match(await listedHash(), image?.contentHash)).toBe('current')
+  })
+
+  it('reads an image whose stored hash came from a listing, not a read', async () => {
+    instance.attachments = [{ id: 10, size: CONNECTOR_MAX_FILE_BYTES + 1 }]
+    const stored = await listedHash()
+    instance.attachments = [{ id: 10 }]
+    instance.articles[0].category = 'VPN'
+
+    expect(match(await readHash(), stored)).toBe('stale')
   })
 
   it('leaves the image alone when only the text of its article was edited', async () => {

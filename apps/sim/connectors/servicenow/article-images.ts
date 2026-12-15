@@ -41,10 +41,11 @@ const ATTACHMENT_LINK_PATTERN =
   /(?:^|\/)sys_attachment\.do\?(?:[^#]*&)?sys_id=([a-f0-9]{32})(?![a-f0-9])/i
 
 /**
- * Knowledge articles and the templates that extend them. `ZZ_YY` marks a file that
- * ServiceNow hides from its record's attachment list.
+ * Knowledge articles and the template tables that extend them; not the other `kb_` tables
+ * (feedback, submissions, categories). `ZZ_YY` marks a file that ServiceNow hides from its
+ * record's attachment list.
  */
-const KNOWLEDGE_TABLE_PATTERN = /^(?:ZZ_YY)?kb_/
+const KNOWLEDGE_ARTICLE_TABLE_PATTERN = /^(?:ZZ_YY)?kb_(?:knowledge|template_\w+)$/
 
 interface ServiceNowInstance {
   instanceUrl: string
@@ -95,12 +96,12 @@ function shownAttachmentIds(html: string): string[] {
 }
 
 /**
- * Whether the file belongs to the article or to another knowledge record. An author can
+ * Whether the file belongs to the article or to another knowledge article. An author can
  * link a file of any record whose id they know, and the connector's account may open it
  * when the article's readers may not.
  */
 function isKnowledgeImage(image: ArticleImage, article: ExternalDocument): boolean {
-  return image.recordId === article.externalId || KNOWLEDGE_TABLE_PATTERN.test(image.table)
+  return image.recordId === article.externalId || KNOWLEDGE_ARTICLE_TABLE_PATTERN.test(image.table)
 }
 
 /** Reads one attachment record, or null when it is not an image the extractor can read. */
@@ -109,7 +110,8 @@ function toArticleImage(value: unknown): ArticleImage | null {
   const id = toStringOrNull(value.sys_id)
   const mimeType = semanticImageMimeType(toStringOrNull(value.content_type) ?? undefined)
   if (!id || !mimeType) return null
-  const size = Number(value.size_bytes)
+  const sizeBytes = toStringOrNull(value.size_bytes)
+  const size = Number(sizeBytes)
   const updatedOn = toStringOrNull(value.sys_updated_on) || undefined
   return {
     id,
@@ -119,7 +121,7 @@ function toArticleImage(value: unknown): ArticleImage | null {
     mimeType,
     size: size > 0 ? size : undefined,
     updatedOn,
-    contentVersion: toStringOrNull(value.hash) || `${updatedOn}:${size}`,
+    contentVersion: toStringOrNull(value.hash) || `${updatedOn ?? ''}:${sizeBytes ?? ''}`,
   }
 }
 
@@ -141,7 +143,8 @@ export function matchArticleImageHash(
 ): 'current' | 'equivalent' | 'stale' {
   const next = IMAGE_HASH_PATTERN.exec(candidate)
   const previous = IMAGE_HASH_PATTERN.exec(stored)
-  if (!next || !previous || next[2] !== previous[2]) return 'stale'
+  /** Only a read image holds extracted text that a later hash can stand for. */
+  if (!next || previous?.[1] !== 'read' || next[2] !== previous[2]) return 'stale'
   if (next[3] === previous[3]) return 'current'
   return next[1] === 'read' ? 'equivalent' : 'stale'
 }

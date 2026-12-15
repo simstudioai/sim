@@ -211,7 +211,7 @@ Image extraction follows [model billing](/platform/costs): BYOK usage is billed 
 
 **Image Attachments → Read with AI** turns the images shown in knowledge articles into searchable text, with the same formats, limits, Gemini key, and billing as [Confluence image attachments](#image-attachments). New connections enable it by default; connections created before image support keep it off until you choose **Read with AI**.
 
-Each image becomes its own document, named after its article, linked to it, and carrying its tags. Only images stored in ServiceNow and shown in the body of a synced article are read. Images hosted on other sites, files attached to an article but not shown in it, and incident attachments are not. **Max Items** counts articles, not their images.
+Each image becomes its own document, named after its article, linked to it, and carrying its tags. Only images shown in the body of a synced article and stored as attachments of knowledge articles are read, such as images pasted or uploaded into the article. Images hosted on other sites, images from ServiceNow's image library (`.iix` links), files attached to an article but not shown in it, and incident attachments are not. **Max Items** counts articles, not their images.
 
 The connection's ServiceNow user must be able to read attachments. Images hidden from that user are left out, as articles are. If ServiceNow refuses attachment requests altogether, articles still sync and the sync reports the failure, but nothing is removed from the knowledge base until access is fixed or image reading is turned off.
 
