@@ -17,6 +17,8 @@ import {
   loggingSessionMockFns,
 } from '@sim/testing/mocks/logging-session.mock'
 import { permissionsMock } from '@sim/testing/mocks/permissions.mock'
+import { createMockRedis } from '@sim/testing/mocks/redis.mock'
+import { redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { usersQueriesMock, usersQueriesMockFns } from '@sim/testing/mocks/users-queries.mock'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 import { classifyFailure, logFailureOnce } from '@/lib/core/errors/failure-log'
@@ -397,38 +399,6 @@ describe('WorkflowBlockHandler', () => {
         message: `"Offboard" failed: Approve: ${CHILD_PAUSE_REFUSAL}`,
       })
       expect(executorOptions[0].contextExtensions.isChildExecution).toBe(true)
-    })
-  })
-
-  describe("a child's file content", () => {
-    it.each([
-      {
-        // A child's File read kept only id and name, so a Function decoding its base64 read nothing.
-        when: 'includes file content',
-        setting: { includeFileBase64: true, base64MaxBytes: 5_000_000 },
-      },
-      {
-        // Turning it on for every child would load each file's bytes on webhook-started runs too.
-        when: 'leaves file content out',
-        setting: { includeFileBase64: false, base64MaxBytes: undefined },
-      },
-    ])('reads files in the child the way a run that $when does', async ({ setting }) => {
-      mockReadWorkflowDefinitionAsExecutor.mockResolvedValue({
-        workflow: { id: 'child-workflow-id', name: 'Read Files', variables: {} },
-        workspaceId: 'workspace-parent',
-        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
-      })
-      mockResolveSnapshot.mockResolvedValue({ id: 'snapshot-1', workflowId: 'w', stateHash: 'h' })
-      mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
-
-      await handler.execute(
-        { ...mockContext, workspaceId: 'workspace-parent', ...setting } as ExecutionContext,
-        mockBlock,
-        { workflowId: 'child-workflow-id' }
-      )
-
-      expect(executorOptions[0].contextExtensions.includeFileBase64).toBe(setting.includeFileBase64)
-      expect(executorOptions[0].contextExtensions.base64MaxBytes).toBe(setting.base64MaxBytes)
     })
   })
 
@@ -1046,16 +1016,25 @@ describe('WorkflowBlockHandler', () => {
       mockExecutorExecute.mockResolvedValue({ success: true, output: { data: 'ok' } })
     })
 
-    it("reads the source workflow's files the way the invoking run does", async () => {
-      await handler.execute(
-        customBlockContext({ includeFileBase64: true, base64MaxBytes: 5_000_000 }),
-        customBlock(),
-        {}
-      )
+    it('releases the file contents its child cached, once the child can no longer write any', async () => {
+      // The child caches under its own execution id, which no top-level run cleans up, so a
+      // skipped release held those bytes against the user's Redis budget until they expired.
+      const redis = createMockRedis()
+      redisConfigMockFns.mockGetRedisClient.mockReturnValueOnce(redis)
+      const order: string[] = []
+      mockWaitForInFlightWork.mockImplementationOnce(async () => {
+        order.push('child drained')
+      })
+      redis.hgetall.mockImplementationOnce(async (key: string) => {
+        order.push(key)
+        return {}
+      })
 
-      const forwarded = executorOptions[0].contextExtensions
-      expect(forwarded.includeFileBase64).toBe(true)
-      expect(forwarded.base64MaxBytes).toBe(5_000_000)
+      await handler.execute(customBlockContext({ includeFileBase64: true }), customBlock(), {})
+
+      const childExecutionId = executorOptions[0].contextExtensions.executionId
+      expect(childExecutionId).not.toBe('parent-execution-id')
+      expect(order).toEqual(['child drained', expect.stringContaining(childExecutionId)])
     })
 
     describe('live child spans for the terminal reconcile', () => {

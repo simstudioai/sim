@@ -21,6 +21,7 @@ import { LoggingSession } from '@/lib/logs/execution/logging-session'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import { buildTraceSpans } from '@/lib/logs/execution/trace-spans/trace-spans'
 import type { TraceSpan } from '@/lib/logs/types'
+import { cleanupExecutionBase64Cache } from '@/lib/uploads/utils/user-file-base64.server'
 import {
   admitCustomBlockChildExecution,
   buildCustomBlockCorrelation,
@@ -1129,6 +1130,11 @@ export class WorkflowBlockHandler implements BlockHandler {
       // A stopped child abandons its own in-flight work, which is tracked under its own
       // execution id, so only this handler can wait for it.
       await waitForInFlightWork(childExecutionId)
+      // Only a custom block's child has its own execution id. The file contents it cached under
+      // that id are released here, once nothing in it can still be writing, because no top-level
+      // run cleans up an id it did not start. Every other child shares the invoking run's id and
+      // its cleanup.
+      if (childExecutionId) await cleanupExecutionBase64Cache(childExecutionId)
       // Releases the invoking run's drain: reached on every exit path, including
       // when this handler's promise was abandoned by a cancelled parent engine.
       settleChildRun?.()
