@@ -373,12 +373,8 @@ it('creates a secret from Credentials with its value and description', async () 
   act(() => confirm?.click())
   await settle()
 
+  // One write: the value and its credential commit together.
   expect(writes).toEqual([
-    {
-      method: 'PUT',
-      path: `/api/workspaces/${WORKSPACE.id}/environment`,
-      body: { variables: { OPENAI_KEY: 'sk-secret' } },
-    },
     {
       method: 'POST',
       path: '/api/credentials',
@@ -386,6 +382,7 @@ it('creates a secret from Credentials with its value and description', async () 
         workspaceId: WORKSPACE.id,
         type: 'env_workspace',
         envKey: 'OPENAI_KEY',
+        value: 'sk-secret',
         description: 'Embeddings',
       },
     },

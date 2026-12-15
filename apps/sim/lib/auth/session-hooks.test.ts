@@ -31,8 +31,8 @@ function transactionExecutor() {
   const limit = vi.fn()
   return {
     limit,
-    executor: {
-      ...db,
+    /** The real client's surface, with reads answered here instead of by its pool. */
+    executor: Object.assign(Object.create(db) as typeof db, {
       select: vi.fn().mockReturnValue({
         from: () => ({
           where: () => ({ limit }),
@@ -40,7 +40,7 @@ function transactionExecutor() {
           leftJoin: () => ({ where: () => ({ limit }) }),
         }),
       }),
-    },
+    }),
   }
 }
 

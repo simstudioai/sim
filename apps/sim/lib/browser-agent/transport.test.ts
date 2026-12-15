@@ -1,3 +1,4 @@
+import type { BrowserTabsState } from '@sim/browser-protocol'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -79,7 +80,9 @@ const {
   panelAction: vi.fn(),
   registerSitePermissionPromptSupport: vi.fn(),
   reorderTab: vi.fn(),
-  restoreScope: vi.fn(async (scopeId: string) => ({ scopeId, tabs: [], activeTabId: null })),
+  restoreScope: vi.fn(
+    async (scopeId: string): Promise<BrowserTabsState> => ({ scopeId, tabs: [], activeTabId: null })
+  ),
   nativeSuspendScope: vi.fn(async () => true),
   setPageState: vi.fn(),
   setPanelBounds: vi.fn(),
