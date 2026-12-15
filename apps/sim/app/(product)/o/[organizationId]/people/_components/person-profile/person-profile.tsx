@@ -49,6 +49,9 @@ function details(person: Person, managerHref: string | undefined): Property[] {
       'Start date',
       person.startDate && formatCalendarDate(person.startDate, 'full')
     ),
+    ...text('costCenter', 'Cost center', person.costCenter),
+    ...text('division', 'Division', person.division),
+    ...text('employeeType', 'Employee type', person.employeeType),
     ...text('joined', 'Joined Sim', person.joinedAt && formatInstantDate(person.joinedAt)),
     ...text(
       'source',

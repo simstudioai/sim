@@ -31,7 +31,8 @@ interface MockCredentialUseAccess {
  * `mockRequireOrdinaryCredentialType` (throws for managed types, else returns the type),
  * `mockIsSharedCredentialType`, `mockDeriveCredentialAdmin` and `mockCanUseCredential`
  * (`hasWorkspaceAccess && (member || isAdmin)`). The loaders `mockGetCredentialActorContext`,
- * `mockResolveCredentialTokenIdentity` and `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
+ * `mockResolveCredentialTokenIdentity`, `mockLockCredentialForAdminWrite` and
+ * `mockRevokeWorkspaceCredentialMembershipsTx` are bare.
  *
  * @example
  * ```ts
@@ -66,13 +67,13 @@ export const credentialsAccessMockFns = {
       access.hasWorkspaceAccess && (Boolean(access.member) || access.isAdmin)
   ),
   mockGetCredentialActorContext: vi.fn(),
+  mockLockCredentialForAdminWrite: vi.fn(),
   mockRevokeWorkspaceCredentialMembershipsTx: vi.fn(),
 }
 
 /**
- * Static mock module for `@/lib/credentials/access`. `MANAGED_CREDENTIAL_TYPES` and
- * `SHARED_CREDENTIAL_TYPES` carry the real values (every `credential_type` enum value except
- * `env_personal` and `personal_token`).
+ * Static mock module for `@/lib/credentials/access`. `SHARED_CREDENTIAL_TYPES` carries the real
+ * values (every `credential_type` enum value except `env_personal` and `personal_token`).
  *
  * @example
  * ```ts
@@ -86,6 +87,7 @@ export const credentialsAccessMock = {
   isSharedCredentialType: credentialsAccessMockFns.mockIsSharedCredentialType,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
+  lockCredentialForAdminWrite: credentialsAccessMockFns.mockLockCredentialForAdminWrite,
   revokeWorkspaceCredentialMembershipsTx:
     credentialsAccessMockFns.mockRevokeWorkspaceCredentialMembershipsTx,
 }

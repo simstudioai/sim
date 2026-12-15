@@ -199,6 +199,8 @@ tools: {
 
 Block outputs (`OutputFieldDefinition` in `packages/workflow-types/src/blocks.ts`) support `type` ('string', 'number', 'boolean', 'json', 'array', 'file', 'file[]', 'any'), `description`, an optional visibility `condition`, an optional `hiddenFromDisplay` flag, `properties` (the members of a `json` output), and `items` (the element shape of an `array` output). `optional: true` is tool-output-only.
 
+An output that only some operations return gets `condition: { field: 'operation', value: 'op' }` (or an array of ops) so the tag dropdown offers it only for those operations (`evaluateOutputCondition` in `lib/workflows/blocks/outputs.ts`); outputs every operation returns get none. The condition must admit every operation whose tool returns that output, or `blocks.test.ts` → Output conditions fails. Copy `google_docs.ts`.
+
 ### Typed JSON and Array Outputs
 
 When you know the shape in advance, declare it with `properties` (for `json`) or `items` (for `array`) so downstream blocks know which fields are available. Use a bare `json` with the fields named in the `description` only when the shape is dynamic:
@@ -269,7 +271,7 @@ When converting the SVG: a **monochrome** logo (single white or black mark) must
 
 ## Advanced Mode for Optional Fields
 
-Optional fields that are rarely used should be set to `mode: 'advanced'` so they don't clutter the basic UI: pagination tokens, time range filters (start/end time), sort order options, reply settings, rarely used IDs (e.g., reply-to tweet ID, quote tweet ID), and max results / limits. Example in `references/subblock-types.md` → Advanced mode for optional fields.
+Basic mode shows what an operation needs to run; optional fields go in `mode: 'advanced'` so they don't clutter it: optional list and search filters (status, assignee, label, tag, even when the API documents them prominently), pagination tokens, time range filters (start/end time), sort order options, reply settings, rarely used IDs (e.g., reply-to tweet ID, quote tweet ID), and max results / limits. Example in `references/subblock-types.md` → Advanced mode for optional fields.
 
 ## BlockMeta (Required)
 
@@ -389,7 +391,7 @@ Regenerate Derived Artifacts.
 - [ ] `bun run check:docs` passes (CI gate — fails on any stale generated docs page)
 - [ ] If icon missing: asked user to provide SVG
 - [ ] If triggers exist: `triggers` config set, trigger subBlocks spread
-- [ ] Optional/rarely-used fields set to `mode: 'advanced'`
+- [ ] Optional/rarely-used fields, including optional list filters, set to `mode: 'advanced'`
 - [ ] Timestamps and complex inputs have `wandConfig` enabled
 - [ ] Exported `{Service}BlockMeta` with at least 7 templates
 - [ ] `url` set on `{Service}BlockMeta` to the external service's verified homepage (omit only for first-party blocks with no external service)

@@ -72,8 +72,12 @@ const ISSUE_SINCE = sql`to_char(i.since, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
 
 /** The organization's published people and its issue counts; the dialog polls these with the status. */
 async function issueSummary(organizationId: string) {
-  const [summary] = await db.execute<PeopleSyncStatus['issueCounts'] & { peopleCount: number }>(sql`
+  const [summary] = await db.execute<
+    PeopleSyncStatus['issueCounts'] & { peopleCount: number; peopleWithoutManager: number }
+  >(sql`
     SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
+      (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}
+        AND manager_external_id IS NULL) AS "peopleWithoutManager",
       count(DISTINCT email) FILTER (WHERE category = 'resolved')::int AS resolved,
       count(*) FILTER (WHERE category = 'kept')::int AS kept,
       count(*) FILTER (WHERE category = 'skipped')::int AS skipped,
@@ -118,6 +122,7 @@ export async function getDirectorySync(organizationId: string): Promise<PeopleSy
     lastError: row.lastError,
     nextSyncAt: row.paused ? null : nextSyncAt.toISOString(),
     peopleCount: summary.peopleCount,
+    peopleWithoutManager: summary.peopleWithoutManager,
     unmatchedManagers: row.unmatchedManagers,
     issueCounts: {
       resolved: summary.resolved,

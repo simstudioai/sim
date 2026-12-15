@@ -74,9 +74,15 @@ spec:
             {{- with .Values.copilot.server.extraEnvFrom }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- with .Values.copilot.server.extraEnv }}
+          {{- $databaseUrlEnv := include "sim.copilot.databaseUrlEnv" . }}
+          {{- if or $databaseUrlEnv .Values.copilot.server.extraEnv }}
           env:
+            {{- with $databaseUrlEnv }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
+            {{- with .Values.copilot.server.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.copilot.migrations.resources }}
           resources:

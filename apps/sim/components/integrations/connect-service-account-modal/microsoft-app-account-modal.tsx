@@ -1,6 +1,7 @@
 'use client'
 
 import { type ComponentType, useState } from 'react'
+import { MICROSOFT_CLOUD_IDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import {
   ChipModal,
   ChipModalBody,
@@ -17,11 +18,7 @@ import {
   useSavedConnectionSubmit,
 } from '@/components/integrations/connect-service-account-modal/keyless-connection'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
-import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUDS,
-  type MicrosoftCloudId,
-} from '@/lib/credentials/microsoft-clouds'
+import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 import { MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
 import { withBrandIcon } from '@/blocks/brand-icon'
 

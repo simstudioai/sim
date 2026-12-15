@@ -2,7 +2,9 @@ import { db } from '@sim/db'
 import { credential, environment, workspaceEnvironment } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
+import { lockCredentialForAdminWrite } from '@/lib/credentials/access'
 import {
   lockPersonalEnvMap,
   lockWorkspaceEnvMap,
@@ -12,6 +14,7 @@ import {
   createWorkspaceEnvCredentials,
   deletePersonalEnvCredentialForUser,
   deleteWorkspaceEnvCredentials,
+  getUnwritableWorkspaceEnvKeys,
   upsertPersonalEnvCredentialForUser,
 } from '@/lib/credentials/environment'
 import { invalidateEffectiveDecryptedEnvCache } from '@/lib/environment/utils'
@@ -45,13 +48,29 @@ export async function setWorkspaceSecret(params: {
       tx,
       workspaceId,
       { [name]: encrypted },
-      { updatedAt }
+      {
+        updatedAt,
+        assertWritable: async () => {
+          const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+            workspaceId,
+            envKeys: [name],
+            userId,
+          })
+          if (unwritable.length > 0) {
+            throw new OrchestrationError(
+              'forbidden',
+              'Credential admin permission required for this secret'
+            )
+          }
+        },
+      }
     )
     const existed = Object.hasOwn(previous ?? {}, name)
 
     await createWorkspaceEnvCredentials({
       workspaceId,
-      newKeys: [name],
+      newKeys: existed ? [] : [name],
+      rotatedKeys: existed ? [name] : [],
       actingUserId: userId,
       updatedAt,
       executor: tx,
@@ -95,31 +114,49 @@ export async function setWorkspaceSecret(params: {
 export async function updateWorkspaceSecretMetadata(params: {
   workspaceId: string
   name: string
+  /** Must still be an admin of the secret when the write lands. */
+  userId: string
   /** `undefined` leaves any existing description untouched; `null` clears it. */
   description?: string | null
   /** `undefined` leaves the current setting. */
   unredacted?: boolean
 }): Promise<SecretMutationResult | null> {
-  const { workspaceId, name, description, unredacted } = params
+  const { workspaceId, name, userId, description, unredacted } = params
   const updatedAt = new Date()
 
-  const updated = await db
-    .update(credential)
-    .set({
-      updatedAt,
-      ...(description !== undefined ? { description } : {}),
-      ...(unredacted !== undefined ? { unredacted } : {}),
-    })
-    .where(
-      and(
-        eq(credential.workspaceId, workspaceId),
-        eq(credential.type, 'env_workspace'),
-        eq(credential.envKey, name)
+  const actorAccess = await db.transaction(async (tx) => {
+    const [record] = await tx
+      .select({ id: credential.id })
+      .from(credential)
+      .where(
+        and(
+          eq(credential.workspaceId, workspaceId),
+          eq(credential.type, 'env_workspace'),
+          eq(credential.envKey, name)
+        )
       )
-    )
-    .returning({ id: credential.id })
+      .limit(1)
+    if (!record) return 'not_found'
+    const access = await lockCredentialForAdminWrite(tx, { credentialId: record.id, userId })
+    if (access !== 'admin') return access
+    await tx
+      .update(credential)
+      .set({
+        updatedAt,
+        ...(description !== undefined ? { description } : {}),
+        ...(unredacted !== undefined ? { unredacted } : {}),
+      })
+      .where(eq(credential.id, record.id))
+    return access
+  })
 
-  if (updated.length === 0) return null
+  if (actorAccess === 'not_found') return null
+  if (actorAccess === 'not_admin') {
+    throw new OrchestrationError(
+      'forbidden',
+      'Credential admin permission required for this secret'
+    )
+  }
 
   invalidateEffectiveDecryptedEnvCache({ workspaceId })
 

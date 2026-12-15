@@ -35,9 +35,11 @@ import {
   type AutoRoutingSignals,
   resolveAutoModel,
   SIM_AUTO_SYSTEM_PREAMBLE,
+  widenAutoRouting,
 } from '@/lib/model-router/resolve'
 import { importWorkspaceFileSecretProvenanceForModelView } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import {
+  getContentType,
   getFileExtension,
   MODEL_SUPPORTED_IMAGE_MIME_TYPES,
   processFilesToUserFiles,
@@ -125,8 +127,10 @@ import type {
 import { annotateDuplicateToolBindings } from '@/executor/utils/tool-binding-labels'
 import { executeProviderRequest } from '@/providers'
 import {
+  findUnreadableAttachment,
   formatAttachmentSizes,
   getProviderFileStrategy,
+  inferAttachmentMimeType,
   isProviderAttachmentFilenameModelBound,
   shouldUseLargeFilePath,
   supportsFileAttachments,
@@ -196,6 +200,23 @@ interface IndexedToolInput {
  */
 function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
   return Boolean(inputs.memoryType && inputs.memoryType !== 'none' && !ctx.sideEffects)
+}
+
+/**
+ * Why `model` cannot read a file on a user turn, or `null`. Every provider sends user turns'
+ * files; some adapters drop other roles' files, and those that send them check their format as
+ * they do, so other roles' files are left to the adapter.
+ */
+function findUnreadableUserAttachment(
+  model: string,
+  messages: Message[] | undefined
+): string | null {
+  if (!messages?.some((message) => message.files?.length)) return null
+  const replayed = selectReplayAttachments(messages)
+  return findUnreadableAttachment(
+    model,
+    messages.flatMap((message, index) => (message.role === 'user' ? replayed[index] : []))
+  )
 }
 
 /** Appends a section to the first system message, or opens the conversation with it. */
@@ -493,20 +514,23 @@ export class AgentBlockHandler implements BlockHandler {
 
       let model = configuredModel
       let autoRouting: AutoRoutingResult | null = null
+      let autoRoutedKind: AutoMediaKind = 'none'
       if (isAutoModel(configuredModel)) {
+        const signals = this.buildAutoRoutingSignals(
+          {
+            ...modelInputs,
+            systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
+            userPrompt: filteredInputs.userPrompt
+              ? modelInputs.userPrompt
+              : filteredInputs.userPrompt,
+          },
+          responseFormat
+        )
+        autoRoutedKind = signals.mediaKind
         autoRouting = await resolveAutoModel({
           ctx,
           blockId: block.id,
-          signals: this.buildAutoRoutingSignals(
-            {
-              ...modelInputs,
-              systemPrompt: filteredInputs.systemPrompt ? modelInputs.systemPrompt : undefined,
-              userPrompt: filteredInputs.userPrompt
-                ? modelInputs.userPrompt
-                : filteredInputs.userPrompt,
-            },
-            responseFormat
-          ),
+          signals,
           fallbackModel: resolveDeploymentDefaultModel(),
         })
         model = autoRouting.model
@@ -538,7 +562,7 @@ export class AgentBlockHandler implements BlockHandler {
 
       await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
 
-      const providerId = getProviderFromModel(model)
+      let providerId = getProviderFromModel(model)
       const formatted = await this.formatTools(
         ctx,
         filteredInputs.tools || [],
@@ -598,6 +622,77 @@ export class AgentBlockHandler implements BlockHandler {
         agentConversation,
         storedConversation
       )
+      if (autoRouting) {
+        const widened = await widenAutoRouting({
+          ctx,
+          routing: autoRouting,
+          routedKind: autoRoutedKind,
+          mediaKind: this.resolveMediaKind(
+            messagesWithInputFiles?.flatMap((message) => message.files ?? []) ?? []
+          ),
+          fallbackModel: resolveDeploymentDefaultModel(),
+        })
+        if (widened.model !== autoRouting.model) {
+          model = widened.model
+          await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
+          providerId = getProviderFromModel(model)
+          logger.info(
+            'Re-resolved sim-auto model for files replayed from memory',
+            projectAgentDiagnosticMetadata(
+              ctx,
+              { blockId: block.id, model, tier: widened.tier },
+              { blockId: block.id, tier: widened.tier }
+            )
+          )
+        }
+        autoRouting = widened
+      }
+      /**
+       * Retry on fail retries the selected model; the fallbacks join only on the
+       * try after which the executor promises no other. Until then a failure of
+       * the primary is left to escape, so the executor's policy can replay it.
+       */
+      const configuredFallbacks = getModelFallbacks(
+        ctx,
+        block,
+        filteredInputs.fallbackModels,
+        logger
+      )
+      if (configuredFallbacks.some((candidate) => isEvaluationModel(candidate.model))) {
+        throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
+      }
+      // Auto's backup runs after the builder's rows, on another provider, so one outage
+      // does not fail every Auto block; a model the builder already listed keeps its row.
+      const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
+      const autoBackups = (autoRouting?.backups ?? []).filter(
+        (backup) => !configuredModels.has(backup.toLowerCase())
+      )
+      const fallbacks = [
+        ...configuredFallbacks,
+        ...autoBackups.map((backup) => ({ model: backup })),
+      ]
+      const retry = nodeMetadata?.retry
+      const fallbacksHeld = areFallbacksHeld(retry)
+      if (fallbacks.length > 0 && fallbacksHeld) {
+        logger.info('Fallback models held for the final try', {
+          blockId: block.id,
+          attempt: retry?.attempt,
+          maxTries: retry?.maxTries,
+        })
+      }
+      // Fails before anything is downloaded when no candidate can read a file, naming the file and
+      // the model instead of surfacing the provider's refusal. When a fallback can, the primary
+      // runs as before and its refusal hands the request to that fallback.
+      const unreadableAttachment = findUnreadableUserAttachment(model, messagesWithInputFiles)
+      if (
+        unreadableAttachment &&
+        fallbacks.every(
+          (candidate) =>
+            findUnreadableUserAttachment(candidate.model, messagesWithInputFiles) !== null
+        )
+      ) {
+        throw new Error(unreadableAttachment)
+      }
       /**
        * The primary hydrates before the registries settle and fork, as it always
        * has: hydration imports file provenance into the live registry, and the
@@ -635,39 +730,6 @@ export class AgentBlockHandler implements BlockHandler {
         }
       }
 
-      /**
-       * Retry on fail retries the selected model; the fallbacks join only on the
-       * try after which the executor promises no other. Until then a failure of
-       * the primary is left to escape, so the executor's policy can replay it.
-       */
-      const configuredFallbacks = getModelFallbacks(
-        ctx,
-        block,
-        filteredInputs.fallbackModels,
-        logger
-      )
-      if (configuredFallbacks.some((candidate) => isEvaluationModel(candidate.model))) {
-        throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
-      }
-      // Auto's backup runs after the builder's rows, on another provider, so one outage
-      // does not fail every Auto block; a model the builder already listed keeps its row.
-      const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
-      const autoBackups = (autoRouting?.backups ?? []).filter(
-        (backup) => !configuredModels.has(backup.toLowerCase())
-      )
-      const fallbacks = [
-        ...configuredFallbacks,
-        ...autoBackups.map((backup) => ({ model: backup })),
-      ]
-      const retry = nodeMetadata?.retry
-      const fallbacksHeld = areFallbacksHeld(retry)
-      if (fallbacks.length > 0 && fallbacksHeld) {
-        logger.info('Fallback models held for the final try', {
-          blockId: block.id,
-          attempt: retry?.attempt,
-          maxTries: retry?.maxTries,
-        })
-      }
       const {
         result,
         servedModel,
@@ -782,33 +844,46 @@ export class AgentBlockHandler implements BlockHandler {
       lastMessage,
       messageCount: (inputs.messages?.length ?? 0) + (inputs.userPrompt ? 1 : 0),
       toolNames: (inputs.tools ?? []).map((t) => t.title || t.type || 'tool'),
-      mediaKind: this.resolveMediaKind(inputs, normalizedFiles),
+      mediaKind: this.resolveMediaKind([
+        ...(Array.isArray(normalizedFiles)
+          ? (normalizedFiles as Array<{ name?: string; type?: string }>)
+          : []),
+        ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
+      ]),
       hasResponseFormat: Boolean(responseFormat),
       approxInputTokens: Math.ceil(approxChars / 4),
     }
   }
 
   /**
-   * Classifies what the block attaches, which decides the sim-auto pool column.
+   * Classifies what a request attaches, which decides the sim-auto pool column.
    *
-   * Media reaches the provider by two routes — the block's `files` input and
-   * files already carried on inbound messages (chat deployments, memory, an
-   * upstream block feeding `messages`) — and both count. A file whose MIME type
-   * is missing or unrecognized counts as `file`, the column served by the
-   * providers that accept the most input types, because the alternative is
-   * handing a document to a model whose API models no such content part.
+   * Media reaches the provider by three routes — the block's `files` input,
+   * files already carried on inbound messages (chat deployments, an upstream
+   * block feeding `messages`), and files conversation memory replays — and all
+   * count: routing sees the first two, and the request built with memory is
+   * classified again before it runs. A file whose MIME type is missing or
+   * unrecognized counts as `file`, the column served by the providers that
+   * accept the most input types, because the alternative is handing a document
+   * to a model whose API models no such content part.
    */
-  private resolveMediaKind(inputs: AgentInputs, normalizedFiles: unknown): AutoMediaKind {
-    const attached: Array<{ type?: string }> = [
-      ...(Array.isArray(normalizedFiles) ? (normalizedFiles as Array<{ type?: string }>) : []),
-      ...(inputs.messages ?? []).flatMap((message) => message.files ?? []),
-    ]
-
+  private resolveMediaKind(
+    attached: ReadonlyArray<{ name?: string; type?: string }>
+  ): AutoMediaKind {
     if (attached.length === 0) return 'none'
 
-    return attached.every((file) =>
-      MODEL_SUPPORTED_IMAGE_MIME_TYPES.has((file.type ?? '').toLowerCase())
+    const mimeTypes = attached.map((file) =>
+      inferAttachmentMimeType({ name: file.name ?? '', type: file.type ?? '' })
     )
+    if (
+      mimeTypes.some((mimeType) => {
+        const contentType = getContentType(mimeType)
+        return contentType === 'audio' || contentType === 'video'
+      })
+    ) {
+      return 'media'
+    }
+    return mimeTypes.every((mimeType) => MODEL_SUPPORTED_IMAGE_MIME_TYPES.has(mimeType))
       ? 'image'
       : 'file'
   }
@@ -2680,7 +2755,9 @@ export class AgentBlockHandler implements BlockHandler {
       fallbacks: config.fallbacks,
       retry: config.retry,
       credentials: { inputs: config.modelInputs, callerLabel: 'vertex-agent' },
-      prepare: async (_candidate, { providerId }) => {
+      prepare: async (candidate, { providerId }) => {
+        const unreadableAttachment = findUnreadableUserAttachment(candidate.model, config.messages)
+        if (unreadableAttachment) throw new Error(unreadableAttachment)
         if (hydratedByProvider.has(providerId)) return
         hydratedByProvider.set(
           providerId,

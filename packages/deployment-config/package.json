@@ -47,6 +47,10 @@
       "default": "./src/integration-totals.ts"
     },
     "./integrations.json": "./src/integrations.json",
+    "./microsoft-clouds": {
+      "types": "./src/microsoft-clouds.ts",
+      "default": "./src/microsoft-clouds.ts"
+    },
     "./registration": {
       "types": "./src/registration.ts",
       "default": "./src/registration.ts"

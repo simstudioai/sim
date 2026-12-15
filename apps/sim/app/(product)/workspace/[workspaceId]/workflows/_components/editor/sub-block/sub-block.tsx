@@ -129,12 +129,17 @@ function arePropsEqual(prev: SubBlockProps, next: SubBlockProps): boolean {
   const id = prev.config.id
   const prevValue = prev.subBlockValues?.[id]?.value
   const nextValue = next.subBlockValues?.[id]?.value
+  // A file field checking model inputs reads the previewed version's model too.
+  const sameModel =
+    !next.config.checksModelInputs ||
+    prev.subBlockValues?.model?.value === next.subBlockValues?.model?.value
   return (
     prev.blockId === next.blockId &&
     prev.config.id === next.config.id &&
     prev.config.type === next.config.type &&
     prev.isPreview === next.isPreview &&
     (prevValue === nextValue || isEqual(prevValue, nextValue)) &&
+    sameModel &&
     prev.disabled === next.disabled &&
     prev.allowExpandInPreview === next.allowExpandInPreview &&
     Boolean(prev.canonicalToggle) === Boolean(next.canonicalToggle) &&
@@ -456,9 +461,11 @@ function SubBlockComponent({
             maxSize={config.maxSize}
             maxTotalSize={config.maxTotalSize}
             requiresCloudStorage={config.requiresCloudStorage === true}
+            checksModelInputs={config.checksModelInputs === true}
             folderScope={config.folderScope}
             isPreview={isPreview}
             previewValue={previewValue}
+            previewModel={isPreview ? subBlockValues?.model?.value : undefined}
             disabled={isDisabled}
           />
         )

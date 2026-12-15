@@ -6,6 +6,7 @@ import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_CONVERSATIONS, outlookConnectorMeta } from '@/connectors/outlook/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
 import {
+  assertMicrosoftGraphNextLink,
   BoundedLines,
   CONNECTOR_TEXT_DOCUMENT_MAX_BYTES,
   htmlToPlainText,
@@ -353,7 +354,7 @@ async function computeExcludedFolderIds(accessToken: string): Promise<ReadonlySe
         if ((folder.childFolderCount ?? 0) > 0) pending.push(folder.id)
       }
 
-      url = nextLink
+      url = nextLink ? assertMicrosoftGraphNextLink(nextLink) : undefined
     }
   }
 
@@ -645,7 +646,7 @@ export const outlookConnector: ConnectorConfig = {
 
     // Phase 1: Fetch messages and accumulate by conversationId
     if (!syncContext?._fetchComplete) {
-      const url = cursor || buildInitialUrl(sourceConfig)
+      const url = cursor ? assertMicrosoftGraphNextLink(cursor) : buildInitialUrl(sourceConfig)
 
       logger.info('Fetching Outlook messages', {
         cursor: cursor ? 'continuation' : 'initial',

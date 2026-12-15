@@ -3,6 +3,7 @@ import {
   workspaceFileSearchRevision,
   workspaceFiles,
 } from '@sim/db/schema'
+import { escapeLikePattern, escapeRegExp } from '@sim/utils/string'
 import { and, asc, eq, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -42,22 +43,43 @@ interface CandidateCursor {
   lineStart: number
 }
 
-/** Native regex on complete-line blocks; necessary literals across overlapping long-line fragments. */
+/**
+ * Native regex on complete-line blocks; necessary literals across overlapping long-line fragments.
+ *
+ * Only a fragment needs the short seed, since a match can straddle its overlap. A regular chunk
+ * holds whole lines, so the trigram index finds it by the full pattern; the seed alone would also
+ * select every chunk that merely shares the pattern's first characters. The two branches share no
+ * condition, so PostgreSQL cannot factor a seed back out of them and probe the index with it alone.
+ * Regex mode keeps the seed beside the pattern, spelled as a regex for that reason, so a pattern
+ * too complex for trigram extraction still narrows the lookup as much as before.
+ */
 function candidatePredicate(pattern: CompiledFileSearchPattern): SQL {
   const chunk = workspaceFileSearchChunk
-  const fragmentMatch =
-    pattern.candidatePatterns === null
+  const seeds = pattern.candidateSeeds
+  const seedLike =
+    seeds === null
       ? sql`true`
       : or(
-          ...pattern.candidatePatterns.map((seed) =>
-            pattern.caseSensitive
-              ? sql`${chunk.content} LIKE ${seed}`
-              : sql`${chunk.content} ILIKE ${seed}`
-          )
+          ...seeds.map((seed) => {
+            const like = `%${escapeLikePattern(seed)}%`
+            return pattern.caseSensitive
+              ? sql`${chunk.content} LIKE ${like}`
+              : sql`${chunk.content} ILIKE ${like}`
+          })
         )!
-  return and(
-    fragmentMatch,
-    or(eq(chunk.fragment, true), buildMatchExpression(chunk.content, pattern, true))
+  const seedRegex =
+    pattern.mode === 'regex' && seeds !== null
+      ? or(
+          ...seeds.map((seed) =>
+            pattern.caseSensitive
+              ? sql`${chunk.content} ~ ${escapeRegExp(seed)}`
+              : sql`${chunk.content} ~* ${escapeRegExp(seed)}`
+          )
+        )
+      : undefined
+  return or(
+    and(eq(chunk.fragment, true), seedLike),
+    and(eq(chunk.fragment, false), seedRegex, buildMatchExpression(chunk.content, pattern, true))
   )!
 }
 

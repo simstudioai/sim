@@ -1,6 +1,6 @@
 {
-  "id": "2d0a08a7-b808-4fb5-85cc-cd2280973353",
-  "prevId": "3fa1ad3d-36bb-4d9d-b5b2-366018055973",
+  "id": "8e854d10-4cd6-48f8-a65e-239607289b03",
+  "prevId": "a492ecf4-fbcd-4581-812d-4c164e872369",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -21534,6 +21534,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cost_center": {
+          "name": "cost_center",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "division": {
+          "name": "division",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "employee_type": {
+          "name": "employee_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "manager_external_id": {
           "name": "manager_external_id",
           "type": "text",
@@ -21950,6 +21968,24 @@
         },
         "timezone": {
           "name": "timezone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_center": {
+          "name": "cost_center",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "division": {
+          "name": "division",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "employee_type": {
+          "name": "employee_type",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -34680,12 +34716,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "personal_chats_rehomed_at": {
-          "name": "personal_chats_rehomed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -35564,8 +35594,8 @@
         }
       },
       "indexes": {
-        "file_search_chunk_owner_content_idx": {
-          "name": "file_search_chunk_owner_content_idx",
+        "file_search_chunk_owner_build_content_idx": {
+          "name": "file_search_chunk_owner_build_content_idx",
           "columns": [
             {
               "expression": "entity_type",
@@ -35580,6 +35610,20 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
+            },
+            {
+              "expression": "build_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_ops"
+            },
+            {
+              "expression": "fragment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "bool_ops"
             },
             {
               "expression": "content",
@@ -35624,8 +35668,8 @@
           "method": "btree",
           "with": {}
         },
-        "workspace_file_search_chunk_content_idx": {
-          "name": "workspace_file_search_chunk_content_idx",
+        "workspace_file_search_chunk_build_content_idx": {
+          "name": "workspace_file_search_chunk_build_content_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -35633,6 +35677,20 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
+            },
+            {
+              "expression": "build_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_ops"
+            },
+            {
+              "expression": "fragment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "bool_ops"
             },
             {
               "expression": "content",

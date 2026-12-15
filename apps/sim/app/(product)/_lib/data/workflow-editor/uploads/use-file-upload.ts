@@ -42,7 +42,7 @@ import {
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { getProviderFileAttachment } from '@/providers/models'
+import { findUnreadableAttachment, getProviderAttachmentMaxBytes } from '@/providers/attachments'
 
 const logger = createLogger('PlatformFileUpload')
 
@@ -124,9 +124,13 @@ interface FileUploadOptions {
   maxTotalSize?: number
   /** Blocks new uploads unless S3 or Blob storage is configured. */
   requiresCloudStorage: boolean
+  /** Warn while a file is attached that the block's selected model cannot read. */
+  checksModelInputs: boolean
   folderScope?: { fieldId: string; recursiveFieldId?: string }
   isPreview: boolean
   previewValue?: unknown
+  /** The block's `model` in the previewed version, read in place of the live store's. */
+  previewModel?: unknown
   disabled: boolean
   /** Controlled value: with `onValueChange`, reads and writes go here instead of the store. */
   value?: FileUploadValue
@@ -156,6 +160,8 @@ interface FileUploadState {
   /** 0–100 across every file of the current upload. */
   uploadProgress: number
   uploadError: FileUploadError | null
+  /** Why the block's model cannot read an attached file, when `checksModelInputs` is set. */
+  unreadableFileWarning: string | null
   showCloudStorageWarning: boolean
   showFolderScopeNotice: boolean
   /** New uploads are unavailable: preview, disabled, cloud storage or folder scope. */
@@ -268,15 +274,10 @@ function byFolderThenName(a: WorkspaceFile, b: WorkspaceFile): number {
   return folderOrder !== 0 ? folderOrder : compareText(a.name, b.name)
 }
 
-/** The larger of the sub-block's own ceiling and what the block's chosen model accepts. */
-function maxUploadBytes(maxSizeMb: number, model: unknown): number {
+/** The larger of the sub-block's own ceiling and what the chosen model's provider accepts. */
+function maxUploadBytes(maxSizeMb: number, provider: string | null): number {
   const fallback = maxSizeMb * BYTES_PER_MEGABYTE
-  if (typeof model !== 'string' || !model) return fallback
-  // sim-auto has no provider until routed, and may route images to an inline-only model.
-  // Reads the ceiling from `providers/models`: `providers/attachments` wraps the same value but
-  // also pulls the providers' message conversion into the editor bundle.
-  const provider = findConfiguredModelProvider(model)
-  return provider ? Math.max(fallback, getProviderFileAttachment(provider).maxBytes) : fallback
+  return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
 }
 
 /** Absent means "descend", matching the switch's own default, so an unset value never narrows. */
@@ -305,15 +306,25 @@ export function useFileUpload({
   maxSize,
   maxTotalSize,
   requiresCloudStorage,
+  checksModelInputs,
   folderScope,
   isPreview,
   previewValue,
+  previewModel,
   disabled,
   value: controlledValue,
   onValueChange,
 }: FileUploadOptions): FileUploadState {
   const [storeValue, setStoreValue] = useSubBlockValue<FileUploadValue>(blockId, subBlockId)
-  const [modelValue] = useSubBlockValue<unknown>(blockId, 'model')
+  const [storeModel] = useSubBlockValue<unknown>(blockId, 'model')
+  const modelValue = isPreview ? previewModel : storeModel
+  const modelId = typeof modelValue === 'string' ? modelValue : ''
+  // sim-auto has no provider until routed: it may route images to an inline-only model, and
+  // routes only to models that read what is attached.
+  const modelProvider = useMemo(
+    () => (modelId ? findConfiguredModelProvider(modelId) : null),
+    [modelId]
+  )
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
   const { workspaceId } = useWorkflowScope()
   const queryClient = useQueryClient()
@@ -364,6 +375,14 @@ export function useFileUpload({
 
   const value: unknown = isControlled ? controlledValue : isPreview ? previewValue : storeValue
   const files = useMemo(() => toStoredFiles(value), [value])
+  // A model given by reference is only known at run time, which checks it then.
+  const unreadableFileWarning = useMemo(
+    () =>
+      checksModelInputs && modelProvider && files.length > 0 && !containsReference(modelId)
+        ? findUnreadableAttachment(modelId, files)
+        : null,
+    [checksModelInputs, modelProvider, modelId, files]
+  )
 
   const { data: cloudConfigured, isLoading: loadingCloudStatus } = useCloudStorageConfigured(
     requiresCloudStorage && !isPreview
@@ -374,7 +393,7 @@ export function useFileUpload({
     requiresCloudStorage && !loadingCloudStatus && cloudConfigured !== true
 
   const sizeBudget: SizeBudget = {
-    maxFileBytes: maxUploadBytes(maxSize, modelValue),
+    maxFileBytes: maxUploadBytes(maxSize, modelProvider),
     maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MEGABYTE,
   }
 
@@ -702,6 +721,7 @@ export function useFileUpload({
     uploadingFiles,
     uploadProgress,
     uploadError,
+    unreadableFileWarning,
     showCloudStorageWarning,
     showFolderScopeNotice: folderScopeUploadBlocked && !loadingFolderScope,
     uploadBlocked,

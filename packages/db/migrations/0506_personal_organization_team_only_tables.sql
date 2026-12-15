@@ -5,7 +5,7 @@
 -- and Slack identities, connected-account collection (credential groups and their resource
 -- policies), Slack Search apps and installations, permission-group memberships, organization API
 -- keys, and Team and Enterprise billing (sponsorships, seat true-ups and AWS Marketplace usage
--- tallies, whose licenses only a team may hold). Reuses 0503's trigger
+-- tallies, whose licenses only a team may hold). Reuses 0505's trigger
 -- function, so every writer, including self-hosted deployments without plan gates and the admin
 -- API, is refused.
 -- Additive: the previous release never writes these rows for a personal organization's id on hosted,

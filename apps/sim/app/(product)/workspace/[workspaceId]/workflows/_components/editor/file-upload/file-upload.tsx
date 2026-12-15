@@ -28,10 +28,14 @@ interface FileUploadProps {
   maxTotalSize?: number
   /** Blocks new uploads (and unpublishable workspace files) unless S3 or Blob is configured. */
   requiresCloudStorage?: boolean
+  /** Warn while a file is attached that the block's selected model cannot read. */
+  checksModelInputs?: boolean
   /** A sibling folder field narrowing the picker, and the switch saying whether it descends. */
   folderScope?: { fieldId: string; recursiveFieldId?: string }
   isPreview?: boolean
   previewValue?: unknown
+  /** The block's `model` in the previewed version. */
+  previewModel?: unknown
   disabled?: boolean
   /** Controlled value; with `onValueChange` the sub-block store is left alone. */
   value?: FileUploadValue
@@ -59,9 +63,11 @@ export function FileUpload({
   maxSize = DEFAULT_MAX_SIZE_MB,
   maxTotalSize,
   requiresCloudStorage = false,
+  checksModelInputs = false,
   folderScope,
   isPreview = false,
   previewValue,
+  previewModel,
   disabled = false,
   value,
   onValueChange,
@@ -76,9 +82,11 @@ export function FileUpload({
     maxSize,
     maxTotalSize,
     requiresCloudStorage,
+    checksModelInputs,
     folderScope,
     isPreview,
     previewValue,
+    previewModel,
     disabled,
     value,
     onValueChange,
@@ -131,6 +139,9 @@ export function FileUpload({
         </p>
       )}
       {upload.uploadError && <InlineNotice intent='danger' message={upload.uploadError.message} />}
+      {upload.unreadableFileWarning && (
+        <InlineNotice intent='warning' message={upload.unreadableFileWarning} />
+      )}
 
       {((multiple && files.length > 0) || isUploading) && (
         <div className={styles.files}>

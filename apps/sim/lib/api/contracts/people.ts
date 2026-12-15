@@ -40,6 +40,11 @@ const personSchema = personSummarySchema.extend({
   startDate: z.string().nullable(),
   /** IANA time zone, from the directory source or the person's Slack profile. */
   timezone: z.string().nullable(),
+  /** From a directory source only, as are `division` and `employeeType`. */
+  costCenter: z.string().nullable(),
+  division: z.string().nullable(),
+  /** Such as Employee or Contractor, from a directory source only. */
+  employeeType: z.string().nullable(),
   /** The person's user ID in one of the organization's Slack Search workspaces. */
   slackUserId: z.string().nullable(),
   /** The Slack workspace {@link slackUserId} belongs to. */

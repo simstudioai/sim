@@ -64,6 +64,7 @@ import type {
   {ServiceName}{Action}Params,
   {ServiceName}{Action}Response,
 } from '@/tools/{service}/types'
+import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { ToolConfig } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
 
@@ -76,6 +77,7 @@ export const {serviceName}{Action}Tool: ToolConfig<
   description: 'Brief description',   // One sentence
   version: '1.0.0',
   effect: 'write',                    // 'read' only if it changes nothing outside Sim (see Declaring the effect)
+  errorExtractor: ErrorExtractorId.NESTED_ERROR_OBJECT, // matches the API's error body (see Error messages)
 
   // Required whenever the tool takes a saved credential — browser OAuth or service account
   oauth: {
@@ -270,13 +272,15 @@ Before writing a tool that downloads, returns, or generates files (an internal o
 - `'object'` - Objects with `properties` property
 - `'file'` / `'file[]'` - Stored files; the executor persists them (see `references/file-outputs.md`)
 
-### Optional Outputs
-Add `optional: true` for fields that may not exist in the response:
+### Nullable and Optional Outputs
+A field the API documents as `T | null`, which `transformResponse` maps with `?? null`, gets
+`nullable: true`: the workflow-code catalog reads it to tell callers the value can be `null`
+(`lib/workflows/code/catalog/project.ts`). `optional: true` is only for a field the response may omit.
 ```typescript
 closedAt: {
   type: 'string',
   description: 'When the issue was closed',
-  optional: true,
+  nullable: true,
 },
 ```
 
@@ -290,6 +294,15 @@ When using `type: 'json'` and you know the object shape in advance, **always def
 - Never output a raw JSON dump (`output: { data: data }`); extract meaningful fields, grouping related ones (for example `metadata: { createdAt, updatedAt }`).
 
 For BAD/GOOD code of each rule, see `references/output-examples.md`.
+
+## Error messages
+
+Set `errorExtractor` to the `ErrorExtractorId` from `@/tools/error-extractors` whose shape matches the
+API's documented error body: `NESTED_ERROR_OBJECT` for `{ error: { message } }` or `{ error: '…' }`,
+`STANDARD_MESSAGE` for `{ message }`, `OAUTH_ERROR_DESCRIPTION` for `{ error_description }`. Without
+one, every non-`explicitOnly` extractor is tried in order and can pick the wrong field. If none fits,
+add an entry and its id as the file header describes; if the provider echoes the credential in error
+bodies, give the entry a `redactData` (PitchBook) so it is not kept on `output.data`.
 
 ## Types File Pattern
 
@@ -324,7 +337,7 @@ Each response interface is imported by its tool's config: `ToolConfig<Params, Re
 export { serviceTool1 } from './{action1}'
 export { serviceTool2 } from './{action2}'
 
-// Export types
+// Export types (a barrel is the one place a relative re-export of siblings is allowed)
 export * from './types'
 ```
 
@@ -378,7 +391,8 @@ If creating V2 tools (API-aligned outputs), use `_v2` suffix:
 - [ ] All params have explicit `required: true` or `required: false`
 - [ ] All params have appropriate `visibility`
 - [ ] All nullable response fields use `?? null`
-- [ ] All optional outputs have `optional: true`
+- [ ] `T | null` outputs have `nullable: true`; only fields the response may omit have `optional: true`
+- [ ] `errorExtractor` matches the API's error body
 - [ ] No raw JSON dumps in outputs
 - [ ] Types file has all interfaces
 - [ ] Index.ts exports all tools and re-exports types (`export * from './types'`)

@@ -2,8 +2,8 @@ import { INTEGRATION_COUNT_LABEL } from '@sim/deployment-config/integration-clai
 import type { Metadata, Viewport } from 'next'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 
-const SUMMARY_FULL = `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work — visually, conversationally, or with code. Trusted by over 100,000 builders — from startups to Fortune 500 companies. SOC 2 Type II audited.`
-const SUMMARY_SHORT = `Sim is the open-source AI workspace where teams build, deploy, and manage AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM to create agents that automate real work.`
+const SUMMARY_FULL = `Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM. Trusted by over 100,000 builders, from startups to Fortune 500 companies. SOC 2 Type II audited.`
+const SUMMARY_SHORT = `Sim translates company workflows into background agents. It automates the business processes best suited for AI agents. Connect ${INTEGRATION_COUNT_LABEL} integrations and every major LLM.`
 
 /**
  * Metadata every root layout exports. Deliberately sets no `alternates.canonical`
@@ -20,7 +20,7 @@ export const SITE_METADATA: Metadata = {
   authors: [{ name: 'Sim' }],
   generator: 'Next.js',
   keywords: [
-    'AI workspace',
+    'background agents',
     'AI agent builder',
     'AI agent workflow builder',
     'build AI agents',

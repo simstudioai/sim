@@ -8,7 +8,7 @@ import { DOCS_BASE_URL, SIM_SITE_URL } from '@/lib/urls'
 import './global.css'
 
 const description =
-  'Guides and API references for Sim, the open-source AI workspace. Learn how to use Chat, build workflows, manage data, and operate your deployment.'
+  'Guides and API references for Sim, which translates company workflows into background agents: use Chat, build workflows, manage data, and run your deployment.'
 
 interface RootLayoutProps {
   children: ReactNode

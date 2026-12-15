@@ -16,6 +16,7 @@ import {
   SANDBOX_RELEASE_GENERATION_ERROR,
 } from '@sim/utils/sandbox-references'
 import { DEPLOYMENT_SETTINGS } from './deployment-settings'
+import { MICROSOFT_CLOUD_IDS } from './microsoft-clouds'
 
 export type EnvCapabilityValue = string | number | boolean | null | undefined
 
@@ -2056,20 +2057,55 @@ const MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES: Readonly<Record<string, string>> = {
   'microsoft-dataverse': 'Dataverse and Dynamics 365',
 }
 
+/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
+const MICROSOFT_TENANT_ID_PATTERN =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
+
+function readTrimmed(values: EnvCapabilityValues, key: string): string {
+  const value = readValue(values, key)
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** Why `MICROSOFT_CLOUD` is unusable, or `null` when it is a known cloud or unset (`global`). */
+export function getMicrosoftCloudProblem(values: EnvCapabilityValues): string | null {
+  const cloud = readTrimmed(values, 'MICROSOFT_CLOUD')
+  if (!cloud || (MICROSOFT_CLOUD_IDS as readonly string[]).includes(cloud)) return null
+  return `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${cloud}"`
+}
+
+/** Why `MICROSOFT_TENANT_ID` is unusable, or `null` when it is a tenant GUID, a domain, or unset. */
+export function getMicrosoftTenantProblem(values: EnvCapabilityValues): string | null {
+  const tenant = readTrimmed(values, 'MICROSOFT_TENANT_ID')
+  if (!tenant || MICROSOFT_TENANT_ID_PATTERN.test(tenant)) return null
+  return 'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
+}
+
+/**
+ * Why `MICROSOFT_CLOUD` or `MICROSOFT_TENANT_ID` is unusable, or `null` when both are valid or
+ * unset. Member Microsoft connections are off while either is invalid.
+ */
+export function getMicrosoftConfigurationProblem(values: EnvCapabilityValues): string | null {
+  return getMicrosoftCloudProblem(values) ?? getMicrosoftTenantProblem(values)
+}
+
 /**
  * Why a deployment cannot offer an OAuth service whose client is otherwise configured, or `null`
- * when nothing stands in the way: a Microsoft service Sim reaches only in the global cloud, when
- * `MICROSOFT_CLOUD` names a national cloud.
+ * when nothing stands in the way: invalid Microsoft settings turn off every Microsoft service, and
+ * a Microsoft service Sim reaches only in the global cloud is off when `MICROSOFT_CLOUD` names a
+ * national cloud.
  */
 export function getOAuthServiceCloudRestriction(
   serviceId: string,
   values: EnvCapabilityValues
 ): string | null {
   const normalized = serviceId.toLowerCase().replace(/_/g, '-')
+  if (MICROSOFT_OAUTH_SERVICES.has(normalized)) {
+    const problem = getMicrosoftConfigurationProblem(values)
+    if (problem) return `Microsoft connections are off: ${problem}`
+  }
   const label = MICROSOFT_GLOBAL_CLOUD_ONLY_SERVICES[normalized]
   if (!label) return null
-  const cloud = readValue(values, 'MICROSOFT_CLOUD')
-  const configured = typeof cloud === 'string' ? cloud.trim() : ''
+  const configured = readTrimmed(values, 'MICROSOFT_CLOUD')
   if (!configured || configured === 'global') return null
   return `${label} is not available in this deployment: Sim supports it only in Microsoft's global cloud, and MICROSOFT_CLOUD is ${configured}.`
 }

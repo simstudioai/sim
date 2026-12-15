@@ -10,6 +10,7 @@
  * provider's default. Each auth type shows and submits only its own fields. Server verification
  * lives in each provider's `@/lib/credentials/*-service-account.server` module.
  */
+import { MICROSOFT_CLOUD_IDS } from '@sim/deployment-config/microsoft-clouds'
 import {
   GOOGLE_DELEGATION_SERVICES,
   type GoogleDelegationService,
@@ -24,7 +25,7 @@ import {
   isGoogleServiceAccountEmail,
   isGoogleWorkloadIdentityId,
 } from '@/lib/credentials/google-workload-identity'
-import { MICROSOFT_CLOUD_IDS, MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
+import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 import {
   getTokenServiceAccountDescriptor,
   getTokenServiceAccountErrorMessage,

@@ -1,5 +1,5 @@
 {
-  "id": "ec09eda3-f4b9-457a-ac90-8bd8d8e144cb",
+  "id": "eaa5e4b0-67b6-414b-9f80-f7adbc3aba3c",
   "prevId": "09ce469d-41e4-4f95-881f-cc3c84fd43e8",
   "version": "7",
   "dialect": "postgresql",
@@ -19563,14 +19563,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         }
       },
       "indexes": {},
@@ -35558,8 +35550,8 @@
         }
       },
       "indexes": {
-        "file_search_chunk_owner_content_idx": {
-          "name": "file_search_chunk_owner_content_idx",
+        "file_search_chunk_owner_build_content_idx": {
+          "name": "file_search_chunk_owner_build_content_idx",
           "columns": [
             {
               "expression": "entity_type",
@@ -35574,6 +35566,20 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
+            },
+            {
+              "expression": "build_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_ops"
+            },
+            {
+              "expression": "fragment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "bool_ops"
             },
             {
               "expression": "content",
@@ -35618,8 +35624,8 @@
           "method": "btree",
           "with": {}
         },
-        "workspace_file_search_chunk_content_idx": {
-          "name": "workspace_file_search_chunk_content_idx",
+        "workspace_file_search_chunk_build_content_idx": {
+          "name": "workspace_file_search_chunk_build_content_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -35627,6 +35633,20 @@
               "asc": true,
               "nulls": "last",
               "opclass": "text_ops"
+            },
+            {
+              "expression": "build_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "text_ops"
+            },
+            {
+              "expression": "fragment",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "bool_ops"
             },
             {
               "expression": "content",
@@ -38944,14 +38964,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

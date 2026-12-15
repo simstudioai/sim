@@ -16,6 +16,10 @@ import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 export const NO_PEOPLE_MATCH_NOTE =
   'No one in this organization’s directory matches. The directory lists only people in this organization; search connected sources for anyone else, such as customer or vendor contacts.'
 
+/** Said when no one under the named person matches, so a caller doesn't take it for no one in the organization. */
+const NO_REPORT_MATCH_NOTE =
+  'No one under that person matches. Search without managerPersonId and underPersonId to look across the whole directory.'
+
 const logger = createLogger('PeopleDirectoryLookup')
 
 /**
@@ -73,11 +77,15 @@ function reportFacts(report: PersonSummary & { department: string | null; report
 export function personFacts(
   person: DirectoryIdentity & Partial<Pick<PersonRecord, 'startDate' | 'timezone'>>
 ) {
-  const { department, location, startDate, timezone, slackUserId, slackTeamId, manager } = person
+  const { department, costCenter, division, employeeType, location, startDate, timezone } = person
+  const { slackUserId, slackTeamId, manager } = person
   return {
     ...summaryFacts(person),
     email: person.email,
     ...(department ? { department } : {}),
+    ...(costCenter ? { costCenter } : {}),
+    ...(division ? { division } : {}),
+    ...(employeeType ? { employeeType } : {}),
     ...(location ? { location } : {}),
     ...(startDate ? { startDate } : {}),
     ...(timezone ? { timezone } : {}),
@@ -95,9 +103,9 @@ export async function readDirectoryPerson({
   request,
   personId,
 }: DirectoryLookupInput & { personId: string }) {
-  const { person, chain, reports, totalReports } = await getPerson.execute({
+  const { person, chain, reports, totalReports, orgSize } = await getPerson.execute({
     principal,
-    input: { organizationId, memberId: personId },
+    input: { organizationId, memberId: personId, withOrgSize: true },
     request,
   })
   return {
@@ -106,6 +114,7 @@ export async function readDirectoryPerson({
       ...(chain.length ? { managerChain: chain.map(summaryFacts) } : {}),
       ...(reports.length ? { directReports: reports.map(reportFacts) } : {}),
       totalDirectReports: totalReports,
+      ...(orgSize === null ? {} : { totalOrgSize: orgSize }),
       ...(totalReports > reports.length
         ? {
             note: `directReports lists the first ${reports.length} of ${totalReports}; search by department or title to find the others.`,
@@ -127,13 +136,20 @@ export async function findDirectoryPeople({
   request,
   query,
   managerPersonId,
+  underPersonId,
   cursor,
   ...fields
 }: DirectoryLookupInput &
-  PeopleFieldFilters & { query?: string; managerPersonId?: string; cursor?: string }) {
+  PeopleFieldFilters & {
+    query?: string
+    managerPersonId?: string
+    underPersonId?: string
+    cursor?: string
+  }) {
   const scope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
     search: query,
     managerPersonId,
+    underPersonId,
     ...fields,
   })
   const page = await listPeople.execute({
@@ -143,6 +159,7 @@ export async function findDirectoryPeople({
       search: query,
       fields,
       managerId: managerPersonId,
+      underId: underPersonId,
       cursorKeys: readSortedCursor(cursor, 'name', 'asc', scope),
     },
     request,
@@ -151,12 +168,17 @@ export async function findDirectoryPeople({
   if (only && page.data.length === 1 && !cursor)
     return readDirectoryPerson({ principal, organizationId, request, personId: only.memberId })
   const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', scope)
+  const note = page.data.length
+    ? undefined
+    : managerPersonId || underPersonId
+      ? NO_REPORT_MATCH_NOTE
+      : NO_PEOPLE_MATCH_NOTE
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
       totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),
-    ...(page.data.length ? {} : { note: NO_PEOPLE_MATCH_NOTE }),
+    ...(note ? { note } : {}),
   }
 }

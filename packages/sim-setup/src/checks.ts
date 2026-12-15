@@ -34,10 +34,12 @@ import {
   type EnvTarget,
   envValueRefusal,
   generateSecret,
+  HEX_SECRET_KEYS,
   holdsReference,
   isPlaceholder,
   isSecretKey,
   isShortSecret,
+  isUsableSecret,
   ROOT,
   readEnvFile,
   SHARED_KEYS,
@@ -253,6 +255,50 @@ function autofixForMissing(
   return undefined
 }
 
+/** Whether a database URL still carries the `.env.example` placeholder password. */
+function hasPlaceholderPassword(dsn: string): boolean {
+  try {
+    return isPlaceholder(new URL(dsn).password)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
+ * set but malformed, so a set value gets the same check as a required one. It may be a damaged
+ * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
+ */
+function checkOptionalHexKeys(
+  file: EnvFile,
+  required: readonly string[],
+  production: boolean
+): Finding[] {
+  const findings: Finding[] = []
+  for (const key of HEX_SECRET_KEYS) {
+    const value = file.vars.get(key)
+    if (required.includes(key) || !value || holdsReference(file, key)) continue
+    if (isUsableSecret(key, value)) continue
+    if (isPlaceholder(value)) {
+      findings.push({
+        group: 'schema',
+        status: production ? 'fail' : 'warn',
+        message: `${rel(file)}: ${key} still has the .env.example placeholder`,
+        fix: 'doctor --fix sets a real value',
+        autofix: () => writeEnvValues(file.target, { [key]: generateSecret() }),
+      })
+      continue
+    }
+    findings.push({
+      group: 'schema',
+      status: 'fail',
+      message: `${rel(file)}: ${key} ${secretRequirement(key)}`,
+      fix: `restore the key existing data was encrypted with, or, if there is none, set it to the output of \`openssl rand -hex 32\``,
+    })
+  }
+  return findings
+}
+
 function checkSchema(ctx: CheckContext): Finding[] {
   const findings: Finding[] = []
   const production = process.env.NODE_ENV === 'production'
@@ -325,6 +371,9 @@ function checkSchema(ctx: CheckContext): Finding[] {
           fix: 'replace it with the output of `openssl rand -hex 32`',
         })
       }
+    }
+    if (target === 'sim' || target === 'root') {
+      findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target), production))
     }
     if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
@@ -404,7 +453,8 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     for (const key of SHARED_KEYS) {
       const simValue = sim.vars.get(key)
       const realtimeValue = realtime.vars.get(key)
-      if (!simValue || !realtimeValue) continue
+      // The app's own placeholder is fixed by the schema check; mirroring it would copy it.
+      if (!simValue || !realtimeValue || isPlaceholder(simValue)) continue
       if (!sameEnvValue(sim, realtime, key)) {
         const blocker = mirrorBlocker(sim, key, simValue)
         findings.push({
@@ -423,7 +473,9 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     const simDsn = sim.vars.get('DATABASE_URL')
     const dbDsn = db.vars.get('DATABASE_URL')
     if (simDsn && dbDsn && !sameEnvValue(sim, db, 'DATABASE_URL')) {
-      const blocker = mirrorBlocker(sim, 'DATABASE_URL', simDsn)
+      const blocker = hasPlaceholderPassword(simDsn)
+        ? 'its password is still the .env.example placeholder, so set the real one first'
+        : mirrorBlocker(sim, 'DATABASE_URL', simDsn)
       findings.push({
         group: 'consistency',
         status: 'fail',
@@ -699,6 +751,15 @@ async function checkDatabase(
   if (!dsn && sim.target === 'root') {
     return [{ group: 'live', status: 'skip', message: 'database: DATABASE_URL is set by Compose' }]
   }
+  if (holdsReference(sim, 'DATABASE_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'database: DATABASE_URL is written as a reference; not probed',
+      },
+    ]
+  }
   const dsnPassword = (() => {
     try {
       return dsn ? new URL(dsn).password : null
@@ -780,6 +841,15 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   // A Compose install's REDIS_URL comes from the service definition, not the root .env.
   if (!redisUrl && sim.target === 'root') {
     return [{ group: 'live', status: 'skip', message: 'redis: REDIS_URL is set by Compose' }]
+  }
+  if (holdsReference(sim, 'REDIS_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'redis: REDIS_URL is written as a reference; not probed',
+      },
+    ]
   }
   if (!redisUrl || getRedisConfigurationError(sim.vars)) {
     return [

@@ -10,7 +10,7 @@ import { catalogBlock, catalogBlockTypes, catalogBuildersOfType } from '../catal
 export const HINTS = {
   let: 'Use const; blocks are immutable declarations.',
   nonBuilderConst:
-    "Only blocks and literal consts can be named: a const holding strings, numbers, booleans, null, backtick strings or SDK templates without ${} (in the body, SDK templates reading outputs too), or arrays and objects of these, with its name bound nowhere else, is written at each read. Write any other value where it's used, or declare a workflow variable and use vars.x.",
+    "Only blocks and consts of literals or SDK templates can be named; write this value where it's used, or read a workflow variable as vars.x.",
   destructuring: 'Bind the block and use blk.field.',
   helpers:
     "Helpers aren't supported in workflow files; put logic in a function block with code: codeFile('./functions/x.js').",
@@ -27,8 +27,7 @@ export const HINTS = {
   elementAccess: "Use a literal key: blk['key'] or blk[0].",
   otherImport:
     "Only '@sim/workflow-sdk' is importable; reference function files with codeFile('./functions/x.js').",
-  topLevelValue:
-    "Only a literal const can be named here: strings, numbers, booleans, null, backtick strings or SDK templates without ${}, or arrays and objects of these, with its name bound nowhere else. Write any other value where it's used.",
+  topLevelValue: "Only a const of literals can be named here; write this value where it's used.",
   extraStatement:
     'A workflow file holds imports and one export default workflow(...); move this inside the workflow body or delete it.',
   namedExport: 'Only export default workflow(...) is allowed; remove this export.',

@@ -18,7 +18,7 @@ Sim translates company workflows into **background agents**. It is your team's *
 
 **Full definition:** Sim is your team's autonomous AI engineer. It learns company processes and stores them in a work map, then builds agents to automate them. Agents are maintained and improved automatically. Bugs are remediated and model improvements are rolled out after testing.
 
-Use these definitions word for word. Don't fall back to the old line ("the open-source AI workspace where teams build, deploy, and manage AI agents"). The website's homepage title and meta description still say "open-source AI workspace" on purpose, as a search hold; don't copy them.
+Use these definitions word for word. Don't fall back to the old line ("the open-source AI workspace where teams build, deploy, and manage AI agents"). The website's titles, descriptions and structured data use them too, and its build fails a page that describes Sim in retired words.
 
 ## Audience
 

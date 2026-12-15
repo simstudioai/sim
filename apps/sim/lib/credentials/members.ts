@@ -13,7 +13,11 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isSharedCredentialType, requireOrdinaryCredentialType } from '@/lib/credentials/access'
+import {
+  isSharedCredentialType,
+  lockCredentialForAdminWrite,
+  requireOrdinaryCredentialType,
+} from '@/lib/credentials/access'
 import type { CredentialAuthorizationContext } from '@/lib/credentials/application/authorized-credential-use-case'
 import type { CredentialRow } from '@/lib/credentials/queries'
 import type { DbTransaction } from '@/lib/db/types'
@@ -239,6 +243,21 @@ async function readWorkspaceRolesTx(
   return roles
 }
 
+/**
+ * Locks the credential for a membership write and re-checks, under that lock, that the actor is
+ * still one of its admins (`lockCredentialForAdminWrite`).
+ */
+async function lockAsCredentialAdmin(
+  tx: DbTransaction,
+  credentialId: string,
+  actorUserId: string
+) {
+  const access = await lockCredentialForAdminWrite(tx, { credentialId, userId: actorUserId })
+  if (access === 'not_found') throw new OrchestrationError('not_found', 'Credential not found')
+  if (access === 'not_admin')
+    throw new OrchestrationError('forbidden', 'Credential admin permission required')
+}
+
 /** Why a grant is refused: to someone outside the workspace, or below admin to a workspace admin. */
 function grantRefusal(
   workspaceRole: PermissionType | null,
@@ -282,13 +301,7 @@ export async function upsertCredentialMember(
   }
 
   return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(eq(credential.id, params.credential.id))
-      .limit(1)
-      .for('update')
-    if (!locked) throw new OrchestrationError('not_found', 'Credential not found')
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
     assertGrantsAllowed(
       [[params.targetUserId, params.role]],
       await readWorkspaceRolesTx(tx, workspaceId, [params.targetUserId])
@@ -298,7 +311,7 @@ export async function upsertCredentialMember(
       .from(credentialMember)
       .where(
         and(
-          eq(credentialMember.credentialId, locked.id),
+          eq(credentialMember.credentialId, params.credential.id),
           eq(credentialMember.userId, params.targetUserId)
         )
       )
@@ -314,7 +327,7 @@ export async function upsertCredentialMember(
     }
     await tx.insert(credentialMember).values({
       id: generateId(),
-      credentialId: locked.id,
+      credentialId: params.credential.id,
       userId: params.targetUserId,
       role: params.role,
       status: 'active',
@@ -355,13 +368,7 @@ export async function addCredentialMembers(params: {
   const userIds = [...new Set(params.userIds)]
 
   return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(eq(credential.id, params.credential.id))
-      .limit(1)
-      .for('update')
-    if (!locked) throw new OrchestrationError('not_found', 'Credential not found')
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
     const workspaceRoles = await readWorkspaceRolesTx(tx, workspaceId, userIds)
     const existing = await tx
       .select({
@@ -372,7 +379,10 @@ export async function addCredentialMembers(params: {
       })
       .from(credentialMember)
       .where(
-        and(eq(credentialMember.credentialId, locked.id), inArray(credentialMember.userId, userIds))
+        and(
+          eq(credentialMember.credentialId, params.credential.id),
+          inArray(credentialMember.userId, userIds)
+        )
       )
       .for('update')
     const current = new Map(existing.map((row) => [row.userId, row]))
@@ -406,7 +416,7 @@ export async function addCredentialMembers(params: {
       }
       await tx.insert(credentialMember).values({
         id: generateId(),
-        credentialId: locked.id,
+        credentialId: params.credential.id,
         userId,
         role: params.role,
         status: 'active',
@@ -454,13 +464,7 @@ export async function setCredentialMembers(params: {
     throw new OrchestrationError('validation', 'Each person can be listed only once')
 
   return db.transaction(async (tx) => {
-    const [locked] = await tx
-      .select({ id: credential.id })
-      .from(credential)
-      .where(eq(credential.id, params.credential.id))
-      .limit(1)
-      .for('update')
-    if (!locked) throw new OrchestrationError('not_found', 'Credential not found')
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
     const existing = await tx
       .select({
         id: credentialMember.id,
@@ -469,7 +473,7 @@ export async function setCredentialMembers(params: {
         status: credentialMember.status,
       })
       .from(credentialMember)
-      .where(eq(credentialMember.credentialId, locked.id))
+      .where(eq(credentialMember.credentialId, params.credential.id))
       .for('update')
     const workspaceRoles = await readWorkspaceRolesTx(
       tx,
@@ -510,7 +514,7 @@ export async function setCredentialMembers(params: {
       }
       await tx.insert(credentialMember).values({
         id: generateId(),
-        credentialId: locked.id,
+        credentialId: params.credential.id,
         userId,
         role,
         status: 'active',

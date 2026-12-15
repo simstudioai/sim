@@ -11,6 +11,7 @@ import { writeWorkspaceEnvValuesTx } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   getAccessibleEnvCredentials,
+  getUnwritableWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
 } from '@/lib/credentials/environment'
 import {
@@ -730,7 +731,19 @@ export async function upsertWorkspaceEnvVars(
   }
 
   await db.transaction(async (tx) => {
-    const existing = (await writeWorkspaceEnvValuesTx(tx, workspaceId, newlyEncrypted)) ?? {}
+    const existing =
+      (await writeWorkspaceEnvValuesTx(tx, workspaceId, newlyEncrypted, {
+        assertWritable: async () => {
+          const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+            workspaceId,
+            envKeys: updatedKeys,
+            userId: actingUserId,
+          })
+          if (unwritable.length > 0) {
+            throw new WorkspaceEnvAccessError('not-secret-admin', unwritable)
+          }
+        },
+      })) ?? {}
 
     // Derived from the stored variables, not from the credential rows: a legacy
     // secret present in the jsonb map without a credential row is NOT new, and

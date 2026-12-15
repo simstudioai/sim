@@ -183,6 +183,8 @@ export const {Service}Block: BlockConfig = {
 }
 ```
 
+The spread puts trigger sub-blocks in the block's own id space: `getTrigger` (`triggers/index.ts`) renames only display-only fields, so a trigger field and a block field with the same `id` share one stored value, and the same `canonicalParamId` shares one basic/advanced toggle (`block.data.canonicalModes`). Prefix trigger-only ids and trigger-only canonical ids, as ClickUp does with `triggerWorkspaceId` (`triggers/clickup/subblocks.ts`); the credential keeps `canonicalParamId: 'oauthCredential'` (see Option Lists below).
+
 **Versioned blocks (V1 + V2):** Many integrations have a hidden V1 block and a visible V2 block. Where you add the trigger wiring depends on how V2 inherits from V1:
 
 - **V2 uses `...V1Block` spread** (e.g., Google Calendar): Add trigger to V1 — V2 inherits both `subBlocks` and `triggers` automatically.
@@ -364,7 +366,7 @@ export function buildOutputs(): Record<string, TriggerOutput> {
 
 Use polling when the service lacks reliable webhooks (e.g., Google Sheets, Google Drive, Google Calendar, Gmail, RSS, IMAP). Polling triggers do NOT use `buildTriggerSubBlocks` — they define subBlocks manually.
 
-Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, `outboundFetch` and `PollFetchError`, `ctx.logger`, server-side timestamps), the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`) and self-hosting docs, and reference implementations.
+Before writing a polling trigger, read `references/polling.md`: directory layout, the `PollingProviderHandler` template and its key patterns (provider-specific first poll, per-item failures, versioned idempotency keys, the per-poll cap and where the cursor stops, `outboundFetch` and `PollFetchError`, static log messages, server-side timestamps), canonical selector/manual-id pairs, the `poller.ts` config with `polling: true` and its own provider ID, the 4 registration places plus block wiring, the Helm cron job plus matching `docker/crontab` line (`bun run check:cron-parity`) and self-hosting docs, and reference implementations.
 
 ## Option Lists: `selectorKey` or `options`, never a per-block fetcher
 
@@ -417,6 +419,8 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 - [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
 - [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
 - [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
+- [ ] Runs per poll are capped (`MAX_ITEMS_PER_POLL`), and the cursor never passes an item that was cut off or failed
+- [ ] Log and `recordPollSourceFailure` messages are static; ids go in metadata
 - [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
 - [ ] Ran `bun run generate:self-hosting-docs` and committed the result
 - [ ] Payload shape matches trigger `outputs` schema

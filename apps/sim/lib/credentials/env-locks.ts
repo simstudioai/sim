@@ -38,15 +38,22 @@ export async function lockPersonalEnvMap(tx: DbTransaction, userId: string): Pro
  * Merges encrypted `values` into one workspace's secrets map under {@link lockWorkspaceEnvMap}, in
  * the caller's transaction, and returns the map as it stood before. With `refuseExisting`, a name
  * already stored writes nothing and returns `null`: creating a secret never replaces one.
+ * `assertWritable` runs once the lock is held, before the map is read, so a writer authorized
+ * before its transaction is re-checked against changes that landed under the same lock.
  */
 export async function writeWorkspaceEnvValuesTx(
   tx: DbTransaction,
   workspaceId: string,
   values: Readonly<Record<string, string>>,
-  options: { refuseExisting?: boolean; updatedAt?: Date } = {}
+  options: {
+    refuseExisting?: boolean
+    updatedAt?: Date
+    assertWritable?: () => Promise<void>
+  } = {}
 ): Promise<Readonly<Record<string, string>> | null> {
   const updatedAt = options.updatedAt ?? new Date()
   await lockWorkspaceEnvMap(tx, workspaceId)
+  await options.assertWritable?.()
   const [row] = await tx
     .select({ variables: workspaceEnvironment.variables })
     .from(workspaceEnvironment)

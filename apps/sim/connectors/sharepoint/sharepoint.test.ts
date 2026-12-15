@@ -401,3 +401,14 @@ describe('listing scope', () => {
     expect(sharepointConnector.isListingScopeUnavailableError!(error)).toBe(false)
   })
 })
+
+describe('site URL validation', () => {
+  it('refuses a site URL whose host is not a hostname before calling Graph', async () => {
+    const requested = mockGraph({})
+
+    const result = await sharepointConnector.validateConfig('token', { siteUrl: '../me/drive' })
+
+    expect(result.valid).toBe(false)
+    expect(requested).toHaveLength(0)
+  })
+})

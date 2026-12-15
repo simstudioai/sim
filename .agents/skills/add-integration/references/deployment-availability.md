@@ -46,12 +46,53 @@ the OAuth service configuration, deployment availability, and the setup CLI.
 Never add a permissive fallback for missing capability metadata. A browser OAuth connection without
 a resolvable capability must fail validation; an independent service account uses its own metadata.
 
+## Wire a new browser OAuth provider
+
+A new authorization-code provider needs all of these, besides the capability fields above. Copy an
+existing provider of the same shape (Webflow for a simple one) through each file:
+
+1. `apps/sim/lib/oauth/types.ts`: add the provider id to the `OAuthProvider` union and the service id
+   to the `OAuthService` union.
+2. `apps/sim/lib/oauth/oauth.ts`: the `OAUTH_PROVIDERS` entry (service, `providerId`, scopes).
+3. `apps/sim/lib/api/contracts/v2/credentials.ts`: add the provider id to
+   `V2_OAUTH_CONNECTION_PROVIDER_IDS`. `credentials.test.ts` requires it to equal
+   `getAllOAuthServices()` filtered to `authType === 'oauth'`, flattened to each service's `providerId`
+   then its `additionalProviderIds`, in `OAUTH_PROVIDERS` iteration order: insert the new id at that
+   flattened position, not by counting `OAUTH_PROVIDERS` entries.
+4. `apps/sim/lib/oauth/refresh.server.ts`: a `case` in `getProviderAuthConfig` with the token
+   endpoint, `useBasicAuth` (how the token endpoint takes client credentials), and
+   `supportsRefreshTokenRotation`. Without it every refresh throws `Unsupported provider`.
+5. `apps/sim/lib/auth/connectors/providers.ts`: the Better Auth provider in `buildConnectorProviders`
+   (authorization and token URLs, `redirectURI` ending `/api/auth/oauth2/callback/<providerId>`,
+   `scopes: getCanonicalScopesForProvider(...)`, `getUserInfo`).
+
+`getUserInfo` returns `{ id, name, email, emailVerified, createdAt, updatedAt }` (`emailVerified` is `false` unless the provider reports the address as verified, as Salesforce does), or `null`
+to fail the connect (rethrow when `isUnavailableFailure(error)`):
+
+- `id` is `` `<stable external id>-${generateId()}` `` (a `<providerId>-` prefix, as Wealthbox uses, is
+  optional). `account.create.after` in `lib/auth/auth.ts` strips the random suffix
+  (`stableExternalAccountId`) and merges earlier rows of the same user and provider with the same
+  stable part, so it must identify the authorizing user, never an arbitrary member (see the Attio
+  comment).
+- `email` must be truthy or Better Auth rejects the callback: use the real address, else
+  `syntheticConnectorEmail(providerId, stableId)` from `@/lib/auth/connector-email`.
+- Call only an identity endpoint that the granted scopes cover or that needs no scope (Attio's
+  `/v2/self`). A call that can 403 makes every connection fail. With no identity endpoint, make no
+  call and derive the id from a hash of the refresh token, or of the access token when there is none
+  (Wealthbox's fallback); such rows merge on reconnect only when the new token hashes the same.
+
+Credential Groups (`lib/credential-groups/providers.ts`) and managed OAuth
+(`lib/auth/connectors/managed-oauth.ts`) are opt-in; a new provider does not need them.
+
 ## OAuth scopes (centralized system)
 
 Scopes are maintained in a single source of truth and reused everywhere:
 
 1. **Define scopes** in `lib/oauth/oauth.ts` under `OAUTH_PROVIDERS[provider].services[service].scopes`
-2. **Add descriptions** in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts` for the OAuth modal UI
+2. **Add descriptions** in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts` for the OAuth modal UI. A
+   generic scope name another provider could reuse (`read`, `tasks:read`, `users:read`) goes under the
+   provider id in `PROVIDER_SCOPE_DESCRIPTIONS` in the same file (Trello, Linear); `getScopeDescription`
+   checks that map first.
 3. **Reference in `lib/auth/connectors/providers.ts`** (`buildConnectorProviders`) using `getCanonicalScopesForProvider(providerId)` from `@/lib/oauth/utils`
 4. **Reference in blocks** using `getScopesForService(serviceId)` from `@/lib/oauth/utils`
 
@@ -69,7 +110,8 @@ requiredScopes: getScopesForService('{service}'),
 
 ### Browser OAuth Scopes (if authorization-code flow is supported)
 - [ ] Defined scopes in `lib/oauth/oauth.ts` under `OAUTH_PROVIDERS`
-- [ ] Added scope descriptions in `SCOPE_DESCRIPTIONS` within `lib/oauth/utils.ts`
+- [ ] Added scope descriptions in `SCOPE_DESCRIPTIONS`, or `PROVIDER_SCOPE_DESCRIPTIONS` for generic scope names, within `lib/oauth/utils.ts`
+- [ ] New provider: `OAuthProvider`/`OAuthService` unions, `V2_OAUTH_CONNECTION_PROVIDER_IDS` in `OAUTH_PROVIDERS` order, a `getProviderAuthConfig` case, and a connector provider whose `getUserInfo` follows "Wire a new browser OAuth provider"
 - [ ] Used `getCanonicalScopesForProvider()` in `lib/auth/connectors/providers.ts` (never hardcode)
 - [ ] Used `getScopesForService()` for the browser OAuth permissions the block needs (never hardcode)
 - [ ] A picker that also accepts service accounts does not require broader scopes than every supported
