@@ -376,7 +376,8 @@ async function ensureWorkspaceCredentialMemberships(
 export async function syncWorkspaceEnvCredentials(params: {
   workspaceId: string
   envKeys: string[]
-  actingUserId: string
+  /** Recorded as the creator of any record this adds; `null` when no person acted. */
+  actingUserId: string | null
 }) {
   const { workspaceId, envKeys, actingUserId } = params
   const { ownerId, memberUserIds } = await getWorkspaceMembership(workspaceId)

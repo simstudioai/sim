@@ -546,7 +546,7 @@ export async function updateWorkspacePermissionRecords(
 /** Reconciles credential memberships after the audited permission commit. */
 export async function reconcileWorkspacePermissionCredentials(
   workspaceId: string,
-  actingUserId: string
+  actingUserId: string | null
 ) {
   /**
    * Credential membership follows workspace access, but it cannot join the

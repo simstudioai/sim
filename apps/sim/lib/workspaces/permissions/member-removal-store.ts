@@ -48,7 +48,11 @@ export async function removeWorkspaceMemberRecord(
         .for('update')
         .limit(1)
 
-      if (!workspaceRow) {
+      /** The organization's authority holds only while the locked workspace is still its own. */
+      if (
+        !workspaceRow ||
+        (actor.kind === 'organization' && workspaceRow.organizationId !== actor.organizationId)
+      ) {
         throw new OrchestrationError('not_found', 'Workspace not found')
       }
 

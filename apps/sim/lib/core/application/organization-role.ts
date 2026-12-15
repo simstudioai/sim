@@ -13,7 +13,6 @@ import type { DbOrTx } from '@/lib/db/types'
 export class OrganizationAdminRequiredError extends ForbiddenOperationError {
   constructor() {
     super('ORGANIZATION_ADMIN_REQUIRED', 'Organization administrator access is required')
-    this.name = 'OrganizationAdminRequiredError'
   }
 }
 

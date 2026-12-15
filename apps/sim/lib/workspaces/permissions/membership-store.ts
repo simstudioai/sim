@@ -368,7 +368,10 @@ export async function setWorkspaceMembership(
         )
       )
       if (result.outcome !== 'unchanged') {
-        await reconcileWorkspacePermissionCredentials(input.workspaceId, input.userId)
+        await reconcileWorkspacePermissionCredentials(
+          input.workspaceId,
+          input.actor.kind === 'user' ? input.actor.userId : null
+        )
       }
       return result
     } catch (error) {
