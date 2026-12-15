@@ -895,6 +895,7 @@ describe('daily runs', () => {
     await sweepLater(48)
 
     expect(dispatched).toEqual([])
+    await expect(startRun(off, 'scheduled'), 'turned off since it was found due').rejects.toThrow()
   })
 
   it('stop a run that is still going when Glean shuts off', async () => {

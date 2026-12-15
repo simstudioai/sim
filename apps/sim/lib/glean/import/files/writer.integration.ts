@@ -168,6 +168,17 @@ describe('a document that changes in Glean', () => {
     })
   })
 
+  it('follows Glean back in the copy while the file is open and may hold unsaved words', async () => {
+    const [file] = await importNow(doc('one'))
+    await buildFileDocSeed(workspaceId, file.id)
+    await importNow(doc('two'))
+
+    expect(texts(await importNow(doc('one', { versionKey: 'back' })))).toEqual({
+      'Plan.md': 'one',
+      'Plan (from Glean).md': 'one',
+    })
+  })
+
   it('never loses an edit that lands while the new version is being brought', async () => {
     const [file] = await importNow(doc('one'))
     glean.beforeRead = async () => {

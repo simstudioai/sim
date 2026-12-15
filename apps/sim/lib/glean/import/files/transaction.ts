@@ -175,9 +175,7 @@ export class FileTransaction {
     if (row.workspaceId !== this.workspaceId) return { outcome: 'kept_sim_edit' }
     const edited = row.contentUpdatedAt.toISOString() !== prior.object.revision
     /** Once there is a copy, that is what Glean's changes go to, even a change back. */
-    if (prior.object.contentHash === hash && !(edited && prior.conflictCopy)) {
-      return { outcome: 'unchanged' }
-    }
+    if (prior.object.contentHash === hash && !prior.conflictCopy) return { outcome: 'unchanged' }
     if (!edited && !(await this.wasOpened(row))) {
       await this.renameFor(row, staged)
       return { outcome: 'updated', object: await this.replace(row, staged) }

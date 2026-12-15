@@ -141,6 +141,9 @@ export async function startRun(
       throw new OrchestrationError('conflict', 'An admin has paused importing from Glean')
     }
     if (settings.shutoffAt <= now) throw shutOff()
+    if (trigger === 'scheduled' && !row.keepImporting) {
+      throw new OrchestrationError('conflict', 'The person has turned daily imports off')
+    }
     const [unfinished] = await tx
       .select()
       .from(gleanImportRun)
