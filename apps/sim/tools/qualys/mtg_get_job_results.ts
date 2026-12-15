@@ -6,11 +6,7 @@ import type {
   QualysGetMitigationJobResultsParams,
   QualysGetMitigationJobResultsResponse,
 } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysMtgGetJobResultsTool: InternalToolConfig<
@@ -62,7 +58,6 @@ export const qualysMtgGetJobResultsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_mtg_get_job_results',
       accessToken: params.accessToken,
       domain: params.domain,
       jobId: params.jobId,
@@ -72,10 +67,6 @@ export const qualysMtgGetJobResultsTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetMitigationJobResultsResponse>(
-    'Failed to get Qualys mitigation job results'
-  ),
 
   outputs: {
     ...qualysJobResultsOutputs(QUALYS_MITIGATION_DEVICE_RESULT_OUTPUT_PROPERTIES),

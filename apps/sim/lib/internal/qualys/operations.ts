@@ -30,17 +30,10 @@ export async function executeQualysOperation(
 ): Promise<unknown> {
   const credential: QualysCredential = { accessToken: input.accessToken, domain: input.domain }
   switch (input.operation) {
-    case 'qualys_pm_list_jobs': {
-      const jobs = await listQualysPmJobs(credential, input, signal)
-      return {
-        jobs,
-        pageNumber: input.pageNumber ?? 0,
-        pageSize: input.pageSize ?? 10,
-        count: jobs.length,
-      }
-    }
+    case 'qualys_pm_list_jobs':
+      return listQualysPmJobs(credential, input, signal)
     case 'qualys_pm_get_job':
-      return { job: await getQualysPmJob(credential, input.jobId, signal) }
+      return getQualysPmJob(credential, input.jobId, signal)
     case 'qualys_pm_list_job_runs':
       return listQualysPmJobRuns(credential, input, signal)
     case 'qualys_pm_get_job_results':
@@ -72,9 +65,9 @@ export async function executeQualysOperation(
     case 'qualys_get_cve_scores':
       return getQualysCveScores(credential, input, signal)
     case 'qualys_search_assets':
-      return searchQualysAssets(credential, { ...input, operation: input.filterOperation }, signal)
+      return searchQualysAssets(credential, input, signal)
     case 'qualys_count_assets':
-      return countQualysAssets(credential, { ...input, operation: input.filterOperation }, signal)
+      return countQualysAssets(credential, input, signal)
     case 'qualys_get_asset':
       return getQualysAsset(credential, input, signal)
   }

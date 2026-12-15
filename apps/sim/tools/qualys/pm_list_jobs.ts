@@ -1,10 +1,6 @@
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_JOB_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysListJobsParams, QualysListJobsResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmListJobsTool: InternalToolConfig<
@@ -51,7 +47,6 @@ export const qualysPmListJobsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_list_jobs',
       accessToken: params.accessToken,
       domain: params.domain,
       platform: params.platform,
@@ -60,10 +55,6 @@ export const qualysPmListJobsTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListJobsResponse>(
-    'Failed to list Qualys patch jobs'
-  ),
 
   outputs: {
     jobs: {

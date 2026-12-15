@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { z } from 'zod'
 import { QUALYS_PLATFORMS } from '@/tools/qualys/platforms'
 
@@ -15,9 +16,7 @@ const optionalText = z
   .optional()
   .transform((value) => (value ? value : undefined))
 /** Block inputs and model tool calls send numbers and flags as text as often as natively. */
-const flag = z
-  .preprocess((value) => (value === 'true' ? true : value === 'false' ? false : value), z.boolean())
-  .optional()
+const flag = z.preprocess((value) => toBooleanFromInput(value) ?? value, z.boolean()).optional()
 /** A list a block's table or a model may send as JSON text, or as comma-separated text. */
 const listInput = (value: unknown) => {
   if (typeof value !== 'string') return value
@@ -220,7 +219,7 @@ const listHostDetections = credentialSchema.extend({
 
 const listHosts = credentialSchema.extend({
   operation: z.literal('qualys_list_hosts'),
-  ids: idRanges('ids').optional(),
+  hostIds: idRanges('hostIds').optional(),
   idMin: numericId('idMin').optional(),
   osPattern: optionalText,
   tagNames: optionalText,

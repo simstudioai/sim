@@ -1,9 +1,9 @@
 import { QUALYS_CSAM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysSearchAssetsParams, QualysSearchAssetsResponse } from '@/tools/qualys/types'
 import {
-  createQualysTransformResponse,
   QUALYS_CREDENTIAL_OAUTH,
   QUALYS_CREDENTIAL_PARAMS,
+  qualysAssetFilterParams,
 } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -22,28 +22,9 @@ export const qualysSearchAssetsTool: InternalToolConfig<
 
   params: {
     ...QUALYS_CREDENTIAL_PARAMS,
-    filters: {
-      type: 'array',
-      required: false,
-      visibility: 'user-or-llm',
-      description:
-        'Filters using CSAM field tokens and operators, for example [{"field":"operatingSystem.category1","operator":"EQUALS","value":"Mac"}]',
-      items: {
-        type: 'object',
-        properties: {
-          field: { type: 'string' },
-          operator: { type: 'string' },
-          value: { type: 'string' },
-        },
-        required: ['field', 'operator', 'value'],
-      },
-    },
-    filterOperation: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'How to combine filters: AND (default) or OR',
-    },
+    ...qualysAssetFilterParams(
+      'Filters using CSAM field tokens and operators, for example [{"field":"operatingSystem.category1","operator":"EQUALS","value":"Mac"}]'
+    ),
     pageSize: {
       type: 'number',
       required: false,
@@ -66,7 +47,6 @@ export const qualysSearchAssetsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_search_assets',
       accessToken: params.accessToken,
       domain: params.domain,
       filters: params.filters,
@@ -76,10 +56,6 @@ export const qualysSearchAssetsTool: InternalToolConfig<
       includeSoftware: params.includeSoftware,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysSearchAssetsResponse>(
-    'Failed to search Qualys assets'
-  ),
 
   outputs: {
     assets: {

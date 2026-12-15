@@ -1,10 +1,6 @@
 import { QUALYS_PM_PATCH_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetPatchesParams, QualysGetPatchesResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmGetPatchesTool: InternalToolConfig<
@@ -39,17 +35,12 @@ export const qualysPmGetPatchesTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_get_patches',
       accessToken: params.accessToken,
       domain: params.domain,
       patchIds: params.patchIds,
       platform: params.platform,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetPatchesResponse>(
-    'Failed to get Qualys patch details'
-  ),
 
   outputs: {
     patches: {

@@ -1,9 +1,5 @@
 import type { QualysListJobRunsParams, QualysListJobRunsResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmListJobRunsTool: InternalToolConfig<
@@ -31,16 +27,11 @@ export const qualysPmListJobRunsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_list_job_runs',
       accessToken: params.accessToken,
       domain: params.domain,
       jobId: params.jobId,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListJobRunsResponse>(
-    'Failed to list Qualys patch job runs'
-  ),
 
   outputs: {
     runs: {

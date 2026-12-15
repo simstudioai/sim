@@ -457,13 +457,13 @@ List vulnerability detections per host from Qualys VMDR, with the Qualys Detecti
 | `severities` | string | No | Only these severities, 1 to 5, comma separated or a range \(for example 4-5\) |
 | `status` | string | No | Only these statuses, comma separated: New, Active, Fixed, Re-Opened \(default New,Active,Re-Opened\) |
 | `detectionUpdatedSince` | string | No | Only detections updated since this UTC date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ |
-| `osPattern` | string | No | Only hosts whose operating system matches this regular expression, for example ^Windows |
 | `hostIds` | string | No | Only these VMDR host IDs, comma separated, ranges allowed |
 | `idMin` | string | No | Start from this host ID; pass the previous page's nextIdMin |
+| `osPattern` | string | No | Only hosts whose operating system matches this regular expression, for example ^Windows |
 | `tagNames` | string | No | Only hosts with these asset tags, comma separated tag names |
 | `tagMatch` | string | No | With tagNames: any \(default\) or all |
-| `includeResults` | boolean | No | Include each detection's scan evidence \(longer output\) |
 | `truncationLimit` | number | No | Hosts per page, 1 to 1000 \(default 100\) |
+| `includeResults` | boolean | No | Include each detection's scan evidence \(longer output\) |
 
 #### Output
 
@@ -544,7 +544,7 @@ List hosts from Qualys VMDR with TruRisk score, asset criticality, agent status 
 
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
-| `ids` | string | No | Only these VMDR host IDs, comma separated, ranges allowed |
+| `hostIds` | string | No | Only these VMDR host IDs, comma separated, ranges allowed |
 | `idMin` | string | No | Start from this host ID; pass the previous page's nextIdMin |
 | `osPattern` | string | No | Only hosts whose operating system matches this regular expression, for example ^Windows |
 | `tagNames` | string | No | Only hosts with these asset tags, comma separated tag names |

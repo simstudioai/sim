@@ -3,11 +3,7 @@ import type {
   QualysGetKbVulnerabilitiesParams,
   QualysGetKbVulnerabilitiesResponse,
 } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysGetKbVulnerabilitiesTool: InternalToolConfig<
@@ -41,17 +37,12 @@ export const qualysGetKbVulnerabilitiesTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_get_kb_vulnerabilities',
       accessToken: params.accessToken,
       domain: params.domain,
       qids: params.qids,
       details: params.details,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetKbVulnerabilitiesResponse>(
-    'Failed to get Qualys vulnerability details'
-  ),
 
   outputs: {
     vulnerabilities: {

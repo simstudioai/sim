@@ -51,12 +51,14 @@ async function callQualys<T>(args: ExecuteServerSelectorArgs, call: () => Promis
   }
 }
 
-function jobOption(job: Record<string, unknown>): SafeSelectorOption | null {
-  const id = typeof job.id === 'string' ? job.id : undefined
-  if (!id) return null
-  const name = typeof job.name === 'string' && job.name.trim() ? job.name.trim() : id
-  const platform = typeof job.platform === 'string' ? job.platform : undefined
-  return { id, label: truncate(platform ? `${name} (${platform})` : name, 200) }
+function jobOption(job: {
+  id: string | null
+  name: string | null
+  platform: string | null
+}): SafeSelectorOption | null {
+  if (!job.id) return null
+  const name = job.name?.trim() || job.id
+  return { id: job.id, label: truncate(job.platform ? `${name} (${job.platform})` : name, 200) }
 }
 
 /** `<platform index>:<page number>`, starting at Windows page 0. */
@@ -74,18 +76,18 @@ export const qualysSelectorAttachments = {
     execute: async (args, destination) => {
       if (args.request.kind === 'detail') {
         const jobId = args.request.id
-        const job = await callQualys(args, () =>
+        const found = await callQualys(args, () =>
           getQualysPmJob(destination, jobId, args.signal).catch((error: unknown) => {
             if (error instanceof QualysOperationError && error.status === 404) return null
             throw error
           })
         )
-        return detailSelectorResult(job ? jobOption(job) : null)
+        return detailSelectorResult(found ? jobOption(found.job) : null)
       }
       const request = requireListRequest(args.selectorKey, args.request)
       const { platformIndex, pageNumber } = parseCursor(request.cursor)
       const platform = JOB_PLATFORMS[platformIndex] ?? 'Windows'
-      const jobs = await callQualys(args, () =>
+      const { jobs } = await callQualys(args, () =>
         listQualysPmJobs(destination, { platform, pageNumber, pageSize: PAGE_SIZE }, args.signal)
       )
       const options = jobs.map(jobOption).filter((option) => option !== null)

@@ -1,10 +1,6 @@
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysListAssetsParams, QualysListAssetsResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmListAssetsTool: InternalToolConfig<
@@ -63,7 +59,6 @@ export const qualysPmListAssetsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_list_assets',
       accessToken: params.accessToken,
       domain: params.domain,
       platform: params.platform,
@@ -74,10 +69,6 @@ export const qualysPmListAssetsTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListAssetsResponse>(
-    'Failed to list Qualys patch assets'
-  ),
 
   outputs: {
     assets: {

@@ -1,10 +1,6 @@
 import { QUALYS_PAGE_OUTPUTS, QUALYS_PM_PATCH_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysListPatchesParams, QualysListPatchesResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmListPatchesTool: InternalToolConfig<
@@ -64,7 +60,6 @@ export const qualysPmListPatchesTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_list_patches',
       accessToken: params.accessToken,
       domain: params.domain,
       platform: params.platform,
@@ -75,10 +70,6 @@ export const qualysPmListPatchesTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListPatchesResponse>(
-    'Failed to list Qualys patches'
-  ),
 
   outputs: {
     patches: {

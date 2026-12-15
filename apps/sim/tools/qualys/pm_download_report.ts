@@ -1,10 +1,6 @@
 import { QUALYS_REASON_CODE_OUTPUT } from '@/tools/qualys/outputs'
 import type { QualysDownloadReportParams, QualysDownloadReportResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmDownloadReportTool: InternalToolConfig<
@@ -32,16 +28,11 @@ export const qualysPmDownloadReportTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_download_report',
       accessToken: params.accessToken,
       domain: params.domain,
       reportId: params.reportId,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysDownloadReportResponse>(
-    'Failed to download Qualys report'
-  ),
 
   outputs: {
     file: { type: 'file', description: 'The report CSV, stored in execution files' },

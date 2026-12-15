@@ -3,11 +3,7 @@ import type {
   QualysListMitigationJobsParams,
   QualysListMitigationJobsResponse,
 } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysMtgListJobsTool: InternalToolConfig<
@@ -59,7 +55,6 @@ export const qualysMtgListJobsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_mtg_list_jobs',
       accessToken: params.accessToken,
       domain: params.domain,
       platform: params.platform,
@@ -69,10 +64,6 @@ export const qualysMtgListJobsTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListMitigationJobsResponse>(
-    'Failed to list Qualys mitigation jobs'
-  ),
 
   outputs: {
     jobs: {

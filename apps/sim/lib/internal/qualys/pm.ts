@@ -1,8 +1,11 @@
-import { gunzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import { toRecord } from '@sim/utils/object'
 import JSZip from 'jszip'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import {
   isPayloadSizeLimitError,
+  readNodeStreamToBufferWithLimit,
   readResponseToBufferWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { declaredUncompressedSize } from '@/lib/file-parsers/office-text'
@@ -15,7 +18,7 @@ import {
 } from '@/lib/internal/qualys/client'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
 import { jobResultStatusLabel, QUALYS_PATCH_FAILURE_REASONS } from '@/lib/internal/qualys/reference'
-import { bool, idTexts, num, pathId, records, text, texts } from '@/lib/internal/qualys/values'
+import { bool, idTexts, num, pathId, records, text } from '@/lib/internal/qualys/values'
 import {
   createInternalToolFileResult,
   type InternalToolFileResult,
@@ -26,14 +29,16 @@ const MAX_REPORT_BYTES = 50 * 1024 * 1024
 /** A report archive holds one CSV; more entries than this is not a Qualys report. */
 const MAX_REPORT_ARCHIVE_ENTRIES = 16
 
-export type QualysPmPlatform = 'Windows' | 'Linux'
+const gunzipAsync = promisify(gunzip)
+
+type QualysPmPlatform = 'Windows' | 'Linux'
 
 function pmRequest(
   method: 'GET' | 'POST',
   path: string,
   extra: Pick<QualysRequest, 'query' | 'json'> = {}
 ): QualysRequest {
-  return { service: 'pm', host: 'gateway', method, path, accept: 'application/json', ...extra }
+  return { service: 'pm', method, path, accept: 'application/json', ...extra }
 }
 
 async function pmJson(
@@ -77,20 +82,19 @@ export async function listQualysPmJobs(
   credential: QualysCredential,
   input: { platform: QualysPmPlatform; filter?: string; pageNumber?: number; pageSize?: number },
   signal?: AbortSignal
-): Promise<ReturnType<typeof jobSummary>[]> {
-  const body = await pmJson(
-    credential,
-    pmRequest('GET', '/pm/v1/deploymentjobs/summary', {
-      query: {
-        platform: input.platform,
-        filter: input.filter,
-        pageNumber: input.pageNumber ?? 0,
-        pageSize: input.pageSize ?? 10,
-      },
-    }),
-    signal
-  )
-  return records(body).map(jobSummary)
+) {
+  const pageNumber = input.pageNumber ?? 0
+  const pageSize = input.pageSize ?? 10
+  const jobs = records(
+    await pmJson(
+      credential,
+      pmRequest('GET', '/pm/v1/deploymentjobs/summary', {
+        query: { platform: input.platform, filter: input.filter, pageNumber, pageSize },
+      }),
+      signal
+    )
+  ).map(jobSummary)
+  return { pageNumber, pageSize, jobs, count: jobs.length }
 }
 
 /** One Patch Management job's definition: its targets, approved patches and schedule. */
@@ -107,21 +111,23 @@ export async function getQualysPmJob(
     )
   )
   return {
-    ...jobSummary(job),
-    description: text(job.description),
-    recurring: bool(job.recurring),
-    timeout: num(job.timeout),
-    timeoutUnit: text(job.timeoutUnit),
-    assetIds: texts(job.assetIds),
-    assetTagIds: texts(job.assetTagIds),
-    exclusionAssetIds: texts(job.exclusionAssetIds),
-    exclusionTagIds: texts(job.exclusionTagIds),
-    approvedPatches: texts(job.approvedPatches),
-    dynamicPatchesQQL: text(job.dynamicPatchesQQL),
-    continueOnPatchFailure: bool(job.continueOnPatchFailure),
-    completionPercent: num(job.completionPercent),
-    createdBy: userName(job.createdBy),
-    createdDate: num(toRecord(job.createdBy).date),
+    job: {
+      ...jobSummary(job),
+      description: text(job.description),
+      recurring: bool(job.recurring),
+      timeout: num(job.timeout),
+      timeoutUnit: text(job.timeoutUnit),
+      assetIds: normalizeStringArray(job.assetIds),
+      assetTagIds: normalizeStringArray(job.assetTagIds),
+      exclusionAssetIds: normalizeStringArray(job.exclusionAssetIds),
+      exclusionTagIds: normalizeStringArray(job.exclusionTagIds),
+      approvedPatches: normalizeStringArray(job.approvedPatches),
+      dynamicPatchesQQL: text(job.dynamicPatchesQQL),
+      continueOnPatchFailure: bool(job.continueOnPatchFailure),
+      completionPercent: num(job.completionPercent),
+      createdBy: userName(job.createdBy),
+      createdDate: num(toRecord(job.createdBy).date),
+    },
   }
 }
 
@@ -145,7 +151,8 @@ export async function listQualysPmJobRuns(
   return { runs, count: runs.length }
 }
 
-function deviceResult(entry: Record<string, unknown>) {
+/** The fields Patch Management and mitigation job results share for one device. */
+function deviceResultBase(entry: Record<string, unknown>) {
   const asset = toRecord(entry.asset)
   const status = text(entry.status)
   return {
@@ -154,18 +161,8 @@ function deviceResult(entry: Record<string, unknown>) {
       name: text(asset.name),
       operatingSystem: text(asset.operatingSystem),
       lastLoggedOnUser: text(asset.lastLoggedOnUser),
-      tagIds: records(asset.tags)
-        .map((tag) => text(tag.id))
-        .filter((id): id is string => id !== null),
-      addresses: records(asset.interfaces)
-        .map((item) => text(item.address))
-        .filter((address): address is string => address !== null),
-      installedPatches: num(asset.installedPatches),
-      failedPatches: num(asset.failedPatches),
-      supersededPatches: num(asset.supersededPatches),
-      notApplicablePatches: num(asset.notApplicablePatches),
-      skippedPatches: num(asset.skipPatchCount),
-      pendingReboot: num(asset.pendingReboot),
+      tagIds: listField(asset.tags, 'id'),
+      addresses: listField(asset.interfaces, 'address'),
     },
     status,
     statusLabel: jobResultStatusLabel(status),
@@ -173,20 +170,55 @@ function deviceResult(entry: Record<string, unknown>) {
     startDateTime: num(entry.startDateTime),
     endDateTime: num(entry.endDateTime),
     statusDateTime: num(entry.statusDateTime),
-    jobSentOn: num(entry.jobSentOn),
     scanDateTime: num(entry.scanDateTime),
-    installed: texts(entry.installed),
-    failed: texts(entry.failed),
-    superseded: texts(entry.superseded),
-    notApplicable: texts(entry.notApplicable),
     failedActionsCount: num(entry.failedActionsCount),
     successfulActionsCount: num(entry.successfulActionsCount),
     skippedActionsCount: num(entry.skippedActionsCount),
+    osIdentifier: text(entry.osIdentifier),
+  }
+}
+
+function deviceResult(entry: Record<string, unknown>) {
+  const base = deviceResultBase(entry)
+  const asset = toRecord(entry.asset)
+  return {
+    ...base,
+    asset: {
+      ...base.asset,
+      installedPatches: num(asset.installedPatches),
+      failedPatches: num(asset.failedPatches),
+      supersededPatches: num(asset.supersededPatches),
+      notApplicablePatches: num(asset.notApplicablePatches),
+      skippedPatches: num(asset.skipPatchCount),
+      pendingReboot: num(asset.pendingReboot),
+    },
+    jobSentOn: num(entry.jobSentOn),
+    installed: normalizeStringArray(entry.installed),
+    failed: normalizeStringArray(entry.failed),
+    superseded: normalizeStringArray(entry.superseded),
+    notApplicable: normalizeStringArray(entry.notApplicable),
     jobInstanceId: num(entry.jobInstanceId),
     runId: num(entry.runId),
-    osIdentifier: text(entry.osIdentifier),
     pendingForRebootInAnotherJob: bool(entry.pendingForRebootInAnotherJob),
     pendingForRebootInAnotherJobName: text(entry.pendingForRebootInAnotherJobName),
+  }
+}
+
+/** The job and paging fields around a page of device results. */
+function jobResultsPage<T>(
+  body: Record<string, unknown>,
+  page: { pageNumber: number; pageSize: number },
+  assets: T[]
+) {
+  return {
+    jobId: text(body.id),
+    jobName: text(body.name),
+    assetCount: num(body.assetCount),
+    createdBy: text(body.createdBy),
+    createdOn: num(body.createdOn),
+    ...page,
+    assets,
+    count: assets.length,
   }
 }
 
@@ -224,18 +256,9 @@ export async function getQualysPmJobResults(
       signal
     )
   )
-  const assets = records(body.assets).map(deviceResult)
   return {
-    jobId: text(body.id),
-    jobName: text(body.name),
-    assetCount: num(body.assetCount),
+    ...jobResultsPage(body, { pageNumber, pageSize }, records(body.assets).map(deviceResult)),
     patchCount: num(body.patchCount),
-    createdBy: text(body.createdBy),
-    createdOn: num(body.createdOn),
-    pageNumber,
-    pageSize,
-    assets,
-    count: assets.length,
   }
 }
 
@@ -311,7 +334,7 @@ function damagedReport(): QualysOperationError {
 }
 
 /** The CSV inside a zipped report, inflated through a counting sink so a lying header cannot overrun. */
-async function unzipReport(buffer: Buffer): Promise<Buffer> {
+async function unzipReport(buffer: Buffer, signal?: AbortSignal): Promise<Buffer> {
   const stats = readZipCentralDirectoryStats(buffer)
   if (!stats || stats.entryCount > MAX_REPORT_ARCHIVE_ENTRIES) {
     throw new QualysOperationError(502, 'The Qualys report is not a readable zip file')
@@ -329,39 +352,29 @@ async function unzipReport(buffer: Buffer): Promise<Buffer> {
   if (!csv) throw new QualysOperationError(502, 'The Qualys report archive holds no CSV file')
   const declared = declaredUncompressedSize(csv)
   if (declared !== undefined && declared > MAX_REPORT_BYTES) throw reportTooLarge()
-  return readArchiveEntry(csv)
-}
-
-/** Inflates one archive entry, stopping once it passes the report cap whatever its header says. */
-function readArchiveEntry(entry: JSZip.JSZipObject): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let total = 0
-    const stream = entry.nodeStream('nodebuffer')
-    stream.on('data', (chunk: Buffer | string) => {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
-      total += bytes.length
-      if (total > MAX_REPORT_BYTES) {
-        stream.pause()
-        stream.removeAllListeners('data')
-        reject(reportTooLarge())
-        return
-      }
-      chunks.push(bytes)
+  try {
+    return await readNodeStreamToBufferWithLimit(csv.nodeStream('nodebuffer'), {
+      maxBytes: MAX_REPORT_BYTES,
+      label: 'Qualys report',
+      signal,
     })
-    stream.on('error', () => reject(damagedReport()))
-    stream.on('end', () => resolve(Buffer.concat(chunks)))
-  })
+  } catch (error) {
+    signal?.throwIfAborted()
+    throw isPayloadSizeLimitError(error) ? reportTooLarge() : damagedReport()
+  }
 }
 
-async function decodeReport(buffer: Buffer, encoding: QualysReportEncoding): Promise<Buffer> {
-  if (encoding === 'zip') return unzipReport(buffer)
+async function decodeReport(
+  buffer: Buffer,
+  encoding: QualysReportEncoding,
+  signal?: AbortSignal
+): Promise<Buffer> {
+  if (encoding === 'zip') return unzipReport(buffer, signal)
   if (encoding !== 'gzip') return buffer
   try {
-    return gunzipSync(buffer, { maxOutputLength: MAX_REPORT_BYTES })
+    return await gunzipAsync(buffer, { maxOutputLength: MAX_REPORT_BYTES })
   } catch (error) {
-    if (error instanceof RangeError) throw reportTooLarge()
-    throw damagedReport()
+    throw error instanceof RangeError ? reportTooLarge() : damagedReport()
   }
 }
 
@@ -374,15 +387,16 @@ export async function downloadQualysPmReport(
   const reportId = pathId(input.reportId, 'Report ID')
   const response = await sendQualysRequest(
     credential,
-    {
-      service: 'pm',
-      host: 'gateway',
-      method: 'GET',
-      path: `/pm/v1/report/${reportId}/download`,
-      accept: '*/*',
-    },
+    { service: 'pm', method: 'GET', path: `/pm/v1/report/${reportId}/download`, accept: '*/*' },
     signal
   )
+  if ((response.headers.get('content-type') ?? '').includes('json')) {
+    await response.body?.cancel()
+    throw new QualysOperationError(
+      502,
+      'Qualys returned a JSON reply instead of the report file. Check that the report is Ready with List Reports.'
+    )
+  }
   let buffer: Buffer
   try {
     buffer = await readResponseToBufferWithLimit(response, {
@@ -395,15 +409,8 @@ export async function downloadQualysPmReport(
     if (isPayloadSizeLimitError(error)) throw reportTooLarge()
     throw error
   }
-  const contentType = response.headers.get('content-type') ?? ''
-  if (contentType.includes('json')) {
-    throw new QualysOperationError(
-      502,
-      'Qualys returned a JSON reply instead of the report file. Check that the report is Ready with List Reports.'
-    )
-  }
   const encoding = reportEncoding(buffer)
-  const csv = await decodeReport(buffer, encoding)
+  const csv = await decodeReport(buffer, encoding, signal)
   if (csv.subarray(0, 5).toString('latin1') === '%PDF-') {
     throw new QualysOperationError(
       502,
@@ -443,12 +450,12 @@ function patchDetails(patch: Record<string, unknown>) {
     enabled: bool(patch.enabled),
     downloadMethod: text(patch.downloadMethod),
     qid: idTexts(patch.qid),
-    cve: texts(patch.cve),
-    appFamily: texts(patch.appFamily),
-    product: texts(patch.product),
-    architecture: texts(patch.architecture),
-    supersedes: texts(patch.supersedes),
-    supersededBy: texts(patch.supersededBy),
+    cve: normalizeStringArray(patch.cve),
+    appFamily: normalizeStringArray(patch.appFamily),
+    product: normalizeStringArray(patch.product),
+    architecture: normalizeStringArray(patch.architecture),
+    supersedes: normalizeStringArray(patch.supersedes),
+    supersededBy: normalizeStringArray(patch.supersededBy),
     vendorLink: text(patch.vendorlink),
     publishedDate: num(patch.publishedDate),
     modifiedDate: num(patch.modifiedDate),
@@ -475,10 +482,11 @@ export async function getQualysPmPatches(
   return { patches, count: patches.length }
 }
 
-function idList(value: unknown): string[] {
+/** The `key` field of each record in a JSON array, skipping records without one. */
+function listField(value: unknown, key: string): string[] {
   return records(value)
-    .map((item) => text(item.id))
-    .filter((id): id is string => id !== null)
+    .map((item) => text(item[key]))
+    .filter((field): field is string => field !== null)
 }
 
 /** One page of Patch Management devices with their missing and installed patch IDs. */
@@ -527,15 +535,13 @@ export async function listQualysPmAssets(
     agentVersion: text(asset.agentVersion),
     hardwareManufacturer: text(toRecord(asset.hardware).manufacturer),
     hardwareModel: text(toRecord(asset.hardware).model),
-    addresses: records(asset.interfaces)
-      .map((item) => text(item.address))
-      .filter((address): address is string => address !== null),
-    tagIds: idList(asset.tags),
-    activatedModules: texts(asset.activatedModules),
+    addresses: listField(asset.interfaces, 'address'),
+    tagIds: listField(asset.tags, 'id'),
+    activatedModules: normalizeStringArray(asset.activatedModules),
     missingCount: num(asset.missingCount),
     installedCount: num(asset.installedCount),
-    missingPatches: idList(asset.missingPatches),
-    installedPatches: idList(asset.installedPatches),
+    missingPatches: listField(asset.missingPatches, 'id'),
+    installedPatches: listField(asset.installedPatches, 'id'),
   }))
   return { pageNumber, pageSize, assets, count: assets.length }
 }
@@ -610,7 +616,7 @@ export async function getQualysPmRemediationInsights(
       kb: text(patch.kb),
       bulletin: text(patch.bulletin),
       associatedQids: idTexts(patch.associatedQIDs),
-      cve: texts(patch.cve),
+      cve: normalizeStringArray(patch.cve),
       downloadMethod: text(patch.downloadMethod),
     })),
   }))
@@ -678,41 +684,10 @@ export async function getQualysMitigationJobResults(
       signal
     )
   )
-  const assets = records(body.assets).map((entry) => {
-    const result = deviceResult(entry)
-    return {
-      asset: {
-        id: result.asset.id,
-        name: result.asset.name,
-        operatingSystem: result.asset.operatingSystem,
-        lastLoggedOnUser: result.asset.lastLoggedOnUser,
-        tagIds: result.asset.tagIds,
-        addresses: result.asset.addresses,
-      },
-      status: result.status,
-      statusLabel: result.statusLabel,
-      statusCode: result.statusCode,
-      startDateTime: result.startDateTime,
-      endDateTime: result.endDateTime,
-      statusDateTime: result.statusDateTime,
-      scanDateTime: result.scanDateTime,
-      failedActionsCount: result.failedActionsCount,
-      successfulActionsCount: result.successfulActionsCount,
-      skippedActionsCount: result.skippedActionsCount,
-      partialActionsCount: num(entry.partialActionsCount),
-      jobInstanceId: num(toRecord(entry.asset).jobInstanceId),
-      osIdentifier: result.osIdentifier,
-    }
-  })
-  return {
-    jobId: text(body.id),
-    jobName: text(body.name),
-    assetCount: num(body.assetCount),
-    createdBy: text(body.createdBy),
-    createdOn: num(body.createdOn),
-    pageNumber,
-    pageSize,
-    assets,
-    count: assets.length,
-  }
+  const assets = records(body.assets).map((entry) => ({
+    ...deviceResultBase(entry),
+    partialActionsCount: num(entry.partialActionsCount),
+    jobInstanceId: num(toRecord(entry.asset).jobInstanceId),
+  }))
+  return jobResultsPage(body, { pageNumber, pageSize }, assets)
 }

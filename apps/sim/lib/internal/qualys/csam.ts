@@ -15,19 +15,22 @@ export interface QualysAssetFilter {
   value: string
 }
 
-function filterBody(filters: QualysAssetFilter[] | undefined, operation: 'AND' | 'OR' | undefined) {
-  if (!filters || filters.length === 0) return {}
-  return { filters, ...(operation ? { operation } : {}) }
+function filterBody(input: { filters?: QualysAssetFilter[]; filterOperation?: 'AND' | 'OR' }) {
+  if (!input.filters || input.filters.length === 0) return {}
+  return {
+    filters: input.filters,
+    ...(input.filterOperation ? { operation: input.filterOperation } : {}),
+  }
 }
 
 async function csamJson(
   credential: QualysCredential,
-  request: Omit<QualysRequest, 'service' | 'host' | 'accept'>,
+  request: Omit<QualysRequest, 'service' | 'accept'>,
   signal?: AbortSignal
 ): Promise<Record<string, unknown>> {
   const response = await sendQualysRequest(
     credential,
-    { service: 'csam', host: 'gateway', accept: 'application/json', ...request },
+    { service: 'csam', accept: 'application/json', ...request },
     signal
   )
   const body = toRecord(await readQualysJson(response, signal))
@@ -132,15 +135,17 @@ function asset(value: Record<string, unknown>, includeSoftware: boolean) {
   }
 }
 
-/** Fields left out of asset searches unless asked for: software lists are long, ports unused. */
-const EXCLUDED_FIELDS = 'software,openPort'
+/** Fields left out of asset reads unless asked for: software lists are long, ports unused. */
+function excludedFields(includeSoftware: boolean): string {
+  return includeSoftware ? 'openPort' : 'software,openPort'
+}
 
 /** One page of devices matching CSAM filter criteria, with the cursor for the next page. */
 export async function searchQualysAssets(
   credential: QualysCredential,
   input: {
     filters?: QualysAssetFilter[]
-    operation?: 'AND' | 'OR'
+    filterOperation?: 'AND' | 'OR'
     pageSize?: number
     lastSeenAssetId?: string
     includeSoftware?: boolean
@@ -156,9 +161,9 @@ export async function searchQualysAssets(
       query: {
         pageSize: input.pageSize ?? 100,
         lastSeenAssetId: input.lastSeenAssetId,
-        excludeFields: includeSoftware ? 'openPort' : EXCLUDED_FIELDS,
+        excludeFields: excludedFields(includeSoftware),
       },
-      json: filterBody(input.filters, input.operation),
+      json: filterBody(input),
     },
     signal
   )
@@ -178,7 +183,7 @@ export async function searchQualysAssets(
 /** How many devices match CSAM filter criteria. */
 export async function countQualysAssets(
   credential: QualysCredential,
-  input: { filters?: QualysAssetFilter[]; operation?: 'AND' | 'OR' },
+  input: { filters?: QualysAssetFilter[]; filterOperation?: 'AND' | 'OR' },
   signal?: AbortSignal
 ) {
   const body = await csamJson(
@@ -186,7 +191,7 @@ export async function countQualysAssets(
     {
       method: 'POST',
       path: '/rest/2.0/count/am/asset',
-      json: filterBody(input.filters, input.operation),
+      json: filterBody(input),
     },
     signal
   )
@@ -199,12 +204,17 @@ export async function getQualysAsset(
   input: { assetId: string; includeSoftware?: boolean },
   signal?: AbortSignal
 ) {
+  const includeSoftware = input.includeSoftware ?? false
   const body = await csamJson(
     credential,
-    { method: 'GET', path: '/rest/2.0/get/am/asset', query: { assetId: input.assetId } },
+    {
+      method: 'GET',
+      path: '/rest/2.0/get/am/asset',
+      query: { assetId: input.assetId, excludeFields: excludedFields(includeSoftware) },
+    },
     signal
   )
   const found = records(toRecord(body.assetListData).asset)[0]
   if (!found) throw new QualysOperationError(404, 'No Qualys asset has that ID')
-  return { asset: asset(found, input.includeSoftware ?? false) }
+  return { asset: asset(found, includeSoftware) }
 }

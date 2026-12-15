@@ -1,10 +1,6 @@
 import { QUALYS_PM_JOB_DETAIL_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetJobParams, QualysGetJobResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmGetJobTool: InternalToolConfig<QualysGetJobParams, QualysGetJobResponse> = {
@@ -29,16 +25,11 @@ export const qualysPmGetJobTool: InternalToolConfig<QualysGetJobParams, QualysGe
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_get_job',
       accessToken: params.accessToken,
       domain: params.domain,
       jobId: params.jobId,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetJobResponse>(
-    'Failed to get Qualys patch job'
-  ),
 
   outputs: {
     job: {

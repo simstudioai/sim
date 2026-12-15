@@ -2,11 +2,7 @@ import type {
   QualysCreateJobProgressReportParams,
   QualysCreateJobProgressReportResponse,
 } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmCreateJobProgressReportTool: InternalToolConfig<
@@ -46,7 +42,6 @@ export const qualysPmCreateJobProgressReportTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_create_job_progress_report',
       accessToken: params.accessToken,
       domain: params.domain,
       jobId: params.jobId,
@@ -54,10 +49,6 @@ export const qualysPmCreateJobProgressReportTool: InternalToolConfig<
       includeActionReport: params.includeActionReport,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysCreateJobProgressReportResponse>(
-    'Failed to create Qualys job progress report'
-  ),
 
   outputs: {
     reportId: {

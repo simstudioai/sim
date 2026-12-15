@@ -2,11 +2,7 @@ import type {
   QualysGetRemediationInsightsParams,
   QualysGetRemediationInsightsResponse,
 } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmGetRemediationInsightsTool: InternalToolConfig<
@@ -39,16 +35,11 @@ export const qualysPmGetRemediationInsightsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_get_remediation_insights',
       accessToken: params.accessToken,
       domain: params.domain,
       pairs: params.pairs,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetRemediationInsightsResponse>(
-    'Failed to get Qualys remediation insights'
-  ),
 
   outputs: {
     insights: {

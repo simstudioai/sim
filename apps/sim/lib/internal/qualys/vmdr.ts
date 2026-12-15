@@ -1,4 +1,5 @@
 import { toRecord } from '@sim/utils/object'
+import { normalizeStringArray } from '@/lib/core/utils/arrays'
 import {
   type QualysCredential,
   readQualysJson,
@@ -6,7 +7,7 @@ import {
   sendQualysRequest,
 } from '@/lib/internal/qualys/client'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
-import { idTexts, num, text, texts } from '@/lib/internal/qualys/values'
+import { idTexts, num, text } from '@/lib/internal/qualys/values'
 import {
   parseQualysXml,
   type QualysXmlElement,
@@ -34,7 +35,7 @@ async function vmdrXml(
 ): Promise<QualysXmlElement> {
   const response = await sendQualysRequest(
     credential,
-    { service: 'vmdr', host: 'api', method: 'GET', path, query, accept: 'application/xml' },
+    { service: 'vmdr', method: 'GET', path, query, accept: 'application/xml' },
     signal
   )
   return parseQualysXml(await readQualysText(response, signal))
@@ -91,21 +92,13 @@ function hostIdentity(host: QualysXmlElement) {
   }
 }
 
-/** A QDS factor's date, which Qualys sends as epoch milliseconds in text. */
-function factorDate(value: string | undefined): number | null {
-  if (!value) return null
-  const parsed = Number(value)
-  return Number.isFinite(parsed) ? parsed : null
-}
-
 function detection(element: QualysXmlElement, includeResults: boolean) {
   const qds = xmlChild(element, 'QDS')
   const factors = xmlChildren(xmlChild(element, 'QDS_FACTORS'), 'QDS_FACTOR').map((factor) => ({
     name: factor.attributes.name ?? '',
     value: factor.text,
   }))
-  const factor = (name: string) =>
-    factors.find((item) => item.name.toLowerCase() === name.toLowerCase())?.value
+  const factorValues = new Map(factors.map((item) => [item.name.toLowerCase(), item.value]))
   const results = includeResults ? xmlText(element, 'RESULTS') : null
   return {
     uniqueVulnId: xmlText(element, 'UNIQUE_VULN_ID'),
@@ -123,12 +116,12 @@ function detection(element: QualysXmlElement, includeResults: boolean) {
     lastFixedDateTime: xmlText(element, 'LAST_FIXED_DATETIME'),
     isIgnored: xmlText(element, 'IS_IGNORED') === '1',
     isDisabled: xmlText(element, 'IS_DISABLED') === '1',
-    qds: qds?.text ? num(qds.text) : null,
+    qds: num(qds?.text),
     qdsSeverity: qds?.attributes.severity ?? null,
     qdsFactors: factors,
-    cisaVuln: factor('CISA_vuln')?.toUpperCase() === 'YES',
-    cisaDueDate: factorDate(factor('CISA_DUE_DATE')),
-    cisaAddedDate: factorDate(factor('CISA_ADDED_DATE')),
+    cisaVuln: factorValues.get('cisa_vuln')?.toUpperCase() === 'YES',
+    cisaDueDate: num(factorValues.get('cisa_due_date')),
+    cisaAddedDate: num(factorValues.get('cisa_added_date')),
     results: results ? results.slice(0, MAX_RESULTS_CHARS) : null,
     resultsTruncated: results !== null && results.length > MAX_RESULTS_CHARS,
   }
@@ -196,7 +189,7 @@ export async function listQualysHostDetections(
 export async function listQualysHosts(
   credential: QualysCredential,
   input: {
-    ids?: string
+    hostIds?: string
     idMin?: string
     osPattern?: string
     tagNames?: string
@@ -215,7 +208,7 @@ export async function listQualysHosts(
       show_trurisk: 1,
       show_tags: 1,
       truncation_limit: input.truncationLimit ?? 100,
-      ids: input.ids,
+      ids: input.hostIds,
       id_min: input.idMin,
       os_pattern: input.osPattern,
       ...tagQuery(input),
@@ -249,8 +242,8 @@ function links(parent: QualysXmlElement | undefined, name: string) {
 function cvss(element: QualysXmlElement | undefined) {
   if (!element) return null
   return {
-    base: num(xmlText(element, 'BASE')),
-    temporal: num(xmlText(element, 'TEMPORAL')),
+    base: xmlNumber(element, 'BASE'),
+    temporal: xmlNumber(element, 'TEMPORAL'),
     vector: xmlText(element, 'VECTOR_STRING'),
   }
 }
@@ -316,7 +309,6 @@ export async function getQualysCveScores(
     credential,
     {
       service: 'vmdr',
-      host: 'api',
       method: 'GET',
       path: '/api/3.0/fo/knowledge_base/qvs/',
       query: { action: 'list', cve: input.cves, details: input.details ?? 'All' },
@@ -345,7 +337,7 @@ export async function getQualysCveScores(
       trending: factorList(factors.trending),
       malwareNames: factorList(factors.malwareName),
       rti: factorList(factors.rti),
-      cisaVuln: texts(factors.cisaVuln).some((flag) => flag.toUpperCase() === 'YES'),
+      cisaVuln: normalizeStringArray(factors.cisaVuln).some((flag) => flag.toUpperCase() === 'YES'),
       cisaDueDate: num(factors.cisaDueDate),
       cisaAddedDate: num(factors.cisaAddedDate),
     }

@@ -1,5 +1,6 @@
 import { Parser } from 'htmlparser2'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
+import { num } from '@/lib/internal/qualys/values'
 
 /**
  * One XML element of a Qualys response, reduced to what the normalizers read. Names are
@@ -21,7 +22,6 @@ export interface QualysXmlElement {
 export function parseQualysXml(xml: string): QualysXmlElement {
   const root: QualysXmlElement = { name: '#document', attributes: {}, children: [], text: '' }
   const stack: QualysXmlElement[] = [root]
-  const textParts: string[][] = [[]]
   const parser = new Parser(
     {
       onopentag(name, attributes) {
@@ -33,16 +33,15 @@ export function parseQualysXml(xml: string): QualysXmlElement {
         }
         stack[stack.length - 1]?.children.push(element)
         stack.push(element)
-        textParts.push([])
       },
       ontext(text) {
-        textParts[textParts.length - 1]?.push(text)
+        const element = stack[stack.length - 1]
+        if (element) element.text += text
       },
       onclosetag() {
         if (stack.length <= 1) return
         const element = stack.pop()
-        const parts = textParts.pop()
-        if (element && parts) element.text = parts.join('').trim()
+        if (element) element.text = element.text.trim()
       },
     },
     { xmlMode: true, recognizeCDATA: true }
@@ -88,10 +87,7 @@ export function xmlText(parent: QualysXmlElement | undefined, name: string): str
   return text ? text : null
 }
 
-/** The integer text of the child named `name`, or `null` when it is absent or not a number. */
+/** The numeric text of the child named `name`, or `null` when it is absent or not a number. */
 export function xmlNumber(parent: QualysXmlElement | undefined, name: string): number | null {
-  const text = xmlText(parent, name)
-  if (text === null) return null
-  const value = Number(text)
-  return Number.isFinite(value) ? value : null
+  return num(xmlText(parent, name))
 }

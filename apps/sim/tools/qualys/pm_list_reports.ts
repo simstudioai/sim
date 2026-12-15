@@ -1,9 +1,5 @@
 import type { QualysListReportsParams, QualysListReportsResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmListReportsTool: InternalToolConfig<
@@ -31,16 +27,11 @@ export const qualysPmListReportsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_list_reports',
       accessToken: params.accessToken,
       domain: params.domain,
       limit: params.limit,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListReportsResponse>(
-    'Failed to list Qualys reports'
-  ),
 
   outputs: {
     reports: {

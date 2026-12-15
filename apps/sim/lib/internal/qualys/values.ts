@@ -1,5 +1,6 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { isRecordLike, toArray } from '@sim/utils/object'
+import { validatePathSegment } from '@/lib/core/security/input-validation'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
 
 /** The records in a JSON array; anything else in it is dropped. */
@@ -26,11 +27,6 @@ export function bool(value: unknown): boolean | null {
   return toBooleanOrNull(value)
 }
 
-/** The strings in a JSON array. */
-export function texts(value: unknown): string[] {
-  return toArray(value).filter((item): item is string => typeof item === 'string')
-}
-
 /** Ids that Qualys sends as numbers in one reply and strings in another, as strings. */
 export function idTexts(value: unknown): string[] {
   return toArray(value).flatMap((item) => {
@@ -43,8 +39,11 @@ export function idTexts(value: unknown): string[] {
 /** An id that goes into a URL path: letters, digits and dashes only, so it cannot leave its segment. */
 export function pathId(value: string, label: string): string {
   const trimmed = value.trim()
-  if (!/^[A-Za-z0-9-]{1,128}$/.test(trimmed)) {
-    throw new QualysOperationError(400, `${label} must contain only letters, digits and dashes`)
-  }
+  const result = validatePathSegment(trimmed, {
+    paramName: label,
+    maxLength: 128,
+    allowUnderscores: false,
+  })
+  if (!result.isValid) throw new QualysOperationError(400, result.error ?? `${label} is not valid`)
   return trimmed
 }

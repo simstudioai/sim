@@ -7,7 +7,7 @@ import {
   readResponseTextWithLimit,
 } from '@/lib/core/utils/stream-limits'
 import { QualysOperationError } from '@/lib/internal/qualys/errors'
-import { parseQualysXml, xmlPath, xmlText } from '@/lib/internal/qualys/xml'
+import { parseQualysXml, xmlChild, xmlText } from '@/lib/internal/qualys/xml'
 import { findQualysPlatform } from '@/tools/qualys/platforms'
 
 /**
@@ -17,10 +17,10 @@ import { findQualysPlatform } from '@/tools/qualys/platforms'
 const MAX_QUALYS_RESPONSE_BYTES = 8 * 1024 * 1024
 const MAX_ERROR_MESSAGE_LENGTH = 300
 
-/** Which Qualys host answers a call: the gateway (PM, CSAM) or the API server (`/api/` VMDR). */
-type QualysHost = 'gateway' | 'api'
-
-/** The family a call belongs to, used to explain a refusal in that family's own terms. */
+/**
+ * The family a call belongs to. VMDR calls go to the platform's API server and PM and CSAM calls
+ * to its gateway; a refusal is explained in the family's own terms.
+ */
 type QualysService = 'pm' | 'vmdr' | 'csam'
 
 export interface QualysCredential {
@@ -31,7 +31,6 @@ export interface QualysCredential {
 
 export interface QualysRequest {
   service: QualysService
-  host: QualysHost
   method: 'GET' | 'POST'
   path: string
   query?: Readonly<Record<string, string | number | boolean | undefined>>
@@ -44,7 +43,7 @@ function buildQualysUrl(credential: QualysCredential, request: QualysRequest): s
   const platform = findQualysPlatform(credential.domain)
   if (!platform)
     throw new QualysOperationError(400, 'The Qualys credential names an unknown platform')
-  const host = request.host === 'api' ? platform.apiServer : platform.gateway
+  const host = request.service === 'vmdr' ? platform.apiServer : platform.gateway
   const url = new URL(`https://${host}${request.path}`)
   for (const [key, value] of Object.entries(request.query ?? {})) {
     if (value !== undefined && value !== '') url.searchParams.set(key, String(value))
@@ -66,7 +65,7 @@ export async function sendQualysRequest(
     Accept: request.accept,
     Authorization: `Bearer ${credential.accessToken}`,
   }
-  if (request.host === 'api') headers['X-Requested-With'] = 'Sim'
+  if (request.service === 'vmdr') headers['X-Requested-With'] = 'Sim'
   if (request.json !== undefined) headers['Content-Type'] = 'application/json'
   const response = await outboundFetch(buildQualysUrl(credential, request), {
     method: request.method,
@@ -111,25 +110,16 @@ export async function readQualysJson(response: Response, signal?: AbortSignal): 
   }
 }
 
-function headerSeconds(response: Response, name: string): number | undefined {
-  const raw = response.headers.get(name)
-  if (raw === null) return undefined
-  const value = Number(raw.trim())
-  return Number.isFinite(value) && value >= 0 ? Math.ceil(value) : undefined
-}
-
 /**
  * Seconds until the limit lifts: Qualys's own `X-RateLimit-ToWait-Sec`, else a standard
  * `Retry-After`.
  */
 function retryAfterSeconds(response: Response): number | undefined {
-  const toWait = headerSeconds(response, 'x-ratelimit-towait-sec')
-  if (toWait !== undefined) return toWait
-  const retryAfterMs = parseRetryAfter(
-    response.headers.get('retry-after'),
-    Number.POSITIVE_INFINITY
-  )
-  return retryAfterMs === null ? undefined : Math.ceil(retryAfterMs / 1000)
+  for (const header of ['x-ratelimit-towait-sec', 'retry-after']) {
+    const waitMs = parseRetryAfter(response.headers.get(header), Number.POSITIVE_INFINITY)
+    if (waitMs !== null) return Math.ceil(waitMs / 1000)
+  }
+  return undefined
 }
 
 /** The provider's own message: `SIMPLE_RETURN` text for `/api/`, a message field for JSON. */
@@ -137,7 +127,7 @@ function providerMessage(body: string): { message?: string; code?: string } {
   const trimmed = body.trim()
   if (trimmed.startsWith('<')) {
     try {
-      const response = xmlPath(parseQualysXml(trimmed), 'RESPONSE')
+      const response = xmlChild(parseQualysXml(trimmed), 'RESPONSE')
       return {
         message: xmlText(response, 'TEXT') ?? undefined,
         code: xmlText(response, 'CODE') ?? undefined,

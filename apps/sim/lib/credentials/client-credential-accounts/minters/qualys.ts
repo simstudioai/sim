@@ -1,4 +1,4 @@
-import { isRecordLike } from '@sim/utils/object'
+import { decodeJwt } from 'jose'
 import { readResponseTextWithLimit } from '@/lib/core/utils/stream-limits'
 import {
   QUALYS_AUTH_METHODS,
@@ -39,10 +39,7 @@ function unavailable(reason: string): TokenServiceAccountValidationError {
 /** The token's `exp` claim in seconds, or `undefined` when the payload cannot be read. */
 function readExpiryClaim(token: string): number | undefined {
   try {
-    const payload: unknown = JSON.parse(
-      Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')
-    )
-    const exp = isRecordLike(payload) ? payload.exp : undefined
+    const { exp } = decodeJwt(token)
     return typeof exp === 'number' && Number.isFinite(exp) ? exp : undefined
   } catch {
     return undefined

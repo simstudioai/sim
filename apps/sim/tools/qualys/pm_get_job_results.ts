@@ -3,11 +3,7 @@ import {
   qualysJobResultsOutputs,
 } from '@/tools/qualys/outputs'
 import type { QualysGetJobResultsParams, QualysGetJobResultsResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysPmGetJobResultsTool: InternalToolConfig<
@@ -65,7 +61,6 @@ export const qualysPmGetJobResultsTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_pm_get_job_results',
       accessToken: params.accessToken,
       domain: params.domain,
       jobId: params.jobId,
@@ -76,10 +71,6 @@ export const qualysPmGetJobResultsTool: InternalToolConfig<
       pageSize: params.pageSize,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetJobResultsResponse>(
-    'Failed to get Qualys patch job results'
-  ),
 
   outputs: {
     ...qualysJobResultsOutputs(QUALYS_PM_DEVICE_RESULT_OUTPUT_PROPERTIES),

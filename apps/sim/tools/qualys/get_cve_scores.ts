@@ -1,10 +1,6 @@
 import { QUALYS_CVE_SCORE_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetCveScoresParams, QualysGetCveScoresResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysGetCveScoresTool: InternalToolConfig<
@@ -38,17 +34,12 @@ export const qualysGetCveScoresTool: InternalToolConfig<
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_get_cve_scores',
       accessToken: params.accessToken,
       domain: params.domain,
       cves: params.cves,
       details: params.details,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysGetCveScoresResponse>(
-    'Failed to get Qualys CVE scores'
-  ),
 
   outputs: {
     scores: {

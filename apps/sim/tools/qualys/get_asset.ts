@@ -1,10 +1,6 @@
 import { QUALYS_CSAM_ASSET_OUTPUT_PROPERTIES } from '@/tools/qualys/outputs'
 import type { QualysGetAssetParams, QualysGetAssetResponse } from '@/tools/qualys/types'
-import {
-  createQualysTransformResponse,
-  QUALYS_CREDENTIAL_OAUTH,
-  QUALYS_CREDENTIAL_PARAMS,
-} from '@/tools/qualys/utils'
+import { QUALYS_CREDENTIAL_OAUTH, QUALYS_CREDENTIAL_PARAMS } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
 export const qualysGetAssetTool: InternalToolConfig<QualysGetAssetParams, QualysGetAssetResponse> =
@@ -36,17 +32,12 @@ export const qualysGetAssetTool: InternalToolConfig<QualysGetAssetParams, Qualys
 
     operation: {
       input: (params) => ({
-        operation: 'qualys_get_asset',
         accessToken: params.accessToken,
         domain: params.domain,
         assetId: params.assetId,
         includeSoftware: params.includeSoftware,
       }),
     },
-
-    transformResponse: createQualysTransformResponse<QualysGetAssetResponse>(
-      'Failed to get Qualys asset'
-    ),
 
     outputs: {
       asset: {

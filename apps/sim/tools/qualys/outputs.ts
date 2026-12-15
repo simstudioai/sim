@@ -75,17 +75,38 @@ export const QUALYS_PM_JOB_DETAIL_OUTPUT_PROPERTIES: Record<string, OutputProper
   completionPercent: nullableNumber('Percent of the current run complete'),
 }
 
+/** The device fields Patch Management and mitigation job results share. */
+const DEVICE_RESULT_ASSET_PROPERTIES: Record<string, OutputProperty> = {
+  id: nullableString('Patch Management asset ID'),
+  name: nullableString('Device name'),
+  operatingSystem: nullableString('Operating system'),
+  lastLoggedOnUser: nullableString('Last user to log on'),
+  tagIds: stringList('Tag IDs on the device'),
+  addresses: stringList('IP addresses of the device'),
+}
+
+/** The result fields Patch Management and mitigation job results share. */
+const DEVICE_RESULT_PROPERTIES: Record<string, OutputProperty> = {
+  status: nullableString('Result status as Qualys names it, such as Completed With Failure'),
+  statusLabel: nullableString('What the status means, in plain words'),
+  statusCode: nullableString('Qualys status code'),
+  startDateTime: nullableNumber('Run start on the device, in epoch milliseconds'),
+  endDateTime: nullableNumber('Run end on the device, in epoch milliseconds'),
+  statusDateTime: nullableNumber('When the status last changed, in epoch milliseconds'),
+  scanDateTime: nullableNumber('Last scan of the device, in epoch milliseconds'),
+  failedActionsCount: nullableNumber('Failed actions'),
+  successfulActionsCount: nullableNumber('Successful actions'),
+  skippedActionsCount: nullableNumber('Skipped actions'),
+  jobInstanceId: nullableNumber('Run this result belongs to'),
+  osIdentifier: nullableString('Operating system identifier'),
+}
+
 export const QUALYS_PM_DEVICE_RESULT_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
   asset: {
     type: 'object',
     description: 'The device',
     properties: {
-      id: nullableString('Patch Management asset ID'),
-      name: nullableString('Device name'),
-      operatingSystem: nullableString('Operating system'),
-      lastLoggedOnUser: nullableString('Last user to log on'),
-      tagIds: stringList('Tag IDs on the device'),
-      addresses: stringList('IP addresses of the device'),
+      ...DEVICE_RESULT_ASSET_PROPERTIES,
       installedPatches: nullableNumber('Patches installed in this run'),
       failedPatches: nullableNumber('Patches that failed in this run'),
       supersededPatches: nullableNumber('Patches skipped as superseded'),
@@ -94,24 +115,13 @@ export const QUALYS_PM_DEVICE_RESULT_OUTPUT_PROPERTIES: Record<string, OutputPro
       pendingReboot: nullableNumber('Patches waiting for a reboot'),
     },
   },
-  status: nullableString('Result status as Qualys names it, such as Completed With Failure'),
-  statusLabel: nullableString('What the status means, in plain words'),
-  statusCode: nullableString('Qualys status code'),
-  startDateTime: nullableNumber('Run start on the device, in epoch milliseconds'),
-  endDateTime: nullableNumber('Run end on the device, in epoch milliseconds'),
-  statusDateTime: nullableNumber('When the status last changed, in epoch milliseconds'),
+  ...DEVICE_RESULT_PROPERTIES,
   jobSentOn: nullableNumber('When the job reached the agent, in epoch milliseconds'),
-  scanDateTime: nullableNumber('Last patch scan of the device, in epoch milliseconds'),
   installed: stringList('Patch IDs installed'),
   failed: stringList('Patch IDs that failed'),
   superseded: stringList('Patch IDs skipped as superseded'),
   notApplicable: stringList('Patch IDs that did not apply'),
-  failedActionsCount: nullableNumber('Failed actions'),
-  successfulActionsCount: nullableNumber('Successful actions'),
-  skippedActionsCount: nullableNumber('Skipped actions'),
-  jobInstanceId: nullableNumber('Run this result belongs to'),
   runId: nullableNumber('Run number'),
-  osIdentifier: nullableString('Operating system identifier'),
   pendingForRebootInAnotherJob: nullableBoolean('Whether another job holds a pending reboot'),
   pendingForRebootInAnotherJobName: nullableString('Name of the job holding the reboot'),
 }
@@ -172,31 +182,9 @@ export const QUALYS_PM_ASSET_OUTPUT_PROPERTIES: Record<string, OutputProperty> =
 }
 
 export const QUALYS_MITIGATION_DEVICE_RESULT_OUTPUT_PROPERTIES: Record<string, OutputProperty> = {
-  asset: {
-    type: 'object',
-    description: 'The device',
-    properties: {
-      id: nullableString('Asset ID'),
-      name: nullableString('Device name'),
-      operatingSystem: nullableString('Operating system'),
-      lastLoggedOnUser: nullableString('Last user to log on'),
-      tagIds: stringList('Tag IDs on the device'),
-      addresses: stringList('IP addresses of the device'),
-    },
-  },
-  status: nullableString('Result status as Qualys names it'),
-  statusLabel: nullableString('What the status means, in plain words'),
-  statusCode: nullableString('Qualys status code'),
-  startDateTime: nullableNumber('Run start on the device, in epoch milliseconds'),
-  endDateTime: nullableNumber('Run end on the device, in epoch milliseconds'),
-  statusDateTime: nullableNumber('When the status last changed, in epoch milliseconds'),
-  scanDateTime: nullableNumber('Last scan of the device, in epoch milliseconds'),
-  failedActionsCount: nullableNumber('Failed mitigation actions'),
-  successfulActionsCount: nullableNumber('Successful mitigation actions'),
-  skippedActionsCount: nullableNumber('Skipped mitigation actions'),
+  asset: { type: 'object', description: 'The device', properties: DEVICE_RESULT_ASSET_PROPERTIES },
+  ...DEVICE_RESULT_PROPERTIES,
   partialActionsCount: nullableNumber('Partly applied mitigation actions'),
-  jobInstanceId: nullableNumber('Run this result belongs to'),
-  osIdentifier: nullableString('Operating system identifier'),
 }
 
 /** The envelope of a job results page, around the per-device result shape. */

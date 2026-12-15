@@ -557,8 +557,6 @@ export const QualysBlock: BlockConfig = {
             return { details: blockFieldOrToolArg(context, params.kbDetails, params.details) }
           case 'get_cve_scores':
             return { details: blockFieldOrToolArg(context, params.qvsDetails, params.details) }
-          case 'list_hosts':
-            return { ids: blockFieldOrToolArg(context, params.hostIds, params.ids) }
           default:
             return {}
         }

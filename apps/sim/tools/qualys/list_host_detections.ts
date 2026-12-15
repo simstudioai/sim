@@ -7,9 +7,9 @@ import type {
   QualysListHostDetectionsResponse,
 } from '@/tools/qualys/types'
 import {
-  createQualysTransformResponse,
   QUALYS_CREDENTIAL_OAUTH,
   QUALYS_CREDENTIAL_PARAMS,
+  QUALYS_HOST_FILTER_PARAMS,
 } from '@/tools/qualys/utils'
 import type { InternalToolConfig } from '@/tools/types'
 
@@ -55,54 +55,17 @@ export const qualysListHostDetectionsTool: InternalToolConfig<
       description:
         'Only detections updated since this UTC date, YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ',
     },
-    osPattern: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description:
-        'Only hosts whose operating system matches this regular expression, for example ^Windows',
-    },
-    hostIds: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Only these VMDR host IDs, comma separated, ranges allowed',
-    },
-    idMin: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: "Start from this host ID; pass the previous page's nextIdMin",
-    },
-    tagNames: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Only hosts with these asset tags, comma separated tag names',
-    },
-    tagMatch: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'With tagNames: any (default) or all',
-    },
+    ...QUALYS_HOST_FILTER_PARAMS,
     includeResults: {
       type: 'boolean',
       required: false,
       visibility: 'user-or-llm',
       description: "Include each detection's scan evidence (longer output)",
     },
-    truncationLimit: {
-      type: 'number',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Hosts per page, 1 to 1000 (default 100)',
-    },
   },
 
   operation: {
     input: (params) => ({
-      operation: 'qualys_list_host_detections',
       accessToken: params.accessToken,
       domain: params.domain,
       qids: params.qids,
@@ -118,10 +81,6 @@ export const qualysListHostDetectionsTool: InternalToolConfig<
       truncationLimit: params.truncationLimit,
     }),
   },
-
-  transformResponse: createQualysTransformResponse<QualysListHostDetectionsResponse>(
-    'Failed to list Qualys host detections'
-  ),
 
   outputs: {
     hosts: {
