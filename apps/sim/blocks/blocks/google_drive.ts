@@ -2218,6 +2218,12 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
         const effectiveDriveId =
           operation === 'list' ? listDriveId : operation === 'search' ? searchDriveId : undefined
 
+        /** The block's own field, trimmed; the model's same-named arg only when it is blank. */
+        const fieldOrToolArg = (field: unknown, toolParam: string) => {
+          const value = blockFieldOrToolArg(context, field, rest[toolParam])
+          return typeof value === 'string' ? value.trim() || undefined : value
+        }
+
         const isShare = operation === 'share'
         const isUserOrGroupShare = isShare && (shareType === 'user' || shareType === 'group')
         const isDomainOrAnyoneShare = isShare && (shareType === 'domain' || shareType === 'anyone')
@@ -2249,6 +2255,12 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           operation === 'update_permission'
             ? trimmedOf(blockFieldOrToolArg(context, updatePermissionRole, rest.role))
             : rest.role
+
+        const isBlank = (value: unknown) => value === undefined || value === null || value === ''
+        const rolePinned =
+          operation === 'update_permission'
+            ? Boolean(updatePermissionRole)
+            : operation === 'share' && Boolean(context?.pinnedParams?.has('role'))
 
         let operationParams: Record<string, unknown> = {}
         switch (operation) {
@@ -2338,23 +2350,39 @@ Return ONLY the JSON array - no explanations, no markdown code blocks, no extra 
           pageToken: effectivePageToken?.trim() || undefined,
           query: effectiveQuery,
           mimeType: effectiveMimeType === 'auto' ? undefined : effectiveMimeType,
-          type: shareType,
           starred: starredValue,
           sendNotification: sendNotificationValue,
           removeFromCurrent: removeFromCurrentValue,
           includeRevisions: includeRevisionsValue,
           includeDeleted: includeDeletedValue,
           transferOwnership: effectiveRole === 'owner' ? true : undefined,
-          orderBy: effectiveOrderBy?.trim() || undefined,
-          driveId: effectiveDriveId?.trim() || undefined,
-          startModifiedTime:
-            operation === 'list_comments'
-              ? commentsStartModifiedTime?.trim() || undefined
-              : undefined,
-          expirationTime: isUserOrGroupShare ? shareExpirationTime?.trim() || undefined : undefined,
           allowFileDiscovery: allowFileDiscoveryValue,
           moveToNewOwnersRoot: moveToNewOwnersRootValue,
           ...rest,
+          orderBy: fieldOrToolArg(effectiveOrderBy, 'orderBy'),
+          driveId: fieldOrToolArg(effectiveDriveId, 'driveId'),
+          type: fieldOrToolArg(shareType, 'type'),
+          startModifiedTime:
+            operation === 'list_comments'
+              ? fieldOrToolArg(commentsStartModifiedTime, 'startModifiedTime')
+              : rest.startModifiedTime,
+          expirationTime: isUserOrGroupShare
+            ? fieldOrToolArg(shareExpirationTime, 'expirationTime')
+            : rest.expirationTime,
+          // A role the row pins decides the ownership transfer; the model's flag cannot add one.
+          ...(rolePinned &&
+            isToolCall(context) && {
+              transferOwnership: effectiveRole === 'owner' ? true : undefined,
+            }),
+          // The row's sharing switches beat the model's same-named flags.
+          ...(isShare &&
+            isToolCall(context) &&
+            !isBlank(shareAllowFileDiscovery) && { allowFileDiscovery: allowFileDiscoveryValue }),
+          ...(isShare &&
+            isToolCall(context) &&
+            !isBlank(shareMoveToNewOwnersRoot) && {
+              moveToNewOwnersRoot: moveToNewOwnersRootValue,
+            }),
           ...operationParams,
         }
       },

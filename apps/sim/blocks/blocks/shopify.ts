@@ -1,8 +1,9 @@
 import { ShopifyIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import type { BlockConfig, BlockMeta } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, BlockToolParamsContext } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
   parseOptionalNumberInput,
@@ -34,6 +35,25 @@ function parseTagList(value: unknown): string[] | undefined {
     .split(',')
     .map((tag) => tag.trim())
     .filter(Boolean)
+}
+
+/**
+ * A cancellation's refund. The row's own Refund Method comes first. On a tool call the row's
+ * "refund to the original payment" switch then beats the model's method; the canvas keeps its
+ * stored method ahead of the switch.
+ */
+function cancelRefundMethod(
+  params: Record<string, unknown>,
+  context: BlockToolParamsContext | undefined
+): unknown {
+  const originalPayment =
+    parseOptionalBooleanInput(params.refundOriginalPayment) === true
+      ? { originalPaymentMethodsRefund: true }
+      : undefined
+  const methodFromModel = isToolCall(context) && !context?.pinnedParams?.has('refundMethod')
+  return methodFromModel
+    ? (originalPayment ?? (params.refundMethod || undefined))
+    : params.refundMethod || originalPayment
 }
 
 export const ShopifyBlock: BlockConfig = {
@@ -1661,10 +1681,11 @@ export const ShopifyBlock: BlockConfig = {
               ...baseParams,
               sortKey: params.ordersSortKey || toolCallArg(context, params.sortKey),
               first,
-              status:
-                params.orderStatus && params.orderStatus !== 'any'
-                  ? params.orderStatus
-                  : toolCallArg(context, params.status),
+              status: params.orderStatus
+                ? params.orderStatus === 'any'
+                  ? undefined
+                  : params.orderStatus
+                : toolCallArg(context, params.status),
               query: params.orderQuery?.trim() || toolCallArg(context, params.query),
             }
 
@@ -1699,11 +1720,7 @@ export const ShopifyBlock: BlockConfig = {
                 notifyCustomer:
                   parseOptionalBooleanInput(params.cancelNotifyCustomer) ??
                   toolCallArg(context, parseOptionalBooleanInput(params.notifyCustomer)),
-                refundMethod:
-                  params.refundMethod ||
-                  (parseOptionalBooleanInput(params.refundOriginalPayment) === true
-                    ? { originalPaymentMethodsRefund: true }
-                    : undefined),
+                refundMethod: cancelRefundMethod(params, context),
                 staffNote: params.staffNote?.trim(),
               }
             }
