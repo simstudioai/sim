@@ -1,3 +1,4 @@
+import { sleep } from '@sim/utils/helpers'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readAirtable, searchAirtable } from '@/lib/sim-search/live/airtable'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
@@ -258,7 +259,7 @@ describe('Airtable live search boundary', () => {
     const starts: number[] = []
     const { client } = airtable(async (path) => {
       starts.push(Date.now())
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await sleep(100)
       return path.endsWith('/tables')
         ? { tables: Array.from({ length: 12 }, (_, index) => table(tableId(index))) }
         : { records: [] }
@@ -282,7 +283,7 @@ describe('Airtable live search boundary', () => {
     const { client, calls } = airtable(async (path) => {
       if (path.endsWith('/tables'))
         return { tables: Array.from({ length: 12 }, (_, index) => table(tableId(index))) }
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await sleep(100)
       return httpError(429)
     })
     const search = searchAirtable(client, {
