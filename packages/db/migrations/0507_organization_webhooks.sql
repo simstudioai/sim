@@ -1,7 +1,8 @@
 -- Organization webhooks (SIM-1247): endpoints an organization registers, the events it emits, and
 -- each event's deliveries, plus the function that records an event and the `permissions` triggers
 -- that call it for workspace membership changes. `scripts/apply-organization-webhook-triggers.ts`
--- installs the same function and triggers on push-managed databases; keep the two in step.
+-- reads the function and trigger statements below, from the first function to COMMIT, and applies
+-- them to push-managed databases.
 --
 -- Additive: three new tables, two new functions, and two new row triggers on `permissions` that
 -- write only to the new tables and `outbox_event`. The deployed app never reads the new tables, and
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_endpoint" (
 	"disabled_reason" text,
 	"disabled_at" timestamp,
 	"failing_since" timestamp,
+	"last_failure_at" timestamp,
 	"last_success_at" timestamp,
 	"created_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
@@ -41,8 +43,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_event" (
 	"organization_id" text NOT NULL,
 	"type" text NOT NULL,
 	"payload" jsonb NOT NULL,
-	"created_at" timestamp DEFAULT now() NOT NULL,
-	CONSTRAINT "organization_webhook_event_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action
+	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "organization_webhook_delivery" (

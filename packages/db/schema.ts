@@ -1797,8 +1797,12 @@ export const organizationWebhookEndpoint = pgTable(
       .default('active'),
     disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
     disabledAt: timestamp('disabled_at'),
-    /** When the current run of failed attempts began; any successful attempt clears it. */
+    /**
+     * When the current run of failed attempts began. Any success clears it, and so does a failure
+     * long enough after the previous one that the run was not continuous.
+     */
     failingSince: timestamp('failing_since'),
+    lastFailureAt: timestamp('last_failure_at'),
     lastSuccessAt: timestamp('last_success_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -1827,15 +1831,15 @@ export const organizationWebhookEndpoint = pgTable(
 
 /**
  * One organization event, stored as the exact envelope every endpoint receives (`payload`), so
- * its id stays the same across retries and redeliveries. Pruned after 30 days.
+ * its id stays the same across retries and redeliveries. Pruned after 30 days, which is also what
+ * removes a deleted organization's events: `organization_id` has no foreign key, so recording an
+ * event from a membership change never locks the organization row.
  */
 export const organizationWebhookEvent = pgTable(
   'organization_webhook_event',
   {
     id: text('id').primaryKey(),
-    organizationId: text('organization_id')
-      .notNull()
-      .references(() => organization.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id').notNull(),
     type: text('type').notNull(),
     payload: jsonb('payload').notNull(),
     createdAt: timestamp('created_at').notNull().defaultNow(),

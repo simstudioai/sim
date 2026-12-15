@@ -9,7 +9,7 @@ import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, arrayContains, eq, sql } from 'drizzle-orm'
+import { and, arrayContains, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -40,12 +40,22 @@ const RETRY_DELAYS_MS = [
   2 * 60 * 60_000,
   4 * 60 * 60_000,
 ]
+/**
+ * A failure this long after the endpoint's previous one starts a new failing run rather than
+ * extending the current one: longer than the widest retry gap (4 hours plus jitter), so one
+ * delivery's retries keep a run going but an endpoint that failed days ago and then went quiet
+ * is not counted as failing ever since.
+ */
+const FAILING_RUN_GAP_MS = 5 * 60 * 60_000
 /** A backstop only: the delivery window ends every delivery long before this many attempts. */
 const DELIVER_MAX_ATTEMPTS = 50
-const ATTEMPT_TIMEOUT_MS = 10_000
+/** Kept short: attempts run in the shared outbox worker, one at a time. */
+const ATTEMPT_TIMEOUT_MS = 5_000
 const MAX_RESPONSE_BYTES = 64 * 1024
 const MAX_ERROR_LENGTH = 500
 const USER_AGENT = 'Sim-Webhooks/1.0'
+/** How stale `last_success_at` may get before a success rewrites it. */
+const LAST_SUCCESS_RESOLUTION_MS = 60_000
 
 type DeliveryExecutor = Pick<typeof db, 'insert' | 'update'>
 
@@ -253,10 +263,23 @@ async function recordSuccessfulAttempt(
   attemptedAt: Date
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    // Locks the endpoint first, like every writer of both, and only while it has state to clear.
     await tx
       .update(organizationWebhookEndpoint)
-      .set({ lastSuccessAt: attemptedAt, failingSince: null })
-      .where(eq(organizationWebhookEndpoint.id, target.endpointId))
+      .set({ lastSuccessAt: attemptedAt, failingSince: null, lastFailureAt: null })
+      .where(
+        and(
+          eq(organizationWebhookEndpoint.id, target.endpointId),
+          or(
+            isNotNull(organizationWebhookEndpoint.failingSince),
+            isNull(organizationWebhookEndpoint.lastSuccessAt),
+            lt(
+              organizationWebhookEndpoint.lastSuccessAt,
+              new Date(attemptedAt.getTime() - LAST_SUCCESS_RESOLUTION_MS)
+            )
+          )
+        )
+      )
     await tx
       .update(organizationWebhookDelivery)
       .set({
@@ -268,7 +291,12 @@ async function recordSuccessfulAttempt(
         nextAttemptAt: null,
         completedAt: attemptedAt,
       })
-      .where(eq(organizationWebhookDelivery.id, target.id))
+      .where(
+        and(
+          eq(organizationWebhookDelivery.id, target.id),
+          eq(organizationWebhookDelivery.status, 'pending')
+        )
+      )
   })
 }
 
@@ -294,7 +322,14 @@ async function recordFailedAttempt(
     const [endpoint] = await tx
       .update(organizationWebhookEndpoint)
       .set({
-        failingSince: sql`coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAt.toISOString()}::timestamp)`,
+        failingSince: sql`case
+          when ${organizationWebhookEndpoint.failingSince} is null
+            or ${organizationWebhookEndpoint.lastFailureAt} is null
+            or ${organizationWebhookEndpoint.lastFailureAt} < ${new Date(attemptedAt.getTime() - FAILING_RUN_GAP_MS).toISOString()}::timestamp
+          then ${attemptedAt.toISOString()}::timestamp
+          else ${organizationWebhookEndpoint.failingSince}
+        end`,
+        lastFailureAt: attemptedAt,
       })
       .where(
         and(

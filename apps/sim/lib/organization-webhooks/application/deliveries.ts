@@ -246,6 +246,10 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
           'A delivery of this event to this endpoint is already pending'
         )
       }
+      /** The event was pruned between reading the delivery and inserting its redelivery. */
+      if (getPostgresErrorCode(error) === '23503') {
+        throw new OrchestrationError('not_found', 'Delivery not found')
+      }
       throw error
     }
   },

@@ -64,6 +64,12 @@ function presentEndpoint(row: EndpointRow): V2OrganizationWebhook {
   }
 }
 
+/** The URL as audit entries record it: without credentials, query or fragment, which can carry tokens. */
+function auditableUrl(url: string): string {
+  const parsed = new URL(url)
+  return `${parsed.origin}${parsed.pathname}`
+}
+
 /** Organization keys get the same Enterprise entitlement gate, through the same check. */
 async function assertWebhooksEntitled(organizationId: string): Promise<void> {
   if (!(await isOrganizationFeatureEntitled(organizationId, true, db, { onError: 'throw' }))) {
@@ -188,9 +194,9 @@ export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         {
           action: AuditAction.ORGANIZATION_WEBHOOK_CREATED,
           resourceId: created.id,
-          resourceName: created.url,
+          resourceName: auditableUrl(created.url),
           description: 'Registered an organization webhook endpoint',
-          metadata: { url: created.url, eventTypes: created.eventTypes },
+          metadata: { url: auditableUrl(created.url), eventTypes: created.eventTypes },
         }
       )
       return created
@@ -214,12 +220,20 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
       const [updated] = await tx
         .update(organizationWebhookEndpoint)
         .set({
-          ...(input.url !== undefined ? { url: input.url } : {}),
+          ...(input.url !== undefined && input.url !== current.url
+            ? { url: input.url, failingSince: null, lastFailureAt: null }
+            : {}),
           ...(input.eventTypes !== undefined ? { eventTypes: input.eventTypes } : {}),
           ...(input.description !== undefined ? { description: input.description || null } : {}),
           ...(disabling ? { status: 'disabled', disabledReason: 'manual', disabledAt: now } : {}),
           ...(enabling
-            ? { status: 'active', disabledReason: null, disabledAt: null, failingSince: null }
+            ? {
+                status: 'active',
+                disabledReason: null,
+                disabledAt: null,
+                failingSince: null,
+                lastFailureAt: null,
+              }
             : {}),
           updatedAt: now,
         })
@@ -233,10 +247,10 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         {
           action: AuditAction.ORGANIZATION_WEBHOOK_UPDATED,
           resourceId: updated.id,
-          resourceName: updated.url,
+          resourceName: auditableUrl(updated.url),
           description: 'Updated an organization webhook endpoint',
           metadata: {
-            ...(input.url !== undefined ? { url: updated.url } : {}),
+            ...(input.url !== undefined ? { url: auditableUrl(updated.url) } : {}),
             ...(input.eventTypes !== undefined ? { eventTypes: updated.eventTypes } : {}),
             ...(input.description !== undefined ? { descriptionChanged: true } : {}),
             ...(input.enabled !== undefined ? { enabled: updated.status === 'active' } : {}),
@@ -278,7 +292,7 @@ export const deleteOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         {
           action: AuditAction.ORGANIZATION_WEBHOOK_DELETED,
           resourceId: deleted.id,
-          resourceName: deleted.url,
+          resourceName: auditableUrl(deleted.url),
           description: 'Deleted an organization webhook endpoint',
         }
       )
@@ -323,7 +337,7 @@ export const rotateOrganizationWebhookSecret = defineAuthorizedOrganizationUseCa
         {
           action: AuditAction.ORGANIZATION_WEBHOOK_SECRET_ROTATED,
           resourceId: rotated.id,
-          resourceName: rotated.url,
+          resourceName: auditableUrl(rotated.url),
           description: 'Rotated an organization webhook signing secret',
           metadata: { expirePreviousNow: Boolean(input.expirePreviousNow) },
         }

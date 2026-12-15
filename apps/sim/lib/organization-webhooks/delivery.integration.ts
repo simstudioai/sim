@@ -41,6 +41,7 @@ import {
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 import { organizationWebhookOutboxHandlers } from '@/lib/organization-webhooks/outbox'
+import { pruneOrganizationWebhookHistory } from '@/lib/organization-webhooks/retention'
 
 const HOUR_MS = 60 * 60_000
 
@@ -431,7 +432,10 @@ describe('organization webhooks in PostgreSQL', () => {
       const third = await emitAndFanOut()
       await db
         .update(organizationWebhookEndpoint)
-        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS) })
+        .set({
+          failingSince: new Date(Date.now() - 73 * HOUR_MS),
+          lastFailureAt: new Date(Date.now() - HOUR_MS),
+        })
         .where(eq(organizationWebhookEndpoint.id, endpoint.id))
 
       await Promise.all([attempt(first.deliveryIds[0]), attempt(second.deliveryIds[0])])
@@ -452,6 +456,45 @@ describe('organization webhooks in PostgreSQL', () => {
       }
       expect(await attempt(third.deliveryIds[0])).toBe('completed')
       expect(received).toHaveLength(2)
+    })
+
+    it('starts a new failing run after a quiet gap instead of turning the endpoint off', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const { deliveryIds } = await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({
+          failingSince: new Date(Date.now() - 100 * HOUR_MS),
+          lastFailureAt: new Date(Date.now() - 76 * HOUR_MS),
+        })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      expect(await attempt(deliveryIds[0])).toBe('pending')
+      const stored = await readEndpoint(endpoint.id)
+      expect(stored.status).toBe('active')
+      expect(Date.now() - (stored.failingSince?.getTime() ?? 0)).toBeLessThan(60_000)
+    })
+
+    it('prunes events past 30 days with their deliveries, keeping any still pending', async () => {
+      await createEndpoint()
+      const settled = await emitAndFanOut()
+      await attempt(settled.deliveryIds[0])
+      const pending = await emitAndFanOut()
+      await db
+        .update(organizationWebhookEvent)
+        .set({ createdAt: new Date(Date.now() - 31 * 24 * HOUR_MS) })
+        .where(inArray(organizationWebhookEvent.id, [settled.eventId, pending.eventId]))
+
+      await pruneOrganizationWebhookHistory()
+
+      const remaining = await db
+        .select({ id: organizationWebhookEvent.id })
+        .from(organizationWebhookEvent)
+        .where(inArray(organizationWebhookEvent.id, [settled.eventId, pending.eventId]))
+      expect(remaining).toEqual([{ id: pending.eventId }])
+      expect(await readDelivery(settled.deliveryIds[0])).toBeUndefined()
+      expect((await readDelivery(pending.deliveryIds[0])).status).toBe('pending')
     })
 
     it('signs with both secrets after a rotation until the previous one is expired', async () => {

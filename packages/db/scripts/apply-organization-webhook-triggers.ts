@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
@@ -6,7 +8,7 @@ import postgres from 'postgres'
  * this after every push) never receive the raw SQL that versioned migrations install, so
  * workspace membership changes would emit no organization webhook events there. This applies the
  * current `enqueue_organization_webhook_event` function and the `permissions` triggers that call
- * it, from migration `0507_organization_webhooks.sql`, idempotently. On a migrated database every
+ * it, read from migration `0507_organization_webhooks.sql`, idempotently. On a migrated database every
  * statement replaces an object with its identical self.
  */
 const logger = createLogger('OrganizationWebhookTriggers')
@@ -24,106 +26,26 @@ const sql = postgres(url, {
   connection: { application_name: 'sim-organization-webhook-triggers' },
 })
 
-const TRIGGER_SQL = `
-CREATE OR REPLACE FUNCTION enqueue_organization_webhook_event(
-    p_organization_id text,
-    p_type text,
-    p_data jsonb
-)
-RETURNS text AS $$
-DECLARE
-    v_id text;
-    v_created_at timestamp := now() AT TIME ZONE 'UTC';
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM organization_webhook_endpoint
-        WHERE organization_id = p_organization_id
-          AND status = 'active'
-          AND p_type = ANY (event_types)
-    ) THEN
-        RETURN NULL;
-    END IF;
-
-    v_id := 'evt_' || replace(gen_random_uuid()::text, '-', '');
-
-    INSERT INTO organization_webhook_event (id, organization_id, type, payload, created_at)
-    VALUES (
-        v_id,
-        p_organization_id,
-        p_type,
-        jsonb_build_object(
-            'id', v_id,
-            'type', p_type,
-            'createdAt', to_char(v_created_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-            'organizationId', p_organization_id,
-            'data', p_data
-        ),
-        v_created_at
-    );
-
-    INSERT INTO outbox_event (id, event_type, payload, max_attempts, available_at)
-    VALUES (
-        'organization-webhook.fanout:' || v_id,
-        'organization-webhook.fanout',
-        json_build_object('eventId', v_id),
-        10,
-        v_created_at
-    );
-
-    RETURN v_id;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE OR REPLACE FUNCTION organization_webhook_workspace_member_change()
-RETURNS TRIGGER AS $$
-DECLARE
-    v_organization_id text;
-BEGIN
-    IF TG_OP = 'INSERT' THEN
-        SELECT organization_id INTO v_organization_id FROM workspace WHERE id = NEW.entity_id;
-        IF v_organization_id IS NOT NULL THEN
-            PERFORM enqueue_organization_webhook_event(
-                v_organization_id,
-                'workspace.member.added',
-                jsonb_build_object(
-                    'workspaceId', NEW.entity_id,
-                    'userId', NEW.user_id,
-                    'permission', NEW.permission_type::text
-                )
-            );
-        END IF;
-    ELSE
-        SELECT organization_id INTO v_organization_id FROM workspace WHERE id = OLD.entity_id;
-        IF v_organization_id IS NOT NULL THEN
-            PERFORM enqueue_organization_webhook_event(
-                v_organization_id,
-                'workspace.member.removed',
-                jsonb_build_object('workspaceId', OLD.entity_id, 'userId', OLD.user_id)
-            );
-        END IF;
-    END IF;
-    RETURN NULL;
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS permissions_organization_webhook_insert_trigger ON permissions;
-CREATE TRIGGER permissions_organization_webhook_insert_trigger
-    AFTER INSERT ON permissions
-    FOR EACH ROW
-    WHEN (NEW.entity_type = 'workspace')
-    EXECUTE FUNCTION organization_webhook_workspace_member_change();
-
-DROP TRIGGER IF EXISTS permissions_organization_webhook_delete_trigger ON permissions;
-CREATE TRIGGER permissions_organization_webhook_delete_trigger
-    AFTER DELETE ON permissions
-    FOR EACH ROW
-    WHEN (OLD.entity_type = 'workspace')
-    EXECUTE FUNCTION organization_webhook_workspace_member_change();
-`
+/**
+ * The function and trigger statements of the migration, read from it so the two cannot drift:
+ * everything from the first function to the migration's closing COMMIT.
+ */
+function readTriggerSql(): string {
+  const migration = readFileSync(
+    fileURLToPath(new URL('../migrations/0507_organization_webhooks.sql', import.meta.url)),
+    'utf8'
+  )
+  const start = migration.indexOf('CREATE OR REPLACE FUNCTION enqueue_organization_webhook_event')
+  const end = migration.lastIndexOf('COMMIT;')
+  if (start === -1 || end < start) {
+    throw new Error('0507_organization_webhooks.sql no longer has the expected trigger section')
+  }
+  return migration.slice(start, end).replaceAll('--> statement-breakpoint', '')
+}
 
 try {
   // One transaction, so a concurrent membership change never sees the triggers half installed.
-  await sql.begin((tx) => tx.unsafe(TRIGGER_SQL))
+  await sql.begin((tx) => tx.unsafe(readTriggerSql()))
   logger.info('Organization webhook triggers applied')
 } finally {
   await sql.end()
