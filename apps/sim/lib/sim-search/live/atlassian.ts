@@ -57,6 +57,11 @@ export function scopeAtlassianQuery(query: string, scope?: string, order?: strin
   return order ? `${result} ORDER BY ${order}`.trim() : result
 }
 
+/** The connected account no longer reaches the Atlassian site a search or read needs. */
+function noAccessibleSite(message: string): NativeSearchError {
+  return new NativeSearchError('reconnect', message, undefined, undefined, 'no_accessible_site')
+}
+
 function issue(row: Record<string, unknown>, cloudId: string, site: string): NativeDocument {
   const fields = object(row.fields)
   return {
@@ -271,10 +276,7 @@ export async function searchAtlassian(
     ? allSites.filter((site) => string(site.id) === input.native?.project)
     : allSites.slice(0, 4)
   if (!selected.length)
-    throw new NativeSearchError(
-      'reconnect',
-      'No accessible Atlassian site matches this account or site ID.'
-    )
+    throw noAccessibleSite('No accessible Atlassian site matches this account or site ID.')
   const single = selected.length === 1
   const policyScope = policyClause(provider, input.policy)
   const dates = nativeDateBounds(input)
@@ -952,8 +954,7 @@ export async function atlassianActivity(
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
   const allSites = await policySites(client, input.policy)
-  if (!allSites.length)
-    throw new NativeSearchError('reconnect', 'No accessible Atlassian site matches this account.')
+  if (!allSites.length) throw noAccessibleSite('No accessible Atlassian site matches this account.')
   const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
   const listings = (
     await Promise.all(
@@ -996,8 +997,7 @@ export async function readAtlassian(
   kind?: string
 ): Promise<NativeDocument> {
   const site = (await sites(client)).find((row) => string(row.id) === cloudId)
-  if (!site || !cloudId)
-    throw new NativeSearchError('reconnect', 'The Atlassian site is no longer accessible.')
+  if (!site || !cloudId) throw noAccessibleSite('The Atlassian site is no longer accessible.')
   if (provider === 'jira')
     return issue(
       object(

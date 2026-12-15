@@ -252,6 +252,10 @@ const FAILURE_REASONS = [
   'outbound_admission',
   'provider_validation',
   'provider_access_denied',
+  /** The file's owner or admin restricts downloading it; reconnecting will not help. */
+  'provider_policy',
+  /** The connected account reaches no site or workspace the provider can search. */
+  'no_accessible_site',
   'provider_rate_limited',
   'provider_http_error',
   'request_budget_exceeded',

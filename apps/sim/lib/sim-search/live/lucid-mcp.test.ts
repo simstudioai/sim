@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
+import { NativeSearchError } from '@/lib/sim-search/live/http'
+import { readLucidMcp, searchLucidMcp } from '@/lib/sim-search/live/lucid-mcp'
 import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
 
 const ID = '0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c11'
@@ -94,5 +95,79 @@ describe('readLucidMcp', () => {
     const { client, regionCalls } = lucidClient({ corruptFirstRegion: true })
     await expect(readLucidMcp(client, REFERENCE)).rejects.toThrow(/mismatched page regions/)
     expect(regionCalls()).toBe(4)
+  })
+})
+
+/** Search results whose metadata reads settle in order; `fail` names the ids whose read rejects. */
+function searchClient(ids: string[], fail: (id: string) => Error | undefined) {
+  const client: ManagedSearchMcpClient = {
+    async call(name, args) {
+      if (name === 'search')
+        return {
+          results: ids.map((id) => ({ id, url: `https://lucid.app/lucidchart/${id}/edit` })),
+        }
+      const id = String(args.document_id)
+      const error = fail(id)
+      if (error) throw error
+      return {
+        ...metadataRow,
+        documentId: id,
+        viewUrl: `https://lucid.app/lucidchart/${id}/view`,
+      }
+    },
+  }
+  return client
+}
+
+const SEARCH_IDS = [1, 2, 3, 4].map((n) => `0b6a3f0e-5a52-4c55-9d8c-6d2f2a1b9c2${n}`)
+
+/** What a read rejects with when the account's search deadline aborts it. */
+const aborted = new DOMException('The operation timed out.', 'TimeoutError')
+
+describe('searchLucidMcp', () => {
+  it('keeps the documents already read when the deadline aborts a metadata read', async () => {
+    const page = await searchLucidMcp(
+      searchClient(SEARCH_IDS, (id) => (id === SEARCH_IDS[2] ? aborted : undefined)),
+      { query: 'roadmap', limit: 10, scopes: [] }
+    )
+    expect(page.documents.map((document) => document.id)).toEqual([
+      SEARCH_IDS[0],
+      SEARCH_IDS[1],
+      SEARCH_IDS[3],
+    ])
+    expect(page.partial).toBe(true)
+  })
+
+  it('reports a provider rate limit instead of a partial page', async () => {
+    const limited = new NativeSearchError('rate_limited', 'Provider rate limit reached.', 30)
+    await expect(
+      searchLucidMcp(
+        searchClient(SEARCH_IDS, (id) => (id === SEARCH_IDS[2] ? limited : undefined)),
+        { query: 'roadmap', limit: 10, scopes: [] }
+      )
+    ).rejects.toBe(limited)
+  })
+
+  it('reports a provider rate limit even when another read was aborted first', async () => {
+    const limited = new NativeSearchError('rate_limited', 'Provider rate limit reached.', 30)
+    const failures = new Map<string, Error>([
+      [SEARCH_IDS[1], aborted],
+      [SEARCH_IDS[2], limited],
+    ])
+    await expect(
+      searchLucidMcp(
+        searchClient(SEARCH_IDS, (id) => failures.get(id)),
+        { query: 'roadmap', limit: 10, scopes: [] }
+      )
+    ).rejects.toBe(limited)
+  })
+
+  it('fails the search when no metadata read finished', async () => {
+    await expect(
+      searchLucidMcp(
+        searchClient(SEARCH_IDS, () => aborted),
+        { query: 'roadmap', limit: 10, scopes: [] }
+      )
+    ).rejects.toBe(aborted)
   })
 })
