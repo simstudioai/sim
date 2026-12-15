@@ -720,11 +720,10 @@ describe('signing in to Glean', () => {
     })
 
     /** The SDK quotes a refusal's body in its error, and every caller up the stack logs that error. */
-    describe('a refusal that echoes the request', () => {
-      const echo = (error?: string) => () =>
-        error
-          ? tokens({ error, error_description: `client_secret=${SECRET}` }, 400)
-          : new Response(`client_secret=${SECRET}`, { status: 400 })
+    describe('a token response that echoes the request', () => {
+      /** Short, because the engine truncates a long body when it quotes one. */
+      const ECHOED = 'kR7-echoed'
+      const echo = (error: string) => () => tokens({ error, error_description: ECHOED }, 400)
       const failureOf = async (attempt: Promise<unknown>) => {
         const error = await attempt.then(
           () => undefined,
@@ -734,15 +733,17 @@ describe('signing in to Glean', () => {
         return inspect(error, { depth: 10 })
       }
 
-      it.each([['invalid_client'], ['invalid_request'], [undefined]])(
-        'never reaches the error of a token refresh (%s)',
-        async (code) => {
-          await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
-          answerToken = echo(code)
-          expect(await failureOf(source().getToken('rest'))).not.toContain(SECRET)
-          expect(tokenPosts).toHaveLength(1)
-        }
-      )
+      it.each([
+        ['invalid_client', echo('invalid_client')],
+        ['invalid_request', echo('invalid_request')],
+        ['a refusal that is not JSON', () => new Response(ECHOED, { status: 400 })],
+        ['a success that is not JSON', () => new Response(ECHOED)],
+      ])('never reaches the error of a token refresh (%s)', async (_name, answer) => {
+        await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+        answerToken = answer
+        expect(await failureOf(source().getToken('rest'))).not.toContain(ECHOED)
+        expect(tokenPosts).toHaveLength(1)
+      })
 
       it('never reaches the error of an MCP session opened on the grant', async () => {
         vi.spyOn(pinnedFetch, 'createPinnedPrivateMcpFetch').mockReturnValue({
@@ -760,7 +761,7 @@ describe('signing in to Glean', () => {
           )
         )
         expect(tokenPosts).not.toEqual([])
-        expect(failure).not.toContain(SECRET)
+        expect(failure).not.toContain(ECHOED)
       })
     })
 

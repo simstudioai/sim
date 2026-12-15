@@ -55,20 +55,13 @@ export class McpOauthTokenEndpointUnavailableError extends Error {
   }
 }
 
-/** The response's OAuth error code, or `server_error` for anything that does not carry a known one. */
-async function oauthErrorCode(response: Response): Promise<string> {
-  try {
-    const body: unknown = await response.json()
-    if (
-      isPlainRecord(body) &&
-      typeof body.error === 'string' &&
-      Object.hasOwn(OAUTH_ERRORS, body.error)
-    )
-      return body.error
-  } catch {
-    // An unreadable body has no code to keep.
-  }
-  return 'server_error'
+/** The body's OAuth error code, or `server_error` for anything that does not carry a known one. */
+function oauthErrorCode(body: unknown): string {
+  return isPlainRecord(body) &&
+    typeof body.error === 'string' &&
+    Object.hasOwn(OAUTH_ERRORS, body.error)
+    ? body.error
+    : 'server_error'
 }
 
 /**
@@ -78,17 +71,19 @@ async function oauthErrorCode(response: Response): Promise<string> {
  * A 5xx is an outage whatever its body says. The SDK picks its error class from the body alone, so
  * a 503 carrying `invalid_grant` would otherwise discard a working grant.
  *
- * A refusal is reduced to its error code. The SDK puts the rest of the body in the error's message,
- * which callers log, and a server can echo the client secret, the code or the refresh token in it.
+ * Anything but a JSON success is reduced to its error code. The SDK quotes the body in its error's
+ * message, which callers log, and a server can echo the client secret, the code or a token in it.
  */
 export function guardPinnedTokenResponses(fetchFn: FetchLike): FetchLike {
   return async (url, init) => {
     const response = await fetchFn(url, init)
-    if (!(init?.body instanceof URLSearchParams) || response.ok) return response
+    if (!(init?.body instanceof URLSearchParams)) return response
     if (response.status >= 500) {
       await response.body?.cancel()
       throw new McpOauthTokenEndpointUnavailableError(response.status)
     }
-    return Response.json({ error: await oauthErrorCode(response) }, { status: 400 })
+    const body: unknown = await response.json().catch(() => undefined)
+    if (response.ok && isPlainRecord(body)) return Response.json(body)
+    return Response.json({ error: oauthErrorCode(body) }, { status: 400 })
   }
 }
