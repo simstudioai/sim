@@ -31,6 +31,7 @@ export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScopeVa
   'usage:read': 'Read usage',
   'access-requests:create': 'File access requests for members',
   'access-requests:review': 'Review access requests',
+  'webhooks:manage': 'Manage webhooks',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({
