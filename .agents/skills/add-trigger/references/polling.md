@@ -70,6 +70,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
 
 ```typescript
 import { {Service}Icon } from '@/components/icons'
+import { getScopesForService } from '@/lib/oauth/utils'
 import type { TriggerConfig } from '@/triggers/types'
 
 export const {service}PollingTrigger: TriggerConfig = {
@@ -83,7 +84,7 @@ export const {service}PollingTrigger: TriggerConfig = {
 
   subBlocks: [
     // OAuth services only; RSS and IMAP instead define the config fields their handler reads (feed URL, host, password)
-    { id: 'triggerCredentials', type: 'oauth-input', title: 'Credentials', serviceId: '{service}', canonicalParamId: 'oauthCredential', requiredScopes: [], required: true, mode: 'trigger' },
+    { id: 'triggerCredentials', type: 'oauth-input', title: 'Credentials', serviceId: '{service}', canonicalParamId: 'oauthCredential', requiredScopes: getScopesForService('{service}'), required: true, mode: 'trigger' },
     // ... service-specific config fields (dropdowns, inputs, switches) ...
     { id: 'triggerInstructions', type: 'text', title: 'Setup Instructions', hideFromPreview: true, mode: 'trigger', defaultValue: '...' },
   ],
