@@ -8,9 +8,7 @@ import type {
   GleanOtherRef,
 } from '@/lib/glean/types'
 
-export type GleanRefOf<K extends GleanItemKind> = K extends 'meeting'
-  ? GleanMeetingRef
-  : GleanOtherRef
+type GleanRefOf<K extends GleanItemKind> = K extends 'meeting' ? GleanMeetingRef : GleanOtherRef
 
 /**
  * Lists and reads one kind of item. Both throw: `GleanGoneError` and `GleanUnreadableError` for a

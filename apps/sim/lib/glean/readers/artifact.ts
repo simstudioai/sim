@@ -3,9 +3,12 @@ import { gleanArtifactIdOf, readGleanArtifact, unlessWithheld } from '@/lib/glea
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import {
+  GLEAN_CLOCK_SLACK_MS,
   GLEAN_MAX_SEARCH_PAGES,
   type GleanListing,
+  latestOfEach,
   searchAllOfGlean,
+  searchGleanChangedSince,
   searchGleanPage,
 } from '@/lib/glean/search'
 import type { GleanSearchResult } from '@/lib/glean/search-results'
@@ -13,10 +16,9 @@ import type { GleanArtifactComment, GleanOtherRef } from '@/lib/glean/types'
 
 /** Artifacts that other kinds import: a meeting's parts, and skills. */
 const OTHER_KINDS: ReadonlySet<string | undefined> = new Set(['scribe', 'skill'])
+const isDocument = ({ type }: GleanSearchResult) => !OTHER_KINDS.has(type)
 
 const DAY_MS = 24 * 60 * 60 * 1000
-/** Room for the clocks of Sim and Glean to differ. */
-const CLOCK_SLACK_MS = 5 * 60 * 1000
 
 /**
  * A listing runs over the person's own artifacts, then over everything they can open. The cursor
@@ -24,6 +26,8 @@ const CLOCK_SLACK_MS = 5 * 60 * 1000
  */
 const cursorSchema = z.object({
   pass: z.enum(['own', 'all']),
+  /** When this pass read its first page. */
+  startedAt: z.number(),
   page: z.number().int().positive().max(GLEAN_MAX_SEARCH_PAGES),
   after: z.string().optional(),
   cursor: z.string().optional(),
@@ -111,11 +115,11 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
    * owners by display name only, which two people can share.
    */
   const ownIds = async (after: string | undefined, changedAt: number) => {
-    const current = own && own.after === after && own.takenAt - CLOCK_SLACK_MS > changedAt
+    const current = own && own.after === after && own.takenAt - GLEAN_CLOCK_SLACK_MS > changedAt
     if (!own || !current) {
       const takenAt = Date.now()
       const results = await searchAllOfGlean(mcp, listingOf({ pass: 'own', after }))
-      own = { after, takenAt, ids: new Set(results.map(gleanArtifactIdOf)) }
+      own = { after, takenAt, ids: new Set(results.filter(isDocument).map(gleanArtifactIdOf)) }
     }
     return own.ids
   }
@@ -133,9 +137,13 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
     async discover({ cursor, since }) {
       const at: ArtifactCursor = cursor
         ? cursorSchema.parse(JSON.parse(cursor))
-        : { pass: 'own', page: 1, after: since && dayBefore(since) }
+        : { pass: 'own', page: 1, startedAt: Date.now(), after: since && dayBefore(since) }
       const page = await searchGleanPage(mcp, listingOf(at), at.cursor)
-      const results = page.results.filter(({ type }) => !OTHER_KINDS.has(type))
+      const changed =
+        page.hasMore || at.page === 1
+          ? []
+          : await searchGleanChangedSince(mcp, listingOf(at), at.startedAt)
+      const results = latestOfEach([...page.results, ...changed]).filter(isDocument)
 
       let refs: GleanOtherRef[]
       if (at.pass === 'own') {
@@ -154,7 +162,7 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
       const next: ArtifactCursor | undefined = page.hasMore
         ? { ...at, page: at.page + 1, cursor: page.cursor }
         : at.pass === 'own'
-          ? { pass: 'all', page: 1, after: at.after }
+          ? { pass: 'all', page: 1, startedAt: Date.now(), after: at.after }
           : undefined
       return {
         refs,

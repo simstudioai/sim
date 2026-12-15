@@ -3,7 +3,11 @@ import { isRecordLike } from '@sim/utils/object'
 import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { createSsrfGuardedFetchWithDispatcher } from '@/lib/core/security/input-validation.server'
 import { readSSEEvents } from '@/lib/core/utils/sse'
-import { createGleanTransientError, GleanUnreadableError } from '@/lib/glean/errors'
+import {
+  createGleanTransientError,
+  GleanTokenFailure,
+  GleanUnreadableError,
+} from '@/lib/glean/errors'
 import { type GleanRequester, pauseGleanRequests, waitForGleanCapacity } from '@/lib/glean/pacing'
 import type { GleanAccessToken, GleanTokens } from '@/lib/glean/token'
 import {
@@ -25,13 +29,6 @@ const MAX_REPLY_BYTES = Math.ceil((GLEAN_MAX_FILE_BYTES * 4) / 3) + 1024 * 1024
 const ATTEMPT_TIMEOUT_MS = 60_000
 /** Everything one request may take: waiting its turn, every attempt, and the waits between them. */
 export const GLEAN_REQUEST_BUDGET_MS = 120_000
-
-/** Carries a token source's error past the retries, which would otherwise judge it as Glean's. */
-class TokenFailure extends Error {
-  constructor(readonly failure: unknown) {
-    super('Glean sign-in failed')
-  }
-}
 
 /** Glean closed the connection before the reply it owed. */
 class DroppedReplyError extends Error {}
@@ -95,7 +92,7 @@ async function readReply(
 
 function isWorthRetrying(error: unknown): boolean {
   if (
-    error instanceof TokenFailure ||
+    error instanceof GleanTokenFailure ||
     error instanceof GleanUnreadableError ||
     error instanceof ConnectorSourceError
   ) {
@@ -122,7 +119,7 @@ export interface GleanTransport {
  * token, and goes to the tenant that issued it and nowhere else. A 401 is answered with one
  * refresh, throttling and outages with retries, and what is left comes out as:
  *
- * - whatever the token source threw, unchanged;
+ * - {@link GleanTokenFailure} around whatever the token source threw;
  * - `ConnectorSourceError` with `authorization`, `rate_limit`, `provider_unavailable` or
  *   `request_rejected`;
  * - {@link GleanUnreadableError} for a refused scope or a reply over the size limit.
@@ -144,7 +141,7 @@ export function createGleanTransport(options: {
     try {
       return await source()
     } catch (error) {
-      throw new TokenFailure(error)
+      throw new GleanTokenFailure(error)
     }
   }
 
@@ -153,7 +150,7 @@ export function createGleanTransport(options: {
     init: RequestInit,
     request: RpcRequest,
     deadlineAt: number,
-    signal: AbortSignal
+    budget: AbortSignal
   ): Promise<Response> => {
     const send = async (token: GleanAccessToken) => {
       if (url.origin !== token.backendOrigin) {
@@ -164,30 +161,38 @@ export function createGleanTransport(options: {
         )
       }
       const requester: GleanRequester = { tenant: url.host, userId }
-      await waitForGleanCapacity(requester, { search: request.search, deadlineAt, signal })
+      await waitForGleanCapacity(requester, {
+        search: request.search,
+        deadlineAt,
+        signal: budget,
+      })
+      // Waiting for a turn is Sim's doing, so it does not count against Glean's time to answer.
+      const signal = AbortSignal.any([budget, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)])
       const headers = new Headers(init.headers)
       headers.set('authorization', `Bearer ${token.accessToken}`)
       const response = await guarded.fetch(url.href, { ...init, headers, signal })
-      if (!response.ok && (response.status === 429 || hasRateLimitEvidence(response.headers))) {
+      const throttled =
+        response.status === 429 ||
+        (response.status === 403 && hasRateLimitEvidence(response.headers))
+      if (throttled || response.status >= 500) {
         const error = await createRetryableHttpError(response)
         if (error.retryAfterMs) await pauseGleanRequests(requester, error.retryAfterMs)
         throw error
       }
-      return response
+      return { response, signal }
     }
 
-    const token = await tokenFrom(() => tokens.getToken('mcp', signal))
-    let response = await send(token)
+    const token = await tokenFrom(() => tokens.getToken('mcp', budget))
+    let { response, signal } = await send(token)
     if (response.status === 401) {
       await response.body?.cancel().catch(() => {})
-      response = await send(
-        await tokenFrom(() => tokens.refreshToken('mcp', token.accessToken, signal))
-      )
+      ;({ response, signal } = await send(
+        await tokenFrom(() => tokens.refreshToken('mcp', token.accessToken, budget))
+      ))
     }
     if (response.ok) {
       return request.id === undefined ? response : readReply(response, request.id, signal)
     }
-    if (response.status >= 500) throw await createRetryableHttpError(response)
     // Redirects are the SDK's to follow, and it stays on the tenant's origin.
     if (response.status === 404 || response.status < 400) return response
     await response.body?.cancel().catch(() => {})
@@ -212,14 +217,7 @@ export function createGleanTransport(options: {
       const signal = init.signal ? AbortSignal.any([sessionSignal, init.signal]) : sessionSignal
       try {
         return await retryWithExponentialBackoff(
-          (budgetSignal, deadlineAt) =>
-            attempt(
-              new URL(input),
-              init,
-              request,
-              deadlineAt,
-              AbortSignal.any([budgetSignal, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)])
-            ),
+          (budget, deadlineAt) => attempt(new URL(input), init, request, deadlineAt, budget),
           {
             maxRetries: 4,
             initialDelayMs: 1_000,
@@ -231,7 +229,6 @@ export function createGleanTransport(options: {
         )
       } catch (error) {
         signal.throwIfAborted()
-        if (error instanceof TokenFailure) throw error.failure
         if (isOversized(error)) {
           throw new GleanUnreadableError('too_large', 'The reply is over the size limit')
         }

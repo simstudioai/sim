@@ -21,6 +21,8 @@ export interface FakeArtifact {
   files?: { id: string; name: string; mimeType: string; bytes: Buffer; size?: number }[]
   threads?: string
   deleted?: boolean
+  /** Where its page is, when that is not the library. */
+  path?: string
 }
 
 export interface FakeTranscript {
@@ -42,7 +44,7 @@ type Reply = { status: number; headers?: Record<string, string>; body?: string }
 
 const ME = { name: 'Robin Vale', email: 'Robin@acme.example' }
 
-export const FAKE_TOOLS = [
+const FAKE_TOOLS = [
   'search',
   'read_document',
   'list_artifact_versions',
@@ -277,7 +279,10 @@ export class FakeGlean {
             .filter(({ deleted }) => !deleted)
             .filter(({ type }) => filter === undefined || filter === `type:${type}`)
             .filter(({ owner, mine }) => args.owner !== 'me' || (mine ?? owner === ME.name))
-            .map((item) => ({ ...item, link: this.link(item.id) }))
+            .map((item) => ({
+              ...item,
+              link: item.path ? `${this.origin}${item.path}` : this.link(item.id),
+            }))
     const found = listed
       .filter(({ updated }) => !args.after || updated.slice(0, 10) > String(args.after))
       .sort((a, b) => (a.updated < b.updated ? 1 : -1))

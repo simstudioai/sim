@@ -6,11 +6,13 @@ import {
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
+import { interruptibleSleep } from '@sim/utils/helpers'
 import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import {
   createGleanTransientError,
   GleanGoneError,
+  GleanTokenFailure,
   GleanToolError,
   GleanUnreadableError,
 } from '@/lib/glean/errors'
@@ -43,6 +45,8 @@ const USER_GOAL = 'Import into Sim'
 /** Longer than one request's budget, so the transport's own answer arrives first. */
 const CALL_TIMEOUT_MS = GLEAN_REQUEST_BUDGET_MS + 30_000
 const MAX_TOOL_PAGES = 50
+/** The waits before a tool that failed without a reason is tried again. */
+const TOOL_RETRY_DELAYS_MS = [1_000, 3_000]
 
 const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i
 const GONE = /\b(?:not found|does(?: not|n't) exist|no longer exists|(?:was|been) deleted)\b/i
@@ -59,7 +63,7 @@ export interface GleanToolAnswer {
   structured?: Record<string, unknown>
 }
 
-export interface GleanResource {
+interface GleanResource {
   bytes: Uint8Array
   mimeType: string
 }
@@ -72,13 +76,16 @@ export interface GleanMcp {
   close(): Promise<void>
 }
 
-/** What a tool's failure text says about the item. Glean has no codes for this, only wording. */
-function toolFailure(tool: string, message: string, aboutItem: boolean): Error {
+/**
+ * What a tool's failure text says. Glean has no codes for this, only wording, so "not found" counts
+ * as the item being gone only from the tool that looks the item itself up.
+ */
+function toolFailure(tool: string, message: string): Error {
   if (RATE_LIMITED.test(message)) return createGleanTransientError('rate_limit')
   if (BAD_ARGUMENTS.test(message)) {
     return new GleanUnreadableError('unexpected_shape', `${tool}: Glean refused the arguments`)
   }
-  if (aboutItem && GONE.test(message) && !/\btool\b/i.test(message)) return new GleanGoneError()
+  if (tool === 'list_artifact_versions' && GONE.test(message)) return new GleanGoneError()
   return new GleanToolError(tool)
 }
 
@@ -118,7 +125,9 @@ export function createGleanMcp(options: {
   let tools: Promise<ReadonlySet<string>> | undefined
 
   const connect = async (): Promise<Client> => {
-    const { mcpServerUrl } = await tokens.getToken('mcp', signal)
+    const { mcpServerUrl } = await tokens.getToken('mcp', signal).catch((error: unknown) => {
+      throw new GleanTokenFailure(error)
+    })
     const client = new Client({ name: 'sim-platform', version: '1.0.0' }, { capabilities: {} })
     // No `authProvider`: the SDK would answer an outage during a refresh with "sign in again".
     await client.connect(
@@ -140,7 +149,8 @@ export function createGleanMcp(options: {
   }
 
   /** Protocol errors carry the same wording as tool errors; timeouts and drops are outages. */
-  const describeFailure = (name: string, error: unknown, aboutItem: boolean): unknown => {
+  const describeFailure = (name: string, error: unknown): unknown => {
+    if (error instanceof GleanTokenFailure) return error.failure
     if (error instanceof StreamableHTTPError) {
       return new ConnectorSourceError(
         "Glean's MCP server is not where it was registered",
@@ -148,21 +158,27 @@ export function createGleanMcp(options: {
         'source_unavailable'
       )
     }
-    if (error instanceof z.ZodError || error instanceof SyntaxError) {
+    // The SDK checks envelopes with Zod's core, whose errors are not `z.ZodError`.
+    if (error instanceof z.core.$ZodError || error instanceof SyntaxError) {
       return new GleanUnreadableError('unexpected_shape', `${name}: the reply's envelope`)
     }
     if (!(error instanceof McpError)) return error
-    return error.code === ErrorCode.RequestTimeout || error.code === ErrorCode.ConnectionClosed
-      ? createGleanTransientError('provider_unavailable')
-      : toolFailure(name, error.message, aboutItem)
+    switch (error.code) {
+      case ErrorCode.RequestTimeout:
+      case ErrorCode.ConnectionClosed:
+        return createGleanTransientError('provider_unavailable')
+      case ErrorCode.MethodNotFound:
+        return new GleanUnreadableError(
+          'toolset_disabled',
+          `Glean's MCP server does not offer ${name}`
+        )
+      default:
+        return toolFailure(name, error.message)
+    }
   }
 
   /** A 404 from a connected server means it dropped the session, which a new one replaces. */
-  const request = async <T>(
-    name: string,
-    run: (client: Client) => Promise<T>,
-    aboutItem = false
-  ): Promise<T> => {
+  const request = async <T>(name: string, run: (client: Client) => Promise<T>): Promise<T> => {
     for (let attempt = 0; ; attempt++) {
       const opening = connected()
       try {
@@ -174,7 +190,7 @@ export function createGleanMcp(options: {
           logger.info('Glean ended the MCP session; opening another')
           continue
         }
-        throw describeFailure(name, error, aboutItem)
+        throw describeFailure(name, error)
       }
     }
   }
@@ -205,56 +221,66 @@ export function createGleanMcp(options: {
     return tools
   }
 
+  const callOnce = async (
+    tool: GleanReadTool,
+    args: Record<string, unknown>
+  ): Promise<GleanToolAnswer> => {
+    if (!(await toolNames()).has(tool)) {
+      throw new GleanUnreadableError(
+        'toolset_disabled',
+        `Glean's MCP server does not offer ${tool}`
+      )
+    }
+    const result = await request(tool, (client) =>
+      client.callTool(
+        { name: tool, arguments: { ...args, _user_goal: USER_GOAL } },
+        undefined,
+        callOptions
+      )
+    )
+    const blocks = blocksSchema.safeParse(result.content ?? [])
+    if (!blocks.success) {
+      throw new GleanUnreadableError('unexpected_shape', `${tool}: content`)
+    }
+    const text = blocks.data
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('\n')
+    if (result.isError) throw toolFailure(tool, text)
+    return {
+      text,
+      links: blocks.data.flatMap((block) =>
+        block.type === 'resource_link' && block.uri
+          ? [
+              {
+                uri: block.uri,
+                name: typeof block.name === 'string' ? block.name : undefined,
+                size: typeof block.size === 'number' ? block.size : undefined,
+              },
+            ]
+          : []
+      ),
+      structured: isRecordLike(result.structuredContent) ? result.structuredContent : undefined,
+    }
+  }
+
   return {
     toolNames,
     async call(tool, args) {
-      const aboutItem = 'artifact_id' in args
-      if (!(await toolNames()).has(tool)) {
-        throw new GleanUnreadableError(
-          'toolset_disabled',
-          `Glean's MCP server does not offer ${tool}`
-        )
+      for (const delay of TOOL_RETRY_DELAYS_MS) {
+        try {
+          return await callOnce(tool, args)
+        } catch (error) {
+          if (!(error instanceof GleanToolError)) throw error
+          await interruptibleSleep(delay, signal)
+          signal.throwIfAborted()
+        }
       }
-      const result = await request(
-        tool,
-        (client) =>
-          client.callTool(
-            { name: tool, arguments: { ...args, _user_goal: USER_GOAL } },
-            undefined,
-            callOptions
-          ),
-        aboutItem
-      )
-      const blocks = blocksSchema.safeParse(result.content ?? [])
-      if (!blocks.success) {
-        throw new GleanUnreadableError('unexpected_shape', `${tool}: content`)
-      }
-      const text = blocks.data
-        .filter((block) => block.type === 'text')
-        .map((block) => block.text ?? '')
-        .join('\n')
-      if (result.isError) throw toolFailure(tool, text, aboutItem)
-      return {
-        text,
-        links: blocks.data.flatMap((block) =>
-          block.type === 'resource_link' && block.uri
-            ? [
-                {
-                  uri: block.uri,
-                  name: typeof block.name === 'string' ? block.name : undefined,
-                  size: typeof block.size === 'number' ? block.size : undefined,
-                },
-              ]
-            : []
-        ),
-        structured: isRecordLike(result.structuredContent) ? result.structuredContent : undefined,
-      }
+      return callOnce(tool, args)
     },
     async readResource(uri) {
-      const { contents } = await request(
-        'resources/read',
-        (client) => client.readResource({ uri }, callOptions),
-        true
+      const { contents } = await request('resources/read', (client) =>
+        client.readResource({ uri }, callOptions)
       )
       const [content] = contents
       if (contents.length !== 1) {

@@ -53,8 +53,9 @@ const eventsSchema = z.object({
   events: z.array(
     z.object({
       title: z.string().optional(),
-      startTime: z.iso.datetime({ offset: true }),
-      endTime: z.iso.datetime({ offset: true }),
+      // An all-day event has a date here, which no meeting's parts fall within.
+      startTime: z.string().optional(),
+      endTime: z.string().optional(),
       attendeeDetails: z
         .array(z.object({ email: z.string().optional(), name: z.string().optional() }))
         .optional(),
@@ -77,16 +78,40 @@ function partOf(result: GleanSearchResult): Part {
   }
 }
 
+function openedWithRecording(part: Part, transcript: Transcript | undefined): boolean {
+  if (!transcript?.createdAt || !part.createdAt) return false
+  const gap = part.createdAt.getTime() - transcript.createdAt.getTime()
+  return Math.abs(gap) <= NOTES_OPENED_WITHIN_MS
+}
+
 /**
  * Says what a part with no partner is. People a meeting is shared with see its summary and never
  * its notes, so a part is the summary only when there is evidence for it, and the notes otherwise.
  */
 function loneMeeting(part: Part, transcript?: Transcript): MeetingParts {
-  const openedWithRecording =
-    transcript?.createdAt !== undefined &&
-    part.createdAt !== undefined &&
-    Math.abs(part.createdAt.getTime() - transcript.createdAt.getTime()) <= NOTES_OPENED_WITHIN_MS
-  return part.readsAsSummary && !openedWithRecording ? { summary: part } : { notes: part }
+  return part.readsAsSummary && !openedWithRecording(part, transcript)
+    ? { summary: part }
+    : { notes: part }
+}
+
+/** The meetings in one transcript's parts: a single one when it is clear which part is which. */
+function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[] {
+  if (parts.length === 2) {
+    const [first, second] = [...parts].sort((a, b) => timeOf(a) - timeOf(b))
+    // The notes are opened as the meeting starts, and the summary is written once it ends.
+    const inOrder = openedWithRecording(first, transcript)
+    if (inOrder && !openedWithRecording(second, transcript)) {
+      return [{ notes: first, summary: second }]
+    }
+    if (first.readsAsSummary !== second.readsAsSummary) {
+      return [
+        first.readsAsSummary
+          ? { summary: first, notes: second }
+          : { summary: second, notes: first },
+      ]
+    }
+  }
+  return parts.map((part) => loneMeeting(part, transcript))
 }
 
 /**
@@ -126,17 +151,9 @@ function groupIntoMeetings(parts: Part[], transcripts: Transcript[]): MeetingPar
   const unclaimed = new Map(parts.map((part) => [part.id, part]))
   const meetings: MeetingParts[] = []
   for (const transcript of transcripts) {
-    const attached = transcript.partIds
-      .map((id) => unclaimed.get(id))
-      .filter(isDefined)
-      .sort((a, b) => timeOf(a) - timeOf(b))
+    const attached = transcript.partIds.map((id) => unclaimed.get(id)).filter(isDefined)
     for (const part of attached) unclaimed.delete(part.id)
-    const [first, ...rest] = attached
-    const summary = rest.pop()
-    if (!first) continue
-    // The notes are opened as the meeting starts, and the summary is written once it ends.
-    meetings.push(summary ? { notes: first, summary } : loneMeeting(first, transcript))
-    meetings.push(...rest.map((part) => loneMeeting(part)))
+    meetings.push(...joinByTranscript(attached, transcript))
   }
   return [...meetings, ...joinByTitle([...unclaimed.values()])]
 }
@@ -234,8 +251,8 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
     const events = (value?.events ?? [])
       .map((event) => ({
         ...event,
-        startedAt: new Date(event.startTime),
-        endedAt: new Date(event.endTime),
+        startedAt: new Date(event.startTime ?? Number.NaN),
+        endedAt: new Date(event.endTime ?? Number.NaN),
       }))
       .filter(
         (event) =>
@@ -254,17 +271,20 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
      * with their own dates, so a page or a filter could hold one without the other.
      */
     async discover() {
-      const parts = await searchAllOfGlean(mcp, {
+      const listed = await searchAllOfGlean(mcp, {
         app: 'artifacts',
         owner: 'me',
         filter: 'type:scribe',
       })
+      const parts = listed.map(partOf)
+      const ids = new Set(parts.map(({ id }) => id))
       const transcripts = await readTranscripts()
       return {
-        refs: groupIntoMeetings(parts.map(partOf), transcripts).map(refOf),
+        refs: groupIntoMeetings(parts, transcripts).map(refOf),
         hasMore: false,
         coverage: 'full',
-        notImportable: transcripts.filter(({ partIds }) => partIds.length === 0).length,
+        notImportable: transcripts.filter(({ partIds }) => !partIds.some((id) => ids.has(id)))
+          .length,
       }
     },
 

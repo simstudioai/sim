@@ -41,8 +41,9 @@ export interface GleanSessionOptions {
  * inside the organization's outbound scope, and close it when done.
  *
  * Every method throws what is worth trying again: the token source's own errors, unchanged, and
- * `ConnectorSourceError` for the rest. `discover` also throws {@link GleanUnreadableError} when a
- * kind cannot be listed until something changes; it never returns a listing with parts missing.
+ * `ConnectorSourceError` for the rest. `probe` and `discover` also throw
+ * {@link GleanUnreadableError} for what stays so until something changes, such as a missing scope;
+ * `discover` never returns a listing with parts missing.
  */
 export function createGleanSession({
   tokens,
@@ -56,16 +57,9 @@ export function createGleanSession({
     artifact: createArtifactReader(mcp),
   }
 
-  const readabilityOf = (
-    kind: GleanItemKind,
-    tools: ReadonlySet<string>,
-    scopes: string[] | null
-  ): GleanKindReadability => {
+  const readabilityOf = (kind: GleanItemKind, tools: ReadonlySet<string>): GleanKindReadability => {
     const reader = readers[kind]
     if (!reader) return { ok: false, why: 'Sim does not import these yet' }
-    if (scopes && !scopes.includes('MCP')) {
-      return { ok: false, why: 'The Glean sign-in is missing the MCP scope' }
-    }
     const missing = reader.requiredTools.filter((tool) => !tools.has(tool))
     return missing.length === 0
       ? { ok: true }
@@ -81,6 +75,9 @@ export function createGleanSession({
   return {
     async probe() {
       const { grantedScopes } = await tokens.getToken('mcp', signal)
+      if (grantedScopes && !grantedScopes.includes('MCP')) {
+        throw new GleanUnreadableError('missing_scope', 'The Glean sign-in lacks the MCP scope')
+      }
       const tools = await mcp.toolNames()
       const { authenticated_user: person } = parseGleanAnswer(
         'memory_schema',
@@ -88,7 +85,7 @@ export function createGleanSession({
         await mcp.call('memory_schema', {})
       )
       const readable = Object.fromEntries(
-        GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools, grantedScopes)])
+        GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools)])
       ) as Record<GleanItemKind, GleanKindReadability>
       return { person, grantedScopes: grantedScopes ?? [], mcpTools: [...tools], readable }
     },

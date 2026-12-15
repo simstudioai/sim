@@ -73,7 +73,20 @@ describe('parseGleanSearchResults', () => {
     expect(results.failedSources).toEqual(['gdrive', 'artifacts'])
   })
 
+  it('reports a failed source written as a list entry too', () => {
+    const { failedSources } = parseGleanSearchResults(
+      'No results found.\n\n---\nfederatedSearchErrors[1]:\n  - datasource: scribe\n    statusCode: 500\n    message: "a: b"'
+    )
+
+    expect(failedSources).toEqual(['scribe'])
+  })
+
   it.each([
+    [
+      'a list of failed sources that was cut short',
+      'No results found.\n\n---\nfederatedSearchErrors[1]{datasource,statusCode}:',
+      'failed sources',
+    ],
     [
       'fewer results than the header counts',
       page('# Search Results (2 found)', '---', FIRST),

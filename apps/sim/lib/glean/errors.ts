@@ -3,7 +3,7 @@ import { ConnectorSourceError } from '@/connectors/source-error'
 
 /**
  * A lasting answer: asking again gives the same one until Glean or its settings change.
- * `detail` names a tool, a field or a limit, and never holds anything Glean returned.
+ * `detail` names a tool, a field, a type of item or a limit, and never anything written in an item.
  */
 export class GleanUnreadableError extends Error {
   constructor(
@@ -23,7 +23,15 @@ export class GleanGoneError extends Error {
   }
 }
 
-/** A tool ran and reported a failure without saying why, so it may pass. */
+/** Holds what the token source threw, so nothing on the way out takes it for an answer of Glean's. */
+export class GleanTokenFailure extends Error {
+  constructor(readonly failure: unknown) {
+    super('Getting the Glean token failed')
+    this.name = 'GleanTokenFailure'
+  }
+}
+
+/** A tool kept failing without saying why, so it may work later. */
 export class GleanToolError extends ConnectorSourceError {
   constructor(tool: string) {
     super(`Glean's ${tool} tool failed`, 502, 'provider_unavailable')

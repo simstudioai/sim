@@ -1,4 +1,6 @@
+import { z } from 'zod'
 import { GleanUnreadableError } from '@/lib/glean/errors'
+import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
 
 export interface GleanSearchResult {
   title: string
@@ -24,10 +26,25 @@ export interface GleanSearchPage {
 const HEADER = /^# Search Results \((\d+) found(, more available)?\)$/m
 const NEXT_CURSOR = /^_More results available\. Call again with cursor="([^"]+)"/m
 const RESULT_HEADING = /^## (\d+)\.(?: (.*))?$/
-const FAILED_SOURCES = /^federatedSearchErrors\[(\d+)\]/
+const FAILED_SOURCES = /^federatedSearchErrors\b/m
+const failedSourcesSchema = z.object({
+  federatedSearchErrors: z.array(z.object({ datasource: z.string() })),
+})
 
 function refuse(field: string): never {
   throw new GleanUnreadableError('unexpected_shape', `search: ${field}`)
+}
+
+/** A footer that says sources failed has to say which, or the listing cannot be trusted. */
+function failedSourcesIn(footer: string): string[] {
+  if (!FAILED_SOURCES.test(footer)) return []
+  try {
+    const { federatedSearchErrors } = failedSourcesSchema.parse(decodeToon(footer))
+    return federatedSearchErrors.map(({ datasource }) => datasource)
+  } catch (error) {
+    if (error instanceof ToonDecodeError || error instanceof z.ZodError) refuse('failed sources')
+    throw error
+  }
 }
 
 function dateIn(line: string, label: string): Date | undefined {
@@ -66,12 +83,7 @@ function parseResult(title: string, lines: string[]): GleanSearchResult {
  */
 export function parseGleanSearchResults(text: string): GleanSearchPage {
   const [preamble, ...blocks] = text.replaceAll('\r\n', '\n').split(/^---$/m)
-  const footer = blocks.at(-1)?.trim().split('\n') ?? []
-  const failedAt = footer.findIndex((line) => FAILED_SOURCES.test(line))
-  const failedCount = failedAt === -1 ? 0 : Number(FAILED_SOURCES.exec(footer[failedAt])?.[1])
-  const failedSources = footer
-    .slice(failedAt + 1, failedAt + 1 + failedCount)
-    .map((line) => line.trim().split(',')[0])
+  const failedSources = failedSourcesIn(blocks.at(-1) ?? '')
 
   const header = HEADER.exec(preamble)
   if (!header) {

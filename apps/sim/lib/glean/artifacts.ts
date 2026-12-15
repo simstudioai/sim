@@ -104,8 +104,9 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
 }
 
 /**
- * For what an item can do without. A refusal and a failed tool leave it out; throttling, outages
- * and a lost sign-in are still thrown, because trying again later gets the whole item.
+ * For what an item can do without. A refusal leaves it out, and so does a tool that failed every
+ * time it was tried, which would otherwise keep the rest of the item from ever coming over.
+ * Throttling, outages and a lost sign-in are still thrown.
  */
 export async function unlessWithheld<T>(
   read: () => Promise<T>
@@ -173,6 +174,8 @@ export async function readGleanArtifact(
       await mcp.call('list_artifact_versions', { artifact_id: artifactId })
     )
   )
+  // Glean has this one and it worked elsewhere, so the item waits for it to work here.
+  if (history.failure instanceof GleanToolError) throw history.failure
   const versions = [...(history.value?.versions ?? [])].sort((a, b) => a.version - b.version)
   const latest = versions.at(-1)
   const current = latest
@@ -221,10 +224,7 @@ export async function readGleanArtifact(
   const type = document.docType ?? versionType
   if (!type || !TEXT_TYPES.has(type.toLowerCase())) {
     // A tool that failed may work next time, and then there is a file to read.
-    const failed = [history.failure, current?.failure].find(
-      (failure) => failure instanceof GleanToolError
-    )
-    if (failed) throw failed
+    if (current?.failure instanceof GleanToolError) throw current.failure
     throw new GleanUnreadableError(
       'toolset_disabled',
       `Glean's MCP server did not give the file of this ${type?.toLowerCase() ?? 'artifact'}`

@@ -9,6 +9,8 @@ import {
 const PAGE_SIZE = 100
 /** Far past any person's library; only a listing that never ends reaches it. */
 export const GLEAN_MAX_SEARCH_PAGES = 1_000
+/** Room for the clocks of Sim and Glean to differ. */
+export const GLEAN_CLOCK_SLACK_MS = 5 * 60 * 1000
 
 export interface GleanListing {
   /** Omitted only where Glean's own filter already names the source. */
@@ -52,18 +54,56 @@ export async function searchGleanPage(
   return page
 }
 
+/**
+ * What changed while a listing was being paged. A change moves an item to the top, past the pages
+ * already read, so a listing that did not look there again could end without it.
+ */
+export async function searchGleanChangedSince(
+  mcp: GleanMcp,
+  listing: GleanListing,
+  startedAt: number,
+  sources?: readonly string[]
+): Promise<GleanSearchResult[]> {
+  const isChange = ({ updatedAt }: GleanSearchResult) =>
+    updatedAt.getTime() >= startedAt - GLEAN_CLOCK_SLACK_MS
+  const changed: GleanSearchResult[] = []
+  let cursor: string | undefined
+  for (let count = 0; count < GLEAN_MAX_SEARCH_PAGES; count++) {
+    const page = await searchGleanPage(mcp, listing, cursor, sources)
+    changed.push(...page.results.filter(isChange))
+    if (!page.hasMore || !page.results.every(isChange)) return changed
+    cursor = page.cursor
+  }
+  throw new GleanUnreadableError('unexpected_shape', 'search: more pages than expected')
+}
+
+/** One entry per link, the latest version of each. */
+export function latestOfEach(results: GleanSearchResult[]): GleanSearchResult[] {
+  const byLink = new Map<string, GleanSearchResult>()
+  for (const result of results) {
+    const known = byLink.get(result.link)
+    if (!known || known.updatedAt <= result.updatedAt) byLink.set(result.link, result)
+  }
+  return [...byLink.values()]
+}
+
 /** Every result of a listing, or an error: never the part that was read before one. */
 export async function searchAllOfGlean(
   mcp: GleanMcp,
   listing: GleanListing,
   sources?: readonly string[]
 ): Promise<GleanSearchResult[]> {
+  const startedAt = Date.now()
   const results: GleanSearchResult[] = []
   let cursor: string | undefined
   for (let count = 0; count < GLEAN_MAX_SEARCH_PAGES; count++) {
     const page = await searchGleanPage(mcp, listing, cursor, sources)
     results.push(...page.results)
-    if (!page.hasMore) return results
+    if (!page.hasMore) {
+      if (count === 0) return results
+      const changed = await searchGleanChangedSince(mcp, listing, startedAt, sources)
+      return latestOfEach([...results, ...changed])
+    }
     cursor = page.cursor
   }
   throw new GleanUnreadableError('unexpected_shape', 'search: more pages than expected')
