@@ -39,7 +39,7 @@ async function failExpiredDeliveries(now: Date): Promise<number> {
     )
     .returning({ endpointId: organizationWebhookDelivery.endpointId })
   for (const endpointId of new Set(failed.map((row) => row.endpointId))) {
-    await scheduleNextProbeTx(db, endpointId, now)
+    await db.transaction((tx) => scheduleNextProbeTx(tx, endpointId, now))
   }
   return failed.length
 }

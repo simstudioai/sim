@@ -276,11 +276,12 @@ async function sendAttempt(
 }
 
 async function closeDelivery(
+  executor: DbOrTx,
   deliveryId: string,
   status: 'failed' | 'cancelled',
   now: Date
 ): Promise<void> {
-  await db
+  await executor
     .update(organizationWebhookDelivery)
     .set({ status, nextAttemptAt: null, completedAt: now })
     .where(
@@ -297,26 +298,36 @@ async function recordSuccessfulAttempt(
   attemptedAt: Date
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    // Locks the endpoint first, like every writer of both, and only while it has state to clear.
-    // A result from a URL the endpoint no longer has says nothing about the endpoint.
-    const [cleared] = await tx
+    // Locks the endpoint first, like every writer of both, and only while it has state to change.
+    // A result from a URL the endpoint no longer has says nothing about the endpoint. Whether the
+    // endpoint was failing is read from the row as this update finds it under the lock, not from
+    // before the request, so a failure another attempt recorded meanwhile is cleared too.
+    const sameEndpoint = and(
+      eq(organizationWebhookEndpoint.id, target.endpointId),
+      eq(organizationWebhookEndpoint.url, target.url)
+    )
+    const [recovered] = await tx
       .update(organizationWebhookEndpoint)
       .set({ lastSuccessAt: attemptedAt, failingSince: null, lastFailureAt: null })
-      .where(
-        and(
-          eq(organizationWebhookEndpoint.id, target.endpointId),
-          eq(organizationWebhookEndpoint.url, target.url),
-          or(
-            isNotNull(organizationWebhookEndpoint.failingSince),
-            isNull(organizationWebhookEndpoint.lastSuccessAt),
-            lt(
-              organizationWebhookEndpoint.lastSuccessAt,
-              new Date(attemptedAt.getTime() - LAST_SUCCESS_RESOLUTION_MS)
+      .where(and(sameEndpoint, isNotNull(organizationWebhookEndpoint.failingSince)))
+      .returning({ id: organizationWebhookEndpoint.id })
+    if (!recovered) {
+      await tx
+        .update(organizationWebhookEndpoint)
+        .set({ lastSuccessAt: attemptedAt })
+        .where(
+          and(
+            sameEndpoint,
+            or(
+              isNull(organizationWebhookEndpoint.lastSuccessAt),
+              lt(
+                organizationWebhookEndpoint.lastSuccessAt,
+                new Date(attemptedAt.getTime() - LAST_SUCCESS_RESOLUTION_MS)
+              )
             )
           )
         )
-      )
-      .returning({ id: organizationWebhookEndpoint.id })
+    }
     await tx
       .update(organizationWebhookDelivery)
       .set({
@@ -336,7 +347,7 @@ async function recordSuccessfulAttempt(
         )
       )
     // The endpoint recovered: the deliveries held behind it go out now rather than on their holds.
-    if (cleared && target.failingSince) {
+    if (recovered) {
       await bringPendingDeliveriesForwardTx(tx, target.endpointId, attemptedAt, 'all')
     }
   })
@@ -588,14 +599,14 @@ export async function attemptOrganizationWebhookDelivery(
 
   const now = new Date()
   if (target.endpointStatus !== 'active') {
-    await closeDelivery(target.id, 'cancelled', now)
+    await closeDelivery(db, target.id, 'cancelled', now)
     return null
   }
   if (now >= target.expiresAt) {
-    await closeDelivery(target.id, 'failed', now)
-    if (target.failingSince) {
-      await scheduleNextProbeTx(db, target.endpointId, now)
-    }
+    await db.transaction(async (tx) => {
+      await closeDelivery(tx, target.id, 'failed', now)
+      if (target.failingSince) await scheduleNextProbeTx(tx, target.endpointId, now)
+    })
     return null
   }
   if (target.failingSince && !(await claimProbe(target, now))) {

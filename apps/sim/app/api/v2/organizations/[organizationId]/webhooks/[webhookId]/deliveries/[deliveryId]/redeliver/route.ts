@@ -10,6 +10,7 @@ export const POST = defineV2JsonRoute({
   auth: v2ApiKeyAuth,
   rateLimit: v2RateLimits.publicApi,
   errorPolicy: v2OrganizationErrorPolicy,
+  parseOptions: { optionalJsonBody: true },
   mapInput: ({ params }) => params,
   useCase: redeliverOrganizationWebhook,
   present: (delivery) => ({ data: delivery }),

@@ -11,6 +11,7 @@ import { db } from '@sim/db'
 import {
   member,
   organization,
+  organizationApiKey,
   organizationWebhookDelivery,
   organizationWebhookEndpoint,
   organizationWebhookEvent,
@@ -18,8 +19,10 @@ import {
   user,
 } from '@sim/db/schema'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, like } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const plan = vi.hoisted(() => ({ entitled: true }))
@@ -47,6 +50,7 @@ vi.mock('@/lib/billing/core/subscription', async (importOriginal) => ({
   isOrganizationFeatureEntitled: async () => plan.entitled,
 }))
 
+import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import {
@@ -70,6 +74,8 @@ import {
 } from '@/lib/organization-webhooks/events'
 import { organizationWebhookOutboxHandlers } from '@/lib/organization-webhooks/outbox'
 import { pruneOrganizationWebhookHistory } from '@/lib/organization-webhooks/retention'
+import { POST as redeliverRoute } from '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver/route'
+import { POST as rotateSecretRoute } from '@/app/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret/route'
 
 const HOUR_MS = 60 * 60_000
 
@@ -593,7 +599,7 @@ describe('organization webhooks in PostgreSQL', () => {
       const { deliveryIds } = await emitAndFanOut()
 
       const attempting = attempt(deliveryIds[0])
-      await new Promise((resolve) => setTimeout(resolve, 150))
+      await sleep(150)
       await db
         .update(organizationWebhookEndpoint)
         .set({ url: `${receiverUrl}/moved` })
@@ -609,6 +615,88 @@ describe('organization webhooks in PostgreSQL', () => {
         failingSince: null,
         lastFailureAt: null,
       })
+    })
+
+    it('accepts a POST with no body to redeliver and to rotate the secret', async () => {
+      const endpoint = await createEndpoint()
+      const { deliveryIds } = await emitAndFanOut()
+      await attempt(deliveryIds[0])
+      const key = generateOrganizationApiKey()
+      await db.insert(organizationApiKey).values({
+        id: generateId(),
+        organizationId,
+        name: `Webhook routes ${generateId()}`,
+        keyHash: hashApiKey(key),
+        displayKey: 'sim_org_...',
+        scopes: ['webhooks:manage'],
+      })
+      const post = (path: string) =>
+        new NextRequest(`http://localhost:3000${path}`, {
+          method: 'POST',
+          headers: { 'x-api-key': key, 'x-forwarded-for': '127.0.0.1' },
+        })
+      const base = `/api/v2/organizations/${organizationId}/webhooks/${endpoint.id}`
+
+      const redelivered = await redeliverRoute(
+        post(`${base}/deliveries/${deliveryIds[0]}/redeliver`),
+        {
+          params: Promise.resolve({
+            organizationId,
+            webhookId: endpoint.id,
+            deliveryId: deliveryIds[0],
+          }),
+        }
+      )
+      expect(redelivered.status).toBe(201)
+      expect(await redelivered.json()).toMatchObject({
+        data: { redeliveryOfId: deliveryIds[0], status: 'pending' },
+      })
+      const rotated = await rotateSecretRoute(post(`${base}/rotate-secret`), {
+        params: Promise.resolve({ organizationId, webhookId: endpoint.id }),
+      })
+      expect(rotated.status).toBe(200)
+    })
+
+    it('resumes held deliveries when a success clears a failure recorded during its request', async () => {
+      const endpoint = await createEndpoint()
+      const [current, ...held] = [
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+      ].map(({ deliveryIds }) => deliveryIds[0])
+      const later = new Date(Date.now() + 3 * HOUR_MS)
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ nextAttemptAt: later })
+        .where(inArray(organizationWebhookDelivery.id, held))
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: later })
+        .where(
+          inArray(
+            outboxEvent.id,
+            held.map((id) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`)
+          )
+        )
+      respond = (response) => {
+        setTimeout(() => response.writeHead(200).end(), 500)
+      }
+
+      const attempting = attempt(current)
+      await sleep(150)
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(), lastFailureAt: new Date() })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      expect(await attempting).toBe('completed')
+
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        failingSince: null,
+        lastFailureAt: null,
+      })
+      for (const id of held) {
+        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now())
+      }
     })
 
     it('sends every held delivery once the probe succeeds', async () => {

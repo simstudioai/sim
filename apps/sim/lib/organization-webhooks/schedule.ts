@@ -1,6 +1,6 @@
 import { organizationWebhookDelivery, outboxEvent } from '@sim/db/schema'
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { ORGANIZATION_WEBHOOK_DELIVER_EVENT } from '@/lib/organization-webhooks/events'
 
 /**
@@ -13,10 +13,11 @@ export const FAILING_ENDPOINT_PROBE_INTERVAL_MS = 60_000
  * Makes an endpoint's pending deliveries due by `dueAt`, both the delivery rows and their outbox
  * rows: every one of them once the endpoint recovers, or only the oldest, the next probe, when
  * the previous probe ended while the endpoint is still failing. A delivery already due sooner is
- * left alone, and so is one whose attempt is running.
+ * left alone, and so is one whose attempt is running. Takes a transaction so a delivery's schedule
+ * and its outbox row's always move together.
  */
 export async function bringPendingDeliveriesForwardTx(
-  executor: DbOrTx,
+  tx: DbTransaction,
   endpointId: string,
   dueAt: Date,
   scope: 'all' | 'oldest'
@@ -25,13 +26,13 @@ export async function bringPendingDeliveriesForwardTx(
     eq(organizationWebhookDelivery.endpointId, endpointId),
     eq(organizationWebhookDelivery.status, 'pending')
   )
-  const selected = executor
+  const selected = tx
     .select({ id: organizationWebhookDelivery.id })
     .from(organizationWebhookDelivery)
     .where(pending)
     .orderBy(asc(organizationWebhookDelivery.createdAt), asc(organizationWebhookDelivery.id))
   const due = sql`${dueAt.toISOString()}::timestamp`
-  const moved = await executor
+  const moved = await tx
     .update(organizationWebhookDelivery)
     .set({ nextAttemptAt: dueAt })
     .where(
@@ -45,7 +46,7 @@ export async function bringPendingDeliveriesForwardTx(
     )
     .returning({ id: organizationWebhookDelivery.id })
   if (moved.length === 0) return
-  await executor
+  await tx
     .update(outboxEvent)
     .set({ availableAt: dueAt })
     .where(
@@ -62,12 +63,12 @@ export async function bringPendingDeliveriesForwardTx(
 
 /** Makes the endpoint's oldest pending delivery its next probe, due within the probe interval. */
 export function scheduleNextProbeTx(
-  executor: DbOrTx,
+  tx: DbTransaction,
   endpointId: string,
   now: Date
 ): Promise<void> {
   return bringPendingDeliveriesForwardTx(
-    executor,
+    tx,
     endpointId,
     new Date(now.getTime() + FAILING_ENDPOINT_PROBE_INTERVAL_MS),
     'oldest'
