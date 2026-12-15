@@ -20,6 +20,7 @@ export type EmailSubjectType =
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
   | 'permission-access-request-filed-decided'
+  | 'permission-access-request-invitation-decided'
   | 'enterprise-subscription'
   | 'usage-threshold'
   | 'trial-usage-threshold'
@@ -80,6 +81,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `Your access request was updated on Sim`
     case 'permission-access-request-filed-decided':
       return `An access request you filed was updated on Sim`
+    case 'permission-access-request-invitation-decided':
+      return `An organization admin reviewed your invitation on Sim`
     case 'enterprise-subscription':
       return `Your Enterprise Plan is now active on Sim`
     case 'usage-threshold':

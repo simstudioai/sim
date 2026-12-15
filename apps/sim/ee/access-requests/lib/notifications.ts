@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
+import type { PermissionAccessRequestEmailKind } from '@/components/emails/notifications'
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
 import { isAccountBlocked } from '@/lib/auth/ban'
@@ -119,7 +120,7 @@ function requestLink(request: NotificationRequest, recipient: NotificationRecipi
 
 async function deliverNotification(
   request: NotificationRequest,
-  kind: 'created' | 'decided' | 'filed-decided',
+  kind: PermissionAccessRequestEmailKind,
   recipientUserId: string,
   recipient: NotificationRecipient,
   context: OutboxEventContext
@@ -264,12 +265,21 @@ export const permissionAccessRequestOutboxHandlers = {
     const { requestId } = notificationPayloadSchema.parse(rawPayload)
     const request = await loadRequest(requestId)
     if (!request?.filedByUserId || request.status === 'pending' || !hasEmailService()) return
-    await deliverNotification(
-      request,
-      'filed-decided',
-      request.filedByUserId,
-      isMembershipRequest(request) ? 'inviter' : 'reviewer',
-      context
-    )
+    if (isMembershipRequest(request))
+      await deliverNotification(
+        request,
+        'invitation-decided',
+        request.filedByUserId,
+        'inviter',
+        context
+      )
+    else
+      await deliverNotification(
+        request,
+        'filed-decided',
+        request.filedByUserId,
+        'reviewer',
+        context
+      )
   },
 } satisfies OutboxHandlerRegistry

@@ -152,6 +152,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     decidedAt: null,
+    expiresAt: null,
     filedByKind: null,
     filedByUserId: null,
     filedByApiKeyId: null,
