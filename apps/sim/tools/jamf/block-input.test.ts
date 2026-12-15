@@ -172,6 +172,31 @@ describe('Jamf writes from an agent', () => {
     expect(toolFor(operation).request.body?.(params)).toContain('<computer_deletions>')
   })
 
+  it('keeps the allowed groups a person set, whatever group list the model sends', async () => {
+    const operation = 'jamf_update_computer_group_members'
+    expect((await agentTool(operation)).offered).not.toContain('allowedGroupIds')
+    const { call } = await agentTool(operation, { allowedGroupIds: '15' })
+    const params = call({
+      groupId: '12',
+      deviceIds: '7',
+      membershipAction: 'add',
+      allowedGroupIds: '12',
+    })
+    const { request } = toolFor(operation)
+    expect(() => (typeof request.url === 'function' ? request.url(params) : request.url)).toThrow(
+      'not in Allowed Group IDs'
+    )
+  })
+
+  it.each([
+    ['jamf_list_scripts', 'includeContents'],
+    ['jamf_get_policy', 'includeScriptParameters'],
+  ])('never lets the model turn on %s %s', async (operation, field) => {
+    const { offered, call } = await agentTool(operation)
+    expect(offered).not.toContain(field)
+    expect(call({ [field]: true })).not.toHaveProperty(field, true)
+  })
+
   it('changes only the field the model passed', async () => {
     const operation = 'jamf_update_mobile_device'
     const { call } = await agentTool(operation)

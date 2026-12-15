@@ -35,7 +35,7 @@ export const listProjectsTool: ToolConfig<HexListProjectsParams, HexListProjects
       type: 'string',
       required: false,
       visibility: 'user-or-llm',
-      description: 'Filter by status: PUBLISHED, DRAFT, or ALL',
+      description: 'Only return projects with this workspace status name',
     },
     includeComponents: {
       type: 'boolean',
@@ -191,7 +191,7 @@ export const listProjectsTool: ToolConfig<HexListProjectsParams, HexListProjects
             type: 'object',
             description: 'Project status',
             properties: {
-              name: { type: 'string', description: 'Status name (e.g., PUBLISHED, DRAFT)' },
+              name: { type: 'string', description: 'Workspace status name' },
             },
           },
           type: { type: 'string', description: 'Project type (PROJECT or COMPONENT)' },

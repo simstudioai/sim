@@ -156,7 +156,7 @@ describe('chat-delegated workspace access requests', () => {
     )
 
     const created = await asRequester(base, { target, reason: 'Need tables for a report' })
-    expect(created.status).toBe(200)
+    expect(created.status).toBe(201)
     const { data: request } = await created.json()
     expect(request).toMatchObject({ status: 'pending', requester: { id: requesterId } })
     await vi.waitFor(async () => {
@@ -185,7 +185,7 @@ describe('chat-delegated workspace access requests', () => {
   it("refuses cancelling another member's request", async () => {
     const base = `/api/v2/workspaces/${workspaceId}/access-requests`
     const created = await chat(peerId)(base, { target })
-    expect(created.status).toBe(200)
+    expect(created.status).toBe(201)
     const { data: request } = await created.json()
 
     const response = await chat(requesterId)(`${base}/${request.id}/cancel`, {})

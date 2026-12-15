@@ -34,8 +34,8 @@ const ORG = 'org-1'
 const mocks = {
   ...hoisted,
   getOrganizationSubscription: billingCoreMockFns.mockGetOrganizationSubscription,
-  authorizeOrganizationOperation:
-    organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
+  authorizeOrganizationAuthority:
+    organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
   isOrganizationFeatureEntitled: billingSubscriptionMockFns.mockIsOrganizationFeatureEntitled,
 }
 
@@ -64,7 +64,7 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
 describe('organization usage authorization', () => {
   beforeEach(() => {
     setEnvFlags({ isBillingEnabled: true, isHosted: true })
-    mocks.authorizeOrganizationOperation.mockResolvedValue(true)
+    mocks.authorizeOrganizationAuthority.mockResolvedValue(true)
     mocks.isOrganizationFeatureEntitled.mockResolvedValue(true)
     mocks.getOrganizationSubscription.mockResolvedValue({
       plan: 'enterprise',
@@ -80,7 +80,7 @@ describe('organization usage authorization', () => {
   })
 
   it('refuses a member who is not an organization admin', async () => {
-    mocks.authorizeOrganizationOperation.mockRejectedValue(
+    mocks.authorizeOrganizationAuthority.mockRejectedValue(
       new ForbiddenOperationError('ORGANIZATION_ADMIN_REQUIRED', 'Admin required')
     )
 
@@ -94,7 +94,7 @@ describe('organization usage authorization', () => {
   })
 
   it('checks authority before entitlement, so a non-admin learns nothing about the plan', async () => {
-    mocks.authorizeOrganizationOperation.mockRejectedValue(
+    mocks.authorizeOrganizationAuthority.mockRejectedValue(
       new ForbiddenOperationError('ORGANIZATION_ADMIN_REQUIRED', 'Admin required')
     )
     mocks.isOrganizationFeatureEntitled.mockResolvedValue(false)

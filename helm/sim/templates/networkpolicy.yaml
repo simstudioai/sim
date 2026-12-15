@@ -147,9 +147,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -181,9 +179,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     {{- end }}
     ports:
     {{- range .Values.sandbox.kubernetes.apiServerEgress.ports }}
@@ -205,18 +201,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -296,9 +288,7 @@ spec:
   - to:
     - podSelector:
         matchLabels:
-          app.kubernetes.io/name: {{ include "sim.name" . }}
-          app.kubernetes.io/instance: {{ .Release.Name }}
-          app.kubernetes.io/component: telemetry
+          {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "telemetry") | nindent 10 }}
     ports:
     - protocol: TCP
       port: 4317
@@ -319,18 +309,14 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
   {{- else }}
   # Allow HTTPS egress for external APIs (excludes cloud metadata endpoints)
   - to:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -426,9 +412,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443
@@ -499,9 +483,7 @@ spec:
     - ipBlock:
         cidr: 0.0.0.0/0
         except:
-          {{- range (default (list "169.254.169.254/32" "169.254.170.2/32") .Values.networkPolicy.egressExceptCidrs) }}
-          - {{ . | quote }}
-          {{- end }}
+          {{- include "sim.networkPolicy.egressExcept" . | nindent 10 }}
     ports:
     - protocol: TCP
       port: 443

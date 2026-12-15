@@ -137,7 +137,7 @@ function isAuthorizationOptionsResolver<
 }
 
 /** Who did what, and where, as every audit entry of a use case records it. */
-interface UseCaseAuditSource {
+export interface UseCaseAuditSource {
   operation: ApplicationOperation
   workspaceId?: string | null
   organizationId?: string

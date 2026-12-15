@@ -15,7 +15,6 @@ import {
   hasEnvCapabilityValue,
   KNOWLEDGE_EMBEDDINGS_CAPABILITY,
   OAUTH_CLIENT_CAPABILITIES,
-  type OAuthClientCapabilityField,
   type OAuthClientCapabilityId,
   OCR_CAPABILITY,
   SANDBOX_CAPABILITY,
@@ -1142,188 +1141,14 @@ export function getSetupCommand(id: string): string {
   return `npx sim-setup add ${id}`
 }
 
-type OAuthClientSetupFields = {
-  [TId in OAuthClientCapabilityId]: Record<
-    OAuthClientCapabilityField<TId>,
-    { input: 'text' | 'secret' }
-  >
-}
-
-const OAUTH_CLIENT_SETUP_FIELDS = {
-  apollo: {
-    APOLLO_CLIENT_ID: { input: 'text' },
-    APOLLO_CLIENT_SECRET: { input: 'secret' },
-  },
-  google: {
-    GOOGLE_CLIENT_ID: { input: 'text' },
-    GOOGLE_CLIENT_SECRET: { input: 'secret' },
-  },
-  x: { X_CLIENT_ID: { input: 'text' }, X_CLIENT_SECRET: { input: 'secret' } },
-  tiktok: {
-    TIKTOK_CLIENT_ID: { input: 'text' },
-    TIKTOK_CLIENT_SECRET: { input: 'secret' },
-  },
-  confluence: {
-    CONFLUENCE_CLIENT_ID: { input: 'text' },
-    CONFLUENCE_CLIENT_SECRET: { input: 'secret' },
-  },
-  jira: {
-    JIRA_CLIENT_ID: { input: 'text' },
-    JIRA_CLIENT_SECRET: { input: 'secret' },
-  },
-  calcom: { CALCOM_CLIENT_ID: { input: 'text' } },
-  airtable: {
-    AIRTABLE_CLIENT_ID: { input: 'text' },
-    AIRTABLE_CLIENT_SECRET: { input: 'secret' },
-  },
-  bitbucket: {
-    BITBUCKET_CLIENT_ID: { input: 'text' },
-    BITBUCKET_CLIENT_SECRET: { input: 'secret' },
-  },
-  'github-repositories': {
-    GITHUB_APP_CLIENT_ID: { input: 'text' },
-    GITHUB_APP_CLIENT_SECRET: { input: 'secret' },
-  },
-  greenhouse: {
-    GREENHOUSE_CLIENT_ID: { input: 'text' },
-    GREENHOUSE_CLIENT_SECRET: { input: 'secret' },
-  },
-  notion: {
-    NOTION_CLIENT_ID: { input: 'text' },
-    NOTION_CLIENT_SECRET: { input: 'secret' },
-  },
-  microsoft: {
-    MICROSOFT_CLIENT_ID: { input: 'text' },
-    MICROSOFT_CLIENT_SECRET: { input: 'secret' },
-  },
-  clickup: {
-    CLICKUP_CLIENT_ID: { input: 'text' },
-    CLICKUP_CLIENT_SECRET: { input: 'secret' },
-  },
-  linear: {
-    LINEAR_CLIENT_ID: { input: 'text' },
-    LINEAR_CLIENT_SECRET: { input: 'secret' },
-  },
-  attio: {
-    ATTIO_CLIENT_ID: { input: 'text' },
-    ATTIO_CLIENT_SECRET: { input: 'secret' },
-  },
-  box: {
-    BOX_CLIENT_ID: { input: 'text' },
-    BOX_CLIENT_SECRET: { input: 'secret' },
-  },
-  docusign: {
-    DOCUSIGN_CLIENT_ID: { input: 'text' },
-    DOCUSIGN_CLIENT_SECRET: { input: 'secret' },
-  },
-  dropbox: {
-    DROPBOX_CLIENT_ID: { input: 'text' },
-    DROPBOX_CLIENT_SECRET: { input: 'secret' },
-  },
-  slack: {
-    SLACK_CLIENT_ID: { input: 'text' },
-    SLACK_CLIENT_SECRET: { input: 'secret' },
-  },
-  reddit: {
-    REDDIT_CLIENT_ID: { input: 'text' },
-    REDDIT_CLIENT_SECRET: { input: 'secret' },
-  },
-  ramp: {
-    RAMP_CLIENT_ID: { input: 'text' },
-    RAMP_CLIENT_SECRET: { input: 'secret' },
-  },
-  helpscout: {
-    HELPSCOUT_CLIENT_ID: { input: 'text' },
-    HELPSCOUT_CLIENT_SECRET: { input: 'secret' },
-  },
-  autodesk: {
-    AUTODESK_CLIENT_ID: { input: 'text' },
-    AUTODESK_CLIENT_SECRET: { input: 'secret' },
-  },
-  wealthbox: {
-    WEALTHBOX_CLIENT_ID: { input: 'text' },
-    WEALTHBOX_CLIENT_SECRET: { input: 'secret' },
-  },
-  webflow: {
-    WEBFLOW_CLIENT_ID: { input: 'text' },
-    WEBFLOW_CLIENT_SECRET: { input: 'secret' },
-  },
-  asana: {
-    ASANA_CLIENT_ID: { input: 'text' },
-    ASANA_CLIENT_SECRET: { input: 'secret' },
-  },
-  pipedrive: {
-    PIPEDRIVE_CLIENT_ID: { input: 'text' },
-    PIPEDRIVE_CLIENT_SECRET: { input: 'secret' },
-  },
-  hubspot: {
-    HUBSPOT_CLIENT_ID: { input: 'text' },
-    HUBSPOT_CLIENT_SECRET: { input: 'secret' },
-  },
-  'zoom-mcp': {
-    ZOOM_MCP_CLIENT_ID: { input: 'text' },
-    ZOOM_MCP_CLIENT_SECRET: { input: 'secret' },
-  },
-  'hubspot-mcp': {
-    HUBSPOT_MCP_CLIENT_ID: { input: 'text' },
-    HUBSPOT_MCP_CLIENT_SECRET: { input: 'secret' },
-  },
-  linkedin: {
-    LINKEDIN_CLIENT_ID: { input: 'text' },
-    LINKEDIN_CLIENT_SECRET: { input: 'secret' },
-  },
-  instagram: {
-    INSTAGRAM_CLIENT_ID: { input: 'text' },
-    INSTAGRAM_CLIENT_SECRET: { input: 'secret' },
-  },
-  salesforce: {
-    SALESFORCE_CLIENT_ID: { input: 'text' },
-    SALESFORCE_CLIENT_SECRET: { input: 'secret' },
-  },
-  bamboohr: {
-    BAMBOOHR_CLIENT_ID: { input: 'text' },
-    BAMBOOHR_CLIENT_SECRET: { input: 'secret' },
-  },
-  shopify: {
-    SHOPIFY_CLIENT_ID: { input: 'text' },
-    SHOPIFY_CLIENT_SECRET: { input: 'secret' },
-  },
-  zoom: {
-    ZOOM_CLIENT_ID: { input: 'text' },
-    ZOOM_CLIENT_SECRET: { input: 'secret' },
-  },
-  wordpress: {
-    WORDPRESS_CLIENT_ID: { input: 'text' },
-    WORDPRESS_CLIENT_SECRET: { input: 'secret' },
-  },
-  spotify: {
-    SPOTIFY_CLIENT_ID: { input: 'text' },
-    SPOTIFY_CLIENT_SECRET: { input: 'secret' },
-  },
-  monday: {
-    MONDAY_CLIENT_ID: { input: 'text' },
-    MONDAY_CLIENT_SECRET: { input: 'secret' },
-  },
-  trello: { TRELLO_API_KEY: { input: 'secret' } },
-  'zoho-desk': {
-    ZOHO_CLIENT_ID: { input: 'text' },
-    ZOHO_CLIENT_SECRET: { input: 'secret' },
-  },
-} satisfies OAuthClientSetupFields
-
+/** An OAuth client's fields to ask for: its client ID in the clear, every other value hidden. */
 export function getOAuthClientSetupFields(
   id: OAuthClientCapabilityId
 ): readonly { key: string; input: 'text' | 'secret' }[] {
-  const runtimeFields = OAUTH_CLIENT_CAPABILITIES[id] as readonly string[]
-  const setupFields = OAUTH_CLIENT_SETUP_FIELDS[id] as Record<string, { input: 'text' | 'secret' }>
-  const unknownFields = Object.keys(setupFields).filter((key) => !runtimeFields.includes(key))
-  const missingFields = runtimeFields.filter((key) => !Object.hasOwn(setupFields, key))
-  if (unknownFields.length > 0 || missingFields.length > 0) {
-    throw new Error(
-      `OAuth setup ${id} field mapping drifted (missing: ${missingFields.join(', ') || 'none'}; unknown: ${unknownFields.join(', ') || 'none'})`
-    )
-  }
-  return runtimeFields.map((key) => ({ key, input: setupFields[key].input }))
+  return OAUTH_CLIENT_CAPABILITIES[id].map((key) => ({
+    key,
+    input: key.endsWith('_CLIENT_ID') ? 'text' : 'secret',
+  }))
 }
 
 export function matchesSetupCondition(

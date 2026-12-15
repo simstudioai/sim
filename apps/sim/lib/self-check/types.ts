@@ -4,6 +4,7 @@ export const SELF_CHECK_NAMES = [
   'redis',
   'realtime',
   'mothership',
+  'microsoft',
   'sandbox.execution',
   'sandbox.identity',
   'sandbox.metadata',

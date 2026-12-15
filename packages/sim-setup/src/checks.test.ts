@@ -87,39 +87,43 @@ function rootContext(values: Record<string, string>): CheckContext {
 }
 
 describe('setup coherence checks', () => {
-  it('requires a signing secret when native Slack triggers are enabled', async () => {
+  it('fails when realtime admits anonymous sockets to an app that requires sign-in', async () => {
+    const sim = { ...envFile('sim'), exists: true }
+    const realtime = { ...envFile('realtime', { DISABLE_AUTH: 'true' }), exists: true }
     const findings = await runChecks(
-      rootContext({
-        SLACK_EXTENDED_SCOPES: 'true',
-      }),
+      {
+        layout: 'split',
+        primary: sim,
+        live: false,
+        env: { root: envFile('root'), sim, realtime, db: envFile('db') },
+      },
       ['coherence']
     )
-
-    expect(findings).toContainEqual({
-      group: 'coherence',
-      status: 'fail',
-      message:
-        'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
-    })
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: expect.stringContaining('DISABLE_AUTH is on in apps/realtime/.env'),
+      })
+    )
   })
 
-  it('treats a whitespace-only Slack signing secret as missing', async () => {
-    const findings = await runChecks(
-      rootContext({
-        SLACK_EXTENDED_SCOPES: 'true',
-        SLACK_SIGNING_SECRET: '   ',
-      }),
-      ['coherence']
+  it('fails when a mistyped Microsoft cloud switches off a configured Microsoft app', async () => {
+    const microsoft = { MICROSOFT_CLIENT_ID: 'client-id', MICROSOFT_CLIENT_SECRET: 'secret' }
+    const mistyped = await runChecks(rootContext({ ...microsoft, MICROSOFT_CLOUD: 'gcc-high' }), [
+      'coherence',
+    ])
+    expect(mistyped).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: expect.stringContaining('MICROSOFT_CLOUD must be one of'),
+        fix: 'npx sim-setup add integration microsoft',
+      })
     )
 
-    expect(findings).toContainEqual({
-      group: 'coherence',
-      status: 'fail',
-      message:
-        'SLACK_EXTENDED_SCOPES is on but SLACK_SIGNING_SECRET is not set — native Slack triggers will fail at runtime',
-      fix: 'set SLACK_SIGNING_SECRET or remove SLACK_EXTENDED_SCOPES',
-    })
+    const unconfigured = await runChecks(rootContext({ MICROSOFT_CLOUD: 'gcc-high' }), [
+      'coherence',
+    ])
+    expect(unconfigured.some((finding) => finding.message.includes('MICROSOFT_CLOUD'))).toBe(false)
   })
 
   it('accepts an enterprise feature set on the server alone', async () => {

@@ -21,6 +21,7 @@
 
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
+import { describeAirtableError } from '@/tools/airtable/errors'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
 import { describeBambooHRError } from '@/tools/bamboohr/errors'
 import { describeDuoHttpFailure } from '@/tools/duo/failure'
@@ -501,9 +502,17 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'airtable-errors',
+    description:
+      'Airtable error body: {error: "TYPE"} or {error: {type, message}}, with recovery advice for an expired list offset',
+    examples: ['Airtable Web API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeAirtableError(errorInfo?.data),
+  },
+  {
     id: 'nested-error-object',
     description: 'Error field containing nested object or string',
-    examples: ['Airtable', 'Google APIs'],
+    examples: ['Google APIs'],
     extract: extractNestedErrorObject,
   },
   {
@@ -907,6 +916,7 @@ export const ErrorExtractorId = {
   PALANTIR_FOUNDRY_ERRORS: 'palantir-foundry-errors',
   GMAIL_HISTORY_ERRORS: 'gmail-history-errors',
   ATLASSIAN_ERRORS: 'atlassian-errors',
+  AIRTABLE_ERRORS: 'airtable-errors',
   MICROSOFT_GRAPH_ERRORS: 'microsoft-graph-errors',
   MICROSOFT_EXCEL_ERRORS: 'microsoft-excel-errors',
   MICROSOFT_ONENOTE_ERRORS: 'microsoft-onenote-errors',

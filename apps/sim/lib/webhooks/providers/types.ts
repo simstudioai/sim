@@ -112,6 +112,13 @@ interface DeploymentConfigResult {
   routingKey?: string | null
 }
 
+/** Context for renewing an expiring external subscription from the renewal cron. */
+export interface RenewalContext {
+  /** The webhook row, its `providerConfig` with `{{VAR}}` references resolved. */
+  webhook: { id: string; path: string | null; providerConfig: Record<string, unknown> }
+  requestId: string
+}
+
 /**
  * Strategy interface for provider-specific webhook behavior.
  * Each provider implements only the methods it needs — all methods are optional.
@@ -215,6 +222,16 @@ export interface WebhookProviderHandler {
 
   /** Create an external webhook subscription (e.g., register with Telegram, Airtable, etc.). */
   createSubscription?(ctx: SubscriptionContext): Promise<SubscriptionResult | undefined>
+
+  /**
+   * Keep a subscription the provider expires alive. The renew-subscriptions cron calls `isDue`
+   * with the stored config, then `renew` for each due webhook; `renew` resolves true when the
+   * subscription is live again and persists only provider-managed fields.
+   */
+  renewal?: {
+    isDue(providerConfig: Record<string, unknown>, now: number): boolean
+    renew(ctx: RenewalContext): Promise<boolean>
+  }
 
   /** Activate a prepared subscription only after its provider-managed credentials are durable. */
   activateSubscription?(ctx: SubscriptionContext): Promise<void>

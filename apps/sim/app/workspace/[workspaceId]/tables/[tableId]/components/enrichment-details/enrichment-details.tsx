@@ -18,13 +18,14 @@ import { MAX_LOG_DETAILS_WIDTH_RATIO, MIN_LOG_DETAILS_WIDTH } from '@/stores/log
 
 type EnrichmentDetailsTab = 'result' | 'cascade'
 
-type ResultStatus = 'matched' | 'no_match' | 'error' | 'not_run' | 'cancelled'
+type ResultStatus = 'matched' | 'unconfirmed' | 'no_match' | 'error' | 'not_run' | 'cancelled'
 
 const RESULT_STATUS_CONFIG: Record<
   ResultStatus,
   { variant: React.ComponentProps<typeof Badge>['variant']; label: string }
 > = {
   matched: { variant: 'green', label: 'Matched' },
+  unconfirmed: { variant: 'amber', label: 'Unconfirmed' },
   no_match: { variant: 'gray', label: 'No match' },
   error: { variant: 'red', label: 'Error' },
   not_run: { variant: 'gray', label: 'Not run' },
@@ -83,7 +84,7 @@ function didRun(p: EnrichmentProviderOutcome): boolean {
  */
 function deriveResultStatus(detail: EnrichmentRunDetail): ResultStatus {
   if (detail.aborted) return 'cancelled'
-  if (detail.matchedProvider) return 'matched'
+  if (detail.matchedProvider) return detail.unconfirmed ? 'unconfirmed' : 'matched'
   const ran = detail.providers.filter(didRun)
   if (ran.length === 0) return 'not_run'
   if (ran.every((p) => p.status === 'error')) return 'error'

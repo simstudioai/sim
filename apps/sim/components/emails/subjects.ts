@@ -21,6 +21,7 @@ export type EmailSubjectType =
   | 'glean-registration-rejected'
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
+  | 'permission-access-request-filed-decided'
   | 'enterprise-subscription'
   | 'usage-threshold'
   | 'trial-usage-threshold'
@@ -83,6 +84,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `An access request needs review on Sim`
     case 'permission-access-request-decided':
       return `Your access request was updated on Sim`
+    case 'permission-access-request-filed-decided':
+      return `An access request you filed was updated on Sim`
     case 'enterprise-subscription':
       return `Your Enterprise Plan is now active on Sim`
     case 'usage-threshold':

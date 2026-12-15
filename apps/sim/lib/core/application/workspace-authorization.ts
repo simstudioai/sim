@@ -13,7 +13,10 @@ import {
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
-import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
+import {
+  refuseOrganizationApiKey,
+  requireOrganizationApiKeyScope,
+} from '@/lib/core/application/organization-api-key-authorization'
 import { assertWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import type {
   PrincipalForOperation,
@@ -181,7 +184,7 @@ export function requireAllowedWorkspacePrincipal<O extends WorkspaceOperation>(
   operation: O
 ): asserts principal is PrincipalForOperation<O> {
   if (!operation.principalKinds.some((kind) => kind === principal.kind)) {
-    /** No workspace operation can name an organization key, and its refusal reads as a missing resource. */
+    /** An organization key the operation does not admit reads as a missing resource. */
     refuseOrganizationApiKey(principal)
     /**
      * A workspace key refused because the operation does not delegate to one is
@@ -198,6 +201,10 @@ export function requireAllowedWorkspacePrincipal<O extends WorkspaceOperation>(
       throw new WorkspaceApiKeyAuthorizationError()
     }
     throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
+  }
+  if (principal.kind === 'organization_api_key') {
+    requireOrganizationApiKeyScope(principal, operation)
+    return
   }
   requireOAuthOperationScope(principal, operation)
   if (principal.kind !== 'delegated') return
@@ -518,6 +525,13 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
         !permissionSatisfies('write', operation.minimumRole)
       ) {
         throw new WorkspaceApiKeyAuthorizationError()
+      }
+      await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
+      return
+    /** The organization's own authority, in its own workspaces only; no person, so no capability. */
+    case 'organization_api_key':
+      if (context.workspaceOrganizationId !== principal.organizationId) {
+        throw new NoWorkspaceAccessError()
       }
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return

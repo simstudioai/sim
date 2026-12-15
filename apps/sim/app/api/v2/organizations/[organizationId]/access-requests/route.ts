@@ -34,6 +34,7 @@ export const POST = defineV2JsonRoute({
   }),
   useCase: createAccessRequest,
   present: ({ request }) => ({ data: request }),
+  statusForResult: ({ request, changed }) => (changed && request.status === 'pending' ? 201 : 200),
 })
 
 export const GET = defineV2JsonRoute({

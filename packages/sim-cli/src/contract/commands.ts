@@ -1786,6 +1786,10 @@ blocks you add from it.`,
       { header: 'user', path: 'userId' },
     ],
   },
+  setWorkspaceMember: {
+    command: 'workspaces members set',
+    profileWorkspacePath: true,
+  },
   updateWorkspaceMember: {
     command: 'workspaces members update',
     profileWorkspacePath: true,

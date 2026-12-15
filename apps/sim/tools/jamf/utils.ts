@@ -45,6 +45,29 @@ export const jamfPageParams = {
   },
 } as const satisfies ToolConfig['params']
 
+export const jamfPatchTitleIdParam = {
+  titleId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'Patch title configuration ID (a number) from List Patch Titles',
+  },
+} as const satisfies ToolConfig['params']
+
+export const jamfPatchPolicyIdParam = {
+  patchPolicyId: {
+    type: 'string',
+    required: true,
+    visibility: 'user-or-llm',
+    description: 'Patch policy ID (a number) from List Patch Policies',
+  },
+} as const satisfies ToolConfig['params']
+
+/** The parameter slots a Jamf Pro script takes; 1 to 3 are reserved for the mount point, computer, and user. */
+export const JAMF_SCRIPT_PARAMETERS = [4, 5, 6, 7, 8, 9, 10, 11].map(
+  (number) => `parameter${number}`
+)
+
 /** The inventory fields both update tools can change. */
 export const jamfDeviceFieldParams = {
   name: {
@@ -201,12 +224,16 @@ function parseJson(text: string, name: string): unknown {
 }
 
 /** Accepts an array, a JSON array, or a comma-separated string. */
-export function jamfList(value: unknown, name: string): string[] {
+export function jamfList(
+  value: unknown,
+  name: string,
+  emptyMessage = `${name} is required`
+): string[] {
   const values = readListEntries(value, `${name} must be valid JSON`)
   const entries = (Array.isArray(values) ? values : [values])
     .map((entry) => String(entry ?? '').trim())
     .filter(Boolean)
-  if (entries.length === 0) throw new Error(`${name} is required`)
+  if (entries.length === 0) throw new Error(emptyMessage)
   if (entries.length > MAX_LIST_ENTRIES) {
     throw new Error(`${name} can contain at most ${MAX_LIST_ENTRIES} entries`)
   }
@@ -348,6 +375,27 @@ export function jamfText(value: unknown): string | undefined {
   return String(value ?? '').trim() || undefined
 }
 
+/** A Jamf Pro API ID, which the API sends as a string; a number is read as one too. */
+export function jamfIdText(value: unknown): string | null {
+  return typeof value === 'number' ? String(value) : toStringOrNull(value)
+}
+
+/**
+ * An RSQL filter that ANDs the filled-in comparisons, each value quoted. A value holding a quote
+ * or backslash is refused, since Jamf does not document how it escapes them.
+ */
+export function jamfRsql(
+  comparisons: readonly [field: string, operator: '==' | '!=', value: unknown][]
+): string | undefined {
+  const clauses = comparisons.flatMap(([field, operator, value]) => {
+    const text = jamfText(value)
+    if (text === undefined) return []
+    if (/["\\]/.test(text)) throw new Error(`${field} cannot contain a quote or a backslash`)
+    return [`${field}${operator}"${text}"`]
+  })
+  return clauses.length > 0 ? clauses.join(';') : undefined
+}
+
 /** The PIN that unlocks a locked or erased Mac. */
 export function jamfPin(value: unknown): string | undefined {
   const pin = jamfText(value)
@@ -412,11 +460,16 @@ export function jamfMdmCommand(
 /** Keys whose values unlock a device and must not reach run logs. */
 const SECRET_KEYS = new Set(['airplaypassword', 'bootstraptoken', 'unlocktoken'])
 
+async function readJamfBody(response: Response): Promise<unknown> {
+  const body: unknown = await response.json()
+  return omitKeysDeep(body, (key) => SECRET_KEYS.has(key.toLowerCase()))
+}
+
 /** Reads one record, without the passwords and unlock tokens some inventory records carry. */
 export async function readJamfRecord(response: Response): Promise<Record<string, unknown>> {
-  const body: unknown = await response.json()
+  const body = await readJamfBody(response)
   if (!isRecordLike(body)) throw new Error('Jamf Pro returned an unexpected response')
-  return toRecord(omitKeysDeep(body, (key) => SECRET_KEYS.has(key.toLowerCase())))
+  return body
 }
 
 /** Reads one `{ totalCount, results }` page. */
@@ -426,6 +479,27 @@ export async function readJamfPage(
   const body = await readJamfRecord(response)
   if (!Array.isArray(body.results)) throw new Error('Jamf Pro returned an unexpected response')
   return { results: body.results.map(toRecord), totalCount: toNumberOrNull(body.totalCount) }
+}
+
+/**
+ * A list whose every entry is a record. Anything else is refused, so a malformed response never
+ * reads as a record of nulls.
+ */
+export function jamfRecords(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value) || !value.every(isRecordLike)) {
+    throw new Error('Jamf Pro returned an unexpected response')
+  }
+  return value
+}
+
+/** A list of records a record may leave out, such as a patch version no app must quit for. */
+export function jamfOptionalRecords(value: unknown): Record<string, unknown>[] {
+  return value === undefined || value === null ? [] : jamfRecords(value)
+}
+
+/** Reads a response that is a bare array of records, without the secrets some records carry. */
+export async function readJamfList(response: Response): Promise<Record<string, unknown>[]> {
+  return jamfRecords(await readJamfBody(response))
 }
 
 /**
@@ -464,6 +538,52 @@ export function jamfClassicList(value: unknown, entryKey: string): Record<string
     const item = isRecordLike(record[entryKey]) ? record[entryKey] : record
     return item.id === undefined ? [] : [item]
   })
+}
+
+/**
+ * The entries of a Classic list. The JSON is generated from XML, so Jamf sends a list as a bare
+ * array, as an object holding the entries under one key with a `size` count beside them
+ * (`{ size: 1, script: [...] }`), or, for one entry, as that key holding a single record. An empty
+ * element or a count alone reads as none; any other shape is refused, so an unexpected response
+ * never reads as no entries.
+ */
+export function jamfClassicArray(value: unknown, key: string): unknown[] {
+  if (value === undefined || value === null || value === '') return []
+  if (Array.isArray(value)) return value
+  if (isRecordLike(value)) {
+    const entries = value[key]
+    if (Array.isArray(entries)) return entries
+    if (isRecordLike(entries) || typeof entries === 'string') return [entries]
+    if (isClassicCount(value) || Object.keys(value).length === 0) return []
+  }
+  throw new Error('Jamf Pro returned an unexpected response')
+}
+
+/** A Classic list's `size` count sent on its own, as in `{ size: 0 }`, which holds no entry. */
+function isClassicCount(value: Record<string, unknown>): boolean {
+  const keys = Object.keys(value)
+  return keys.length > 0 && keys.every((field) => field === 'size')
+}
+
+/**
+ * A Classic list a record may leave out, such as a policy with no scripts, each entry read with or
+ * without its type's wrapper. Directory users and groups can come with a name and no id, so either
+ * identifies an entry. An entry that is not a record or names nothing is refused rather than
+ * skipped, so a malformed response never reads as fewer entries.
+ */
+export function jamfClassicEntries(value: unknown, entryKey: string): Record<string, unknown>[] {
+  return jamfRecords(jamfClassicArray(value, entryKey))
+    .filter((entry) => !isClassicCount(entry))
+    .map((entry) => {
+      const item = entryKey in entry ? entry[entryKey] : entry
+      if (
+        !isRecordLike(item) ||
+        (jamfIdText(item.id) === null && toStringOrNull(item.name) === null)
+      ) {
+        throw new Error('Jamf Pro returned an unexpected response')
+      }
+      return item
+    })
 }
 
 /** A Classic API record, whether or not it is wrapped in its type's name. */

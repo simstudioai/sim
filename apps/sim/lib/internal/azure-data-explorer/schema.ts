@@ -1,7 +1,6 @@
-import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
+import { MICROSOFT_CLOUDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { isPrivateIpHost } from '@sim/security/ssrf'
 import { z } from 'zod'
-import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 
 /**
  * Cluster host suffixes per Azure cloud, and the Microsoft app credential clouds whose tokens the

@@ -84,7 +84,7 @@ export const updateProjectTool: ToolConfig<HexUpdateProjectParams, HexUpdateProj
       type: 'object',
       description: 'Updated project status',
       properties: {
-        name: { type: 'string', description: 'Status name (e.g., PUBLISHED, DRAFT)' },
+        name: { type: 'string', description: 'Workspace status name' },
       },
     },
     type: { type: 'string', description: 'Project type (PROJECT or COMPONENT)' },

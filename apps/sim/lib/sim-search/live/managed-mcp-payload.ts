@@ -74,3 +74,7 @@ export function managedMcpPayload(result: McpToolResult, label: string): unknown
     return { text }
   }
 }
+
+/** A managed MCP tool reported an error for one item; the provider itself answered. */
+export const isMcpToolError = (error: unknown) =>
+  error instanceof NativeSearchError && error.diagnosticCode === 'mcp_tool_error'
