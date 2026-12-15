@@ -1653,9 +1653,6 @@
   "apps/sim/lib/mcp/application/operation-access.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/lib/mcp/application/operations.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/lib/mcp/application/use-cases.test.ts": {
     "TS2322": 9,
     "TS2345": 4
