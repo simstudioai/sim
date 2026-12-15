@@ -374,12 +374,39 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
+      # WebKit is the only browser whose system packages the runner image lacks, and the Ubuntu
+      # mirror has stalled mid-download long enough to fail all three install attempts. Keeping
+      # apt's downloads in a cached folder means a stall only matters when the packages change.
+      # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
+      - name: Keep apt downloads in a cacheable folder
+        if: matrix.group == 'markdown-viewer'
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
+            sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null
+
+      - name: Restore apt downloads
+        id: apt-cache
+        if: matrix.group == 'markdown-viewer'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
+          restore-keys: apt-playwright-${{ matrix.group }}-
+
       # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
         timeout-minutes: 11
         working-directory: apps/sim
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
+
+      - name: Save apt downloads
+        if: always() && matrix.group == 'markdown-viewer' && github.event_name == 'push' && steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
 
       - name: Upload acceptance timing and coverage reports
         if: always()
@@ -722,7 +749,6 @@ jobs:
         uses: ./.github/actions/setup
         with:
           provider: ${{ vars.CI_PROVIDER }}
-          turbo-cache-key: turbo-cache
 
       # Surfaces known CVEs in the dependency tree. Non-blocking until the
       # existing advisory backlog is triaged, then flip to a required gate by
@@ -853,6 +879,51 @@ jobs:
       - name: Type-check ESM maintenance scripts
         run: bun run type-check:scripts:esm
 
+      - name: Check schema and migrations are in sync
+        working-directory: packages/db
+        run: |
+          bunx drizzle-kit generate --config=./drizzle.config.ts
+          if [ -n "$(git status --porcelain ./migrations)" ]; then
+            echo "❌ Schema and migrations are out of sync!"
+            echo "Run 'cd packages/db && bunx drizzle-kit generate' and commit the new migrations."
+            git status --porcelain ./migrations
+            git diff ./migrations
+            exit 1
+          fi
+          echo "✅ Schema and migrations are in sync"
+
+      - name: Bound documentation content cache
+        if: always()
+        run: bash .github/actions/docs-content-cache/prune.sh content
+
+  # Its own job so it runs beside lint's audits instead of after them: as a lint step it added about
+  # a minute to the PR's slowest job. It keeps the Turbo cache lint used for it.
+  type-check:
+    name: type-check
+    needs: changes
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
+
+    steps:
+      - *checkout-mirror
+      - *checkout-plain
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          turbo-cache-key: turbo-cache
+
+      # The docs type-check generates its content first; the restored cache keeps that incremental.
+      # `*` is a full run, which type-checks docs too.
+      - name: Restore documentation content
+        if: (contains(fromJSON(needs.changes.outputs.typecheck_packages), 'docs') || contains(fromJSON(needs.changes.outputs.typecheck_packages), '*'))
+        uses: ./.github/actions/docs-content-cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          namespace: type-check
+          generate: 'false'
+
       # Every affected workspace, following the same real task graph as tests. Root/unknown
       # changes select all. packages/emcn, packages/utils,
       # apps/desktop and apps/docs had no type check in CI at all; apps/sim's
@@ -871,21 +942,8 @@ jobs:
             bunx turbo run type-check "${filters[@]}"
           fi
 
-      - name: Check schema and migrations are in sync
-        working-directory: packages/db
-        run: |
-          bunx drizzle-kit generate --config=./drizzle.config.ts
-          if [ -n "$(git status --porcelain ./migrations)" ]; then
-            echo "❌ Schema and migrations are out of sync!"
-            echo "Run 'cd packages/db && bunx drizzle-kit generate' and commit the new migrations."
-            git status --porcelain ./migrations
-            git diff ./migrations
-            exit 1
-          fi
-          echo "✅ Schema and migrations are in sync"
-
       - name: Bound documentation content cache
-        if: always()
+        if: always() && (contains(fromJSON(needs.changes.outputs.typecheck_packages), 'docs') || contains(fromJSON(needs.changes.outputs.typecheck_packages), '*'))
         run: bash .github/actions/docs-content-cache/prune.sh content
 
   # Type errors in apps/sim's unit tests, ratcheted per file and TS code against a committed
@@ -957,6 +1015,18 @@ jobs:
           provider: ${{ needs.changes.outputs.test_app != 'true' && 'github' || vars.CI_PROVIDER }}
           turbo-cache-key: turbo-cache-test-${{ matrix.shard }}
 
+      # Vitest's transformed modules, a third of the suite's time. Their default home is inside
+      # node_modules, a sticky disk every job shares with the last writer winning, and lint commits
+      # after the tests do, so the cache never survived a run. Entries are keyed by file content and
+      # config, and a lockfile change clears them.
+      - name: Mount Vitest module cache
+        if: needs.changes.outputs.test_app == 'true'
+        uses: ./.github/actions/cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          key: ${{ github.repository }}-vitest-cache-test-${{ matrix.shard }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && '-fork' || '' }}
+          path: ./.vitest-cache
+
       # cloud-review-tools.test.ts runs the real helper on the runner, which shells
       # out to rg. Blacksmith's image ships it, GitHub's doesn't.
       - name: Install ripgrep
@@ -1000,7 +1070,7 @@ jobs:
             fi
           fi
           if [ "$TEST_APP" = true ]; then
-            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2"
+            bunx turbo run test --filter=@sim/app -- --shard="$SHARD/2" --fsModuleCachePath="$GITHUB_WORKSPACE/.vitest-cache"
           fi
 
   # Next.js production build, in parallel with lint + tests. Sticky disks are
@@ -1151,7 +1221,7 @@ jobs:
   ci:
     name: ci
     needs:
-      [changes, integration, e2e, e2e-production, desktop-live, lint, test-types, test, build, e2e-build]
+      [changes, integration, e2e, e2e-production, desktop-live, lint, type-check, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
