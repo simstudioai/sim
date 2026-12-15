@@ -407,6 +407,19 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
     const { workspace } = await create({ context: { externalRef: `REQ-${generateId()}` } })
 
     await rt.detachOrganizationWorkspaces(organizationId)
+    /** The detach records its audit after commit without awaiting it; let it land before cleanup. */
+    await vi.waitFor(async () => {
+      const audits = await rt.db
+        .select({ id: rt.schema.auditLog.id })
+        .from(rt.schema.auditLog)
+        .where(
+          rt.and(
+            rt.eq(rt.schema.auditLog.workspaceId, workspace.id),
+            rt.eq(rt.schema.auditLog.action, 'workspace.updated')
+          )
+        )
+      expect(audits).toHaveLength(1)
+    })
 
     expect(await readWorkspace(workspace.id)).toMatchObject({
       organizationId: null,

@@ -90,7 +90,7 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
  * How an organization authorizes a workspace for one of its members, in place of their role and
  * the `workspace.create` capability.
  */
-export type OrganizationWorkspaceGrant =
+type OrganizationWorkspaceGrant =
   /**
    * The member's own workspace, from the organization's setting. The organization owner gets no
    * explicit grant: their role already makes them an admin of every organization workspace.
