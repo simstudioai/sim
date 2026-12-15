@@ -626,6 +626,44 @@ describe('start-block utilities', () => {
     )
 
     /**
+     * A custom block's child runs in the publisher's workspace, while the files its
+     * consumer passes live in the consumer's. A field named `files` must keep that
+     * list as any other Files field does, not drop it for naming another workspace.
+     */
+    it.concurrent(
+      "keeps a calling workflow's files from another workspace on the file channel",
+      () => {
+        const consumerKey = 'workspace/consumer-workspace/report.pdf'
+        const consumerFile: UserFile = {
+          id: 'file_1',
+          name: 'report.pdf',
+          url: `/api/files/serve/${encodeURIComponent(consumerKey)}`,
+          size: 1024,
+          type: 'application/pdf',
+          key: consumerKey,
+          context: 'workspace',
+          base64: 'cmVwb3J0',
+        }
+        const resolution = unifiedResolution([
+          { name: 'docs', type: 'file[]' },
+          { name: 'files', type: 'file[]' },
+        ])
+
+        const output = buildStartBlockOutput({
+          resolution,
+          workspaceId: WORKSPACE_ID,
+          workflowInput: {
+            docs: JSON.stringify([consumerFile]),
+            files: JSON.stringify([consumerFile]),
+          },
+        })
+
+        expect(output.docs).toEqual([consumerFile])
+        expect(output.files).toEqual([consumerFile])
+      }
+    )
+
+    /**
      * `processInputFileFields` resolves a declared `files` field where the Start
      * block reads it, `input.files` before a top-level `files`, under the caller's
      * stored-file scope. A top-level copy sent beside it is never resolved, so the

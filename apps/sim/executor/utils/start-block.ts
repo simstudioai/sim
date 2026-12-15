@@ -552,6 +552,11 @@ function normalizeStartFiles(
  * `processInputFileFields` resolved for a top-level run, or the one a child run
  * parsed from JSON text. The raw top-level `files` is then never read, so an
  * unresolved copy sent beside a nested `input.files` cannot reach the channel.
+ *
+ * Each declared file this workspace owns gets the channel's normalized shape,
+ * whose key and context let a sandbox mount it. Any other file is kept as
+ * passed, as any Files field keeps it: a custom block's child runs in the
+ * publisher's workspace while its consumer's files live in the consumer's.
  */
 function mergeFilesIntoOutput(
   output: NormalizedBlockOutput,
@@ -562,7 +567,9 @@ function mergeFilesIntoOutput(
 ): NormalizedBlockOutput {
   if (declaresFilesField) {
     if (Array.isArray(structuredInput.files)) {
-      output.files = normalizeStartFiles(structuredInput.files, workspaceId)
+      output.files = structuredInput.files.map(
+        (file) => normalizeStartFile(file, workspaceId) ?? file
+      )
     }
   } else if (isRecordLike(workflowInput) && Object.hasOwn(workflowInput, 'files')) {
     output.files = normalizeStartFiles(workflowInput.files, workspaceId)
