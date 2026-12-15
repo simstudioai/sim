@@ -444,7 +444,8 @@ const found: ShardReport = {
   rejectedPins,
 }
 if (shard) {
-  process.stdout.write(JSON.stringify(found))
-  process.exit(0)
+  // Exit only once the pipe has the whole report: exiting straight after a large write cuts it off.
+  process.stdout.write(JSON.stringify(found), () => process.exit(0))
+} else {
+  report(found)
 }
-report(found)

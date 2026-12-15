@@ -327,6 +327,26 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # WebKit is the only browser whose system packages the runner image lacks, and the Ubuntu
+      # mirror has stalled mid-download long enough to fail all three install attempts. Keeping
+      # apt's downloads in a cached folder means a stall only matters when the packages change.
+      # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
+      - name: Keep apt downloads in a cacheable folder
+        if: matrix.group == 'markdown-viewer'
+        run: |
+          mkdir -p "$HOME/apt-archives/partial"
+          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
+            sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null
+
+      - name: Restore apt downloads
+        id: apt-cache
+        if: matrix.group == 'markdown-viewer'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
+        with:
+          path: ~/apt-archives/*.deb
+          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
+          restore-keys: apt-playwright-${{ matrix.group }}-
+
       # Installed here, inside the build wait below, instead of beside app startup in the suite step,
       # where it held the browser groups 16-140 s (about 30 s typical) after their app was ready.
       # The suite's own install then finds everything present and returns at once.
@@ -373,26 +393,6 @@ jobs:
       - name: Map the hosted SCIM fixture to loopback
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
-
-      # WebKit is the only browser whose system packages the runner image lacks, and the Ubuntu
-      # mirror has stalled mid-download long enough to fail all three install attempts. Keeping
-      # apt's downloads in a cached folder means a stall only matters when the packages change.
-      # Saved from staging pushes only: a merge-queue ref's cache is visible to no later run.
-      - name: Keep apt downloads in a cacheable folder
-        if: matrix.group == 'markdown-viewer'
-        run: |
-          mkdir -p "$HOME/apt-archives/partial"
-          printf 'Dir::Cache::Archives "%s/";\nAPT::Keep-Downloaded-Packages "true";\n' "$HOME/apt-archives" |
-            sudo tee /etc/apt/apt.conf.d/99-keep-archives > /dev/null
-
-      - name: Restore apt downloads
-        id: apt-cache
-        if: matrix.group == 'markdown-viewer'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v5
-        with:
-          path: ~/apt-archives/*.deb
-          key: apt-playwright-${{ matrix.group }}-${{ hashFiles('bun.lock') }}
-          restore-keys: apt-playwright-${{ matrix.group }}-
 
       # p95 5.9 min (markdown-viewer, the slowest group), slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
