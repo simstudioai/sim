@@ -19,13 +19,15 @@ const logger = createLogger('GleanSession')
 
 const callerSchema = z.object({
   /** `(Name: Robin Vale) (Email: robin@example.com) (Country: ...)` */
-  authenticated_user: z
-    .string()
-    .regex(/^\(Name: .*?\) \(Email: [^()\s]+\)/)
-    .transform((value): GleanPerson => {
-      const [, name = '', email = ''] = /^\(Name: (.*?)\) \(Email: ([^()\s]+)\)/.exec(value) ?? []
-      return { gleanPersonId: gleanPersonIdOf(email), email, name }
-    }),
+  authenticated_user: z.string().transform((value, context): GleanPerson => {
+    const match = /^\(Name: (.*?)\) \(Email: ([^()\s]+)\)/.exec(value)
+    if (!match) {
+      context.addIssue({ code: 'custom' })
+      return z.NEVER
+    }
+    const [, name, email] = match
+    return { gleanPersonId: gleanPersonIdOf(email), email, name }
+  }),
 })
 
 export interface GleanSessionOptions {

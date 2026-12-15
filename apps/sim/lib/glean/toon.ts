@@ -78,10 +78,6 @@ class ToonReader {
 
   constructor(private readonly lines: readonly ToonLine[]) {}
 
-  get done(): boolean {
-    return this.position >= this.lines.length
-  }
-
   private get next(): ToonLine | undefined {
     return this.lines[this.position]
   }
@@ -191,8 +187,5 @@ export function decodeToon(text: string): Record<string, unknown> {
     const trimmed = line.trimStart()
     return [{ indent: line.length - trimmed.length, text: trimmed, number: index + 1 }]
   })
-  const reader = new ToonReader(lines)
-  const decoded = reader.fields(0, {})
-  if (!reader.done) throw new ToonDecodeError('Unexpected text', lines.length)
-  return decoded
+  return new ToonReader(lines).fields(0, {})
 }

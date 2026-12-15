@@ -211,6 +211,27 @@ describe('meetings', () => {
     expect(after.refs[0].versionKey).not.toBe(before.refs[0].versionKey)
   })
 
+  it('joins a summary written to a layout of its own by when it was written', async () => {
+    glean.artifacts = [notesPart(), scribe(SUMMARY, '2026-03-02T10:30:10Z', 'Decisions: blue')]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const { refs } = await openSession().discover('meeting', {})
+
+    expect(refs.map((ref) => asMeeting(ref).parts.summary?.externalId)).toEqual([SUMMARY])
+  })
+
+  it('takes no times from an all-day event', async () => {
+    glean.artifacts = [notesPart()]
+    glean.events =
+      'events[1]:\n  - endTime: 2026-03-03\n    startTime: 2026-03-02\n    title: Harbour review'
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { startedAt: undefined, createdAt: new Date('2026-03-02T10:00:00Z') },
+    })
+  })
+
   it('counts a transcript with neither part and does not list it', async () => {
     glean.transcripts = [transcript([])]
 
@@ -239,9 +260,12 @@ describe('meetings', () => {
     ])
   })
 
-  it('never calls notes a summary on their order alone', async () => {
+  it.each([
+    ['both written during the meeting', '2026-03-02T10:05:00Z'],
+    ['the first opened with it', '2026-03-02T10:00:00Z'],
+  ])('never calls notes a summary on their order alone: %s', async (_name, opened) => {
     glean.artifacts = [
-      scribe(id('1'), '2026-03-02T10:05:00Z', 'one thought'),
+      scribe(id('1'), opened, 'one thought'),
       scribe(id('2'), '2026-03-02T10:20:00Z', 'another'),
     ]
     glean.transcripts = [transcript([id('1'), id('2')])]
@@ -524,6 +548,13 @@ describe('documents', () => {
     }))
 
     await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
+
+    // Not the document: the tool is what was not found.
+    glean.overrides.set('list_artifact_versions', () => ({
+      content: [{ type: 'text', text: 'Tool list_artifact_versions not found' }],
+      isError: true,
+    }))
+    await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
   })
 
   it('returns a file as its bytes', async () => {
@@ -586,6 +617,19 @@ describe('documents', () => {
       detail: expect.stringContaining('2 files'),
     })
 
+    glean.overrides.set('get_artifact_version', () => ({
+      content: [
+        { type: 'text', text: `content: ""\nfiles[0]:` },
+        { type: 'resource_link', uri: `glean://artifact/${id('1')}/file/f1`, name: 'a' },
+      ],
+    }))
+    glean.artifacts = [{ ...sheet, files: [{ ...file, id: 'f1' }] }]
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { file: { fileName: 'a' } },
+    })
+    glean.overrides.clear()
+
     glean.artifacts = [{ ...sheet, files: [{ ...file, id: 'f1', size: 60 * 1024 * 1024 }] }]
     expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'too_large' })
   })
@@ -629,6 +673,42 @@ describe('a listing that is not whole', () => {
       category: 'provider_unavailable',
     })
     await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+  })
+
+  it('is refused when the source of the transcripts failed, and not for any other', async () => {
+    const failing = (source: string) =>
+      glean.overrides.set('search', (args) =>
+        args.dynamic_search_result_filters === 'app:meetingnotes'
+          ? {
+              content: [
+                {
+                  type: 'text',
+                  text: `No results found.\n\n---\nfederatedSearchErrors[1]{datasource,statusCode}:\n  ${source},500`,
+                },
+              ],
+            }
+          : undefined
+      )
+    glean.artifacts = [notesPart()]
+
+    failing('gdrive')
+    expect((await openSession().discover('meeting', {})).refs).toHaveLength(1)
+    failing('scribe')
+    await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+  })
+
+  it('is refused when the page Glean promised comes back empty', async () => {
+    glean.pageSize = 1
+    glean.artifacts = [paper('1'), paper('2')]
+    const session = openSession()
+    const first = await session.discover('artifact', {})
+    glean.artifacts = []
+
+    await expect(session.discover('artifact', { cursor: first.nextCursor })).rejects.toMatchObject({
       category: 'provider_unavailable',
     })
   })
@@ -820,6 +900,38 @@ describe('pacing', () => {
 
     const searches = await admit(8, true, [generateId()], generateId())
     expect(busiestSecond(searches)).toBeLessThanOrEqual(4)
+  })
+
+  it('paces the searches a session sends', async () => {
+    const userId = generateId()
+    const sessions = [openSession(undefined, userId), openSession(undefined, userId)]
+    await Promise.all(
+      sessions.flatMap((session) => [1, 2, 3].map(() => session.discover('artifact', {})))
+    )
+
+    const times = glean.callsTo('search').map(({ at }) => at)
+    expect(times).toHaveLength(6)
+    expect(busiestSecond(times)).toBeLessThanOrEqual(4)
+  })
+
+  it('stops what it is waiting for when its signal ends', async () => {
+    const controller = new AbortController()
+    const session = createGleanSession({
+      tokens: tokensFrom(),
+      userId: generateId(),
+      signal: controller.signal,
+    })
+    open.push(session)
+    await session.probe()
+    glean.scripted = [
+      (label) =>
+        label === 'POST tools/call' ? { status: 429, headers: { 'retry-after': '60' } } : undefined,
+    ]
+
+    const listing = session.discover('artifact', {})
+    await expect.poll(() => glean.requests.at(-1)?.label).toBe('POST tools/call')
+    controller.abort(new Error('Run paused'))
+    await expect(listing).rejects.toThrow('Run paused')
   })
 
   it('keeps a whole tenant under 100 requests a second, which is under 6,000 a minute', async () => {

@@ -17,7 +17,7 @@ export interface GleanSearchResult {
 
 export interface GleanSearchPage {
   results: GleanSearchResult[]
-  hasMore: boolean
+  /** Where the rest is; absent when this is the end. */
   cursor?: string
   /** Sources Glean could not search, so their items are missing from the results. */
   failedSources: string[]
@@ -88,7 +88,7 @@ export function parseGleanSearchResults(text: string): GleanSearchPage {
   const header = HEADER.exec(preamble)
   if (!header) {
     if (!/^No results found\b/m.test(preamble)) refuse('header')
-    return { results: [], hasMore: false, cursor: undefined, failedSources }
+    return { results: [], failedSources }
   }
 
   const results: GleanSearchResult[] = []
@@ -101,7 +101,6 @@ export function parseGleanSearchResults(text: string): GleanSearchPage {
   }
   if (results.length !== Number(header[1])) refuse('result count')
 
-  const hasMore = header[2] !== undefined
-  const cursor = hasMore ? (NEXT_CURSOR.exec(preamble)?.[1] ?? refuse('cursor')) : undefined
-  return { results, hasMore, cursor, failedSources }
+  const cursor = header[2] ? (NEXT_CURSOR.exec(preamble)?.[1] ?? refuse('cursor')) : undefined
+  return { results, cursor, failedSources }
 }

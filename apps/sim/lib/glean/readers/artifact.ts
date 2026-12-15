@@ -10,6 +10,7 @@ import {
   searchAllOfGlean,
   searchGleanChangedSince,
   searchGleanPage,
+  tooManyGleanPages,
 } from '@/lib/glean/search'
 import type { GleanSearchResult } from '@/lib/glean/search-results'
 import type { GleanArtifactComment, GleanOtherRef } from '@/lib/glean/types'
@@ -28,7 +29,7 @@ const cursorSchema = z.object({
   pass: z.enum(['own', 'all']),
   /** When this pass read its first page. */
   startedAt: z.number(),
-  page: z.number().int().positive().max(GLEAN_MAX_SEARCH_PAGES),
+  page: z.number(),
   after: z.string().optional(),
   cursor: z.string().optional(),
 })
@@ -138,9 +139,10 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
       const at: ArtifactCursor = cursor
         ? cursorSchema.parse(JSON.parse(cursor))
         : { pass: 'own', page: 1, startedAt: Date.now(), after: since && dayBefore(since) }
+      if (at.page > GLEAN_MAX_SEARCH_PAGES) throw tooManyGleanPages()
       const page = await searchGleanPage(mcp, listingOf(at), at.cursor)
       const changed =
-        page.hasMore || at.page === 1
+        page.cursor || at.page === 1
           ? []
           : await searchGleanChangedSince(mcp, listingOf(at), at.startedAt)
       const results = latestOfEach([...page.results, ...changed]).filter(isDocument)
@@ -159,7 +161,7 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
           .map((result) => refOf(result, false))
       }
 
-      const next: ArtifactCursor | undefined = page.hasMore
+      const next: ArtifactCursor | undefined = page.cursor
         ? { ...at, page: at.page + 1, cursor: page.cursor }
         : at.pass === 'own'
           ? { pass: 'all', page: 1, startedAt: Date.now(), after: at.after }

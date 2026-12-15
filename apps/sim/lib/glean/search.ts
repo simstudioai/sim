@@ -12,6 +12,10 @@ export const GLEAN_MAX_SEARCH_PAGES = 1_000
 /** Room for the clocks of Sim and Glean to differ. */
 export const GLEAN_CLOCK_SLACK_MS = 5 * 60 * 1000
 
+export function tooManyGleanPages(): GleanUnreadableError {
+  return new GleanUnreadableError('unexpected_shape', 'search: more pages than expected')
+}
+
 export interface GleanListing {
   /** Omitted only where Glean's own filter already names the source. */
   app?: 'artifacts'
@@ -48,10 +52,27 @@ export async function searchGleanPage(
   if (page.failedSources.some((source) => !sources || sources.includes(source))) {
     throw createGleanTransientError('provider_unavailable')
   }
+  // Glean said there was more. Without it the cursor no longer works, and this is not the end.
+  if (cursor && page.results.length === 0) throw createGleanTransientError('provider_unavailable')
   if (page.cursor !== undefined && page.cursor === cursor) {
     throw new GleanUnreadableError('unexpected_shape', 'search: cursor')
   }
   return page
+}
+
+async function* searchGleanPages(
+  mcp: GleanMcp,
+  listing: GleanListing,
+  sources?: readonly string[]
+): AsyncGenerator<GleanSearchPage> {
+  let cursor: string | undefined
+  for (let count = 0; count < GLEAN_MAX_SEARCH_PAGES; count++) {
+    const page = await searchGleanPage(mcp, listing, cursor, sources)
+    yield page
+    if (!page.cursor) return
+    cursor = page.cursor
+  }
+  throw tooManyGleanPages()
 }
 
 /**
@@ -67,14 +88,11 @@ export async function searchGleanChangedSince(
   const isChange = ({ updatedAt }: GleanSearchResult) =>
     updatedAt.getTime() >= startedAt - GLEAN_CLOCK_SLACK_MS
   const changed: GleanSearchResult[] = []
-  let cursor: string | undefined
-  for (let count = 0; count < GLEAN_MAX_SEARCH_PAGES; count++) {
-    const page = await searchGleanPage(mcp, listing, cursor, sources)
-    changed.push(...page.results.filter(isChange))
-    if (!page.hasMore || !page.results.every(isChange)) return changed
-    cursor = page.cursor
+  for await (const { results } of searchGleanPages(mcp, listing, sources)) {
+    changed.push(...results.filter(isChange))
+    if (!results.every(isChange)) break
   }
-  throw new GleanUnreadableError('unexpected_shape', 'search: more pages than expected')
+  return changed
 }
 
 /** One entry per link, the latest version of each. */
@@ -94,17 +112,9 @@ export async function searchAllOfGlean(
   sources?: readonly string[]
 ): Promise<GleanSearchResult[]> {
   const startedAt = Date.now()
-  const results: GleanSearchResult[] = []
-  let cursor: string | undefined
-  for (let count = 0; count < GLEAN_MAX_SEARCH_PAGES; count++) {
-    const page = await searchGleanPage(mcp, listing, cursor, sources)
-    results.push(...page.results)
-    if (!page.hasMore) {
-      if (count === 0) return results
-      const changed = await searchGleanChangedSince(mcp, listing, startedAt, sources)
-      return latestOfEach([...results, ...changed])
-    }
-    cursor = page.cursor
-  }
-  throw new GleanUnreadableError('unexpected_shape', 'search: more pages than expected')
+  const pages: GleanSearchResult[][] = []
+  for await (const { results } of searchGleanPages(mcp, listing, sources)) pages.push(results)
+  if (pages.length === 1) return pages[0]
+  const changed = await searchGleanChangedSince(mcp, listing, startedAt, sources)
+  return latestOfEach([...pages.flat(), ...changed])
 }

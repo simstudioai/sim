@@ -7,7 +7,6 @@ import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { interruptibleSleep } from '@sim/utils/helpers'
-import { isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import {
   createGleanTransientError,
@@ -60,7 +59,6 @@ export interface GleanToolAnswer {
   text: string
   /** The links to files that came with the answer. */
   links: { uri: string; name?: string; size?: number }[]
-  structured?: Record<string, unknown>
 }
 
 interface GleanResource {
@@ -85,7 +83,9 @@ function toolFailure(tool: string, message: string): Error {
   if (BAD_ARGUMENTS.test(message)) {
     return new GleanUnreadableError('unexpected_shape', `${tool}: Glean refused the arguments`)
   }
-  if (tool === 'list_artifact_versions' && GONE.test(message)) return new GleanGoneError()
+  if (tool === 'list_artifact_versions' && GONE.test(message) && !/\btool\b/i.test(message)) {
+    return new GleanGoneError()
+  }
   return new GleanToolError(tool)
 }
 
@@ -99,14 +99,12 @@ export function parseGleanAnswer<T>(
   schema: z.ZodType<T>,
   answer: GleanToolAnswer
 ): T {
-  let payload: unknown = answer.structured
-  if (!payload) {
-    try {
-      payload = /^\s*\{/.test(answer.text) ? JSON.parse(answer.text) : decodeToon(answer.text)
-    } catch (error) {
-      if (!(error instanceof ToonDecodeError || error instanceof SyntaxError)) throw error
-      throw new GleanUnreadableError('unexpected_shape', `${tool}: the answer's format`)
-    }
+  let payload: unknown
+  try {
+    payload = decodeToon(answer.text)
+  } catch (error) {
+    if (!(error instanceof ToonDecodeError)) throw error
+    throw new GleanUnreadableError('unexpected_shape', `${tool}: the answer's format`)
   }
   const parsed = schema.safeParse(payload)
   if (parsed.success) return parsed.data
@@ -124,6 +122,12 @@ export function createGleanMcp(options: {
   let connection: Promise<Client> | undefined
   let tools: Promise<ReadonlySet<string>> | undefined
 
+  /**
+   * Without the session's signal: the SDK never takes its listener off it again, and each one holds
+   * on to a whole answer. The transport ends its requests when the signal does.
+   */
+  const callOptions = { timeout: CALL_TIMEOUT_MS }
+
   const connect = async (): Promise<Client> => {
     const { mcpServerUrl } = await tokens.getToken('mcp', signal).catch((error: unknown) => {
       throw new GleanTokenFailure(error)
@@ -132,7 +136,7 @@ export function createGleanMcp(options: {
     // No `authProvider`: the SDK would answer an outage during a refresh with "sign in again".
     await client.connect(
       new StreamableHTTPClientTransport(new URL(mcpServerUrl), { fetch: transport.fetch }),
-      { timeout: CALL_TIMEOUT_MS, signal }
+      callOptions
     )
     return client
   }
@@ -194,8 +198,6 @@ export function createGleanMcp(options: {
       }
     }
   }
-
-  const callOptions = { timeout: CALL_TIMEOUT_MS, signal }
 
   const listTools = (): Promise<ReadonlySet<string>> =>
     request('tools/list', async (client) => {
@@ -260,7 +262,6 @@ export function createGleanMcp(options: {
             ]
           : []
       ),
-      structured: isRecordLike(result.structuredContent) ? result.structuredContent : undefined,
     }
   }
 

@@ -26,7 +26,6 @@ describe('parseGleanSearchResults', () => {
       )
     )
 
-    expect(results.hasMore).toBe(false)
     expect(results.cursor).toBeUndefined()
     expect(results.results).toHaveLength(1)
     expect(results.results[0]).toMatchObject({
@@ -39,7 +38,7 @@ describe('parseGleanSearchResults', () => {
     })
   })
 
-  it('says there is more, with the cursor, only when Glean’s notice does', () => {
+  it('takes the cursor to the rest from Glean’s notice', () => {
     const results = parseGleanSearchResults(
       page(
         '# Search Results (1 found, more available)',
@@ -49,7 +48,7 @@ describe('parseGleanSearchResults', () => {
       )
     )
 
-    expect(results).toMatchObject({ hasMore: true, cursor: 'abc-_1' })
+    expect(results).toMatchObject({ cursor: 'abc-_1' })
   })
 
   it('reads an empty search as an end, whatever its footer cursor', () => {
@@ -57,7 +56,7 @@ describe('parseGleanSearchResults', () => {
       '## Search Notices\n\n- The search query did not return any results.\n\nNo results found. See notices above.\n\n\n---\ncursor: spare'
     )
 
-    expect(results).toEqual({ results: [], hasMore: false, cursor: undefined, failedSources: [] })
+    expect(results).toEqual({ results: [], failedSources: [] })
   })
 
   it('reports the sources Glean could not search', () => {

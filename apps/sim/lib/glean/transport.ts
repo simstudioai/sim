@@ -1,6 +1,5 @@
 import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { isRecordLike } from '@sim/utils/object'
-import { isRetryableNetworkError } from '@/lib/core/errors/retryable-infrastructure'
 import { createSsrfGuardedFetchWithDispatcher } from '@/lib/core/security/input-validation.server'
 import { readSSEEvents } from '@/lib/core/utils/sse'
 import {
@@ -103,8 +102,6 @@ function isWorthRetrying(error: unknown): boolean {
     (typeof status === 'number' && status >= 500) ||
     error instanceof DroppedReplyError ||
     (error instanceof Error && error.name === 'TimeoutError') ||
-    isRateLimitError(error) ||
-    isRetryableNetworkError(error) ||
     isRetryableError(error)
   )
 }

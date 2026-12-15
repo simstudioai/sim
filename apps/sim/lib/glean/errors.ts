@@ -45,11 +45,11 @@ export class GleanToolError extends ConnectorSourceError {
  */
 export function createGleanTransientError(
   category: 'rate_limit' | 'provider_unavailable',
-  options: { status?: number; retryAfterMs?: number } = {}
+  options: { retryAfterMs?: number } = {}
 ): ConnectorSourceError {
   const error = new ConnectorSourceError(
     category === 'rate_limit' ? 'Glean is limiting requests' : 'Glean is not answering',
-    options.status ?? (category === 'rate_limit' ? 429 : 503),
+    category === 'rate_limit' ? 429 : 503,
     category
   )
   return options.retryAfterMs === undefined

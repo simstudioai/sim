@@ -13,7 +13,6 @@ import type { GleanFile, GleanOwner } from '@/lib/glean/types'
 const TEXT_TYPES: ReadonlySet<string> = new Set([
   'paper',
   'html_code',
-  'html',
   'message',
   'email',
   'scribe',
@@ -200,7 +199,8 @@ export async function readGleanArtifact(
   const typeFromDocument = async () =>
     versionType ?? (await unlessWithheld(() => readDocument(mcp, location))).value?.docType
 
-  if (version?.content !== undefined) {
+  const hasText = version?.content || version?.uris.size === 0
+  if (version?.content !== undefined && hasText) {
     return { ...facts(await typeFromDocument()), body: version.content }
   }
   if (version && version.uris.size > 0) {
@@ -223,8 +223,8 @@ export async function readGleanArtifact(
   const document = await readDocument(mcp, location)
   const type = document.docType ?? versionType
   if (!type || !TEXT_TYPES.has(type.toLowerCase())) {
-    // A tool that failed may work next time, and then there is a file to read.
-    if (current?.failure instanceof GleanToolError) throw current.failure
+    const failure = history.failure ?? current?.failure
+    if (failure) throw failure
     throw new GleanUnreadableError(
       'toolset_disabled',
       `Glean's MCP server did not give the file of this ${type?.toLowerCase() ?? 'artifact'}`

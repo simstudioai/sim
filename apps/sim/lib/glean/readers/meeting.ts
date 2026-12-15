@@ -44,7 +44,10 @@ interface Part {
 type MeetingParts = GleanMeetingPartsOf<Part>
 
 interface Transcript {
+  /** When the recording started. */
   createdAt?: Date
+  /** When it ended, unless the transcript was changed later. */
+  updatedAt: Date
   /** Every part attached to it, listed or not. */
   partIds: string[]
 }
@@ -53,7 +56,7 @@ const eventsSchema = z.object({
   events: z.array(
     z.object({
       title: z.string().optional(),
-      // An all-day event has a date here, which no meeting's parts fall within.
+      /** A date with no time for an all-day event. */
       startTime: z.string().optional(),
       endTime: z.string().optional(),
       attendeeDetails: z
@@ -98,9 +101,9 @@ function loneMeeting(part: Part, transcript?: Transcript): MeetingParts {
 function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[] {
   if (parts.length === 2) {
     const [first, second] = [...parts].sort((a, b) => timeOf(a) - timeOf(b))
-    // The notes are opened as the meeting starts, and the summary is written once it ends.
-    const inOrder = openedWithRecording(first, transcript)
-    if (inOrder && !openedWithRecording(second, transcript)) {
+    // The notes are opened as the meeting starts, and the summary is written once it has ended.
+    const writtenAfter = timeOf(second) >= transcript.updatedAt.getTime()
+    if (openedWithRecording(first, transcript) && writtenAfter) {
       return [{ notes: first, summary: second }]
     }
     if (first.readsAsSummary !== second.readsAsSummary) {
@@ -200,14 +203,14 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         gleanDocumentsSchema,
         await mcp.call('read_document', { urls: batch.map(({ link }) => link) })
       )
-      for (const { link, createdAt } of batch) {
+      for (const { link, createdAt, updatedAt } of batch) {
         const document = documents.find(({ url }) => url === link)
         // One that cannot be read joins nothing, and says nothing about having no parts.
         if (!document || document.problemType) continue
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )
-        transcripts.push({ createdAt, partIds })
+        transcripts.push({ createdAt, updatedAt, partIds })
       }
     }
     return transcripts
@@ -256,6 +259,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       }))
       .filter(
         (event) =>
+          event.startTime?.includes('T') &&
           titleKey(event.title ?? '') === titleKey(title) &&
           event.startedAt.getTime() - 15 * MINUTE_MS <= madeAt.getTime() &&
           event.endedAt.getTime() + 30 * MINUTE_MS >= madeAt.getTime()
