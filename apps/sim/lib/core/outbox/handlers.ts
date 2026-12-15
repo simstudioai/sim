@@ -54,8 +54,8 @@ import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import {
-  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
@@ -285,7 +285,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
   {
     events: [
       ORGANIZATION_WEBHOOK_FANOUT_EVENT,
-      ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
       ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
     ],
     load: async () => {

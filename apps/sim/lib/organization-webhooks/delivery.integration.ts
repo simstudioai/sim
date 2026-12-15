@@ -21,7 +21,7 @@ import {
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, like } from 'drizzle-orm'
+import { and, eq, inArray, like, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -65,11 +65,11 @@ import {
   rotateOrganizationWebhookSecret,
   updateOrganizationWebhook,
 } from '@/lib/organization-webhooks/application/endpoints'
-import { attemptOrganizationWebhookDelivery } from '@/lib/organization-webhooks/deliveries'
+import { drainOrganizationWebhookEndpoint } from '@/lib/organization-webhooks/drain'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
 import {
-  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 import { organizationWebhookOutboxHandlers } from '@/lib/organization-webhooks/outbox'
@@ -119,16 +119,16 @@ const receiver = createServer(async (request, response) => {
 })
 let receiverUrl = ''
 
-/** The `v1` signatures in a `Sim-Signature` header that verify against `secret`. */
+/** The `v1` signatures in an `X-Sim-Signature` header that verify against `secret`. */
 function verifiedSignatures(request: ReceivedRequest, secret: string): number {
-  const parts = String(request.headers['sim-signature']).split(',')
+  const parts = String(request.headers['x-sim-signature']).split(',')
   const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2)
   const expected = createHmac('sha256', secret).update(`${timestamp}.${request.body}`).digest('hex')
   return parts.filter((part) => part === `v1=${expected}`).length
 }
 
 function signatureCount(request: ReceivedRequest): number {
-  return String(request.headers['sim-signature'])
+  return String(request.headers['x-sim-signature'])
     .split(',')
     .filter((part) => part.startsWith('v1=')).length
 }
@@ -157,6 +157,11 @@ async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[]
     },
   })
   if (!eventId) throw new Error('No endpoint subscribed to the fixture event')
+  // The row takes the database's clock, which can run a moment ahead of this process's.
+  await db
+    .update(outboxEvent)
+    .set({ availableAt: new Date(Date.now() - 1_000) })
+    .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`))
   await processOutboxEventById(
     `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`,
     organizationWebhookOutboxHandlers
@@ -168,22 +173,50 @@ async function emitAndFanOut(): Promise<{ eventId: string; deliveryIds: string[]
   return { eventId, deliveryIds: deliveries.map(({ id }) => id) }
 }
 
-/** Runs the delivery's outbox row now, whatever backoff it was given. */
-async function attempt(deliveryId: string) {
-  const id = `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${deliveryId}`
-  await db
-    .update(outboxEvent)
-    .set({ availableAt: new Date(Date.now() - 1_000) })
-    .where(eq(outboxEvent.id, id))
-  return processOutboxEventById(id, organizationWebhookOutboxHandlers)
+/** The endpoint's drain rows still waiting to run. */
+function pendingDrains(endpointId: string) {
+  return db
+    .select({
+      id: outboxEvent.id,
+      attempts: outboxEvent.attempts,
+      availableAt: outboxEvent.availableAt,
+    })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
+        eq(outboxEvent.status, 'pending'),
+        sql`${outboxEvent.payload} ->> 'endpointId' = ${endpointId}`
+      )
+    )
 }
 
-/** Ages the endpoint's last failure past the one-minute window in which it holds deliveries back. */
-async function outlastProbeInterval(webhookId: string) {
+/** Runs the endpoint's pending drain now, whatever wait it was given. */
+async function drain(endpointId: string): Promise<string> {
+  const rows = await pendingDrains(endpointId)
+  let outcome = 'none'
+  for (const { id } of rows) {
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: new Date(Date.now() - 1_000) })
+      .where(eq(outboxEvent.id, id))
+    outcome = await processOutboxEventById(id, organizationWebhookOutboxHandlers)
+  }
+  return outcome
+}
+
+/** Makes the deliveries due now, as their retry times arriving would. */
+async function makeDue(deliveryIds: string[]) {
   await db
-    .update(organizationWebhookEndpoint)
-    .set({ lastFailureAt: new Date(Date.now() - 2 * 60_000) })
-    .where(eq(organizationWebhookEndpoint.id, webhookId))
+    .update(organizationWebhookDelivery)
+    .set({ nextAttemptAt: new Date(Date.now() - 1_000) })
+    .where(inArray(organizationWebhookDelivery.id, deliveryIds))
+}
+
+/** Makes the delivery due and drains its endpoint, as the next wake would. */
+async function attempt(deliveryId: string) {
+  await makeDue([deliveryId])
+  return drain((await readDelivery(deliveryId)).endpointId)
 }
 
 async function readDelivery(deliveryId: string) {
@@ -241,23 +274,24 @@ describe('organization webhooks in PostgreSQL', () => {
       .select({ id: organizationWebhookEvent.id })
       .from(organizationWebhookEvent)
       .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
-    const deliveries = await db
-      .select({ id: organizationWebhookDelivery.id })
-      .from(organizationWebhookDelivery)
-      .where(inArray(organizationWebhookDelivery.organizationId, organizationIds))
     const endpoints = await db
       .select({ id: organizationWebhookEndpoint.id })
       .from(organizationWebhookEndpoint)
       .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
-    const outboxIds = [
-      ...events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`),
-      ...deliveries.map(({ id }) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`),
-    ]
+    const outboxIds = events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`)
     if (outboxIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, outboxIds))
     for (const { id } of endpoints) {
       await db
         .delete(outboxEvent)
         .where(like(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${id}:%`))
+      await db
+        .delete(outboxEvent)
+        .where(
+          and(
+            eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
+            sql`${outboxEvent.payload} ->> 'endpointId' = ${id}`
+          )
+        )
     }
     await db
       .delete(organizationWebhookEndpoint)
@@ -421,7 +455,6 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
 
       respond = (response) => response.writeHead(204).end()
-      await outlastProbeInterval(endpoint.id)
       expect(await attempt(deliveryId)).toBe('completed')
       expect(await readDelivery(deliveryId)).toMatchObject({
         status: 'succeeded',
@@ -435,10 +468,15 @@ describe('organization webhooks in PostgreSQL', () => {
       for (const request of received) {
         expect(request.headers).toMatchObject({
           'content-type': 'application/json',
-          'sim-event-id': eventId,
-          'sim-event-type': 'access_request.created',
-          'sim-delivery-id': deliveryId,
+          'x-sim-event-id': eventId,
+          'x-sim-event-type': 'access_request.created',
+          'x-sim-delivery-id': deliveryId,
+          'x-sim-signature-version': 'v1',
+          'idempotency-key': eventId,
         })
+        expect(request.headers['x-sim-signature']).toMatch(
+          new RegExp(`^t=${request.headers['x-sim-timestamp']},v1=[0-9a-f]{64}$`)
+        )
         expect(verifiedSignatures(request, endpoint.secret)).toBe(1)
         expect(JSON.parse(request.body)).toMatchObject({
           id: eventId,
@@ -448,105 +486,6 @@ describe('organization webhooks in PostgreSQL', () => {
         })
       }
       expect(received[1].body).toBe(received[0].body)
-    })
-
-    it('sends one attempt a minute to a failing endpoint and holds the rest without spending them', async () => {
-      const endpoint = await createEndpoint()
-      respond = (response) => response.writeHead(503).end()
-      const deliveries = [await emitAndFanOut(), await emitAndFanOut(), await emitAndFanOut()].map(
-        ({ deliveryIds }) => deliveryIds[0]
-      )
-
-      expect(await attempt(deliveries[0])).toBe('pending')
-      for (const id of deliveries.slice(1)) expect(await attempt(id)).toBe('pending')
-      expect(received).toHaveLength(1)
-      for (const id of deliveries.slice(1)) {
-        const held = await readDelivery(id)
-        expect(held).toMatchObject({ status: 'pending', attempts: 0, lastAttemptAt: null })
-        expect(held.nextAttemptAt?.getTime()).toBeGreaterThan(Date.now() + 40_000)
-        const [outboxRow] = await db
-          .select({ attempts: outboxEvent.attempts })
-          .from(outboxEvent)
-          .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`))
-        expect(outboxRow.attempts).toBe(0)
-      }
-
-      await outlastProbeInterval(endpoint.id)
-      expect(await attempt(deliveries[1])).toBe('pending')
-      expect(received).toHaveLength(1)
-      expect(await attempt(deliveries[0])).toBe('pending')
-      expect(received).toHaveLength(2)
-      expect((await readDelivery(deliveries[0])).attempts).toBe(2)
-      expect((await readDelivery(deliveries[1])).attempts).toBe(0)
-    })
-
-    it('probes every minute through the oldest delivery and holds the rest longer as failure persists', async () => {
-      const endpoint = await createEndpoint()
-      respond = (response) => response.writeHead(503).end()
-      const [probe, ...others] = [
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-      ].map(({ deliveryIds }) => deliveryIds[0])
-      await db
-        .update(organizationWebhookDelivery)
-        .set({ attempts: 5 })
-        .where(eq(organizationWebhookDelivery.id, probe))
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 90 * 60_000),
-          lastFailureAt: new Date(Date.now() - 10_000),
-        })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-
-      for (const id of [probe, ...others]) expect(await attempt(id)).toBe('pending')
-      expect(received).toHaveLength(0)
-      expect((await readDelivery(probe)).nextAttemptAt?.getTime()).toBeLessThan(Date.now() + 80_000)
-      for (const id of others) {
-        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeGreaterThan(
-          Date.now() + 45 * 60_000
-        )
-      }
-
-      await outlastProbeInterval(endpoint.id)
-      expect(await attempt(probe)).toBe('pending')
-      expect(received).toHaveLength(1)
-      const probed = await readDelivery(probe)
-      expect(probed.attempts).toBe(6)
-      expect(probed.nextAttemptAt?.getTime()).toBeLessThan(Date.now() + 80_000)
-      const [probeOutboxRow] = await db
-        .select({ attempts: outboxEvent.attempts })
-        .from(outboxEvent)
-        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${probe}`))
-      expect(probeOutboxRow.attempts).toBe(0)
-    })
-
-    it('lets exactly one of several concurrent attempts probe a failing endpoint', async () => {
-      const endpoint = await createEndpoint()
-      respond = (response) => response.writeHead(503).end()
-      const deliveries = [await emitAndFanOut(), await emitAndFanOut(), await emitAndFanOut()].map(
-        ({ deliveryIds }) => deliveryIds[0]
-      )
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 10 * 60_000),
-          lastFailureAt: new Date(Date.now() - 2 * 60_000),
-        })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-
-      expect(await Promise.all(deliveries.map((id) => attempt(id)))).toEqual([
-        'pending',
-        'pending',
-        'pending',
-      ])
-      expect(received).toHaveLength(1)
-      expect(received[0].headers['sim-delivery-id']).toBe(deliveries[0])
-      const attempts = await Promise.all(
-        deliveries.map(async (id) => (await readDelivery(id)).attempts)
-      )
-      expect(attempts).toEqual([1, 0, 0])
     })
 
     it('stops an attempt at 5 seconds however slowly the endpoint keeps sending', async () => {
@@ -611,10 +550,7 @@ describe('organization webhooks in PostgreSQL', () => {
         attempts: 1,
         lastResponseStatus: 503,
       })
-      expect(await readEndpoint(endpoint.id)).toMatchObject({
-        failingSince: null,
-        lastFailureAt: null,
-      })
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
     })
 
     it('accepts a POST with no body to redeliver and to rotate the secret', async () => {
@@ -657,131 +593,6 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(rotated.status).toBe(200)
     })
 
-    it('resumes held deliveries when a success clears a failure recorded during its request', async () => {
-      const endpoint = await createEndpoint()
-      const [current, ...held] = [
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-      ].map(({ deliveryIds }) => deliveryIds[0])
-      const later = new Date(Date.now() + 3 * HOUR_MS)
-      await db
-        .update(organizationWebhookDelivery)
-        .set({ nextAttemptAt: later })
-        .where(inArray(organizationWebhookDelivery.id, held))
-      await db
-        .update(outboxEvent)
-        .set({ availableAt: later })
-        .where(
-          inArray(
-            outboxEvent.id,
-            held.map((id) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`)
-          )
-        )
-      respond = (response) => {
-        setTimeout(() => response.writeHead(200).end(), 500)
-      }
-
-      const attempting = attempt(current)
-      await sleep(150)
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({ failingSince: new Date(), lastFailureAt: new Date() })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-      expect(await attempting).toBe('completed')
-
-      expect(await readEndpoint(endpoint.id)).toMatchObject({
-        failingSince: null,
-        lastFailureAt: null,
-      })
-      for (const id of held) {
-        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now())
-      }
-    })
-
-    it('sends every held delivery once the probe succeeds', async () => {
-      const endpoint = await createEndpoint()
-      const [probe, ...held] = [
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-        await emitAndFanOut(),
-      ].map(({ deliveryIds }) => deliveryIds[0])
-      const later = new Date(Date.now() + 3 * HOUR_MS)
-      await db
-        .update(organizationWebhookDelivery)
-        .set({ nextAttemptAt: later })
-        .where(inArray(organizationWebhookDelivery.id, held))
-      await db
-        .update(outboxEvent)
-        .set({ availableAt: later })
-        .where(
-          inArray(
-            outboxEvent.id,
-            held.map((id) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`)
-          )
-        )
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 10 * 60_000),
-          lastFailureAt: new Date(Date.now() - 2 * 60_000),
-        })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-
-      expect(
-        await processOutboxEventById(
-          `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${probe}`,
-          organizationWebhookOutboxHandlers
-        )
-      ).toBe('completed')
-      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
-      for (const id of held) {
-        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now())
-        const [row] = await db
-          .select({ availableAt: outboxEvent.availableAt })
-          .from(outboxEvent)
-          .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`))
-        expect(row.availableAt.getTime()).toBeLessThanOrEqual(Date.now())
-      }
-    })
-
-    it('hands the probe to the next delivery when the probe expires while the endpoint is failing', async () => {
-      const endpoint = await createEndpoint()
-      const [probe, next] = [await emitAndFanOut(), await emitAndFanOut()].map(
-        ({ deliveryIds }) => deliveryIds[0]
-      )
-      const later = new Date(Date.now() + 3 * HOUR_MS)
-      await db
-        .update(organizationWebhookDelivery)
-        .set({ nextAttemptAt: later })
-        .where(eq(organizationWebhookDelivery.id, next))
-      await db
-        .update(outboxEvent)
-        .set({ availableAt: later })
-        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${next}`))
-      await db
-        .update(organizationWebhookDelivery)
-        .set({ expiresAt: new Date(Date.now() - 1_000) })
-        .where(eq(organizationWebhookDelivery.id, probe))
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 10 * 60_000),
-          lastFailureAt: new Date(Date.now() - 2 * 60_000),
-        })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-
-      expect(await attempt(probe)).toBe('completed')
-      expect((await readDelivery(probe)).status).toBe('failed')
-      const dueBy = Date.now() + 61_000
-      expect((await readDelivery(next)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(dueBy)
-      const [row] = await db
-        .select({ availableAt: outboxEvent.availableAt })
-        .from(outboxEvent)
-        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${next}`))
-      expect(row.availableAt.getTime()).toBeLessThanOrEqual(dueBy)
-    })
-
     it('leaves the delivery and endpoint untouched when the outbox aborts the attempt', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => {
@@ -791,15 +602,18 @@ describe('organization webhooks in PostgreSQL', () => {
       const aborted = new AbortController()
       setTimeout(() => aborted.abort(new Error('lease lost')), 200)
 
-      await expect(
-        attemptOrganizationWebhookDelivery(deliveryIds[0], aborted.signal)
-      ).rejects.toThrow('lease lost')
+      await expect(drainOrganizationWebhookEndpoint(endpoint.id, aborted.signal)).rejects.toThrow(
+        'lease lost'
+      )
       expect(await readDelivery(deliveryIds[0])).toMatchObject({
         status: 'pending',
         attempts: 0,
         lastError: null,
       })
-      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        failingSince: null,
+        drainLockedUntil: null,
+      })
     })
 
     it('refuses an endpoint turned off without a reason', async () => {
@@ -834,12 +648,14 @@ describe('organization webhooks in PostgreSQL', () => {
           },
         },
       })
-      expect(
-        await processOutboxEventById(
-          `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`,
-          organizationWebhookOutboxHandlers
-        )
-      ).toBe('completed')
+      const fanOutId = `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: new Date(Date.now() - 1_000) })
+        .where(eq(outboxEvent.id, fanOutId))
+      expect(await processOutboxEventById(fanOutId, organizationWebhookOutboxHandlers)).toBe(
+        'completed'
+      )
       expect(
         await db
           .select({ id: organizationWebhookDelivery.id })
@@ -886,6 +702,102 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await emitAndFanOut()).deliveryIds).toHaveLength(1)
     })
 
+    it('gives a dead endpoint one attempt per wake however long its queue', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const queue: string[] = []
+      for (let index = 0; index < 4; index++) queue.push((await emitAndFanOut()).deliveryIds[0])
+      const [head, ...behind] = queue
+
+      expect(await drain(endpoint.id)).toBe('pending')
+      expect(received).toHaveLength(1)
+      await makeDue([head])
+      expect(await drain(endpoint.id)).toBe('pending')
+      expect(received).toHaveLength(2)
+
+      expect(received.map(({ headers }) => headers['x-sim-delivery-id'])).toEqual([head, head])
+      expect((await readDelivery(head)).attempts).toBe(2)
+      for (const id of behind) {
+        expect(await readDelivery(id)).toMatchObject({ status: 'pending', attempts: 0 })
+      }
+      const [row] = await pendingDrains(endpoint.id)
+      expect(row.attempts).toBe(0)
+      expect(row.availableAt.getTime()).toBeGreaterThan(Date.now() + 40_000)
+    })
+
+    it('drains the whole backlog in order once the endpoint recovers', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const queue: string[] = []
+      for (let index = 0; index < 4; index++) queue.push((await emitAndFanOut()).deliveryIds[0])
+      expect(await drain(endpoint.id)).toBe('pending')
+
+      respond = (response) => response.writeHead(200).end()
+      await makeDue([queue[0]])
+      expect(await drain(endpoint.id)).toBe('completed')
+
+      expect(received.slice(1).map(({ headers }) => headers['x-sim-delivery-id'])).toEqual(queue)
+      for (const id of queue) expect((await readDelivery(id)).status).toBe('succeeded')
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+    })
+
+    it('never sends a delivery from two drains running at once', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        setTimeout(() => response.writeHead(200).end(), 200)
+      }
+      for (let index = 0; index < 3; index++) await emitAndFanOut()
+
+      const outcomes = await Promise.all([
+        drainOrganizationWebhookEndpoint(endpoint.id, new AbortController().signal),
+        drainOrganizationWebhookEndpoint(endpoint.id, new AbortController().signal),
+      ])
+
+      expect(outcomes.map(({ kind }) => kind).sort()).toEqual(['done', 'wait'])
+      const sent = received.map(({ headers }) => headers['x-sim-delivery-id'])
+      expect(sent).toHaveLength(3)
+      expect(new Set(sent).size).toBe(3)
+      expect((await readEndpoint(endpoint.id)).drainLockedUntil).toBeNull()
+    })
+
+    it('fails only the deliveries whose 24 hours have passed and sends the rest', async () => {
+      const endpoint = await createEndpoint()
+      const expired = (await emitAndFanOut()).deliveryIds[0]
+      const live = (await emitAndFanOut()).deliveryIds[0]
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(organizationWebhookDelivery.id, expired))
+
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect(await readDelivery(expired)).toMatchObject({ status: 'failed', attempts: 0 })
+      expect((await readDelivery(live)).status).toBe('succeeded')
+      expect(received.map(({ headers }) => headers['x-sim-delivery-id'])).toEqual([live])
+    })
+
+    it('yields the worker when a run uses its time and continues where it stopped', async () => {
+      const endpoint = await createEndpoint()
+      const queue = [(await emitAndFanOut()).deliveryIds[0], (await emitAndFanOut()).deliveryIds[0]]
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        respond = (response) => {
+          vi.setSystemTime(Date.now() + 50_000)
+          response.writeHead(200).end()
+        }
+        expect(await drain(endpoint.id)).toBe('pending')
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(received).toHaveLength(1)
+      expect((await readDelivery(queue[1])).status).toBe('pending')
+      const [row] = await pendingDrains(endpoint.id)
+      expect(row.attempts).toBe(0)
+
+      respond = (response) => response.writeHead(200).end()
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect(received.map(({ headers }) => headers['x-sim-delivery-id'])).toEqual(queue)
+    })
+
     it('counts a redirect as a failed attempt without following it', async () => {
       await createEndpoint()
       respond = (response) =>
@@ -914,7 +826,7 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await readDelivery(deliveryIds[0])).toMatchObject({ status: 'failed', attempts: 0 })
     })
 
-    it('turns off an endpoint failing for 72 hours exactly once under concurrent attempts', async () => {
+    it('turns off an endpoint failing for 72 hours, cancels its queue and queues one notice', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => response.writeHead(503).end()
       const first = await emitAndFanOut()
@@ -922,13 +834,10 @@ describe('organization webhooks in PostgreSQL', () => {
       const third = await emitAndFanOut()
       await db
         .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 73 * HOUR_MS),
-          lastFailureAt: new Date(Date.now() - HOUR_MS),
-        })
+        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS) })
         .where(eq(organizationWebhookEndpoint.id, endpoint.id))
 
-      await Promise.all([attempt(first.deliveryIds[0]), attempt(second.deliveryIds[0])])
+      expect(await drain(endpoint.id)).toBe('completed')
 
       expect(await readEndpoint(endpoint.id)).toMatchObject({
         status: 'disabled',
@@ -941,29 +850,14 @@ describe('organization webhooks in PostgreSQL', () => {
           like(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT}:${endpoint.id}:%`)
         )
       expect(notices).toHaveLength(1)
-      for (const { deliveryIds } of [first, second, third]) {
-        expect((await readDelivery(deliveryIds[0])).status).toBe('cancelled')
-      }
-      expect(await attempt(third.deliveryIds[0])).toBe('completed')
-      expect(received).toHaveLength(1)
-    })
-
-    it('starts a new failing run after a quiet gap instead of turning the endpoint off', async () => {
-      const endpoint = await createEndpoint()
-      respond = (response) => response.writeHead(503).end()
-      const { deliveryIds } = await emitAndFanOut()
-      await db
-        .update(organizationWebhookEndpoint)
-        .set({
-          failingSince: new Date(Date.now() - 100 * HOUR_MS),
-          lastFailureAt: new Date(Date.now() - 76 * HOUR_MS),
+      expect((await readDelivery(first.deliveryIds[0])).status).toBe('cancelled')
+      for (const { deliveryIds } of [second, third]) {
+        expect(await readDelivery(deliveryIds[0])).toMatchObject({
+          status: 'cancelled',
+          attempts: 0,
         })
-        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
-
-      expect(await attempt(deliveryIds[0])).toBe('pending')
-      const stored = await readEndpoint(endpoint.id)
-      expect(stored.status).toBe('active')
-      expect(Date.now() - (stored.failingSince?.getTime() ?? 0)).toBeLessThan(60_000)
+      }
+      expect(received).toHaveLength(1)
     })
 
     it('prunes events past 30 days with their deliveries, keeping any still pending in its window', async () => {
@@ -1000,6 +894,8 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await readDelivery(settled.deliveryIds[0])).toBeUndefined()
       expect(await readDelivery(stuck.deliveryIds[0])).toBeUndefined()
       expect((await readDelivery(pending.deliveryIds[0])).status).toBe('pending')
+      expect((await readDelivery(recentStuck.deliveryIds[0])).status).toBe('pending')
+      await drain((await readDelivery(recentStuck.deliveryIds[0])).endpointId)
       expect((await readDelivery(recentStuck.deliveryIds[0])).status).toBe('failed')
     })
 
@@ -1121,10 +1017,11 @@ describe('organization webhooks in PostgreSQL', () => {
       })
       expect(new Date(again.expiresAt).getTime()).toBeGreaterThan(Date.now() + 23 * HOUR_MS)
       await expect(redeliver(deliveryIds[0])).rejects.toMatchObject({ code: 'conflict' })
+      expect(await pendingDrains(endpoint.id)).toHaveLength(1)
 
-      await attempt(again.id)
-      expect(received.map(({ headers }) => headers['sim-event-id'])).toEqual([eventId, eventId])
-      expect(received.map(({ headers }) => headers['sim-delivery-id'])).toEqual([
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect(received.map(({ headers }) => headers['x-sim-event-id'])).toEqual([eventId, eventId])
+      expect(received.map(({ headers }) => headers['x-sim-delivery-id'])).toEqual([
         deliveryIds[0],
         again.id,
       ])
@@ -1169,6 +1066,7 @@ describe('organization webhooks in PostgreSQL', () => {
       })
       const stored = await readEndpoint(endpoint.id)
       expect(stored).toMatchObject({ status: 'active', failingSince: null })
+      expect(await pendingDrains(endpoint.id)).toHaveLength(1)
       expect(
         await db
           .select({ id: organizationWebhookDelivery.id })

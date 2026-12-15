@@ -24,7 +24,7 @@ import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/se
 import { fanOutOrganizationWebhookEvent } from '@/lib/organization-webhooks/deliveries'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
 import {
-  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
   type OrganizationWebhookEventType,
 } from '@/lib/organization-webhooks/events'
@@ -124,15 +124,23 @@ describe('organization webhook event emission in PostgreSQL', () => {
       .select({ id: organizationWebhookEvent.id })
       .from(organizationWebhookEvent)
       .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
-    const deliveries = await db
-      .select({ id: organizationWebhookDelivery.id })
-      .from(organizationWebhookDelivery)
-      .where(inArray(organizationWebhookDelivery.organizationId, organizationIds))
-    const outboxIds = [
-      ...events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`),
-      ...deliveries.map(({ id }) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`),
-    ]
+    const endpoints = await db
+      .select({ id: organizationWebhookEndpoint.id })
+      .from(organizationWebhookEndpoint)
+      .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
+    const outboxIds = events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`)
     if (outboxIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, outboxIds))
+    if (endpoints.length) {
+      await db.delete(outboxEvent).where(
+        and(
+          eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
+          inArray(
+            sql`${outboxEvent.payload} ->> 'endpointId'`,
+            endpoints.map(({ id }) => id)
+          )
+        )
+      )
+    }
     await db
       .delete(organizationWebhookEndpoint)
       .where(inArray(organizationWebhookEndpoint.organizationId, organizationIds))
@@ -332,7 +340,7 @@ describe('organization webhook event emission in PostgreSQL', () => {
     expect(summary).toHaveLength(6)
   })
 
-  it('fans an event recorded by the trigger out once through the outbox worker', async () => {
+  it('fans an event recorded by the trigger out once and queues a drain per endpoint', async () => {
     const subscribed = [
       await registerEndpoint(organizationId, ['workspace.member.added']),
       await registerEndpoint(organizationId, ['workspace.member.added', 'access_request.created']),
@@ -342,6 +350,11 @@ describe('organization webhook event emission in PostgreSQL', () => {
     const [event] = await eventsOf(organizationId)
     const fanOutId = `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${event.id}`
 
+    // The row takes the database's clock, which can run a moment ahead of this process's.
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: new Date(Date.now() - 1_000) })
+      .where(eq(outboxEvent.id, fanOutId))
     expect(await processOutboxEventById(fanOutId, organizationWebhookOutboxHandlers)).toBe(
       'completed'
     )
@@ -358,19 +371,18 @@ describe('organization webhook event emission in PostgreSQL', () => {
         23 * 60 * 60_000
       )
     }
-    const attempts = await db
-      .select({ id: outboxEvent.id, payload: outboxEvent.payload, status: outboxEvent.status })
+    const drains = await db
+      .select({ payload: outboxEvent.payload, status: outboxEvent.status })
       .from(outboxEvent)
       .where(
         and(
-          eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DELIVER_EVENT),
-          inArray(
-            outboxEvent.id,
-            deliveries.map(({ id }) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`)
-          )
+          eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
+          inArray(sql`${outboxEvent.payload} ->> 'endpointId'`, subscribed)
         )
       )
-    expect(attempts).toHaveLength(subscribed.length)
-    expect(attempts.every(({ status }) => status === 'pending')).toBe(true)
+    expect(
+      drains.map(({ payload }) => (payload as { endpointId: string }).endpointId).sort()
+    ).toEqual([...subscribed].sort())
+    expect(drains.every(({ status }) => status === 'pending')).toBe(true)
   })
 })

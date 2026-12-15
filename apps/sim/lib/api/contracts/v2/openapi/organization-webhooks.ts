@@ -28,7 +28,7 @@ const WEBHOOK_EXAMPLE = {
   id: 'webhook-123',
   url: 'https://approvals.example.com/sim-events',
   description: 'Approval automation',
-  eventTypes: ['access_request.created', 'access_request.decided'],
+  eventTypes: ['access_request.created', 'access_request.resolved'],
   enabled: true,
   disabledReason: null,
   disabledAt: null,
@@ -118,7 +118,7 @@ export const organizationWebhookOpenApiRoutes = [
         [
           {
             url: 'https://approvals.example.com/sim-events',
-            eventTypes: ['access_request.created', 'access_request.decided'],
+            eventTypes: ['access_request.created', 'access_request.resolved'],
             description: 'Approval automation',
           },
         ]

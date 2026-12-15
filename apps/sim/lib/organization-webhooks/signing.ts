@@ -6,11 +6,14 @@ export function generateOrganizationWebhookSecret(): string {
   return `whsec_${generateRandomHex(64)}`
 }
 
+/** Sent as `X-Sim-Signature-Version`, and the key of each signature in `X-Sim-Signature`. */
+export const ORGANIZATION_WEBHOOK_SIGNATURE_VERSION = 'v1'
+
 /**
- * The `Sim-Signature` value for `body` sent at `timestamp` (Unix seconds): `t=<timestamp>`, then
- * one `v1=<hex>` per secret, each an HMAC-SHA256 keyed with the whole secret string over
- * `<timestamp>.<body>`. While a rotated-out secret is still valid it signs too, after the current
- * one, so a receiver can accept either while it switches over.
+ * The `X-Sim-Signature` value for `body` sent at `timestamp` (Unix seconds), in the format data
+ * drain webhooks use: `t=<timestamp>,v1=<hex>`, the HMAC-SHA256 keyed with the whole secret string
+ * over `<timestamp>.<body>`. While a rotated-out secret is still valid it adds a second `v1=<hex>`
+ * after the current one's, so a receiver can accept either while it switches over.
  */
 export function signOrganizationWebhookBody(
   body: string,
@@ -18,7 +21,10 @@ export function signOrganizationWebhookBody(
   timestamp: number
 ): string {
   const signed = `${timestamp}.${body}`
-  return [`t=${timestamp}`, ...secrets.map((secret) => `v1=${hmacSha256Hex(signed, secret)}`)].join(
-    ','
-  )
+  return [
+    `t=${timestamp}`,
+    ...secrets.map(
+      (secret) => `${ORGANIZATION_WEBHOOK_SIGNATURE_VERSION}=${hmacSha256Hex(signed, secret)}`
+    ),
+  ].join(',')
 }

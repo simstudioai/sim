@@ -11934,7 +11934,7 @@
                           "id": "webhook-123",
                           "url": "https://approvals.example.com/sim-events",
                           "description": "Approval automation",
-                          "eventTypes": ["access_request.created", "access_request.decided"],
+                          "eventTypes": ["access_request.created", "access_request.resolved"],
                           "enabled": true,
                           "disabledReason": null,
                           "disabledAt": null,
@@ -12017,7 +12017,7 @@
                   "summary": "Request example 1",
                   "value": {
                     "url": "https://approvals.example.com/sim-events",
-                    "eventTypes": ["access_request.created", "access_request.decided"],
+                    "eventTypes": ["access_request.created", "access_request.resolved"],
                     "description": "Approval automation"
                   }
                 }
@@ -12052,7 +12052,7 @@
                         "id": "webhook-123",
                         "url": "https://approvals.example.com/sim-events",
                         "description": "Approval automation",
-                        "eventTypes": ["access_request.created", "access_request.decided"],
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
                         "enabled": true,
                         "disabledReason": null,
                         "disabledAt": null,
@@ -12171,7 +12171,7 @@
                         "id": "webhook-123",
                         "url": "https://approvals.example.com/sim-events",
                         "description": "Approval automation",
-                        "eventTypes": ["access_request.created", "access_request.decided"],
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
                         "enabled": true,
                         "disabledReason": null,
                         "disabledAt": null,
@@ -12297,7 +12297,7 @@
                         "id": "webhook-123",
                         "url": "https://approvals.example.com/sim-events",
                         "description": "Approval automation",
-                        "eventTypes": ["access_request.created", "access_request.decided"],
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
                         "enabled": true,
                         "disabledReason": null,
                         "disabledAt": null,
@@ -12531,7 +12531,7 @@
                         "id": "webhook-123",
                         "url": "https://approvals.example.com/sim-events",
                         "description": "Approval automation",
-                        "eventTypes": ["access_request.created", "access_request.decided"],
+                        "eventTypes": ["access_request.created", "access_request.resolved"],
                         "enabled": true,
                         "disabledReason": null,
                         "disabledAt": null,
@@ -29521,7 +29521,7 @@
               "type": "string",
               "enum": [
                 "access_request.created",
-                "access_request.decided",
+                "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed"
               ]
@@ -29674,7 +29674,7 @@
                 "id": "webhook-123",
                 "url": "https://approvals.example.com/sim-events",
                 "description": "Approval automation",
-                "eventTypes": ["access_request.created", "access_request.decided"],
+                "eventTypes": ["access_request.created", "access_request.resolved"],
                 "enabled": true,
                 "disabledReason": null,
                 "disabledAt": null,
@@ -29718,7 +29718,7 @@
               "type": "string",
               "enum": [
                 "access_request.created",
-                "access_request.decided",
+                "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed"
               ]
@@ -29820,7 +29820,7 @@
           },
           "secret": {
             "type": "string",
-            "description": "Signing secret. Returned only here; store it to verify the `Sim-Signature` header."
+            "description": "Signing secret. Returned only here; store it to verify the `X-Sim-Signature` header."
           }
         },
         "required": [
@@ -29861,7 +29861,7 @@
               "id": "webhook-123",
               "url": "https://approvals.example.com/sim-events",
               "description": "Approval automation",
-              "eventTypes": ["access_request.created", "access_request.decided"],
+              "eventTypes": ["access_request.created", "access_request.resolved"],
               "enabled": true,
               "disabledReason": null,
               "disabledAt": null,
@@ -29893,7 +29893,7 @@
               "type": "string",
               "enum": [
                 "access_request.created",
-                "access_request.decided",
+                "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed"
               ]
@@ -29913,7 +29913,7 @@
         "examples": [
           {
             "url": "https://approvals.example.com/sim-events",
-            "eventTypes": ["access_request.created", "access_request.decided"],
+            "eventTypes": ["access_request.created", "access_request.resolved"],
             "description": "Approval automation"
           }
         ]
@@ -29936,7 +29936,7 @@
               "id": "webhook-123",
               "url": "https://approvals.example.com/sim-events",
               "description": "Approval automation",
-              "eventTypes": ["access_request.created", "access_request.decided"],
+              "eventTypes": ["access_request.created", "access_request.resolved"],
               "enabled": true,
               "disabledReason": null,
               "disabledAt": null,
@@ -29968,7 +29968,7 @@
               "id": "webhook-123",
               "url": "https://approvals.example.com/sim-events",
               "description": "Approval automation",
-              "eventTypes": ["access_request.created", "access_request.decided"],
+              "eventTypes": ["access_request.created", "access_request.resolved"],
               "enabled": true,
               "disabledReason": null,
               "disabledAt": null,
@@ -29999,7 +29999,7 @@
               "type": "string",
               "enum": [
                 "access_request.created",
-                "access_request.decided",
+                "access_request.resolved",
                 "workspace.member.added",
                 "workspace.member.removed"
               ]
@@ -30085,7 +30085,7 @@
               "id": "webhook-123",
               "url": "https://approvals.example.com/sim-events",
               "description": "Approval automation",
-              "eventTypes": ["access_request.created", "access_request.decided"],
+              "eventTypes": ["access_request.created", "access_request.resolved"],
               "enabled": true,
               "disabledReason": null,
               "disabledAt": null,
@@ -30124,17 +30124,17 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Delivery identifier, sent as the `Sim-Delivery-Id` header."
+            "description": "Delivery identifier, sent as the `X-Sim-Delivery-Id` header."
           },
           "eventId": {
             "type": "string",
-            "description": "Event identifier, sent as the `Sim-Event-Id` header and the payload `id`. The same across retries and redeliveries."
+            "description": "Event identifier, sent as the `X-Sim-Event-Id` and `Idempotency-Key` headers and the payload `id`. The same across retries and redeliveries."
           },
           "eventType": {
             "type": "string",
             "enum": [
               "access_request.created",
-              "access_request.decided",
+              "access_request.resolved",
               "workspace.member.added",
               "workspace.member.removed"
             ],
@@ -30162,7 +30162,7 @@
                 "type": "null"
               }
             ],
-            "description": "When the next attempt is due, while pending."
+            "description": "While pending, the earliest time of its next attempt; it is also sent only after every older pending delivery to the endpoint."
           },
           "expiresAt": {
             "type": "string",

@@ -27,8 +27,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_endpoint" (
 	"disabled_reason" text,
 	"disabled_at" timestamp,
 	"failing_since" timestamp,
-	"last_failure_at" timestamp,
-	"probe_claimed_at" timestamp,
+	"drain_locked_until" timestamp,
 	"last_success_at" timestamp,
 	"created_by" text,
 	"created_at" timestamp DEFAULT now() NOT NULL,
@@ -73,7 +72,7 @@ CREATE TABLE IF NOT EXISTS "organization_webhook_delivery" (
 CREATE UNIQUE INDEX IF NOT EXISTS "organization_webhook_delivery_fan_out_unique" ON "organization_webhook_delivery" USING btree ("event_id","endpoint_id") WHERE "organization_webhook_delivery"."redelivery_of_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "organization_webhook_delivery_pending_unique" ON "organization_webhook_delivery" USING btree ("event_id","endpoint_id") WHERE "organization_webhook_delivery"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_event_idx" ON "organization_webhook_delivery" USING btree ("event_id");--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_pending_expires_idx" ON "organization_webhook_delivery" USING btree ("expires_at") WHERE "organization_webhook_delivery"."status" = 'pending';--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_pending_queue_idx" ON "organization_webhook_delivery" USING btree ("endpoint_id","created_at","id") WHERE "organization_webhook_delivery"."status" = 'pending';--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_delivery_endpoint_created_idx" ON "organization_webhook_delivery" USING btree ("endpoint_id","created_at" DESC NULLS LAST,"id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_endpoint_org_created_idx" ON "organization_webhook_endpoint" USING btree ("organization_id","created_at","id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "organization_webhook_endpoint_active_org_idx" ON "organization_webhook_endpoint" USING btree ("organization_id") WHERE "organization_webhook_endpoint"."status" = 'active';--> statement-breakpoint

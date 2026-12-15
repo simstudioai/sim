@@ -4162,7 +4162,7 @@ export type CreateOrganizationWebhookBody = {
   url: string
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -4175,7 +4175,7 @@ type CreateOrganizationWebhookResponseRef0 = {
   description: string | null
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -8796,7 +8796,7 @@ type GetOrganizationWebhookResponseRef0 = {
   description: string | null
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -13501,7 +13501,7 @@ type ListOrganizationWebhookDeliveriesResponseRef0 = {
   eventId: string
   eventType:
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
@@ -13534,7 +13534,7 @@ type ListOrganizationWebhooksResponseRef0 = {
   description: string | null
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -17724,7 +17724,7 @@ type RedeliverOrganizationWebhookResponseRef0 = {
   eventId: string
   eventType:
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
@@ -19074,7 +19074,7 @@ type RotateOrganizationWebhookSecretResponseRef0 = {
   description: string | null
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -20265,7 +20265,7 @@ export type UpdateOrganizationWebhookBody = {
   url?: string
   eventTypes?: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >
@@ -20279,7 +20279,7 @@ type UpdateOrganizationWebhookResponseRef0 = {
   description: string | null
   eventTypes: Array<
     | 'access_request.created'
-    | 'access_request.decided'
+    | 'access_request.resolved'
     | 'workspace.member.added'
     | 'workspace.member.removed'
   >

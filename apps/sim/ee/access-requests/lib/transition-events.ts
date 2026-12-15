@@ -14,7 +14,7 @@ type AccessRequestRow = typeof permissionAccessRequest.$inferSelect
  * Queues what follows an access request entering or leaving `pending`, in the transaction that
  * wrote `row`: the email notification and the organization webhook event. A new pending request
  * is `access_request.created`; every exit from pending (fulfilled, declined, cancelled or closed)
- * is `access_request.decided`.
+ * is `access_request.resolved`.
  */
 export async function enqueueAccessRequestTransitionTx(
   executor: DbOrTx,
@@ -45,13 +45,13 @@ export async function enqueueAccessRequestTransitionTx(
   })
   await emitOrganizationWebhookEventTx(executor, {
     organizationId: row.organizationId,
-    type: 'access_request.decided',
+    type: 'access_request.resolved',
     data: {
       accessRequest: {
         ...request,
         status: row.status,
-        decidedBy: row.decidedBy,
-        decidedAt: (row.decidedAt ?? row.updatedAt).toISOString(),
+        resolvedBy: row.decidedBy,
+        resolvedAt: (row.decidedAt ?? row.updatedAt).toISOString(),
       },
     },
   })

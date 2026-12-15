@@ -1,13 +1,18 @@
 /**
  * The organization events an endpoint can subscribe to, and their `data`. Every event reaches an
  * endpoint as `{ id, type, createdAt, organizationId, data }`, signed. Payloads carry only ids and
- * enum values. Delivery is at least once with no ordering, so receivers dedupe on `id`.
+ * enum values, and change only additively: a breaking change ships as a new event type. Delivery
+ * is at least once, in order per endpoint, so receivers dedupe on `id`.
+ *
+ * Emit from application code, in the transaction that makes the fact true, through
+ * `emitOrganizationWebhookEventTx`. Use a database trigger only for a fact with many writers, or
+ * one that also changes through a cascade no application code runs, as workspace membership does.
  *
  * Dependency-free: the outbox handler registry and the API contracts import it.
  */
 export const ORGANIZATION_WEBHOOK_EVENT_TYPES = [
   'access_request.created',
-  'access_request.decided',
+  'access_request.resolved',
   'workspace.member.added',
   'workspace.member.removed',
 ] as const
@@ -28,14 +33,14 @@ export interface OrganizationWebhookEventData {
       createdAt: string
     }
   }
-  'access_request.decided': {
+  'access_request.resolved': {
     accessRequest: {
       id: string
       requesterId: string
       workspaceId: string | null
       status: 'fulfilled' | 'declined' | 'cancelled' | 'closed'
-      decidedBy: string | null
-      decidedAt: string
+      resolvedBy: string | null
+      resolvedAt: string
     }
   }
   'workspace.member.added': {
@@ -48,8 +53,11 @@ export interface OrganizationWebhookEventData {
 
 /** Records the event and fans it out to each subscribed endpoint, one delivery per endpoint. */
 export const ORGANIZATION_WEBHOOK_FANOUT_EVENT = 'organization-webhook.fanout'
-/** One HTTP attempt of one delivery; deferred with backoff until it succeeds or expires. */
-export const ORGANIZATION_WEBHOOK_DELIVER_EVENT = 'organization-webhook.deliver'
+/**
+ * Sends one endpoint's pending deliveries in order. One per endpoint is coalesced while pending;
+ * it waits out the endpoint's backoff after a failure.
+ */
+export const ORGANIZATION_WEBHOOK_DRAIN_EVENT = 'organization-webhook.drain'
 /** Emails the organization's owners and admins that Sim turned a failing endpoint off. */
 export const ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT = 'organization-webhook.disabled-notice'
 

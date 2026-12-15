@@ -1797,14 +1797,10 @@ export const organizationWebhookEndpoint = pgTable(
       .default('active'),
     disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
     disabledAt: timestamp('disabled_at'),
-    /**
-     * When the current run of failed attempts began. Any success clears it, and so does a failure
-     * long enough after the previous one that the run was not continuous.
-     */
+    /** The first failed attempt since the last successful one; a success clears it. */
     failingSince: timestamp('failing_since'),
-    lastFailureAt: timestamp('last_failure_at'),
-    /** When a worker last claimed the one attempt a failing endpoint gets per minute. */
-    probeClaimedAt: timestamp('probe_claimed_at'),
+    /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
+    drainLockedUntil: timestamp('drain_locked_until'),
     lastSuccessAt: timestamp('last_success_at'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -1900,9 +1896,9 @@ export const organizationWebhookDelivery = pgTable(
       .where(sql`${table.status} = 'pending'`),
     /** Backs the event delete cascade, which the partial indexes cannot serve. */
     eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
-    /** Finds pending deliveries whose window has ended, for the retention sweep. */
-    pendingExpiresIdx: index('organization_webhook_delivery_pending_expires_idx')
-      .on(table.expiresAt)
+    /** The endpoint's queue, in the order its drain sends it. */
+    pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
+      .on(table.endpointId, table.createdAt, table.id)
       .where(sql`${table.status} = 'pending'`),
     endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
       table.endpointId,

@@ -776,7 +776,7 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
     await connection`
       INSERT INTO organization_webhook_endpoint (id, organization_id, url, event_types, encrypted_secret)
       VALUES ('hook', 'org', 'https://hooks.example.test/sim',
-        ARRAY['access_request.created', 'access_request.decided'], 'unused')
+        ARRAY['access_request.created', 'access_request.resolved'], 'unused')
     `
     try {
       const cancelled = await create()
@@ -808,20 +808,20 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
           type,
           id: accessRequest.id,
           status: accessRequest.status,
-          decidedBy: accessRequest.decidedBy,
+          resolvedBy: accessRequest.resolvedBy,
         }
       })
       const created = (id: string) => ({
         type: 'access_request.created',
         id,
         status: 'pending',
-        decidedBy: undefined,
+        resolvedBy: undefined,
       })
-      const decided = (id: string, status: string, decidedBy: string | null) => ({
-        type: 'access_request.decided',
+      const decided = (id: string, status: string, resolvedBy: string | null) => ({
+        type: 'access_request.resolved',
         id,
         status,
-        decidedBy,
+        resolvedBy,
       })
       expect(summary).toHaveLength(8)
       expect(summary).toEqual(

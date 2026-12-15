@@ -1,18 +1,20 @@
 import { z } from 'zod'
-import { deferOutboxHandler, type OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import {
-  attemptOrganizationWebhookDelivery,
-  fanOutOrganizationWebhookEvent,
-} from '@/lib/organization-webhooks/deliveries'
+  continueOutboxHandler,
+  deferOutboxHandler,
+  type OutboxHandlerRegistry,
+} from '@/lib/core/outbox/service'
+import { fanOutOrganizationWebhookEvent } from '@/lib/organization-webhooks/deliveries'
 import { sendOrganizationWebhookDisabledNotice } from '@/lib/organization-webhooks/disabled-notice'
+import { drainOrganizationWebhookEndpoint } from '@/lib/organization-webhooks/drain'
 import {
-  ORGANIZATION_WEBHOOK_DELIVER_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 
 const fanOutPayloadSchema = z.object({ eventId: z.string().min(1) })
-const deliverPayloadSchema = z.object({ deliveryId: z.string().min(1) })
+const drainPayloadSchema = z.object({ endpointId: z.string().min(1) })
 const disabledNoticePayloadSchema = z.object({
   endpointId: z.string().min(1),
   disabledAt: z.string().min(1),
@@ -20,25 +22,22 @@ const disabledNoticePayloadSchema = z.object({
 })
 
 /**
- * Fan-out, delivery and the disabled notice. A delivery makes one HTTP attempt per run and defers
- * itself with backoff, so the delivery row, not the outbox row, owns attempts and outcome. A wait
- * behind a failing endpoint spends no outbox attempt; the delivery's 24-hour window bounds it.
+ * Fan-out, each endpoint's drain, and the disabled notice. The delivery rows own every retry:
+ * the drain's outbox row only says when to look at the endpoint again, so its waits spend no
+ * outbox attempt, and only an unexpected error does.
  */
 export const organizationWebhookOutboxHandlers = {
   [ORGANIZATION_WEBHOOK_FANOUT_EVENT]: async (rawPayload) => {
     const { eventId } = fanOutPayloadSchema.parse(rawPayload)
     await fanOutOrganizationWebhookEvent(eventId)
   },
-  [ORGANIZATION_WEBHOOK_DELIVER_EVENT]: async (rawPayload, context) => {
-    const { deliveryId } = deliverPayloadSchema.parse(rawPayload)
-    const retry = await attemptOrganizationWebhookDelivery(deliveryId, context.signal)
-    if (retry) {
-      return deferOutboxHandler(
-        'Organization webhook delivery is waiting to retry',
-        retry.retryInMs,
-        retry.consumeAttempt
-      )
+  [ORGANIZATION_WEBHOOK_DRAIN_EVENT]: async (rawPayload, context) => {
+    const { endpointId } = drainPayloadSchema.parse(rawPayload)
+    const outcome = await drainOrganizationWebhookEndpoint(endpointId, context.signal)
+    if (outcome.kind === 'continue') {
+      return continueOutboxHandler('Continue draining an organization webhook endpoint')
     }
+    if (outcome.kind === 'wait') return deferOutboxHandler(outcome.reason, outcome.ms, false)
   },
   [ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT]: async (rawPayload, context) => {
     return sendOrganizationWebhookDisabledNotice(

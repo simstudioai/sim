@@ -26,7 +26,7 @@ import {
   loadOrganizationWebhookEndpoint,
   recordOrganizationWebhookAuditTx,
 } from '@/lib/organization-webhooks/application/scope'
-import { deliveryWindowEnd, enqueueDeliveryAttemptTx } from '@/lib/organization-webhooks/deliveries'
+import { deliveryWindowEnd, enqueueEndpointDrainTx } from '@/lib/organization-webhooks/deliveries'
 import { assertOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 
 const PENDING_UNIQUE_INDEX = 'organization_webhook_delivery_pending_unique'
@@ -188,7 +188,7 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
             requestedBy: resolvePrincipalSubjectUserId(principal) ?? null,
           })
           .returning()
-        await enqueueDeliveryAttemptTx(tx, created.id)
+        await enqueueEndpointDrainTx(tx, endpoint.id)
         await recordOrganizationWebhookAuditTx(
           tx,
           organizationWebhookOperations.redeliver,

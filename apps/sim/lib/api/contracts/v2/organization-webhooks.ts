@@ -98,7 +98,7 @@ const v2OrganizationWebhookWithSecretSchema = v2OrganizationWebhookSchema
     secret: z
       .string()
       .describe(
-        'Signing secret. Returned only here; store it to verify the `Sim-Signature` header.'
+        'Signing secret. Returned only here; store it to verify the `X-Sim-Signature` header.'
       ),
   })
   .meta({
@@ -111,11 +111,11 @@ const deliveryStatusSchema = z.enum(['pending', 'succeeded', 'failed', 'cancelle
 
 const v2OrganizationWebhookDeliverySchema = z
   .object({
-    id: z.string().describe('Delivery identifier, sent as the `Sim-Delivery-Id` header.'),
+    id: z.string().describe('Delivery identifier, sent as the `X-Sim-Delivery-Id` header.'),
     eventId: z
       .string()
       .describe(
-        'Event identifier, sent as the `Sim-Event-Id` header and the payload `id`. The same across retries and redeliveries.'
+        'Event identifier, sent as the `X-Sim-Event-Id` and `Idempotency-Key` headers and the payload `id`. The same across retries and redeliveries.'
       ),
     eventType: eventTypeSchema.describe('Event type.'),
     status: deliveryStatusSchema.describe(
@@ -124,7 +124,9 @@ const v2OrganizationWebhookDeliverySchema = z
     attempts: z.number().int().describe('Attempts made so far.'),
     nextAttemptAt: v2TimestampSchema
       .nullable()
-      .describe('When the next attempt is due, while pending.'),
+      .describe(
+        'While pending, the earliest time of its next attempt; it is also sent only after every older pending delivery to the endpoint.'
+      ),
     expiresAt: v2TimestampSchema.describe('When attempts stop, 24 hours after the delivery began.'),
     lastAttemptAt: v2TimestampSchema.nullable().describe('When the last attempt was made.'),
     lastResponseStatus: z

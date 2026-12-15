@@ -24,7 +24,10 @@ import {
   type OrganizationWebhookEndpointInput,
   recordOrganizationWebhookAuditTx,
 } from '@/lib/organization-webhooks/application/scope'
-import { cancelPendingDeliveriesTx } from '@/lib/organization-webhooks/deliveries'
+import {
+  cancelPendingDeliveriesTx,
+  enqueueEndpointDrainTx,
+} from '@/lib/organization-webhooks/deliveries'
 import { assertOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 import { MAX_ORGANIZATION_WEBHOOK_ENDPOINTS } from '@/lib/organization-webhooks/events'
 import { generateOrganizationWebhookSecret } from '@/lib/organization-webhooks/signing'
@@ -181,7 +184,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         .update(organizationWebhookEndpoint)
         .set({
           ...(input.url !== undefined && input.url !== current.url
-            ? { url: input.url, failingSince: null, lastFailureAt: null }
+            ? { url: input.url, failingSince: null }
             : {}),
           ...(input.eventTypes !== undefined ? { eventTypes: input.eventTypes } : {}),
           ...(input.description !== undefined ? { description: input.description || null } : {}),
@@ -192,7 +195,6 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
                 disabledReason: null,
                 disabledAt: null,
                 failingSince: null,
-                lastFailureAt: null,
               }
             : {}),
           updatedAt: now,
@@ -200,6 +202,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         .where(eq(organizationWebhookEndpoint.id, current.id))
         .returning()
       if (disabling) await cancelPendingDeliveriesTx(tx, current.id, now)
+      if (enabling) await enqueueEndpointDrainTx(tx, current.id)
       await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.update,
