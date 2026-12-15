@@ -331,6 +331,8 @@ describe('a past meeting comes over', () => {
     ['a link in its first paragraph', 'See [the plan](https://example.test/plan).\n\nWe met.'],
     ['a link defined further down', 'See [the plan].\n\n[the plan]: https://example.test/plan'],
     ['a name with underscores', 'Use customer__name__id.\n\nWe met.'],
+    ['asterisks that are not bold', 'Use foo**-**bar.\n\nWe met.'],
+    ['a table', 'Owner | Task\n--- | ---\nPriya | Ship'],
     ['an indented first line', '    npm run build\n\nWe met.'],
     ['one very long paragraph', 'word '.repeat(500).trim()],
   ])('with a summary kept whole when it has %s', async (_, summary) => {
@@ -341,12 +343,12 @@ describe('a past meeting comes over', () => {
 
   it('with a first paragraph that reads as plain text in a list, and the rest as it was', async () => {
     const { id } = await imported({
-      summary: '**Launch** moves\nto May.\r\n\r\n  - Risks\n  - Budget\n',
+      summary: '**Launch** moves\nto (**early May**).\r\n\r\n  - Risks\n  - Budget\n',
       notes: '\n  - Nested\n  - Notes',
     })
 
     expect(await page(id)).toMatchObject({
-      summary: { gist: 'Launch moves to May.', body: '  - Risks\n  - Budget' },
+      summary: { gist: 'Launch moves to (early May).', body: '  - Risks\n  - Budget' },
       imported: { notes: '  - Nested\n  - Notes' },
     })
   })

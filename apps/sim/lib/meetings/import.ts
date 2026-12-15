@@ -55,9 +55,11 @@ const partText = (part: GleanMeetingPart | undefined) =>
   unpadded(storable(part?.markdown ?? '')) || null
 
 /** What begins a line that is not a paragraph's, or that turns the line above it into a heading. */
-const NOT_A_PARAGRAPH = /^( {4}|\t|\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|>|~~~|\||([-=*_]\s*){2,}$))/
+const NOT_A_PARAGRAPH = /^( {4}|\t|\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|([-=*_]\s*){2,}$))/
+/** Bold with a word at each end and a gap before it, which Markdown reads no other way. */
+const BOLD = /(^|[\s(])\*\*([\p{L}\p{N}](?:[^*]*[\p{L}\p{N}])?)\*\*/gu
 /** What may mean something else in Markdown than it does in plain text. */
-const MARKDOWN = /[*_~`[\]<>\\]|https?:\/\/|&#?\w+;/
+const MARKDOWN = /[*_~`|[\]<>\\]|https?:\/\/|&#?\w+;/
 
 /**
  * A summary as Sim keeps one: its first paragraph as the gist, the rest as the body. A gist is
@@ -71,7 +73,7 @@ function splitSummary(markdown: string): { gist: string; body: string } {
   const gist = lines
     .map((line) => line.trim())
     .join(' ')
-    .replace(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*/g, '$1')
+    .replace(BOLD, '$1$2')
   if (MARKDOWN.test(gist) || lines.some((line) => NOT_A_PARAGRAPH.test(line))) return whole
   return { gist, body: unpadded(markdown.slice(first.length)) }
 }
