@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { type GleanImportObjectRef, workspaceFileCollabState, workspaceFiles } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { prepareFileAccountingInTx } from '@/lib/billing/storage/accounting'
@@ -6,6 +7,8 @@ import { copyName } from '@/lib/glean/import/files/render'
 import {
   commitFileContentInTx,
   commitFileCreateInTx,
+  FileConflictError,
+  renameFileInTx,
   type StagedFileContent,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 import { EXACT_EMPTY_WORKSPACE_FILE_SECRET_PROVENANCE } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
@@ -108,6 +111,21 @@ export class FileTransaction {
     return refTo(row, content)
   }
 
+  /**
+   * Gives a file the ending its new content needs: Glean may have a file today of what it had only
+   * as text before.
+   */
+  private async renameFor(row: FileRow, content: StagedFileContent): Promise<void> {
+    const extension = path.extname(content.name)
+    const name = `${path.basename(row.originalName, path.extname(row.originalName))}${extension}`
+    try {
+      await renameFileInTx(this.tx, this.owner, row.id, name)
+    } catch (error) {
+      if (!(error instanceof FileConflictError)) throw error
+      await renameFileInTx(this.tx, this.owner, row.id, copyName(name))
+    }
+  }
+
   private async replace(row: FileRow, content: StagedFileContent): Promise<GleanImportObjectRef> {
     const { file, sizeDiff } = await commitFileContentInTx(this.tx, {
       owner: this.owner,
@@ -151,6 +169,7 @@ export class FileTransaction {
     if (row.workspaceId !== this.workspaceId) return { outcome: 'kept_sim_edit' }
     const edited = row.contentUpdatedAt.toISOString() !== prior.object.revision
     if (!edited && !(await this.wasOpened(row))) {
+      if (row.contentType !== staged.contentType) await this.renameFor(row, staged)
       return { outcome: 'updated', object: await this.replace(row, staged) }
     }
 
@@ -169,6 +188,7 @@ export class FileTransaction {
       return { outcome: 'kept_sim_edit' }
     }
     if (await this.wasOpened(copyRow)) return copyTo(copyRow.folderId)
+    if (copyRow.contentType !== staged.contentType) await this.renameFor(copyRow, staged)
     return { outcome: 'conflict_copy', copy: await this.replace(copyRow, staged) }
   }
 

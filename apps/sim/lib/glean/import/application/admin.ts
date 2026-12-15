@@ -73,4 +73,14 @@ export const remindGleanImportMembers = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   execute: ({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds: string[] }>) =>
     remindMembers(input.organizationId, input.userIds),
+  projectAudit: ({ input: { organizationId }, result: { reminded } }) =>
+    reminded === 0
+      ? []
+      : {
+          action: AuditAction.ORGANIZATION_UPDATED,
+          resourceType: AuditResourceType.ORGANIZATION,
+          resourceId: organizationId,
+          description: 'Reminded members to import from Glean',
+          metadata: { reminded },
+        },
 })

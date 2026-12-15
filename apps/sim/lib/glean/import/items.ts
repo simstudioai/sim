@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { gleanImportItem } from '@sim/db/schema'
+import { gleanImport, gleanImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError, isPostgresCommitRejection } from '@sim/utils/errors'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
@@ -251,6 +251,12 @@ export async function putOff(
   const ids = rows.map(({ id }) => id)
   await withRun(held, 'share', async (tx) => {
     const now = new Date()
+    /** As a change of selection does first, which may be about the same items. */
+    await tx
+      .select({ id: gleanImport.id })
+      .from(gleanImport)
+      .where(eq(gleanImport.id, held.importId))
+      .for('update')
     for (const wasImported of [true, false]) {
       /** Waiting settles no version, so which one the items are at makes no difference. */
       const update = ledgerUpdateFor(

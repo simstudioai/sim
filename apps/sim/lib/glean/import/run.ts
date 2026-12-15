@@ -2,7 +2,6 @@ import { gleanImport } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
-import { sleep } from '@sim/utils/helpers'
 import { eq } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { recordPage, restartListing } from '@/lib/glean/import/discovery'
@@ -51,7 +50,7 @@ const DAY_MS = 24 * 60 * MINUTE_MS
 /** How long one worker works on a run before handing it to the next. */
 const RUN_SLICE_MS = 10 * MINUTE_MS
 /** How long a run stops each time Glean will not answer. After the last it goes on without. */
-const GLEAN_WAITS_MS = [2, 5, 15, 30].map((minutes) => minutes * MINUTE_MS)
+const WAITS_MS = [2, 5, 15, 30].map((minutes) => minutes * MINUTE_MS)
 
 const BATCH_SIZE = 12
 const PUT_OFF_BATCH_SIZE = 500
@@ -60,7 +59,6 @@ const ITEM_CONCURRENCY = 3
 /** Items in a row Glean would not give before the run stops for a while. */
 const MAX_WAITS_IN_A_ROW = 3
 const COUNTS_EVERY_MS = 5_000
-const RETRY_PASS_DELAY_MS = 1_000
 
 /** Times a listing may begin again because Glean no longer knew the cursor it had given. */
 const MAX_LISTING_RESTARTS = 3
@@ -87,10 +85,10 @@ function nextWait(
   progress: GleanRunProgress
 ): { progress: GleanRunProgress; resumeAt: Date } | null {
   const { waits } = progress
-  if (waits >= GLEAN_WAITS_MS.length) return null
+  if (waits >= WAITS_MS.length) return null
   return {
     progress: { ...progress, waits: waits + 1 },
-    resumeAt: new Date(Date.now() + GLEAN_WAITS_MS[waits]),
+    resumeAt: new Date(Date.now() + WAITS_MS[waits]),
   }
 }
 
@@ -130,8 +128,8 @@ class Slice {
     if (this.signal.aborted || Date.now() >= this.endsAt) throw new SliceOverError()
   }
 
-  /** Stops the run until Glean may answer again. Returns only when it has had its last chance. */
-  private waitForGlean(): void {
+  /** Stops the run until what failed may work again. Returns only when it has waited enough. */
+  private waitAWhile(): void {
     const wait = nextWait(this.progress)
     if (!wait) return
     this.progress = wait.progress
@@ -180,7 +178,7 @@ class Slice {
           this.progress = await restartListing(this.held, this.progress, listing)
           continue
         }
-        if (!refused) this.waitForGlean()
+        if (!refused) this.waitAWhile()
         await this.save({
           listing: null,
           listed: kind,
@@ -217,7 +215,8 @@ class Slice {
       const rows = await readQueue(this.held, this.progress, kind, { afterId, limit: BATCH_SIZE })
       if (rows.length === 0) {
         if (unfinished === 0) return
-        await sleep(RETRY_PASS_DELAY_MS)
+        /** Sim may be the one in trouble, so each time round is given longer to pass. */
+        this.waitAWhile()
         afterId = ''
         unfinished = 0
         continue
@@ -237,7 +236,7 @@ class Slice {
         await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
       }
       if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
-        this.waitForGlean()
+        this.waitAWhile()
         await this.putOffRest(kind, 'glean_unavailable')
         return
       }

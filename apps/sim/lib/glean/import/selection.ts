@@ -7,7 +7,7 @@ import {
 } from '@sim/db/schema'
 import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { ownImport, tally } from '@/lib/glean/import/conditions'
+import { askedToImport, ownImport, tally } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_SECTIONS, type GleanImportSection } from '@/lib/glean/import/ledger'
 import { nextDailyRun } from '@/lib/glean/import/schedule'
 import { holdSettings } from '@/lib/glean/import/settings'
@@ -77,12 +77,13 @@ export async function changeSelection(
         .where(and(inImport, inArray(gleanImportItem.id, ids)))
     }
     if (keepImporting !== undefined && keepImporting !== row.keepImporting) {
-      const due = keepImporting && row.firstImportedAt !== null
       await tx
         .update(gleanImport)
         .set({
           keepImporting,
-          nextRunAt: due ? nextDailyRun(now, settings.shutoffAt) : null,
+          nextRunAt: keepImporting
+            ? sql`CASE WHEN ${askedToImport} THEN ${sql.param(nextDailyRun(now, settings.shutoffAt), gleanImport.nextRunAt)}::timestamp END`
+            : null,
           updatedAt: now,
         })
         .where(eq(gleanImport.id, row.id))

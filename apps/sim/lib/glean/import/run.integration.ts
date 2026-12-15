@@ -577,7 +577,12 @@ describe('when Glean will not answer', () => {
       return write(tx, input)
     })
     try {
-      const finished = await run(person, 'manual')
+      const { run: started } = await startRun(person, 'manual')
+      const first = await workOnRun(started.id)
+      expect(first, 'an outage of Sim’s own is given time to pass').toMatchObject({
+        resumeAt: expect.any(Date),
+      })
+      const finished = await finish(started.id)
 
       expect(finished.status).toBe('completed')
       const { good, bad } = await itemsOf(person)
@@ -730,15 +735,28 @@ describe('when a person cannot be imported', () => {
     expect(await filesIn(person.workspaceId)).toHaveLength(2)
   })
 
-  it('treats a sign-in lost halfway the same, and fails no item for it', async () => {
+  it('goes on by itself after a first import whose sign-in was lost halfway', async () => {
     const person = await addPerson()
-    glean.items = [document('a')]
-    glean.beforeRead = () => {
+    glean.items = [document('a'), document('b')]
+    glean.beforeRead = async ({ externalId }) => {
+      if (externalId !== 'a') return
+      await vi.waitFor(async () => expect(await filesIn(person.workspaceId)).toHaveLength(1))
       throw new ConnectorSourceError('Signed out', 401, 'authorization')
     }
 
     expect(await run(person, 'manual')).toMatchObject({ status: 'failed', error: 'needs_reauth' })
     expect((await itemsOf(person)).a).toMatchObject({ status: 'found', pending: true })
+    expect(await importOf(person)).toMatchObject({
+      importedCount: 1,
+      firstImportedAt: expect.any(Date),
+      lastRunCompletedAt: null,
+    })
+
+    glean.beforeRead = () => {}
+    await sweepGleanImports(new Date(Date.now() + 7 * HOUR_MS))
+    expect(dispatched).toHaveLength(1)
+    await finish(dispatched[0])
+    expect(await filesIn(person.workspaceId)).toHaveLength(2)
   })
 
   it('refuses a sign-in as someone else, whose Glean would make every item look gone', async () => {
@@ -903,6 +921,18 @@ describe('daily runs', () => {
 
     expect(await runRow(started.id)).toMatchObject({ status: 'failed', error: 'shut_off' })
     expect(await filesIn(person.workspaceId)).toEqual([])
+  })
+
+  it('are brought forward when the shutoff date is, so nobody misses the last one', async () => {
+    const person = await addPerson()
+    await run(person, 'manual')
+    await saveSettings(person.organizationId, person.userId, {
+      shutoffAt: new Date(Date.now() + 10 * HOUR_MS),
+    })
+
+    await sweepLater(7)
+
+    expect(dispatched).toHaveLength(1)
   })
 
   it('come back when the shutoff date is moved out', async () => {

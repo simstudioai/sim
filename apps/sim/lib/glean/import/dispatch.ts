@@ -3,8 +3,8 @@ import { gleanImportRun } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
-import { dispatchBackgroundTask } from '@/lib/core/async-jobs/background-task'
 import { isTriggerDevEnabled } from '@/lib/core/config/env-flags'
+import { runDetached } from '@/lib/core/utils/background'
 import { GLEAN_IMPORT_TASK_ID } from '@/lib/glean/import/events'
 import type { gleanImportTask } from '@/background/glean-import'
 
@@ -33,16 +33,26 @@ async function startWork(runId: string, resumeAt?: Date): Promise<void> {
     .from(gleanImportRun)
     .where(eq(gleanImportRun.id, runId))
   if (!run) return
-  await dispatchBackgroundTask<typeof gleanImportTask>(
+  if (!isTriggerDevEnabled) {
+    runDetached(GLEAN_IMPORT_TASK_ID, () => workInline(runId))
+    return
+  }
+  const [{ idempotencyKeys, tasks }, { resolveTriggerRegion }] = await Promise.all([
+    import('@trigger.dev/sdk'),
+    import('@/lib/core/async-jobs/region'),
+  ])
+  await tasks.trigger<typeof gleanImportTask>(
     GLEAN_IMPORT_TASK_ID,
     { runId },
     {
-      runInProcess: () => workInline(runId),
-      trigger: {
-        idempotencyKey: `${GLEAN_IMPORT_TASK_ID}:${runId}:${run.lease}:${run.heartbeatAt.getTime()}`,
-        idempotencyKeyTTL: '30m',
-        ...(resumeAt && { delay: resumeAt }),
-      },
+      /** Global, since by default a key counts only within the task that asks. */
+      idempotencyKey: await idempotencyKeys.create(
+        `${GLEAN_IMPORT_TASK_ID}:${runId}:${run.lease}:${run.heartbeatAt.getTime()}`,
+        { scope: 'global' }
+      ),
+      idempotencyKeyTTL: '30m',
+      region: await resolveTriggerRegion(),
+      ...(resumeAt && { delay: resumeAt }),
     }
   )
 }

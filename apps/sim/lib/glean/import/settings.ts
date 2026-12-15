@@ -1,16 +1,17 @@
 import { db } from '@sim/db'
 import { gleanImport, gleanImportRun, gleanImportSettings, member } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent, enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { askedToImport } from '@/lib/glean/import/conditions'
 import {
   GLEAN_IMPORT_NOTICE_EVENT,
   GLEAN_IMPORT_SHUTOFF_EVENT,
   type GleanImportNotice,
   type GleanImportShutoff,
 } from '@/lib/glean/import/events'
-import { reportKeptUntil } from '@/lib/glean/import/schedule'
+import { lastDailyRun, reportKeptUntil } from '@/lib/glean/import/schedule'
 
 export type GleanImportSettingsRow = typeof gleanImportSettings.$inferSelect
 
@@ -129,10 +130,17 @@ export async function saveSettings(
           and(
             eq(gleanImport.organizationId, organizationId),
             eq(gleanImport.keepImporting, true),
-            isNotNull(gleanImport.firstImportedAt),
-            isNull(gleanImport.nextRunAt)
+            isNull(gleanImport.nextRunAt),
+            askedToImport
           )
         )
+    } else if (shutoffAt) {
+      /** Nobody's last run may be left for a time when Glean is already off. */
+      const last = lastDailyRun(now, shutoffAt)
+      await tx
+        .update(gleanImport)
+        .set({ nextRunAt: last, updatedAt: now })
+        .where(and(eq(gleanImport.organizationId, organizationId), gt(gleanImport.nextRunAt, last)))
     }
     return saved
   })

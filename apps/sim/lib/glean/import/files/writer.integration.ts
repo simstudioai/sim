@@ -240,6 +240,23 @@ describe('a document Glean gives as a file', () => {
   })
 })
 
+describe('a document Glean has a file of only later', () => {
+  it('gets the ending its new content needs', async () => {
+    await importNow(doc('text'), document('other', { title: 'Other' }))
+    const file: GleanArtifactItem = {
+      ...doc('text'),
+      versionKey: 'file',
+      body: undefined,
+      file: { bytes: Buffer.from('slides'), fileName: 'x.pptx', mimeType: 'application/pptx' },
+    }
+
+    expect(texts(await importNow(file, document('other', { title: 'Other' })))).toEqual({
+      'Plan.pptx': 'slides',
+      'Other.md': 'Body of other',
+    })
+  })
+})
+
 describe('storage', () => {
   it('counts what the files hold, and lets go of bytes that were not needed', async () => {
     await importNow(doc('one'))

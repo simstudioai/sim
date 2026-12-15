@@ -199,10 +199,10 @@ export async function claimRun(
     const error: GleanRunError | null =
       settings.shutoffAt <= now ? 'shut_off' : progress.claims >= MAX_IDLE_CLAIMS ? 'stalled' : null
     if (error) {
-      await tx
-        .update(gleanImportRun)
-        .set({ status: 'failed', error, completedAt: now })
-        .where(eq(gleanImportRun.id, runId))
+      await endRun(tx, { ...run, trigger: run.trigger as GleanImportRunTrigger }, error, {
+        shutoffAt: settings.shutoffAt,
+        now,
+      })
       return null
     }
     const claimed = { ...progress, claims: progress.claims + 1, resumeAt: undefined }
@@ -345,71 +345,70 @@ export async function handBackRun(
   )
 }
 
+/**
+ * Ends a run, and brings the person's import up to date with how it went: what they have so far,
+ * and when to try again. A preview changes none of that. Whatever a run had yet to bring stays due,
+ * so an import that stops partway goes on with the next one.
+ */
+async function endRun(
+  tx: DbTransaction,
+  run: { id: string; importId: string; trigger: GleanImportRunTrigger },
+  error: GleanRunError | null,
+  { shutoffAt, now, finished = false }: { shutoffAt: Date; now: Date; finished?: boolean }
+): Promise<void> {
+  await tx
+    .update(gleanImportRun)
+    .set({ status: error ? 'failed' : 'completed', error, heartbeatAt: now, completedAt: now })
+    .where(eq(gleanImportRun.id, run.id))
+  const signIn = error === 'not_signed_in' || error === 'needs_reauth'
+  if (run.trigger === 'preview' && !signIn) return
+  const [row] = await tx
+    .select()
+    .from(gleanImport)
+    .where(eq(gleanImport.id, run.importId))
+    .for('update')
+  const told = signIn ? { reconnectNotifiedAt: row.reconnectNotifiedAt ?? now } : {}
+  if (run.trigger === 'preview') {
+    await tx.update(gleanImport).set(told).where(eq(gleanImport.id, run.importId))
+    return
+  }
+  const [totals] = await tx
+    .select({ imported: tally(itemHasObject), failed: tally(itemFailed) })
+    .from(gleanImportItem)
+    .where(eq(gleanImportItem.importId, run.importId))
+  /** After a lost sign-in it is tried again the same day, so reconnecting is all there is to do. */
+  const next = nextDailyRun(now, shutoffAt, signIn ? SIGN_IN_RECHECK_MS : undefined)
+  await tx
+    .update(gleanImport)
+    .set({
+      ...told,
+      firstImportedAt: row.firstImportedAt ?? (finished || totals.imported > 0 ? now : null),
+      ...(finished && { lastRunCompletedAt: now }),
+      importedCount: totals.imported,
+      failedCount: totals.failed,
+      nextRunAt: row.keepImporting ? next : null,
+      updatedAt: now,
+    })
+    .where(eq(gleanImport.id, run.importId))
+}
+
 /** Ends a run that did what it could. One that could not list everything ends as failed. */
 export async function finishRun(held: GleanRunLease, progress: GleanRunProgress): Promise<void> {
   const finish = async (tx: DbTransaction, shutoffAt: Date) => {
-    const now = new Date()
-    const incomplete = progress.unlisted.length > 0
-    await saveProgressInTx(tx, held, progress, {
-      status: incomplete ? 'failed' : 'completed',
-      error: incomplete ? ('glean_unavailable' satisfies GleanRunError) : null,
-      counts: await countRun(tx, held, progress),
-      completedAt: now,
+    await saveProgressInTx(tx, held, progress, { counts: await countRun(tx, held, progress) })
+    const error = progress.unlisted.length > 0 ? 'glean_unavailable' : null
+    await endRun(tx, { ...held, id: held.runId }, error, {
+      shutoffAt,
+      now: new Date(),
+      finished: true,
     })
-    if (held.trigger === 'preview') return
-    const [row] = await tx
-      .select()
-      .from(gleanImport)
-      .where(eq(gleanImport.id, held.importId))
-      .for('update')
-    const [totals] = await tx
-      .select({
-        imported: tally(itemHasObject),
-        failed: tally(itemFailed),
-      })
-      .from(gleanImportItem)
-      .where(eq(gleanImportItem.importId, held.importId))
-    await tx
-      .update(gleanImport)
-      .set({
-        firstImportedAt: row.firstImportedAt ?? now,
-        lastRunCompletedAt: now,
-        importedCount: totals.imported,
-        failedCount: totals.failed,
-        nextRunAt: row.keepImporting ? nextDailyRun(now, shutoffAt) : null,
-        updatedAt: now,
-      })
-      .where(eq(gleanImport.id, held.importId))
   }
   await withRun(held, 'update', finish, { ending: true })
 }
 
-/**
- * Ends a run that cannot go on. What it was to bring stays due. After a lost sign-in the person is
- * told once, and tried again before the day is out, so that reconnecting is all they have to do.
- */
+/** Ends a run that cannot go on. */
 export async function failRun(held: GleanRunLease, error: GleanRunError): Promise<void> {
-  const signIn = error === 'not_signed_in' || error === 'needs_reauth'
-  const fail = async (tx: DbTransaction, shutoffAt: Date) => {
-    const now = new Date()
-    await tx
-      .update(gleanImportRun)
-      .set({ status: 'failed', error, heartbeatAt: now, completedAt: now })
-      .where(eq(gleanImportRun.id, held.runId))
-    if (!signIn) return
-    const daily = and(
-      eq(gleanImport.keepImporting, true),
-      sql`${gleanImport.firstImportedAt} IS NOT NULL`
-    )
-    const next = nextDailyRun(now, shutoffAt, SIGN_IN_RECHECK_MS)
-    await tx
-      .update(gleanImport)
-      .set({
-        reconnectNotifiedAt: sql`coalesce(${gleanImport.reconnectNotifiedAt}, ${sql.param(now, gleanImport.reconnectNotifiedAt)})`,
-        nextRunAt: sql`CASE WHEN ${daily} THEN ${sql.param(next, gleanImport.nextRunAt)}::timestamp END`,
-        updatedAt: now,
-      })
-      .where(eq(gleanImport.id, held.importId))
-  }
+  const fail = (tx: DbTransaction, shutoffAt: Date) =>
+    endRun(tx, { ...held, id: held.runId }, error, { shutoffAt, now: new Date() })
   await withRun(held, 'update', fail, { ending: true })
 }

@@ -12,6 +12,12 @@ export function ownImport({ organizationId, userId }: GleanImportPerson): SQL | 
   return and(eq(gleanImport.organizationId, organizationId), eq(gleanImport.userId, userId))
 }
 
+/**
+ * The person has asked for an import, rather than only looked. From then on it is kept up to date,
+ * even if it has yet to get to its end.
+ */
+export const askedToImport = sql<boolean>`EXISTS (SELECT 1 FROM ${gleanImportRun} AS asked WHERE asked.import_id = ${gleanImport.id} AND asked.trigger <> 'preview')`
+
 /** How many of the rows being counted this is true of. */
 export function tally(condition: SQLWrapper | undefined): SQL<number> {
   return sql<number>`(count(*) FILTER (WHERE ${condition}))::int`

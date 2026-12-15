@@ -17,6 +17,11 @@ export function nextDailyRun(now: Date, shutoffAt: Date, waitMs = DAY_MS): Date 
   return new Date(Math.min(now.getTime() + waitMs, last))
 }
 
+/** When the last daily run is due, or now where that time has passed. */
+export function lastDailyRun(now: Date, shutoffAt: Date): Date {
+  return new Date(Math.max(now.getTime(), shutoffAt.getTime() - LAST_RUN_LEAD_MS))
+}
+
 export function reportKeptUntil(shutoffAt: Date): Date {
   return new Date(shutoffAt.getTime() + REPORT_KEPT_MS)
 }
