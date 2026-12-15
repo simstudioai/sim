@@ -27,6 +27,9 @@
  *   bun run apps/sim/scripts/check-pinned-tool-params.ts --block=slack_v2
  */
 
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
 process.env.LOG_LEVEL ??= 'ERROR'
 
 /** A fixed clock, so a mapper that stamps the current time maps the same row the same way twice. */
@@ -106,11 +109,18 @@ const shard = shardArg
 async function runShards(count: number): Promise<ShardReport> {
   const reports = await Promise.all(
     Array.from({ length: count }, async (_, index) => {
-      const proc = Bun.spawn(
-        [process.execPath, import.meta.path, `${SHARD_FLAG}${index}/${count}`],
-        { stdout: 'pipe', stderr: 'inherit', env: process.env }
+      const child = spawn(
+        process.execPath,
+        [fileURLToPath(import.meta.url), `${SHARD_FLAG}${index}/${count}`],
+        { stdio: ['ignore', 'pipe', 'inherit'], env: process.env }
       )
-      const [stdout, exitCode] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
+      let stdout = ''
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      const exitCode = await new Promise<number | null>((resolve, reject) => {
+        child.once('error', reject).once('close', resolve)
+      })
       if (exitCode !== 0) throw new Error(`Shard ${index}/${count} exited with ${exitCode}`)
       try {
         return JSON.parse(stdout) as ShardReport
