@@ -127,11 +127,12 @@ export class ManagedMcpOauthProvider implements OAuthClientProvider {
   }
 
   async saveTokens(tokens: OAuthTokens): Promise<void> {
-    // A refresh response may leave `scope` out to mean it is unchanged. A pinned registration's
-    // grant is read for its scopes, so the record is carried over rather than dropped.
+    // A token response may leave `scope` out to mean what was asked for, or on a refresh what
+    // was held. A pinned registration's grant is read for its scopes, so the record is kept.
+    const scope = this.currentTokens?.scope ?? this.preregistered?.scope
     const saved =
-      this.preregistered?.authorizationOrigin && !tokens.scope && this.currentTokens?.scope
-        ? { ...tokens, scope: this.currentTokens.scope }
+      this.preregistered?.authorizationOrigin && !tokens.scope && scope
+        ? { ...tokens, scope }
         : tokens
     await this.onSaveTokens(saved)
     this.currentTokens = saved

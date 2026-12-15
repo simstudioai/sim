@@ -19,6 +19,13 @@ export const ORGANIZATION_CREDENTIAL_TYPES: readonly OrganizationCredentialType[
   'personal_token:gitlab',
 ]
 
+/**
+ * The account types a workspace can be allowed to use. Glean is left out: its sign-ins exist for
+ * the import alone, so no grant, selected or for every type, lets a workspace reach them.
+ */
+export const WORKSPACE_GRANTABLE_CREDENTIAL_TYPES: readonly OrganizationCredentialType[] =
+  ORGANIZATION_CREDENTIAL_TYPES.filter((type) => type !== 'mcp:glean')
+
 export function isOrganizationCredentialType(value: string): value is OrganizationCredentialType {
   return ORGANIZATION_CREDENTIAL_TYPES.some((type) => type === value)
 }
@@ -33,11 +40,12 @@ export function getOrganizationCredentialTypeCatalog() {
       id: `oauth:${provider}` as const,
       label: getCredentialGroupProviderService(provider).name,
     })),
-    // Glean exists for the import alone, so it is not offered as an account type to grant.
-    ...MANAGED_MCP_CONNECTOR_IDS.filter((provider) => provider !== 'glean').map((provider) => ({
+    ...MANAGED_MCP_CONNECTOR_IDS.map((provider) => ({
       id: `mcp:${provider}` as const,
       label: MANAGED_MCP_CONNECTORS[provider].name,
     })),
     { id: 'personal_token:gitlab' as const, label: 'GitLab' },
-  ].sort((left, right) => left.label.localeCompare(right.label))
+  ]
+    .filter((entry) => WORKSPACE_GRANTABLE_CREDENTIAL_TYPES.includes(entry.id))
+    .sort((left, right) => left.label.localeCompare(right.label))
 }

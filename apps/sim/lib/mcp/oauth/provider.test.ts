@@ -325,6 +325,27 @@ describe('a registration pinned to its authorization origin', () => {
       expect(provider.tokens()?.refresh_token).toBe('held-refresh')
     })
 
+    it('records the scopes it asked for when the first token response leaves them out', async () => {
+      const saves: unknown[] = []
+      const provider = new ManagedMcpOauthProvider({
+        clientRow: { ...grantRow(), clientInformation: null, tokens: null },
+        serverUrl: TENANT_MCP,
+        preregistered: PINNED_CLIENT,
+        codeVerifier: 'fixture-verifier',
+        onSaveTokens: async (tokens) => {
+          saves.push(tokens)
+        },
+      })
+      await expect(
+        auth(provider, {
+          serverUrl: TENANT_MCP,
+          authorizationCode: 'fixture-code',
+          fetchFn: tenant().fetchFn,
+        })
+      ).resolves.toBe('AUTHORIZED')
+      expect(saves).toEqual([expect.objectContaining({ scope: PINNED_CLIENT.scope })])
+    })
+
     it('keeps its recorded scopes when a refresh response leaves them out', async () => {
       const { provider, saves } = personalGrant()
       await expect(
