@@ -331,7 +331,7 @@ export function getEmbedInfo(url: string): EmbedInfo | null {
     }
   }
 
-  // Preserve relative file links and return the full URL with its playback fragment.
+  // Match the extension on the path only, and return the full URL so a query or #t= fragment survives.
   const path = url.split(/[?#]/, 1)[0]
   if (/\.(mp4|webm|ogg|mov)$/i.test(path)) {
     return { url, type: 'video' }

@@ -30,9 +30,7 @@ describe('getEmbedInfo', () => {
       expect(getEmbedInfo('https://dropbox.com.evil.com/clip.mp4')?.url).not.toContain(
         'dropboxusercontent.com'
       )
-      expect(getEmbedInfo('https://evil.com/?x=dropbox.com/clip.mp4')?.url).not.toContain(
-        'dropboxusercontent.com'
-      )
+      expect(getEmbedInfo('https://evil.com/?x=dropbox.com/clip.mp4')).toBeNull()
     })
   })
 })
