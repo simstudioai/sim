@@ -21,7 +21,6 @@ import type {
   ImportWorkflowOutcome,
 } from '@/lib/workflows/application/import-export'
 import { workflowOperations } from '@/lib/workflows/application/operations'
-import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { resolveImportedMetadata } from '@/lib/workflows/operations/import-workflow'
 import { createWorkflowInTransaction } from '@/lib/workflows/orchestration/workflow-lifecycle'
 import { prepareWorkflowStateForPersistence } from '@/lib/workflows/persistence/prepare-state'
@@ -214,11 +213,6 @@ export async function applyMappedWorkflowImport(
           previewFingerprint: prepared.fingerprint,
         })
       const importState = structuredClone(prepared.plan.state)
-      // An import holds no person's confirmation yet, so Copilot cannot bring one in.
-      if (principal.kind === 'delegated' && principal.serviceId === 'copilot') {
-        const [given] = takeBackHumanConfirmations({ blocks: {}, edges: [] }, importState).given
-        if (given) throw new OrchestrationError('validation', given.message)
-      }
       const variableIdMap = regenerateImportedVariableIds(importState)
       const inlineTools = prepareImportedInlineTools(importState)
       for (const block of Object.values(importState.blocks)) finalizeBlockToolPositions(block)

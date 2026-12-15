@@ -2,7 +2,7 @@ import { WealthboxIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { isToolCall, mapperOperation, toolCallArg } from '@/blocks/utils'
+import { blockFieldOrToolArg, isToolCall, mapperOperation } from '@/blocks/utils'
 
 const CONTACT_FIELD = ['contactId', 'manualContactId'] as const
 
@@ -248,7 +248,7 @@ Return ONLY the date/time string - no explanations, no quotes, no extra text.`,
         }
         if (operation === 'write_task') {
           const content = typeof params.content === 'string' ? params.content.trim() : ''
-          const description = toolCallArg(context, params.description) || content || undefined
+          const description = blockFieldOrToolArg(context, content, params.description) || undefined
           const taskParams = {
             ...baseParams,
             ...(description ? { description } : {}),

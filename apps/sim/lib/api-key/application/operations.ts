@@ -39,6 +39,30 @@ export const apiKeyOperations = {
   }),
 } as const
 
+export const organizationApiKeyOperations = {
+  // permission-group-exempt: organization administrators manage the organization's own credentials, outside any workspace group
+  list: defineOrganizationOperation({
+    id: 'organization_api_keys.list',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  // permission-group-exempt: organization administrators manage the organization's own credentials, outside any workspace group
+  create: defineOrganizationOperation({
+    id: 'organization_api_keys.create',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  // permission-group-exempt: administrators must always be able to revoke a credential, entitled or not
+  revoke: defineOrganizationOperation({
+    id: 'organization_api_keys.revoke',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+} as const
+
 export const byokKeyOperations = {
   /** permission-group-exempt: BYOK is a separate settings capability from Sim API-key management. */
   listWorkspace: defineWorkspaceOperation({

@@ -440,9 +440,9 @@ export class HumanInTheLoopBlockHandler implements BlockHandler {
     try {
       return paramsTransform(visibleParams)
     } catch (error) {
-      // Mirrors `prepareToolExecution`: a transform that throws must not take the
-      // notification down with it, so the raw params still go out — except a
-      // `ToolCallParamsError`, whose raw params are unsafe to send.
+      // A transform that throws must not take the notification down with it, so the raw
+      // params still go out: unlike an Agent's tool call, every one of them is the person's
+      // own. A `ToolCallParamsError` says even that is unsafe.
       if (error instanceof ToolCallParamsError) throw error
       logger.warn('Notification tool params transform failed, using raw params', {
         toolId,

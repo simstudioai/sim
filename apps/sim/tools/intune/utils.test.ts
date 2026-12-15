@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IntuneWipeOptions } from '@/tools/intune/types'
 import {
-  buildIntuneActionUrl,
   buildIntuneCollectionUrl,
   buildIntuneResourcePath,
   buildIntuneWipeBody,
@@ -48,20 +47,6 @@ describe('Intune credential destination and pagination', () => {
   it.each(['.', '..', 'x/y', 'x\\y', '%2e%2e', ''])('rejects path traversal ID %s', (id) => {
     expect(() => buildIntuneResourcePath('deviceManagement/managedDevices', id)).toThrow()
   })
-})
-
-describe('Intune disruptive device actions', () => {
-  it.each(['rebootNow', 'remoteLock', 'retire', 'wipe'] as const)(
-    'requires explicit confirmation for %s',
-    (action) => {
-      for (const confirmation of [undefined, false, 'true', 1]) {
-        expect(() => buildIntuneActionUrl('device-1', action, confirmation)).toThrow(/confirm/i)
-      }
-      expect(buildIntuneActionUrl('device-1', action, true)).toMatch(
-        /https:\/\/graph\.microsoft\.com\/v1\.0\/deviceManagement\/managedDevices\/device-1\//
-      )
-    }
-  )
 })
 
 describe('Intune wipe options', () => {

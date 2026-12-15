@@ -20,25 +20,35 @@ import {
 import { normalizeTablePredicate } from '@/lib/table/query-builder/predicate'
 import type { FilterRule, Predicate, SortRule } from '@/lib/table/types'
 import { getParamsForToolOperation } from '@/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/tool-input/param-dependents'
+import { BitbucketBlock } from '@/blocks/blocks/bitbucket'
 import { CbInsightsV2Block } from '@/blocks/blocks/cbinsights'
 import { CheckrV2Block } from '@/blocks/blocks/checkr'
 import { GaugeBlock } from '@/blocks/blocks/gauge'
+import { GoogleSheetsBlock } from '@/blocks/blocks/google_sheets'
 import { GreenhouseV2Block } from '@/blocks/blocks/greenhouse'
+import { HubSpotBlock } from '@/blocks/blocks/hubspot'
 import { IntuneBlock } from '@/blocks/blocks/intune'
 import { MicrosoftExcelV2Block } from '@/blocks/blocks/microsoft_excel'
+import { OtterBlock } from '@/blocks/blocks/otter'
 import { RampBlock } from '@/blocks/blocks/ramp'
 import { ResendV2Block } from '@/blocks/blocks/resend'
 import { RevenueCatBlock } from '@/blocks/blocks/revenuecat'
 import { SharepointV2Block } from '@/blocks/blocks/sharepoint'
+import { SlackV2Block } from '@/blocks/blocks/slack'
 import { TableBlock } from '@/blocks/blocks/table'
 import { TableV2Block } from '@/blocks/blocks/table_v2'
 import { TrelloBlock } from '@/blocks/blocks/trello'
 import { VideoGeneratorV3Block } from '@/blocks/blocks/video_generator'
 import * as blockRegistry from '@/blocks/registry'
+import type { BlockConfig } from '@/blocks/types'
 import { normalizeFileInput } from '@/blocks/utils'
 import { findProviderFromModel } from '@/providers/models'
 import { assignProviderToolIdentities } from '@/providers/tool-identity'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  mapToolCallParams,
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderToolConfig } from '@/providers/types'
 import {
   buildBlockToolParamsTransform,
@@ -55,6 +65,7 @@ import {
   transformBlockTool,
 } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
+import { bitbucketCreateBranchTool } from '@/tools/bitbucket/create_branch'
 import { cbinsightsSearchFirmographicsTool } from '@/tools/cbinsights/search_firmographics'
 import { checkrCreateReportTool } from '@/tools/checkr/create_report'
 import { checkrListCandidatesTool } from '@/tools/checkr/list_candidates'
@@ -71,6 +82,7 @@ import type {
   GaugeUpdatePromptParams,
 } from '@/tools/gauge/types'
 import { gaugeUpdatePromptTool } from '@/tools/gauge/update_prompt'
+import { appendTool as googleSheetsAppendTool } from '@/tools/google_sheets/append'
 import { greenhouseConvertProspectV2Tool } from '@/tools/greenhouse/convert_prospect_v2'
 import { greenhouseCreateApplicationV2Tool } from '@/tools/greenhouse/create_application_v2'
 import { greenhouseHireApplicationV2Tool } from '@/tools/greenhouse/hire_application_v2'
@@ -87,12 +99,14 @@ import type {
   GreenhouseUpdateApplicationV2Params,
 } from '@/tools/greenhouse/types'
 import { greenhouseUpdateApplicationV2Tool } from '@/tools/greenhouse/update_application_v2'
+import { hubspotCreateContactTool } from '@/tools/hubspot/create_contact'
 import { intuneListDetectedAppsTool } from '@/tools/intune/list-detected-apps'
 import { intuneListDevicesTool } from '@/tools/intune/list-devices'
 import * as toolMetadata from '@/tools/metadata'
 import { clearRangeTool } from '@/tools/microsoft_excel/clear_range'
 import { createTableTool } from '@/tools/microsoft_excel/create_table'
 import { sortRangeTool } from '@/tools/microsoft_excel/sort_range'
+import { otterGetConversationTool } from '@/tools/otter/get_conversation'
 import { getSubBlocksForToolInput } from '@/tools/params'
 import { rampListReimbursementsTool } from '@/tools/ramp/list-reimbursements'
 import { rampListTransactionsTool } from '@/tools/ramp/list-transactions'
@@ -100,6 +114,7 @@ import { resendCreateBroadcastTool } from '@/tools/resend/create_broadcast'
 import type { CreateBroadcastParams } from '@/tools/resend/types'
 import { revenuecatGetCustomerTool } from '@/tools/revenuecat/get_customer'
 import { getListTool as sharepointGetListTool } from '@/tools/sharepoint/get_list'
+import { slackMessageTool } from '@/tools/slack/message'
 import { tableDeleteRowsByFilterTool } from '@/tools/table/delete_rows_by_filter'
 import { tableQueryRowsTool } from '@/tools/table/query_rows'
 import { tableQueryRowsV2Tool } from '@/tools/table/query_rows_v2'
@@ -233,7 +248,7 @@ describe('integration filters through agent execution', () => {
   )
 
   it.each(['configured', 'unchanged', 'model'] as const)(
-    'retains %s Gauge tracking intent without a stored operation',
+    'resolves the %s Gauge tracking type without a stored operation',
     async (source) => {
       const tool = gaugeUpdatePromptTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -269,18 +284,13 @@ describe('integration filters through agent execution', () => {
       const params = { ...executionParams, accessToken: 'fixture-token' } as GaugeUpdatePromptParams
       expect(tool.request.body?.(params)).toEqual({
         topicId: undefined,
-        trackingType:
-          source === 'unchanged'
-            ? undefined
-            : source === 'configured'
-              ? 'visibility'
-              : 'branded_own',
+        trackingType: source === 'configured' ? 'visibility' : 'branded_own',
       })
     }
   )
 
   it.each(['configured', 'all', 'model'] as const)(
-    'retains %s Gauge catalog intent without a stored operation',
+    'resolves the %s Gauge catalog dataset without a stored operation',
     async (source) => {
       const tool = gaugeGetQueryMetadataTool
       vi.spyOn(toolMetadata, 'getToolMetadata').mockReturnValue(tool)
@@ -318,7 +328,7 @@ describe('integration filters through agent execution', () => {
       const url =
         typeof tool.request.url === 'function' ? tool.request.url(params) : tool.request.url
       expect(new URL(url).searchParams.get('dataset')).toBe(
-        source === 'all' ? null : source === 'configured' ? 'citations' : 'aiTraffic'
+        source === 'configured' ? 'citations' : 'aiTraffic'
       )
     }
   )
@@ -2374,5 +2384,112 @@ describe('transformBlockTool param decoding', () => {
       buildHarness([], { body: { type: 'json' }, name: { type: 'string' } })
     )
     expect(result?.jsonShapedParamKeys).toEqual(['body'])
+  })
+})
+
+describe('a value pinned on an agent tool', () => {
+  const tools: Record<string, unknown> = {
+    [bitbucketCreateBranchTool.id]: bitbucketCreateBranchTool,
+    [slackMessageTool.id]: slackMessageTool,
+    [hubspotCreateContactTool.id]: hubspotCreateContactTool,
+    [otterGetConversationTool.id]: otterGetConversationTool,
+  }
+
+  async function agentTool(block: BlockConfig, operation: string, pinned: Record<string, string>) {
+    const providerTool = await transformBlockTool(
+      { type: block.type, operation, params: { operation, ...pinned } },
+      {
+        selectedOperation: operation,
+        getAllBlocks: () => [block],
+        getTool: (toolId: string) => tools[toolId],
+      }
+    )
+    if (!providerTool) throw new Error(`${block.type} did not become an agent tool`)
+    return {
+      offered: Object.keys(providerTool.parameters.properties),
+      call: (modelArgs: Record<string, unknown>) =>
+        prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams,
+    }
+  }
+
+  const pinnedBranch = { workspaceSlug: 'acme', repoSlug: 'app', branchName: 'release-pinned' }
+
+  it('fails the call, never running the model argument, when the arguments cannot be mapped', async () => {
+    const tool = await agentTool(BitbucketBlock, 'bitbucket_create_branch', pinnedBranch)
+
+    expect(() => tool.call({ name: 'model-branch', target: 42 })).toThrow(
+      new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE)
+    )
+  })
+  it('keeps a value pinned under one member of a canonical pair from the model', async () => {
+    const tool = await agentTool(SlackV2Block, 'send', { manualChannel: 'C-PINNED' })
+
+    expect(tool.call({ channel: 'C-MODEL', text: 'hi' })).toMatchObject({ channel: 'C-PINNED' })
+  })
+
+  it('offers and takes the model value for a pair left at its seed', async () => {
+    const tool = await agentTool(OtterBlock, 'get_conversation', { includeSelection: 'all' })
+
+    expect(tool.offered).toContain('include')
+    expect(tool.call({ conversationId: 'c-1', include: 'transcript' })).toMatchObject({
+      include: 'transcript',
+    })
+  })
+
+  it('drops a block-only field the model sends, which it is never offered', async () => {
+    const pinnedProperties = '{"email":"ann@example.com"}'
+    const tool = await agentTool(HubSpotBlock, 'create_contact', { properties: pinnedProperties })
+
+    expect(tool.call({ propertiesToSet: '{"email":"model@example.com"}' })).toMatchObject({
+      properties: { email: 'ann@example.com' },
+    })
+  })
+})
+
+describe('an agent tool call whose mapper parses JSON', () => {
+  async function appendTool() {
+    const providerTool = await transformBlockTool(
+      {
+        type: GoogleSheetsBlock.type,
+        operation: 'append',
+        params: { operation: 'append', spreadsheetId: 'sheet-1' },
+      },
+      {
+        selectedOperation: 'append',
+        getAllBlocks: () => [GoogleSheetsBlock],
+        getTool: (toolId: string) =>
+          toolId === googleSheetsAppendTool.id ? googleSheetsAppendTool : undefined,
+      }
+    )
+    if (!providerTool) throw new Error('google_sheets did not become an agent tool')
+    return (modelArgs: Record<string, unknown>) =>
+      prepareToolExecution(providerTool, modelArgs, {}, undefined).executionParams
+  }
+
+  it('maps an array the model sends already parsed instead of failing the call', async () => {
+    const call = await appendTool()
+
+    expect(call({ range: 'A1', values: [['a', 1]] })).toMatchObject({ values: [['a', 1]] })
+  })
+
+  it('fails the call when the model sends an object where rows belong', async () => {
+    const call = await appendTool()
+
+    expect(() => call({ range: 'A1', values: { a: 1 } })).toThrow(ToolCallParamsError)
+  })
+})
+
+describe('what the model is told when its arguments cannot be mapped', () => {
+  const failWith = (error: Error) => ({
+    id: 'tool',
+    paramsTransform: () => {
+      throw error
+    },
+  })
+
+  it('never shows a mapper message, which can quote a rejected value', () => {
+    expect(() =>
+      mapToolCallParams(failWith(new Error('Invalid limit: sk-live-123')), { limit: 'sk-live-123' })
+    ).toThrow(new ToolCallParamsError(TOOL_CALL_PARAMS_REJECTED_MESSAGE))
   })
 })

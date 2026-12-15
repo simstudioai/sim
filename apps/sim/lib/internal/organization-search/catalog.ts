@@ -74,6 +74,11 @@ const SEARCH_ROUTES: readonly (readonly [OrganizationToolName, string])[] = [
   ['search_people', 'colleagues by name/role'],
 ]
 
+/** Where an expert’s full reporting line is, given the people tool as the caller names it. */
+export function expertReportingLineHint(searchPeople: string): string {
+  return `For an expert’s full reporting line or direct reports, use ${searchPeople} with their personId.`
+}
+
 function nameOn(surface: DescriptionSurface, name: OrganizationToolName): string {
   if (surface === 'mcp') return name
   return ORGANIZATION_TOOL_CATALOG[name].label
@@ -110,12 +115,16 @@ export const ORGANIZATION_TOOL_CATALOG = {
       'title',
       'department',
       'location',
+      'costCenter',
+      'division',
+      'employeeType',
       'managerPersonId',
+      'underPersonId',
       'personId',
     ],
     requires: 'people',
     description: ({ surface, offers }): string =>
-      `Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use ${nameOn(surface, 'search')} for customers, vendors, and other outside contacts.${offers('search_experts') ? ` Who knows a topic: ${nameOn(surface, 'search_experts')}.` : ''}${surface === 'workflow' ? RUN_LOGS : ''}`,
+      `Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. Covers only this organization’s people; use ${nameOn(surface, 'search')} for customers, vendors, and other outside contacts.${offers('search_experts') ? ` Who knows a topic: ${nameOn(surface, 'search_experts')}.` : ''}${surface === 'workflow' ? RUN_LOGS : ''}`,
   },
   list_my_chat_history: {
     label: 'List My Chat History',
@@ -132,10 +141,21 @@ export const ORGANIZATION_TOOL_CATALOG = {
     inputSchema: searchExpertsMcpSchema,
     modelInputPaths: ['query', 'source', 'startDate', 'endDate', 'department', 'location'],
     requires: 'person',
-    description: ({ surface }): string =>
-      surface === 'mcp'
-        ? SEARCH_EXPERTS_DESCRIPTION
-        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access').replace('read_document', nameOn(surface, 'read_document'))}${RUN_LOGS}`,
+    description: ({ surface, offers }): string => {
+      const base =
+        surface === 'mcp'
+          ? SEARCH_EXPERTS_DESCRIPTION
+          : SEARCH_EXPERTS_DESCRIPTION.replace(
+              'items you can read',
+              'items the person running the workflow can read'
+            )
+              .replace('your own access', 'their own access')
+              .replace('read_document', nameOn(surface, 'read_document'))
+      const reportingLine = offers('search_people')
+        ? ` ${expertReportingLineHint(nameOn(surface, 'search_people'))}`
+        : ''
+      return `${base}${reportingLine}${surface === 'workflow' ? RUN_LOGS : ''}`
+    },
   },
   list_my_activity: {
     label: 'List My Activity',

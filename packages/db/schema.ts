@@ -1720,6 +1720,46 @@ export const apiKey = pgTable(
   })
 )
 
+/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
+export type OrganizationApiKeyScope = 'org-members:read'
+
+/**
+ * An API key the organization owns, for its own automation.
+ *
+ * Kept apart from `api_key` on purpose: every `api_key` row belongs to a person
+ * and is deleted with them, and every surface that reads `api_key` treats a row
+ * as a personal or workspace key. An organization key has no person behind it
+ * and reaches only the v2 operations that admit it, so no reader of `api_key`
+ * can mistake it for either. Only the hash is stored, so the secret is shown
+ * once at creation.
+ */
+export const organizationApiKey = pgTable(
+  'organization_api_key',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    keyHash: text('key_hash').notNull(),
+    /** The key's prefix and last four characters, for telling keys apart in the settings list. */
+    displayKey: text('display_key').notNull(),
+    scopes: jsonb('scopes').$type<OrganizationApiKeyScope[]>().notNull(),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    lastUsed: timestamp('last_used'),
+    expiresAt: timestamp('expires_at'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    keyHashUnique: uniqueIndex('organization_api_key_key_hash_unique').on(table.keyHash),
+    organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
+      table.organizationId,
+      table.name
+    ),
+  })
+)
+
 export const billingBlockedReasonEnum = pgEnum('billing_blocked_reason', [
   'payment_failed',
   'dispute',
@@ -2639,6 +2679,10 @@ export const peopleDirectoryEntry = pgTable(
     startDate: date('start_date'),
     /** IANA time zone the source records for the person. */
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    /** The worker type the source records, such as Employee or Contractor. */
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -2684,6 +2728,9 @@ export const peopleDirectoryStage = pgTable(
     location: text('location'),
     startDate: date('start_date'),
     timezone: text('timezone'),
+    costCenter: text('cost_center'),
+    division: text('division'),
+    employeeType: text('employee_type'),
     managerExternalId: text('manager_external_id'),
     reportsCursor: text('reports_cursor'),
     reportsComplete: boolean('reports_complete').notNull().default(false),
@@ -4171,11 +4218,13 @@ export const workspaceFileSearchChunk = pgTable(
       'file_search_chunk_owner_check',
       sql`(${table.entityType} IS NULL AND ${table.entityId} IS NULL AND ${table.workspaceId} IS NOT NULL) OR (${table.entityType} = 'workspace' AND ${table.entityId} = ${table.workspaceId}) OR (${table.entityType} = 'project' AND length(${table.entityId}) > 0 AND ${table.workspaceId} IS NULL)`
     ),
-    ownerContentIdx: index('file_search_chunk_owner_content_idx')
+    ownerContentIdx: index('file_search_chunk_owner_build_content_idx')
       .using(
         'gin',
         table.entityType.asc().op('text_ops'),
         table.entityId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
         table.content.asc().op('gin_trgm_ops')
       )
       .where(sql`${table.entityType} = 'project'`)
@@ -4190,9 +4239,20 @@ export const workspaceFileSearchChunk = pgTable(
       table.lineStart,
       table.ordinal
     ),
-    /** Bounded chunk writes must not inherit accumulated pending-list cleanup from other files. */
-    contentIdx: index('workspace_file_search_chunk_content_idx')
-      .using('gin', table.workspaceId.asc().op('text_ops'), table.content.asc().op('gin_trgm_ops'))
+    /**
+     * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
+     * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
+     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
+     * regular chunks are found by the full pattern.
+     */
+    contentIdx: index('workspace_file_search_chunk_build_content_idx')
+      .using(
+        'gin',
+        table.workspaceId.asc().op('text_ops'),
+        table.buildId.asc().op('text_ops'),
+        table.fragment.asc().op('bool_ops'),
+        table.content.asc().op('gin_trgm_ops')
+      )
       .with({ fastupdate: 'off' })
       .concurrently(),
     contentSize: check(

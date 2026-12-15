@@ -505,6 +505,10 @@ spec:
     ports:
     - protocol: TCP
       port: 443
+  # Custom egress rules, such as in-cluster Prometheus or Jaeger exporters
+  {{- with .Values.networkPolicy.egress }}
+  {{- toYaml . | nindent 2 }}
+  {{- end }}
 {{- end }}
 
 {{- /*

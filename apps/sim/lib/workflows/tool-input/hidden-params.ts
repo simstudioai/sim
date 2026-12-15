@@ -146,11 +146,30 @@ function isConditionHidden(
   return clauses.some((clause) => isClauseFalse(clause, values, isDecidableField))
 }
 
+const writingSubBlocksCache = new WeakMap<ConditionSubBlock[], Map<string, ConditionSubBlock[]>>()
+
 /**
  * Every sub-block that stores a value under `paramId`: those whose id or canonical id it is,
  * widened to the whole basic/advanced group, since either member may hold the group's value.
+ * Cached per sub-block list, which block configs keep for the process's life.
  */
 function getWritingSubBlocks(subBlocks: ConditionSubBlock[], paramId: string): ConditionSubBlock[] {
+  let byParam = writingSubBlocksCache.get(subBlocks)
+  if (!byParam) {
+    byParam = new Map()
+    writingSubBlocksCache.set(subBlocks, byParam)
+  }
+  const cached = byParam.get(paramId)
+  if (cached) return cached
+  const writers = findWritingSubBlocks(subBlocks, paramId)
+  byParam.set(paramId, writers)
+  return writers
+}
+
+function findWritingSubBlocks(
+  subBlocks: ConditionSubBlock[],
+  paramId: string
+): ConditionSubBlock[] {
   const groups = new Set<string>()
   for (const subBlock of subBlocks) {
     if (

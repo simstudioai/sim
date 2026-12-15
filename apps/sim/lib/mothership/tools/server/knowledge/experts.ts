@@ -3,7 +3,10 @@ import { filterUndefined, isRecordLike } from '@sim/utils/object'
 import { z } from 'zod'
 import { searchExpertsInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
 import { getValidationErrorMessage } from '@/lib/api/server/validation'
-import { ORGANIZATION_TOOL_CATALOG } from '@/lib/internal/organization-search/catalog'
+import {
+  expertReportingLineHint,
+  ORGANIZATION_TOOL_CATALOG,
+} from '@/lib/internal/organization-search/catalog'
 import { searchExperts } from '@/lib/knowledge/application/experts'
 import { activityCitationId } from '@/lib/knowledge/search/citation'
 import {
@@ -68,6 +71,7 @@ export const searchExpertsServerTool: BaseServerTool = {
         success: true,
         message: [
           `Found ${data.experts.length} experts in the directory, highest score first.`,
+          data.experts.length ? expertReportingLineHint('search_people') : '',
           data.otherContributors?.length
             ? `otherContributors lists ${data.otherContributors.length} more people the sources name who are not matched to the directory.`
             : '',

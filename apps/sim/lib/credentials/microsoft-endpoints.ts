@@ -1,35 +1,31 @@
-import { getErrorMessage } from '@sim/utils/errors'
-import { env } from '@/lib/core/config/env'
 import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUDS,
-  type MicrosoftCloudId,
-} from '@/lib/credentials/microsoft-clouds'
+  getMicrosoftCloudProblem,
+  getMicrosoftConfigurationProblem,
+  getMicrosoftTenantProblem,
+} from '@sim/deployment-config/env-capabilities'
+import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
+import { env } from '@/lib/core/config/env'
+import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 
 /**
  * The Microsoft endpoints a deployment's member connections use: the Microsoft cloud its tenant
  * lives in (`MICROSOFT_CLOUD`, `global` when unset) and, for a single-tenant Entra app, the tenant
  * to sign in to (`MICROSOFT_TENANT_ID`). With neither set, URLs use the global cloud and the
- * multi-tenant `/common` or `/organizations` authority.
+ * multi-tenant `/common` or `/organizations` authority. Both settings are validated by the rules
+ * the integration catalog applies, in `@sim/deployment-config`.
  *
  * @see https://learn.microsoft.com/en-us/graph/deployments
  * @see https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud
  */
 
-/** A tenant GUID, or a verified domain such as `contoso.onmicrosoft.com`. */
-const TENANT_ID_PATTERN =
-  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})$/i
-
-/** The Microsoft cloud this deployment's tenant lives in. Throws on a value Sim doesn't know. */
+/**
+ * The Microsoft cloud this deployment's tenant lives in. Throws on a value Sim doesn't know; the
+ * tenant setting is not consulted, since app credentials carry their own tenant.
+ */
 export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
-  const configured = env.MICROSOFT_CLOUD?.trim()
-  if (!configured) return 'global'
-  if (!(MICROSOFT_CLOUD_IDS as readonly string[]).includes(configured)) {
-    throw new Error(
-      `MICROSOFT_CLOUD must be one of ${MICROSOFT_CLOUD_IDS.join(', ')}; got "${configured}"`
-    )
-  }
-  return configured as MicrosoftCloudId
+  const problem = getMicrosoftCloudProblem(env)
+  if (problem) throw new Error(problem)
+  return (env.MICROSOFT_CLOUD?.trim() || 'global') as MicrosoftCloudId
 }
 
 /**
@@ -37,14 +33,9 @@ export function getDeploymentMicrosoftCloud(): MicrosoftCloudId {
  * multi-tenant app. Throws on a value that is neither a tenant GUID nor a domain.
  */
 function getDeploymentMicrosoftTenant(): string | undefined {
-  const configured = env.MICROSOFT_TENANT_ID?.trim()
-  if (!configured) return undefined
-  if (!TENANT_ID_PATTERN.test(configured)) {
-    throw new Error(
-      'MICROSOFT_TENANT_ID must be a tenant ID (a GUID) or a verified domain such as contoso.onmicrosoft.com'
-    )
-  }
-  return configured
+  const problem = getMicrosoftTenantProblem(env)
+  if (problem) throw new Error(problem)
+  return env.MICROSOFT_TENANT_ID?.trim() || undefined
 }
 
 /**
@@ -53,13 +44,7 @@ function getDeploymentMicrosoftTenant(): string | undefined {
  * sign-in method.
  */
 export function microsoftConfigurationError(): string | null {
-  try {
-    getDeploymentMicrosoftCloud()
-    getDeploymentMicrosoftTenant()
-    return null
-  } catch (error) {
-    return getErrorMessage(error)
-  }
+  return getMicrosoftConfigurationProblem(env)
 }
 
 /** The Entra sign-in origin of the deployment's cloud, such as `https://login.microsoftonline.us`. */

@@ -536,12 +536,25 @@ export const searchPeopleInputSchema = z
     title: peopleFieldFilter('Only people whose title contains this text.'),
     department: peopleFieldFilter('Only people whose department contains this text.'),
     location: peopleFieldFilter('Only people whose location contains this text.'),
+    costCenter: peopleFieldFilter('Only people whose cost center contains this text.'),
+    division: peopleFieldFilter('Only people whose division contains this text.'),
+    employeeType: peopleFieldFilter(
+      'Only people whose employee type, such as Employee or Contractor, contains this text.'
+    ),
     managerPersonId: z
       .string()
       .min(1)
       .max(255)
       .optional()
       .describe('Only the direct reports of this personId.'),
+    underPersonId: z
+      .string()
+      .min(1)
+      .max(255)
+      .optional()
+      .describe(
+        'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.'
+      ),
     cursor: z
       .string()
       .min(1)
@@ -643,7 +656,7 @@ export const searchExpertsInputSchema =
   searchExpertsInputFieldsSchema.superRefine(refineActivityWindow)
 
 export const SEARCH_EXPERTS_DESCRIPTION =
-  'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'
+  'Find who in this organization knows a topic: people ranked by what they did on matching items you can read (Jira issues assigned or reported, Confluence pages written or edited, Google Docs, Sheets and Slides owned or edited, mail they sent, meetings they organized, Slack messages, GitLab and GitHub merge and pull requests, Linear issues); a file someone only posted or uploaded counts little. Each expert comes with a score, their directory profile (with their direct manager) when they are in it, what they did by source, and up to 5 evidence items, each with its documentId, title, citationUrl, source, role and date. Only items your own access returns count. To see what an expert did, read their evidence with read_document by documentId instead of searching again. Narrow with source, a date window, department or location.'
 
 /** Connection requests name a provider and optionally an owned account to repair. */
 export const oauthGetAuthLinkInputSchema = z.object({
@@ -712,7 +725,7 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field; managerPersonId lists someone’s direct reports. Returns each person’s title, department, location, email, start date, time zone, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first) and directReports. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
     inputSchema: searchPeopleInputSchema,
   },
   {

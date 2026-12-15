@@ -1,20 +1,6 @@
-/**
- * The Microsoft cloud instances a saved Microsoft app credential can sign in to. Each is a
- * separate Entra deployment with its own token endpoint and Microsoft Graph root, and its tokens
- * are not interchangeable with another cloud's. A credential saved without a cloud is `global`,
- * which every credential saved before national clouds existed is.
- *
- * Microsoft 365 GCC (moderate) tenants use the global endpoints; GCC High and DoD tenants use the
- * US Government ones.
- *
- * @see https://learn.microsoft.com/en-us/graph/deployments
- * @see https://learn.microsoft.com/en-us/entra/identity-platform/authentication-national-cloud
- */
+import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 
-export const MICROSOFT_CLOUD_IDS = ['global', 'usgov', 'usgov_dod', 'china'] as const
-
-export type MicrosoftCloudId = (typeof MICROSOFT_CLOUD_IDS)[number]
-
+/** Sign-in and Microsoft Graph endpoints of each Microsoft cloud. */
 interface MicrosoftCloud {
   /** Connect-dialog label. */
   label: string

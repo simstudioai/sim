@@ -53,10 +53,15 @@ interface DirectorySyncModalProps {
 }
 
 /**
- * "Synced 1,204 people · 3 managers not found", then what the last publish kept from before or
- * skipped, as the warnings list them.
+ * "Synced 1,204 people · 12 without a manager · 3 managers not found", then what the last publish
+ * kept from before or skipped, as the warnings list them.
  */
-function syncSummary({ peopleCount, unmatchedManagers, issueCounts }: PeopleSyncStatus) {
+function syncSummary({
+  peopleCount,
+  peopleWithoutManager,
+  unmatchedManagers,
+  issueCounts,
+}: PeopleSyncStatus) {
   const issues = [
     issueCounts.kept > 0 &&
       countLabel(
@@ -70,6 +75,8 @@ function syncSummary({ peopleCount, unmatchedManagers, issueCounts }: PeopleSync
   return {
     title: [
       `Synced ${countLabel(peopleCount, 'person', 'people')}`,
+      peopleWithoutManager > 0 &&
+        countLabel(peopleWithoutManager, 'without a manager', 'without a manager'),
       unmatchedManagers > 0 &&
         countLabel(unmatchedManagers, 'manager not found', 'managers not found'),
     ]

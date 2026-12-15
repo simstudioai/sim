@@ -57,6 +57,7 @@ vi.mock('./context', async (importOriginal) => {
 })
 
 import { type CheckContext, loadCheckContext, runChecks } from './checks'
+import { runDoctor } from './doctor'
 import { type EnvFile, type EnvTarget, parseEnv } from './env-files'
 
 function envFile(target: EnvTarget, values: Record<string, string> = {}): EnvFile {
@@ -795,5 +796,139 @@ describe('doctor --fix on env files', () => {
     expect(findings.find((finding) => finding.message.includes('packages/db/.env'))?.fix).toBe(
       'run doctor --fix to seed it from packages/db/.env.example + apps/sim/.env'
     )
+  })
+})
+
+describe('doctor live probes of values written as references', () => {
+  it('skips Redis and the database instead of probing the reference text', async () => {
+    mockPgProbe.mockClear()
+    mockRedisPing.mockClear()
+
+    const findings = await runChecks(
+      {
+        ...rootContext({
+          REDIS_URL: `redis://\${REDIS_HOST}:6379`,
+          DATABASE_URL: `postgresql://sim:\${DB_PASSWORD}@db/sim`,
+        }),
+        live: true,
+      },
+      ['live']
+    )
+
+    const probed = findings.filter(
+      (finding) => finding.message.startsWith('redis') || finding.message.startsWith('database')
+    )
+    expect(probed.every((finding) => finding.status === 'skip')).toBe(true)
+    expect(mockRedisPing).not.toHaveBeenCalled()
+    expect(mockPgProbe).not.toHaveBeenCalled()
+  })
+})
+
+describe('doctor checking an optional encryption key', () => {
+  it('fails a set API_ENCRYPTION_KEY that is not 64 hex characters', async () => {
+    const findings = await runChecks(rootContext({ API_ENCRYPTION_KEY: 'abc123' }), ['schema'])
+
+    const finding = findings.find((item) => item.message.includes('API_ENCRYPTION_KEY'))
+    expect(finding?.status).toBe('fail')
+    expect(finding?.autofix).toBeUndefined()
+  })
+
+  it('replaces the .env.example placeholder for API_ENCRYPTION_KEY', async () => {
+    const findings = await runChecks(
+      rootContext({ API_ENCRYPTION_KEY: 'your_api_encryption_key' }),
+      ['schema']
+    )
+
+    const finding = findings.find((item) => item.message.includes('API_ENCRYPTION_KEY'))
+    expect(finding?.message).toContain('placeholder')
+    expect(finding?.autofix).toBeDefined()
+  })
+
+  it('leaves an unset API_ENCRYPTION_KEY alone', async () => {
+    const findings = await runChecks(rootContext({}), ['schema'])
+
+    expect(findings.some((finding) => finding.message.includes('API_ENCRYPTION_KEY'))).toBe(false)
+  })
+})
+
+describe('doctor --fix on copied .env.example files', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const realtimeFile = path.join(fakeRoot, 'apps/realtime/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('gives realtime the same new shared secrets as the app, never a placeholder', async () => {
+    for (const [file, content] of [
+      [
+        simFile,
+        'BETTER_AUTH_SECRET=your_secret_key\nINTERNAL_API_SECRET=your_internal_api_secret\n',
+      ],
+      [
+        realtimeFile,
+        'BETTER_AUTH_SECRET=your_better_auth_secret_min_32_chars\nINTERNAL_API_SECRET=your_internal_api_secret_min_32_chars\n',
+      ],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+
+    await runDoctor({ fix: true, json: true })
+
+    const sim = parseEnv(readFileSync(simFile, 'utf8'))
+    const realtime = parseEnv(readFileSync(realtimeFile, 'utf8'))
+    for (const key of ['BETTER_AUTH_SECRET', 'INTERNAL_API_SECRET']) {
+      expect(sim.get(key)).toMatch(/^[0-9a-f]{64}$/)
+      expect(realtime.get(key)).toBe(sim.get(key))
+    }
+  })
+})
+
+describe('doctor --fix with a placeholder database URL', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const dbFile = path.join(fakeRoot, 'packages/db/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('reports the mismatch but does not copy a URL whose password is still the placeholder', async () => {
+    const realDsn = 'postgresql://postgres:real-password@localhost:5432/simstudio'
+    for (const [file, content] of [
+      [simFile, 'DATABASE_URL=postgresql://postgres:your_password@localhost:5432/simstudio\n'],
+      [dbFile, `DATABASE_URL=${realDsn}\n`],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+
+    const findings = await runChecks(loadCheckContext(false), ['consistency'])
+    for (const finding of findings) finding.autofix?.()
+
+    expect(parseEnv(readFileSync(dbFile, 'utf8')).get('DATABASE_URL')).toBe(realDsn)
+    expect(
+      findings.find((finding) => finding.message.startsWith('DATABASE_URL differs'))?.status
+    ).toBe('fail')
+  })
+})
+
+describe('doctor mirroring a shared setting into realtime', () => {
+  const simFile = path.join(fakeRoot, 'apps/sim/.env')
+  const realtimeFile = path.join(fakeRoot, 'apps/realtime/.env')
+
+  beforeEach(() => rmSync(fakeRoot, { recursive: true, force: true }))
+
+  it('replaces a realtime placeholder with the app value', async () => {
+    const secret = 'a'.repeat(64)
+    for (const [file, content] of [
+      [simFile, `BETTER_AUTH_SECRET=${secret}\n`],
+      [realtimeFile, 'BETTER_AUTH_SECRET=your_better_auth_secret_min_32_chars\n'],
+    ] as const) {
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, content)
+    }
+
+    const findings = await runChecks(loadCheckContext(false), ['consistency'])
+    for (const finding of findings) finding.autofix?.()
+
+    expect(parseEnv(readFileSync(realtimeFile, 'utf8')).get('BETTER_AUTH_SECRET')).toBe(secret)
   })
 })

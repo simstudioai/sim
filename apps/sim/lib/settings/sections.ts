@@ -82,6 +82,12 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
         'Create drains and change destination credentials in the secure Settings form. Existing drains support status, scheduling, testing, runs and deletion here.',
     },
     {
+      id: 'api-keys',
+      label: 'Organization API keys',
+      uiSection: 'api-keys',
+      userSetup: 'Create keys in the Settings form, which shows each secret once.',
+    },
+    {
       id: 'connected-accounts',
       label: 'Connected account groups',
       uiSection: 'connected-accounts',

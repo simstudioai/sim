@@ -1,6 +1,7 @@
 import { createHash, createPrivateKey, type KeyObject, X509Certificate } from 'node:crypto'
 import { db } from '@sim/db'
 import { credential } from '@sim/db/schema'
+import { MICROSOFT_CLOUD_IDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -14,11 +15,7 @@ import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { isUnavailableFailure } from '@/lib/core/orchestration/types'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUDS,
-  type MicrosoftCloudId,
-} from '@/lib/credentials/microsoft-clouds'
+import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 import { getDeploymentMicrosoftCloud } from '@/lib/credentials/microsoft-endpoints'
 import { parseServiceAccountConfig } from '@/lib/credentials/service-account-config'
 import {

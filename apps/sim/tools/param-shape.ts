@@ -214,9 +214,9 @@ export function encodeToolParamValue(storeValue: unknown): string {
  *   the function the exact inverse of {@link encodeToolParamValue}.
  * - A boolean token the encoder never produces (`'yes'`, an unresolved
  *   `'<start.flag>'`) stays a string rather than becoming a silent `true`.
- * - Nothing throws. A throw here is caught and downgraded by `prepareToolExecution`,
- *   and on the projection pass it marks the resolved-secret registry incomplete —
- *   trading a type mismatch for a silent loss of provenance tracking.
+ * - Nothing throws. A throw here fails the tool call, and on the projection pass it
+ *   marks the resolved-secret registry incomplete, trading a type mismatch for a
+ *   failed call or a silent loss of provenance tracking.
  */
 export function decodeToolParamValue(raw: unknown, shape: ToolParamValueShape): unknown {
   if (typeof raw !== 'string' || raw === '') return raw

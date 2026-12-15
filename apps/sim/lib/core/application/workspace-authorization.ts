@@ -13,6 +13,7 @@ import {
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
+import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import { assertWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import type {
   PrincipalForOperation,
@@ -53,6 +54,7 @@ export function capabilityGovernedPrincipalUserId(principal: Principal): string 
     case 'system':
     case 'credential_group_enrollment':
     case 'scim_connection':
+    case 'organization_api_key':
     case 'slack_installation':
     case 'slack_app':
     case 'admin':
@@ -165,6 +167,8 @@ export function requireAllowedWorkspacePrincipal<O extends WorkspaceOperation>(
   operation: O
 ): asserts principal is PrincipalForOperation<O> {
   if (!operation.principalKinds.some((kind) => kind === principal.kind)) {
+    /** No workspace operation can name an organization key, and its refusal reads as a missing resource. */
+    refuseOrganizationApiKey(principal)
     /**
      * A workspace key refused because the operation does not delegate to one is
      * the case {@link WorkspaceApiKeyAuthorizationError} exists to name, and the

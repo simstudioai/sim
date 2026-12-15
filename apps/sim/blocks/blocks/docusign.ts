@@ -2,7 +2,12 @@ import { DocuSignIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  normalizeFileInput,
+  toolCallArg,
+} from '@/blocks/utils'
 
 const DOCUMENT_FIELD = ['uploadDocument', 'documentRef'] as const
 
@@ -337,16 +342,16 @@ export const DocuSignBlock: BlockConfig = {
             listEnvelopeStatus || toolCallArg(context, rest.envelopeStatus) || undefined
         }
 
-        // A model-supplied `status` is copied over this by the loop below.
-        if (operation === 'create_from_template' || operation === 'send_envelope') {
-          cleanParams.status = rest.envelopeStatus
-        }
-
         const excludeKeys = ['envelopeStatus']
         for (const [key, value] of Object.entries(rest)) {
           if (value !== undefined && value !== null && value !== '' && !excludeKeys.includes(key)) {
             cleanParams[key] = value
           }
+        }
+
+        // After the copy, so the chosen status beats a model-supplied one.
+        if (operation === 'create_from_template' || operation === 'send_envelope') {
+          cleanParams.status = blockFieldOrToolArg(context, rest.envelopeStatus, rest.status)
         }
 
         return cleanParams

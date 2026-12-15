@@ -103,8 +103,12 @@ spec:
             for other components, so the global flag is irrelevant here.
           */}}
           {{- $useExistingSecret := not .Values.copilot.server.secret.create }}
-          {{- if or (not $useExistingSecret) .Values.copilot.server.extraEnv }}
+          {{- $databaseUrlEnv := include "sim.copilot.databaseUrlEnv" . }}
+          {{- if or (not $useExistingSecret) .Values.copilot.server.extraEnv $databaseUrlEnv }}
           env:
+            {{- with $databaseUrlEnv }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
             {{- $copilotEnv := .Values.copilot.server.env | default dict }}
             {{- if not $useExistingSecret }}
             {{- range $key, $value := .Values.copilot.server.envDefaults | default dict }}

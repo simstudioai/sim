@@ -22,7 +22,7 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
 > = {
   id: 'quickbooks_void_invoice',
   name: 'QuickBooks Void Invoice',
-  description: 'Void an invoice after explicit confirmation',
+  description: 'Void an invoice',
   version: '1.0.0',
   effect: 'write',
   params: {
@@ -56,13 +56,6 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Current invoice sync token',
     },
-    confirmVoid: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      requiresHumanConfirmation: true,
-      description: 'Explicit confirmation that the invoice should be voided',
-    },
   },
   oauth: {
     required: true,
@@ -80,7 +73,6 @@ export const quickbooksVoidInvoiceTool: ToolConfig<
     method: 'POST',
     headers: (params) => getQuickBooksToolHeaders(params.accessToken, 'application/json'),
     body: (params) => {
-      if (params.confirmVoid !== true) throw new Error('Confirm void before voiding the invoice')
       return {
         Id: requiredQuickBooksString(params.transactionId, 'transactionId'),
         SyncToken: requiredQuickBooksString(params.syncToken, 'syncToken'),

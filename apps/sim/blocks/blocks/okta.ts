@@ -1,7 +1,12 @@
 import { OktaIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, toolCallArg, withSavedCredential } from '@/blocks/utils'
+import {
+  blockFieldOrToolArg,
+  mapperOperation,
+  toolCallArg,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 /**
  * Coerces a numeric subBlock value, dropping anything that is not a real number.
@@ -1103,8 +1108,10 @@ export const OktaBlock: BlockConfig = {
           limit: toFiniteNumber(params.limit),
           priority: toFiniteNumber(params.priority),
           /** Group-specific UI fields carry the tool's generic param names. */
-          name: blankToUndefined(params.groupName),
-          description: blankToUndefined(params.groupDescription),
+          name: blankToUndefined(blockFieldOrToolArg(context, params.groupName, params.name)),
+          description: blankToUndefined(
+            blockFieldOrToolArg(context, params.groupDescription, params.description)
+          ),
           /** Group rules get their own keyword field but the same wire param. */
           search:
             operation === 'okta_list_group_rules'
@@ -1142,6 +1149,8 @@ export const OktaBlock: BlockConfig = {
           'priority',
           'groupName',
           'groupDescription',
+          'name',
+          'description',
           'search',
           'ruleSearch',
           'sendEmail',
