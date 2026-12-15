@@ -24,8 +24,7 @@ export function safeContent(content: string, registry?: ResolvedSecretTraceRegis
  * Reads a search page's candidates, keeping the reads finished before the search deadline or a
  * transport failure cut the rest short; no new read starts after such a failure. `read` returns
  * `undefined` to exclude a candidate, and `excludes` names the errors that exclude only their own
- * candidate; the first such error is returned as `excluded`, with `answered` telling whether any
- * read returned at all. Any other {@link NativeSearchError} (rate limit, read budget, reconnect) is
+ * candidate; the first such error is returned as `excluded`. Any other {@link NativeSearchError} (rate limit, read budget, reconnect) is
  * rethrown, as is any other failure when nothing was read.
  */
 export async function readSearchCandidates<T, R>(
@@ -37,19 +36,16 @@ export async function readSearchCandidates<T, R>(
   results: R[]
   dropped: boolean
   interrupted: boolean
-  answered: boolean
   excluded?: unknown
 }> {
   let failure: { error: unknown } | undefined
   let providerError: NativeSearchError | undefined
   let excluded: { error: unknown } | undefined
-  let answered = false
   let dropped = false
   const outcomes = await mapWithConcurrency(candidates, concurrency, async (candidate) => {
     if (failure) return undefined
     try {
       const result = await read(candidate)
-      answered = true
       if (result === undefined) dropped = true
       return result
     } catch (error) {
@@ -70,7 +66,6 @@ export async function readSearchCandidates<T, R>(
     results,
     dropped,
     interrupted: Boolean(failure),
-    answered,
     ...(excluded ? { excluded: excluded.error } : {}),
   }
 }

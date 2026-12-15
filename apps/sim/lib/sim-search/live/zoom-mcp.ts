@@ -140,8 +140,8 @@ export async function searchZoomMcp(
     },
     isMcpToolError
   )
-  // When every meeting's read was refused, the refusal is the answer, not an empty page.
-  if (!read.answered && read.excluded !== undefined) throw read.excluded
+  // With no meeting to list, a refused read is the answer, not an empty page.
+  if (!read.results.length && read.excluded !== undefined) throw read.excluded
   dropped ||= read.dropped
   // A cursor past an interrupted page would skip the meetings it could not read.
   const nextCursor =
