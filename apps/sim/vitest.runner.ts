@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { context, diag, metrics, propagation, trace } from '@opentelemetry/api'
 import { TestRunner, vi } from 'vitest'
 
 /**
@@ -193,6 +194,19 @@ function restoreEnv() {
 }
 
 /**
+ * Unregisters the OpenTelemetry API globals an earlier file registered. `@opentelemetry/api` stays
+ * cached in a reused worker and refuses to replace a registered global, so a later file that
+ * registers its own tracer provider would otherwise record nothing.
+ */
+function resetOpenTelemetry() {
+  trace.disable()
+  context.disable()
+  propagation.disable()
+  metrics.disable()
+  diag.disable()
+}
+
+/**
  * Unit-test runner for `isolate: false`: workers are reused across test files, modules and app
  * globals are not.
  *
@@ -203,13 +217,13 @@ function restoreEnv() {
  * between files, so a module imported under one file's `vi.mock` factories would leak into the
  * next file.
  *
- * Before each file is collected this removes the globals earlier files added, restores
- * `process.env`, and resets the module registry, so every source module, the setup file, and
- * every `vi.mock` factory is evaluated again for each file, exactly as in a fresh worker. It also
- * marks the file as the owner of the async work it starts, so `guardLateImports` can refuse an
- * import that the file's leftover work makes once it has finished. Vitest already resets the mock
- * registry and restores spies after each file; `vitest.setup.ts` hands back real timers and undoes
- * stubs left by a file's last test.
+ * Before each file is collected this removes the globals earlier files added, unregisters the
+ * OpenTelemetry globals they registered, restores `process.env`, and resets the module registry,
+ * so every source module, the setup file, and every `vi.mock` factory is evaluated again for each
+ * file, exactly as in a fresh worker. It also marks the file as the owner of the async work it
+ * starts, so `guardLateImports` can refuse an import that the file's leftover work makes once it
+ * has finished. Vitest already resets the mock registry and restores spies after each file;
+ * `vitest.setup.ts` hands back real timers and undoes stubs left by a file's last test.
  */
 export default class ModuleIsolatingRunner extends TestRunner {
   onBeforeCollect(paths: string[]) {
@@ -218,6 +232,7 @@ export default class ModuleIsolatingRunner extends TestRunner {
     guard.owner.enterWith(guard.current)
     restoreGlobals()
     restoreEnv()
+    resetOpenTelemetry()
     vi.resetModules()
   }
 

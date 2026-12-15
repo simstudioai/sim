@@ -74,7 +74,12 @@ function createInitialState(
 
   return {
     contents,
-    tokens: { ...split, total: initialUsage.totalTokenCount },
+    tokens: {
+      input: split.input,
+      output: split.output,
+      cacheRead: split.cacheRead,
+      total: initialUsage.totalTokenCount,
+    },
     cost: priceGeminiTokens(model, split),
     toolCalls: [],
     toolResults: [],
@@ -676,7 +681,12 @@ export async function executeGeminiRequest(
           const split = splitGeminiUsage(usage)
 
           streamingResult.execution.output.content = content
-          streamingResult.execution.output.tokens = { ...split, total: usage.totalTokenCount }
+          streamingResult.execution.output.tokens = {
+            input: split.input,
+            output: split.output,
+            cacheRead: split.cacheRead,
+            total: usage.totalTokenCount,
+          }
           streamingResult.execution.output.cost = priceGeminiTokens(request.model, split)
 
           if (thinking) {

@@ -68,6 +68,8 @@ import {
   lockProjectsForResourceDepartureTx,
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
+import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
+import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/scope'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
@@ -617,6 +619,21 @@ async function reassignOwnedOrganizationResourcesTx({
 
   if (workspaceIds.length === 0) return 0
 
+  /**
+   * A departed member's member workspace stays in the organization as an ordinary workspace: admins
+   * list it again, and a member who rejoins gets a new one.
+   */
+  await tx
+    .update(workspace)
+    .set({ memberUserId: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        inArray(workspace.id, workspaceIds)
+      )
+    )
+
   const reassignedWorkspaces = await tx
     .update(workspace)
     .set({ ownerId, updatedAt: new Date() })
@@ -726,7 +743,10 @@ export async function ensureUserInOrganizationTx(
   const [[userRow], [organizationRow]] = await Promise.all([
     tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1),
     tx
-      .select({ id: organization.id })
+      .select({
+        id: organization.id,
+        memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
+      })
       .from(organization)
       .where(eq(organization.id, organizationId))
       .limit(1),
@@ -805,6 +825,9 @@ export async function ensureUserInOrganizationTx(
     role,
     createdAt: new Date(),
   })
+  if (organizationRow.memberWorkspacesEnabled) {
+    await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
+  }
 
   const billingActions = skipBillingLogic
     ? emptyBillingActions
@@ -1922,7 +1945,9 @@ export async function transferOrganizationOwnership(
         .where(
           and(
             eq(workspace.organizationId, organizationId),
-            eq(workspace.ownerId, currentOwnerUserId)
+            eq(workspace.ownerId, currentOwnerUserId),
+            /** The previous owner's member workspace stays theirs; they remain a member. */
+            notAnotherMembersWorkspace(newOwnerUserId)
           )
         )
         .returning({ id: workspace.id })
@@ -1935,8 +1960,26 @@ export async function transferOrganizationOwnership(
         workspaceIds: ownerUpdate.map((workspaceRow) => workspaceRow.id),
       })
 
+      /** Billing moves for every workspace; grants skip other members' member workspaces. */
+      const grantableBilledWorkspaceIds =
+        billedWorkspaceIds.length === 0
+          ? []
+          : (
+              await tx
+                .select({ id: workspace.id })
+                .from(workspace)
+                .where(
+                  and(
+                    inArray(workspace.id, billedWorkspaceIds),
+                    notAnotherMembersWorkspace(newOwnerUserId)
+                  )
+                )
+            ).map((row) => row.id)
       const reassignedWorkspaceIds = Array.from(
-        new Set([...billedWorkspaceIds, ...ownerUpdate.map((workspaceRow) => workspaceRow.id)])
+        new Set([
+          ...grantableBilledWorkspaceIds,
+          ...ownerUpdate.map((workspaceRow) => workspaceRow.id),
+        ])
       )
 
       if (reassignedWorkspaceIds.length > 0) {

@@ -27,6 +27,11 @@ vi.mock('@/lib/auth/session-response', () => ({
 
 vi.mock('@/lib/workspaces/create', () => ({
   createWorkspace: mockCreateWorkspace,
+  defaultWorkspaceName: (userName: string) => `${userName}'s Workspace`,
+}))
+
+vi.mock('@/lib/workspaces/member-workspaces/provision', () => ({
+  ensureViewerMemberWorkspace: vi.fn().mockResolvedValue(false),
 }))
 
 vi.mock('@/lib/workspaces/list', () => ({

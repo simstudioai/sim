@@ -78,8 +78,8 @@ providersUtilsMockFns.mockGetApiKey.mockReturnValue('mock-api-key')
 
 process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000'
 
-const { mockDiscoverMcpServerToolsAsExecutor, mockOpenAgentTurnSession } = vi.hoisted(() => ({
-  mockDiscoverMcpServerToolsAsExecutor: vi.fn().mockResolvedValue([]),
+const { mockDiscoverMcpToolsForOperation, mockOpenAgentTurnSession } = vi.hoisted(() => ({
+  mockDiscoverMcpToolsForOperation: vi.fn().mockResolvedValue([]),
   mockOpenAgentTurnSession: vi.fn().mockResolvedValue(undefined),
 }))
 
@@ -90,7 +90,7 @@ vi.mock('@/lib/memory/agent-turn-session', () => ({
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: mockDiscoverMcpServerToolsAsExecutor,
+  discoverMcpToolsForOperation: mockDiscoverMcpToolsForOperation,
 }))
 
 vi.mock('@/ee/access-control/utils/permission-check', () => permissionCheckMock)
@@ -190,7 +190,7 @@ describe('AgentBlockHandler', () => {
     handler = new AgentBlockHandler()
     mockOpenAgentTurnSession.mockReset().mockResolvedValue(undefined)
     mockValidateModelProvider.mockReset().mockResolvedValue(undefined)
-    mockDiscoverMcpServerToolsAsExecutor.mockImplementation(
+    mockDiscoverMcpToolsForOperation.mockImplementation(
       async ({ serverId }: { serverId: string }) =>
         [
           'read_file',
@@ -2359,7 +2359,7 @@ describe('AgentBlockHandler', () => {
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
       expect(mockTransformBlockTool).not.toHaveBeenCalled()
       expect(mockReadAvailableCustomToolsByIdsAsExecutor).not.toHaveBeenCalled()
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
     })
 
     it('settles a secret-derived permission without sending its expression to the provider', async () => {
@@ -3313,7 +3313,7 @@ describe('AgentBlockHandler', () => {
 
       await handler.execute(contextWithWorkspace, mockBlock, inputs)
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledOnce()
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledOnce()
       expect(mockExecuteProviderRequest).toHaveBeenCalled()
     })
 
@@ -3417,7 +3417,7 @@ describe('AgentBlockHandler', () => {
 
     it('expands every live tool from an explicitly selected managed MCP connection', async () => {
       const credentialId = 'mcp-cg-123456789012345678901'
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([
         {
           name: 'search_transcripts',
           description: 'Search transcripts',
@@ -3464,7 +3464,7 @@ describe('AgentBlockHandler', () => {
         }
       )
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).toHaveBeenCalledWith(
+      expect(mockDiscoverMcpToolsForOperation).toHaveBeenCalledWith(
         expect.objectContaining({
           serverId: credentialId,
           workspaceId: 'test-workspace-123',
@@ -3507,12 +3507,12 @@ describe('AgentBlockHandler', () => {
         )
       ).rejects.toThrow('requires params.serverId')
 
-      expect(mockDiscoverMcpServerToolsAsExecutor).not.toHaveBeenCalled()
+      expect(mockDiscoverMcpToolsForOperation).not.toHaveBeenCalled()
       expect(mockExecuteProviderRequest).not.toHaveBeenCalled()
     })
 
     it('fails before invoking the model when no advanced operations are permitted', async () => {
-      mockDiscoverMcpServerToolsAsExecutor.mockResolvedValue([])
+      mockDiscoverMcpToolsForOperation.mockResolvedValue([])
       await expect(
         handler.execute(
           { ...mockContext, workspaceId: 'test-workspace-123', workflowId: 'test-workflow-456' },

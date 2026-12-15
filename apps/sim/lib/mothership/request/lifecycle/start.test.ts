@@ -21,7 +21,7 @@ import {
   mothershipWorkerFetchMock,
   mothershipWorkerFetchMockFns,
 } from '@sim/testing/mocks/mothership-worker-fetch.mock'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publishChatStatusChanged } from '@/lib/mothership/chat-status'
 import {
   MothershipStreamV1CompletionStatus,
@@ -183,8 +183,14 @@ async function drainStream(stream: ReadableStream) {
 afterAll(resetEnvFlagsMock)
 
 describe('createSSEStream terminal error handling', () => {
+  beforeAll(() => {
+    trace.setGlobalTracerProvider(new TracerProvider())
+    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
+  })
   afterAll(() => {
     resetDbChainMock()
+    trace.disable()
+    propagation.disable()
   })
 
   beforeEach(() => {
@@ -199,8 +205,6 @@ describe('createSSEStream terminal error handling', () => {
         },
       })
     )
-    trace.setGlobalTracerProvider(new TracerProvider())
-    propagation.setGlobalPropagator(new W3CTraceContextPropagator())
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(

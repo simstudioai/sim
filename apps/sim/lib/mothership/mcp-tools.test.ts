@@ -7,7 +7,7 @@ const { discoverServerTools } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/internal/mcp/discover-tools', () => ({
-  discoverMcpServerToolsAsExecutor: discoverServerTools,
+  discoverMcpToolsForOperation: discoverServerTools,
 }))
 vi.mock('@/lib/mcp/application/use-cases', () => mcpUseCasesMock)
 
