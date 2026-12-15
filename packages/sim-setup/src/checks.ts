@@ -11,6 +11,7 @@ import {
   EMAIL_CAPABILITY,
   EnvCapabilityConfigurationError,
   getRedisConfigurationError,
+  hasEnvCapabilityValue,
   inspectCapability,
   inspectOAuthClientCapability,
   OAUTH_CLIENT_CAPABILITIES,
@@ -620,15 +621,17 @@ function checkCoherence(ctx: CheckContext): Finding[] {
     })
   }
 
-  for (const providerId of Object.keys(OAUTH_CLIENT_CAPABILITIES)) {
+  for (const [providerId, fields] of Object.entries(OAUTH_CLIENT_CAPABILITIES)) {
     const oauth = inspectOAuthClientCapability(providerId, sim.vars)
-    if (oauth.state !== 'partial' && oauth.state !== 'invalid') continue
-    findings.push({
-      group: 'coherence',
-      status: 'fail',
-      message: `${providerId} OAuth is partially configured — missing ${oauth.missingFields.join(', ')}`,
-      fix: oauth.setupCommand,
-    })
+    const configured = fields.some((key) => hasEnvCapabilityValue(sim.vars, key))
+    const message =
+      oauth.unavailableReason && configured
+        ? oauth.unavailableReason
+        : oauth.state === 'partial' || oauth.state === 'invalid'
+          ? `${providerId} OAuth is partially configured — missing ${oauth.missingFields.join(', ')}`
+          : null
+    if (!message) continue
+    findings.push({ group: 'coherence', status: 'fail', message, fix: oauth.setupCommand })
   }
 
   const featureRules: Array<{

@@ -3,6 +3,7 @@ import {
   ENTERPRISE_FEATURES,
   ENTERPRISE_MASTER_ENV_VAR,
 } from '@sim/deployment-config/enterprise-features'
+import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { createEgressPolicy } from '@sim/security/egress'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -238,10 +239,23 @@ export function promptKnowledgeEmbeddings(
   )
 }
 
+/** The Azure portal of each Microsoft cloud; a national cloud's tenant registers apps in its own. */
+const MICROSOFT_PORTALS: Readonly<Record<MicrosoftCloudId, string>> = {
+  global: 'https://portal.azure.com',
+  usgov: 'https://portal.azure.us',
+  usgov_dod: 'https://portal.azure.us',
+  china: 'https://portal.azure.cn',
+}
+
+/** The app registrations page of a Microsoft cloud's Azure portal. */
+export function microsoftAppRegistrationsUrl(cloud: MicrosoftCloudId): string {
+  return `${MICROSOFT_PORTALS[cloud]}/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade`
+}
+
 const PROVIDER_CONSOLES: Record<string, string> = {
   google: 'https://console.cloud.google.com/apis/credentials',
   github: 'https://github.com/settings/developers',
-  microsoft: 'https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+  microsoft: microsoftAppRegistrationsUrl('global'),
 }
 
 /** Sign-in providers step: credentials in, exact redirect URIs out. */
