@@ -333,6 +333,7 @@ describe('a past meeting comes over', () => {
     ['a name with underscores', 'Use customer__name__id.\n\nWe met.'],
     ['asterisks that are not bold', 'Use foo**-**bar.\n\nWe met.'],
     ['a table', 'Owner | Task\n--- | ---\nPriya | Ship'],
+    ['lines broken on purpose', 'Owner: Priya  \nDue: Friday\n\nWe met.'],
     ['an indented first line', '    npm run build\n\nWe met.'],
     ['one very long paragraph', 'word '.repeat(500).trim()],
   ])('with a summary kept whole when it has %s', async (_, summary) => {

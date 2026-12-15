@@ -54,8 +54,11 @@ const unpadded = (markdown: string) => markdown.replace(/^(?:[ \t]*\r?\n)+/, '')
 const partText = (part: GleanMeetingPart | undefined) =>
   unpadded(storable(part?.markdown ?? '')) || null
 
-/** What begins a line that is not a paragraph's, or that turns the line above it into a heading. */
-const NOT_A_PARAGRAPH = /^( {4}|\t|\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|([-=*_]\s*){2,}$))/
+/**
+ * A line that is not a paragraph's, that turns the one above it into a heading, or that ends in the
+ * two spaces of a line break.
+ */
+const NOT_A_PARAGRAPH = /^( {4}|\t|\s*(#{1,6}(\s|$)|[-*+]\s|\d+[.)]\s|([-=*_]\s*){2,}$)|.* {2}$)/
 /** Bold with a word at each end and a gap before it, which Markdown reads no other way. */
 const BOLD = /(^|[\s(])\*\*([\p{L}\p{N}](?:[^*]*[\p{L}\p{N}])?)\*\*/gu
 /** What may mean something else in Markdown than it does in plain text. */
