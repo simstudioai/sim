@@ -231,7 +231,19 @@ export function CredentialSelector({
     [isAllCredentials, refetchAllCredentials, refetchCredentials]
   )
 
-  useCredentialRefreshTriggers(refetch, effectiveProviderId, workspaceId)
+  const readsTriggerWebhook = isTriggerMode && !isPreview && Boolean(selectedId)
+  const { data: triggerWebhook, refetch: refetchTriggerWebhook } = useWebhookQuery(
+    activeWorkflowId ?? '',
+    blockId,
+    readsTriggerWebhook
+  )
+  /** A reconnect can turn the deployed trigger back on, so re-read it with the accounts. */
+  const refetchAfterReconnect = useCallback(
+    () => Promise.all([refetch(), readsTriggerWebhook ? refetchTriggerWebhook() : undefined]),
+    [refetch, readsTriggerWebhook, refetchTriggerWebhook]
+  )
+
+  useCredentialRefreshTriggers(refetchAfterReconnect, effectiveProviderId, workspaceId)
 
   const handleOpenChange = useCallback(
     (isOpen: boolean) => {
@@ -252,11 +264,6 @@ export function CredentialSelector({
       (hasOAuthSelection &&
         (missingRequiredScopes.length > 0 || dataversePolicy.requiresSeparateCredential)))
 
-  const { data: triggerWebhook } = useWebhookQuery(
-    activeWorkflowId ?? '',
-    blockId,
-    isTriggerMode && !isPreview && Boolean(selectedId)
-  )
   const needsReconnect =
     canPromptReauthorize &&
     hasOAuthSelection &&

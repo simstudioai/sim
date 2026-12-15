@@ -38,6 +38,7 @@ function activeEntry(
       isActive: true,
       failedCount: 0,
       lastFailedAt: null,
+      disabledReason: null,
       archivedAt: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),

@@ -356,9 +356,15 @@ export async function findLiveBlockTriggers(input: {
   return webhooks.map((hook) => ({ table: 'webhook', row: withBlockId(hook) }))
 }
 
-/** Whether a live row already is in the requested state. Disabling moves a completed schedule to `disabled`. */
+/**
+ * Whether a live row already is in the requested state. Disabling moves a completed schedule to
+ * `disabled`, and settles a webhook Sim turned off as off by a person, dropping the reason that a
+ * reconnect would turn it back on for.
+ */
 export function isInRequestedState(record: LiveWorkflowTriggerRecord, enabled: boolean): boolean {
-  if (record.table === 'webhook') return record.row.isActive === enabled
+  if (record.table === 'webhook') {
+    return record.row.isActive === enabled && (enabled || record.row.disabledReason === null)
+  }
   return record.row.status === (enabled ? 'active' : 'disabled')
 }
 
@@ -435,7 +441,9 @@ export async function setLiveTriggersEnabled(input: {
             and(
               inArray(webhook.id, input.webhookIds),
               liveWebhookPredicate(workflowId, liveness),
-              eq(webhook.isActive, !enabled)
+              enabled
+                ? eq(webhook.isActive, false)
+                : or(eq(webhook.isActive, true), isNotNull(webhook.disabledReason))
             )
           )
           .returning()

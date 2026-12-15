@@ -97,15 +97,14 @@ export function useWebhookInfo(
       triggerId: webhook?.providerConfig?.triggerId,
     }) || !capabilityDeniedBy('triggers.webhook', permissions?.config ?? null)
 
-  const reactivateMutation = useReactivateWebhook()
-  const reactivateWebhook = useCallback(async () => {
+  const { mutate: reactivateMutate } = useReactivateWebhook()
+  const reactivateWebhook = useCallback(() => {
     if (!webhookId) return
-    try {
-      await reactivateMutation.mutateAsync({ webhookId, workflowId, blockId })
-    } catch (error) {
-      logger.error('Error reactivating webhook:', error)
-    }
-  }, [webhookId, workflowId, blockId])
+    reactivateMutate(
+      { webhookId, workflowId, blockId },
+      { onError: (error) => logger.error('Error reactivating webhook:', error) }
+    )
+  }, [reactivateMutate, webhookId, workflowId, blockId])
 
   return {
     isWebhookConfigured,
@@ -113,6 +112,6 @@ export function useWebhookInfo(
     webhookPath,
     isDisabled,
     disabledReason,
-    reactivate: webhookId && canReactivate ? () => void reactivateWebhook() : undefined,
+    reactivate: webhookId && canReactivate ? reactivateWebhook : undefined,
   }
 }

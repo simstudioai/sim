@@ -800,6 +800,24 @@ check('pausing a trigger by hand records no reason, even one Sim left on the row
   expect(await webhookRow(flakyWebhookId)).toMatchObject({ isActive: false, disabledReason: null })
 })
 
+check(
+  'pausing a trigger Sim turned off drops the reason a reconnect would resume it for',
+  async () => {
+    await db
+      .update(webhook)
+      .set({ isActive: false, disabledReason: 'credential_revoked' })
+      .where(eq(webhook.id, flakyWebhookId))
+
+    const result = await setBlock('flaky', false)
+
+    expect(result.changes).toHaveLength(1)
+    expect(await webhookRow(flakyWebhookId)).toMatchObject({
+      isActive: false,
+      disabledReason: null,
+    })
+  }
+)
+
 check('overlapping failures at the threshold count every failure and disable once', async () => {
   const logger = createLogger('TriggerHealthConcurrency')
   const warn = vi.spyOn(logger, 'warn')
