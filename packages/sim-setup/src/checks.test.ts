@@ -833,6 +833,17 @@ describe('doctor checking an optional encryption key', () => {
     expect(finding?.autofix).toBeUndefined()
   })
 
+  it('replaces the .env.example placeholder for API_ENCRYPTION_KEY', async () => {
+    const findings = await runChecks(
+      rootContext({ API_ENCRYPTION_KEY: 'your_api_encryption_key' }),
+      ['schema']
+    )
+
+    const finding = findings.find((item) => item.message.includes('API_ENCRYPTION_KEY'))
+    expect(finding?.message).toContain('placeholder')
+    expect(finding?.autofix).toBeDefined()
+  })
+
   it('leaves an unset API_ENCRYPTION_KEY alone', async () => {
     const findings = await runChecks(rootContext({}), ['schema'])
 

@@ -227,7 +227,8 @@ telemetry:
       memory: "512Mi"
       cpu: "200m"
   # Configure endpoints based on your observability infrastructure. Both point at the `monitoring`
-  # namespace the egress rule above allows.
+  # namespace the egress rule above allows. Prometheus accepts remote writes only when started with
+  # --web.enable-remote-write-receiver.
   prometheus:
     enabled: true
     endpoint: "http://prometheus-server.monitoring/api/v1/write"

@@ -269,12 +269,26 @@ function hasPlaceholderPassword(dsn: string): boolean {
  * set but malformed, so a set value gets the same check as a required one. It may be a damaged
  * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
  */
-function checkOptionalHexKeys(file: EnvFile, required: readonly string[]): Finding[] {
+function checkOptionalHexKeys(
+  file: EnvFile,
+  required: readonly string[],
+  production: boolean
+): Finding[] {
   const findings: Finding[] = []
   for (const key of HEX_SECRET_KEYS) {
     const value = file.vars.get(key)
     if (required.includes(key) || !value || holdsReference(file, key)) continue
     if (isUsableSecret(key, value)) continue
+    if (isPlaceholder(value)) {
+      findings.push({
+        group: 'schema',
+        status: production ? 'fail' : 'warn',
+        message: `${rel(file)}: ${key} still has the .env.example placeholder`,
+        fix: 'doctor --fix sets a real value',
+        autofix: () => writeEnvValues(file.target, { [key]: generateSecret() }),
+      })
+      continue
+    }
     findings.push({
       group: 'schema',
       status: 'fail',
@@ -359,7 +373,7 @@ function checkSchema(ctx: CheckContext): Finding[] {
       }
     }
     if (target === 'sim' || target === 'root') {
-      findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target)))
+      findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target), production))
     }
     if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
