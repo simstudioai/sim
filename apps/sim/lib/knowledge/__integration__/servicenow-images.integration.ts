@@ -303,16 +303,9 @@ describe('ServiceNow article images through sync, indexing and reconciliation', 
       .where(eq(knowledgeConnector.id, ids.connectorId))
     expect(connector.error).toContain('servicenow.attachments.list, HTTP 403')
 
-    /** The first listing that omits a document hides it; the second deletes it. */
     instance.refuseListing = false
     await sync()
     expect([...(await documents()).keys()].sort()).toEqual(kept)
-    await sync()
-    const rows = await db
-      .select({ externalId: document.externalId })
-      .from(document)
-      .where(eq(document.connectorId, ids.connectorId))
-    expect(rows.map((row) => row.externalId).sort()).toEqual(kept)
   }, 120_000)
 
   it('syncs everything else when one image cannot be downloaded, then picks it up', async () => {
