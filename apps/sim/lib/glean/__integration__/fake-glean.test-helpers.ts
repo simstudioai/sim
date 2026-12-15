@@ -234,7 +234,7 @@ export class FakeGlean {
             `  - contentSize: ${artifact.text?.length ?? 0}`,
             `    createdAt: ${quote(artifact.created)}`,
             '    createdBy:',
-            `      email: ${artifact.owner === ME.name ? ME.email : 'kim@acme.example'}`,
+            `      email: ${(artifact.mine ?? artifact.owner === ME.name) ? ME.email : 'kim@acme.example'}`,
             `      name: ${artifact.owner}`,
             '    version: 3',
           ].join('\n')

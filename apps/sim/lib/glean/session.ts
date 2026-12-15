@@ -5,11 +5,12 @@ import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
-import type { GleanReader } from '@/lib/glean/readers/reader'
+import type { GleanReader, GleanRefOf } from '@/lib/glean/readers/reader'
 import type { GleanTokens } from '@/lib/glean/token'
 import {
   GLEAN_ITEM_KINDS,
   type GleanItemKind,
+  type GleanItemOf,
   type GleanKindReadability,
   type GleanPerson,
   type GleanSession,
@@ -74,6 +75,9 @@ export function createGleanSession({
     return reader
   }
 
+  const readAs = <K extends GleanItemKind>(kind: K, ref: GleanRefOf<K>): Promise<GleanItemOf<K>> =>
+    readerOf(kind).read(ref)
+
   return {
     async probe() {
       const { grantedScopes } = await tokens.getToken('mcp', signal)
@@ -105,11 +109,7 @@ export function createGleanSession({
 
     async read(ref) {
       try {
-        const item =
-          ref.kind === 'meeting'
-            ? await readerOf('meeting').read(ref)
-            : await readerOf(ref.kind).read(ref)
-        return { status: 'ok', item }
+        return { status: 'ok', item: await readAs(ref.kind, ref) }
       } catch (error) {
         if (error instanceof GleanGoneError) return { status: 'gone' }
         if (!(error instanceof GleanUnreadableError)) throw error

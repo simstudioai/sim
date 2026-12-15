@@ -31,10 +31,10 @@ export class GleanTokenFailure extends Error {
   }
 }
 
-/** A tool kept failing without saying why, so it may work later. */
+/** A tool answered with a failure that may pass: throttling, or one it did not explain. */
 export class GleanToolError extends ConnectorSourceError {
-  constructor(tool: string) {
-    super(`Glean's ${tool} tool failed`, 502, 'provider_unavailable')
+  constructor(tool: string, category: 'rate_limit' | 'provider_unavailable') {
+    super(`Glean's ${tool} tool failed`, category === 'rate_limit' ? 429 : 502, category)
     this.name = 'GleanToolError'
   }
 }

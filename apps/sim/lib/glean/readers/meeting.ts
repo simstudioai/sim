@@ -208,8 +208,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       )
       for (const { link, createdAt, updatedAt } of batch) {
         const document = documents.find(({ url }) => url === link)
+        if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         // One that cannot be read joins nothing, and says nothing about having no parts.
-        if (!document || document.problemType) continue
+        if (document.problemType) continue
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )

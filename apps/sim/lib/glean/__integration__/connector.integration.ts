@@ -1,3 +1,4 @@
+import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { FakeGlean } from '@/lib/glean/__integration__/fake-glean.test-helpers'
@@ -537,8 +538,9 @@ describe('documents', () => {
       isError: true,
     }
 
-    let failures = 1
-    glean.overrides.set('read_artifact_comments', () => (failures-- > 0 ? failing : undefined))
+    const throttled = { content: [{ type: 'text', text: 'Too many requests' }], isError: true }
+    const failures = [throttled, failing]
+    glean.overrides.set('read_artifact_comments', () => failures.shift())
     expect(await session.read(ref)).toMatchObject({ status: 'ok', item: { comments: [] } })
 
     glean.overrides.set('read_artifact_comments', () => failing)
@@ -641,8 +643,32 @@ describe('documents', () => {
     })
     glean.overrides.clear()
 
+    glean.artifacts = [{ ...sheet, text: 'Extracted words', files: [{ ...file, id: 'f1' }] }]
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { file: { fileName: 'a' } },
+    })
+
+    glean.artifacts = [{ ...sheet, text: 'Extracted words', files: [] }]
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'toolset_disabled',
+    })
+
     glean.artifacts = [{ ...sheet, files: [{ ...file, id: 'f1', size: 60 * 1024 * 1024 }] }]
     expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'too_large' })
+  })
+
+  it('waits for the full text rather than take the reader’s, when its tool fails', async () => {
+    glean.artifacts = [paper('1')]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+    glean.overrides.set('get_artifact_version', () => ({
+      content: [{ type: 'text', text: 'Internal error' }],
+      isError: true,
+    }))
+
+    await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
   })
 
   it('reads text from a server without the artifact tools', async () => {
@@ -712,6 +738,18 @@ describe('a listing that is not whole', () => {
     })
   })
 
+  it('is refused when a transcript is missing from the answer that should have it', async () => {
+    glean.artifacts = [summaryPart(), notesPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.overrides.set('read_document', () => ({
+      content: [{ type: 'text', text: 'documents[0]:' }],
+    }))
+
+    await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+      detail: 'read_document: url',
+    })
+  })
+
   it('is refused when the page Glean promised comes back empty', async () => {
     glean.pageSize = 1
     glean.artifacts = [paper('1'), paper('2')]
@@ -755,17 +793,18 @@ describe('failures on the way to Glean', () => {
     const [session, other] = [openSession(undefined, userId), openSession(undefined, userId)]
     await Promise.all([session.probe(), other.probe()])
     glean.requests = []
-    glean.scripted = [once(429, { 'retry-after': '1' })]
+    glean.scripted = [once(429, { 'retry-after': '2' })]
 
     const listing = session.discover('artifact', {})
     await expect.poll(() => glean.requests.length).toBe(1)
+    await sleep(300)
     const refusedAt = glean.requests[0].at
     const [{ refs }] = await Promise.all([listing, other.discover('artifact', {})])
 
     expect(refs).toHaveLength(1)
     const later = glean.requests.slice(1)
     expect(later.length).toBeGreaterThanOrEqual(2)
-    expect(Math.min(...later.map(({ at }) => at)) - refusedAt).toBeGreaterThan(900)
+    expect(Math.min(...later.map(({ at }) => at)) - refusedAt).toBeGreaterThan(1_900)
   })
 
   it('gives up on a 429 that asks for longer than a request may take, and says for how long', async () => {
@@ -889,40 +928,46 @@ describe('failures on the way to Glean', () => {
 })
 
 describe('pacing', () => {
-  const busiestSecond = (times: number[]) =>
-    Math.max(...times.map((start) => times.filter((at) => at >= start && at < start + 1000).length))
+  const person = () => [generateId()]
+  const crowd = () => Array.from({ length: 40 }, () => generateId())
 
-  async function admit(count: number, search: boolean, userIds: string[], tenant: string) {
-    const times: number[] = []
-    const signal = new AbortController().signal
-    await Promise.all(
-      Array.from({ length: count }, async (_, index) => {
-        const requester = { tenant, userId: userIds[index % userIds.length] }
-        await waitForGleanCapacity(requester, { search, signal, deadlineAt: Date.now() + 20_000 })
-        times.push(Date.now())
-      })
-    )
-    return times
+  /**
+   * How long it takes to admit one request more than a second allows. A slow machine can only make
+   * it longer. The bucket is left to fill until just before its next refill, the moment from which
+   * most requests fit in a second.
+   */
+  async function timeToAdmit(count: number, search: boolean, userIds: string[], refillMs: number) {
+    const tenant = generateId()
+    const admit = (index: number) =>
+      waitForGleanCapacity(
+        { tenant, userId: userIds[index % userIds.length] },
+        { search, signal: new AbortController().signal, deadlineAt: Date.now() + 20_000 }
+      )
+    await admit(0)
+    await sleep(refillMs * 1.9)
+    const startedAt = Date.now()
+    await Promise.all(Array.from({ length: count }, (_, index) => admit(index)))
+    return Date.now() - startedAt
   }
 
-  it('keeps one person under 25 requests and 4 searches a second', async () => {
-    const requests = await admit(60, false, [generateId()], generateId())
-    expect(busiestSecond(requests)).toBeLessThanOrEqual(25)
-
-    const searches = await admit(8, true, [generateId()], generateId())
-    expect(busiestSecond(searches)).toBeLessThanOrEqual(4)
+  it.each([
+    ['25 requests a second to one person', 26, false, person, 50],
+    ['4 searches a second to one person', 5, true, person, 334],
+    ['100 requests a second to a tenant', 101, false, crowd, 100],
+  ])('allows no more than %s', async (_name, count, search, people, refillMs) => {
+    expect(await timeToAdmit(count, search, people(), refillMs)).toBeGreaterThanOrEqual(1_000)
   })
 
   it('paces the searches a session sends', async () => {
     const userId = generateId()
     const sessions = [openSession(undefined, userId), openSession(undefined, userId)]
+    const startedAt = Date.now()
     await Promise.all(
       sessions.flatMap((session) => [1, 2, 3].map(() => session.discover('artifact', {})))
     )
 
-    const times = glean.callsTo('search').map(({ at }) => at)
-    expect(times).toHaveLength(6)
-    expect(busiestSecond(times)).toBeLessThanOrEqual(4)
+    expect(glean.callsTo('search')).toHaveLength(6)
+    expect(Date.now() - startedAt).toBeGreaterThanOrEqual(1_000)
   })
 
   it('stops what it is waiting for when its signal ends', async () => {
@@ -945,19 +990,13 @@ describe('pacing', () => {
     await expect(listing).rejects.toThrow('Run paused')
   })
 
-  it('keeps a whole tenant under 100 requests a second, which is under 6,000 a minute', async () => {
-    const people = Array.from({ length: 40 }, () => generateId())
-
-    expect(busiestSecond(await admit(250, false, people, generateId()))).toBeLessThanOrEqual(100)
-  })
-
   it('fails as throttled when the wait is longer than the request may take', async () => {
     const requester = { tenant: generateId(), userId: generateId() }
     const signal = new AbortController().signal
-    const search = () =>
-      waitForGleanCapacity(requester, { search: true, signal, deadlineAt: Date.now() + 100 })
+    const search = (budgetMs: number) =>
+      waitForGleanCapacity(requester, { search: true, signal, deadlineAt: Date.now() + budgetMs })
 
-    await search()
-    await expect(search()).rejects.toMatchObject({ category: 'rate_limit' })
+    await search(20_000)
+    await expect(search(100)).rejects.toMatchObject({ category: 'rate_limit' })
   })
 })

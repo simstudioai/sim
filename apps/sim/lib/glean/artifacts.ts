@@ -19,6 +19,10 @@ const TEXT_TYPES: ReadonlySet<string> = new Set([
   'podcast',
 ])
 
+function isTextType(type: string | undefined): boolean {
+  return type !== undefined && TEXT_TYPES.has(type.toLowerCase())
+}
+
 const ARTIFACT_ID = /^[\w-]+$/
 const ARTIFACT_PATH = /^\/library\/([\w-]+)\/?$/
 
@@ -44,7 +48,6 @@ const versionSchema = z.object({
   files: z.array(z.looseObject({ uri: z.string().optional() })).optional(),
   artifactType: z.string().optional(),
   docType: z.string().optional(),
-  type: z.string().optional(),
 })
 
 export const gleanDocumentsSchema = z.object({
@@ -114,11 +117,21 @@ export async function unlessWithheld<T>(
     return { value: await read() }
   } catch (error) {
     const withheld =
-      error instanceof GleanToolError ||
+      (error instanceof GleanToolError && error.category !== 'rate_limit') ||
       (error instanceof GleanUnreadableError && error.reason !== 'too_large')
     if (withheld) return { failure: error }
     throw error
   }
+}
+
+/**
+ * For what would leave an item wrong if it went missing unnoticed, such as its full text: only a
+ * refusal leaves it out, and a tool that failed is thrown so the item is tried again.
+ */
+async function unlessRefused<T>(read: () => Promise<T>) {
+  const result = await unlessWithheld(read)
+  if (result.failure instanceof GleanToolError) throw result.failure
+  return result
 }
 
 async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
@@ -137,7 +150,7 @@ async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtif
   }
   if (document.problemType) {
     if (/NOT_FOUND|DELETED/i.test(document.problemType)) throw new GleanGoneError()
-    throw new GleanToolError('read_document')
+    throw new GleanToolError('read_document', 'provider_unavailable')
   }
   if (document.artifactId && document.artifactId !== artifactId) {
     throw new GleanUnreadableError('unexpected_shape', 'read_document: artifactId')
@@ -166,19 +179,17 @@ export async function readGleanArtifact(
   if (!ARTIFACT_ID.test(artifactId)) {
     throw new GleanUnreadableError('unexpected_shape', 'search: link')
   }
-  const history = await unlessWithheld(async () =>
+  const history = await unlessRefused(async () =>
     parseGleanAnswer(
       'list_artifact_versions',
       versionsSchema,
       await mcp.call('list_artifact_versions', { artifact_id: artifactId })
     )
   )
-  // Glean has this one and it worked elsewhere, so the item waits for it to work here.
-  if (history.failure instanceof GleanToolError) throw history.failure
   const versions = [...(history.value?.versions ?? [])].sort((a, b) => a.version - b.version)
   const latest = versions.at(-1)
   const current = latest
-    ? await unlessWithheld(async () => {
+    ? await unlessRefused(async () => {
         const answer = await mcp.call('get_artifact_version', {
           artifact_id: artifactId,
           version: latest.version,
@@ -195,14 +206,11 @@ export async function readGleanArtifact(
     createdAt: versions[0]?.createdAt,
     owner: ownerOf(versions[0]?.createdBy),
   })
-  const versionType = version?.artifactType ?? version?.docType ?? version?.type ?? location.type
-  const typeFromDocument = async () =>
-    versionType ?? (await unlessWithheld(() => readDocument(mcp, location))).value?.docType
-
-  const hasText = version?.content || version?.uris.size === 0
-  if (version?.content !== undefined && hasText) {
-    return { ...facts(await typeFromDocument()), body: version.content }
-  }
+  const versionType = version?.artifactType ?? version?.docType ?? location.type
+  const type =
+    version &&
+    (versionType ?? (await unlessWithheld(() => readDocument(mcp, location))).value?.docType)
+  if (version?.content && isTextType(type)) return { ...facts(type), body: version.content }
   if (version && version.uris.size > 0) {
     const [uri] = version.uris
     if (version.uris.size > 1) {
@@ -215,25 +223,26 @@ export async function readGleanArtifact(
     if (link?.size !== undefined && link.size > GLEAN_MAX_FILE_BYTES) {
       throw new GleanUnreadableError('too_large', 'The file is over the size limit')
     }
-    const type = await typeFromDocument()
     const { bytes, mimeType } = await mcp.readResource(uri)
     return { ...facts(type), file: { bytes, mimeType, fileName: link?.name ?? artifactId } }
   }
 
   const document = await readDocument(mcp, location)
-  const type = document.docType ?? versionType
-  if (!type || !TEXT_TYPES.has(type.toLowerCase())) {
+  const documentType = document.docType ?? versionType
+  if (!isTextType(documentType)) {
     const failure = history.failure ?? current?.failure
     if (failure) throw failure
     throw new GleanUnreadableError(
       'toolset_disabled',
-      `Glean's MCP server did not give the file of this ${type?.toLowerCase() ?? 'artifact'}`
+      `Glean's MCP server did not give the file of this ${documentType?.toLowerCase() ?? 'artifact'}`
     )
   }
+  if (version?.content !== undefined) return { ...facts(documentType), body: version.content }
   const { snippets = [] } = document
-  if (snippets.length === 0 && latest?.contentSize === 0) return { ...facts(type), body: '' }
+  if (snippets.length === 0 && latest?.contentSize === 0)
+    return { ...facts(documentType), body: '' }
   if (snippets.length !== 1) {
     throw new GleanUnreadableError('unexpected_shape', 'read_document: snippets')
   }
-  return { ...facts(type), body: snippets[0] }
+  return { ...facts(documentType), body: snippets[0] }
 }

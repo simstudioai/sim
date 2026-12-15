@@ -44,7 +44,7 @@ const USER_GOAL = 'Import into Sim'
 /** Longer than one request's budget, so the transport's own answer arrives first. */
 const CALL_TIMEOUT_MS = GLEAN_REQUEST_BUDGET_MS + 30_000
 const MAX_TOOL_PAGES = 50
-/** The waits before a tool that failed without a reason is tried again. */
+/** The waits before a failed tool is tried again. The transport retries failed requests itself. */
 const TOOL_RETRY_DELAYS_MS = [1_000, 3_000]
 
 const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i
@@ -79,14 +79,14 @@ export interface GleanMcp {
  * as the item being gone only from the tool that looks the item itself up.
  */
 function toolFailure(tool: string, message: string): Error {
-  if (RATE_LIMITED.test(message)) return createGleanTransientError('rate_limit')
+  if (RATE_LIMITED.test(message)) return new GleanToolError(tool, 'rate_limit')
   if (BAD_ARGUMENTS.test(message)) {
     return new GleanUnreadableError('unexpected_shape', `${tool}: Glean refused the arguments`)
   }
   if (tool === 'list_artifact_versions' && GONE.test(message) && !/\btool\b/i.test(message)) {
     return new GleanGoneError()
   }
-  return new GleanToolError(tool)
+  return new GleanToolError(tool, 'provider_unavailable')
 }
 
 /**

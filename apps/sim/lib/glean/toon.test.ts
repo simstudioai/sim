@@ -106,6 +106,13 @@ describe('decodeToon', () => {
     expect(decodeToon(`parts[1]:\n  - ${JSON.stringify(text)}`)).toEqual({ parts: [text] })
   })
 
+  it('keeps every escape and the whitespace at the edge of a value', () => {
+    expect(decodeToon('a: "\\b\\f\\u00e9\\/"\nb: \u00a0x\u2028\r')).toEqual({
+      a: '\b\f\u00e9/',
+      b: '\u00a0x\u2028',
+    })
+  })
+
   it('leaves an unquoted ID that only looks partly numeric as text', () => {
     expect(decodeToon('id: 19e47d9c3a4e478e928f8db9c0f619d4\nrevision: 007')).toEqual({
       id: '19e47d9c3a4e478e928f8db9c0f619d4',
@@ -118,6 +125,7 @@ describe('decodeToon', () => {
     ['a table cut short', 'documents[2]{id}:\n  one'],
     ['more items than the header says', 'versions[1]:\n  - version: 1\n  - version: 2'],
     ['a row with a missing cell', 'documents[1]{id,url}:\n  one'],
+    ['an escape it does not know', 'title: "a \\x b"'],
     ['a string cut short', 'title: "half a ti'],
     ['a line that is neither a field nor an item', 'documents[0]:\nSorry, try again later'],
   ])('refuses %s', (_name, text) => {

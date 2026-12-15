@@ -51,8 +51,9 @@ function failedSourcesIn(footer: string): string[] {
 
 function dateIn(line: string, label: string): Date | undefined {
   const value = new RegExp(`\\*\\*${label}:\\*\\* (\\S+)`).exec(line)?.[1]
-  const date = value === undefined ? undefined : new Date(value)
-  return date && !Number.isNaN(date.getTime()) ? date : undefined
+  if (value === undefined) return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? refuse(label.toLowerCase()) : date
 }
 
 function parseResult(title: string, lines: string[]): GleanSearchResult {

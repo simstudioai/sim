@@ -123,6 +123,11 @@ describe('parseGleanSearchResults', () => {
       ),
       'updated',
     ],
+    [
+      'an update time it cannot read, though there is another date',
+      page('# Search Results (1 found)', '---', FIRST.replace('2026-03-02T10:00:05Z', 'yesterday')),
+      'updated',
+    ],
     ['an answer in another format', 'Glean is being upgraded.', 'header'],
   ])('refuses %s, naming the field', (_name, text, field) => {
     let refused: unknown

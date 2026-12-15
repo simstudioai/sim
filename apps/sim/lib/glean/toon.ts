@@ -27,16 +27,29 @@ const FIELD = new RegExp(
 )
 const LIST_ITEM = /^-(?: (.*))?$/s
 const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
-const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t' }
+const ESCAPES: Readonly<Record<string, string>> = {
+  '"': '"',
+  '\\': '\\',
+  '/': '/',
+  b: '\b',
+  f: '\f',
+  n: '\n',
+  r: '\r',
+  t: '\t',
+}
 
-function unquote(token: string): string {
-  return token
-    .slice(1, -1)
-    .replace(/\\(u[0-9a-fA-F]{4}|.)/gs, (_match, escaped: string) =>
-      escaped.length > 1
-        ? String.fromCharCode(Number.parseInt(escaped.slice(1), 16))
-        : (ESCAPES[escaped] ?? escaped)
-    )
+/** Only spaces: any other whitespace at the edge of an unquoted value is part of it. */
+function trimSpaces(text: string): string {
+  return text.replace(/^ +| +$/g, '')
+}
+
+function unquote(token: string, line: number): string {
+  return token.slice(1, -1).replace(/\\(u[0-9a-fA-F]{4}|.)/gs, (_match, escaped: string) => {
+    if (escaped.length > 1) return String.fromCharCode(Number.parseInt(escaped.slice(1), 16))
+    const character = ESCAPES[escaped]
+    if (character === undefined) throw new ToonDecodeError('An unknown escape', line)
+    return character
+  })
 }
 
 /** Whether the first closing quote ends the token. A loop, because the token can be a whole file. */
@@ -51,7 +64,7 @@ function isWholeString(token: string): boolean {
 function decodeScalar(token: string, line: number): string | number | boolean | null {
   if (token.startsWith('"')) {
     if (!isWholeString(token)) throw new ToonDecodeError('A quoted value does not end', line)
-    return unquote(token)
+    return unquote(token, line)
   }
   if (token === 'null') return null
   if (token === 'true') return true
@@ -74,11 +87,11 @@ function splitCells(text: string, delimiter: string): string[] {
     if (quoted && character === '\\') index++
     else if (character === '"') quoted = !quoted
     else if (character === delimiter && !quoted) {
-      cells.push(text.slice(start, index).trim())
+      cells.push(trimSpaces(text.slice(start, index)))
       start = index + 1
     }
   }
-  cells.push(text.slice(start).trim())
+  cells.push(trimSpaces(text.slice(start)))
   return cells
 }
 
@@ -115,7 +128,7 @@ class ToonReader {
     const match = FIELD.exec(text)
     if (!match) throw new ToonDecodeError('Expected a field', number)
     const [, rawKey, length, delimiter = ',', columns, rest = ''] = match
-    const key = rawKey.startsWith('"') ? unquote(rawKey) : rawKey.trim()
+    const key = rawKey.startsWith('"') ? unquote(rawKey, number) : rawKey.trim()
     const value =
       length === undefined
         ? this.valueOrObject(rest, number, at.fieldIndent)
@@ -129,7 +142,7 @@ class ToonReader {
   }
 
   private valueOrObject(rest: string, number: number, fieldIndent: number): unknown {
-    if (rest !== '') return decodeScalar(rest.trim(), number)
+    if (rest !== '') return decodeScalar(trimSpaces(rest), number)
     const child = this.next
     return child && child.indent > fieldIndent ? this.fields(child.indent, {}) : {}
   }
@@ -169,7 +182,7 @@ class ToonReader {
     }
     return Object.fromEntries(
       names.map((name, index) => [
-        name.startsWith('"') ? unquote(name) : name,
+        name.startsWith('"') ? unquote(name, line.number) : name,
         decodeScalar(cells[index], line.number),
       ])
     )
@@ -191,9 +204,9 @@ class ToonReader {
 /** @throws {ToonDecodeError} If the text is not TOON, or ends before everything it announces. */
 export function decodeToon(text: string): Record<string, unknown> {
   const lines = text.split('\n').flatMap((raw, index): ToonLine[] => {
-    const line = raw.trimEnd()
+    const line = raw.replace(/[ \r]+$/, '')
     if (line === '') return []
-    const trimmed = line.trimStart()
+    const trimmed = trimSpaces(line)
     return [{ indent: line.length - trimmed.length, text: trimmed, number: index + 1 }]
   })
   return new ToonReader(lines).fields(0, {})
