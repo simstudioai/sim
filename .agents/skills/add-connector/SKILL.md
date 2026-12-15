@@ -12,8 +12,6 @@ For **Sim Search**, use the live provider workflow in [the federated Search deve
 
 The ingestion instructions below apply to **ordinary knowledge-base connectors**. Sim Search always uses the live backend, so setting `search: true` in metadata does not implement federated search; a provider that serves both needs the live handlers and this KB ingestion path.
 
-You are an expert at adding knowledge base connectors to Sim. A connector syncs documents from an external source (Confluence, Google Drive, Notion, etc.) into a knowledge base.
-
 ## Your Task
 
 When the user asks you to create a connector:
@@ -136,9 +134,7 @@ Before writing an `apiKey` connector, read `references/api-key-connector.md`. Th
 
 ## ConnectorConfigField Types
 
-The add-connector modal renders these automatically — no custom UI needed.
-
-Three field types are supported: `short-input`, `dropdown`, and `selector`.
+The add-connector modal renders the three field types (`short-input`, `dropdown`, `selector`) automatically — no custom UI needed.
 
 ```typescript
 // Text input
@@ -202,6 +198,24 @@ Every document returned from `listDocuments`/`getDocument` must include:
   metadata?: Record<string, unknown>  // Source-specific data (fed to mapTags)
 }
 ```
+
+### What `getDocument` returns
+
+The engine (`processDocOps` in `apps/sim/lib/knowledge/connectors/sync-primitives.ts`) treats each return value differently:
+
+- **A full document** with non-empty `content` (or a `sourceFile`).
+- **`markSkipped(stub, reason)`** (`@/connectors/utils`) when the document exists but is deliberately not indexed: empty body, binary or unsupported type, over the size cap. A new document becomes a visible skipped row; an indexed one keeps its last-known-good content. When the source content itself is now empty or unsupported (a page edited to empty), add `skippedExistingDisposition: 'replace'` so the stale indexed content is removed (`connectors/google-docs/google-docs.ts`, `connectors/onedrive/onedrive.ts`). Size-limit skips leave it off, as `connectors/box/box.ts` does.
+- **`null`** only when the source says the document is gone (404, deleted, trashed). For a listed document the engine counts `null` as a failed hydration (`requireHydratedListedDocument` throws); the next reconciliation-safe listing removes it.
+- **Throw** for every other failure.
+
+Never return `content: ''` from `getDocument`: `hasIndexablePayload` fails, the engine records an unverified refresh, and that one document counts as `docsFailed` every time the engine refetches it (the stored hash never advances, so a changed document is refetched every sync) with no row explaining why. Copy `getDocument` in `apps/sim/connectors/github/github.ts` (`EMPTY_SKIP_REASON`, `BINARY_SKIP_REASON`, size skips).
+
+### Cap every fetched body
+
+Never call `.json()`, `.text()`, or `.arrayBuffer()` on a content response without a byte cap.
+
+- **Files**: at listing, `stubOrSkipBySize(stub, size, CONNECTOR_MAX_FILE_BYTES)`; at fetch, `readBodyWithLimit(response, CONNECTOR_MAX_FILE_BYTES)` and throw `ConnectorFileTooLargeError` when it returns `null`; `getDocument` catches that error and returns `markSkipped(stub, sizeLimitSkipReason(error.limitBytes))`. Copy `apps/sim/connectors/box/box.ts`.
+- **JSON or text API bodies**: read with `readBodyWithLimit` then `JSON.parse` (`fetchDocContent` in `connectors/google-docs/google-docs.ts`), or `readResponseTextWithLimit` from `@/lib/core/utils/stream-limits` (`connectors/otter/otter.ts`). A document assembled from many records (a thread, a transcript) is capped at `CONNECTOR_TEXT_DOCUMENT_MAX_BYTES` (`BoundedLines` in `connectors/slack/slack.ts`).
 
 ## Content Deferral (Required for file/content-download connectors)
 
@@ -268,6 +282,9 @@ Reuse these instead of inlining the same logic:
 - `parseTagDate(value)` — parse to a valid `Date` or `undefined` (guards Invalid Date). Use in `mapTags` for date fields.
 - `joinTagArray(value)` — validate an array and join to a comma-separated string, or `undefined`. Use in `mapTags` for array/label fields.
 - `parseMultiValue(value)` — normalize a value into a `string[]`.
+- `markSkipped`, `stubOrSkipBySize`, `sizeLimitSkipReason`, `readBodyWithLimit`, `ConnectorFileTooLargeError` — skips and size caps (see What `getDocument` returns and Cap every fetched body).
+- `parseOptionalUnlimitedSafeInteger(value, errorMessage)` — parse a `maxItems`-style cap where blank or `0` means unlimited; throws `errorMessage` on bad input. Call it in both `listDocuments` and `validateConfig` (`connectors/otter/otter.ts`, `maxConversations`).
+- `takeIndexableWithinCap(items, isSkipped, max, alreadyIndexed)` — apply that cap so skipped stubs don't use it up.
 
 ## mapTags — Metadata to Semantic Keys
 
@@ -345,6 +362,8 @@ Rules:
 - Do NOT set it when the source is genuinely exhausted (deleted documents must still reconcile)
 - Do NOT set it for intentional scope filters (e.g. a date cutoff) — out-of-scope documents should be reconciled normally
 
+Leave `permissionScopedListing` unset unless the service docs state that a token's listing returns exactly what that user can read and the OAuth provider is a Credential Group provider (`apps/sim/connectors/permission-scoped-listing.test.ts` enforces the second). When set, list every cap field in `capFieldIds` (`connectors/asana/meta.ts`: `{ capFieldIds: ['maxTasks'] }`).
+
 ## Sync Engine Behavior (Do Not Modify)
 
 The sync engine (`lib/knowledge/connectors/sync-engine.ts`) is connector-agnostic. It:
@@ -358,37 +377,35 @@ You never need to modify the sync engine when adding a connector.
 
 ## Icon
 
-The `icon` field on `ConnectorConfig` is used throughout the UI — in the connector list, the add-connector modal, and as the document icon for connector-sourced documents in the knowledge base table. The icon is read from `CONNECTOR_META_REGISTRY[connectorType].icon` (the client-safe registry) at runtime — no separate icon map to maintain.
-
 If the service already has an icon in `apps/sim/components/icons.tsx` (from a tool integration), reuse it. Otherwise, ask the user to provide the SVG.
 
 ## Registering
 
-Register in BOTH registries, keeping the same alphabetical-by-id ordering in each.
+Register in BOTH registries, keeping the same alphabetical-by-id ordering in each. The connector `id` is snake_case and the folder kebab-case (`id: 'google_drive'` in `connectors/google-drive/`); the registry key must equal the `id` (`connectors/registry.test.ts`).
 
-1. **Server registry** — `apps/sim/connectors/registry.server.ts` (server-only full registry; holds full connectors with runtime functions, imported by the sync engine and knowledge API routes):
+1. **Client-safe meta registry** — `apps/sim/connectors/registry.ts` imports each connector's `meta.ts` only, never the runtime module. Its keys define `ConnectorId`:
+
+```typescript
+import { {service}ConnectorMeta } from '@/connectors/{service}/meta'
+
+const CONNECTOR_METAS = {
+  // ... existing connector metas ...
+  {service_id}: {service}ConnectorMeta,
+} satisfies ConnectorMetaRegistry
+```
+
+2. **Server registry** — `apps/sim/connectors/registry.server.ts` holds the full connectors, imported by the sync engine and knowledge API routes:
 
 ```typescript
 import { {service}Connector } from '@/connectors/{service}'
 
 export const CONNECTOR_REGISTRY: ConnectorRegistry = {
   // ... existing connectors ...
-  {service}: {service}Connector,
-}
+  {service_id}: {service}Connector,
+} satisfies Record<ConnectorId, ConnectorConfig>
 ```
 
-2. **Client-safe meta registry** — `apps/sim/connectors/registry.ts` (imports each connector's `meta.ts` only, so client components can use it without pulling server-only code; the metadata counterpart to `BLOCK_META_REGISTRY`):
-
-```typescript
-import { {service}ConnectorMeta } from '@/connectors/{service}/meta'
-
-export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
-  // ... existing connector metas ...
-  {service}: {service}ConnectorMeta,
-}
-```
-
-`registry.ts` exports `CONNECTOR_META_REGISTRY: ConnectorMetaRegistry` plus the helpers `getConnectorMeta(id)` and `getAllConnectorMeta()`, importing each `@/connectors/{service}/meta` directly — never the runtime module. `registry.server.ts` exports `CONNECTOR_REGISTRY: ConnectorRegistry`.
+The `satisfies Record<ConnectorId, ConnectorConfig>` makes type-check fail when the two registries list different ids.
 
 ## Reference Implementations
 
@@ -418,6 +435,8 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
 - [ ] `syncContext.listingCapped = true` set whenever the listing is truncated (max-items cap or transient per-item error) — required to prevent the engine's deletion reconciliation from removing unseen documents
 - [ ] `contentDeferred: true` used if content requires per-doc API calls (file download, export, blocks fetch)
 - [ ] `contentHash` is metadata-based for deferred-content connectors (inline-content ones may use `computeContentHash`) and identical between stub and `getDocument`
+- [ ] `getDocument` returns `markSkipped(stub, reason)` for empty, binary, or oversized documents, `null` only when the source says it is gone, and never `content: ''`
+- [ ] Every content body is read under a byte cap (`readBodyWithLimit` / `readResponseTextWithLimit`)
 - [ ] `sourceUrl` set on each ExternalDocument (full URL, not relative)
 - [ ] `metadata` includes source-specific data for tag mapping
 - [ ] `tagDefinitions` declared for each semantic key returned by `mapTags`
@@ -426,5 +445,4 @@ export const CONNECTOR_META_REGISTRY: ConnectorMetaRegistry = {
 - [ ] All external API calls use `fetchWithRetry` (not raw `fetch`)
 - [ ] All optional config fields validated in `validateConfig`
 - [ ] Icon exists in `components/icons.tsx` (or asked user to provide SVG)
-- [ ] Registered the full connector in `connectors/registry.server.ts`
-- [ ] Registered the meta in `connectors/registry.ts` (same alphabetical-by-id ordering as registry.server.ts)
+- [ ] Registered under the same snake_case id in `connectors/registry.ts` (meta) and `connectors/registry.server.ts` (full connector)
