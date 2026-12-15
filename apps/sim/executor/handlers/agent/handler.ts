@@ -402,13 +402,18 @@ function describeProviderTransportFailure(error: Error): string | null {
   return null
 }
 
-/** A provider's 401, 402 or 403 at any depth: adapters keep the SDK error as the cause. */
+function hasKeyRejectionStatus(value: unknown): boolean {
+  const status = isRecordLike(value) ? value.status : undefined
+  return status === 401 || status === 402 || status === 403
+}
+
+/**
+ * A provider's 401, 402 or 403, on the thrown value itself (which need not be an `Error`) or
+ * anywhere in its cause chain, where adapters keep the SDK error.
+ */
 function isProviderKeyRejection(error: unknown): boolean {
-  const rejection = findCause(error, (link): link is Error => {
-    const status = isRecordLike(link) ? link.status : undefined
-    return status === 401 || status === 402 || status === 403
-  })
-  return rejection !== undefined
+  if (hasKeyRejectionStatus(error)) return true
+  return findCause(error, (link): link is Error => hasKeyRejectionStatus(link)) !== undefined
 }
 
 /**

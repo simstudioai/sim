@@ -3170,13 +3170,21 @@ describe('AgentBlockHandler', () => {
       expect(error.message).toContain('status=200')
     })
 
-    it("logs a rejected provider key as Sim's failure when the provider wraps it", async () => {
+    it.each([
+      [
+        'wraps it as the cause',
+        Object.assign(
+          new Error('Invalid API key', {
+            cause: Object.assign(new Error('Invalid API key'), { status: 401 }),
+          }),
+          { name: 'ProviderError' }
+        ),
+      ],
+      ['throws a plain status record', { status: 401, message: 'Invalid API key' }],
+    ])("logs a rejected provider key as Sim's failure when the provider %s", async (_, thrown) => {
       const inputs = { model: 'gpt-4o', userPrompt: 'hi', apiKey: 'test-api-key' }
       mockGetProviderFromModel.mockReturnValue('openai')
-      const rejected = Object.assign(new Error('Invalid API key'), { status: 401 })
-      const wrapped = new Error(rejected.message, { cause: rejected })
-      wrapped.name = 'ProviderError'
-      mockExecuteProviderRequest.mockRejectedValueOnce(wrapped)
+      mockExecuteProviderRequest.mockRejectedValueOnce(thrown)
 
       const error = await handler.execute(mockContext, mockBlock, inputs).catch((e) => e)
 
