@@ -9895,11 +9895,43 @@ sim workspaces members remove <userId> [options]
 
 | Option | Required | Description |
 | --- | --- | --- |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
 | `-y, --yes` | Yes | Confirm this operation. |
 
 </CommandTable>
 
 API request and response schemas: [removeWorkspaceMember](/api-reference/workspaces/removeWorkspaceMember).
+
+### sim workspaces members set
+
+Set workspace member (OAuth login or personal API key required)
+
+```bash
+sim workspaces members set <userId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `userId` | Yes | User identifier of a member of the workspace's organization, as returned by List organization members. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--role <value>` | Yes | Workspace role to grant. The workspace owner and the workspace billing account keep Admin. Accepted values: `admin`, `write`, `read`. |
+| `--context <json\|@file>` | No | The request this change fulfils, stored with the audit record. Every field is optional. (JSON, or @path / @- to read a file or stdin). |
+
+</CommandTable>
+
+API request and response schemas: [setWorkspaceMember](/api-reference/workspaces/setWorkspaceMember).
 
 ### sim workspaces members update
 

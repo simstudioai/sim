@@ -189,7 +189,9 @@ describe('grantWorkspaceAccessDirectly', () => {
   })
 
   it('does not upgrade an existing lower permission (invites never modify access)', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ id: 'perm-1', permissionType: 'read' }])
+    dbChainMockFns.limit
+      .mockResolvedValueOnce([{ email: 'member@example.com', name: 'Member', image: null }])
+      .mockResolvedValueOnce([{ id: 'perm-1', permissionType: 'read' }])
 
     const result = await grantWorkspaceAccessDirectly({ ...baseInput, permission: 'admin' })
 
@@ -201,7 +203,9 @@ describe('grantWorkspaceAccessDirectly', () => {
   })
 
   it('can explicitly ensure a minimum permission for provisioning reconciliation', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ id: 'perm-1', permissionType: 'read' }])
+    dbChainMockFns.limit
+      .mockResolvedValueOnce([{ email: 'member@example.com', name: 'Member', image: null }])
+      .mockResolvedValueOnce([{ id: 'perm-1', permissionType: 'read' }])
 
     const result = await grantWorkspaceAccessDirectly({
       ...baseInput,
