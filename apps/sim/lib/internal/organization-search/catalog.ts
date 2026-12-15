@@ -74,6 +74,11 @@ const SEARCH_ROUTES: readonly (readonly [OrganizationToolName, string])[] = [
   ['search_people', 'colleagues by name/role'],
 ]
 
+/** Where an expert’s full reporting line is, given the people tool as the caller names it. */
+export function expertReportingLineHint(searchPeople: string): string {
+  return `For an expert’s full reporting line or direct reports, use ${searchPeople} with their personId.`
+}
+
 function nameOn(surface: DescriptionSurface, name: OrganizationToolName): string {
   if (surface === 'mcp') return name
   return ORGANIZATION_TOOL_CATALOG[name].label
@@ -132,10 +137,21 @@ export const ORGANIZATION_TOOL_CATALOG = {
     inputSchema: searchExpertsMcpSchema,
     modelInputPaths: ['query', 'source', 'startDate', 'endDate', 'department', 'location'],
     requires: 'person',
-    description: ({ surface }): string =>
-      surface === 'mcp'
-        ? SEARCH_EXPERTS_DESCRIPTION
-        : `${SEARCH_EXPERTS_DESCRIPTION.replace('items you can read', 'items the person running the workflow can read').replace('your own access', 'their own access').replace('read_document', nameOn(surface, 'read_document'))}${RUN_LOGS}`,
+    description: ({ surface, offers }): string => {
+      const base =
+        surface === 'mcp'
+          ? SEARCH_EXPERTS_DESCRIPTION
+          : SEARCH_EXPERTS_DESCRIPTION.replace(
+              'items you can read',
+              'items the person running the workflow can read'
+            )
+              .replace('your own access', 'their own access')
+              .replace('read_document', nameOn(surface, 'read_document'))
+      const reportingLine = offers('search_people')
+        ? ` ${expertReportingLineHint(nameOn(surface, 'search_people'))}`
+        : ''
+      return `${base}${reportingLine}${surface === 'workflow' ? RUN_LOGS : ''}`
+    },
   },
   list_my_activity: {
     label: 'List My Activity',
