@@ -1,5 +1,5 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toRecord } from '@sim/utils/object'
+import { isRecordLike } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfFindComputersByApplicationParams,
@@ -11,6 +11,7 @@ import {
   jamfClassicRecord,
   jamfOAuth,
   jamfReadRequest,
+  jamfRecords,
   jamfText,
   jamfUrl,
   readJamfRecord,
@@ -135,8 +136,7 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
     if (record.versions === undefined) {
       throw new Error('Jamf Pro returned an unexpected response')
     }
-    const versions = wrappedList(record.versions, 'version').map((entry) => {
-      const item = toRecord(entry)
+    const versions = jamfRecords(wrappedList(record.versions, 'version')).map((item) => {
       const version = isRecordLike(item.version) ? item.version : item
       return { number: toStringOrNull(version.number), computers: computers(version.computers) }
     })

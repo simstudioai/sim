@@ -1,5 +1,4 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toArray } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfListExtensionAttributesParams,
@@ -31,6 +30,18 @@ const INVENTORY_NAMES: Record<string, string> = {
 function inventoryName(value: unknown): string | null {
   const name = toStringOrNull(value)
   return name === null ? null : (INVENTORY_NAMES[name] ?? name)
+}
+
+/** A pop-up attribute's choices: none when Jamf leaves them out, refused when not a list of text. */
+function popupChoices(value: unknown): string[] {
+  if (value === undefined || value === null) return []
+  if (
+    !Array.isArray(value) ||
+    !value.every((choice): choice is string => typeof choice === 'string')
+  ) {
+    throw new Error('Jamf Pro returned an unexpected response')
+  }
+  return value
 }
 
 export const jamfListExtensionAttributesTool: ToolConfig<
@@ -77,9 +88,7 @@ export const jamfListExtensionAttributesTool: ToolConfig<
           inputType: inventoryName(entry.inputType),
           enabled: toBooleanOrNull(entry.enabled),
           inventoryDisplayType: toStringOrNull(entry.inventoryDisplayType),
-          popupMenuChoices: toArray(entry.popupMenuChoices).filter(
-            (choice): choice is string => typeof choice === 'string'
-          ),
+          popupMenuChoices: popupChoices(entry.popupMenuChoices),
         })),
         totalCount,
       },

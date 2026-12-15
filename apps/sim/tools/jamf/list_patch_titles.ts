@@ -1,8 +1,14 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toRecord } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfListPatchTitlesParams, JamfListPatchTitlesResponse } from '@/tools/jamf/types'
-import { jamfAuthParams, jamfIdText, jamfOAuth, jamfReadRequest, jamfUrl } from '@/tools/jamf/utils'
+import {
+  jamfAuthParams,
+  jamfIdText,
+  jamfOAuth,
+  jamfReadRequest,
+  jamfUrl,
+  readJamfList,
+} from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const jamfListPatchTitlesTool: ToolConfig<
@@ -24,24 +30,20 @@ export const jamfListPatchTitlesTool: ToolConfig<
     url: (params) => jamfUrl(params.instanceUrl, 'api', '/v3/patch-software-title-configurations'),
   },
   transformResponse: async (response) => {
-    const body: unknown = await response.json()
-    if (!Array.isArray(body)) throw new Error('Jamf Pro returned an unexpected response')
+    const titles = await readJamfList(response)
     return {
       success: true,
       output: {
-        titles: body.map((entry) => {
-          const title = toRecord(entry)
-          return {
-            id: jamfIdText(title.id),
-            displayName: toStringOrNull(title.displayName),
-            softwareTitleName: toStringOrNull(title.softwareTitleName),
-            softwareTitlePublisher: toStringOrNull(title.softwareTitlePublisher),
-            softwareTitleId: jamfIdText(title.softwareTitleId),
-            jamfOfficial: toBooleanOrNull(title.jamfOfficial),
-            patchSourceName: toStringOrNull(title.patchSourceName),
-            siteId: jamfIdText(title.siteId),
-          }
-        }),
+        titles: titles.map((title) => ({
+          id: jamfIdText(title.id),
+          displayName: toStringOrNull(title.displayName),
+          softwareTitleName: toStringOrNull(title.softwareTitleName),
+          softwareTitlePublisher: toStringOrNull(title.softwareTitlePublisher),
+          softwareTitleId: jamfIdText(title.softwareTitleId),
+          jamfOfficial: toBooleanOrNull(title.jamfOfficial),
+          patchSourceName: toStringOrNull(title.patchSourceName),
+          siteId: jamfIdText(title.siteId),
+        })),
       },
     }
   },

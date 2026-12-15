@@ -1,5 +1,4 @@
 import { toBooleanOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toArray, toRecord } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfGetPatchDefinitionsParams,
@@ -12,6 +11,7 @@ import {
   jamfId,
   jamfIdText,
   jamfOAuth,
+  jamfOptionalRecords,
   jamfPage,
   jamfPageParams,
   jamfReadRequest,
@@ -54,8 +54,8 @@ export const jamfGetPatchDefinitionsTool: ToolConfig<
           minimumOperatingSystem: toStringOrNull(entry.minimumOperatingSystem),
           releaseDate: toStringOrNull(entry.releaseDate),
           rebootRequired: toBooleanOrNull(entry.rebootRequired),
-          killApps: toArray(entry.killApps).map((app) => ({
-            appName: toStringOrNull(toRecord(app).appName),
+          killApps: jamfOptionalRecords(entry.killApps).map((app) => ({
+            appName: toStringOrNull(app.appName),
           })),
           absoluteOrderId: jamfIdText(entry.absoluteOrderId),
         })),

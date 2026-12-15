@@ -432,3 +432,41 @@ describe('Jamf reference reads', () => {
     await expect(outputOf(tool, reply)).rejects.toThrow('unexpected response')
   })
 })
+
+describe('Jamf unreadable responses', () => {
+  it.each([
+    [
+      'patch titles with an entry that is not a record',
+      jamfTools.jamfListPatchTitlesTool,
+      ['Chrome'],
+    ],
+    [
+      'patch log details whose actions are not a list',
+      jamfTools.jamfGetPatchPolicyLogDetailsTool,
+      [{ attemptNumber: 1, actions: 'install' }],
+    ],
+    [
+      'a patch version whose apps to quit are not records',
+      jamfTools.jamfGetPatchDefinitionsTool,
+      { totalCount: 1, results: [{ version: '1.0', killApps: ['Chrome'] }] },
+    ],
+    ['a patch summary with none of its fields', jamfTools.jamfGetPatchSummaryTool, {}],
+    [
+      'a policy whose scope is not a record',
+      jamfTools.jamfGetPolicyTool,
+      { policy: { scope: 'all' } },
+    ],
+    [
+      'OS updates that are not version strings',
+      jamfTools.jamfGetAvailableOsUpdatesTool,
+      { availableUpdates: { macOS: [15] } },
+    ],
+    [
+      'pop-up choices that are not all text',
+      jamfTools.jamfListExtensionAttributesTool,
+      { totalCount: 1, results: [{ id: '1', popupMenuChoices: ['Red', 2] }] },
+    ],
+  ])('refuses %s, rather than reporting nulls or nothing', async (_case, tool, body) => {
+    await expect(outputOf(tool, body)).rejects.toThrow('unexpected response')
+  })
+})

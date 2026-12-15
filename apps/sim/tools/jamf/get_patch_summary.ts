@@ -12,6 +12,18 @@ import {
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
+/** The fields Jamf documents for a patch summary; a body with none of them is not one. */
+const SUMMARY_FIELDS = [
+  'softwareTitleId',
+  'softwareTitleConfigurationId',
+  'title',
+  'latestVersion',
+  'releaseDate',
+  'upToDate',
+  'outOfDate',
+  'onDashboard',
+]
+
 export const jamfGetPatchSummaryTool: ToolConfig<
   JamfGetPatchSummaryParams,
   JamfGetPatchSummaryResponse
@@ -37,6 +49,9 @@ export const jamfGetPatchSummaryTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const summary = await readJamfRecord(response)
+    if (!SUMMARY_FIELDS.some((field) => field in summary)) {
+      throw new Error('Jamf Pro returned an unexpected response')
+    }
     return {
       success: true,
       output: {

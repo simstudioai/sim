@@ -34,13 +34,13 @@ export const jamfGetAvailableOsUpdatesTool: ToolConfig<
   },
   transformResponse: async (response) => {
     const { macOS } = toRecord((await readJamfRecord(response)).availableUpdates)
-    if (!Array.isArray(macOS)) throw new Error('Jamf Pro returned an unexpected response')
-    return {
-      success: true,
-      output: {
-        macOSVersions: macOS.filter((version): version is string => typeof version === 'string'),
-      },
+    if (
+      !Array.isArray(macOS) ||
+      !macOS.every((version): version is string => typeof version === 'string')
+    ) {
+      throw new Error('Jamf Pro returned an unexpected response')
     }
+    return { success: true, output: { macOSVersions: macOS } }
   },
   outputs: {
     macOSVersions: {

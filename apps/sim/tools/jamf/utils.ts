@@ -532,6 +532,27 @@ export async function readJamfPage(
 }
 
 /**
+ * A list whose every entry is a record. Anything else is refused, so a malformed response never
+ * reads as a record of nulls.
+ */
+export function jamfRecords(value: unknown): Record<string, unknown>[] {
+  if (!Array.isArray(value) || !value.every(isRecordLike)) {
+    throw new Error('Jamf Pro returned an unexpected response')
+  }
+  return value
+}
+
+/** A list of records a record may leave out, such as a patch version no app must quit for. */
+export function jamfOptionalRecords(value: unknown): Record<string, unknown>[] {
+  return value === undefined || value === null ? [] : jamfRecords(value)
+}
+
+/** Reads a response that is a bare array of records, without the secrets some records carry. */
+export async function readJamfList(response: Response): Promise<Record<string, unknown>[]> {
+  return jamfRecords(withoutSecrets(await response.json()))
+}
+
+/**
  * Reads the acknowledgement of a queued action. The action is already queued by then, so an
  * unreadable body must not report it as failed and invite a second run.
  */

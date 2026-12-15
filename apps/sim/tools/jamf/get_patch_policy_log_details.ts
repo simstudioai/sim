@@ -1,5 +1,4 @@
 import { toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toArray, toRecord } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   JamfGetPatchPolicyLogDetailsParams,
@@ -10,8 +9,10 @@ import {
   jamfAuthParams,
   jamfId,
   jamfOAuth,
+  jamfOptionalRecords,
   jamfReadRequest,
   jamfUrl,
+  readJamfList,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
 
@@ -47,24 +48,17 @@ export const jamfGetPatchPolicyLogDetailsTool: ToolConfig<
       ),
   },
   transformResponse: async (response) => {
-    const body: unknown = await response.json()
-    if (!Array.isArray(body)) throw new Error('Jamf Pro returned an unexpected response')
+    const attempts = await readJamfList(response)
     return {
       success: true,
       output: {
-        attempts: body.map((entry) => {
-          const attempt = toRecord(entry)
-          return {
-            attemptNumber: toNumberOrNull(attempt.attemptNumber),
-            actions: toArray(attempt.actions).map((item) => {
-              const action = toRecord(item)
-              return {
-                actionOrder: toNumberOrNull(action.actionOrder),
-                action: toStringOrNull(action.action),
-              }
-            }),
-          }
-        }),
+        attempts: attempts.map((attempt) => ({
+          attemptNumber: toNumberOrNull(attempt.attemptNumber),
+          actions: jamfOptionalRecords(attempt.actions).map((action) => ({
+            actionOrder: toNumberOrNull(action.actionOrder),
+            action: toStringOrNull(action.action),
+          })),
+        })),
       },
     }
   },

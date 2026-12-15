@@ -1,5 +1,5 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike, toRecordOrNull } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfGetPolicyParams, JamfGetPolicyResponse } from '@/tools/jamf/types'
 import {
@@ -9,11 +9,12 @@ import {
   jamfOAuth,
   jamfOptionalClassicList,
   jamfReadRequest,
+  jamfRecords,
   jamfText,
   jamfUrl,
   readJamfRecord,
 } from '@/tools/jamf/utils'
-import type { ToolConfig } from '@/tools/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type NamedRef = { id: number | null; name: string | null }
 
@@ -39,9 +40,7 @@ function namedRefs(value: unknown, key: string): NamedRef[] {
  */
 function names(value: unknown, key: string): string[] {
   if (value === undefined || value === null || value === '') return []
-  if (!Array.isArray(value)) throw new Error('Jamf Pro returned an unexpected response')
-  return value.flatMap((entry) => {
-    const record = toRecord(entry)
+  return jamfRecords(value).flatMap((record) => {
     const item = key in record ? record[key] : record
     const name = toStringOrNull(isRecordLike(item) ? item.name : item)
     return name ? [name] : []
@@ -67,14 +66,21 @@ function userAndNetworkTargets(scope: Record<string, unknown>) {
   }
 }
 
+/** A section of a Classic record: empty when Jamf leaves it out, refused when it is not a record. */
+function section(value: unknown): Record<string, unknown> {
+  if (value === undefined || value === null || value === '') return {}
+  if (!isRecordLike(value)) throw new Error('Jamf Pro returned an unexpected response')
+  return value
+}
+
 /** Classic's policy in camelCase, without printers, dock items, account maintenance and disk encryption. */
 function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['output']['policy'] {
-  const general = toRecord(policy.general)
-  const scope = toRecord(policy.scope)
-  const limitations = toRecord(scope.limitations)
-  const exclusions = toRecord(scope.exclusions)
-  const selfService = toRecord(policy.self_service)
-  const userInteraction = toRecord(policy.user_interaction)
+  const general = section(policy.general)
+  const scope = section(policy.scope)
+  const limitations = section(scope.limitations)
+  const exclusions = section(scope.exclusions)
+  const selfService = section(policy.self_service)
+  const userInteraction = section(policy.user_interaction)
   return {
     id: toNumberOrNull(general.id),
     general: {
@@ -95,7 +101,7 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
     scope: {
       allComputers: toBooleanOrNull(scope.all_computers),
       ...targets(scope),
-      limitToUserGroups: names(toRecord(scope.limit_to_users).user_groups, 'user_group'),
+      limitToUserGroups: names(section(scope.limit_to_users).user_groups, 'user_group'),
       limitations: {
         users: namedRefs(limitations.users, 'user'),
         ...userAndNetworkTargets(limitations),
@@ -121,7 +127,7 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
       ),
     })),
     packages: jamfOptionalClassicList(
-      toRecord(policy.package_configuration).packages,
+      section(policy.package_configuration).packages,
       'package'
     ).map((item) => ({
       id: toNumberOrNull(item.id),
@@ -136,10 +142,39 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
   }
 }
 
-const NAMED_REFS = {
-  type: 'array',
-  description: 'Entries (id, name)',
-} as const
+const NAMED_REF = {
+  type: 'object',
+  properties: {
+    id: { type: 'number', description: 'ID', nullable: true },
+    name: { type: 'string', description: 'Name', nullable: true },
+  },
+} as const satisfies OutputProperty
+
+function namedRefsOutput(description: string): OutputProperty {
+  return { type: 'array', description, items: NAMED_REF }
+}
+
+function namesOutput(description: string): OutputProperty {
+  return { type: 'array', description, items: { type: 'string', description: 'Name' } }
+}
+
+/** Places and groups a policy's scope and its exclusions both name. */
+const TARGET_OUTPUTS = {
+  computers: namedRefsOutput('Computers'),
+  computerGroups: namedRefsOutput('Computer groups'),
+  buildings: namedRefsOutput('Buildings'),
+  departments: namedRefsOutput('Departments'),
+}
+
+/** User and network targets a policy's limitations and its exclusions both name. */
+const USER_AND_NETWORK_OUTPUTS = {
+  userGroups: namedRefsOutput('User groups'),
+  networkSegments: namedRefsOutput('Network segments'),
+  ibeacons: namedRefsOutput('iBeacons'),
+}
+
+const NULLABLE_BOOLEAN = { type: 'boolean', nullable: true } as const
+const NULLABLE_STRING = { type: 'string', nullable: true } as const
 
 export const jamfGetPolicyTool: ToolConfig<JamfGetPolicyParams, JamfGetPolicyResponse> = {
   id: 'jamf_get_policy',
@@ -178,61 +213,109 @@ export const jamfGetPolicyTool: ToolConfig<JamfGetPolicyParams, JamfGetPolicyRes
       type: 'object',
       description: 'The policy',
       properties: {
-        id: { type: 'number', description: 'Policy ID' },
+        id: { type: 'number', description: 'Policy ID', nullable: true },
         general: {
           type: 'object',
-          description: 'Name, enabled, frequency, category, site, and triggers',
+          description: 'Name, enabled, frequency, triggers, category, and site',
           properties: {
-            name: { type: 'string', description: 'Name' },
-            enabled: { type: 'boolean', description: 'Whether the policy is enabled' },
-            frequency: { type: 'string', description: 'How often it runs on a Mac' },
+            name: { ...NULLABLE_STRING, description: 'Name' },
+            enabled: { ...NULLABLE_BOOLEAN, description: 'Whether the policy is enabled' },
+            frequency: { ...NULLABLE_STRING, description: 'How often it runs on a Mac' },
             triggers: {
               type: 'object',
-              description:
-                'Events that run it: checkin, enrollmentComplete, login, startup, networkStateChanged, and customEvent (the name a Mac passes to jamf policy -event)',
+              description: 'Events that run it',
+              properties: {
+                checkin: { ...NULLABLE_BOOLEAN, description: 'At recurring check-in' },
+                enrollmentComplete: { ...NULLABLE_BOOLEAN, description: 'When enrollment ends' },
+                login: { ...NULLABLE_BOOLEAN, description: 'At login' },
+                startup: { ...NULLABLE_BOOLEAN, description: 'At startup' },
+                networkStateChanged: {
+                  ...NULLABLE_BOOLEAN,
+                  description: 'When the network state changes',
+                },
+                customEvent: {
+                  ...NULLABLE_STRING,
+                  description: 'The event name a Mac passes to jamf policy -event',
+                },
+              },
             },
-            category: { type: 'object', description: 'Category (id, name)' },
-            site: { type: 'object', description: 'Site (id, name)' },
+            category: { ...NAMED_REF, description: 'Category', nullable: true },
+            site: { ...NAMED_REF, description: 'Site', nullable: true },
           },
         },
         scope: {
           type: 'object',
           description: 'Who gets it',
           properties: {
-            allComputers: { type: 'boolean', description: 'Whether it targets every Mac' },
-            computers: NAMED_REFS,
-            computerGroups: NAMED_REFS,
-            buildings: NAMED_REFS,
-            departments: NAMED_REFS,
-            limitToUserGroups: {
-              type: 'array',
-              description: 'Names of the user groups the policy is limited to',
-              items: { type: 'string', description: 'User group name' },
-            },
+            allComputers: { ...NULLABLE_BOOLEAN, description: 'Whether it targets every Mac' },
+            ...TARGET_OUTPUTS,
+            limitToUserGroups: namesOutput('Names of the user groups the policy is limited to'),
             limitations: {
               type: 'object',
-              description:
-                'Only Macs that also match these: users, userGroups, networkSegments, and ibeacons (each id, name)',
+              description: 'Only Macs that also match these',
+              properties: { users: namedRefsOutput('Users'), ...USER_AND_NETWORK_OUTPUTS },
             },
             exclusions: {
               type: 'object',
-              description:
-                'Excluded computers, computerGroups, buildings, departments, userGroups, networkSegments, and ibeacons (each id, name), and users (names)',
+              description: 'Excluded from the scope',
+              properties: {
+                ...TARGET_OUTPUTS,
+                users: namesOutput('Names of excluded users'),
+                ...USER_AND_NETWORK_OUTPUTS,
+              },
             },
           },
         },
         selfService: {
           type: 'object',
-          description: 'Self Service settings (enabled, displayName, description, categories)',
+          description: 'Self Service settings',
+          properties: {
+            enabled: { ...NULLABLE_BOOLEAN, description: 'Whether it is offered in Self Service' },
+            displayName: { ...NULLABLE_STRING, description: 'Name shown in Self Service' },
+            description: { ...NULLABLE_STRING, description: 'Description shown in Self Service' },
+            categories: namedRefsOutput('Self Service categories'),
+          },
         },
         scripts: {
           type: 'array',
-          description: 'Scripts it runs (id, name, priority, parameters 4 to 11)',
+          description: 'Scripts it runs',
+          items: {
+            type: 'object',
+            properties: {
+              ...NAMED_REF.properties,
+              priority: { ...NULLABLE_STRING, description: 'When it runs: Before or After' },
+              parameters: {
+                type: 'object',
+                description: 'Values passed to the script',
+                properties: Object.fromEntries(
+                  SCRIPT_PARAMETERS.map((parameter) => [
+                    parameter,
+                    { ...NULLABLE_STRING, description: `Script ${parameter}` },
+                  ])
+                ),
+              },
+            },
+          },
         },
-        packages: { type: 'array', description: 'Packages it installs (id, name, action)' },
+        packages: {
+          type: 'array',
+          description: 'Packages it installs',
+          items: {
+            type: 'object',
+            properties: {
+              ...NAMED_REF.properties,
+              action: { ...NULLABLE_STRING, description: 'What it does with the package' },
+            },
+          },
+        },
         userInteraction: {
           type: 'object',
-          description: 'Messages to the user (messageStart, allowUserToDefer, messageFinish)',
+          description: 'Messages to the user',
+          properties: {
+            messageStart: { ...NULLABLE_STRING, description: 'Message before it runs' },
+            allowUserToDefer: { ...NULLABLE_BOOLEAN, description: 'Whether the user may defer' },
+            messageFinish: { ...NULLABLE_STRING, description: 'Message after it runs' },
+          },
         },
       },
     },
