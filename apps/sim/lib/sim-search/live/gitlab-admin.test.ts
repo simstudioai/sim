@@ -433,6 +433,7 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
     })
     expect(second.documents.map((document) => document.kind)).toEqual(['issues'])
+    expect(second.partial).toBe(true)
     expect(second.nextCursor).toBeUndefined()
     expect(mocks.search.mock.calls.filter(([, input]) => kindOf(input) === 'code')).toHaveLength(1)
   })

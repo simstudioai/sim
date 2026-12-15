@@ -532,6 +532,8 @@ const groupCursorSchema = z
     kinds: z.array(z.string().max(20)).min(1).max(4),
     nextKind: z.number().int().min(0).max(3),
     capped: z.boolean(),
+    /** A collection failed and was left out, so every later page is partial too. */
+    skipped: z.boolean().optional(),
     positions: z
       .array(
         z
@@ -810,13 +812,13 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       searched ||= pages.length > 0
       const fatal = errors.find(isFatalGroupError)
       if (fatal || (errors.length && !searched)) throw fatal ?? errors[0]
-      partial ||= errors.length > 0
+      if (errors.length) cursor.skipped = true
       failures.push(...errors.map(failureMessage))
       documents.push(...interleaveByRank(pages))
     }
     return {
       documents,
-      partial: partial || cursor.capped,
+      partial: partial || cursor.capped || Boolean(cursor.skipped),
       ...(cursor.capped ? { hasMore: true } : {}),
       ...(cursor.positions.some(Boolean)
         ? { nextCursor: `g1.${Buffer.from(JSON.stringify(cursor)).toString('base64url')}` }
@@ -828,6 +830,9 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
           : undefined,
         cursor.capped
           ? 'GitLab group search reached its 10,000-result window. Narrow the query or target a project.'
+          : undefined,
+        cursor.skipped && !failures.length
+          ? 'A GitLab collection failed earlier in this search and is left out of these results.'
           : undefined,
         ...failures,
       ]),
