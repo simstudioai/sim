@@ -1,4 +1,4 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction } from '@sim/audit'
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { organizationWebhookEndpoint } from '@sim/db/schema'
@@ -10,14 +10,8 @@ import type {
   V2OrganizationWebhookWithSecret,
   V2UpdateOrganizationWebhookBody,
 } from '@/lib/api/contracts/v2/organization-webhooks'
-import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
-import {
-  recordUseCaseAuditTx,
-  type WorkspaceUseCaseAuditEntry,
-} from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
@@ -25,9 +19,14 @@ import {
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import { acquireAdvisoryXactLock, withLockTimeout } from '@/lib/db/advisory-locks'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
+import {
+  loadOrganizationWebhookEndpoint,
+  type OrganizationWebhookEndpointInput,
+  recordOrganizationWebhookAuditTx,
+} from '@/lib/organization-webhooks/application/scope'
 import { cancelPendingDeliveriesTx } from '@/lib/organization-webhooks/deliveries'
+import { isOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 import { MAX_ORGANIZATION_WEBHOOK_ENDPOINTS } from '@/lib/organization-webhooks/events'
 import { generateOrganizationWebhookSecret } from '@/lib/organization-webhooks/signing'
 
@@ -40,9 +39,7 @@ type EndpointRow = typeof organizationWebhookEndpoint.$inferSelect
 interface OrganizationInput {
   organizationId: string
 }
-interface EndpointInput extends OrganizationInput {
-  webhookId: string
-}
+type EndpointInput = OrganizationWebhookEndpointInput
 type CreateEndpointInput = V2CreateOrganizationWebhookBody & OrganizationInput
 type UpdateEndpointInput = V2UpdateOrganizationWebhookBody & EndpointInput
 
@@ -70,9 +67,8 @@ function auditableUrl(url: string): string {
   return `${parsed.origin}${parsed.pathname}`
 }
 
-/** Organization keys get the same Enterprise entitlement gate, through the same check. */
 async function assertWebhooksEntitled(organizationId: string): Promise<void> {
-  if (!(await isOrganizationFeatureEntitled(organizationId, true, db, { onError: 'throw' }))) {
+  if (!(await isOrganizationWebhooksEntitled(organizationId))) {
     throw new ForbiddenOperationError(
       'ENTERPRISE_PLAN_REQUIRED',
       'Organization webhooks are available on the Enterprise plan'
@@ -84,40 +80,6 @@ async function assertWebhooksEntitled(organizationId: string): Promise<void> {
 async function assertDeliverableUrl(url: string): Promise<void> {
   const result = await validateUrlWithDNS(url, 'url', 'configuredEndpoint')
   if (!result.isValid) throw new OrchestrationError('validation', result.error)
-}
-
-/** The organization's endpoint, row-locked when `forUpdate`; not found when it belongs elsewhere. */
-async function loadEndpoint(
-  executor: DbOrTx,
-  { organizationId, webhookId }: EndpointInput,
-  options: { forUpdate?: boolean } = {}
-): Promise<EndpointRow> {
-  const query = executor
-    .select()
-    .from(organizationWebhookEndpoint)
-    .where(
-      and(
-        eq(organizationWebhookEndpoint.id, webhookId),
-        eq(organizationWebhookEndpoint.organizationId, organizationId)
-      )
-    )
-    .limit(1)
-  const [row] = options.forUpdate ? await query.for('update') : await query
-  if (!row) throw new OrchestrationError('not_found', 'Webhook endpoint not found')
-  return row
-}
-
-function auditTx(
-  tx: DbTransaction,
-  operation: OrganizationOperation,
-  scope: { organizationId: string; principal: Principal; request?: OrchestrationRequestContext },
-  entry: Omit<WorkspaceUseCaseAuditEntry, 'workspaceId' | 'resourceType'>
-): Promise<void> {
-  return recordUseCaseAuditTx(
-    tx,
-    { operation, workspaceId: null, ...scope },
-    { ...entry, workspaceId: null, resourceType: AuditResourceType.ORGANIZATION_WEBHOOK }
-  )
 }
 
 export const listOrganizationWebhooks = defineAuthorizedOrganizationUseCase({
@@ -136,7 +98,7 @@ export const listOrganizationWebhooks = defineAuthorizedOrganizationUseCase({
 export const getOrganizationWebhook = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.read,
   async execute({ input }: { input: EndpointInput }) {
-    return presentEndpoint(await loadEndpoint(db, input))
+    return presentEndpoint(await loadOrganizationWebhookEndpoint(db, input))
   },
 })
 
@@ -187,7 +149,7 @@ export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
           createdBy: resolvePrincipalSubjectUserId(principal) ?? null,
         })
         .returning()
-      await auditTx(
+      await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.create,
         { organizationId: input.organizationId, principal, request },
@@ -208,12 +170,12 @@ export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
 export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.update,
   async authorizeResource({ input }: { input: UpdateEndpointInput }) {
-    if (input.enabled === true) await assertWebhooksEntitled(input.organizationId)
+    await assertWebhooksEntitled(input.organizationId)
   },
   async execute({ principal, input, request }): Promise<V2OrganizationWebhook> {
     if (input.url !== undefined) await assertDeliverableUrl(input.url)
     const row = await db.transaction(async (tx) => {
-      const current = await loadEndpoint(tx, input, { forUpdate: true })
+      const current = await loadOrganizationWebhookEndpoint(tx, input, { forUpdate: true })
       const now = new Date()
       const disabling = input.enabled === false && current.status === 'active'
       const enabling = input.enabled === true && current.status === 'disabled'
@@ -240,7 +202,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         .where(eq(organizationWebhookEndpoint.id, current.id))
         .returning()
       if (disabling) await cancelPendingDeliveriesTx(tx, current.id, now)
-      await auditTx(
+      await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.update,
         { organizationId: input.organizationId, principal, request },
@@ -285,7 +247,7 @@ export const deleteOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         )
         .returning({ id: organizationWebhookEndpoint.id, url: organizationWebhookEndpoint.url })
       if (!deleted) throw new OrchestrationError('not_found', 'Webhook endpoint not found')
-      await auditTx(
+      await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.delete,
         { organizationId: input.organizationId, principal, request },
@@ -315,7 +277,7 @@ export const rotateOrganizationWebhookSecret = defineAuthorizedOrganizationUseCa
     const secret = generateOrganizationWebhookSecret()
     const { encrypted } = await encryptSecret(secret)
     const row = await db.transaction(async (tx) => {
-      const current = await loadEndpoint(tx, input, { forUpdate: true })
+      const current = await loadOrganizationWebhookEndpoint(tx, input, { forUpdate: true })
       const now = new Date()
       const [rotated] = await tx
         .update(organizationWebhookEndpoint)
@@ -330,7 +292,7 @@ export const rotateOrganizationWebhookSecret = defineAuthorizedOrganizationUseCa
         })
         .where(eq(organizationWebhookEndpoint.id, current.id))
         .returning()
-      await auditTx(
+      await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.rotateSecret,
         { organizationId: input.organizationId, principal, request },

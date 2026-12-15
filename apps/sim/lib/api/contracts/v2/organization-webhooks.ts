@@ -29,9 +29,15 @@ const webhookUrlSchema = z
   .trim()
   .max(2048, 'url cannot exceed 2048 characters')
   .url('url must be a valid URL')
-  .refine((url) => !URL.canParse(url) || !(new URL(url).username || new URL(url).password), {
-    message: 'url cannot contain credentials; authenticate requests by their signature',
-  })
+  .refine(
+    (url) => {
+      const parsed = URL.parse(url)
+      return !parsed?.username && !parsed?.password
+    },
+    {
+      message: 'url cannot contain credentials; authenticate requests by their signature',
+    }
+  )
   .describe(
     'HTTPS URL that receives the events. It must resolve to a public address; it is checked again before every delivery, and redirects are not followed.'
   )

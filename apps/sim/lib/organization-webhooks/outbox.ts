@@ -20,7 +20,8 @@ const disabledNoticePayloadSchema = z.object({
 
 /**
  * Fan-out, delivery and the disabled notice. A delivery makes one HTTP attempt per run and defers
- * itself with backoff, so the delivery row, not the outbox row, owns attempts and outcome.
+ * itself with backoff, so the delivery row, not the outbox row, owns attempts and outcome. A wait
+ * behind a failing endpoint spends no outbox attempt; the delivery's 24-hour window bounds it.
  */
 export const organizationWebhookOutboxHandlers = {
   [ORGANIZATION_WEBHOOK_FANOUT_EVENT]: async (rawPayload) => {
@@ -29,9 +30,13 @@ export const organizationWebhookOutboxHandlers = {
   },
   [ORGANIZATION_WEBHOOK_DELIVER_EVENT]: async (rawPayload, context) => {
     const { deliveryId } = deliverPayloadSchema.parse(rawPayload)
-    const retryInMs = await attemptOrganizationWebhookDelivery(deliveryId, context.signal)
-    if (retryInMs !== null) {
-      return deferOutboxHandler('Organization webhook delivery failed; retrying', retryInMs)
+    const retry = await attemptOrganizationWebhookDelivery(deliveryId, context.signal)
+    if (retry) {
+      return deferOutboxHandler(
+        'Organization webhook delivery is waiting to retry',
+        retry.retryInMs,
+        retry.consumeAttempt
+      )
     }
   },
   [ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT]: async (rawPayload, context) => {

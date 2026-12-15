@@ -166,7 +166,7 @@ export const organizationWebhookOpenApiRoutes = [
       applicationOperation: organizationWebhookOperations.update,
       operationId: 'updateOrganizationWebhook',
       summary: 'Update organization webhook',
-      description: `Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries; turning it back on requires the Enterprise plan. ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries. ${ACCESS} Requires the Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: { description: 'The updated webhook endpoint.', headers: RATE_LIMIT_HEADERS },

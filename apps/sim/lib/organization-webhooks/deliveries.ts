@@ -9,7 +9,7 @@ import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, arrayContains, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
@@ -18,6 +18,7 @@ import {
   validateUrlWithDNS,
 } from '@/lib/core/security/input-validation.server'
 import type { DbOrTx } from '@/lib/db/types'
+import { isOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 import {
   ORGANIZATION_WEBHOOK_DELIVER_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
@@ -40,6 +41,11 @@ const RETRY_DELAYS_MS = [
   2 * 60 * 60_000,
   4 * 60 * 60_000,
 ]
+/**
+ * While an endpoint is failing, a failure this recent stands in for an attempt: other deliveries
+ * wait instead of each spending up to the attempt timeout on a dead endpoint in the shared worker.
+ */
+const FAILING_ENDPOINT_PROBE_INTERVAL_MS = 60_000
 /**
  * A failure this long after the endpoint's previous one starts a new failing run rather than
  * extending the current one: longer than the widest retry gap (4 hours plus jitter), so one
@@ -99,42 +105,47 @@ export async function cancelPendingDeliveriesTx(
 
 /**
  * Creates one delivery per active endpoint subscribed to the event, each with its first attempt
- * queued. A replay inserts nothing, because each event has at most one fan-out delivery per
- * endpoint. Returns how many deliveries it created.
+ * queued, unless the organization's plan no longer includes webhooks. A replay inserts nothing,
+ * because each event has at most one fan-out delivery per endpoint. Returns how many deliveries
+ * it created.
  */
 export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<number> {
-  const [event] = await db
+  const rows = await db
     .select({
       organizationId: organizationWebhookEvent.organizationId,
-      type: organizationWebhookEvent.type,
+      endpointId: organizationWebhookEndpoint.id,
     })
     .from(organizationWebhookEvent)
-    .where(eq(organizationWebhookEvent.id, eventId))
-    .limit(1)
-  if (!event) return 0
-
-  const endpoints = await db
-    .select({ id: organizationWebhookEndpoint.id })
-    .from(organizationWebhookEndpoint)
-    .where(
+    .leftJoin(
+      organizationWebhookEndpoint,
       and(
-        eq(organizationWebhookEndpoint.organizationId, event.organizationId),
+        eq(organizationWebhookEndpoint.organizationId, organizationWebhookEvent.organizationId),
         eq(organizationWebhookEndpoint.status, 'active'),
-        arrayContains(organizationWebhookEndpoint.eventTypes, [event.type])
+        sql`${organizationWebhookEvent.type} = any(${organizationWebhookEndpoint.eventTypes})`
       )
     )
-  if (endpoints.length === 0) return 0
+    .where(eq(organizationWebhookEvent.id, eventId))
+  const organizationId = rows[0]?.organizationId
+  const endpointIds = rows.flatMap(({ endpointId }) => (endpointId ? [endpointId] : []))
+  if (!organizationId || endpointIds.length === 0) return 0
+  if (!(await isOrganizationWebhooksEntitled(organizationId))) {
+    logger.info('Skipped organization webhook fan-out for an organization without the plan', {
+      eventId,
+      organizationId,
+    })
+    return 0
+  }
 
   const now = new Date()
   return db.transaction(async (tx) => {
     const created = await tx
       .insert(organizationWebhookDelivery)
       .values(
-        endpoints.map((endpoint) => ({
+        endpointIds.map((endpointId) => ({
           id: generateId(),
           eventId,
-          endpointId: endpoint.id,
-          organizationId: event.organizationId,
+          endpointId,
+          organizationId,
           nextAttemptAt: now,
           expiresAt: deliveryWindowEnd(now),
         }))
@@ -160,6 +171,8 @@ async function loadDeliveryTarget(deliveryId: string) {
       payload: organizationWebhookEvent.payload,
       url: organizationWebhookEndpoint.url,
       endpointStatus: organizationWebhookEndpoint.status,
+      failingSince: organizationWebhookEndpoint.failingSince,
+      lastFailureAt: organizationWebhookEndpoint.lastFailureAt,
       encryptedSecret: organizationWebhookEndpoint.encryptedSecret,
       previousEncryptedSecret: organizationWebhookEndpoint.previousEncryptedSecret,
       previousSecretExpiresAt: organizationWebhookEndpoint.previousSecretExpiresAt,
@@ -394,14 +407,38 @@ async function disableFailingEndpointTx(
   })
 }
 
+/** When to come back to a delivery, and whether that wait spends one of its outbox attempts. */
+interface DeliveryRetry {
+  retryInMs: number
+  consumeAttempt: boolean
+}
+
 /**
- * Makes one attempt of a pending delivery and records it. Returns how long to wait before the
- * next attempt, or null when the delivery is settled or no longer pending.
+ * Holds a delivery back without an attempt while its endpoint failed within the last minute. The
+ * delivery's own attempts and 24-hour window are untouched; only its next attempt moves.
+ */
+async function holdForFailingEndpoint(target: DeliveryTarget, now: Date): Promise<DeliveryRetry> {
+  const retryInMs = retryDelayMs(Math.max(target.attempts, 1))
+  await db
+    .update(organizationWebhookDelivery)
+    .set({ nextAttemptAt: new Date(now.getTime() + retryInMs) })
+    .where(
+      and(
+        eq(organizationWebhookDelivery.id, target.id),
+        eq(organizationWebhookDelivery.status, 'pending')
+      )
+    )
+  return { retryInMs, consumeAttempt: false }
+}
+
+/**
+ * Makes one attempt of a pending delivery and records it. Returns when to come back, or null when
+ * the delivery is settled or no longer pending.
  */
 export async function attemptOrganizationWebhookDelivery(
   deliveryId: string,
   signal: AbortSignal
-): Promise<number | null> {
+): Promise<DeliveryRetry | null> {
   const target = await loadDeliveryTarget(deliveryId)
   if (!target || target.status !== 'pending') return null
 
@@ -413,6 +450,13 @@ export async function attemptOrganizationWebhookDelivery(
   if (now >= target.expiresAt) {
     await closeDelivery(target.id, 'failed', now)
     return null
+  }
+  if (
+    target.failingSince &&
+    target.lastFailureAt &&
+    now.getTime() - target.lastFailureAt.getTime() < FAILING_ENDPOINT_PROBE_INTERVAL_MS
+  ) {
+    return holdForFailingEndpoint(target, now)
   }
 
   signal.throwIfAborted()
@@ -429,5 +473,6 @@ export async function attemptOrganizationWebhookDelivery(
     endpointId: target.endpointId,
     status: outcome.status,
   })
-  return recordFailedAttempt(target, outcome, attemptedAt)
+  const retryInMs = await recordFailedAttempt(target, outcome, attemptedAt)
+  return retryInMs === null ? null : { retryInMs, consumeAttempt: true }
 }

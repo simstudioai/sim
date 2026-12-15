@@ -203,7 +203,6 @@ export async function renderScheduleDisabledEmail(params: {
 
 /** Renders the email telling organization admins that Sim turned off a failing webhook endpoint. */
 export async function renderOrganizationWebhookDisabledEmail(params: {
-  recipientName?: string
   organizationName: string
   endpointLabel: string
 }): Promise<string> {

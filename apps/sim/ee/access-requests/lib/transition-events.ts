@@ -20,6 +20,7 @@ export async function enqueueAccessRequestTransitionTx(
   executor: DbOrTx,
   row: AccessRequestRow
 ): Promise<void> {
+  const request = { id: row.id, requesterId: row.requesterId, workspaceId: row.workspaceId }
   if (row.status === 'pending') {
     await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
       requestId: row.id,
@@ -29,9 +30,7 @@ export async function enqueueAccessRequestTransitionTx(
       type: 'access_request.created',
       data: {
         accessRequest: {
-          id: row.id,
-          requesterId: row.requesterId,
-          workspaceId: row.workspaceId,
+          ...request,
           target: storedAccessRequestTargetSchema.parse(row.target),
           status: 'pending',
           createdAt: row.createdAt.toISOString(),
@@ -49,9 +48,7 @@ export async function enqueueAccessRequestTransitionTx(
     type: 'access_request.decided',
     data: {
       accessRequest: {
-        id: row.id,
-        requesterId: row.requesterId,
-        workspaceId: row.workspaceId,
+        ...request,
         status: row.status,
         decidedBy: row.decidedBy,
         decidedAt: (row.decidedAt ?? row.updatedAt).toISOString(),

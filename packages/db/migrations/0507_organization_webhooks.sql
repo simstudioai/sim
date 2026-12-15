@@ -4,9 +4,9 @@
 -- reads the function and trigger statements below, from the first function to COMMIT, and applies
 -- them to push-managed databases.
 --
--- Additive: three new tables, two new functions, and two new row triggers on `permissions` that
--- write only to the new tables and `outbox_event`. The deployed app never reads the new tables, and
--- the triggers do nothing until an organization registers an endpoint.
+-- Additive: three new tables, three new functions, and two new statement triggers on `permissions`
+-- that write only to the new tables and `outbox_event`. The deployed app never reads the new
+-- tables, and the triggers record nothing until an organization registers an endpoint.
 --
 -- An earlier migration in the same deploy may COMMIT the runner's batch transaction, so this one
 -- opens its own: the triggers never exist without the tables and function they write to. Every
@@ -134,53 +134,70 @@ $$ LANGUAGE plpgsql;
 
 -- Workspace membership is a `permissions` row with entity_type 'workspace': inserting one adds a
 -- member and deleting one (including the cascade from deleting the user) removes one. A
--- permission-level UPDATE emits nothing, and a row an ON CONFLICT clause skips never fires.
-CREATE OR REPLACE FUNCTION organization_webhook_workspace_member_change()
+-- permission-level UPDATE emits nothing, and a row an ON CONFLICT clause skips is not in the
+-- transition table. Statement-level, so one set-based query per statement keeps only the rows of
+-- organizations with an active subscribed endpoint before any event is recorded.
+CREATE OR REPLACE FUNCTION organization_webhook_workspace_members_added()
 RETURNS TRIGGER AS $$
-DECLARE
-    v_organization_id text;
 BEGIN
-    IF TG_OP = 'INSERT' THEN
-        SELECT organization_id INTO v_organization_id FROM workspace WHERE id = NEW.entity_id;
-        IF v_organization_id IS NOT NULL THEN
-            PERFORM enqueue_organization_webhook_event(
-                v_organization_id,
-                'workspace.member.added',
-                jsonb_build_object(
-                    'workspaceId', NEW.entity_id,
-                    'userId', NEW.user_id,
-                    'permission', NEW.permission_type::text
-                )
-            );
-        END IF;
-    ELSE
-        SELECT organization_id INTO v_organization_id FROM workspace WHERE id = OLD.entity_id;
-        IF v_organization_id IS NOT NULL THEN
-            PERFORM enqueue_organization_webhook_event(
-                v_organization_id,
-                'workspace.member.removed',
-                jsonb_build_object('workspaceId', OLD.entity_id, 'userId', OLD.user_id)
-            );
-        END IF;
-    END IF;
+    PERFORM enqueue_organization_webhook_event(
+        w.organization_id,
+        'workspace.member.added',
+        jsonb_build_object(
+            'workspaceId', r.entity_id,
+            'userId', r.user_id,
+            'permission', r.permission_type::text
+        )
+    )
+    FROM new_rows r
+    JOIN workspace w ON w.id = r.entity_id
+    WHERE r.entity_type = 'workspace'
+      AND EXISTS (
+          SELECT 1 FROM organization_webhook_endpoint e
+          WHERE e.organization_id = w.organization_id
+            AND e.status = 'active'
+            AND 'workspace.member.added' = ANY (e.event_types)
+      );
     RETURN NULL;
 END;
 $$ LANGUAGE plpgsql;
 --> statement-breakpoint
 
-DROP TRIGGER IF EXISTS permissions_organization_webhook_insert_trigger ON permissions;--> statement-breakpoint
-CREATE TRIGGER permissions_organization_webhook_insert_trigger
-    AFTER INSERT ON permissions
-    FOR EACH ROW
-    WHEN (NEW.entity_type = 'workspace')
-    EXECUTE FUNCTION organization_webhook_workspace_member_change();
+CREATE OR REPLACE FUNCTION organization_webhook_workspace_members_removed()
+RETURNS TRIGGER AS $$
+BEGIN
+    PERFORM enqueue_organization_webhook_event(
+        w.organization_id,
+        'workspace.member.removed',
+        jsonb_build_object('workspaceId', r.entity_id, 'userId', r.user_id)
+    )
+    FROM old_rows r
+    JOIN workspace w ON w.id = r.entity_id
+    WHERE r.entity_type = 'workspace'
+      AND EXISTS (
+          SELECT 1 FROM organization_webhook_endpoint e
+          WHERE e.organization_id = w.organization_id
+            AND e.status = 'active'
+            AND 'workspace.member.removed' = ANY (e.event_types)
+      );
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
 --> statement-breakpoint
-DROP TRIGGER IF EXISTS permissions_organization_webhook_delete_trigger ON permissions;--> statement-breakpoint
-CREATE TRIGGER permissions_organization_webhook_delete_trigger
+
+-- CREATE OR REPLACE TRIGGER (PostgreSQL 14+) takes SHARE ROW EXCLUSIVE on `permissions`, which
+-- leaves reads running; DROP TRIGGER would take ACCESS EXCLUSIVE.
+CREATE OR REPLACE TRIGGER permissions_organization_webhook_insert_trigger
+    AFTER INSERT ON permissions
+    REFERENCING NEW TABLE AS new_rows
+    FOR EACH STATEMENT
+    EXECUTE FUNCTION organization_webhook_workspace_members_added();
+--> statement-breakpoint
+CREATE OR REPLACE TRIGGER permissions_organization_webhook_delete_trigger
     AFTER DELETE ON permissions
-    FOR EACH ROW
-    WHEN (OLD.entity_type = 'workspace')
-    EXECUTE FUNCTION organization_webhook_workspace_member_change();
+    REFERENCING OLD TABLE AS old_rows
+    FOR EACH STATEMENT
+    EXECUTE FUNCTION organization_webhook_workspace_members_removed();
 --> statement-breakpoint
 
 COMMIT;

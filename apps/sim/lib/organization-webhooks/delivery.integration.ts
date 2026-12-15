@@ -19,7 +19,14 @@ import {
 } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, like } from 'drizzle-orm'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+const plan = vi.hoisted(() => ({ entitled: true }))
+vi.mock('@/lib/billing/core/subscription', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/billing/core/subscription')>()),
+  isOrganizationFeatureEntitled: async () => plan.entitled,
+}))
+
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import {
@@ -143,6 +150,14 @@ async function attempt(deliveryId: string) {
   return processOutboxEventById(id, organizationWebhookOutboxHandlers)
 }
 
+/** Ages the endpoint's last failure past the one-minute window in which it holds deliveries back. */
+async function outlastProbeInterval(webhookId: string) {
+  await db
+    .update(organizationWebhookEndpoint)
+    .set({ lastFailureAt: new Date(Date.now() - 2 * 60_000) })
+    .where(eq(organizationWebhookEndpoint.id, webhookId))
+}
+
 async function readDelivery(deliveryId: string) {
   const [row] = await db
     .select()
@@ -190,6 +205,7 @@ describe('organization webhooks in PostgreSQL', () => {
   })
 
   afterEach(async () => {
+    plan.entitled = true
     respond = (response) => response.writeHead(200).end()
     received.length = 0
     const events = await db
@@ -368,6 +384,7 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
 
       respond = (response) => response.writeHead(204).end()
+      await outlastProbeInterval(endpoint.id)
       expect(await attempt(deliveryId)).toBe('completed')
       expect(await readDelivery(deliveryId)).toMatchObject({
         status: 'succeeded',
@@ -394,6 +411,78 @@ describe('organization webhooks in PostgreSQL', () => {
         })
       }
       expect(received[1].body).toBe(received[0].body)
+    })
+
+    it('sends one attempt a minute to a failing endpoint and holds the rest without spending them', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const deliveries = [await emitAndFanOut(), await emitAndFanOut(), await emitAndFanOut()].map(
+        ({ deliveryIds }) => deliveryIds[0]
+      )
+
+      expect(await attempt(deliveries[0])).toBe('pending')
+      for (const id of deliveries.slice(1)) expect(await attempt(id)).toBe('pending')
+      expect(received).toHaveLength(1)
+      for (const id of deliveries.slice(1)) {
+        const held = await readDelivery(id)
+        expect(held).toMatchObject({ status: 'pending', attempts: 0, lastAttemptAt: null })
+        expect(held.nextAttemptAt?.getTime()).toBeGreaterThan(Date.now() + 40_000)
+        const [outboxRow] = await db
+          .select({ attempts: outboxEvent.attempts })
+          .from(outboxEvent)
+          .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`))
+        expect(outboxRow.attempts).toBe(0)
+      }
+
+      await outlastProbeInterval(endpoint.id)
+      expect(await attempt(deliveries[1])).toBe('pending')
+      expect(received).toHaveLength(2)
+      expect((await readDelivery(deliveries[1])).attempts).toBe(1)
+    })
+
+    it('fans out nothing while the plan lacks webhooks, without turning endpoints off', async () => {
+      const endpoint = await createEndpoint()
+      plan.entitled = false
+
+      const eventId = await emitOrganizationWebhookEventTx(db, {
+        organizationId,
+        type: 'access_request.created',
+        data: {
+          accessRequest: {
+            id: generateId(),
+            requesterId: memberId,
+            workspaceId: null,
+            target: { kind: 'usage_limit', id: 'member' },
+            status: 'pending',
+            createdAt: new Date().toISOString(),
+          },
+        },
+      })
+      expect(
+        await processOutboxEventById(
+          `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${eventId}`,
+          organizationWebhookOutboxHandlers
+        )
+      ).toBe('completed')
+      expect(
+        await db
+          .select({ id: organizationWebhookDelivery.id })
+          .from(organizationWebhookDelivery)
+          .where(eq(organizationWebhookDelivery.endpointId, endpoint.id))
+      ).toEqual([])
+      expect((await readEndpoint(endpoint.id)).status).toBe('active')
+      await expect(createEndpoint()).rejects.toMatchObject({
+        detailCode: 'ENTERPRISE_PLAN_REQUIRED',
+      })
+      await expect(
+        updateOrganizationWebhook.execute({
+          principal: session(ownerId),
+          input: { organizationId, webhookId: endpoint.id, description: 'Renamed' },
+        })
+      ).rejects.toMatchObject({ detailCode: 'ENTERPRISE_PLAN_REQUIRED' })
+
+      plan.entitled = true
+      expect((await emitAndFanOut()).deliveryIds).toHaveLength(1)
     })
 
     it('counts a redirect as a failed attempt without following it', async () => {

@@ -1,11 +1,7 @@
-import { AuditAction, AuditResourceType } from '@sim/audit'
+import { AuditAction } from '@sim/audit'
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import {
-  organizationWebhookDelivery,
-  organizationWebhookEndpoint,
-  organizationWebhookEvent,
-} from '@sim/db/schema'
+import { organizationWebhookDelivery, organizationWebhookEvent } from '@sim/db/schema'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
@@ -21,12 +17,15 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
-import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
 import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
+import {
+  loadOrganizationWebhookEndpoint,
+  recordOrganizationWebhookAuditTx,
+} from '@/lib/organization-webhooks/application/scope'
 import { deliveryWindowEnd, enqueueDeliveryAttemptTx } from '@/lib/organization-webhooks/deliveries'
 
 const PENDING_UNIQUE_INDEX = 'organization_webhook_delivery_pending_unique'
@@ -82,20 +81,6 @@ const deliveryKeys = [
   textKey(organizationWebhookDelivery.id, (row: DeliveryRow) => row.id),
 ]
 
-async function assertEndpointInOrganization(organizationId: string, webhookId: string) {
-  const [endpoint] = await db
-    .select({ id: organizationWebhookEndpoint.id })
-    .from(organizationWebhookEndpoint)
-    .where(
-      and(
-        eq(organizationWebhookEndpoint.id, webhookId),
-        eq(organizationWebhookEndpoint.organizationId, organizationId)
-      )
-    )
-    .limit(1)
-  if (!endpoint) throw new OrchestrationError('not_found', 'Webhook endpoint not found')
-}
-
 interface ListDeliveriesInput {
   organizationId: string
   webhookId: string
@@ -109,24 +94,26 @@ interface ListDeliveriesInput {
 export const listOrganizationWebhookDeliveries = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.listDeliveries,
   async execute({ input }: { input: ListDeliveriesInput }) {
-    await assertEndpointInOrganization(input.organizationId, input.webhookId)
-    const rows = await db
-      .select(deliveryColumns)
-      .from(organizationWebhookDelivery)
-      .innerJoin(
-        organizationWebhookEvent,
-        eq(organizationWebhookEvent.id, organizationWebhookDelivery.eventId)
-      )
-      .where(
-        and(
-          eq(organizationWebhookDelivery.endpointId, input.webhookId),
-          eq(organizationWebhookDelivery.organizationId, input.organizationId),
-          input.status ? eq(organizationWebhookDelivery.status, input.status) : undefined,
-          resumeKeyset(deliveryKeys, input.cursorKeys, input.sortOrder)
+    const [, rows] = await Promise.all([
+      loadOrganizationWebhookEndpoint(db, input),
+      db
+        .select(deliveryColumns)
+        .from(organizationWebhookDelivery)
+        .innerJoin(
+          organizationWebhookEvent,
+          eq(organizationWebhookEvent.id, organizationWebhookDelivery.eventId)
         )
-      )
-      .orderBy(...keysetOrderBy(deliveryKeys, input.sortOrder))
-      .limit(input.limit + 1)
+        .where(
+          and(
+            eq(organizationWebhookDelivery.endpointId, input.webhookId),
+            eq(organizationWebhookDelivery.organizationId, input.organizationId),
+            input.status ? eq(organizationWebhookDelivery.status, input.status) : undefined,
+            resumeKeyset(deliveryKeys, input.cursorKeys, input.sortOrder)
+          )
+        )
+        .orderBy(...keysetOrderBy(deliveryKeys, input.sortOrder))
+        .limit(input.limit + 1),
+    ])
     const page = keysetPage(deliveryKeys, rows, input.limit)
     return { data: page.data.map(presentDelivery), nextCursorKeys: page.nextCursorKeys }
   },
@@ -156,21 +143,7 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
   }): Promise<V2OrganizationWebhookDelivery> {
     try {
       return await db.transaction(async (tx) => {
-        const [endpoint] = await tx
-          .select({
-            id: organizationWebhookEndpoint.id,
-            status: organizationWebhookEndpoint.status,
-          })
-          .from(organizationWebhookEndpoint)
-          .where(
-            and(
-              eq(organizationWebhookEndpoint.id, input.webhookId),
-              eq(organizationWebhookEndpoint.organizationId, input.organizationId)
-            )
-          )
-          .limit(1)
-          .for('update')
-        if (!endpoint) throw new OrchestrationError('not_found', 'Webhook endpoint not found')
+        const endpoint = await loadOrganizationWebhookEndpoint(tx, input, { forUpdate: true })
 
         const [source] = await tx
           .select({
@@ -212,19 +185,12 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
           })
           .returning()
         await enqueueDeliveryAttemptTx(tx, created.id)
-        await recordUseCaseAuditTx(
+        await recordOrganizationWebhookAuditTx(
           tx,
+          organizationWebhookOperations.redeliver,
+          { organizationId: input.organizationId, principal, request },
           {
-            operation: organizationWebhookOperations.redeliver,
-            workspaceId: null,
-            organizationId: input.organizationId,
-            principal,
-            request,
-          },
-          {
-            workspaceId: null,
             action: AuditAction.ORGANIZATION_WEBHOOK_REDELIVERY_REQUESTED,
-            resourceType: AuditResourceType.ORGANIZATION_WEBHOOK,
             resourceId: endpoint.id,
             description: 'Requested an organization webhook redelivery',
             metadata: {

@@ -12214,7 +12214,7 @@
       "patch": {
         "operationId": "updateOrganizationWebhook",
         "summary": "Update organization webhook",
-        "description": "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries; turning it back on requires the Enterprise plan. Requires organization Admin access, or an organization API key with `webhooks:manage`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Change an endpoint's URL, event types or description, or turn it off or on. Omitted fields remain unchanged. Turning it off cancels its pending deliveries. Requires organization Admin access, or an organization API key with `webhooks:manage`. Requires the Enterprise plan. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "organizations.webhooks.update",
         "x-oauth-scope": "api:write",
         "tags": ["Organizations"],
