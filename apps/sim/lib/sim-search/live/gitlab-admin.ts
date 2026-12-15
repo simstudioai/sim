@@ -537,6 +537,11 @@ const groupCursorSchema = z
     capped: z.boolean(),
     /** A collection failed and was left out, so every later page is partial too. */
     skipped: z.boolean().optional(),
+    /**
+     * Each collection's share of the page, fixed for the search so its page numbers stay aligned;
+     * absent on cursors issued when every collection read a full page.
+     */
+    collectionPageSize: z.number().int().min(1).max(100).optional(),
     positions: z
       .array(
         z
@@ -683,6 +688,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       cursor = {
         revision: stored.revision,
         pageSize: search.limit,
+        collectionPageSize: Math.ceil(search.limit / kinds.length),
         kinds,
         nextKind: 0,
         capped: false,
@@ -707,6 +713,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (!position || !kind) return []
       const query: NativeSearchInput = {
         ...search,
+        limit: cursor.collectionPageSize ?? search.limit,
         native: {
           provider: 'gitlab',
           query: search.query,

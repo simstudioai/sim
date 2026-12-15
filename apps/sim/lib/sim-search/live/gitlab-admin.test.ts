@@ -404,6 +404,28 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     expect(page.documents.map((document) => document.kind).sort()).toEqual([...kinds].sort())
     expect(page.partial).toBe(false)
   })
+  it('gives each collection an equal share of the page, kept on later pages', async () => {
+    mocks.search.mockImplementation(async (_client, input) =>
+      kindOf(input) === 'issues' ? { ...hit('issues'), nextCursor: '2' } : hit(kindOf(input))
+    )
+    const sources = await session(groupConfig)
+    const first = await sources.search({ query: 'atlas', limit: 10, scopes: [] })
+    const kinds = mocks.search.mock.calls.length
+    const share = Math.ceil(10 / kinds)
+    expect(mocks.search.mock.calls.map(([, input]) => input.limit)).toEqual(
+      Array(kinds).fill(share)
+    )
+    mocks.search.mockClear()
+    await sources.search({
+      query: 'atlas',
+      limit: 10,
+      scopes: [],
+      native: { provider: 'gitlab', query: 'atlas', cursor: first.nextCursor },
+    })
+    expect(mocks.search.mock.calls.map(([, input]) => [kindOf(input), input.limit])).toEqual([
+      ['issues', share],
+    ])
+  })
   it('keeps the other collections’ results when one group search fails', async () => {
     mocks.search.mockImplementation(async (_client, input) => {
       if (kindOf(input) === 'code')
@@ -520,8 +542,12 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       },
     })
     expect(
-      mocks.search.mock.calls.map(([, input, scope]) => [input.native.cursor, groupScope(scope)])
-    ).toEqual([['3', 7]])
+      mocks.search.mock.calls.map(([, input, scope]) => [
+        input.native.cursor,
+        input.limit,
+        groupScope(scope),
+      ])
+    ).toEqual([['3', 10, 7]])
   })
 })
 
