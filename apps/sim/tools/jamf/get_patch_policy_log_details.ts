@@ -75,15 +75,15 @@ export const jamfGetPatchPolicyLogDetailsTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          attemptNumber: { type: 'number', description: 'Attempt number' },
+          attemptNumber: { type: 'number', description: 'Attempt number', nullable: true },
           actions: {
             type: 'array',
             description: 'Steps of the attempt, in order',
             items: {
               type: 'object',
               properties: {
-                actionOrder: { type: 'number', description: 'Step number' },
-                action: { type: 'string', description: 'What the step did' },
+                actionOrder: { type: 'number', description: 'Step number', nullable: true },
+                action: { type: 'string', description: 'What the step did', nullable: true },
               },
             },
           },

@@ -460,7 +460,6 @@ export interface JamfListPatchPoliciesResponse extends ToolResponse {
 
 export interface JamfGetPatchPolicyLogsParams extends JamfAuth, JamfPaged {
   patchPolicyId: string
-  status?: string
   computerId?: string
 }
 
@@ -536,11 +535,22 @@ export interface JamfGetPolicyResponse extends ToolResponse {
         computerGroups: JamfNamedRef[]
         buildings: JamfNamedRef[]
         departments: JamfNamedRef[]
+        limitToUserGroups: string[]
+        limitations: {
+          users: JamfNamedRef[]
+          userGroups: JamfNamedRef[]
+          networkSegments: JamfNamedRef[]
+          ibeacons: JamfNamedRef[]
+        }
         exclusions: {
           computers: JamfNamedRef[]
           computerGroups: JamfNamedRef[]
           buildings: JamfNamedRef[]
           departments: JamfNamedRef[]
+          users: string[]
+          userGroups: JamfNamedRef[]
+          networkSegments: JamfNamedRef[]
+          ibeacons: JamfNamedRef[]
         }
       }
       selfService: {

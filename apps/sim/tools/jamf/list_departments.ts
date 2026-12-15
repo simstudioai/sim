@@ -52,8 +52,8 @@ export const jamfListDepartmentsTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'Department ID' },
-          name: { type: 'string', description: 'Name' },
+          id: { type: 'string', description: 'Department ID', nullable: true },
+          name: { type: 'string', description: 'Name', nullable: true },
         },
       },
     },

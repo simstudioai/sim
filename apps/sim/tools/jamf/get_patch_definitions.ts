@@ -70,21 +70,30 @@ export const jamfGetPatchDefinitionsTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          version: { type: 'string', description: 'Version' },
-          minimumOperatingSystem: { type: 'string', description: 'Oldest macOS it installs on' },
-          releaseDate: { type: 'string', description: 'Release date' },
-          rebootRequired: { type: 'boolean', description: 'Whether installing restarts the Mac' },
+          version: { type: 'string', description: 'Version', nullable: true },
+          minimumOperatingSystem: {
+            type: 'string',
+            description: 'Oldest macOS it installs on',
+            nullable: true,
+          },
+          releaseDate: { type: 'string', description: 'Release date', nullable: true },
+          rebootRequired: {
+            type: 'boolean',
+            description: 'Whether installing restarts the Mac',
+            nullable: true,
+          },
           killApps: {
             type: 'array',
             description: 'Apps that must quit before the update installs',
             items: {
               type: 'object',
-              properties: { appName: { type: 'string', description: 'App name' } },
+              properties: { appName: { type: 'string', description: 'App name', nullable: true } },
             },
           },
           absoluteOrderId: {
             type: 'string',
             description: "Position of the version in Jamf's ordering of the title",
+            nullable: true,
           },
         },
       },

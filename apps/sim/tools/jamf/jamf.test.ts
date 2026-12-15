@@ -202,20 +202,31 @@ function urlFor(tool: ToolConfig, input: Record<string, unknown>): URL {
 
 describe('Jamf find computers by application', () => {
   const tool = jamfTools.jamfFindComputersByApplicationTool
-  const mac = (id: number) => ({
-    computer: { id, name: `Mac ${id}`, udid: `U${id}`, serial_number: `S${id}` },
+  const computer = (id: number) => ({
+    id,
+    name: `Mac ${id}`,
+    udid: `U${id}`,
+    serial_number: `S${id}`,
   })
+  const installed: [string, number[]][] = [
+    ['9.9', [1, 2]],
+    ['9.10', [3]],
+    ['9.10.0.1', [4]],
+    ['9', [2]],
+    ['9.10 (Official Build)', [5]],
+    ['9.10.0', [6]],
+  ]
+  const everyMac = [1, 2, 3, 4, 5, 6]
+  /** The shape Jamf documents: lists held under one key, a version's Macs each wrapped. */
   const reply = {
     computer_applications: {
-      versions: [
-        { version: { number: '9.9', computers: [mac(1), mac(2)] } },
-        { version: { number: '9.10', computers: [mac(3)] } },
-        { version: { number: '9.10.0.1', computers: [mac(4)] } },
-        { version: { number: '9', computers: [mac(2)] } },
-        { version: { number: '9.10 (Official Build)', computers: [mac(5)] } },
-        { version: { number: '9.10.0', computers: [mac(6)] } },
-      ],
-      unique_computers: [mac(1), mac(2), mac(3), mac(4), mac(5), mac(6)],
+      versions: {
+        version: installed.map(([number, ids]) => ({
+          number,
+          computers: ids.map((id) => ({ computer: computer(id) })),
+        })),
+      },
+      unique_computers: { computer: everyMac.map(computer) },
     },
   }
   const matching = async (belowVersion: string) => {
@@ -244,6 +255,27 @@ describe('Jamf find computers by application', () => {
     expect(output?.matchingComputers).toBeNull()
     expect(output?.unparsedVersions).toBeNull()
     expect(output?.uniqueComputers).toHaveLength(6)
+  })
+
+  it('also reads the bare lists other Classic responses use', async () => {
+    const bare = {
+      computer_applications: {
+        versions: installed.map(([number, ids]) => ({
+          version: { number, computers: ids.map((id) => ({ computer: computer(id) })) },
+        })),
+        unique_computers: everyMac.map((id) => ({ computer: computer(id) })),
+      },
+    }
+    const output = await outputOf(tool, bare, { applicationName: 'App.app', belowVersion: '9.10' })
+    expect(output?.uniqueComputers).toHaveLength(6)
+    expect(output?.matchingComputers.map((mac: { id: number }) => mac.id)).toEqual([1, 2])
+  })
+
+  it('refuses a version list it cannot read, rather than reporting no Macs', async () => {
+    const unreadable = { computer_applications: { versions: { version: { number: '9.9' } } } }
+    await expect(outputOf(tool, unreadable, { applicationName: 'App.app' })).rejects.toThrow(
+      'unexpected response'
+    )
   })
 
   it.each([
@@ -305,12 +337,10 @@ describe('Jamf patch filters', () => {
     expect(() => urlFor(tool, { titleId: '4', version: '12"' })).toThrow('quote')
   })
 
-  it('filters patch policy logs on a known status only', () => {
+  it('filters patch policy logs only on a field Jamf lets them be filtered on', () => {
     const tool = jamfTools.jamfGetPatchPolicyLogsTool
-    expect(urlFor(tool, { status: 'failed', computerId: '7' }).searchParams.get('filter')).toBe(
-      'statusEnum=="FAILED";deviceId=="7"'
-    )
-    expect(() => urlFor(tool, { status: 'BROKEN' })).toThrow('Status must be one of')
+    const url = urlFor(tool, { computerId: '7', status: 'FAILED' })
+    expect(url.searchParams.get('filter')).toBe('deviceId=="7"')
   })
 })
 
@@ -351,7 +381,7 @@ describe('Jamf reference reads', () => {
     expect(script.scriptContentsTruncated).toBe(true)
   })
 
-  it('reads a Classic policy, including one without scripts or packages', async () => {
+  it('reads a Classic policy, with every scope limit and exclusion, and without scripts or packages', async () => {
     const tool = jamfTools.jamfGetPolicyTool
     const output = await outputOf(tool, {
       policy: {
@@ -367,7 +397,12 @@ describe('Jamf reference reads', () => {
         scope: {
           all_computers: false,
           computer_groups: [{ computer_group: { id: 12, name: 'Pilot' } }],
-          exclusions: { computers: [{ computer: { id: 7, name: 'Kiosk' } }] },
+          limit_to_users: { user_groups: [{ user_group: 'Teachers' }] },
+          limitations: { network_segments: [{ network_segment: { id: 3, name: 'Lab' } }] },
+          exclusions: {
+            computers: [{ computer: { id: 7, name: 'Kiosk' } }],
+            users: [{ user: { name: 'guest' } }, { name: 'visitor' }],
+          },
         },
         printers: [{ printer: { id: 1, name: 'Lobby' } }],
       },
@@ -377,7 +412,13 @@ describe('Jamf reference reads', () => {
       general: { triggers: { checkin: true, customEvent: 'installZoom' }, site: null },
       scope: {
         computerGroups: [{ id: 12, name: 'Pilot' }],
-        exclusions: { computers: [{ id: 7, name: 'Kiosk' }], computerGroups: [] },
+        limitToUserGroups: ['Teachers'],
+        limitations: { networkSegments: [{ id: 3, name: 'Lab' }], users: [] },
+        exclusions: {
+          computers: [{ id: 7, name: 'Kiosk' }],
+          computerGroups: [],
+          users: ['guest', 'visitor'],
+        },
       },
       scripts: [],
       packages: [],

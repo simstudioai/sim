@@ -55,11 +55,23 @@ export const jamfGetPatchSummaryTool: ToolConfig<
       type: 'object',
       description: 'Patch status of the title',
       properties: {
-        title: { type: 'string', description: 'Title name' },
-        latestVersion: { type: 'string', description: 'Latest version Jamf knows of' },
-        releaseDate: { type: 'string', description: 'When the latest version was released' },
-        upToDate: { type: 'number', description: 'Macs on the latest version' },
-        outOfDate: { type: 'number', description: 'Macs behind the latest version' },
+        title: { type: 'string', description: 'Title name', nullable: true },
+        latestVersion: {
+          type: 'string',
+          description: 'Latest version Jamf knows of',
+          nullable: true,
+        },
+        releaseDate: {
+          type: 'string',
+          description: 'When the latest version was released',
+          nullable: true,
+        },
+        upToDate: { type: 'number', description: 'Macs on the latest version', nullable: true },
+        outOfDate: {
+          type: 'number',
+          description: 'Macs behind the latest version',
+          nullable: true,
+        },
       },
     },
   },

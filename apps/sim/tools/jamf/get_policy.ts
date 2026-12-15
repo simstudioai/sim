@@ -1,5 +1,5 @@
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
-import { toRecord, toRecordOrNull } from '@sim/utils/object'
+import { isRecordLike, toRecord, toRecordOrNull } from '@sim/utils/object'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfGetPolicyParams, JamfGetPolicyResponse } from '@/tools/jamf/types'
 import {
@@ -32,6 +32,22 @@ function namedRefs(value: unknown, key: string): NamedRef[] {
   }))
 }
 
+/**
+ * Names from a Classic list whose entries carry no id: excluded users (`{ user: { name } }`) and the
+ * user groups a policy is limited to (`{ user_group: 'Teachers' }`). As in `jamfClassicList`, an
+ * entry may also come without its wrapper, and a list that is present but not an array is refused.
+ */
+function names(value: unknown, key: string): string[] {
+  if (value === undefined || value === null || value === '') return []
+  if (!Array.isArray(value)) throw new Error('Jamf Pro returned an unexpected response')
+  return value.flatMap((entry) => {
+    const record = toRecord(entry)
+    const item = key in record ? record[key] : record
+    const name = toStringOrNull(isRecordLike(item) ? item.name : item)
+    return name ? [name] : []
+  })
+}
+
 /** The scoping targets a policy's scope and its exclusions share. */
 function targets(scope: Record<string, unknown>) {
   return {
@@ -42,10 +58,21 @@ function targets(scope: Record<string, unknown>) {
   }
 }
 
+/** Targets that narrow a scope or exclude from it beyond Macs and their places. */
+function userAndNetworkTargets(scope: Record<string, unknown>) {
+  return {
+    userGroups: namedRefs(scope.user_groups, 'user_group'),
+    networkSegments: namedRefs(scope.network_segments, 'network_segment'),
+    ibeacons: namedRefs(scope.ibeacons, 'ibeacon'),
+  }
+}
+
 /** Classic's policy in camelCase, without printers, dock items, account maintenance and disk encryption. */
 function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['output']['policy'] {
   const general = toRecord(policy.general)
   const scope = toRecord(policy.scope)
+  const limitations = toRecord(scope.limitations)
+  const exclusions = toRecord(scope.exclusions)
   const selfService = toRecord(policy.self_service)
   const userInteraction = toRecord(policy.user_interaction)
   return {
@@ -68,7 +95,16 @@ function readPolicy(policy: Record<string, unknown>): JamfGetPolicyResponse['out
     scope: {
       allComputers: toBooleanOrNull(scope.all_computers),
       ...targets(scope),
-      exclusions: targets(toRecord(scope.exclusions)),
+      limitToUserGroups: names(toRecord(scope.limit_to_users).user_groups, 'user_group'),
+      limitations: {
+        users: namedRefs(limitations.users, 'user'),
+        ...userAndNetworkTargets(limitations),
+      },
+      exclusions: {
+        ...targets(exclusions),
+        users: names(exclusions.users, 'user'),
+        ...userAndNetworkTargets(exclusions),
+      },
     },
     selfService: {
       enabled: toBooleanOrNull(selfService.use_for_self_service),
@@ -168,9 +204,20 @@ export const jamfGetPolicyTool: ToolConfig<JamfGetPolicyParams, JamfGetPolicyRes
             computerGroups: NAMED_REFS,
             buildings: NAMED_REFS,
             departments: NAMED_REFS,
+            limitToUserGroups: {
+              type: 'array',
+              description: 'Names of the user groups the policy is limited to',
+              items: { type: 'string', description: 'User group name' },
+            },
+            limitations: {
+              type: 'object',
+              description:
+                'Only Macs that also match these: users, userGroups, networkSegments, and ibeacons (each id, name)',
+            },
             exclusions: {
               type: 'object',
-              description: 'Excluded computers, computerGroups, buildings, and departments',
+              description:
+                'Excluded computers, computerGroups, buildings, departments, userGroups, networkSegments, and ibeacons (each id, name), and users (names)',
             },
           },
         },

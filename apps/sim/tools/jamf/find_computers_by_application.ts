@@ -7,15 +7,15 @@ import type {
 } from '@/tools/jamf/types'
 import {
   jamfAuthParams,
+  jamfClassicList,
   jamfClassicRecord,
   jamfOAuth,
-  jamfOptionalClassicList,
   jamfReadRequest,
   jamfText,
   jamfUrl,
   readJamfRecord,
 } from '@/tools/jamf/utils'
-import type { ToolConfig } from '@/tools/types'
+import type { OutputProperty, ToolConfig } from '@/tools/types'
 
 type ComputerRef = JamfFindComputersByApplicationResponse['output']['uniqueComputers'][number]
 
@@ -46,14 +46,40 @@ function belowLimit(params: JamfFindComputersByApplicationParams): number[] | nu
   return limit
 }
 
+/**
+ * A Classic list from this endpoint. Jamf documents `versions` and `unique_computers` as an object
+ * holding the entries under one key (`{ version: [...] }`), and a version's `computers` as a bare
+ * array; both forms are read for each, as the JSON is generated from XML. An empty element reads as
+ * none, and any other shape is refused, so an unexpected response never reads as no Macs.
+ */
+function wrappedList(value: unknown, key: string): unknown[] {
+  if (value === undefined || value === null || value === '') return []
+  if (Array.isArray(value)) return value
+  if (isRecordLike(value)) {
+    if (Object.keys(value).length === 0) return []
+    if (Array.isArray(value[key])) return value[key]
+  }
+  throw new Error('Jamf Pro returned an unexpected response')
+}
+
 function computers(value: unknown): ComputerRef[] {
-  return jamfOptionalClassicList(value, 'computer').map((computer) => ({
+  return jamfClassicList(wrappedList(value, 'computer'), 'computer').map((computer) => ({
     id: toNumberOrNull(computer.id),
     name: toStringOrNull(computer.name),
     udid: toStringOrNull(computer.udid),
     serialNumber: toStringOrNull(computer.serial_number),
   }))
 }
+
+const COMPUTER_ITEM = {
+  type: 'object',
+  properties: {
+    id: { type: 'number', description: 'Jamf Pro computer ID', nullable: true },
+    name: { type: 'string', description: 'Computer name', nullable: true },
+    udid: { type: 'string', description: 'UDID', nullable: true },
+    serialNumber: { type: 'string', description: 'Serial number', nullable: true },
+  },
+} as const satisfies NonNullable<OutputProperty['items']>
 
 export const jamfFindComputersByApplicationTool: ToolConfig<
   JamfFindComputersByApplicationParams,
@@ -106,10 +132,10 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
   },
   transformResponse: async (response, params) => {
     const record = jamfClassicRecord(await readJamfRecord(response), 'computer_applications')
-    if (!Array.isArray(record.versions)) {
+    if (record.versions === undefined) {
       throw new Error('Jamf Pro returned an unexpected response')
     }
-    const versions = record.versions.map((entry) => {
+    const versions = wrappedList(record.versions, 'version').map((entry) => {
       const item = toRecord(entry)
       const version = isRecordLike(item.version) ? item.version : item
       return { number: toStringOrNull(version.number), computers: computers(version.computers) }
@@ -151,27 +177,31 @@ export const jamfFindComputersByApplicationTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          number: { type: 'string', description: 'Version' },
+          number: { type: 'string', description: 'Version', nullable: true },
           computers: {
             type: 'array',
-            description: 'Macs on this version (id, name, udid, serialNumber)',
+            description: 'Macs on this version',
+            items: COMPUTER_ITEM,
           },
         },
       },
     },
     uniqueComputers: {
       type: 'array',
-      description: 'Every Mac with the app, once each (id, name, udid, serialNumber)',
+      description: 'Every Mac with the app, once each',
+      items: COMPUTER_ITEM,
     },
     matchingComputers: {
       type: 'array',
       description: 'With a below version: the Macs on an older version, once each',
       nullable: true,
+      items: COMPUTER_ITEM,
     },
     unparsedVersions: {
       type: 'array',
       description: 'With a below version: installed versions that could not be compared',
       nullable: true,
+      items: { type: 'string', description: 'Version as Jamf Pro reports it' },
     },
   },
 }

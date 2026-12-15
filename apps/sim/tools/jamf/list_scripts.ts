@@ -67,6 +67,7 @@ export const jamfListScriptsTool: ToolConfig<JamfListScriptsParams, JamfListScri
       type: 'boolean',
       required: false,
       visibility: 'user-only',
+      requiresHumanConfirmation: true,
       description: `Also return each script's contents, cut at ${MAX_SCRIPT_CONTENTS.toLocaleString('en-US')} characters`,
     },
     ...jamfPageParams,
@@ -98,26 +99,36 @@ export const jamfListScriptsTool: ToolConfig<JamfListScriptsParams, JamfListScri
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'Script ID' },
-          name: { type: 'string', description: 'Name' },
-          info: { type: 'string', description: 'Information shown with the script' },
-          notes: { type: 'string', description: 'Notes' },
+          id: { type: 'string', description: 'Script ID', nullable: true },
+          name: { type: 'string', description: 'Name', nullable: true },
+          info: {
+            type: 'string',
+            description: 'Information shown with the script',
+            nullable: true,
+          },
+          notes: { type: 'string', description: 'Notes', nullable: true },
           priority: {
             type: 'string',
             description: 'When it runs in a policy: BEFORE, AFTER, or AT_REBOOT',
+            nullable: true,
           },
-          categoryName: { type: 'string', description: 'Category' },
+          categoryName: { type: 'string', description: 'Category', nullable: true },
           ...Object.fromEntries(
             PARAMETER_LABELS.map((label) => [
               label,
-              { type: 'string', description: `Label of script ${label}` },
+              { type: 'string', description: `Label of script ${label}`, nullable: true },
             ])
           ),
-          osRequirements: { type: 'string', description: 'macOS versions it runs on' },
+          osRequirements: {
+            type: 'string',
+            description: 'macOS versions it runs on',
+            nullable: true,
+          },
           scriptContents: {
             type: 'string',
             description: 'Script body, only when Include Contents is on',
             optional: true,
+            nullable: true,
           },
           scriptContentsTruncated: {
             type: 'boolean',

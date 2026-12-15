@@ -92,13 +92,29 @@ export const jamfListExtensionAttributesTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          id: { type: 'string', description: 'Definition ID, as in a computer record' },
-          name: { type: 'string', description: 'Name' },
-          description: { type: 'string', description: 'Description' },
-          dataType: { type: 'string', description: 'STRING, INTEGER, or DATE_TIME' },
-          inputType: { type: 'string', description: 'SCRIPT, TEXT, POPUP, or LDAP' },
-          enabled: { type: 'boolean', description: 'Whether it is collected' },
-          inventoryDisplayType: { type: 'string', description: 'Inventory section it shows in' },
+          id: {
+            type: 'string',
+            description: 'Definition ID, as in a computer record',
+            nullable: true,
+          },
+          name: { type: 'string', description: 'Name', nullable: true },
+          description: { type: 'string', description: 'Description', nullable: true },
+          dataType: {
+            type: 'string',
+            description: 'STRING, INTEGER, or DATE_TIME',
+            nullable: true,
+          },
+          inputType: {
+            type: 'string',
+            description: 'SCRIPT, TEXT, POPUP, or LDAP',
+            nullable: true,
+          },
+          enabled: { type: 'boolean', description: 'Whether it is collected', nullable: true },
+          inventoryDisplayType: {
+            type: 'string',
+            description: 'Inventory section it shows in',
+            nullable: true,
+          },
           popupMenuChoices: {
             type: 'array',
             description: 'Choices of a pop-up attribute',

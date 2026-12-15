@@ -1,7 +1,6 @@
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type { JamfRetryPatchPolicyParams, JamfRetryPatchPolicyResponse } from '@/tools/jamf/types'
 import {
-  JAMF_ACCEPTED_OUTPUT,
   JAMF_PATCH_POLICY_ID_PARAM,
   jamfAuthParams,
   jamfConfirmParam,
@@ -64,7 +63,10 @@ export const jamfRetryPatchPolicyTool: ToolConfig<
     },
   }),
   outputs: {
-    accepted: JAMF_ACCEPTED_OUTPUT,
+    accepted: {
+      type: 'boolean',
+      description: 'Jamf Pro accepted the retry; Jamf does not document when it runs',
+    },
     patchPolicyId: { type: 'string', description: 'Patch policy ID' },
     deviceIds: {
       type: 'array',

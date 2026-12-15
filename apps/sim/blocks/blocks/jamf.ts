@@ -79,7 +79,7 @@ export const JamfBlock: BlockConfig = {
         ],
         jamf_get_patch_policy_logs: [
           { text: 'Read per-Mac status of', field: 'patchPolicyId', core: true },
-          { text: ', with status', field: 'status' },
+          { text: ', for computer', field: 'computerId' },
         ],
         jamf_get_patch_policy_log_details: [
           { text: 'Read attempts of', field: 'patchPolicyId', core: true },
@@ -435,20 +435,6 @@ export const JamfBlock: BlockConfig = {
         ],
       },
       required: true,
-    },
-    {
-      id: 'status',
-      title: 'Status',
-      type: 'dropdown',
-      options: [
-        { label: 'Any status', id: '' },
-        { label: 'Failed', id: 'FAILED' },
-        { label: 'Pending', id: 'PENDING' },
-        { label: 'Completed', id: 'COMPLETED' },
-        { label: 'Unknown', id: 'UNKNOWN' },
-      ],
-      value: () => '',
-      condition: { field: 'operation', value: ['jamf_get_patch_policy_logs'] },
     },
     {
       id: 'policyId',
@@ -1067,7 +1053,6 @@ Return ONLY the filter.`,
     titleConfigurationId: { type: 'string', description: 'Patch title ID for patch policies' },
     policyEnabled: { type: 'boolean', description: 'Enabled' },
     patchPolicyId: { type: 'string', description: 'Patch Policy ID' },
-    status: { type: 'string', description: 'Status' },
     policyId: { type: 'string', description: 'Policy ID' },
     nameFilter: { type: 'string', description: 'Name' },
     categoryName: { type: 'string', description: 'Category' },

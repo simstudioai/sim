@@ -11,7 +11,6 @@ import {
   jamfId,
   jamfIdText,
   jamfOAuth,
-  jamfOneOf,
   jamfPage,
   jamfPageParams,
   jamfReadRequest,
@@ -21,8 +20,6 @@ import {
   readJamfPage,
 } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
-
-const STATUSES = ['UNKNOWN', 'PENDING', 'COMPLETED', 'FAILED']
 
 export const jamfGetPatchPolicyLogsTool: ToolConfig<
   JamfGetPatchPolicyLogsParams,
@@ -38,12 +35,6 @@ export const jamfGetPatchPolicyLogsTool: ToolConfig<
   params: {
     ...jamfAuthParams,
     ...JAMF_PATCH_POLICY_ID_PARAM,
-    status: {
-      type: 'string',
-      required: false,
-      visibility: 'user-or-llm',
-      description: 'Only Macs with this status: UNKNOWN, PENDING, COMPLETED, or FAILED',
-    },
     computerId: {
       type: 'string',
       required: false,
@@ -56,17 +47,13 @@ export const jamfGetPatchPolicyLogsTool: ToolConfig<
     ...jamfReadRequest,
     method: 'GET',
     url: (params) => {
-      const status = jamfText(params.status)
       const computerId = jamfText(params.computerId)
       return jamfUrl(
         params.instanceUrl,
         'api',
         `/v2/patch-policies/${jamfId(params.patchPolicyId, 'Patch policy ID')}/logs`,
         {
-          filter: jamfRsql([
-            ['statusEnum', '==', status && jamfOneOf(status.toUpperCase(), STATUSES, 'Status')],
-            ['deviceId', '==', computerId && jamfId(computerId, 'Computer ID')],
-          ]),
+          filter: jamfRsql([['deviceId', '==', computerId && jamfId(computerId, 'Computer ID')]]),
           ...jamfPage(params),
         }
       )
@@ -97,16 +84,21 @@ export const jamfGetPatchPolicyLogsTool: ToolConfig<
       items: {
         type: 'object',
         properties: {
-          patchPolicyId: { type: 'string', description: 'Patch policy ID' },
-          deviceId: { type: 'string', description: 'Jamf Pro computer ID' },
-          deviceName: { type: 'string', description: 'Computer name' },
-          statusCode: { type: 'number', description: 'Status code' },
+          patchPolicyId: { type: 'string', description: 'Patch policy ID', nullable: true },
+          deviceId: { type: 'string', description: 'Jamf Pro computer ID', nullable: true },
+          deviceName: { type: 'string', description: 'Computer name', nullable: true },
+          statusCode: { type: 'number', description: 'Status code', nullable: true },
           statusEnum: {
             type: 'string',
             description: 'Status: UNKNOWN, PENDING, COMPLETED, or FAILED',
+            nullable: true,
           },
-          statusDate: { type: 'string', description: 'When the status was recorded' },
-          attemptNumber: { type: 'number', description: 'Attempt number' },
+          statusDate: {
+            type: 'string',
+            description: 'When the status was recorded',
+            nullable: true,
+          },
+          attemptNumber: { type: 'number', description: 'Attempt number', nullable: true },
         },
       },
     },

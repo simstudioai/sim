@@ -189,6 +189,17 @@ describe('Jamf writes from an agent', () => {
   })
 })
 
+describe('Jamf script contents', () => {
+  it('never lets an agent or Copilot read script contents a person did not turn on', async () => {
+    const operation = 'jamf_list_scripts'
+    const { offered, call } = await agentTool(operation)
+    expect(offered).not.toContain('includeContents')
+    expect(call({ includeContents: true }).includeContents).not.toBe(true)
+    const copilot = createUserToolSchema(toolFor(operation), { surface: 'copilot' })
+    expect(Object.keys(copilot.properties)).not.toContain('includeContents')
+  })
+})
+
 describe('Jamf allowed groups', () => {
   it('never lets an agent or Copilot widen the groups a person allowed', async () => {
     const operation = 'jamf_update_computer_group_members'
