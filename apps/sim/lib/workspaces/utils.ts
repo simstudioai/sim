@@ -63,7 +63,11 @@ async function getOrgAdminWorkspaceRows(
   scope: WorkspaceScope = 'active',
   organizationId?: string,
   omitOtherMembersWorkspaces = false
-): Promise<Array<typeof workspaceTable.$inferSelect>> {
+): Promise<{
+  /** The organization whose workspaces the viewer administers, if any. */
+  organizationId: string | null
+  rows: Array<typeof workspaceTable.$inferSelect>
+}> {
   const [membership] = await db
     .select({ organizationId: member.organizationId, role: member.role })
     .from(member)
@@ -76,7 +80,7 @@ async function getOrgAdminWorkspaceRows(
     .limit(1)
 
   if (!membership || !isOrgAdminRole(membership.role)) {
-    return []
+    return { organizationId: null, rows: [] }
   }
 
   const orgFilter = eq(workspaceTable.organizationId, membership.organizationId)
@@ -87,11 +91,12 @@ async function getOrgAdminWorkspaceRows(
         ? and(orgFilter, sql`${workspaceTable.archivedAt} IS NOT NULL`)
         : and(orgFilter, isNull(workspaceTable.archivedAt))
 
-  return db
+  const rows = await db
     .select()
     .from(workspaceTable)
     .where(and(where, omitOtherMembersWorkspaces ? listedForOrganizationAdmin(userId) : undefined))
     .orderBy(desc(workspaceTable.createdAt))
+  return { organizationId: membership.organizationId, rows }
 }
 
 /**
@@ -143,21 +148,21 @@ export async function listAccessibleWorkspaceRowsForUser(
     )
     .orderBy(desc(workspaceTable.createdAt))
 
-  const orgRows = await getOrgAdminWorkspaceRows(
+  const { organizationId: adminOrganizationId, rows: orgRows } = await getOrgAdminWorkspaceRows(
     userId,
     scope,
     organizationId,
     options.omitDerivedMemberWorkspaces ?? false
   )
-  if (orgRows.length === 0) {
+  if (!adminOrganizationId) {
     return explicit.map((row) => ({ ...row, viaOrgAdmin: false }))
   }
 
-  const orgWorkspaceIds = new Set(orgRows.map((ws) => ws.id))
   const seen = new Set(explicit.map((row) => row.workspace.id))
 
+  /** By organization, so a grant on a workspace the derived list leaves out is still elevated. */
   const elevatedExplicit = explicit.map((row) =>
-    orgWorkspaceIds.has(row.workspace.id)
+    row.workspace.organizationId === adminOrganizationId
       ? { ...row, permissionType: 'admin' as const, viaOrgAdmin: true }
       : { ...row, viaOrgAdmin: false }
   )

@@ -584,17 +584,17 @@ describe('member workspaces in PostgreSQL', () => {
       .where(eq(schema.organization.id, organizationId))
     expect(stored.enabled).toBe(true)
     expect(await backfillEvents()).toHaveLength(1)
-    /** Turning it on again reuses the pending backfill. */
+    /** Each turn-on starts a fresh walk from the first member. */
     await runtime.updateAdminOrganizationMemberWorkspaces.execute({
       principal: platformAdmin,
       input: { organizationId, enabled: true },
     })
-    expect(await backfillEvents()).toHaveLength(1)
+    expect(await backfillEvents()).toHaveLength(2)
 
     await runtime.updateAdminOrganizationMemberWorkspaces.execute({
       principal: platformAdmin,
       input: { organizationId, enabled: false },
     })
-    expect(await backfillEvents()).toHaveLength(1)
+    expect(await backfillEvents()).toHaveLength(2)
   })
 })

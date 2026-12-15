@@ -69,8 +69,15 @@ export const GET = withRouteHandler(async (request: Request) => {
 
   if (scope === 'active' && payload.workspaces.length === 0) {
     if (await createViewerMemberWorkspace(session.user.id)) {
+      const refreshed = await listWorkspacesForViewer({
+        userId: session.user.id,
+        activeOrganizationId,
+        scope,
+      })
       return NextResponse.json(
-        await listWorkspacesForViewer({ userId: session.user.id, activeOrganizationId, scope })
+        refreshed.workspaces.length > 0
+          ? refreshed
+          : { ...refreshed, forwardOrganizationId: await resolveForwardOrganizationId(session) }
       )
     }
 

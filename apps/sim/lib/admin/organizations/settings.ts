@@ -15,7 +15,7 @@ import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOrReschedulePendingOutboxEvent } from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
 import { MEMBER_WORKSPACE_BACKFILL_EVENT } from '@/lib/workspaces/member-workspaces/events'
@@ -149,12 +149,12 @@ export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
         .returning({ id: organization.id })
       if (!updated) throw new OrchestrationError('not_found', 'Organization not found')
       if (enabled) {
-        await enqueueOrReschedulePendingOutboxEvent(
-          tx,
-          MEMBER_WORKSPACE_BACKFILL_EVENT,
-          { organizationId },
-          { coalesceOn: { payloadKey: 'organizationId', payloadValue: organizationId } }
-        )
+        /**
+         * Always a fresh walk from the first member: a pending walk's cursor may already be past
+         * members it skipped while the setting was off. Walks read only members still missing a
+         * workspace, so an overlapping one costs little.
+         */
+        await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_BACKFILL_EVENT, { organizationId })
       }
     })
 

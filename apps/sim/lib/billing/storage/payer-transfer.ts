@@ -373,6 +373,20 @@ async function setStoragePayerUsagesBatch(
 }
 
 /**
+ * A workspace that changes organization stops being its member's member workspace. Every
+ * organization move and detach changes the payer through this batch.
+ */
+function memberMarkerResets(movedOrganization: Array<{ workspaceId: string }>) {
+  if (movedOrganization.length === 0) return {}
+  return {
+    memberUserId: sql`CASE WHEN ${workspace.id} IN (${sql.join(
+      movedOrganization.map((update) => sql`${update.workspaceId}`),
+      sql.raw(', ')
+    )}) THEN NULL ELSE ${workspace.memberUserId} END`,
+  }
+}
+
+/**
  * Locks workspace rows in ascending ID order and changes their payer metadata and exact
  * live byte totals. The caller already holds every affected payer row and applies the
  * returned contributions once, so no payer ledger is written here.
@@ -479,20 +493,12 @@ async function changeWorkspaceStoragePayers(
         ),
         sql.raw(' ')
       )} ELSE ${workspace.storageUsedBytes} END`,
-      /**
-       * A workspace that changes organization stops being its member's member workspace. Every
-       * organization move and detach changes the payer through this batch.
-       */
-      memberUserId: sql`CASE WHEN ${workspace.id} IN (${sql.join(
-        workspaceUpdates
-          .filter(
-            (update) =>
-              workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
-          )
-          .map((update) => sql`${update.workspaceId}`)
-          .concat(sql`NULL`),
-        sql.raw(', ')
-      )}) THEN NULL ELSE ${workspace.memberUserId} END`,
+      ...memberMarkerResets(
+        workspaceUpdates.filter(
+          (update) =>
+            workspaceById.get(update.workspaceId)?.organizationId !== update.organizationId
+        )
+      ),
     })
     .where(inArray(workspace.id, workspaceIds))
 
