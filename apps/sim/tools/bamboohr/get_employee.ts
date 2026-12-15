@@ -51,11 +51,15 @@ export const bamboohrGetEmployeeTool: ToolConfig<
   },
 
   request: {
-    url: (params) =>
-      bambooHRUrl(params, `/api/v1/employees/${bambooHRId(params.employeeId, 'Employee ID')}`, {
-        fields: parseBambooHRNames(params.fields).join(','),
-        onlyCurrent: params.includeFuture ? false : undefined,
-      }),
+    url: (params) => {
+      const fields = parseBambooHRNames(params.fields)
+      if (fields.length === 0) throw new Error('Name at least one employee field')
+      return bambooHRUrl(
+        params,
+        `/api/v1/employees/${bambooHRId(params.employeeId, 'Employee ID')}`,
+        { fields: fields.join(','), onlyCurrent: params.includeFuture ? false : undefined }
+      )
+    },
     method: 'GET',
     headers: bambooHRHeaders,
     retry: BAMBOOHR_READ_RETRY,

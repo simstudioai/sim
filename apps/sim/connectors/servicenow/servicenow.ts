@@ -7,7 +7,12 @@ import { fetchWithRetry } from '@/lib/knowledge/documents/secure-fetch.server'
 import { VALIDATE_RETRY_OPTIONS } from '@/lib/knowledge/documents/utils'
 import { DEFAULT_MAX_ITEMS, servicenowConnectorMeta } from '@/connectors/servicenow/meta'
 import type { ConnectorConfig, ExternalDocument, ExternalDocumentList } from '@/connectors/types'
-import { htmlToPlainText, parseTagDate, toPlainTextValue } from '@/connectors/utils'
+import {
+  decodeHtmlEntities,
+  htmlToPlainText,
+  looksLikeHtml,
+  parseTagDate,
+} from '@/connectors/utils'
 
 const logger = createLogger('ServiceNowConnector')
 
@@ -487,6 +492,15 @@ function kbArticleToDocument(article: KBArticle, instanceUrl: string): ExternalD
 }
 
 /**
+ * Plain text of an incident field, which may hold HTML or plain text. Plain text
+ * keeps its lines and `<john@acme.com>` spans, which {@link htmlToPlainText}
+ * would flatten and delete, but its character references are still decoded.
+ */
+function incidentText(value: string): string {
+  return looksLikeHtml(value) ? htmlToPlainText(value) : decodeHtmlEntities(value)
+}
+
+/**
  * Converts an incident record to an ExternalDocument.
  */
 function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDocument {
@@ -501,7 +515,7 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const description = rawValue(incident.description)
   if (description) {
-    parts.push(`Description: ${toPlainTextValue(description)}`)
+    parts.push(`Description: ${incidentText(description)}`)
   }
   const state = rawValue(incident.state)
   const priority = rawValue(incident.priority)
@@ -519,11 +533,11 @@ function incidentToDocument(incident: Incident, instanceUrl: string): ExternalDo
   }
   const resolutionNotes = rawValue(incident.resolution_notes)
   if (resolutionNotes) {
-    parts.push(`Resolution Notes: ${toPlainTextValue(resolutionNotes)}`)
+    parts.push(`Resolution Notes: ${incidentText(resolutionNotes)}`)
   }
   const closeNotes = rawValue(incident.close_notes)
   if (closeNotes) {
-    parts.push(`Close Notes: ${toPlainTextValue(closeNotes)}`)
+    parts.push(`Close Notes: ${incidentText(closeNotes)}`)
   }
 
   const content = parts.join('\n')
@@ -761,31 +775,31 @@ export const servicenowConnector: ConnectorConfig = {
     /**
      * Newest first, a record saved before its page was reached jumps ahead of
      * the pages already read. Past the first page, rereading from the top down to
-     * where the listing started picks up every such record.
+     * where the listing started picks up every such record. A record saved in
+     * the same second as `newestUpdate` can land anywhere among the rows sharing
+     * it, so the reread ends only on a strictly older row, or once it has reread
+     * every row the listing covered and none was saved after that second.
      */
     const byId = new Map(documents.map((doc) => [doc.externalId, doc]))
+    const canReread = newestUpdate !== undefined && !mayHaveMissed
     let reachedStart = offset === 0
+    let sawNewer = false
+    let from = 0
     let rereadRecords = 0
-    for (
-      let from = 0;
-      newestUpdate !== undefined &&
-      !mayHaveMissed &&
-      !reachedStart &&
-      from < end &&
-      rereadRecords < MAX_REREAD_RECORDS;
-      from += PAGE_SIZE
-    ) {
+    while (canReread && !reachedStart && from < end && rereadRecords < MAX_REREAD_RECORDS) {
       const reread = (await fetchWindow(from, PAGE_SIZE)).result
+      from += PAGE_SIZE
       rereadRecords += reread.length
-      const saved = reread.filter(
-        (record) => (rawUpdatedOn(record) ?? newestUpdate) >= newestUpdate
-      )
-      for (const doc of toDocuments(saved)) byId.set(doc.externalId, doc)
-      reachedStart = reread.some((record) => {
+      const saved: Record<string, unknown>[] = []
+      for (const record of reread) {
         const updatedOn = rawUpdatedOn(record)
-        return updatedOn !== undefined && updatedOn <= newestUpdate
-      })
+        if (updatedOn === undefined || updatedOn >= newestUpdate) saved.push(record)
+        if (updatedOn !== undefined && updatedOn > newestUpdate) sawNewer = true
+        if (updatedOn !== undefined && updatedOn < newestUpdate) reachedStart = true
+      }
+      for (const doc of toDocuments(saved)) byId.set(doc.externalId, doc)
     }
+    if (canReread && !reachedStart && from >= end && !sawNewer) reachedStart = true
 
     const reconciliationSafe = !mayHaveMissed && reachedStart
     if (!reconciliationSafe) {

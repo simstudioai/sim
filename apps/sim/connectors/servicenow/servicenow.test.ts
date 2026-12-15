@@ -261,6 +261,21 @@ describe('servicenowConnector listing end', () => {
     expect((await listAll()).mayDelete).toBe(true)
   })
 
+  it('still lists a record saved in the second that more than a page shares', async () => {
+    const rows = fakeRows(350)
+    for (const row of rows.slice(0, 150)) row.updatedOn = stamp(1_000)
+    serveTable(rows)
+
+    const { listed, mayDelete } = await listAll((page) => {
+      if (page !== 1) return
+      const [edited] = rows.splice(300, 1)
+      rows.splice(150, 0, { ...edited, updatedOn: stamp(1_000) })
+    })
+
+    expect(listed).toEqual(visibleIds(rows))
+    expect(mayDelete).toBe(true)
+  })
+
   it('ends but deletes nothing when the instance reports no total', async () => {
     const rows = fakeRows(150)
     serveTable(rows, () => ({}))
@@ -389,6 +404,21 @@ describe('incident content', () => {
     })
 
     expect(documents[0].content).toContain('From Jo <jo@acme.com>\nStep 1\nStep 2')
+  })
+
+  it('decodes character references in plain text', async () => {
+    mockFetch.mockResolvedValueOnce(
+      jsonResponse({
+        result: [{ sys_id: field(SYS_ID_A), close_notes: field('AT&amp;T &lt;jo@acme.com&gt;') }],
+      })
+    )
+
+    const { documents } = await servicenowConnector.listDocuments('key', {
+      ...KB_CONFIG,
+      contentType: 'incident',
+    })
+
+    expect(documents[0].content).toContain('Close Notes: AT&T <jo@acme.com>')
   })
 })
 

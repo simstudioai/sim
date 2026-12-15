@@ -335,27 +335,21 @@ Return ONLY the description text - no explanations, no quotes, no extra text.`,
       type: 'dropdown',
       dependsOn: ['operation'],
       /**
-       * A dropdown seeds its first option, so the empty choice leads except on Add Member: Update
-       * Member Role must never demote an owner or manager to a seeded Member. `dependsOn` clears
-       * the value on an operation switch so it reseeds. Without block values (Copilot validation,
-       * catalogs) the empty choice is listed last.
+       * Seeds a blank role, so neither the canvas nor an Agent tool row pins one nobody picked: Add
+       * Member sends it as Google's default MEMBER, and Update Member makes the person choose, so it
+       * never demotes an owner or manager. `dependsOn` clears the value on an operation switch.
        */
-      options: (params) => {
-        const unset = { id: '', label: 'Select a role' }
-        const roles = [
-          { id: 'MEMBER', label: 'Member' },
-          { id: 'MANAGER', label: 'Manager' },
-          { id: 'OWNER', label: 'Owner' },
-        ]
-        if (!params) return [...roles, unset]
-        return params.values.operation === 'add_member' ? roles : [unset, ...roles]
-      },
-      value: (params) =>
-        params?.operation === 'add_member'
-          ? 'MEMBER'
-          : params?.operation === 'update_member'
-            ? ''
-            : undefined,
+      options: (params) => [
+        {
+          id: '',
+          label:
+            params?.values.operation === 'update_member' ? 'Select a role' : 'Default (Member)',
+        },
+        { id: 'MEMBER', label: 'Member' },
+        { id: 'MANAGER', label: 'Manager' },
+        { id: 'OWNER', label: 'Owner' },
+      ],
+      value: () => '',
       required: { field: 'operation', value: 'update_member' },
       condition: { field: 'operation', value: ['add_member', 'update_member'] },
     },

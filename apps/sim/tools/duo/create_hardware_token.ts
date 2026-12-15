@@ -31,7 +31,7 @@ export const duoCreateHardwareTokenTool: ToolConfig<DuoCreateHardwareTokenParams
     hotpSecret: {
       type: 'string',
       required: false,
-      visibility: 'user-or-llm',
+      visibility: 'user-only',
       description: 'HOTP secret, for h6 and h8 tokens',
     },
     counter: {
@@ -43,13 +43,13 @@ export const duoCreateHardwareTokenTool: ToolConfig<DuoCreateHardwareTokenParams
     privateIdSecret: {
       type: 'string',
       required: false,
-      visibility: 'user-or-llm',
+      visibility: 'user-only',
       description: '12-character hex private ID, for YubiKeys',
     },
     aesKeySecret: {
       type: 'string',
       required: false,
-      visibility: 'user-or-llm',
+      visibility: 'user-only',
       description: '32-character hex AES key, for YubiKeys',
     },
   },

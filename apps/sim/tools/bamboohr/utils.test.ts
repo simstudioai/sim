@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bamboohrGetDirectoryTool,
+  bamboohrGetEmployeeTool,
   bamboohrGetReportTool,
   bamboohrGetTableRowsTool,
   bamboohrListEmployeesTool,
@@ -14,6 +15,12 @@ describe('BambooHR requests', () => {
     const url = bamboohrGetTableRowsTool.request.url
     if (typeof url !== 'function') throw new Error('Expected a URL builder')
     expect(() => url({ ...AUTH, employeeId, table: 'jobInfo' })).toThrow('Employee ID')
+  })
+
+  it.each([',', '[]'])('refuses %j as the fields of one employee', (fields) => {
+    const url = bamboohrGetEmployeeTool.request.url
+    if (typeof url !== 'function') throw new Error('Expected a URL builder')
+    expect(() => url({ ...AUTH, employeeId: '1', fields })).toThrow('Name at least one')
   })
 
   it('refuses a termination BambooHR would report as saved and ignore', () => {
