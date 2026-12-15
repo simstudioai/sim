@@ -9,6 +9,7 @@ import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { evaluateSubBlockCondition } from '@sim/workflow-code/catalog/canonical-index'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import { isEqual } from 'es-toolkit'
 import { principalAuditSource } from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { getAllowedModelProvidersFromEnv } from '@/lib/core/config/env-flags'
@@ -16,6 +17,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
+import { refuseCopilotRetargetingLiveVersion } from '@/lib/workflows/application/confirmed-versions'
 import {
   asGraph,
   assertStoredGraphUnchanged,
@@ -27,7 +29,11 @@ import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { normalizeWorkflowVariables } from '@/lib/workflows/application/workflow-variables'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
-import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
+import {
+  holdsHumanConfirmation,
+  isCopilotWrite,
+  takeBackHumanConfirmations,
+} from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
 import { validateValueForSubBlockType } from '@/lib/workflows/editing/validation'
@@ -167,7 +173,7 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
 
       /** Use registry control types, never the caller's subblock type, just as operation edits do. */
       let blocks = structuredClone(sanitized.blocks) as Record<string, BlockState>
-      const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
+      const isCopilot = isCopilotWrite(principal)
       const enforceToolBindings =
         isCopilot &&
         Object.values(blocks).some((block) => getToolBindingAuthoringSchema(block.type))
@@ -238,13 +244,38 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
       const confirmationWarnings: string[] = []
       let confirmedFingerprint: string | undefined
       const edges = sanitized.edges as WorkflowState['edges']
+      /**
+       * Re-keyed by variable id and coerced onto each declared type by the
+       * same helper `PATCH /workflows/{id}/variables` uses, so a full
+       * replacement cannot write a shape the incremental path never
+       * produces. Omitted stays omitted — that leaves the column untouched.
+       */
+      const variables =
+        input.variables === undefined
+          ? undefined
+          : normalizeWorkflowVariables(input.variables, { coerceValues: true })
       if (
         isCopilot &&
-        takeBackHumanConfirmations({ blocks: {}, edges: [] }, { blocks, edges }).given.length > 0
+        variables !== undefined &&
+        !isEqual(
+          normalizeWorkflowVariables(context.workflow.variables ?? {}, { coerceValues: true }),
+          variables
+        )
       ) {
+        await refuseCopilotRetargetingLiveVersion(context.workflowId)
+      }
+      if (isCopilot && holdsHumanConfirmation(blocks)) {
         const storedGraph = await loadStoredGraph(context.workflowId)
         confirmedFingerprint = storedGraphFingerprint(storedGraph)
-        const confirmations = takeBackHumanConfirmations(asGraph(storedGraph), { blocks, edges })
+        const confirmations = takeBackHumanConfirmations(
+          {
+            ...asGraph(storedGraph),
+            variables: normalizeWorkflowVariables(context.workflow.variables ?? {}, {
+              coerceValues: true,
+            }),
+          },
+          { blocks, edges, variables }
+        )
         const [given] = confirmations.given
         if (given) {
           const name = blocks[given.blockId].name || given.blockId
@@ -307,20 +338,7 @@ export const replaceWorkflowState = defineAuthorizedWorkflowUseCase({
       const attribution = resolvePrincipalAttribution(principal, {
         workspaceBillingOwnerUserId: context.billedAccountUserId,
       })
-      const nextState = {
-        blocks: graph.blocks,
-        edges: graph.edges,
-        /**
-         * Re-keyed by variable id and coerced onto each declared type by the
-         * same helper `PATCH /workflows/{id}/variables` uses, so a full
-         * replacement cannot write a shape the incremental path never
-         * produces. Omitted stays omitted — that leaves the column untouched.
-         */
-        variables:
-          input.variables === undefined
-            ? undefined
-            : normalizeWorkflowVariables(input.variables, { coerceValues: true }),
-      }
+      const nextState = { blocks: graph.blocks, edges: graph.edges, variables }
       if (confirmedFingerprint !== undefined) {
         // A locked write cannot look up the permission group, so it is resolved before the lock.
         await assertNoWithheldBlockType(

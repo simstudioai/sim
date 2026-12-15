@@ -1330,6 +1330,10 @@ async function executeWorkflowCoreImpl(
           ? { workflowId, mode: 'deployment', deploymentVersionId }
           : { workflowId, mode: 'draft' },
         ...(metadata.resumedBy ? { resumedBy: metadata.resumedBy } : {}),
+        ...(metadata.triggerType === 'copilot' ||
+        (metadata.principal.kind === 'delegated' && metadata.principal.serviceId === 'copilot')
+          ? { startedByCopilot: true as const }
+          : {}),
       },
       isDeployedContext: metadata.useDraftState !== true,
       enforceCredentialAccess: metadata.enforceCredentialAccess ?? false,

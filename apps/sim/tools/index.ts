@@ -132,6 +132,7 @@ import {
 import type { ErrorInfo } from '@/tools/error-extractors'
 import { extractErrorMessage, redactErrorData } from '@/tools/error-extractors'
 import { HostedKeyRateLimitedError, HostedKeyUnavailableError } from '@/tools/errors'
+import { humanConfirmationParams } from '@/tools/human-confirmation'
 import { mcpRunOperationTool } from '@/tools/mcp/run-operation'
 import {
   getOwnEnumerableDataEntries,
@@ -1915,6 +1916,15 @@ async function executeToolImplementation(
     // Preserve direct-call compatibility with legacy resource-suffixed tool ids.
     if (internalSandboxProfile && normalizedToolId !== 'function_execute') {
       throw new Error('An internal sandbox profile may only be used with function_execute')
+    }
+
+    // A run Copilot starts never sends what only a person may confirm, whatever its input says.
+    if (executionContext?.executorDelegationOrigin?.startedByCopilot) {
+      if (humanConfirmationParams(normalizedToolId).length > 0) {
+        throw new Error(
+          `A run Copilot starts cannot send "${normalizedToolId}", which needs a person's confirmation. Ask the user to run the workflow.`
+        )
+      }
     }
 
     const scope = resolveToolScope(params, executionContext)

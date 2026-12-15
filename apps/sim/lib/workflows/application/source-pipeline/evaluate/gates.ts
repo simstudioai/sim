@@ -1,5 +1,6 @@
 import type { Diagnostic } from '@sim/workflow-code'
 import type { BlockState, WorkflowState } from '@sim/workflow-types/workflow'
+import { refuseCopilotRetargetingLiveVersion } from '@/lib/workflows/application/confirmed-versions'
 import type { ResolvedSubmission } from '@/lib/workflows/application/source-pipeline/evaluate/resolve'
 import type { SourceEvaluationInput } from '@/lib/workflows/application/source-pipeline/evaluate/types'
 import { gateSourceDiff } from '@/lib/workflows/code/apply/gates'
@@ -7,7 +8,10 @@ import { diffGraphs, type SourceGraph } from '@/lib/workflows/code/apply/graph-d
 import { findLiveTriggerRemovals } from '@/lib/workflows/code/apply/live-triggers'
 import { findLockedBlockRefusals } from '@/lib/workflows/code/apply/locked'
 import { findInvalidSchedules } from '@/lib/workflows/code/apply/schedules'
-import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
+import {
+  isCopilotWrite,
+  takeBackHumanConfirmations,
+} from '@/lib/workflows/editing/human-confirmation'
 import { validateEdges } from '@/stores/workflows/workflow/edge-validation'
 
 /** The gates phase's result: the graph diff and every gate's findings. */
@@ -35,12 +39,13 @@ export interface GatedGraph {
  */
 export async function gateSourceGraph(
   input: SourceEvaluationInput,
-  resolved: ResolvedSubmission
+  resolved: ResolvedSubmission,
+  variablesChanged: boolean
 ): Promise<GatedGraph> {
   const { principal, scope, catalog } = input
   const { state } = input.stored
   const { materialized, keyOf, permissionConfig } = resolved
-  const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
+  const isCopilot = isCopilotWrite(principal)
 
   const validated = validateEdges(state.edges, state.blocks)
   const storedGraph: SourceGraph = { blocks: state.blocks, edges: validated.valid }
@@ -91,7 +96,15 @@ export async function gateSourceGraph(
 
   // Source apply refuses whole, so a confirmation Copilot gave is an error; a reused one is cleared.
   if (isCopilot) {
-    const confirmations = takeBackHumanConfirmations(storedGraph, { blocks, edges })
+    if (variablesChanged) await refuseCopilotRetargetingLiveVersion(scope.workflowId)
+    const confirmations = takeBackHumanConfirmations(
+      { ...storedGraph, variables: state.variables ?? {} },
+      {
+        blocks,
+        edges,
+        variables: variablesChanged ? (materialized.state.variables ?? {}) : undefined,
+      }
+    )
     blocks = confirmations.blocks
     const located = ({ blockId, field, message }: (typeof confirmations.given)[number]) => ({
       message,

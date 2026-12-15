@@ -21,6 +21,8 @@ export async function evaluateSource(input: SourceEvaluationInput): Promise<Sour
   const resolved = await resolveSubmission(input, submission)
   if ('refused' in resolved) return resolved
   const refusals = await sourceRefusals(input, submission, resolved)
-  const gated = await gateSourceGraph(input, resolved)
+  const { added, removed, modified } = refusals.canonicalDiff.variables
+  const variablesChanged = added.length > 0 || removed.length > 0 || modified.length > 0
+  const gated = await gateSourceGraph(input, resolved, variablesChanged)
   return finalizePlan(input, submission, resolved, refusals, gated)
 }

@@ -116,6 +116,8 @@ export interface CreateForkParams {
   name?: string
   selection?: ForkResourceSelection
   requestId?: string
+  /** Strips every confirmation from the copies; set when Copilot asks (see `copyWorkflowStateIntoTarget`). */
+  withoutHumanConfirmations?: boolean
 }
 
 export interface CreateForkResult {
@@ -465,6 +467,7 @@ export async function createFork(params: CreateForkParams): Promise<CreateForkRe
         folderIdMap,
         transformSubBlocks: transform,
         nameRegistry,
+        withoutHumanConfirmations: params.withoutHumanConfirmations,
         requestId,
       })
       // Creation copies parent -> child, so the source side is the parent.

@@ -22,6 +22,11 @@ vi.mock('@/lib/realtime/notify', () => realtimeNotifyMock)
 vi.mock('@/lib/workflows/application/mutability', () => ({
   requireMutableWorkflow: mocks.requireMutable,
 }))
+// The stored graph holds no confirmation, so Copilot may change these variables.
+vi.mock('@/lib/workflows/application/graph-write', () => ({
+  asGraph: (graph: unknown) => graph,
+  loadStoredGraph: async () => ({ blocks: {}, edges: [] }),
+}))
 
 import { applyWorkflowVariableOperations } from '@/lib/workflows/application/update-workflow-content'
 

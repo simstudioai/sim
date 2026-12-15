@@ -193,6 +193,8 @@ export interface PromoteForkParams {
     value: string
   }>
   expectedSourceVersions?: Array<{ workflowId: string; deploymentVersionId: string }>
+  /** Strips every confirmation from the copies; set when Copilot asks (see `copyWorkflowStateIntoTarget`). */
+  withoutHumanConfirmations?: boolean
 }
 
 export interface PromoteForkResult {
@@ -1033,6 +1035,7 @@ export async function promoteFork(params: PromoteForkParams): Promise<PromoteFor
           nameRegistry,
           resolveBlockId,
           triggerPathByBlockId,
+          withoutHumanConfirmations: params.withoutHumanConfirmations,
           requestId,
         })
         blockPairs.push(

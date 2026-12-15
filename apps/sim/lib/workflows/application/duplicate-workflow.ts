@@ -16,6 +16,7 @@ import {
 } from '@/lib/workflows/application/folders'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { assertedWorkflowWorkspaceId } from '@/lib/workflows/application/principal-scope'
+import { isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import { duplicateWorkflow as duplicateWorkflowRecord } from '@/lib/workflows/persistence/duplicate'
 
 export interface DuplicateWorkflowInput {
@@ -75,6 +76,7 @@ export const duplicateWorkflow = defineAuthorizedWorkflowUseCase({
           name: input.name ?? context.workflow.name,
           requestId: generateRequestId(),
           tx,
+          withoutHumanConfirmations: isCopilotWrite(principal),
         })
       )
       .catch((error: unknown) => {

@@ -26,6 +26,7 @@ import { and, eq } from 'drizzle-orm'
 import { generateRequestId } from '@/lib/core/utils/request'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { remapConditionEdgeHandle } from '@/lib/workflows/condition-ids'
+import { subBlocksWithoutHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { insertNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
 import {
   remapConditionIdsInSubBlocks,
@@ -59,6 +60,8 @@ interface DuplicateWorkflowOptions {
    */
   tx?: DbTransaction
   workflowIdMap?: Map<string, string>
+  /** Leaves out every confirmation a person gave, for a copy no person has looked at. */
+  withoutHumanConfirmations?: boolean
 }
 
 interface DuplicateWorkflowResult {
@@ -297,6 +300,12 @@ export async function duplicateWorkflow(
             block.type,
             block.id,
             newBlockId
+          )
+        }
+        if (options.withoutHumanConfirmations && isRecordLike(updatedSubBlocks)) {
+          updatedSubBlocks = subBlocksWithoutHumanConfirmations(
+            block.type,
+            updatedSubBlocks as SubBlockRecord
           )
         }
 

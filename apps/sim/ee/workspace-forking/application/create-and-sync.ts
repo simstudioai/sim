@@ -5,6 +5,7 @@ import { user } from '@sim/db/schema'
 import { generateShortId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import {
   withWorkspaceOperationReplay,
   workflowOperationFingerprint,
@@ -129,7 +130,7 @@ export const forkWorkspace = defineForkUseCase<
   Awaited<ReturnType<typeof createFork>>
 >({
   operation: forkOperations.create,
-  async execute({ input, context, request }) {
+  async execute({ principal, input, context, request }) {
     const choices = forkChoices(input)
     const admission =
       input.requestId && input.previewFingerprint
@@ -162,6 +163,7 @@ export const forkWorkspace = defineForkUseCase<
         selection: choices.copy,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),
         admission,
+        withoutHumanConfirmations: isCopilotWrite(principal),
       })
     }
     return admission
@@ -262,6 +264,7 @@ export const syncWorkspace = defineForkUseCase<
         otherWorkspaceName: context.other!.name,
         requestId: input.requestId ?? request?.headers.get('x-request-id') ?? generateShortId(),
         admission,
+        withoutHumanConfirmations: isCopilotWrite(principal),
       })
     }
     return admission

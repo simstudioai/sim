@@ -8,6 +8,7 @@ import { and, eq, inArray, isNull, ne } from 'drizzle-orm'
 import type { UpdateForkMappingBody } from '@/lib/api/contracts/workspace-fork'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { captureServerEvent } from '@/lib/posthog/server'
+import { isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
 import { forkOperations } from '@/ee/workspace-forking/application/operations'
 import { recordBackgroundWork } from '@/ee/workspace-forking/lib/background-work/store'
@@ -121,12 +122,13 @@ export const rollbackWorkspaceFork = defineForkUseCase<
   Awaited<ReturnType<typeof rollbackFork>>
 >({
   operation: forkOperations.rollback,
-  execute: ({ context, input }) =>
+  execute: ({ principal, context, input }) =>
     rollbackFork({
       targetWorkspaceId: input.workspaceId,
       otherWorkspaceId: input.otherWorkspaceId,
       userId: context.userId,
       requestId: generateShortId(),
+      refuseHumanConfirmations: isCopilotWrite(principal),
     }),
   projectAudit: ({ input, context, result }) => ({
     action: AuditAction.WORKSPACE_FORK_ROLLED_BACK,

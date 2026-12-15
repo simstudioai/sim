@@ -15,6 +15,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { buildFolderPathIndex, ROOT_FOLDER_PATH } from '@/lib/folders/paths'
 import { assertFolderCollectionHasRoom } from '@/lib/folders/queries'
 import { remapConditionEdgeHandle } from '@/lib/workflows/condition-ids'
+import { withoutHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
 import { migrateMcpOperationControls } from '@/lib/workflows/migrations/mcp-operation-controls'
 import {
   remapConditionIdsInSubBlocks,
@@ -477,6 +478,8 @@ export interface CopyWorkflowStateParams {
    * Omitted on fork creation, where the child has no webhooks yet.
    */
   triggerPathByBlockId?: ReadonlyMap<string, string>
+  /** Leaves out every confirmation a person gave, so a person confirms the copy again. */
+  withoutHumanConfirmations?: boolean
   requestId?: string
 }
 
@@ -769,7 +772,7 @@ export async function copyWorkflowStateIntoTarget(
   }
 
   const remappedState: WorkflowState = {
-    blocks: newBlocks,
+    blocks: params.withoutHumanConfirmations ? withoutHumanConfirmations(newBlocks) : newBlocks,
     edges: newEdges,
     loops: newLoops,
     parallels: newParallels,

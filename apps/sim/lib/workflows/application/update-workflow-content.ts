@@ -7,6 +7,8 @@ import { principalAuditSource } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { notifyWorkflowUpdated } from '@/lib/realtime/notify'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
+import { refuseCopilotRetargetingLiveVersion } from '@/lib/workflows/application/confirmed-versions'
+import { asGraph, loadStoredGraph } from '@/lib/workflows/application/graph-write'
 import { requireMutableWorkflow } from '@/lib/workflows/application/mutability'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
@@ -15,6 +17,7 @@ import {
   normalizeWorkflowVariables,
   type WorkflowVariable,
 } from '@/lib/workflows/application/workflow-variables'
+import { holdsHumanConfirmation, isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 
 const MAX_WORKFLOW_VARIABLE_OPERATIONS = 100
 
@@ -70,7 +73,7 @@ function applyVariableOperations(
 export const applyWorkflowVariableOperations = defineAuthorizedWorkflowUseCase({
   operation: workflowOperations.applyVariableOperations,
   resolveContext: resolvePrincipalWorkflowContext<ApplyWorkflowVariableOperationsInput>,
-  async execute({ input, context }) {
+  async execute({ principal, input, context }) {
     if (input.operations.length > MAX_WORKFLOW_VARIABLE_OPERATIONS) {
       throw new OrchestrationError(
         'validation',
@@ -78,6 +81,7 @@ export const applyWorkflowVariableOperations = defineAuthorizedWorkflowUseCase({
       )
     }
     await requireMutableWorkflow(context.workflowId)
+    if (isCopilotWrite(principal)) await refuseCopilotRetargetingLiveVersion(context.workflowId)
 
     return db.transaction(async (tx) => {
       const [current] = await tx
@@ -101,6 +105,16 @@ export const applyWorkflowVariableOperations = defineAuthorizedWorkflowUseCase({
       )
       if (!transformed.changed) {
         return { updated: Object.keys(transformed.variables).length, changed: false }
+      }
+      // A confirmed block can take its target from a variable, so only a person may change one.
+      if (
+        isCopilotWrite(principal) &&
+        holdsHumanConfirmation(asGraph(await loadStoredGraph(context.workflowId, tx)).blocks)
+      ) {
+        throw new OrchestrationError(
+          'validation',
+          'This workflow has an action a person confirmed, which its variables can change. Ask the user to change the variables in the workflow editor.'
+        )
       }
 
       const [updated] = await tx

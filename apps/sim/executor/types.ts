@@ -462,6 +462,11 @@ export interface ExecutorDelegationOrigin {
   currentWorkflow?: WorkflowExecutionAuthority
   /** Who resumed this run from a pause; absent for a run never resumed, or resumed on a timer. */
   resumedBy?: ExecutionResumer
+  /**
+   * Copilot started this run, here or in a person's open tab, so it never sends an action only a
+   * person may confirm. Every run it calls inherits it.
+   */
+  startedByCopilot?: true
 }
 
 /**

@@ -15,12 +15,14 @@ import { listDeployedWebhookUrls } from '@/lib/webhooks/deployed-urls'
 import { requireWorkflowExecutionUserId } from '@/lib/workflows/application/authorization'
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { withWorkflowBlockScope } from '@/lib/workflows/application/block-scope'
+import { readDeployedConfirmation } from '@/lib/workflows/application/confirmed-versions'
 import type { ActiveWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import { requireMutableWorkflow } from '@/lib/workflows/application/mutability'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { resolvePrincipalWorkflowContext } from '@/lib/workflows/application/principal-scope'
 import { draftSourceFingerprint } from '@/lib/workflows/application/read-workflow-source'
 import { checkNeedsRedeployment } from '@/lib/workflows/deployment-status'
+import { isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
 import {
@@ -113,6 +115,26 @@ function throwDeploymentFailure(
  * waiting for them.
  */
 const DEPLOYED_VERSION_LINT_BUDGET_MS = 5_000
+
+/**
+ * Refuses Copilot bringing back a deployment version that holds a person's confirmation: a person
+ * may have replaced that version to take the confirmation back. Activating the version already
+ * live changes nothing, so it stays allowed.
+ */
+async function refuseCopilotRestoringConfirmation(
+  principal: Principal,
+  workflowId: string,
+  version: number | 'active',
+  action: 'activate' | 'restore'
+): Promise<void> {
+  if (!isCopilotWrite(principal)) return
+  const deployed = await readDeployedConfirmation(workflowId, version)
+  if (!deployed?.confirmed || (action === 'activate' && deployed.isActive)) return
+  throw new OrchestrationError(
+    'validation',
+    `Deployment version ${deployed.version} has an action a person confirmed. Ask the user to ${action} it from the workflow's deployments.`
+  )
+}
 
 /**
  * Lints the version a deploy admitted. That version serves callers once
@@ -309,6 +331,12 @@ export const activateWorkflowVersion = defineAuthorizedWorkflowUseCase({
       targetVersion = previous.version
     }
 
+    await refuseCopilotRestoringConfirmation(
+      principal,
+      context.workflowId,
+      targetVersion,
+      'activate'
+    )
     const attribution = resolvePrincipalAttribution(principal, {
       workspaceBillingOwnerUserId: context.billedAccountUserId,
     })
@@ -363,6 +391,12 @@ export const revertWorkflowVersion = defineAuthorizedWorkflowUseCase({
   async execute({ principal, input, context }) {
     const userId = requireWorkflowExecutionUserId(principal)
     await requireMutableWorkflow(context.workflowId)
+    await refuseCopilotRestoringConfirmation(
+      principal,
+      context.workflowId,
+      input.version,
+      'restore'
+    )
     const result = await performRevertToVersion({
       workflowId: context.workflowId,
       version: input.version,

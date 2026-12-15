@@ -36,10 +36,16 @@ const agent = (tools: unknown, attributes?: Partial<BlockState>) =>
   block('a1', 'agent', { tools }, attributes)
 
 /** What a write from `base` to `target` gave and had cleared, and what of it stays confirmed. */
-function judge(base: Blocks, target: Blocks, baseEdges: Edges = [], targetEdges = baseEdges) {
+function judge(
+  base: Blocks,
+  target: Blocks,
+  baseEdges: Edges = [],
+  targetEdges = baseEdges,
+  variables?: { base: Record<string, unknown>; target?: Record<string, unknown> }
+) {
   const { blocks, given, cleared } = takeBackHumanConfirmations(
-    { blocks: base, edges: baseEdges },
-    { blocks: target, edges: targetEdges }
+    { blocks: base, edges: baseEdges, variables: variables?.base },
+    { blocks: target, edges: targetEdges, variables: variables?.target }
   )
   return {
     given: given.length,
@@ -48,6 +54,10 @@ function judge(base: Blocks, target: Blocks, baseEdges: Edges = [], targetEdges 
       JSON.stringify(blocks).match(/"confirmAction":("true"|\{[^}]*"value":true)/g)?.length ?? 0,
   }
 }
+
+const lookup = (deviceId: string) => block('lookup', 'function', { code: `return '${deviceId}'` })
+const prompt = (systemPrompt: string) => block('pick', 'agent', { systemPrompt })
+const fed = (feeder: Blocks) => ({ ...feeder, ...wipe(true, '<lookup.result>') })
 
 const KEPT = { given: 0, cleared: 0, confirmed: 1 }
 const GIVEN = { given: 1, cleared: 0, confirmed: 0 }
@@ -108,6 +118,33 @@ describe('takeBackHumanConfirmations', () => {
       agent([wipeTool()]),
       agent([wipeTool()], { data: { canonicalModes: { '0:oauthCredential': 'advanced' } } }),
     ],
+    ['an earlier block that supplies its target', fed(lookup('device-1')), fed(lookup('device-2'))],
+    [
+      'an agent prompt elsewhere in the workflow',
+      { ...prompt('Pick d1'), ...wipe(true) },
+      { ...prompt('Pick d2'), ...wipe(true) },
+    ],
+    ['a block it does not read, by adding it', wipe(true), { ...wipe(true), ...lookup('d2') }],
+    [
+      'which block a reference names, by renaming it',
+      fed(lookup('device-1')),
+      { ...fed(lookup('device-1')), lookup: { ...lookup('device-1').lookup, name: 'other' } },
+    ],
+    [
+      "a confirmed tool entry's neighbour",
+      agent([wipeTool()]),
+      agent([{ type: 'exa', params: {} }, wipeTool()]),
+    ],
+    [
+      "a neighbouring custom tool's code",
+      agent([{ type: 'custom-tool', code: 'return 1', params: {} }, wipeTool()]),
+      agent([{ type: 'custom-tool', code: 'return 2', params: {} }, wipeTool()]),
+    ],
+    [
+      'which tool entry holds it',
+      agent([wipeTool(), wipeTool({ managedDeviceId: 'device-2', confirmAction: undefined })]),
+      agent([wipeTool({ confirmAction: undefined }), wipeTool({ managedDeviceId: 'device-2' })]),
+    ],
   ])("clears a person's confirmation when Copilot changes %s", (_case, base, target) => {
     expect(judge(base, target)).toEqual(CLEARED)
   })
@@ -115,9 +152,9 @@ describe('takeBackHumanConfirmations', () => {
   it.each<[string, Blocks, Blocks]>([
     ['untouched', wipe(true), wipe(true)],
     [
-      'only renamed and moved on the canvas',
+      'only moved on the canvas',
       wipe(true),
-      { b1: { ...wipe(true).b1, name: 'Wipe', position: { x: 9, y: 9 } } },
+      { b1: { ...wipe(true).b1, position: { x: 9, y: 9 } } },
     ],
     [
       'when the write omits flags stored as off',
@@ -125,30 +162,38 @@ describe('takeBackHumanConfirmations', () => {
       wipe(true),
     ],
     [
-      'on a tool entry that only shifts position',
+      'on a tool entry only expanded in the editor',
       agent([wipeTool()]),
-      agent([
-        { type: 'exa', params: {} },
-        wipeTool({}, { isExpanded: true, usageControl: 'auto' }),
-      ]),
+      agent([wipeTool({}, { isExpanded: true, usageControl: 'auto' })]),
     ],
   ])("keeps a person's confirmation %s", (_case, base, target) => {
     expect(judge(base, target)).toEqual(KEPT)
   })
 
-  it('clears a confirmation when what leads into its block changes, not what follows it', () => {
+  it('clears a confirmation when any edge changes, before or after its block', () => {
     const approved: Edges = [{ id: 'e1', source: 'gate', sourceHandle: 'if', target: 'b1' }]
     const always: Edges = [{ id: 'e1', source: 'start', target: 'b1' }]
     const followed: Edges = [...approved, { id: 'e2', source: 'b1', target: 'note' }]
     expect(judge(wipe(true), wipe(true), approved, always)).toEqual(CLEARED)
-    expect(judge(wipe(true), wipe(true), approved, followed)).toEqual(KEPT)
+    expect(judge(wipe(true), wipe(true), approved, followed)).toEqual(CLEARED)
   })
 
-  it('confirms only one of two copies of a confirmed tool entry', () => {
+  it('clears a confirmation when Copilot changes a workflow variable, and keeps it otherwise', () => {
+    const device = (value: string) => ({ v1: { id: 'v1', name: 'device', type: 'plain', value } })
+    const variables = (base: string, target: string) => ({
+      base: device(base),
+      target: device(target),
+    })
+    expect(judge(wipe(true), wipe(true), [], [], variables('d1', 'd2'))).toEqual(CLEARED)
+    expect(judge(wipe(true), wipe(true), [], [], variables('d1', 'd1'))).toEqual(KEPT)
+    expect(judge(wipe(true), wipe(true), [], [], { base: device('d1') })).toEqual(KEPT)
+  })
+
+  it('confirms neither of two copies of a confirmed tool entry', () => {
     expect(judge(agent([wipeTool()]), agent([wipeTool(), wipeTool()]))).toEqual({
       given: 1,
-      cleared: 0,
-      confirmed: 1,
+      cleared: 1,
+      confirmed: 0,
     })
   })
 

@@ -15,8 +15,10 @@ import { notifyWorkflowUpdated, notifyWorkspaceWorkflowsChanged } from '@/lib/re
 import { defineAuthorizedWorkflowUseCase } from '@/lib/workflows/application/authorized-workflow-use-case'
 import { resolveArchivedWorkflowApplicationContext } from '@/lib/workflows/application/context'
 import { workflowFolderPathForId } from '@/lib/workflows/application/folders'
+import { asGraph, loadStoredGraph } from '@/lib/workflows/application/graph-write'
 import { workflowOperations } from '@/lib/workflows/application/operations'
 import { assertedWorkflowWorkspaceId } from '@/lib/workflows/application/principal-scope'
+import { holdsHumanConfirmation, isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import { restoreWorkflow as restoreWorkflowRecord } from '@/lib/workflows/lifecycle'
 
 const logger = createLogger('RestoreWorkflow')
@@ -53,6 +55,16 @@ export const restoreWorkflow = defineAuthorizedWorkflowUseCase({
         throw new OrchestrationError('locked', error.message)
       }
       throw error
+    }
+
+    if (isCopilotWrite(principal)) {
+      const { blocks } = asGraph(await loadStoredGraph(context.workflowId))
+      if (holdsHumanConfirmation(blocks)) {
+        throw new OrchestrationError(
+          'validation',
+          'This workflow has an action a person confirmed, which restoring it would bring back. Ask the user to restore it.'
+        )
+      }
     }
 
     const restored = await restoreWorkflowRecord(context.workflowId, {

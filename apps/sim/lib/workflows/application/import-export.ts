@@ -16,6 +16,7 @@ import {
 import { WorkflowImportError } from '@/lib/workflows/application/import-error'
 import { applyMappedWorkflowImport } from '@/lib/workflows/application/mapped-import'
 import { workflowOperations } from '@/lib/workflows/application/operations'
+import { isCopilotWrite } from '@/lib/workflows/editing/human-confirmation'
 import {
   buildWorkflowExportPayload,
   type WorkflowExportPayload,
@@ -104,7 +105,7 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       workflow: input.workflow,
       userId: attribution.attributedUserId,
       capabilityUserId: capabilityGovernedPrincipalUserId(principal),
-      refuseHumanConfirmations: principal.kind === 'delegated' && principal.serviceId === 'copilot',
+      refuseHumanConfirmations: isCopilotWrite(principal),
       requestId: generateRequestId(),
     })
     if (!result.success) {

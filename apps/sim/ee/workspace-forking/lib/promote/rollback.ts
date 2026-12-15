@@ -3,6 +3,7 @@ import { chat, workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, inArray, isNull } from 'drizzle-orm'
 import { generateRequestId } from '@/lib/core/utils/request'
+import { readDeployedConfirmation } from '@/lib/workflows/application/confirmed-versions'
 import {
   enqueueWorkflowUndeploySideEffects,
   processWorkflowDeploymentOutboxEvent,
@@ -32,6 +33,8 @@ export interface RollbackForkParams {
   otherWorkspaceId: string
   userId: string
   requestId?: string
+  /** Refuses to put back a version holding a person's confirmation; set when Copilot asks. */
+  refuseHumanConfirmations?: boolean
 }
 
 export interface RollbackForkResult {
@@ -127,6 +130,18 @@ export async function rollbackFork(params: RollbackForkParams): Promise<Rollback
     ...toReactivateOps(archived),
     ...undeployIds.map((workflowId) => ({ workflowId, kind: 'undeploy' as const })),
   ].sort((a, b) => a.workflowId.localeCompare(b.workflowId))
+
+  if (params.refuseHumanConfirmations) {
+    for (const op of ops) {
+      if (op.kind !== 'reactivate') continue
+      if ((await readDeployedConfirmation(op.workflowId, op.version))?.confirmed) {
+        throw new ForkError(
+          'Undoing this sync would put back an action a person confirmed. Ask the user to undo it.',
+          403
+        )
+      }
+    }
+  }
 
   const skipped = new Set<string>()
   const outboxEventIds: string[] = []

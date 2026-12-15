@@ -35,7 +35,10 @@ import {
   decideBlockEnablement,
 } from '@/lib/workflows/editing/block-enablement'
 import { applyOperationsToWorkflowState } from '@/lib/workflows/editing/engine'
-import { takeBackHumanConfirmations } from '@/lib/workflows/editing/human-confirmation'
+import {
+  isCopilotWrite,
+  takeBackHumanConfirmations,
+} from '@/lib/workflows/editing/human-confirmation'
 import type { WorkflowLintReport } from '@/lib/workflows/editing/lint'
 import { hasWorkflowLintIssues, summarizeWorkflowLintIssues } from '@/lib/workflows/editing/lint'
 import { buildWorkflowLintReport } from '@/lib/workflows/editing/lint-report'
@@ -270,7 +273,7 @@ export const applyWorkflowOperations = defineAuthorizedWorkflowUseCase({
         getBlockVisibility({ userId: subjectUserId, orgId: context.workspaceOrganizationId }),
       ])
 
-      const isCopilot = principal.kind === 'delegated' && principal.serviceId === 'copilot'
+      const isCopilot = isCopilotWrite(principal)
       const { filteredOperations, errors: credentialErrors } = await preValidateCredentialInputs(
         input.operations,
         { userId: subjectUserId, workspaceId: context.workspaceId },
