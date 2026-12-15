@@ -32,8 +32,10 @@ function inspectHeader(line: string, delimiter: string) {
 }
 
 /**
- * Prefer a delimiter that bounds a complete quoted field over punctuation inside
- * that field. Otherwise keep the existing frequency and tie order.
+ * Detects the CSV delimiter (comma, semicolon or tab) from a header line. A delimiter that
+ * bounds a complete quoted field wins over punctuation inside that field; otherwise the most
+ * frequent one wins, with ties going to comma, then semicolon. Client-safe, so the file viewer
+ * and server-streamed previews pick the same delimiter.
  */
 export function detectDelimiter(line: string): string {
   const header = line.endsWith('\r') ? line.slice(0, -1) : line
