@@ -70,6 +70,10 @@ import {
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
+  MEMBER_WORKSPACE_BACKFILL_EVENT,
+  MEMBER_WORKSPACE_ENSURE_EVENT,
+} from '@/lib/workspaces/member-workspaces/events'
+import {
   WORKSPACE_MCP_CHANGED_EVENT,
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
@@ -117,6 +121,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/admin/invitation-operation'
       )
       return adminInvitationOperationOutboxHandlers
+    },
+  },
+  {
+    events: [MEMBER_WORKSPACE_ENSURE_EVENT, MEMBER_WORKSPACE_BACKFILL_EVENT],
+    load: async () => {
+      const { memberWorkspaceOutboxHandlers } = await import(
+        '@/lib/workspaces/member-workspaces/outbox'
+      )
+      return memberWorkspaceOutboxHandlers
     },
   },
   {

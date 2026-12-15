@@ -14,8 +14,10 @@ import { eagerClampOrgSessions, invalidateSessionPolicyCache } from '@/lib/auth/
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { saveDataRetention } from '@/lib/organizations/data-retention'
+import { MEMBER_WORKSPACE_BACKFILL_EVENT } from '@/lib/workspaces/member-workspaces/events'
 
 const settingsUpdated = (organizationId: string) => ({
   data: { success: true as const, organizationId },
@@ -109,6 +111,46 @@ export const updateAdminOrganizationSessionPolicy = defineAdminUseCase(
       resourceName: existing.name,
       description: `Admin API updated the session policy for "${existing.name}"`,
       metadata: { changes: policy },
+      request,
+    })
+
+    return settingsUpdated(organizationId)
+  }
+)
+
+export const updateAdminOrganizationMemberWorkspaces = defineAdminUseCase(
+  adminOrganizationOperations.updateMemberWorkspaces,
+  async ({ input, request }: AdminUseCaseArgs<{ organizationId: string; enabled: boolean }>) => {
+    const { organizationId, enabled } = input
+    const existing = await requireAdminOrganization(organizationId, { name: organization.name })
+
+    if (enabled && !(await isOrganizationFeatureEntitled(organizationId, true))) {
+      throw new OrchestrationError(
+        'forbidden',
+        'Member workspaces are available on Enterprise plans only'
+      )
+    }
+
+    /** The setting and the backfill that applies it to existing members commit together. */
+    await db.transaction(async (tx) => {
+      await tx
+        .update(organization)
+        .set({ memberWorkspacesEnabled: enabled, updatedAt: new Date() })
+        .where(eq(organization.id, organizationId))
+      if (enabled) {
+        await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_BACKFILL_EVENT, { organizationId })
+      }
+    })
+
+    recordAudit({
+      workspaceId: null,
+      actorId: ADMIN_API_ACTOR_ID,
+      action: AuditAction.ORGANIZATION_UPDATED,
+      resourceType: AuditResourceType.ORGANIZATION,
+      resourceId: organizationId,
+      resourceName: existing.name,
+      description: `Admin API turned member workspaces ${enabled ? 'on' : 'off'} for "${existing.name}"`,
+      metadata: { memberWorkspacesEnabled: enabled },
       request,
     })
 

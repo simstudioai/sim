@@ -95,7 +95,14 @@ async function getOrgAdminWorkspaceRows(
 export async function listAccessibleWorkspaceRowsForUser(
   userId: string,
   scope: WorkspaceScope = 'active',
-  organizationId?: string
+  organizationId?: string,
+  options: {
+    /**
+     * Leaves out other members' member workspaces that the viewer reaches only through their
+     * organization role, so an admin's own list does not grow with every member.
+     */
+    omitDerivedMemberWorkspaces?: boolean
+  } = {}
 ): Promise<
   Array<{
     workspace: typeof workspaceTable.$inferSelect
@@ -144,6 +151,12 @@ export async function listAccessibleWorkspaceRowsForUser(
   )
   const derived = orgRows
     .filter((ws) => !seen.has(ws.id))
+    .filter(
+      (ws) =>
+        !options.omitDerivedMemberWorkspaces ||
+        ws.memberUserId === null ||
+        ws.memberUserId === userId
+    )
     .map((ws) => ({ workspace: ws, permissionType: 'admin' as const, viaOrgAdmin: true }))
 
   return [...elevatedExplicit, ...derived].sort(

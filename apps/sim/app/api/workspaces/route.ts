@@ -14,8 +14,9 @@ import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { resolveRolledOutOrganizationId } from '@/lib/navigation/resolve-app-entry'
 import { capabilityRefusalResponse } from '@/lib/permission-groups/capability-response'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { createWorkspace } from '@/lib/workspaces/create'
+import { createWorkspace, defaultWorkspaceName } from '@/lib/workspaces/create'
 import { listWorkspacesForViewer } from '@/lib/workspaces/list'
+import { ensureViewerMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import {
   getWorkspaceCreationPolicy,
   WorkspaceCreationCapabilityWithheldError,
@@ -57,6 +58,18 @@ export const GET = withRouteHandler(async (request: Request) => {
     )
   }
   const { scope } = scopeResult.data
+
+  if (scope === 'active') {
+    try {
+      await ensureViewerMemberWorkspace(session.user.id)
+    } catch (error) {
+      /** The join's queued creation retries it; the list still loads without it. */
+      logger.warn('Could not create the viewer member workspace on first load', {
+        userId: session.user.id,
+        error: getErrorMessage(error),
+      })
+    }
+  }
 
   const activeOrganizationId = getActiveOrganizationId(session)
   const payload = await listWorkspacesForViewer({
@@ -262,11 +275,9 @@ async function createDefaultWorkspace(
     governingPermissionGroupOrganizationId: string | null
   }
 ) {
-  const firstName = userName?.split(' ')[0] || null
-  const workspaceName = firstName ? `${firstName}'s Workspace` : 'My Workspace'
   return createWorkspace({
     userId,
-    name: workspaceName,
+    name: defaultWorkspaceName(userName),
     organizationId: creationPolicy.organizationId,
     workspaceMode: creationPolicy.workspaceMode,
     billedAccountUserId: creationPolicy.billedAccountUserId,

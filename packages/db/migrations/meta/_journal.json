@@ -3522,6 +3522,13 @@
       "when": 1797299325616,
       "tag": "0503_people_directory_org_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1797301421201,
+      "tag": "0504_member_workspaces",
+      "breakpoints": true
     }
   ]
 }

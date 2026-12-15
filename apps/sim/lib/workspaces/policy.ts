@@ -235,11 +235,17 @@ export async function lockWorkspaceCreationContext(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    memberWorkspace = false,
   }: {
     userId: string
     organizationId: string | null
     observedOrganizationId: string | null
     governingPermissionGroupOrganizationId: string | null
+    /**
+     * The organization's member-workspace setting authorizes this creation, so the member's role
+     * is not checked: every member gets one, whatever their role.
+     */
+    memberWorkspace?: boolean
   }
 ): Promise<{ billedAccountUserId: string }> {
   await acquireOrganizationUserMutationLocks(tx, {
@@ -257,7 +263,10 @@ export async function lockWorkspaceCreationContext(
   let billedAccountUserId = userId
   if (organizationId) {
     if (isBillingEnabled) {
-      if (!currentMembership || !organizationWorkspaceCreationRoleAllowed(currentMembership.role)) {
+      if (
+        !currentMembership ||
+        (!memberWorkspace && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
+      ) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {

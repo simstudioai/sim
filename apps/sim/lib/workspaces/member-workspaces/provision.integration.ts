@@ -1,0 +1,357 @@
+import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { generateId } from '@sim/utils/id'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@sim/audit', () => auditMock)
+/** Billing on: plain members of a paid organization may not create organization workspaces. */
+vi.mock('@/lib/core/config/env-flags', () => ({
+  ...envFlagsMock,
+  isHosted: true,
+  isBillingEnabled: true,
+}))
+/** Post-commit integrations of the join are outside this suite. */
+vi.mock('@/lib/auth/session-policy', () => ({ applySessionPolicyToNewMember: vi.fn() }))
+vi.mock('@/lib/billing/core/usage', () => ({
+  createUserStatsIfMissing: vi.fn(),
+  syncUsageLimitsFromSubscription: vi.fn(),
+}))
+vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
+
+async function loadRuntime() {
+  const [
+    { db },
+    schema,
+    { and, eq, inArray, isNull },
+    { ensureUserInOrganization },
+    { ensureMemberWorkspace, ensureViewerMemberWorkspace },
+    { memberWorkspaceOutboxHandlers },
+    events,
+    { processOutboxEventById },
+    { listWorkspacesForViewer },
+  ] = await Promise.all([
+    import('@sim/db'),
+    import('@sim/db/schema'),
+    import('drizzle-orm'),
+    import('@/lib/billing/organizations/membership'),
+    import('@/lib/workspaces/member-workspaces/provision'),
+    import('@/lib/workspaces/member-workspaces/outbox'),
+    import('@/lib/workspaces/member-workspaces/events'),
+    import('@/lib/core/outbox/service'),
+    import('@/lib/workspaces/list'),
+  ])
+  return {
+    db,
+    schema,
+    and,
+    eq,
+    inArray,
+    isNull,
+    ensureUserInOrganization,
+    ensureMemberWorkspace,
+    ensureViewerMemberWorkspace,
+    handlers: memberWorkspaceOutboxHandlers,
+    events,
+    processOutboxEventById,
+    listWorkspacesForViewer,
+  }
+}
+
+describe('member workspaces in PostgreSQL', () => {
+  let runtime: Awaited<ReturnType<typeof loadRuntime>>
+  let organizationId: string
+  let ownerId: string
+  const userIds: string[] = []
+
+  beforeAll(async () => {
+    runtime = await loadRuntime()
+  }, 30_000)
+
+  async function insertUsers(count: number): Promise<string[]> {
+    const ids = Array.from({ length: count }, () => generateId())
+    userIds.push(...ids)
+    const now = new Date()
+    await runtime.db.insert(runtime.schema.user).values(
+      ids.map((id) => ({
+        id,
+        name: `Ada ${id}`,
+        email: `${id}@member-workspaces.test`,
+        emailVerified: true,
+        createdAt: now,
+        updatedAt: now,
+      }))
+    )
+    return ids
+  }
+
+  async function addMembers(ids: string[]) {
+    await runtime.db
+      .insert(runtime.schema.member)
+      .values(ids.map((userId) => ({ id: generateId(), userId, organizationId, role: 'member' })))
+  }
+
+  async function setEnabled(enabled: boolean) {
+    const { db, schema, eq } = runtime
+    await db
+      .update(schema.organization)
+      .set({ memberWorkspacesEnabled: enabled })
+      .where(eq(schema.organization.id, organizationId))
+  }
+
+  async function memberWorkspaces(userId: string) {
+    const { db, schema, and, eq, isNull } = runtime
+    return db
+      .select()
+      .from(schema.workspace)
+      .where(
+        and(
+          eq(schema.workspace.organizationId, organizationId),
+          eq(schema.workspace.memberUserId, userId),
+          isNull(schema.workspace.archivedAt)
+        )
+      )
+  }
+
+  async function ensureEvents(userId: string) {
+    const { db, schema, eq } = runtime
+    const rows = await db
+      .select({ id: schema.outboxEvent.id, payload: schema.outboxEvent.payload })
+      .from(schema.outboxEvent)
+      .where(eq(schema.outboxEvent.eventType, runtime.events.MEMBER_WORKSPACE_ENSURE_EVENT))
+    return rows.filter(
+      (row) =>
+        (row.payload as { userId?: string; organizationId?: string }).userId === userId &&
+        (row.payload as { organizationId?: string }).organizationId === organizationId
+    )
+  }
+
+  beforeEach(async () => {
+    vi.stubEnv('DB_TX_TRIPWIRE', 'throw')
+    const { db, schema } = runtime
+    organizationId = generateId()
+    ;[ownerId] = await insertUsers(1)
+    const now = new Date()
+    await db.insert(schema.organization).values({
+      id: organizationId,
+      name: 'Member workspaces test',
+      slug: organizationId,
+      createdAt: now,
+    })
+    await db
+      .insert(schema.member)
+      .values({ id: generateId(), userId: ownerId, organizationId, role: 'owner' })
+    await db.insert(schema.subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: organizationId,
+      status: 'active',
+      seats: 100,
+      metadata: { plan: 'enterprise', referenceId: organizationId, seats: 100, monthlyPrice: 100 },
+      periodStart: now,
+      periodEnd: new Date(now.getTime() + 86_400_000),
+    })
+    /** The default group withholds workspace creation; a member workspace does not need it. */
+    await db.insert(schema.permissionGroup).values({
+      id: generateId(),
+      organizationId,
+      name: 'Default',
+      config: { disableWorkspaceCreation: true },
+      createdBy: ownerId,
+      isDefault: true,
+    })
+  })
+
+  afterEach(async () => {
+    const { db, schema, eq, inArray } = runtime
+    await db
+      .delete(schema.outboxEvent)
+      .where(
+        inArray(schema.outboxEvent.eventType, [
+          runtime.events.MEMBER_WORKSPACE_ENSURE_EVENT,
+          runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
+        ])
+      )
+    const workspaces = await db
+      .select({ id: schema.workspace.id, projectId: schema.workspace.projectId })
+      .from(schema.workspace)
+      .where(eq(schema.workspace.organizationId, organizationId))
+    if (workspaces.length > 0) {
+      await db.delete(schema.workspace).where(
+        inArray(
+          schema.workspace.id,
+          workspaces.map((row) => row.id)
+        )
+      )
+      await db.delete(schema.project).where(
+        inArray(
+          schema.project.id,
+          workspaces.map((row) => row.projectId)
+        )
+      )
+    }
+    await db.delete(schema.subscription).where(eq(schema.subscription.referenceId, organizationId))
+    await db.delete(schema.organization).where(eq(schema.organization.id, organizationId))
+    await db.delete(schema.user).where(inArray(schema.user.id, userIds.splice(0)))
+  })
+
+  it('creates nothing when the organization has member workspaces off', async () => {
+    const [userId] = await insertUsers(1)
+    const joined = await runtime.ensureUserInOrganization({
+      userId,
+      organizationId,
+      role: 'member',
+    })
+    expect(joined.success).toBe(true)
+
+    expect(await ensureEvents(userId)).toHaveLength(0)
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('not-applicable')
+    await runtime.ensureViewerMemberWorkspace(userId)
+    expect(await memberWorkspaces(userId)).toHaveLength(0)
+  })
+
+  it('gives a plain member joining an enabled organization their own governed workspace', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    const joined = await runtime.ensureUserInOrganization({
+      userId,
+      organizationId,
+      role: 'member',
+    })
+    expect(joined.success).toBe(true)
+
+    const [event] = await ensureEvents(userId)
+    expect(event).toBeDefined()
+    expect(await runtime.processOutboxEventById(event.id, runtime.handlers)).toBe('completed')
+
+    const [created] = await memberWorkspaces(userId)
+    expect(created).toMatchObject({
+      workspaceMode: 'organization',
+      ownerId: userId,
+      billedAccountUserId: ownerId,
+      name: "Ada's Workspace",
+    })
+    const { db, schema, eq } = runtime
+    const grants = await db
+      .select({ userId: schema.permissions.userId, type: schema.permissions.permissionType })
+      .from(schema.permissions)
+      .where(eq(schema.permissions.entityId, created.id))
+    /** The owner is an admin through their role, so no explicit row per member workspace. */
+    expect(grants).toEqual([{ userId, type: 'admin' }])
+    /** Not attached to any group, so the organization's default group governs it. */
+    const targeted = await db
+      .select()
+      .from(schema.permissionGroupWorkspace)
+      .where(eq(schema.permissionGroupWorkspace.workspaceId, created.id))
+    expect(targeted).toHaveLength(0)
+  })
+
+  it('makes exactly one per member under repeated and concurrent creation', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    await addMembers([userId])
+
+    const outcomes = await Promise.all(
+      Array.from({ length: 6 }, () => runtime.ensureMemberWorkspace({ organizationId, userId }))
+    )
+    expect(outcomes.filter((outcome) => outcome === 'created')).toHaveLength(1)
+    expect(outcomes.filter((outcome) => outcome !== 'created').every((o) => o === 'exists')).toBe(
+      true
+    )
+    await runtime.ensureViewerMemberWorkspace(userId)
+    expect(await memberWorkspaces(userId)).toHaveLength(1)
+  })
+
+  it('creates on first load when the queued creation has not run, and skips people who left', async () => {
+    await setEnabled(true)
+    const [stayingId, leavingId] = await insertUsers(2)
+    await addMembers([stayingId])
+
+    await runtime.ensureViewerMemberWorkspace(stayingId)
+    expect(await memberWorkspaces(stayingId)).toHaveLength(1)
+
+    /** Not a member: neither path creates one. */
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId: leavingId })).toBe(
+      'not-applicable'
+    )
+    await runtime.ensureViewerMemberWorkspace(leavingId)
+    expect(await memberWorkspaces(leavingId)).toHaveLength(0)
+  })
+
+  it('keeps other members’ workspaces out of an admin’s list but not their own', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    await addMembers([userId])
+    await runtime.ensureMemberWorkspace({ organizationId, userId })
+    await runtime.ensureMemberWorkspace({ organizationId, userId: ownerId })
+    const [memberWorkspace] = await memberWorkspaces(userId)
+    const [ownerWorkspace] = await memberWorkspaces(ownerId)
+
+    const ownerList = await runtime.listWorkspacesForViewer({
+      userId: ownerId,
+      activeOrganizationId: organizationId,
+    })
+    const ownerIds = ownerList.workspaces.map((ws) => ws.id)
+    expect(ownerIds).toContain(ownerWorkspace.id)
+    expect(ownerIds).not.toContain(memberWorkspace.id)
+
+    const memberList = await runtime.listWorkspacesForViewer({
+      userId,
+      activeOrganizationId: organizationId,
+    })
+    expect(memberList.workspaces.map((ws) => ws.id)).toEqual([memberWorkspace.id])
+  })
+
+  it('backfills every existing member in bounded batches when turned on', async () => {
+    const memberIds = await insertUsers(30)
+    await addMembers(memberIds)
+    await setEnabled(true)
+
+    let payload: Record<string, unknown> = { organizationId }
+    let runs = 0
+    for (;;) {
+      runs++
+      const result = await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
+        payload,
+        {
+          eventId: generateId(),
+          eventType: runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
+          attempts: 0,
+          maxAttempts: 10,
+          signal: new AbortController().signal,
+          checkpointPayload: async (patch) => {
+            payload = { ...payload, ...patch }
+          },
+        }
+      )
+      if (!result) break
+      expect(result.outcome).toBe('deferred')
+      expect(runs).toBeLessThan(5)
+    }
+    expect(runs).toBe(2)
+
+    for (const userId of [ownerId, ...memberIds]) {
+      expect(await memberWorkspaces(userId)).toHaveLength(1)
+    }
+  })
+
+  it('stops a backfill once member workspaces are turned off', async () => {
+    const memberIds = await insertUsers(2)
+    await addMembers(memberIds)
+    await setEnabled(false)
+
+    await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
+      { organizationId },
+      {
+        eventId: generateId(),
+        eventType: runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT,
+        attempts: 0,
+        maxAttempts: 10,
+        signal: new AbortController().signal,
+        checkpointPayload: async () => {},
+      }
+    )
+    for (const userId of memberIds) {
+      expect(await memberWorkspaces(userId)).toHaveLength(0)
+    }
+  })
+})

@@ -68,6 +68,7 @@ import {
   lockProjectsForResourceDepartureTx,
 } from '@/lib/projects/resource-handoff'
 import { removeWorkspaceSkillMembershipsTx } from '@/lib/skills/access'
+import { MEMBER_WORKSPACE_ENSURE_EVENT } from '@/lib/workspaces/member-workspaces/events'
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
@@ -726,7 +727,10 @@ export async function ensureUserInOrganizationTx(
   const [[userRow], [organizationRow]] = await Promise.all([
     tx.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1),
     tx
-      .select({ id: organization.id })
+      .select({
+        id: organization.id,
+        memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
+      })
       .from(organization)
       .where(eq(organization.id, organizationId))
       .limit(1),
@@ -805,6 +809,9 @@ export async function ensureUserInOrganizationTx(
     role,
     createdAt: new Date(),
   })
+  if (organizationRow.memberWorkspacesEnabled) {
+    await enqueueOutboxEvent(tx, MEMBER_WORKSPACE_ENSURE_EVENT, { organizationId, userId })
+  }
 
   const billingActions = skipBillingLogic
     ? emptyBillingActions
