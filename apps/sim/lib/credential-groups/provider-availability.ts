@@ -65,7 +65,7 @@ export async function listConfiguredManagedMcpConnectors(
   const zoomReady =
     inspectConfiguredOAuthClient('zoom-mcp').state === 'ready' &&
     (await isSearchProviderEnabled('zoom', scope))
-  /** Glean is registered from the import's own settings, never offered in the general catalog. */
+  // Glean is registered from the import's own settings, never offered in the general catalog.
   return MANAGED_MCP_CONNECTOR_IDS.filter(
     (id) => id !== 'glean' && (id !== 'hubspot' || hubspotReady) && (id !== 'zoom' || zoomReady)
   )

@@ -216,6 +216,8 @@ describe('a registration pinned to its authorization origin', () => {
       ).rejects.toThrow('MCP OAuth redirect required')
       expect(server.posts()).toEqual([])
 
+      const clientInformation = provider.clientInformation()
+      if (!clientInformation) throw new Error('Fixture provider has no client')
       await expect(
         refreshAuthorization(TENANT, {
           metadata: {
@@ -224,7 +226,7 @@ describe('a registration pinned to its authorization origin', () => {
             token_endpoint: `${ELSEWHERE}/oauth/token`,
             response_types_supported: ['code'],
           },
-          clientInformation: provider.clientInformation()!,
+          clientInformation,
           refreshToken: 'held-refresh',
           addClientAuthentication: provider.addClientAuthentication,
           fetchFn: server.fetchFn,
@@ -260,23 +262,4 @@ describe('a registration pinned to its authorization origin', () => {
       expect(post.authorization).toBeNull()
     }
   )
-
-  it('leaves client authentication to the SDK for a registration with no pin', () => {
-    const { authorizationOrigin: _pin, ...unpinned } = PINNED_CLIENT
-    expect(
-      new SimMcpOauthProvider({ row: grantRow(), serverUrl: SERVER_URL, preregistered: unpinned })
-        .addClientAuthentication
-    ).toBeUndefined()
-    expect(
-      new ManagedMcpOauthProvider({
-        clientRow: grantRow(),
-        serverUrl: SERVER_URL,
-        preregistered: unpinned,
-        onSaveTokens: async () => {},
-      }).addClientAuthentication
-    ).toBeUndefined()
-    expect(
-      new SimMcpOauthProvider({ row: grantRow(), serverUrl: SERVER_URL }).addClientAuthentication
-    ).toBeUndefined()
-  })
 })

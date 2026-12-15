@@ -33,7 +33,8 @@ export function getOrganizationCredentialTypeCatalog() {
       id: `oauth:${provider}` as const,
       label: getCredentialGroupProviderService(provider).name,
     })),
-    ...MANAGED_MCP_CONNECTOR_IDS.map((provider) => ({
+    // Glean exists for the import alone, so it is not offered as an account type to grant.
+    ...MANAGED_MCP_CONNECTOR_IDS.filter((provider) => provider !== 'glean').map((provider) => ({
       id: `mcp:${provider}` as const,
       label: MANAGED_MCP_CONNECTORS[provider].name,
     })),

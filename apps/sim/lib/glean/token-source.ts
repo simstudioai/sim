@@ -12,7 +12,6 @@ import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
 import { db } from '@sim/db'
 import { credential, credentialGroup, credentialGroupEnrollment, mcpServers } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { and, desc, eq, inArray, isNull } from 'drizzle-orm'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
@@ -24,6 +23,7 @@ import {
 } from '@/lib/credentials/managed-mcp'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { withMcpOauthRefreshLock } from '@/lib/mcp/oauth'
+import { McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 const logger = createLogger('GleanTokenSource')
@@ -85,13 +85,20 @@ export class GleanSignInRequiredError extends Error {
   }
 }
 
+type GleanRegistrationProblem =
+  | 'invalid_client'
+  | 'unauthorized_client'
+  | 'token_endpoint_off_tenant'
+  | 'authorization_server_changed'
+
 /**
- * Glean refused the organization's OAuth client itself. Signing in again would not help and the
- * person's grant is left as it is, since it works again once the registration does.
+ * The organization's registration no longer works with its tenant, so an admin has to fix it.
+ * Signing in again would not help, and the person's grant is left as it is: it works again once
+ * the registration does.
  */
 export class GleanRegistrationRejectedError extends Error {
-  constructor(readonly oauthError: string) {
-    super(`Glean refused the organization's OAuth client (${oauthError})`)
+  constructor(readonly problem: GleanRegistrationProblem) {
+    super(`The organization's Glean registration needs attention (${problem})`)
     this.name = 'GleanRegistrationRejectedError'
   }
 }
@@ -121,9 +128,8 @@ function organizationScope(owner: GleanTokenOwner): ResourceScope {
 /**
  * Loads the caller's own Glean sign-in for an audience and nobody else's: the grant must hang off
  * an enrollment whose user is the caller, on the organization's live Glean registration. There is
- * no fallback to another member, a workspace grant or a shared token.
- *
- * @public Consumed by the Glean connector to open an MCP session on the same grant.
+ * no fallback to another member, a workspace grant or a shared token. The Glean connector opens
+ * its MCP session on the grant this returns.
  */
 export async function loadOwnGleanGrant(
   owner: GleanTokenOwner,
@@ -270,7 +276,17 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         if (changed && isUsable(current, Date.now())) return current
 
         const provider = await createManagedMcpAuthProvider(current)
+        // Without the hook nothing holds the token request to the tenant, so nothing is sent.
+        const addClientAuthentication = provider.addClientAuthentication
+        if (!addClientAuthentication) throw new GleanSignInRequiredError('not_registered')
         const markNeedsReauth = async (): Promise<OwnGleanGrant> => {
+          // An uncoordinated refresh elsewhere may have just rotated this token and saved it.
+          const latest = await loadOwnGleanGrant(owner, audience)
+          if (
+            latest.tokens.access_token !== current.tokens.access_token &&
+            isUsable(latest, Date.now())
+          )
+            return latest
           try {
             await provider.invalidateCredentials?.('tokens')
           } catch (error) {
@@ -293,7 +309,7 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         })
         const issuer = String(discovered.authorizationServerUrl)
         if (tokens.issuer && !sameAuthorizationServer(tokens.issuer, issuer)) {
-          throw new Error('Glean sign-in is bound to a different authorization server')
+          throw new GleanRegistrationRejectedError('authorization_server_changed')
         }
         const clientInformation = await provider.clientInformation()
         if (!clientInformation) throw new GleanSignInRequiredError('not_registered')
@@ -315,19 +331,27 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
             clientInformation,
             refreshToken: tokens.refresh_token,
             resource,
-            addClientAuthentication: provider.addClientAuthentication,
+            addClientAuthentication,
             fetchFn: tokenEndpointFetch(guardedFetch, signal),
           })
         } catch (error) {
           if (error instanceof InvalidGrantError) return markNeedsReauth()
-          if (error instanceof InvalidClientError || error instanceof UnauthorizedClientError) {
-            throw new GleanRegistrationRejectedError(error.errorCode)
-          }
+          if (error instanceof InvalidClientError)
+            throw new GleanRegistrationRejectedError('invalid_client')
+          if (error instanceof UnauthorizedClientError)
+            throw new GleanRegistrationRejectedError('unauthorized_client')
+          if (error instanceof McpOauthOriginPinError)
+            throw new GleanRegistrationRejectedError('token_endpoint_off_tenant')
           throw error
         }
 
         try {
-          await provider.saveTokens({ ...refreshed, issuer })
+          // A refresh response may leave `scope` out to mean it is unchanged.
+          await provider.saveTokens({
+            ...refreshed,
+            scope: refreshed.scope ?? tokens.scope,
+            issuer,
+          })
         } catch (error) {
           if (isGrantChanged(error)) return recoverFromChangedGrant(audience)
           throw error
@@ -344,24 +368,27 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
       const grant = await loadOwnGleanGrant(owner, audience)
       const now = Date.now()
       if (isFresh(grant, now)) return toToken(grant)
-      /** Nothing can renew it, so it is used until its last moment and only then given up. */
+      // Nothing can renew it, so it is used until its last moment and only then given up.
       if (!grant.tokens.refresh_token && isUsable(grant, now)) return toToken(grant)
       try {
         return toToken(await refresh(audience, grant.credentialId, heldToken(grant), signal))
       } catch (error) {
         if (
           error instanceof GleanSignInRequiredError ||
-          error instanceof GleanRegistrationRejectedError ||
-          signal?.aborted ||
-          !isUsable(grant, Date.now())
+          error instanceof GleanTokenRefreshConflictError ||
+          signal?.aborted
         )
           throw error
+        // Read again: the sign-in may have been removed or replaced while the refresh failed.
+        const current = await loadOwnGleanGrant(owner, audience)
+        if (!isUsable(current, Date.now())) throw error
+        // The error's own text can echo what was posted, so only its class is logged.
         logger.warn('Glean refresh failed; using the token until it expires', {
-          credentialId: grant.credentialId,
+          credentialId: current.credentialId,
           audience,
-          error: getErrorMessage(error),
+          errorName: error instanceof Error ? error.name : 'unknown',
         })
-        return toToken(grant)
+        return toToken(current)
       }
     },
 

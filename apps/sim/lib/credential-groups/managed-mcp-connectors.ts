@@ -168,12 +168,6 @@ export const GLEAN_SIGN_IN_SCOPES = [
 const GLEAN_HOST_SUFFIX = '.glean.com'
 const GLEAN_MCP_PATH = /^\/mcp(?:\/[A-Za-z0-9_-]+){1,3}$/
 
-export function isTenantRegisteredManagedMcpConnectorId(
-  value: string
-): value is TenantRegisteredManagedMcpConnectorId {
-  return value === 'databricks' || value === 'glean'
-}
-
 const DATABRICKS_WORKSPACE_HOST_SUFFIXES = [
   '.cloud.databricks.com',
   '.cloud.databricks.us',

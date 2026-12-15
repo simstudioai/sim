@@ -17,7 +17,6 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
-  isTenantRegisteredManagedMcpConnectorId,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
   type TenantRegisteredManagedMcpConnectorId,
@@ -165,9 +164,7 @@ export async function validateManagedMcpConnectorInput(
     )
   const url = resolveManagedMcpConnectorUrl(
     input.connectorId,
-    isTenantRegisteredManagedMcpConnectorId(input.connectorId) && 'url' in input
-      ? input.url
-      : undefined
+    'url' in input ? input.url : undefined
   )
   await validateServerUrl(url)
   return { input, url }

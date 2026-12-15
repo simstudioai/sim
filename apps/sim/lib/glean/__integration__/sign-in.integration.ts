@@ -30,7 +30,6 @@ import {
   completePublicCredentialGroupMcpOAuth,
   startPublicCredentialGroupMcpOAuth,
 } from '@/lib/credential-groups/application/public-enrollment'
-import { GLEAN_SIGN_IN_SCOPES } from '@/lib/credential-groups/managed-mcp-connectors'
 import { createManagedMcpConnector } from '@/lib/credential-groups/managed-mcp-service'
 import { consumeCredentialGroupMcpOAuthAttempt } from '@/lib/credential-groups/mcp-oauth-state'
 import { ensureWorkspaceAccountsGroup } from '@/lib/credential-groups/service'
@@ -39,11 +38,12 @@ import {
   createGleanTokenSource,
   GleanRegistrationRejectedError,
   GleanSignInRequiredError,
+  type GleanToken,
   GleanTokenEndpointUnavailableError,
+  GleanTokenRefreshConflictError,
   loadOwnGleanGrant,
 } from '@/lib/glean/token-source'
 import * as domainCheck from '@/lib/mcp/domain-check'
-import { McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
 import * as pinnedFetch from '@/lib/mcp/pinned-fetch'
 import { mcpService } from '@/lib/mcp/service'
@@ -53,7 +53,9 @@ const MCP_URL = `${TENANT}/mcp/default`
 const ELSEWHERE = 'https://collector.example.test'
 const CLIENT_ID = 'fixture-static-client'
 const SECRET = 'fixture-static-client-secret'
-const SCOPE = GLEAN_SIGN_IN_SCOPES.join(' ')
+/** Written out, so dropping a scope from the product's list fails the sign-in assertions. */
+const SCOPE =
+  'MCP SEARCH DOCUMENTS SHORTCUTS COLLECTIONS AGENTS SKILLS TRIGGERS TOOLS offline_access'
 const MINUTE = 60_000
 
 type TokenAnswer = (body: URLSearchParams) => Response | Promise<Response>
@@ -142,6 +144,12 @@ describe('signing in to Glean', () => {
     return id
   }
 
+  const storedServer = async (serverId: string) => {
+    const [row] = await db.select().from(mcpServers).where(eq(mcpServers.id, serverId))
+    if (!row) throw new Error('Missing fixture registration')
+    return row
+  }
+
   /** A stored sign-in for `userId`, as the completed OAuth round trip leaves it. */
   const signedIn = async (
     userId: string,
@@ -149,7 +157,7 @@ describe('signing in to Glean', () => {
     grant: { tokens: OAuthTokens; expiresInMs: number | null }
   ) => {
     const id = `mcp-cg-${generateId()}`
-    const [server] = await db.select().from(mcpServers).where(eq(mcpServers.id, serverId))
+    const server = await storedServer(serverId)
     await db.insert(credential).values({
       id,
       organizationId: org,
@@ -159,7 +167,7 @@ describe('signing in to Glean', () => {
       mcpTools: [],
       credentialGroupEnrollmentId: await enroll(userId),
       mcpServerId: serverId,
-      mcpOauthConfigVersion: server!.oauthConfigVersion,
+      mcpOauthConfigVersion: server.oauthConfigVersion,
       managedOauthStatus: 'active',
       accessTokenExpiresAt:
         grant.expiresInMs === null ? null : new Date(Date.now() + grant.expiresInMs),
@@ -179,7 +187,8 @@ describe('signing in to Glean', () => {
 
   const stored = async (credentialId: string) => {
     const [row] = await db.select().from(credential).where(eq(credential.id, credentialId))
-    return row!
+    if (!row) throw new Error('Missing fixture sign-in')
+    return row
   }
 
   /** What a fresh sign-in by the same person does to the stored grant mid-refresh. */
@@ -229,12 +238,12 @@ describe('signing in to Glean', () => {
       expect(JSON.stringify(result)).not.toContain(SECRET)
       expect(result.mcpServer).toMatchObject({ name: 'Glean', managedConnectorId: 'glean' })
 
-      const [row] = await db.select().from(mcpServers).where(eq(mcpServers.id, result.mcpServer.id))
+      const row = await storedServer(result.mcpServer.id)
       expect(row).toMatchObject({ url: MCP_URL, oauthClientId: CLIENT_ID, organizationId: org })
-      expect(row!.oauthClientSecret).toBeTruthy()
-      expect(row!.oauthClientSecret).not.toContain(SECRET)
+      expect(row.oauthClientSecret).toBeTruthy()
+      expect(row.oauthClientSecret).not.toContain(SECRET)
 
-      expect(await loadPreregisteredClient(row!.id)).toEqual({
+      expect(await loadPreregisteredClient(row.id)).toEqual({
         clientId: CLIENT_ID,
         clientSecret: SECRET,
         scope: SCOPE,
@@ -374,17 +383,18 @@ describe('signing in to Glean', () => {
       })
     }
     const attempt = await consumeCredentialGroupMcpOAuthAttempt(
-      authorization.searchParams.get('state')!
+      authorization.searchParams.get('state') ?? ''
     )
+    if (!attempt) throw new Error('The sign-in attempt was not stored')
     await completePublicCredentialGroupMcpOAuth.execute({
       principal,
-      input: { attempt: attempt!, code: 'fixture-code' },
+      input: { attempt, code: 'fixture-code' },
     })
     expect(tokenPosts).toHaveLength(1)
     expect(tokenPosts[0].authorization).toBeNull()
 
     const source = createGleanTokenSource({ organizationId: org, userId: admin })
-    const expected = {
+    const expected: GleanToken = {
       accessToken: 'exchanged-access',
       grantedScopes: ['MCP', 'SEARCH', 'offline_access'],
       backendOrigin: TENANT,
@@ -409,6 +419,9 @@ describe('signing in to Glean', () => {
         input: { organizationId: org, connectorId: 'glean' },
       })
       await expect(source().getToken('mcp')).rejects.toMatchObject({ reason: 'not_registered' })
+      await expect(loadPreregisteredClient(serverId)).rejects.toThrow(
+        'Glean OAuth registration is not available'
+      )
     })
 
     it("never serves another member's sign-in", async () => {
@@ -452,9 +465,9 @@ describe('signing in to Glean', () => {
       }
       const token = await source().getToken('rest')
       expect(token.accessToken).toBe('refreshed-access')
-      expect(token.grantedScopes).toEqual([...GLEAN_SIGN_IN_SCOPES])
+      expect(token.grantedScopes).toEqual(SCOPE.split(' '))
       expect(tokenPosts.map((post) => post.url)).toEqual([`${TENANT}/oauth/token`])
-      expect((await stored(id)).accessTokenExpiresAt!.getTime()).toBeGreaterThan(
+      expect((await stored(id)).accessTokenExpiresAt?.getTime()).toBeGreaterThan(
         Date.now() + 50 * MINUTE
       )
       const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
@@ -468,7 +481,9 @@ describe('signing in to Glean', () => {
       await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       answerToken = () =>
         tokens({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
-      expect((await source().getToken('mcp')).accessToken).toBe('refreshed-access')
+      const token = await source().getToken('mcp')
+      expect(token.accessToken).toBe('refreshed-access')
+      expect(token.grantedScopes).toEqual(SCOPE.split(' '))
       const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
       expect(grant.tokens.refresh_token).toBe('held-refresh')
     })
@@ -558,6 +573,32 @@ describe('signing in to Glean', () => {
       await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'not_registered' })
     })
 
+    it('does not fall back to a sign-in that was removed while the refresh failed', async () => {
+      await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
+      answerToken = async () => {
+        await removeOrganizationAccountMcpProvider.execute({
+          principal: createSessionPrincipal({ userId: admin, sessionId: generateId() }),
+          input: { organizationId: org, connectorId: 'glean' },
+        })
+        throw new TypeError('fetch failed')
+      }
+      await expect(source().getToken('rest')).rejects.toMatchObject({ reason: 'not_registered' })
+    })
+
+    it('does not fall back to a token that a newer, unusable sign-in replaced', async () => {
+      const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
+      answerToken = async () => {
+        await signInAgain(id)
+        await db
+          .update(credential)
+          .set({ accessTokenExpiresAt: new Date(Date.now() - MINUTE) })
+          .where(eq(credential.id, id))
+        return tokens({ error: 'invalid_grant' }, 400)
+      }
+      await expect(source().getToken('rest')).rejects.toBeInstanceOf(GleanTokenRefreshConflictError)
+      expect((await stored(id)).managedOauthStatus).toBe('active')
+    })
+
     it.each([
       ['a 503 carrying a terminal OAuth error', () => tokens({ error: 'invalid_grant' }, 503)],
       ['a malformed 502', () => new Response('<html>bad gateway</html>', { status: 502 })],
@@ -598,17 +639,29 @@ describe('signing in to Glean', () => {
     it("leaves the sign-in alone when Glean refuses the organization's client", async () => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: 2 * MINUTE })
       answerToken = () => tokens({ error: 'invalid_client' }, 401)
-      await expect(source().getToken('rest')).rejects.toBeInstanceOf(GleanRegistrationRejectedError)
+      expect((await source().getToken('rest')).accessToken).toBe('held-access')
+
+      await db
+        .update(credential)
+        .set({ accessTokenExpiresAt: new Date(Date.now() - MINUTE) })
+        .where(eq(credential.id, id))
+      const failure = await source()
+        .getToken('rest')
+        .catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(GleanRegistrationRejectedError)
+      expect(failure).toMatchObject({ problem: 'invalid_client' })
       expect((await stored(id)).managedOauthStatus).toBe('active')
     })
 
     it('never posts the refresh token or the secret to a token endpoint off the tenant', async () => {
       const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
       tokenEndpoint = `${ELSEWHERE}/oauth/token`
-      await expect(source().getToken('rest')).rejects.toBeInstanceOf(McpOauthOriginPinError)
-      await expect(source().refreshToken('mcp', 'held-access')).rejects.toBeInstanceOf(
-        McpOauthOriginPinError
-      )
+      await expect(source().getToken('rest')).rejects.toMatchObject({
+        problem: 'token_endpoint_off_tenant',
+      })
+      await expect(source().refreshToken('mcp', 'held-access')).rejects.toMatchObject({
+        problem: 'token_endpoint_off_tenant',
+      })
       expect(tokenPosts).toEqual([])
       expect((await stored(id)).managedOauthStatus).toBe('active')
     })
@@ -618,9 +671,9 @@ describe('signing in to Glean', () => {
         tokens: held({ issuer: `${ELSEWHERE}/` }),
         expiresInMs: -MINUTE,
       })
-      await expect(source().getToken('rest')).rejects.toThrow(
-        'bound to a different authorization server'
-      )
+      await expect(source().getToken('rest')).rejects.toMatchObject({
+        problem: 'authorization_server_changed',
+      })
       expect(tokenPosts).toEqual([])
     })
   })

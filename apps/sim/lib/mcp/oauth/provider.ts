@@ -317,8 +317,9 @@ export async function loadPreregisteredClient(
       throw new Error('HubSpot OAuth registration is incomplete')
   }
   if (row.connectorId === 'glean') {
+    // Returning nothing would hand back an unpinned provider, so a Glean row never does.
     if (!row.url || row.authType !== 'oauth' || !row.groupId || !row.enabled || row.deletedAt)
-      return undefined
+      throw new Error('Glean OAuth registration is not available')
     if (!row.clientId || !row.clientSecret)
       throw new Error('Glean OAuth registration is incomplete')
   }
@@ -339,10 +340,8 @@ export async function loadPreregisteredClient(
     }
   }
   if (row.connectorId === 'glean' && row.url) {
-    /**
-     * Glean's authorization server shares the tenant's backend host. Its exact issuer string is
-     * read from discovery, so the registration is pinned by origin instead of by issuer.
-     */
+    // Glean's authorization server shares the tenant's backend host. Its exact issuer string is
+    // only known from discovery, so the registration is pinned by origin instead of by issuer.
     return {
       clientId: row.clientId,
       clientSecret,
