@@ -1090,7 +1090,7 @@ export function getOrganizationSettingsFeatures(
       'data-retention': features.dataRetention,
       'data-drains': features.dataDrains,
       usage: features.usageMonitoring,
-      'api-keys': true,
+      'api-keys': !deployment.billingEnabled || hasEnterprisePlan,
     },
   }
 }

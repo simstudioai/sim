@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
+import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -26,13 +27,13 @@ function requiredEnvironment(name: string): string {
 }
 
 const baseUrl = new URL(requiredEnvironment('ORG_API_KEYS_E2E_BASE_URL'))
-const databaseUrl = new URL(requiredEnvironment('ORG_API_KEYS_E2E_DATABASE_URL'))
+const databaseUrl = assertDisposableTestDatabaseUrl(
+  requiredEnvironment('ORG_API_KEYS_E2E_DATABASE_URL')
+)
 const redisUrl = new URL(requiredEnvironment('ORG_API_KEYS_E2E_REDIS_URL'))
 const authSecret = requiredEnvironment('ORG_API_KEYS_E2E_AUTH_SECRET')
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
 assert(loopbackHosts.has(baseUrl.hostname), 'The app must use a loopback host')
-assert(loopbackHosts.has(databaseUrl.hostname), 'The database must use a loopback host')
-assert(/test/i.test(databaseUrl.pathname), 'Use a dedicated test database')
 assert(loopbackHosts.has(redisUrl.hostname), 'Redis must use a loopback host')
 
 const sql = postgres(databaseUrl.toString(), { max: 2 })
