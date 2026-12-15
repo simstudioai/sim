@@ -694,6 +694,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let partial = false
     let attempts = 0
     let searched = false
+    let firstError: unknown
     const documents: NativeDocument[] = []
     /** Searches one collection's next page and advances its position past what it read. */
     const step = async (index: number): Promise<NativeDocument[]> => {
@@ -811,11 +812,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         result.status === 'rejected' ? [result.reason] : []
       )
       const fatal = errors.find(isFatalGroupError)
-      if (fatal || (errors.length && !searched)) throw fatal ?? errors[0]
+      if (fatal) throw fatal
+      firstError ??= errors[0]
       if (errors.length) cursor.skipped = true
       failures.push(...errors.map(failureMessage))
       documents.push(...interleaveByRank(pages))
     }
+    // Refused collections had their project searches first; only then is a failure the page's answer.
+    if (firstError !== undefined && !searched) throw firstError
     return {
       documents,
       partial: partial || cursor.capped || Boolean(cursor.skipped),

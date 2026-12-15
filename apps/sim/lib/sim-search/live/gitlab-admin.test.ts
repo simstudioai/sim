@@ -451,6 +451,24 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
     })
     await expect(groupSearch()).rejects.toThrow('GitLab merge request search failed.')
   })
+  it('runs the project searches of refused collections before reporting another collection’s failure', async () => {
+    mocks.search.mockImplementation(async (_client, input, scope) => {
+      const kind = kindOf(input)
+      if (groupScope(scope) === undefined) return hit(kind)
+      if (kind === 'merge_requests')
+        throw new NativeSearchError(
+          'unavailable',
+          'GitLab merge request search failed.',
+          undefined,
+          500
+        )
+      throw new NativeSearchError('unavailable', 'Group search refused.', undefined, 400)
+    })
+    const page = await groupSearch()
+    expect(page.documents.length).toBeGreaterThan(0)
+    expect(page.partial).toBe(true)
+    expect(page.message).toContain('GitLab merge request search failed.')
+  })
   it('fails the whole search when any collection is rate limited', async () => {
     mocks.search.mockImplementation(async (_client, input) => {
       if (kindOf(input) === 'merge_requests')
