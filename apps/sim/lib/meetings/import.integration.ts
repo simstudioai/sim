@@ -406,7 +406,7 @@ describe('a past meeting comes over', () => {
     const recordId = await listed(item)
     await db.execute(sql`DELETE FROM member WHERE user_id = ${owner}`)
 
-    await expect(importOnce(recordId, item)).rejects.toThrow()
+    await expect(importOnce(recordId, item)).rejects.toMatchObject({ code: 'not_found' })
     expect(await meetingsOf(owner)).toBe(0)
   })
 
