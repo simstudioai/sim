@@ -48,6 +48,7 @@ vi.mock('@/lib/glean/import/dispatch', () => ({
 
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { remindMembers } from '@/lib/glean/import/adoption'
+import { ownImport } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_NOTICE_EVENT, GLEAN_IMPORT_SHUTOFF_EVENT } from '@/lib/glean/import/events'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import {
@@ -124,6 +125,12 @@ async function finish(runId: string) {
 }
 
 async function run(person: GleanImportPerson, trigger: GleanImportRunTrigger, itemIds?: string[]) {
+  if (trigger === 'scheduled') {
+    await db
+      .update(gleanImport)
+      .set({ nextRunAt: ago(1) })
+      .where(ownImport(person))
+  }
   const { run } = await startRun(person, trigger, { itemIds })
   return finish(run.id)
 }
@@ -895,6 +902,14 @@ describe('daily runs', () => {
     await sweepLater(25)
     expect(dispatched).toHaveLength(1)
     expect(await runRow(dispatched[0])).toMatchObject({ trigger: 'scheduled', status: 'queued' })
+  })
+
+  it('start once, though another sweep found them due as well', async () => {
+    const person = await addPerson()
+    await run(person, 'manual')
+    expect((await run(person, 'scheduled')).status).toBe('completed')
+
+    await expect(startRun(person, 'scheduled')).rejects.toMatchObject({ code: 'conflict' })
   })
 
   it('are not held up by people whose last run is still going', async () => {

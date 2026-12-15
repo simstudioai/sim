@@ -139,8 +139,10 @@ export async function startRun(
     const { settings, row } = await lockImport(tx, person, now)
     if (settings.pausedAt) throw paused()
     if (settings.shutoffAt <= now) throw shutOff()
-    if (trigger === 'scheduled' && !row.keepImporting) {
-      throw new OrchestrationError('conflict', 'The person has turned daily imports off')
+    if (trigger === 'scheduled') {
+      /** Found due before this lock: turned off since, or another sweep has started it. */
+      const due = row.keepImporting && row.nextRunAt !== null && row.nextRunAt <= now
+      if (!due) throw new OrchestrationError('conflict', 'No daily import is due')
     }
     const [unfinished] = await tx
       .select()
