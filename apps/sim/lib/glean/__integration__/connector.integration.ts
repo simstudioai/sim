@@ -480,6 +480,22 @@ describe('meetings', () => {
     expect(unread.coverage).toBe('since')
   })
 
+  it('keeps lone notes private when they were opened with a recording, also in a new session', async () => {
+    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
+    glean.transcripts = [transcript([NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    for (const reader of [session, openSession()]) {
+      const result = await reader.read(ref)
+      expect(result).toMatchObject({
+        status: 'ok',
+        item: { parts: { notes: { externalId: NOTES } } },
+      })
+      expect(result).not.toHaveProperty('item.parts.summary')
+    }
+  })
+
   it('keeps the parts a transcript told apart, whatever heading the notes have', async () => {
     glean.artifacts = [
       scribe(NOTES, '2026-03-02T10:00:00Z', '# Meeting Flow\nPrivate thought'),

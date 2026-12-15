@@ -51,13 +51,16 @@ interface Part {
 
 type MeetingParts = GleanMeetingPartsOf<Part>
 
-interface Transcript {
+interface Recording {
   title: string
   link: string
   /** When the recording started. */
   createdAt?: Date
   /** When it ended, unless the transcript was changed later. */
   updatedAt: Date
+}
+
+interface Transcript extends Recording {
   /** Every part attached to it, listed or not. */
   partIds: string[]
 }
@@ -92,7 +95,10 @@ function partOf(result: GleanSearchResult): Part {
   }
 }
 
-function openedWithRecording(part: Part, transcript: Transcript | undefined): boolean {
+function openedWithRecording(
+  part: { createdAt?: Date },
+  transcript: Recording | undefined
+): boolean {
   if (!transcript?.createdAt || !part.createdAt) return false
   const gap = part.createdAt.getTime() - transcript.createdAt.getTime()
   return Math.abs(gap) <= NOTES_OPENED_WITHIN_MS
@@ -203,30 +209,50 @@ function partsOf<T>(summary: T | undefined, notes: T | undefined): GleanMeetingP
 }
 
 export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
+  let recordings: Promise<Recording[]> | undefined
+
+  /** The person's transcripts as search lists them, without the text it shows. */
+  const listRecordings = (): Promise<Recording[]> => {
+    recordings = searchAllOfGlean(mcp, {
+      owner: 'me',
+      filter: 'app:meetingnotes',
+      sources: ['scribe', 'meetingnotes'],
+    })
+      .then((results) =>
+        results.map(({ title, link, createdAt, updatedAt }) => ({
+          title,
+          link,
+          createdAt,
+          updatedAt,
+        }))
+      )
+      .catch((error: unknown) => {
+        recordings = undefined
+        throw error
+      })
+    return recordings
+  }
+
   /**
    * Which parts each transcript has, and nothing in place of one that could not be read. The
    * transcript's text goes no further than this function.
    */
   const readTranscripts = async (): Promise<(Transcript | undefined)[]> => {
-    const listed = await searchAllOfGlean(mcp, {
-      owner: 'me',
-      filter: 'app:meetingnotes',
-      sources: ['scribe', 'meetingnotes'],
-    })
-    const readBatch = async (batch: GleanSearchResult[]) => {
+    const listed = await listRecordings()
+    const readBatch = async (batch: Recording[]) => {
       const { documents } = parseGleanAnswer(
         'read_document',
         gleanDocumentsSchema,
         await mcp.call('read_document', { urls: batch.map(({ link }) => link) })
       )
-      return batch.map(({ title, link, createdAt, updatedAt }): Transcript | undefined => {
-        const document = documents.find(({ url }) => url === link)
+      return batch.map((recording): Transcript | undefined => {
+        const document = documents.find(({ url }) => url === recording.link)
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         if (document.problemType) return undefined
         const partIds = (document.attachments ?? []).flatMap(
           ({ fileId }) => PART_ATTACHMENT.exec(fileId ?? '')?.[1] ?? []
         )
-        return { title, link, createdAt, updatedAt, partIds }
+        return { ...recording, partIds }
       })
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
@@ -349,8 +375,13 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         readPart(ref.parts.summary, ref.sourceUrl),
         readPart(ref.parts.notes, ref.sourceUrl),
       ])
-      // A part listed alone was called the notes for want of evidence, and its full text has that.
-      const isSummary = !ref.parts.summary && SUMMARY_SECTION.test(notes?.part.markdown ?? '')
+      // A part listed alone was called the notes for want of evidence. Its full text has that,
+      // unless it was opened with a recording, as notes are.
+      const isSummary =
+        !ref.parts.summary &&
+        notes !== undefined &&
+        SUMMARY_SECTION.test(notes.part.markdown) &&
+        !(await (recordings ?? listRecordings())).some((one) => openedWithRecording(notes, one))
       const parts = isSummary
         ? partsOf(notes?.part, undefined)
         : partsOf(summary?.part, notes?.part)
