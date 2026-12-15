@@ -499,7 +499,12 @@ function restart(install: Install): void {
     ensureComposePostgresPassword(install)
     const spin = p.spinner()
     spin.start('Restarting containers…')
-    dockerRun(composeArgs(install, 'restart'), 'docker compose restart failed', install.dir)
+    // `compose restart` keeps each container's old environment; recreating applies .env changes.
+    dockerRun(
+      composeArgs(install, 'up', '-d', '--force-recreate'),
+      'docker compose up --force-recreate failed',
+      install.dir
+    )
     spin.stop('Containers restarted')
     p.note(`open ${composeSignupUrl(install)}`, 'Running')
     return

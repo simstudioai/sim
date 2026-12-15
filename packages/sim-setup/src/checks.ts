@@ -43,6 +43,7 @@ import {
   isUsableSecret,
   ROOT,
   readEnvFile,
+  reconcileEnvValues,
   SHARED_KEYS,
   secretRequirement,
   settingValueProblem,
@@ -598,6 +599,20 @@ function checkCoherence(ctx: CheckContext): Finding[] {
         'DISABLE_AUTH is on in apps/sim/.env but not apps/realtime/.env — realtime still enforces auth, so the canvas breaks silently',
       fix: 'doctor --fix mirrors it into apps/realtime/.env',
       autofix: () => writeEnvValues('realtime', { DISABLE_AUTH: disableAuth as string }),
+    })
+  }
+  if (
+    !isTruthyEnv(disableAuth) &&
+    ctx.env.realtime.exists &&
+    isTruthyEnv(ctx.env.realtime.vars.get('DISABLE_AUTH'))
+  ) {
+    findings.push({
+      group: 'coherence',
+      status: 'fail',
+      message:
+        'DISABLE_AUTH is on in apps/realtime/.env but not apps/sim/.env — realtime admits anonymous sockets to an app that requires sign-in',
+      fix: 'doctor --fix removes it from apps/realtime/.env',
+      autofix: () => reconcileEnvValues('realtime', ['DISABLE_AUTH'], {}),
     })
   }
 

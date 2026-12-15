@@ -122,6 +122,26 @@ describe('setup coherence checks', () => {
     })
   })
 
+  it('fails when realtime admits anonymous sockets to an app that requires sign-in', async () => {
+    const sim = { ...envFile('sim'), exists: true }
+    const realtime = { ...envFile('realtime', { DISABLE_AUTH: 'true' }), exists: true }
+    const findings = await runChecks(
+      {
+        layout: 'split',
+        primary: sim,
+        live: false,
+        env: { root: envFile('root'), sim, realtime, db: envFile('db') },
+      },
+      ['coherence']
+    )
+    expect(findings).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: expect.stringContaining('DISABLE_AUTH is on in apps/realtime/.env'),
+      })
+    )
+  })
+
   it('fails when a mistyped Microsoft cloud switches off a configured Microsoft app', async () => {
     const microsoft = { MICROSOFT_CLIENT_ID: 'client-id', MICROSOFT_CLIENT_SECRET: 'secret' }
     const mistyped = await runChecks(rootContext({ ...microsoft, MICROSOFT_CLOUD: 'gcc-high' }), [

@@ -73,8 +73,6 @@ app:
 
 realtime:
   replicaCount: 2
-  env:
-    NEXT_PUBLIC_APP_URL: "https://sim.example.com" # EDIT
 
 postgresql:
   enabled: false
@@ -92,18 +90,16 @@ redis:
   enabled: false
 
 cronjobs:
-  enabled: true
   # Sim's own scheduler image carries the shell and curl the jobs run with.
   image:
     repository: simstudioai/cron
     tag: ""
 
-# The connection test runs a third-party busybox image, which a Marketplace listing cannot ship.
+# The helm test pods run a third-party curl image (curlimages/curl), which a Marketplace listing cannot ship.
 tests:
   enabled: false
 
 serviceAccount:
-  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/sim-license" # EDIT: the IRSA role
 
@@ -111,6 +107,7 @@ ingress:
   enabled: true
   className: alb
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null # Drop the chart's nginx default; ALB redirects with ssl-redirect below
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/ssl-redirect: "443"
