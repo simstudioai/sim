@@ -173,8 +173,8 @@ suffix, sets the environment.
 
 `apps/sim` unit runs reuse each worker across files (`isolate: false` with `vitest.runner.ts`).
 Before each file the runner deletes globals earlier files added (including `Symbol.for('sim.…')`
-keys), puts back any original global a file replaced, unregisters the OpenTelemetry globals a
-file registered, restores `process.env`, and resets the module registry, so source modules,
+keys), puts back any original global a file replaced, unregisters every OpenTelemetry API
+global, restores `process.env`, and resets the module registry, so source modules,
 `vi.mock` factories and `globalThis` singletons are fresh per file;
 `node_modules` packages are evaluated once per worker and keep their own state. Files that declare
 `@vitest-environment jsdom` run in their own `dom` project with a fresh worker each: a shared jsdom
