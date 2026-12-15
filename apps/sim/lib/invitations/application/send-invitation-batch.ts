@@ -22,6 +22,7 @@ import {
   authorizeWorkspaceOperation,
   requireAllowedWorkspacePrincipal,
 } from '@/lib/core/application/workspace-authorization'
+import { isInvitationsDisabled } from '@/lib/core/config/env-flags'
 import {
   OrchestrationError,
   type OrchestrationRequestContext,
@@ -178,6 +179,7 @@ async function executeInvitationBatch(
   const approvalWorkspaces = organizationOnly
     ? []
     : await selectApprovalWorkspaces(actorId, input.workspaceIds)
+  if (approvalWorkspaces.length > 0 && isInvitationsDisabled) throw new InvitationsNotAllowedError()
   const directWorkspaceIds = input.workspaceIds.filter(
     (workspaceId) => !approvalWorkspaces.some((target) => target.workspaceId === workspaceId)
   )

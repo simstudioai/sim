@@ -235,7 +235,11 @@ export async function applyMembershipRequest(
   return { appliedPermission, result }
 }
 
-/** Takes the membership locks a membership request's apply needs, before any other lock. */
+/**
+ * Takes the locks a membership request's apply needs, before any other lock: the workspace
+ * membership locks, then the workspace row. Archiving a workspace locks its row before it cancels
+ * the workspace's requests, so the row is held here ahead of the request row the apply locks next.
+ */
 export async function lockMembershipRequest(
   executor: DbTransaction,
   row: StoredAccessRequest
@@ -246,4 +250,9 @@ export async function lockMembershipRequest(
     organizationId: row.organizationId,
     userId: row.requesterId,
   })
+  await executor
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(eq(workspace.id, row.workspaceId))
+    .for('update')
 }
