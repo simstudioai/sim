@@ -1,10 +1,21 @@
-import { gleanImportItem, gleanImportRun } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, not, or, type SQL, sql } from 'drizzle-orm'
+import { gleanImport, gleanImportItem, gleanImportRun } from '@sim/db/schema'
+import { and, eq, inArray, isNotNull, not, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 import {
   GLEAN_FAIL_REASONS,
   GLEAN_WAIT_REASONS,
   type GleanImportItemFilter,
 } from '@/lib/glean/import/ledger'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
+
+/** A person's own import, which is the only one anything of theirs is ever found through. */
+export function ownImport({ organizationId, userId }: GleanImportPerson): SQL | undefined {
+  return and(eq(gleanImport.organizationId, organizationId), eq(gleanImport.userId, userId))
+}
+
+/** How many of the rows being counted this is true of. */
+export function tally(condition: SQLWrapper | undefined): SQL<number> {
+  return sql<number>`(count(*) FILTER (WHERE ${condition}))::int`
+}
 
 /**
  * What an item's record means, for every query that asks. An imported item keeps its status when a

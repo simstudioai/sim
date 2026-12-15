@@ -10,8 +10,8 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
+import { notSetUp, shutOff } from '@/lib/glean/import/errors'
 import { GLEAN_IMPORT_NOTICE_EVENT, type GleanImportNotice } from '@/lib/glean/import/events'
 import { lockImport } from '@/lib/glean/import/runs'
 import { readSettings } from '@/lib/glean/import/settings'
@@ -36,18 +36,17 @@ const columns = {
   lastRemindedAt: gleanImport.lastRemindedAt,
 } as const
 
+const ofMember = and(
+  eq(gleanImport.organizationId, member.organizationId),
+  eq(gleanImport.userId, member.userId)
+)
+
 const membersWithImports = (where: SQL | undefined) =>
   db
     .select(columns)
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
-    .leftJoin(
-      gleanImport,
-      and(
-        eq(gleanImport.organizationId, member.organizationId),
-        eq(gleanImport.userId, member.userId)
-      )
-    )
+    .leftJoin(gleanImport, ofMember)
     .where(where)
 
 export type GleanAdoptionMember = Awaited<ReturnType<typeof membersWithImports>>[number]
@@ -85,13 +84,7 @@ export async function readAdoption(organizationId: string) {
         imported: count(gleanImport.firstImportedAt),
       })
       .from(member)
-      .leftJoin(
-        gleanImport,
-        and(
-          eq(gleanImport.organizationId, member.organizationId),
-          eq(gleanImport.userId, member.userId)
-        )
-      )
+      .leftJoin(gleanImport, ofMember)
       .where(eq(member.organizationId, organizationId)),
   ])
   return {
@@ -118,17 +111,46 @@ export async function listAdoptionMembers(
   return keysetPage(keys, rows, PAGE_SIZE)
 }
 
-/** These members' imports, for the adoption export; null where the organization has none set up. */
-export async function readAdoptionOf(
+const STATE_LABELS: Record<GleanAdoptionState, string> = {
+  not_started: 'Not started',
+  connected: 'Connected',
+  imported: 'Imported',
+}
+
+/**
+ * What the organization's adoption export says of these members' imports, as columns to add to it;
+ * null where the organization has none set up. Counts only, as everywhere an admin looks.
+ */
+export async function readAdoptionColumns(
   organizationId: string,
   userIds: string[]
-): Promise<Map<string, GleanAdoptionMember> | null> {
+): Promise<{ headers: string[]; cellsOf: (userId: string) => string[] } | null> {
   if (!(await readSettings(organizationId))) return null
-  if (userIds.length === 0) return new Map()
-  const rows = await membersWithImports(
-    and(eq(member.organizationId, organizationId), inArray(member.userId, userIds))
-  )
-  return new Map(rows.map((row) => [row.userId, row]))
+  const rows =
+    userIds.length === 0
+      ? []
+      : await membersWithImports(
+          and(eq(member.organizationId, organizationId), inArray(member.userId, userIds))
+        )
+  const byUser = new Map(rows.map((row) => [row.userId, row]))
+  return {
+    headers: [
+      'Glean import',
+      'Last Glean import (UTC)',
+      'Imported from Glean',
+      'Failed to import from Glean',
+    ],
+    cellsOf(userId) {
+      const row = byUser.get(userId)
+      if (!row) return ['', '', '', '']
+      return [
+        STATE_LABELS[adoptionStateOf(row)],
+        row.lastImportAt?.toISOString() ?? '',
+        String(row.importedCount),
+        String(row.failedCount),
+      ]
+    },
+  }
 }
 
 /**
@@ -142,9 +164,9 @@ export async function remindMembers(
   now = new Date()
 ): Promise<{ reminded: number; skipped: number }> {
   const settings = await readSettings(organizationId)
-  if (!settings) throw new OrchestrationError('conflict', 'Importing from Glean is not set up')
+  if (!settings) throw notSetUp()
   if (settings.shutoffAt <= now) {
-    throw new OrchestrationError('conflict', 'Glean has shut off, so nothing more can be imported')
+    throw shutOff()
   }
   const remindedBefore = new Date(now.getTime() - REMIND_EVERY_MS)
   const people = [...new Set(userIds)]

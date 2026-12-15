@@ -1,35 +1,50 @@
-import { db } from '@sim/db'
-import { folder, gleanImport, workspace } from '@sim/db/schema'
+import { folder, type GleanImportObjectType, gleanImport } from '@sim/db/schema'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import type { DbOrTx } from '@/lib/db/types'
+import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type GleanRunLease, withRun } from '@/lib/glean/import/runs'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import type { GleanItemRef } from '@/lib/glean/types'
 import { createFileFolderRow } from '@/lib/uploads/contexts/workspace/file-folder-manager'
 
 /** The folders the import keeps for a person, each made when there is something to put in it. */
 const GLEAN_FOLDERS = {
   root: { name: 'From Glean', parent: null },
   shared: { name: 'Shared with you', parent: 'root' },
+  chats: { name: 'Chats', parent: 'root' },
+  projects: { name: 'Projects', parent: 'root' },
 } as const satisfies Record<string, { name: string; parent: string | null }>
 
-export type GleanFolder = keyof typeof GLEAN_FOLDERS
+type GleanFolder = keyof typeof GLEAN_FOLDERS
 
-/** The person's own workspace in the organization; null while they have none. */
-export async function findPersonalWorkspace(
-  { organizationId, userId }: GleanImportPerson,
-  executor: DbOrTx = db
-): Promise<string | null> {
-  const [row] = await executor
-    .select({ id: workspace.id })
-    .from(workspace)
-    .where(
-      and(
-        eq(workspace.organizationId, organizationId),
-        eq(workspace.memberUserId, userId),
-        isNull(workspace.archivedAt)
-      )
-    )
-  return row?.id ?? null
+interface GleanLanding {
+  /** What the person finds there. */
+  type: GleanImportObjectType
+  /** Whether that is in their own workspace, which they may not have yet. */
+  inWorkspace: boolean
+  folder?: GleanFolder
+}
+
+/** Where each section's items land. The import, the writers and the report all go by it. */
+export const GLEAN_LANDINGS: Record<GleanImportSection, GleanLanding> = {
+  meeting: { type: 'meeting', inWorkspace: false },
+  artifact: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },
+  shared_artifact: { type: 'workspace_folder', inWorkspace: true, folder: 'shared' },
+  memory: { type: 'memory', inWorkspace: false },
+  go_link: { type: 'sim_link', inWorkspace: false },
+  project: { type: 'workspace_folder', inWorkspace: true, folder: 'projects' },
+  agent: { type: 'workspace_folder', inWorkspace: true, folder: 'root' },
+  skill: { type: 'skill', inWorkspace: true },
+  chat: { type: 'workspace_folder', inWorkspace: true, folder: 'chats' },
+}
+
+/** The folder an item goes in, once the import has made it. */
+export function folderFor(
+  item: Pick<GleanItemRef, 'kind' | 'ownedByCaller'>,
+  destinations: Readonly<Record<string, string>>
+): string {
+  const { folder } = GLEAN_LANDINGS[gleanImportSectionOf(item.kind, item.ownedByCaller)]
+  const id = folder && destinations[folder]
+  if (!id) throw new Error('The folder for an imported item was not made')
+  return id
 }
 
 /**
@@ -39,7 +54,7 @@ export async function findPersonalWorkspace(
 export async function ensureFolders(
   held: GleanRunLease,
   workspaceId: string,
-  wanted: ReadonlySet<GleanFolder>
+  sections: Iterable<GleanImportSection>
 ): Promise<Record<string, string>> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
@@ -89,7 +104,10 @@ export async function ensureFolders(
       made = true
       return created.id
     }
-    for (const name of wanted) await ensure(name)
+    for (const section of sections) {
+      const { folder } = GLEAN_LANDINGS[section]
+      if (folder) await ensure(folder)
+    }
     if (made) {
       await tx
         .update(gleanImport)

@@ -1,0 +1,99 @@
+import path from 'node:path'
+import { db } from '@sim/db'
+import { workspaceFiles, workspaceFileVersion } from '@sim/db/schema'
+import { eq } from 'drizzle-orm'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import {
+  GLEAN_IMPORT_STAGED_FILE_EVENT,
+  type GleanImportStagedFile,
+} from '@/lib/glean/import/events'
+import type { RenderedFile } from '@/lib/glean/import/files/render'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
+import {
+  discardStagedFileContent,
+  type StagedFileContent,
+  stageFileContent,
+} from '@/lib/uploads/contexts/workspace/file-manager'
+import { enqueueWorkspaceFileStorageCleanups } from '@/lib/uploads/contexts/workspace/file-storage-cleanup-outbox'
+import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
+
+/** Long after any worker that stored bytes could still give them a file. */
+const UNUSED_AFTER_MS = 6 * 3_600_000
+
+/** Files of one item, stored and waiting for a transaction to make them the person's. */
+export interface StagedFiles<Name extends string> {
+  workspaceId: string
+  files: Partial<Record<Name, StagedFileContent>>
+}
+
+/**
+ * Stores an item's files before the transaction that writes them; null while the person has no
+ * workspace to put them in. Each object is recorded before it is stored, so that one left behind
+ * by a worker that died is found and deleted, and none is named after what the person called it.
+ */
+export async function stageFiles<Name extends string>(
+  person: GleanImportPerson,
+  rendered: Partial<Record<Name, RenderedFile | null>>
+): Promise<StagedFiles<Name> | null> {
+  const workspaceId = await findMemberWorkspace(person)
+  if (!workspaceId) return null
+  const { userId, organizationId } = person
+  if (await isWorkspaceCapabilityWithheld(userId, workspaceId, 'files.use', organizationId)) {
+    throw new OrchestrationError('forbidden', 'Your organization has turned off files for you')
+  }
+  const staged: StagedFiles<Name> = { workspaceId, files: {} }
+  try {
+    for (const [name, file] of Object.entries(rendered) as [Name, RenderedFile | null][]) {
+      if (!file) continue
+      staged.files[name] = await stageFileContent({
+        owner: { entityType: 'workspace', entityId: workspaceId },
+        userId,
+        name: file.name,
+        contentType: file.contentType,
+        content: file.bytes,
+        storageName: `imported${path.extname(file.name)}`,
+        beforeUpload: async (key) => {
+          await enqueueOutboxEvent<GleanImportStagedFile>(
+            db,
+            GLEAN_IMPORT_STAGED_FILE_EVENT,
+            { key },
+            { availableAt: new Date(Date.now() + UNUSED_AFTER_MS) }
+          )
+        },
+      })
+    }
+    return staged
+  } catch (error) {
+    await discardFiles(staged)
+    throw error
+  }
+}
+
+export function contentsOf({ files }: StagedFiles<string>): StagedFileContent[] {
+  return Object.values(files).filter((file) => file !== undefined)
+}
+
+/** Lets go of files whose transaction did not commit. */
+export async function discardFiles(staged: StagedFiles<string>): Promise<void> {
+  await Promise.all(contentsOf(staged).map(discardStagedFileContent))
+}
+
+/** Deletes a stored object that no file, nor any version of one, ever came to hold. */
+export async function deleteUnusedBytes(key: string): Promise<void> {
+  const [[file], [version]] = await Promise.all([
+    db
+      .select({ id: workspaceFiles.id })
+      .from(workspaceFiles)
+      .where(eq(workspaceFiles.key, key))
+      .limit(1),
+    db
+      .select({ id: workspaceFileVersion.id })
+      .from(workspaceFileVersion)
+      .where(eq(workspaceFileVersion.key, key))
+      .limit(1),
+  ])
+  if (file || version) return
+  await enqueueWorkspaceFileStorageCleanups(db, [key], 'workspace')
+}

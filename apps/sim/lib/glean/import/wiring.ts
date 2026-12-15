@@ -1,5 +1,5 @@
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
-import { type GleanKindImport, importWith, inImportOrder } from '@/lib/glean/import/kinds'
+import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
 import { type GleanImportSource, GleanSignInError } from '@/lib/glean/import/source'
 
 /** Until the Glean connector is joined here no organization has Glean, so nothing can start. */
@@ -15,8 +15,9 @@ const noGlean: GleanImportSource = {
 /** The one place that says where Glean is read from and which kinds Sim can write. */
 export const gleanImportWiring: {
   source: GleanImportSource
+  /** In the order they are brought in: what people would miss most comes first. */
   kinds: readonly GleanKindImport[]
 } = {
   source: noGlean,
-  kinds: inImportOrder([importWith(gleanFileWriter, { landsInWorkspace: true })]),
+  kinds: [importWith(gleanFileWriter)],
 }

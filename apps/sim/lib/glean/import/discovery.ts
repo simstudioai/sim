@@ -1,14 +1,10 @@
 import { GLEAN_IMPORT_SHARED_SECTION } from '@sim/db/constants'
-import { gleanImport, gleanImportChoice, gleanImportItem } from '@sim/db/schema'
+import { gleanImport, gleanImportItem } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { sanitizeForJsonb, truncate } from '@sim/utils/string'
+import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import {
-  defaultGleanImportMode,
-  type GleanImportSection,
-  gleanImportSectionOf,
-} from '@/lib/glean/import/ledger'
+import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
 import {
   type GleanDiscoveryState,
@@ -17,6 +13,7 @@ import {
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
 import { type GleanRunLease, saveProgressInTx, withRun } from '@/lib/glean/import/runs'
+import { readModes, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
   GleanItemKind,
@@ -35,11 +32,12 @@ const URL_MAX_LENGTH = 4_000
 const NOTE_MAX_LENGTH = 480
 const MAX_PREVIEW_NOTES = 20
 
+type ModeOf = Awaited<ReturnType<typeof readModes>>
 type ItemInsert = typeof gleanImportItem.$inferInsert
 
 /** Titles and notes are Glean's, so they are cut to what the record and its readers can hold. */
 function listedText(value: string, maxLength: number): string {
-  return truncate(sanitizeForJsonb(value), maxLength)
+  return truncateAtCodePoint(sanitizeForJsonb(value), maxLength)
 }
 
 /** What a listing says of an item, whether it is new or known. */
@@ -60,35 +58,11 @@ function listedValues(ref: GleanItemRef, runId: string, now: Date) {
   }
 }
 
-/** Whether a section's new items start ticked. */
-async function readModes(
-  tx: DbTransaction,
-  importId: string
-): Promise<(section: GleanImportSection) => boolean> {
-  const rows = await tx
-    .select({ section: gleanImportChoice.section, mode: gleanImportChoice.mode })
-    .from(gleanImportChoice)
-    .where(eq(gleanImportChoice.importId, importId))
-  const chosen = new Map(rows.map((row) => [row.section, row.mode]))
-  return (section) =>
-    (chosen.get(section) ?? defaultGleanImportMode(section)) === 'all_except_excluded'
-}
-
-/** Something another person owns is only ever a person's own explicit choice. */
-function startsSelected(
-  ref: GleanItemRef,
-  sectionIsTicked: (section: GleanImportSection) => boolean
-): boolean {
-  const section = gleanImportSectionOf(ref.kind, ref.ownedByCaller)
-  if (!ref.ownedByCaller && section !== GLEAN_IMPORT_SHARED_SECTION) return false
-  return sectionIsTicked(section)
-}
-
 async function recordMeetings(
   tx: DbTransaction,
   held: GleanRunLease,
   refs: GleanMeetingRef[],
-  sectionIsTicked: (section: GleanImportSection) => boolean,
+  modeOf: ModeOf,
   now: Date
 ): Promise<void> {
   const ids = refs.flatMap(refPartIds)
@@ -139,7 +113,7 @@ async function recordMeetings(
         ...added,
         id,
         importId: held.importId,
-        selected: startsSelected(ref, sectionIsTicked),
+        selected: startsTicked(ref, modeOf),
         sortAt: ref.updatedAt ?? now,
         createdAt: now,
       })
@@ -153,7 +127,7 @@ async function recordItems(
   held: GleanRunLease,
   kind: GleanItemKind,
   refs: GleanItemRef[],
-  sectionIsTicked: (section: GleanImportSection) => boolean,
+  modeOf: ModeOf,
   now: Date
 ): Promise<number> {
   const listed = [...new Map(refs.map((ref) => [ref.externalId, ref])).values()]
@@ -187,7 +161,7 @@ async function recordItems(
       importId: held.importId,
       externalId: ref.externalId,
       versionKey: ref.versionKey,
-      selected: startsSelected(ref, sectionIsTicked),
+      selected: startsTicked(ref, modeOf),
       sortAt: ref.updatedAt ?? now,
       createdAt: now,
     })
@@ -245,14 +219,14 @@ export async function recordPage(
       .from(gleanImport)
       .where(eq(gleanImport.id, held.importId))
       .for('update')
-    const sectionIsTicked = await readModes(tx, held.importId)
+    const modeOf = await readModes(tx, held.importId)
     const refs = page.refs.filter((ref) => ref.kind === kind)
     let leftOut = 0
     if (kind === 'meeting') {
       const meetings = refs.filter((ref): ref is GleanMeetingRef => ref.kind === 'meeting')
-      await recordMeetings(tx, held, meetings, sectionIsTicked, now)
+      await recordMeetings(tx, held, meetings, modeOf, now)
     } else {
-      leftOut = await recordItems(tx, held, kind, refs, sectionIsTicked, now)
+      leftOut = await recordItems(tx, held, kind, refs, modeOf, now)
     }
     const listed: GleanListing = {
       ...listing,
@@ -270,7 +244,7 @@ export async function recordPage(
       await saveProgressInTx(tx, held, next)
       return next
     }
-    /** Cut short by Glean or by a cursor that went nowhere: what it did not reach is not gone. */
+    /** Cut short: what the listing did not reach is neither gone nor found, and the run says so. */
     const complete = !page.hasMore
     if (complete && listed.full) {
       await tx
@@ -305,6 +279,7 @@ export async function recordPage(
       ...progress,
       listing: null,
       listed: kind,
+      unlisted: complete ? progress.unlisted : [...progress.unlisted, kind],
       waits: 0,
       notImportable: { ...progress.notImportable, ...listed.notImportable },
     }

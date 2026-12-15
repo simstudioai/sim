@@ -1,5 +1,7 @@
+import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import type { GleanSession } from '@/lib/glean/types'
+import { ConnectorSourceError } from '@/connectors/source-error'
 
 /** Where a person's own Glean sign-in stands. `not_registered` is the organization's to fix. */
 export type GleanConnection = 'not_registered' | 'not_signed_in' | 'needs_reauth' | 'connected'
@@ -23,8 +25,11 @@ export interface GleanImportSource {
   signOutEveryone(organizationId: string): Promise<void>
 }
 
+/** Something that ends a worker's hold on the whole run, whatever item it was on. */
+export class GleanRunStoppedError extends Error {}
+
 /** The person cannot be read until they, or an admin registering Glean, do something. */
-export class GleanSignInError extends Error {
+export class GleanSignInError extends GleanRunStoppedError {
   constructor(readonly reason: Exclude<GleanConnection, 'connected'>) {
     super(`Glean sign-in is needed (${reason})`)
     this.name = 'GleanSignInError'
@@ -32,9 +37,32 @@ export class GleanSignInError extends Error {
 }
 
 /** The organization's registration no longer works with its Glean. Signing in again cannot help. */
-export class GleanRegistrationError extends Error {
+export class GleanRegistrationError extends GleanRunStoppedError {
   constructor() {
     super("The organization's Glean registration needs attention")
     this.name = 'GleanRegistrationError'
+  }
+}
+
+/** Why Glean could not be read just now, for a failure that may pass. */
+export interface GleanTrouble {
+  reason: GleanWaitReason
+  /** Glean refused what it was asked, such as a cursor it no longer knows. */
+  refused: boolean
+}
+
+/** Glean's refusal of a sign-in it had taken until now. */
+export function isSignInLost(error: unknown): boolean {
+  return error instanceof ConnectorSourceError && error.category === 'authorization'
+}
+
+/** Tells a failure that may pass from one that stops the run, which is thrown. */
+export function gleanTrouble(error: unknown): GleanTrouble {
+  if (error instanceof GleanRunStoppedError) throw error
+  if (isSignInLost(error)) throw new GleanSignInError('needs_reauth')
+  const category = error instanceof ConnectorSourceError ? error.category : undefined
+  return {
+    reason: category === 'rate_limit' ? 'rate_limited' : 'glean_unavailable',
+    refused: category === 'request_rejected',
   }
 }

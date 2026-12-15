@@ -57,7 +57,7 @@ let admin: string
 beforeEach(async () => {
   glean = new FakeGlean()
   wiring.source = glean
-  wiring.kinds = [importWith(gleanFileWriter, { landsInWorkspace: true })]
+  wiring.kinds = [importWith(gleanFileWriter)]
   person = await addPerson()
   admin = await addMember(person.organizationId, 'owner')
 })

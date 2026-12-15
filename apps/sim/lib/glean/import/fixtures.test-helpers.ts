@@ -17,6 +17,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
+import { ownImport } from '@/lib/glean/import/conditions'
 import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/source'
 import { GleanSignInError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -30,13 +31,17 @@ import {
   type GleanItemRef,
   type GleanReadResult,
 } from '@/lib/glean/types'
-import { addMember, addOrganization, removeFixtures } from '@/lib/meetings/fixtures.test-helpers'
+import {
+  addMember,
+  addOrganization,
+  HOUR_MS,
+  removeFixtures,
+} from '@/lib/meetings/fixtures.test-helpers'
 import {
   fetchWorkspaceFileBuffer,
   getWorkspaceFile,
 } from '@/lib/uploads/contexts/workspace/file-manager'
 
-export const HOUR_MS = 3_600_000
 export const DAY_MS = 24 * HOUR_MS
 
 const workspaces: string[] = []
@@ -184,9 +189,6 @@ export async function addPerson({
   const person = { organizationId, userId: await addMember(organizationId) }
   return { ...person, workspaceId: withWorkspace ? await addPersonalWorkspace(person) : null }
 }
-
-const ownImport = ({ organizationId, userId }: GleanImportPerson) =>
-  and(eq(gleanImport.organizationId, organizationId), eq(gleanImport.userId, userId))
 
 export async function importOf(person: GleanImportPerson) {
   const [row] = await db.select().from(gleanImport).where(ownImport(person))

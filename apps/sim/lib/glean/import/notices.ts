@@ -3,13 +3,8 @@ import { member, organization, user } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { renderGleanImportNoticeEmail } from '@/components/emails/render'
 import { getEmailSubject } from '@/components/emails/subjects'
-import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import {
-  GLEAN_IMPORT_NOTICE_EVENT,
-  type GleanImportNotice,
-  gleanImportNoticeSchema,
-} from '@/lib/glean/import/events'
+import type { GleanImportNotice } from '@/lib/glean/import/events'
 import { readImport } from '@/lib/glean/import/runs'
 import { readSettings } from '@/lib/glean/import/settings'
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
@@ -23,7 +18,7 @@ async function stillOwed({ kind, ...person }: GleanImportNotice): Promise<boolea
   return (await readImport(person))?.firstImportedAt == null
 }
 
-async function sendNotice(notice: GleanImportNotice): Promise<void> {
+export async function sendNotice(notice: GleanImportNotice): Promise<void> {
   if (!hasEmailService() || !(await stillOwed(notice))) return
   const [recipient] = await db
     .select({ email: user.email, organizationName: organization.name })
@@ -49,9 +44,3 @@ async function sendNotice(notice: GleanImportNotice): Promise<void> {
   })
   if (!result.success) throw new Error('The email was not sent')
 }
-
-export const gleanImportNoticeOutboxHandlers = {
-  [GLEAN_IMPORT_NOTICE_EVENT]: async (payload) => {
-    await sendNotice(gleanImportNoticeSchema.parse(payload))
-  },
-} satisfies OutboxHandlerRegistry

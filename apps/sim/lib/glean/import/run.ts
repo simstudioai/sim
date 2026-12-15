@@ -1,4 +1,3 @@
-import { GLEAN_IMPORT_SHARED_SECTION } from '@sim/db/constants'
 import { gleanImport } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
@@ -7,10 +6,10 @@ import { sleep } from '@sim/utils/helpers'
 import { eq } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { recordPage, restartListing } from '@/lib/glean/import/discovery'
-import { ensureFolders, findPersonalWorkspace, type GleanFolder } from '@/lib/glean/import/folders'
-import { gleanTrouble, importItem, putOff, readQueue } from '@/lib/glean/import/items'
+import { ensureFolders, GLEAN_LANDINGS } from '@/lib/glean/import/folders'
+import { importItem, putOff, readQueue } from '@/lib/glean/import/items'
 import type { GleanKindImport } from '@/lib/glean/import/kinds'
-import type { GleanWaitReason } from '@/lib/glean/import/ledger'
+import type { GleanImportSection, GleanWaitReason } from '@/lib/glean/import/ledger'
 import {
   type GleanListing,
   type GleanRunProgress,
@@ -23,6 +22,7 @@ import {
   type GleanRunError,
   type GleanRunLease,
   GleanRunLostError,
+  GleanShutOffError,
   handBackRun,
   readImport,
   saveCounts,
@@ -30,11 +30,16 @@ import {
   withRun,
 } from '@/lib/glean/import/runs'
 import { pauseForRegistration } from '@/lib/glean/import/settings'
-import { GleanRegistrationError, GleanSignInError } from '@/lib/glean/import/source'
+import {
+  GleanRegistrationError,
+  GleanSignInError,
+  gleanTrouble,
+  isSignInLost,
+} from '@/lib/glean/import/source'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanCapabilities, GleanItemKind, GleanSession } from '@/lib/glean/types'
 import { notifyFileListChanged } from '@/lib/realtime/notify'
-import { ConnectorSourceError } from '@/connectors/source-error'
+import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 const logger = createLogger('GleanImportRun')
 
@@ -47,6 +52,7 @@ const RUN_SLICE_MS = 10 * MINUTE_MS
 const GLEAN_WAITS_MS = [2, 5, 15, 30].map((minutes) => minutes * MINUTE_MS)
 
 const BATCH_SIZE = 12
+const PUT_OFF_BATCH_SIZE = 500
 /** Items of one person's read and written at once. */
 const ITEM_CONCURRENCY = 3
 /** Items in a row Glean would not give before the run stops for a while. */
@@ -54,8 +60,8 @@ const MAX_WAITS_IN_A_ROW = 3
 const COUNTS_EVERY_MS = 5_000
 const RETRY_PASS_DELAY_MS = 1_000
 
-/** A listing longer than this is cut short, so one that never ends cannot hold a run forever. */
-const MAX_LISTING_PAGES = 2_000
+/** No listing is this long: one that goes on is going round, and is given up as unfinished. */
+const MAX_LISTING_PAGES = 10_000
 /** A daily run asks for what changed since the last listing, less this much for safety. */
 const SINCE_OVERLAP_MS = DAY_MS
 /** And lists everything this often, which is the only way to see what was deleted in Glean. */
@@ -74,9 +80,21 @@ class SliceOverError extends Error {
   }
 }
 
+/** How the run waits for Glean the next time it will not answer; null once it has waited enough. */
+function nextWait(
+  progress: GleanRunProgress
+): { progress: GleanRunProgress; resumeAt: Date } | null {
+  const { waits } = progress
+  if (waits >= GLEAN_WAITS_MS.length) return null
+  return {
+    progress: { ...progress, waits: waits + 1 },
+    resumeAt: new Date(Date.now() + GLEAN_WAITS_MS[waits]),
+  }
+}
+
 /** One worker's work on a run, with its progress as last saved. */
 class Slice {
-  private countedAt = 0
+  private countAgainAt = 0
 
   constructor(
     private readonly held: GleanRunLease,
@@ -109,12 +127,12 @@ class Slice {
     if (this.signal.aborted || Date.now() >= this.endsAt) throw new SliceOverError()
   }
 
-  /** Stops the run until Glean may answer again. False when it has been given its last chance. */
-  private async waitForGlean(): Promise<boolean> {
-    const { waits } = this.progress
-    if (waits >= GLEAN_WAITS_MS.length) return false
-    this.progress = { ...this.progress, waits: waits + 1 }
-    throw new SliceOverError(new Date(Date.now() + GLEAN_WAITS_MS[waits]))
+  /** Stops the run until Glean may answer again. Returns only when it has had its last chance. */
+  private waitForGlean(): void {
+    const wait = nextWait(this.progress)
+    if (!wait) return
+    this.progress = wait.progress
+    throw new SliceOverError(wait.resumeAt)
   }
 
   private async startListing(kind: GleanItemKind): Promise<GleanListing> {
@@ -151,15 +169,13 @@ class Slice {
           since: listing.since ? new Date(listing.since) : undefined,
         })
       } catch (error) {
-        const reason = gleanTrouble(error)
+        const { reason, refused } = gleanTrouble(error)
         logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
-        const refused =
-          error instanceof ConnectorSourceError && error.category === 'request_rejected'
         if (refused && listing.cursor !== undefined) {
           /** Glean forgets a cursor in time, as a run that was paused for long finds out. */
           this.progress = await restartListing(this.held, this.progress, listing)
         }
-        await this.waitForGlean()
+        this.waitForGlean()
         await this.save({
           listing: null,
           listed: kind,
@@ -179,9 +195,10 @@ class Slice {
 
   /** Imports what is due of a kind, going round again for what was left unfinished. */
   private async bring(kindImport: GleanKindImport): Promise<void> {
-    const { kind, landsInWorkspace } = kindImport
-    const workspaceId = landsInWorkspace ? await findPersonalWorkspace(this.held.person) : null
-    if (landsInWorkspace && workspaceId === null) {
+    const { kind } = kindImport
+    const { inWorkspace } = GLEAN_LANDINGS[kind]
+    const workspaceId = inWorkspace ? await findMemberWorkspace(this.held.person) : null
+    if (inWorkspace && workspaceId === null) {
       await this.putOffRest(kind, 'no_personal_workspace')
       return
     }
@@ -197,24 +214,22 @@ class Slice {
         continue
       }
       afterId = rows[rows.length - 1].id
-      const folders = new Set<GleanFolder>(
-        rows.map((row) => (row.section === GLEAN_IMPORT_SHARED_SECTION ? 'shared' : 'root'))
-      )
+      const sections = new Set(rows.map((row) => row.section as GleanImportSection))
       const destinations =
-        workspaceId === null ? {} : await ensureFolders(this.held, workspaceId, folders)
+        workspaceId === null ? {} : await ensureFolders(this.held, workspaceId, sections)
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         importItem(this.held, this.session, kindImport, row, destinations)
       )
       unfinished += attempts.filter((attempt) => attempt === 'unfinished').length
       for (const attempt of attempts) waitsInARow = attempt === 'waiting' ? waitsInARow + 1 : 0
-      if (attempts.includes('settled')) {
-        await this.save({ waits: 0 })
-        if (workspaceId !== null) {
-          await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
-        }
+      const settled = attempts.includes('settled')
+      if (settled) this.progress = { ...this.progress, waits: 0 }
+      if (!(await this.count())) await this.save({})
+      if (settled && workspaceId !== null) {
+        await notifyFileListChanged({ entityType: 'workspace', entityId: workspaceId })
       }
-      await this.count()
-      if (waitsInARow >= MAX_WAITS_IN_A_ROW && !(await this.waitForGlean())) {
+      if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
+        this.waitForGlean()
         await this.putOffRest(kind, 'glean_unavailable')
         return
       }
@@ -223,18 +238,30 @@ class Slice {
 
   /** Leaves everything still due of a kind to a later run, saying why. */
   private async putOffRest(kind: GleanItemKind, reason: GleanWaitReason): Promise<void> {
-    for (;;) {
+    for (let afterId = ''; ; ) {
       this.checkTime()
-      const rows = await readQueue(this.held, this.progress, kind, { afterId: '', limit: 200 })
+      const rows = await readQueue(this.held, this.progress, kind, {
+        afterId,
+        limit: PUT_OFF_BATCH_SIZE,
+      })
       if (rows.length === 0) return
-      await putOff(this.held, this.progress, rows, reason)
+      await putOff(this.held, rows, reason)
+      await this.save({})
+      afterId = rows[rows.length - 1].id
     }
   }
 
-  private async count(): Promise<void> {
-    if (Date.now() - this.countedAt < COUNTS_EVERY_MS) return
+  /**
+   * Saves the counts the person watches along with the progress, unless it did so a moment ago:
+   * counting reads all of their items, so the longer it takes the less often it is done.
+   */
+  private async count(): Promise<boolean> {
+    const startedAt = Date.now()
+    if (startedAt < this.countAgainAt) return false
     await saveCounts(this.held, this.progress)
-    this.countedAt = Date.now()
+    const tookMs = Date.now() - startedAt
+    this.countAgainAt = Date.now() + Math.max(COUNTS_EVERY_MS, tookMs * 20)
+    return true
   }
 }
 
@@ -302,19 +329,14 @@ async function workOn(
       return { next: 'nothing' }
     }
     if (error instanceof GleanSignInError) return fail(error.reason)
+    if (error instanceof GleanShutOffError) return fail('shut_off')
     if (slice) throw error
-    /** Glean could not be opened at all, so nothing has been tried yet. */
-    try {
-      gleanTrouble(error)
-    } catch (lasting) {
-      if (lasting instanceof GleanSignInError) return fail(lasting.reason)
-      throw lasting
-    }
+    if (isSignInLost(error)) return fail('needs_reauth')
     logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })
-    if (progress.waits >= GLEAN_WAITS_MS.length) return fail('glean_unavailable')
-    const resumeAt = new Date(Date.now() + GLEAN_WAITS_MS[progress.waits])
-    await handBackRun(held, { ...progress, waits: progress.waits + 1 }, resumeAt)
-    return { next: 'continue', resumeAt }
+    const wait = nextWait(progress)
+    if (!wait) return fail('glean_unavailable')
+    await handBackRun(held, wait.progress, wait.resumeAt)
+    return { next: 'continue', resumeAt: wait.resumeAt }
   }
 }
 

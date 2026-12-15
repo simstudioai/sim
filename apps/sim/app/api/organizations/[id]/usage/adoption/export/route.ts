@@ -14,11 +14,6 @@ import { exportOrganizationAdoption } from '@/lib/billing/application/organizati
 import { enforceUserRateLimit } from '@/lib/core/rate-limiter/route-helpers'
 import { formatCsvValue, toCsvRow } from '@/lib/core/utils/csv'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import {
-  adoptionStateOf,
-  type GleanAdoptionMember,
-  type GleanAdoptionState,
-} from '@/lib/glean/import/adoption'
 import { organizationUsageErrorPolicy } from '@/app/api/organizations/[id]/usage/error-policy'
 
 const logger = createLogger('OrganizationAdoptionExportAPI')
@@ -31,30 +26,6 @@ const CSV_HEADER = [
   ...ADOPTION_SURFACES.map((surface) => ADOPTION_SURFACE_LABELS[surface]),
   'Last active in period (UTC)',
 ]
-
-const GLEAN_CSV_HEADER = [
-  'Glean import',
-  'Last Glean import (UTC)',
-  'Imported from Glean',
-  'Failed to import from Glean',
-]
-
-const GLEAN_STATE_LABELS: Record<GleanAdoptionState, string> = {
-  not_started: 'Not started',
-  connected: 'Connected',
-  imported: 'Imported',
-}
-
-/** Counts only: what anyone imported is theirs to see. */
-function gleanCells(row: GleanAdoptionMember | undefined): string[] {
-  if (!row) return GLEAN_CSV_HEADER.map(() => '')
-  return [
-    GLEAN_STATE_LABELS[adoptionStateOf(row)],
-    row.lastImportAt?.toISOString() ?? '',
-    String(row.importedCount),
-    String(row.failedCount),
-  ]
-}
 
 /** `formatCsvValue` neutralizes formula injection: names and departments are user-controlled. */
 function toCsvLine(row: OrganizationAdoptionMember, extra: string[]): string {
@@ -104,12 +75,10 @@ export const GET = withRouteHandler(async (request: NextRequest, context) => {
       },
     })
 
-    const { gleanImports } = result
+    const { extraColumns } = result
     const csv = [
-      toCsvRow(gleanImports ? [...CSV_HEADER, ...GLEAN_CSV_HEADER] : CSV_HEADER),
-      ...result.rows.map((row) =>
-        toCsvLine(row, gleanImports ? gleanCells(gleanImports.get(row.userId)) : [])
-      ),
+      toCsvRow([...CSV_HEADER, ...(extraColumns?.headers ?? [])]),
+      ...result.rows.map((row) => toCsvLine(row, extraColumns?.cellsOf(row.userId) ?? [])),
     ].join('\n')
     return new NextResponse(csv, {
       headers: {

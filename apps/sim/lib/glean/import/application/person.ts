@@ -10,7 +10,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/application/inputs'
 import { gleanImportOperations } from '@/lib/glean/import/application/operations'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
-import { findPersonalWorkspace } from '@/lib/glean/import/folders'
+import { notSetUp } from '@/lib/glean/import/errors'
 import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { readImport, readLatestRun, startRun } from '@/lib/glean/import/runs'
@@ -19,6 +19,7 @@ import { readSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { GLEAN_ITEM_KINDS, type GleanCapabilities, type GleanItemKind } from '@/lib/glean/types'
+import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 const NOT_YET = 'Sim cannot import this yet'
 
@@ -45,7 +46,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
       source.connection(context),
       readSettings(context.organizationId),
       readImport(context),
-      findPersonalWorkspace(context),
+      findMemberWorkspace(context),
     ])
     return {
       available: registered && settings !== null,
@@ -64,12 +65,8 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
 async function requireConnected(person: GleanImportPerson): Promise<void> {
   const connection = await gleanImportWiring.source.connection(person)
   if (connection === 'connected') return
-  throw new OrchestrationError(
-    'conflict',
-    connection === 'not_registered'
-      ? 'Importing from Glean is not set up'
-      : 'Connect your Glean account first'
-  )
+  if (connection === 'not_registered') throw notSetUp()
+  throw new OrchestrationError('conflict', 'Connect your Glean account first')
 }
 
 export const previewGleanImport = defineAuthorizedOrganizationUseCase({

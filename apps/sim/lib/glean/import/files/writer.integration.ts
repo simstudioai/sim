@@ -23,6 +23,8 @@ vi.mock('@/lib/uploads/core/setup.server', () => ({
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 
 import { buildFileDocSeed } from '@/lib/collab-doc/seed'
+import { GLEAN_IMPORT_STAGED_FILE_EVENT } from '@/lib/glean/import/events'
+import { deleteUnusedBytes } from '@/lib/glean/import/files/staging'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import {
   addPerson,
@@ -35,7 +37,7 @@ import {
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import { workOnRun } from '@/lib/glean/import/run'
-import { startRun } from '@/lib/glean/import/runs'
+import { GleanRunLostError, startRun } from '@/lib/glean/import/runs'
 import type { GleanArtifactItem } from '@/lib/glean/types'
 import {
   deleteWorkspaceFile,
@@ -53,7 +55,7 @@ let workspaceId: string
 beforeEach(async () => {
   glean = new FakeGlean()
   wiring.source = glean
-  wiring.kinds = [importWith(gleanFileWriter, { landsInWorkspace: true })]
+  wiring.kinds = [importWith(gleanFileWriter)]
   person = await addPerson()
   if (!person.workspaceId) throw new Error('The person has no workspace')
   workspaceId = person.workspaceId
@@ -256,6 +258,44 @@ describe('storage', () => {
     expect(row.used).toBe(file.size)
     expect(await cleanups()).toBe(before + 1)
   })
+
+  it('finds bytes a worker stored and died with, and keeps those a file came to hold', async () => {
+    await importNow(doc('one', { title: 'Secret plan' }))
+    glean.beforeRead = () => {}
+    const died = vi.spyOn(gleanFileWriter, 'write').mockImplementation(async () => {
+      throw new GleanRunLostError()
+    })
+    const discard = vi.spyOn(gleanFileWriter, 'discard').mockResolvedValue()
+    await importNow(doc('two', { title: 'Secret plan' }))
+    died.mockRestore()
+    discard.mockRestore()
+
+    const staged = (await outboxEvents(GLEAN_IMPORT_STAGED_FILE_EVENT)).filter(({ key }) =>
+      key.includes(workspaceId)
+    )
+    expect(staged).toHaveLength(2)
+    expect(staged.map(({ key }) => key).join()).not.toContain('Secret')
+    for (const { key } of staged) await deleteUnusedBytes(key)
+
+    const deleted = (await outboxEvents(WORKSPACE_FILE_STORAGE_CLEANUP_OUTBOX_EVENT)).map(
+      ({ key }) => key
+    )
+    const [held] = await db
+      .select({ key: workspaceFiles.key })
+      .from(workspaceFiles)
+      .where(eq(workspaceFiles.workspaceId, workspaceId))
+    expect(deleted).not.toContain(held.key)
+    expect(deleted).toContain(staged.find(({ key }) => key !== held.key)?.key)
+  })
+
+  const outboxEvents = async (eventType: string) =>
+    (
+      await db
+        .select({ payload: outboxEvent.payload })
+        .from(outboxEvent)
+        .where(eq(outboxEvent.eventType, eventType))
+        .orderBy(outboxEvent.createdAt)
+    ).map(({ payload }) => payload as { key: string })
 
   const cleanups = () =>
     db.$count(

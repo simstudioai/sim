@@ -572,15 +572,20 @@ export async function stageFileContent(args: {
   contentType: string
   content: Buffer
   folderId?: string | null
+  /** What the stored object is called where the file's own name should not show; its name by default. */
+  storageName?: string
+  /** Runs before anything is stored, so that the object can be found again if this process dies. */
+  beforeUpload?: (key: string) => Promise<void>
   signal?: AbortSignal
 }): Promise<StagedFileContent> {
   args.signal?.throwIfAborted()
   const name = normalizeWorkspaceFileItemName(args.name, 'File')
   const owner = Object.freeze({ ...args.owner })
+  const storageName = args.storageName ?? name
   const key =
     owner.entityType === 'workspace'
-      ? generateWorkspaceFileKey(owner.entityId, name)
-      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, name)}`
+      ? generateWorkspaceFileKey(owner.entityId, storageName)
+      : `project/${owner.entityId}/${buildStorageKeySegment(`${Date.now()}-${generateShortId(16)}-`, storageName)}`
   const staged = Object.freeze({
     owner,
     key,
@@ -589,6 +594,7 @@ export async function stageFileContent(args: {
     contentType: args.contentType,
     contentHash: sha256Hex(args.content),
   })
+  await args.beforeUpload?.(key)
   stagedFileContents.add(staged)
   try {
     const uploaded = await uploadFile({
@@ -599,7 +605,7 @@ export async function stageFileContent(args: {
       preserveKey: true,
       customKey: key,
       metadata: {
-        originalName: name,
+        originalName: storageName,
         uploadedAt: new Date().toISOString(),
         purpose: owner.entityType,
         userId: args.userId,

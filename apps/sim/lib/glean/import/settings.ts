@@ -2,22 +2,31 @@ import { db } from '@sim/db'
 import { gleanImport, gleanImportRun, gleanImportSettings, member } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { GLEAN_IMPORT_NOTICE_EVENT, type GleanImportNotice } from '@/lib/glean/import/events'
+import {
+  GLEAN_IMPORT_NOTICE_EVENT,
+  GLEAN_IMPORT_SHUTOFF_EVENT,
+  type GleanImportNotice,
+  type GleanImportShutoff,
+} from '@/lib/glean/import/events'
 import { reportKeptUntil } from '@/lib/glean/import/schedule'
 
 export type GleanImportSettingsRow = typeof gleanImportSettings.$inferSelect
+
+function selectSettings(executor: DbOrTx, organizationId: string) {
+  return executor
+    .select()
+    .from(gleanImportSettings)
+    .where(eq(gleanImportSettings.organizationId, organizationId))
+}
 
 /** The organization's import settings; null until an admin has set the shutoff date. */
 export async function readSettings(
   organizationId: string,
   executor: DbOrTx = db
 ): Promise<GleanImportSettingsRow | null> {
-  const [row] = await executor
-    .select()
-    .from(gleanImportSettings)
-    .where(eq(gleanImportSettings.organizationId, organizationId))
+  const [row] = await selectSettings(executor, organizationId)
   return row ?? null
 }
 
@@ -26,11 +35,7 @@ export async function holdSettings(
   tx: DbTransaction,
   organizationId: string
 ): Promise<GleanImportSettingsRow | null> {
-  const [row] = await tx
-    .select()
-    .from(gleanImportSettings)
-    .where(eq(gleanImportSettings.organizationId, organizationId))
-    .for('share')
+  const [row] = await selectSettings(tx, organizationId).for('share')
   return row ?? null
 }
 
@@ -38,11 +43,7 @@ async function lockSettings(
   tx: DbTransaction,
   organizationId: string
 ): Promise<GleanImportSettingsRow | null> {
-  const [row] = await tx
-    .select()
-    .from(gleanImportSettings)
-    .where(eq(gleanImportSettings.organizationId, organizationId))
-    .for('update')
+  const [row] = await selectSettings(tx, organizationId).for('update')
   return row ?? null
 }
 
@@ -77,10 +78,9 @@ async function moveRuns(
 export async function saveSettings(
   organizationId: string,
   userId: string,
-  patch: { shutoffAt?: Date; paused?: boolean },
-  now = new Date()
+  { shutoffAt, paused }: { shutoffAt?: Date; paused?: boolean }
 ): Promise<GleanImportSettingsRow> {
-  const { shutoffAt, paused } = patch
+  const now = new Date()
   if (shutoffAt && shutoffAt <= now) {
     throw new OrchestrationError('validation', 'The shutoff date has to be in the future')
   }
@@ -111,6 +111,15 @@ export async function saveSettings(
       .returning()
     if (pauses) await moveRuns(tx, organizationId, 'paused', now)
     if (resumes) await moveRuns(tx, organizationId, 'queued', now)
+    if (shutoffAt) {
+      /** Where the date moves again, the event for the old one finds that out and does nothing. */
+      await enqueueOutboxEvent<GleanImportShutoff>(
+        tx,
+        GLEAN_IMPORT_SHUTOFF_EVENT,
+        { organizationId },
+        { availableAt: shutoffAt }
+      )
+    }
     if (shutoffAt && shutoffAt > current.shutoffAt) {
       /** People whose last daily run had been and gone have days left again. */
       await tx

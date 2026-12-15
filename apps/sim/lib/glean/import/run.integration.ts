@@ -33,7 +33,7 @@ vi.mock('@/lib/glean/import/dispatch', () => ({
 
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { remindMembers } from '@/lib/glean/import/adoption'
-import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
+import { GLEAN_IMPORT_NOTICE_EVENT, GLEAN_IMPORT_SHUTOFF_EVENT } from '@/lib/glean/import/events'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import {
   addPerson,
@@ -42,7 +42,6 @@ import {
   document,
   FakeGlean,
   filesIn,
-  HOUR_MS,
   importOf,
   itemsOf,
   runRow,
@@ -58,7 +57,14 @@ import { GleanRegistrationError } from '@/lib/glean/import/source'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
 import type { GleanImportPerson, GleanItemWriter } from '@/lib/glean/import/writer'
 import type { GleanMeetingItem, GleanMeetingPart } from '@/lib/glean/types'
-import { addMember, ago } from '@/lib/meetings/fixtures.test-helpers'
+import {
+  addMember,
+  ago,
+  deliver,
+  HOUR_MS,
+  outboxEvents,
+} from '@/lib/meetings/fixtures.test-helpers'
+import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import { ConnectorSourceError } from '@/connectors/source-error'
 
 withGleanFixtures(storage)
@@ -85,10 +91,7 @@ beforeEach(async () => {
   meetings = new Map()
   dispatched.length = 0
   wiring.source = glean
-  wiring.kinds = [
-    importWith(meetingWriter, { landsInWorkspace: false }),
-    importWith(gleanFileWriter, { landsInWorkspace: true }),
-  ]
+  wiring.kinds = [importWith(meetingWriter), importWith(gleanFileWriter)]
 })
 
 const throttled = () => new ConnectorSourceError('Slow down', 429, 'rate_limit')
@@ -118,6 +121,12 @@ const abandon = (runId: string) =>
     .where(eq(gleanImportRun.id, runId))
 
 const named = (files: { name: string }[]) => files.map(({ name }) => name)
+
+const shutOffNow = (person: GleanImportPerson) =>
+  db
+    .update(gleanImportSettings)
+    .set({ shutoffAt: ago(1_000) })
+    .where(eq(gleanImportSettings.organizationId, person.organizationId))
 
 describe('a run that is cut short', () => {
   it('goes on from the last page listed and misses nothing', async () => {
@@ -365,7 +374,7 @@ describe('what Glean no longer lists', () => {
     expect((await itemsOf(person)).old.goneAt).toBeNull()
   })
 
-  it('is not taken from a listing Glean cut short without a place to go on from', async () => {
+  it('is not taken from a listing cut short with no place to go on from, which the run owns up to', async () => {
     const person = await addPerson()
     glean.items = [document('a'), document('b')]
     await run(person, 'manual')
@@ -374,7 +383,7 @@ describe('what Glean no longer lists', () => {
 
     const finished = await run(person, 'manual')
 
-    expect(finished.status).toBe('completed')
+    expect(finished).toMatchObject({ status: 'failed', error: 'glean_unavailable' })
     expect((await itemsOf(person)).b.goneAt).toBeNull()
   })
 
@@ -640,15 +649,11 @@ describe('pausing an organization', () => {
       'paused',
     ])
     expect((await importOf(person)).reconnectNotifiedAt).toBeNull()
-    const notices = await db
-      .select({ payload: outboxEvent.payload })
-      .from(outboxEvent)
-      .where(
-        and(
-          eq(outboxEvent.eventType, GLEAN_IMPORT_NOTICE_EVENT),
-          sql`${outboxEvent.payload} ->> 'organizationId' = ${person.organizationId}`
-        )
-      )
+    const notices = await outboxEvents(
+      GLEAN_IMPORT_NOTICE_EVENT,
+      'organizationId',
+      person.organizationId
+    )
     expect(notices.map(({ payload }) => payload)).toEqual([
       { kind: 'registration_rejected', organizationId: person.organizationId, userId: admin },
     ])
@@ -757,6 +762,7 @@ describe('when a person cannot be imported', () => {
     await expect(startRun(person, 'manual')).rejects.toMatchObject({ code: 'not_found' })
 
     await db.insert(member).values({ id: generateId(), ...person, role: 'member' })
+    expect(await ensureMemberWorkspace(person)).toBe('restored')
     glean.beforeRead = () => {}
     glean.reads = []
     await run(person, 'manual')
@@ -794,7 +800,28 @@ describe('daily runs', () => {
 
     await sweepLater(11)
     expect(dispatched).toEqual([])
-    expect(glean.signedOut).toContain(person.organizationId)
+  })
+
+  it('end everyone’s sign-in at the shutoff date as it stands by then', async () => {
+    const person = await addPerson()
+    const soon = new Date(Date.now() + HOUR_MS)
+    const later = new Date(Date.now() + DAY_MS)
+    await saveSettings(person.organizationId, person.userId, { shutoffAt: soon })
+    await saveSettings(person.organizationId, person.userId, { shutoffAt: later })
+    const events = await outboxEvents(
+      GLEAN_IMPORT_SHUTOFF_EVENT,
+      'organizationId',
+      person.organizationId
+    )
+    expect(events.map(({ availableAt }) => availableAt)).toEqual([soon, later])
+    await db.update(outboxEvent).set({ availableAt: ago(1) })
+
+    await deliver(events[0].id, GLEAN_IMPORT_SHUTOFF_EVENT)
+    expect(glean.signedOut).toEqual([])
+
+    await shutOffNow(person)
+    await deliver(events[1].id, GLEAN_IMPORT_SHUTOFF_EVENT)
+    expect(glean.signedOut).toEqual([person.organizationId])
   })
 
   it('wait while the organization is paused, or the person has turned them off', async () => {
@@ -812,15 +839,26 @@ describe('daily runs', () => {
     const person = await addPerson()
     glean.items = [document('a')]
     const { run: started } = await startRun(person, 'manual')
-    await db
-      .update(gleanImportSettings)
-      .set({ shutoffAt: ago(1_000) })
-      .where(eq(gleanImportSettings.organizationId, person.organizationId))
+    await shutOffNow(person)
 
     await workOnRun(started.id)
 
     expect(await runRow(started.id)).toMatchObject({ status: 'failed', error: 'shut_off' })
     await expect(startRun(person, 'manual')).rejects.toMatchObject({ code: 'conflict' })
+  })
+
+  it('write nothing once Glean has shut off, though it was read in time', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    const { run: started } = await startRun(person, 'manual')
+    glean.beforeRead = async () => {
+      await shutOffNow(person)
+    }
+
+    await workOnRun(started.id)
+
+    expect(await runRow(started.id)).toMatchObject({ status: 'failed', error: 'shut_off' })
+    expect(await filesIn(person.workspaceId)).toEqual([])
   })
 
   it('come back when the shutoff date is moved out', async () => {

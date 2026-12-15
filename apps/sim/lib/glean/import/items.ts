@@ -2,28 +2,22 @@ import { db } from '@sim/db'
 import { gleanImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError, isPostgresCommitRejection } from '@sim/utils/errors'
-import { sanitizeForJsonb, truncate } from '@sim/utils/string'
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
+import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { itemFailed, itemPending } from '@/lib/glean/import/conditions'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
-import {
-  type GleanRunLease,
-  GleanRunLostError,
-  saveProgressInTx,
-  withRun,
-} from '@/lib/glean/import/runs'
-import { GleanRegistrationError, GleanSignInError } from '@/lib/glean/import/source'
+import { type GleanRunLease, withRun } from '@/lib/glean/import/runs'
+import { GleanRunStoppedError, gleanTrouble } from '@/lib/glean/import/source'
 import {
   type GleanPriorWrite,
   type GleanWriteResult,
   ledgerUpdateFor,
 } from '@/lib/glean/import/writer'
 import type { GleanItemKind, GleanItemRef, GleanSession } from '@/lib/glean/types'
-import { ConnectorSourceError } from '@/connectors/source-error'
 
 const logger = createLogger('GleanImportItems')
 
@@ -90,25 +84,6 @@ function priorOf(row: ItemRow): GleanPriorWrite | null {
   }
 }
 
-/**
- * Why Glean could not be read just now. A lost sign-in is the whole run's trouble, not the item's,
- * so it is thrown.
- */
-export function gleanTrouble(error: unknown): GleanWaitReason {
-  if (
-    error instanceof GleanSignInError ||
-    error instanceof GleanRegistrationError ||
-    error instanceof GleanRunLostError
-  ) {
-    throw error
-  }
-  if (error instanceof ConnectorSourceError) {
-    if (error.category === 'authorization') throw new GleanSignInError('needs_reauth')
-    if (error.category === 'rate_limit') return 'rate_limited'
-  }
-  return 'glean_unavailable'
-}
-
 /** Sim's own refusal, which trying again would only repeat; null for anything that may pass. */
 function refusalOf(error: unknown): GleanWriteResult | null {
   if (!(error instanceof OrchestrationError)) return null
@@ -119,7 +94,10 @@ function refusalOf(error: unknown): GleanWriteResult | null {
 function boundedDetail(result: GleanWriteResult): GleanWriteResult {
   if (result.outcome !== 'failed' && result.outcome !== 'skipped') return result
   if (result.detail === undefined) return result
-  return { ...result, detail: truncate(sanitizeForJsonb(result.detail), DETAIL_MAX_LENGTH) }
+  return {
+    ...result,
+    detail: truncateAtCodePoint(sanitizeForJsonb(result.detail), DETAIL_MAX_LENGTH),
+  }
 }
 
 /**
@@ -138,7 +116,8 @@ async function settle(
   write: (
     tx: Parameters<PreparedGleanItem['write']>[0],
     prior: GleanPriorWrite | null
-  ) => Promise<GleanWriteResult>
+  ) => Promise<GleanWriteResult>,
+  gleanCreatedAt: Date | null = seen.gleanCreatedAt
 ): Promise<GleanWriteResult['outcome'] | null> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
@@ -156,7 +135,7 @@ async function settle(
     })
     await tx
       .update(gleanImportItem)
-      .set({ ...update, attempts: 0 })
+      .set({ ...update, gleanCreatedAt, attempts: 0 })
       .where(eq(gleanImportItem.id, seen.id))
     return result.outcome
   })
@@ -191,7 +170,7 @@ export async function importItem(
   try {
     read = await session.read(refOf(row))
   } catch (error) {
-    const reason = gleanTrouble(error)
+    const { reason } = gleanTrouble(error)
     logger.warn('Glean item could not be read now', { itemId: row.id, kind: row.kind, reason })
     await record(held, row, { outcome: 'waiting', reason })
     return 'waiting'
@@ -205,35 +184,28 @@ export async function importItem(
     return 'settled'
   }
   const { item } = read
-  if (item.createdAt) {
-    await db
-      .update(gleanImportItem)
-      .set({ gleanCreatedAt: item.createdAt })
-      .where(eq(gleanImportItem.id, row.id))
-  }
 
   let prepared: PreparedGleanItem | undefined
   let written = false
   try {
     prepared = await kindImport.prepare({ person: held.person, ledgerItemId: row.id, item })
     const { write } = prepared
-    const outcome = await settle(held, row, async (tx, prior) => {
-      const result = await write(tx, { prior, destinations })
-      written = true
-      return result
-    })
+    const outcome = await settle(
+      held,
+      row,
+      async (tx, prior) => {
+        const result = await write(tx, { prior, destinations })
+        written = true
+        return result
+      },
+      item.createdAt
+    )
     if (outcome === null) await discard(prepared, row)
     return 'settled'
   } catch (error) {
     /** Once the writer is done, only a COMMIT known to have failed means its bytes are unused. */
     if (prepared && (!written || isPostgresCommitRejection(error))) await discard(prepared, row)
-    if (
-      error instanceof GleanRunLostError ||
-      error instanceof GleanSignInError ||
-      error instanceof GleanRegistrationError
-    ) {
-      throw error
-    }
+    if (error instanceof GleanRunStoppedError) throw error
     const refusal = refusalOf(error)
     if (refusal) {
       await record(held, row, refusal)
@@ -270,37 +242,33 @@ async function markGone(held: GleanRunLease, row: ItemRow): Promise<void> {
   })
 }
 
-/** Puts a batch off to a later run without asking Glean for it. */
+/** Puts items off to a later run without asking Glean for them. */
 export async function putOff(
   held: GleanRunLease,
-  progress: GleanRunProgress,
   rows: ItemRow[],
   reason: GleanWaitReason
 ): Promise<void> {
-  await withRun(held, 'update', async (tx) => {
+  const ids = rows.map(({ id }) => id)
+  await withRun(held, 'share', async (tx) => {
     const now = new Date()
-    const current = await tx
-      .select()
-      .from(gleanImportItem)
-      .where(
-        inArray(
-          gleanImportItem.id,
-          rows.map(({ id }) => id)
-        )
-      )
-      .orderBy(asc(gleanImportItem.id))
-      .for('update')
-    for (const row of current) {
-      if (!row.pending) continue
+    for (const wasImported of [true, false]) {
+      /** Waiting settles no version, so which one the items are at makes no difference. */
       const update = ledgerUpdateFor(
         { outcome: 'waiting', reason },
-        { versionKey: row.versionKey, runId: held.runId, now, status: row.status }
+        { versionKey: '', runId: held.runId, now, status: wasImported ? 'imported' : 'found' }
       )
       await tx
         .update(gleanImportItem)
         .set({ ...update, attempts: 0 })
-        .where(eq(gleanImportItem.id, row.id))
+        .where(
+          and(
+            inArray(gleanImportItem.id, ids),
+            itemPending,
+            wasImported
+              ? eq(gleanImportItem.status, 'imported')
+              : ne(gleanImportItem.status, 'imported')
+          )
+        )
     }
-    await saveProgressInTx(tx, held, progress)
   })
 }

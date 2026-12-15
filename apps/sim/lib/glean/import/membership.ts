@@ -1,7 +1,8 @@
 import { gleanImport, gleanImportRun } from '@sim/db/schema'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, inArray } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { runUnfinished } from '@/lib/glean/import/conditions'
+import { ownImport, runUnfinished } from '@/lib/glean/import/conditions'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 /**
  * What leaving an organization does to a person's import from Glean: it stops for good. Its record
@@ -10,9 +11,9 @@ import { runUnfinished } from '@/lib/glean/import/conditions'
  */
 export async function stopMemberGleanImport(
   tx: DbTransaction,
-  { organizationId, userId }: { organizationId: string; userId: string }
+  person: GleanImportPerson
 ): Promise<void> {
-  const own = and(eq(gleanImport.organizationId, organizationId), eq(gleanImport.userId, userId))
+  const own = ownImport(person)
   const now = new Date()
   await tx
     .update(gleanImportRun)

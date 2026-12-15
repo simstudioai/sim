@@ -67,28 +67,25 @@ export async function listItems(
   { section, filter, search, cursorKeys }: GleanItemsQuery
 ) {
   const own = await readImport(person)
-  if (!own) return keysetPage(keys, [] as Awaited<ReturnType<typeof read>>, PAGE_SIZE)
-  const importId = own.id
-  async function read() {
-    return db.transaction(async (tx) => {
-      await tx.execute(
-        sql`SELECT set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`
-      )
-      return tx
-        .select(columns)
-        .from(gleanImportItem)
-        .where(
-          and(
-            eq(gleanImportItem.importId, importId),
-            eq(gleanImportItem.section, section),
-            filter && itemMatches(filter),
-            searchFilter(gleanImportItem.title, search),
-            resumeKeyset(keys, cursorKeys, 'desc')
-          )
+  if (!own) return { data: [], nextCursorKeys: null }
+  const rows = await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT set_config('statement_timeout', ${String(SEARCH_TIMEOUT_MS)}, true)`
+    )
+    return tx
+      .select(columns)
+      .from(gleanImportItem)
+      .where(
+        and(
+          eq(gleanImportItem.importId, own.id),
+          eq(gleanImportItem.section, section),
+          filter && itemMatches(filter),
+          searchFilter(gleanImportItem.title, search),
+          resumeKeyset(keys, cursorKeys, 'desc')
         )
-        .orderBy(...keysetOrderBy(keys, 'desc'))
-        .limit(PAGE_SIZE + 1)
-    })
-  }
-  return keysetPage(keys, await read(), PAGE_SIZE)
+      )
+      .orderBy(...keysetOrderBy(keys, 'desc'))
+      .limit(PAGE_SIZE + 1)
+  })
+  return keysetPage(keys, rows, PAGE_SIZE)
 }

@@ -17,7 +17,7 @@ import {
   readAdoptionSummary,
 } from '@/lib/billing/core/organization-adoption'
 import { resolveUsageAnalyticsWindow, usageWindowBounds } from '@/lib/billing/core/usage-analytics'
-import { readAdoptionOf } from '@/lib/glean/import/adoption'
+import { readAdoptionColumns } from '@/lib/glean/import/adoption'
 
 type AdoptionWindowInput = Omit<OrganizationUsageSummaryInput, 'workspaceId'>
 
@@ -69,8 +69,7 @@ export const exportOrganizationAdoption = defineAuthorizedOrganizationUsageUseCa
     const exported = rows.slice(0, ADOPTION_EXPORT_MAX_ROWS)
     return {
       rows: exported,
-      /** Null where the organization has no import from Glean, and the export says nothing of it. */
-      gleanImports: await readAdoptionOf(
+      extraColumns: await readAdoptionColumns(
         context.organizationId,
         exported.map(({ userId }) => userId)
       ),

@@ -1,5 +1,9 @@
-import { sha256Hex } from '@sim/security/hash'
-import { compareStrings, sanitizeForJsonb, toWellFormed, truncate } from '@sim/utils/string'
+import {
+  compareStrings,
+  sanitizeForJsonb,
+  toWellFormed,
+  truncateAtCodePoint,
+} from '@sim/utils/string'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanArtifactComment, GleanArtifactItem } from '@/lib/glean/types'
 
@@ -8,8 +12,6 @@ export interface RenderedFile {
   name: string
   contentType: string
   bytes: Buffer
-  /** sha256 of the bytes: whether Glean's content differs from what Sim was last given. */
-  hash: string
 }
 
 export interface RenderedArtifact {
@@ -30,7 +32,7 @@ function fileStem(title: string): string {
     .replace(/[\p{Cc}\\/:*?"<>|]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .replace(/^[\s.]+|[\s.]+$/g, '')
-  return truncate(cleaned, NAME_MAX_LENGTH, '').trim() || 'Untitled'
+  return truncateAtCodePoint(cleaned, NAME_MAX_LENGTH, '').trim() || 'Untitled'
 }
 
 function extensionOf(fileName: string): string {
@@ -42,8 +44,11 @@ function nameWith(stem: string, extension: string): string {
 }
 
 function rendered(name: string, contentType: string, content: Uint8Array | string): RenderedFile {
-  const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : Buffer.from(content)
-  return { name, contentType, bytes, hash: sha256Hex(bytes) }
+  const bytes =
+    typeof content === 'string'
+      ? Buffer.from(content, 'utf8')
+      : Buffer.from(content.buffer, content.byteOffset, content.byteLength)
+  return { name, contentType, bytes }
 }
 
 function day(date: Date): string {

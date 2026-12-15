@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { gleanImport, gleanImportRun, gleanImportSettings } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { getErrorMessage } from '@sim/utils/errors'
 import { and, asc, eq, gt, isNull, lte, or, sql } from 'drizzle-orm'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
@@ -9,11 +10,11 @@ import { runUnfinished } from '@/lib/glean/import/conditions'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { RUN_STALE_AFTER_MS, startRun } from '@/lib/glean/import/runs'
 import { reportCutoff } from '@/lib/glean/import/schedule'
-import { gleanImportWiring } from '@/lib/glean/import/wiring'
 
 const logger = createLogger('GleanImportSweep')
 
 const SWEEP_LIMIT = 200
+const DISPATCH_CONCURRENCY = 10
 /** A run just started or handed back has a worker on its way. */
 const QUEUED_GRACE_MS = 60_000
 
@@ -39,7 +40,7 @@ async function pickUpRuns(now: Date): Promise<number> {
     )
     .orderBy(asc(gleanImportRun.createdAt))
     .limit(SWEEP_LIMIT)
-  for (const { id } of rows) await dispatchRun(id)
+  await mapWithConcurrency(rows, DISPATCH_CONCURRENCY, ({ id }) => dispatchRun(id))
   return rows.length
 }
 
@@ -66,13 +67,11 @@ async function startDueRuns(now: Date): Promise<number> {
     )
     .orderBy(asc(gleanImport.nextRunAt))
     .limit(SWEEP_LIMIT)
-  let started = 0
-  for (const { id, ...person } of due) {
+  const started = await mapWithConcurrency(due, DISPATCH_CONCURRENCY, async ({ id, ...person }) => {
     try {
       const result = await startRun(person, 'scheduled', { now })
-      if (!result.started) continue
-      started++
-      await dispatchRun(result.run.id)
+      if (result.started) await dispatchRun(result.run.id)
+      return result.started
     } catch (error) {
       /** Left the organization, or an admin paused it, since the list was read. */
       const expected = asOrchestrationError(error) !== null
@@ -80,32 +79,10 @@ async function startDueRuns(now: Date): Promise<number> {
         importId: id,
         error: getErrorMessage(error),
       })
+      return false
     }
-  }
-  return started
-}
-
-/** Ends the Glean sign-ins of organizations whose Glean has shut off. */
-async function signOutAfterShutoff(now: Date): Promise<void> {
-  const rows = await db
-    .select({ organizationId: gleanImportSettings.organizationId })
-    .from(gleanImportSettings)
-    .where(
-      and(
-        lte(gleanImportSettings.shutoffAt, now),
-        gt(gleanImportSettings.shutoffAt, reportCutoff(now))
-      )
-    )
-  for (const { organizationId } of rows) {
-    try {
-      await gleanImportWiring.source.signOutEveryone(organizationId)
-    } catch (error) {
-      logger.error('Glean sign-ins could not be ended', {
-        organizationId,
-        error: getErrorMessage(error),
-      })
-    }
-  }
+  })
+  return started.filter(Boolean).length
 }
 
 /**
@@ -128,14 +105,13 @@ async function deleteExpiredImports(now: Date): Promise<number> {
 }
 
 /**
- * Keeps every import from Glean going: daily runs, runs that lost their worker, and what is owed
- * once Glean has shut off. It starts work and never does any, so it is safe to run often and to
+ * Keeps every import from Glean going: daily runs, runs that lost their worker, and the deletion of
+ * what is over. It starts work and never does any, so it is safe to run often and to
  * overlap itself.
  */
 export async function sweepGleanImports(now = new Date()): Promise<void> {
   const pickedUp = await pickUpRuns(now)
   const started = await startDueRuns(now)
-  await signOutAfterShutoff(now)
   const deleted = await deleteExpiredImports(now)
   if (pickedUp + started + deleted > 0) {
     logger.info('Glean imports swept', { pickedUp, started, deleted })

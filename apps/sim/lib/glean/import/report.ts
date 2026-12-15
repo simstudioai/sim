@@ -1,7 +1,8 @@
 import { db } from '@sim/db'
 import { type GleanImportObjectType, gleanImportItem } from '@sim/db/schema'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
-import { itemFailed, itemHasObject, itemWaiting } from '@/lib/glean/import/conditions'
+import { and, eq, sql } from 'drizzle-orm'
+import { itemFailed, itemHasObject, itemWaiting, tally } from '@/lib/glean/import/conditions'
+import { GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import {
   GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_SECTIONS,
@@ -17,19 +18,6 @@ import type { GleanImportPerson } from '@/lib/glean/import/writer'
 /** Steps only the person can take once their import is done. */
 type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
 
-/** What a section's items become, and the folder that holds them where one does. */
-const LANDS_IN: Record<GleanImportSection, { type: GleanImportObjectType; folder?: string }> = {
-  meeting: { type: 'meeting' },
-  artifact: { type: 'workspace_folder', folder: 'root' },
-  shared_artifact: { type: 'workspace_folder', folder: 'shared' },
-  memory: { type: 'memory' },
-  go_link: { type: 'sim_link' },
-  project: { type: 'workspace_folder', folder: 'projects' },
-  agent: { type: 'workspace_folder', folder: 'agents' },
-  skill: { type: 'skill' },
-  chat: { type: 'workspace_folder', folder: 'chats' },
-}
-
 export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
@@ -40,8 +28,6 @@ export interface GleanReport {
   lastRunCompletedAt: Date | null
   availableUntil: Date | null
 }
-
-const tally = (condition: unknown) => sql<number>`(count(*) FILTER (WHERE ${condition}))::int`
 
 /**
  * What Sim found in a person's Glean and what became of it, counted from the items. It needs no
@@ -82,7 +68,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
       })
       .from(gleanImportItem)
       .innerJoin(sql`jsonb_array_elements_text(${gleanImportItem.notes}) AS note(value)`, sql`true`)
-      .where(and(inImport, isNotNull(gleanImportItem.simObjectId)))
+      .where(and(inImport, itemHasObject))
       .groupBy(gleanImportItem.section, sql`note.value`),
   ])
   const state = Object.values(readDiscoveryState(row.discoveryState))
@@ -93,7 +79,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     const found = counts.find((count) => count.section === section)
     const left = notImportable(section)
     if (!found && left === 0) return []
-    const { type, folder } = LANDS_IN[section]
+    const { type, folder } = GLEAN_LANDINGS[section]
     const id = folder ? (row.destinations[folder] ?? null) : null
     return [
       {
