@@ -842,9 +842,6 @@
   "apps/sim/lib/auth/principal.test.ts": {
     "TS2345": 3
   },
-  "apps/sim/lib/auth/session-hooks.test.ts": {
-    "TS2345": 9
-  },
   "apps/sim/lib/auth/session-policy.test.ts": {
     "TS2345": 2
   },
