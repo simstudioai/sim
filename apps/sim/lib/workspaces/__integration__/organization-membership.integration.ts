@@ -10,6 +10,7 @@ import {
   organizationApiKey,
   outboxEvent,
   permissions,
+  project,
   scimConnection,
   scimGroupMapping,
   scimUser,
@@ -517,6 +518,80 @@ describe('organization workspace membership against PostgreSQL', () => {
     expect(response.status).toBe(400)
     expect(response.body.error.message).toMatch(/last admin/)
     expect(await roleOf(f.users.writer, scope)).toBe('admin')
+  }, 30_000)
+
+  it('refuses a key’s removal when the workspace moves to another organization mid-request', async () => {
+    const scope = f.workspaceIds.main
+    const [{ projectId: originalProjectId }] = await db
+      .select({ projectId: workspace.projectId })
+      .from(workspace)
+      .where(eq(workspace.id, scope))
+    /** A workspace and its Project share an organization, so the move takes it to a Project there. */
+    const destinationProjectId = generateId()
+    await db.insert(project).values({
+      id: destinationProjectId,
+      name: 'Destination project',
+      ownerId: f.users.otherOwner,
+      organizationId: f.otherOrgId,
+    })
+    let blockerPid!: number
+    let holding!: () => void
+    let release!: () => void
+    const held = new Promise<void>((resolve) => {
+      holding = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    /** Moves the workspace to the other organization under its row lock, and waits. */
+    const move = db.transaction(async (tx) => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+      blockerPid = backend.pid
+      await tx
+        .select({ id: workspace.id })
+        .from(workspace)
+        .where(eq(workspace.id, scope))
+        .for('update')
+      await tx
+        .update(workspace)
+        .set({ organizationId: f.otherOrgId, projectId: destinationProjectId })
+        .where(eq(workspace.id, scope))
+      holding()
+      await released
+    })
+    await held
+    const removal = call(f.orgKey, 'DELETE', f.users.writer, { workspace: scope })
+    try {
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db.execute<{ pid: number }>(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${blockerPid}::int = ANY(pg_blocking_pids(pid))
+          `)
+          expect(waiting).toBeDefined()
+        },
+        { timeout: 5_000, interval: 25 }
+      )
+    } finally {
+      release()
+      await move
+    }
+
+    try {
+      expect(await removal).toEqual({
+        status: 404,
+        body: { error: { code: 'NOT_FOUND', message: 'Workspace not found' } },
+      })
+      expect(await roleOf(f.users.writer, scope)).toBe('write')
+    } finally {
+      /** Back where the fixture's cleanup expects it. */
+      await db
+        .update(workspace)
+        .set({ organizationId: f.orgId, projectId: originalProjectId })
+        .where(eq(workspace.id, scope))
+      await db.delete(project).where(eq(project.id, destinationProjectId))
+    }
   }, 30_000)
 
   it('lets the role editor keep the last explicit admin too', async () => {
