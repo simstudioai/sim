@@ -1,4 +1,3 @@
-import { organizationSupportsSettingsSection } from '@/lib/settings/section-availability'
 import type { SettingsNavGroup, SettingsNavItem } from '@/app/(product)/_lib/data/models/shell'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { settingsSearchEntries } from '@/app/(product)/_lib/shared/settings-search'
@@ -218,55 +217,13 @@ type LiveSetting = (typeof LIVE_SETTINGS)[number]['items'][number]
 
 export type LiveSettingsKey = LiveSetting['key']
 
-/** Preview surfaces derive the same entitlement and feature decisions as the organization sidebar. */
-export function previewSettingsSections(
-  organization: Omit<PlatformOrganization, 'settingsSections'>
-) {
-  const availability = {
-    connectedAccounts: organization.connectedAccountsAvailable,
-    search: organization.searchAccess.memberScoped,
-    meetings: organization.navFlags.meetings,
-    knowledgeGraphs: organization.featureFlags['mothership-memory-spaces'],
-  }
-  return LIVE_SETTINGS.flatMap((group): readonly LiveSetting[] => group.items)
-    .map((item) => item.key)
-    .filter((key) => {
-      // The desktop app's own settings and self-hosting sit outside the organization's gates, and
-      // Links follows its rollout flag rather than a plan.
-      if (
-        key === 'keyboard-shortcuts' ||
-        key === 'desktop' ||
-        key === 'browser' ||
-        key === 'terminal' ||
-        key === 'self-host' ||
-        key === 'sim-chat' ||
-        key === 'links'
-      )
-        return false
-      if (key === 'admin' || key === 'mothership') return organization.navFlags.platformAdmin
-      return (
-        key === 'general' ||
-        organizationSupportsSettingsSection(
-          key,
-          organization.settingsFeatures,
-          availability,
-          organization.viewer.isAdmin
-        )
-      )
-    })
-}
-
 function isVisible(entry: LiveSetting, organization: PlatformOrganization): boolean {
   if ('desktop' in entry || entry.key === 'keyboard-shortcuts') return true
   if (entry.key === 'self-host') return !organization.deployment.hosted
   // Sim Chat keys are minted by the hosted platform for any self-hosted deployment (L43).
   if (entry.key === 'sim-chat') return organization.deployment.hosted
   if (entry.key === 'links') return organization.navFlags.simLinks
-  const platformOnly = entry.key === 'admin' || entry.key === 'mothership'
-  return (
-    (!platformOnly || organization.navFlags.platformAdmin) &&
-    organization.settingsSections.includes(entry.key)
-  )
+  return organization.settingsSections.includes(entry.key)
 }
 
 export function resolveSettingsNavigation(organization: PlatformOrganization): SettingsNavGroup[] {

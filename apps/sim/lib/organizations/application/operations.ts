@@ -82,7 +82,6 @@ export const organizationOperations = {
    */
   transferOwnership: defineOrganizationOperation({
     id: 'organizations.ownership.transfer',
-    contentDelivery: 'none',
     minimumRole: 'admin',
     capability: 'none',
     principalKinds: ['session'],

@@ -1010,9 +1010,8 @@ describe('billing settings of a personal organization', () => {
     ).rejects.toBeInstanceOf(OrganizationMembershipNotFoundError)
   })
 
-  it('reads the owner’s own subscription, usage limit and upgrade workspace', async () => {
+  it('reads the owner’s own subscription and usage limit', async () => {
     const ownerId = await createUser()
-    const workspaceId = await createLegacyPersonalWorkspace(ownerId, 'Billed personally')
     const provisioned = await provisionPersonalOrganization(ownerId)
     if (provisioned.status !== 'provisioned') throw new Error('expected provisioning')
     await db.insert(subscription).values({

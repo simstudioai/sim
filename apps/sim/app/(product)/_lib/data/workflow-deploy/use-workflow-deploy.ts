@@ -22,8 +22,18 @@ const logger = createLogger('WorkflowDeploy')
  */
 export type DeployOutcome = { ok: true } | { ok: false; error: string | null }
 
-const isStillActive = (workflowId: string) =>
+/** Whether the editor still shows `workflowId`, so a settled deploy may still report to it. */
+export const isStillActive = (workflowId: string) =>
   useWorkflowRegistry.getState().activeWorkflowId === workflowId
+
+/** Post-activation warnings ride an `active` attempt, so the Live state alone would hide them. */
+export function toastDeployWarnings(
+  title: string,
+  result: { latestDeploymentAttempt?: { status: string } | null; warnings?: string[] }
+) {
+  if (result.latestDeploymentAttempt?.status !== 'active' || !result.warnings?.length) return
+  toast.warning(title, { description: result.warnings.join(' ') })
+}
 
 /**
  * The one deploy the Deploy button and the deployment dialog share. Every deploy waits for the
@@ -65,16 +75,8 @@ export function useWorkflowDeploy(workflowId: string | null, deployReadiness: De
             })
         }
       }
-      // Post-activation warnings ride an `active` attempt, so the Live state alone would hide them.
-      if (
-        isStillActive(workflowId) &&
-        result.latestDeploymentAttempt?.status === 'active' &&
-        result.warnings?.length
-      ) {
-        toast.warning(redeploy ? 'Workflow updated' : 'Workflow deployed', {
-          description: result.warnings.join(' '),
-        })
-      }
+      if (isStillActive(workflowId))
+        toastDeployWarnings(redeploy ? 'Workflow updated' : 'Workflow deployed', result)
       return { ok: true }
     } catch (error) {
       if (!isStillActive(workflowId)) return { ok: false, error: null }

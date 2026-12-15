@@ -1,7 +1,6 @@
 import { generateId } from '@sim/utils/id'
 import { toRecord } from '@sim/utils/object'
 import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
-import type { LicenseDraft, MothershipEnv } from '@/app/(product)/_lib/data/mothership-admin'
 
 interface LicenseRow {
   id: string
@@ -28,23 +27,26 @@ function environmentLicenses(state: SettingsFixtureState, env: string) {
   return records
 }
 
-export function generateSampleLicense(
-  state: SettingsFixtureState,
-  env: MothershipEnv,
-  draft: LicenseDraft
-) {
-  if (state.scenario !== 'stress' || !draft.name.trim() || !draft.approvalReference.trim())
-    throw new Error('An enterprise name and approval reference are required.')
-  const licenses = environmentLicenses(state, env)
+/** Adds a sample license, whose key cannot activate a deployment. */
+function generateSampleLicense(state: SettingsFixtureState, env: string, body: unknown) {
+  const draft = toRecord(body)
+  const name = typeof draft.name === 'string' ? draft.name.trim() : ''
+  const approvalReference =
+    typeof draft.approvalReference === 'string' ? draft.approvalReference.trim() : ''
+  if (!name || !approvalReference)
+    return Response.json(
+      { error: 'An enterprise name and approval reference are required.' },
+      { status: 400 }
+    )
   const id = generateId()
-  licenses.unshift({
+  environmentLicenses(state, env).unshift({
     id,
-    name: draft.name.trim(),
+    name,
     count: 0,
-    expiration_date: draft.expirationDate,
+    expiration_date: typeof draft.expirationDate === 'string' ? draft.expirationDate : null,
     created_at: new Date(state.referenceTime).toISOString(),
   })
-  return `SAMPLE-ONLY-${id}`
+  return { license_key: `SAMPLE-ONLY-${id}` }
 }
 
 export async function mothershipFixture(
@@ -59,6 +61,8 @@ export async function mothershipFixture(
   const endpoint = params.get('endpoint')
   if (request.method === 'GET' && endpoint === 'licenses')
     return { licenses: environmentLicenses(state, env) }
+  if (request.method === 'POST' && endpoint === 'licenses/generate')
+    return generateSampleLicense(state, env, await request.json())
   if (request.method !== 'POST' || (endpoint !== 'requests' && endpoint !== 'user-breakdown'))
     return Response.json({ error: 'Unknown operation' }, { status: 404 })
   const body = toRecord(await request.json())

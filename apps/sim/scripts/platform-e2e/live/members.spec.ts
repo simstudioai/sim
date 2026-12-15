@@ -52,6 +52,98 @@ test('a partial invite failure keeps only the refused address, with its reason',
   await expect(page.getByText(accepted).first()).toBeVisible()
 })
 
+test('invite recipients can be typed, pasted, corrected and removed by keyboard or pointer', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.setViewportSize({ width: 360, height: 640 })
+  await signInAsAdmin(page, liveRoute('/home'))
+  const expand = page.getByRole('button', { name: 'Expand sidebar' })
+  await expand.click()
+  const organization = page.getByRole('button', { name: 'Organization menu', exact: true })
+  await organization.click()
+  await page.getByRole('button', { name: 'Invite', exact: true }).click()
+  const modal = page.getByRole('dialog', { name: 'Invite people' })
+  const input = modal.getByRole('textbox', { name: 'Email addresses' })
+  const remove = (address: string) => modal.getByRole('button', { name: `Remove ${address}` })
+  await expect(input).toBeFocused()
+  await page.keyboard.type('first@example.test,second@example.test')
+  await page.keyboard.press('Enter')
+  await expect(remove('second@example.test')).toBeAttached()
+  await page.keyboard.press('Backspace')
+  await expect(remove('second@example.test')).toHaveCount(0)
+  const longAddress = 'warehouse-reconciliation-and-customer-operations@example.test'
+  await page.evaluate(
+    (address) =>
+      navigator.clipboard.writeText(`first@example.test;${address}\nthird@example.test,typo`),
+    longAddress
+  )
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(modal.getByRole('button', { name: /^Remove / })).toHaveCount(4)
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await page.keyboard.press('Backspace')
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true')
+  const longRemove = remove(longAddress)
+  await longRemove.scrollIntoViewIfNeeded()
+  await page.mouse.move(0, 0)
+  const firstRowBottom = await remove('first@example.test').evaluate(
+    (button) => button.getBoundingClientRect().bottom
+  )
+  for (const hover of [false, true]) {
+    if (hover) await longRemove.hover()
+    const bounds = await longRemove.evaluate((button, address) => {
+      let tag = button.parentElement
+      while (tag && !tag.textContent?.includes(address)) tag = tag.parentElement
+      if (!tag) throw new Error('Missing tag around the address and its remove button')
+      const hit = button.getBoundingClientRect()
+      const box = tag.getBoundingClientRect()
+      return {
+        top: hit.top,
+        insideTag:
+          hit.left >= box.left &&
+          hit.right <= box.right &&
+          hit.top >= box.top &&
+          hit.bottom <= box.bottom,
+        visible: button
+          .querySelector('svg')
+          ?.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      }
+    }, longAddress)
+    expect(bounds.top).toBeGreaterThanOrEqual(firstRowBottom)
+    expect(bounds, hover ? 'Hovered remove action' : 'Resting remove action').toMatchObject({
+      insideTag: true,
+      visible: true,
+    })
+  }
+  await longRemove.click()
+  await expect(longRemove).toHaveCount(0)
+  await expect(input).toBeFocused()
+  await page.keyboard.type('draft')
+  await page.keyboard.press('Backspace')
+  await expect(input).toHaveValue('draf')
+  await expect(remove('third@example.test')).toBeAttached()
+  await input.fill('')
+  await page.evaluate(() =>
+    navigator.clipboard.writeText(
+      Array.from({ length: 50 }, (_, index) => `member${index}@example.test`).join('\n')
+    )
+  )
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(remove('member49@example.test')).toBeAttached()
+  await expect(input).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(modal).toBeHidden()
+  await expect(organization).toBeFocused()
+  await organization.click()
+  await page.getByRole('button', { name: 'Invite', exact: true }).click()
+  await expect(input).toHaveValue('')
+  await expect(modal.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(expand).toBeFocused()
+})
+
 test('a role change persists and a failed one is reported', async ({ page }) => {
   await openMembers(page)
   const target = requireEnv('PLATFORM_LIVE_ROLE_TARGET_EMAIL')

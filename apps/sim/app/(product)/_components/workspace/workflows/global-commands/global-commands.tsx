@@ -10,7 +10,12 @@ import {
   useRef,
 } from 'react'
 import { generateId } from '@sim/utils/id'
-import { type CommandId, createLogger, isMacPlatform } from '@/app/(product)/_lib/data/workflows'
+import {
+  type CommandId,
+  createLogger,
+  type GlobalCommand,
+  isMacPlatform,
+} from '@/app/(product)/_lib/data/workflows'
 
 const logger = createLogger('GlobalCommands')
 
@@ -21,14 +26,6 @@ interface ParsedShortcut {
   meta?: boolean
   shift?: boolean
   alt?: boolean
-}
-
-interface GlobalCommand {
-  id?: string
-  /** Keyboard binding. Omit for palette-only commands invoked by id. */
-  shortcut?: string
-  allowInEditable?: boolean
-  handler: (event: KeyboardEvent) => void
 }
 
 interface RegistryCommand extends GlobalCommand {

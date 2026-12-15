@@ -75,8 +75,7 @@ import {
   isWorkflowEffectivelyLocked,
   useCanDelete,
   useDeleteSelection,
-  useExportSelection,
-  useExportWorkflow,
+  useExportWorkflows,
   useUpdateWorkflow,
   useUserPermissionsContext,
   useWorkflows,
@@ -220,11 +219,8 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
   const updateFolder = useUpdateFolder()
   const ops = useWorkflowListOperations(workspaceId)
   const { canDeleteWorkflows } = useCanDelete({ workspaceId })
-  const exportWorkflow = useExportWorkflow({ workspaceId })
-  const exportSelection = useExportSelection({ workspaceId })
+  const { isExporting: exporting, exportWorkflows } = useExportWorkflows(workspaceId)
   const downloadCode = useDownloadWorkflowCode()
-  const exporting =
-    exportWorkflow.isExporting || exportSelection.isExporting || ops.exportingFolderId !== null
 
   const [filters, setFilters] = useQueryStates(listParsers, URL_KEYS)
   const { sort, dir, onSort } = useUrlSort(sortParams, URL_KEYS)
@@ -493,18 +489,6 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
     )
   }
 
-  /** Legacy's export: workflows as JSON (or a ZIP of several), one folder as its own ZIP. */
-  const exportRows = async (workflowIds: string[], folderIds: string[]) => {
-    try {
-      if (folderIds.length === 0) await exportWorkflow.handleExportWorkflow(workflowIds)
-      else if (workflowIds.length === 0 && folderIds.length === 1)
-        await ops.exportFolder(folderIds[0])
-      else await exportSelection.handleExportSelection(workflowIds, folderIds)
-    } catch (error) {
-      toast.error(getErrorMessage(error, 'Failed to export'))
-    }
-  }
-
   const hasExportable = (workflowIds: readonly string[], folderIds: readonly string[]) =>
     workflowIds.length > 0 || folderIds.some((id) => nonEmptyFolders.has(id))
 
@@ -591,7 +575,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         label: selectionAction('Export', count),
         icon: 'I049',
         disabled: !canEdit || exporting || !exportable,
-        onSelect: () => void exportRows(resourceIds, folderIds),
+        onSelect: () => void exportWorkflows(resourceIds, folderIds),
       },
       deleteAction(resourceIds, folderIds, selectionAction('Delete', count)),
     ]
@@ -640,7 +624,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         label: 'Export',
         icon: 'I049',
         disabled: !canEdit || exporting,
-        onSelect: () => void exportRows([workflow.id], []),
+        onSelect: () => void exportWorkflows([workflow.id], []),
       },
       {
         id: 'download-code',
@@ -732,7 +716,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
         icon: 'I049',
         disabled: !canEdit || exporting || !exportable,
         disabledReason: canEdit && !exportable ? 'This folder has no workflows.' : undefined,
-        onSelect: () => void exportRows([], [folder.id]),
+        onSelect: () => void exportWorkflows([], [folder.id]),
       },
       ...(inList && canEdit && !locked ? [selectionMove([folder.id], [])] : []),
       {
@@ -971,7 +955,7 @@ export function WorkflowsRoute({ workspaceId }: WorkflowsRouteProps) {
                   id: 'export',
                   label: 'Export',
                   disabled: exporting || !hasExportable(bulk.resourceIds, bulk.folderIds),
-                  onSelect: () => void exportRows(bulk.resourceIds, bulk.folderIds),
+                  onSelect: () => void exportWorkflows(bulk.resourceIds, bulk.folderIds),
                 },
                 deleteAction(bulk.resourceIds, bulk.folderIds, 'Delete', {
                   pending: deleteSelection.isDeleting,

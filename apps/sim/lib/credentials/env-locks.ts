@@ -1,4 +1,6 @@
-import { sql } from 'drizzle-orm'
+import { workspaceEnvironment } from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
+import { eq, sql } from 'drizzle-orm'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbTransaction } from '@/lib/db/types'
 
@@ -30,4 +32,36 @@ export async function lockWorkspaceEnvMap(tx: DbTransaction, workspaceId: string
 /** Serializes writers of one user's personal environment variables map. */
 export async function lockPersonalEnvMap(tx: DbTransaction, userId: string): Promise<void> {
   await lockEnvMap(tx, 'personal_env_map', userId)
+}
+
+/**
+ * Merges encrypted `values` into one workspace's secrets map under {@link lockWorkspaceEnvMap}, in
+ * the caller's transaction, and returns the map as it stood before. With `refuseExisting`, a name
+ * already stored writes nothing and returns `null`: creating a secret never replaces one.
+ */
+export async function writeWorkspaceEnvValuesTx(
+  tx: DbTransaction,
+  workspaceId: string,
+  values: Readonly<Record<string, string>>,
+  options: { refuseExisting?: boolean; updatedAt?: Date } = {}
+): Promise<Readonly<Record<string, string>> | null> {
+  const updatedAt = options.updatedAt ?? new Date()
+  await lockWorkspaceEnvMap(tx, workspaceId)
+  const [row] = await tx
+    .select({ variables: workspaceEnvironment.variables })
+    .from(workspaceEnvironment)
+    .where(eq(workspaceEnvironment.workspaceId, workspaceId))
+    .limit(1)
+  const previous = (row?.variables as Record<string, string> | null) ?? {}
+  if (options.refuseExisting && Object.keys(values).some((name) => Object.hasOwn(previous, name)))
+    return null
+  const variables = { ...previous, ...values }
+  await tx
+    .insert(workspaceEnvironment)
+    .values({ id: generateId(), workspaceId, variables, createdAt: updatedAt, updatedAt })
+    .onConflictDoUpdate({
+      target: [workspaceEnvironment.workspaceId],
+      set: { variables, updatedAt },
+    })
+  return previous
 }

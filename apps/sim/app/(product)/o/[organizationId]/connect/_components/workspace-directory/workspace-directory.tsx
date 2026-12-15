@@ -15,12 +15,10 @@ import {
 import {
   appCredentials,
   isAppSecret,
+  pastedSecretSummary,
   type WorkspaceApp,
 } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { useLiveSkills } from '@/app/(product)/o/[organizationId]/connect/_components/live-skills/live-skills'
-
-/** Credential kinds that hold a pasted secret, which the Credentials tab lists beside the secrets. */
-const SECRET_CREDENTIAL_TYPES: ReadonlySet<string> = new Set(['service_account', 'personal_token'])
 
 export interface ConnectWorkspaceScope {
   workspaces: readonly { id: string; name: string }[]
@@ -116,7 +114,6 @@ export function useWorkspaceDirectory(
         },
       ]
     }
-    if (!SECRET_CREDENTIAL_TYPES.has(credential.type)) return []
     const app = apps.find(
       (item) =>
         item.access !== 'restricted' &&
@@ -124,18 +121,12 @@ export function useWorkspaceDirectory(
         item.credentialProviders.includes(credential.providerId)
     )
     if (!app) return []
-    return [
-      {
-        id: credential.id,
-        providerId: app.id,
-        href: view.serialize(appHref(app.id), { account: credential.id }),
-        name: credential.displayName,
-        description: credential.description || app.name,
-        category: app.category,
-        connected: true,
-        scope: credential.type === 'personal_token' ? 'personal' : 'shared',
-      },
-    ]
+    const summary = pastedSecretSummary(
+      credential,
+      app,
+      view.serialize(appHref(app.id), { account: credential.id })
+    )
+    return summary ? [summary] : []
   })
   return {
     workspace,

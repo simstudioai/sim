@@ -32,13 +32,14 @@ export type WorkspaceEntryDecision =
   | { kind: 'blocked'; policy: WorkspaceCreationPolicy }
   | { kind: 'failed' }
 
-/** Where a workspace opens for the query: its upgrade or settings page, or its home tab. */
+/** Where a workspace opens for the query: its upgrade, settings or API keys page, or its home. */
 function workspaceDestination(workspaceId: string, query: WorkspaceEntryQuery): string {
   if (query.redirect === 'upgrade') {
     const path = workspacePath(workspaceId, 'upgrade')
     return isUpgradeReason(query.reason) ? `${path}?${UPGRADE_REASON_PARAM}=${query.reason}` : path
   }
   if (query.redirect === 'settings') return workspacePath(workspaceId, 'settings')
+  if (query.redirect === 'api-keys') return workspacePath(workspaceId, 'settings/api-keys')
   return workspaceEntry(workspaceId)
 }
 

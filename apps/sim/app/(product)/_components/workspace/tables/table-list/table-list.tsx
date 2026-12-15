@@ -485,7 +485,7 @@ export function TableList({ workspaceId }: TableListProps) {
               label: 'Export CSV',
               icon: 'I049' as const,
               disabled: table.rowCount === 0,
-              onSelect: () => exportCsv(table.id),
+              onSelect: () => void exportCsv(table.id),
             },
           ]
         : []),

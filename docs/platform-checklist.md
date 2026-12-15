@@ -4,10 +4,10 @@ Every instruction in [platform-brief.md](platform-brief.md), one line each, with
 section top-down, then verify each line on the running app before marking it. `[x]` done and verified, `[~]` done but
 not yet verified in the browser, `[ ]` not done.
 
-## Global (L68–101, L653–700)
+## Global (L68–101, L653–680)
 
 - [x] One set of tokens in `packages/emcn/src/styles/system.css`, each category six names or fewer (L674)
-- [x] Every page and every EMCN component reads only registry tokens; none defines padding, gaps, radii, colors, fades or icons of its own; `unknown-token` enforces it outside the three exempt pages (L660, L674)
+- [x] Every page and every EMCN component reads only registry tokens; none defines padding, gaps, radii, colors, fades or icons of its own; `unknown-token` enforces it outside the two exempt pages (L660, L674)
 - [x] Type is the registry's four sizes in two weights; `type-scale` enforces it, and rendered text on Home, Connect, an app page and workspace Settings shows only those styles (L259–267, L674)
 - [x] Loading paints the empty state; no skeletons (L678)
 - [x] Delete UI the brief does not name (L662)
@@ -22,7 +22,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] One overflow fade token, used by text and scroll areas (L117, L139)
 - [x] Org menu, search, collapse, Home, workspace and chat rows, profile and ? are all Buttons (L119)
 - [x] Button: icon left/right, fixed sizes, options menu, wrap or full (L121)
-- [x] Destructive buttons (Delete, Archive, Disconnect, Remove access) rest exactly as default buttons and turn red only on hover; solid red only in a modal's confirm slot (L123, L475; Emir 2026-11-12)
+- [x] Destructive buttons (Delete, Archive, Disconnect, Remove access) rest exactly as default buttons and turn red only on hover; solid red only in a modal's confirm slot (L123, L475; decided 2026-11-12)
 - [x] Menus: items with icon and text, destructive turns red on hover only, one hover color (L123–127)
 - [x] Section component: header (same style), sm actions, collapse chevron on hover (L133–137)
 - [x] Scroll area starts under Home, above the footer; fade at top only once scrolled (L139, L163)
@@ -34,7 +34,7 @@ not yet verified in the browser, `[ ]` not done.
 - [x] Command K runs Sim Search: Enter on text nothing matches reads Searching…, then lists the links with Copy link and Summarize; Tab searches the typed text at once and Tab again goes back to the palette's entries (2026-11-27)
 - [x] No see more / see less on sections (L169)
 - [x] Top destinations: Home, Connect, People (L171, L355)
-- [x] People page blank, its UI deleted and its logic kept (Emir 2026-11-12)
+- [x] People page blank, its UI deleted and its logic kept (decided 2026-11-12)
 - [x] Workspace options: Pin, Rename, Copy link, Open in new tab (L185–187)
 - [x] Chat options: Pin, Rename, Mark unread (blue dot), Copy link, Open in new tab, Archive (L189–195)
 - [x] Indicator priority: options on hover > loading/unread > pinned; one two-tone loading ring (L197)

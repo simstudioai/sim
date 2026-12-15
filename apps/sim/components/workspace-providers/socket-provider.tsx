@@ -53,6 +53,7 @@ import type {
 } from '@/stores/operation-queue/types'
 import { usePresenceStore } from '@/stores/presence/store'
 import type { PresenceUser } from '@/stores/presence/types'
+import { requireCanvasStores } from '@/stores/workflows/canvas'
 import { canApplyDraftSnapshot, captureDraftVersions } from '@/stores/workflows/draft-versions'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 
@@ -785,12 +786,8 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
          * diffs that survive redeploys (see the exact text-precision
          * updated_at guard in persistMigratedBlocks).
          */
-        const applyRawJoinStateFallback = async (workflowId: string, workflowState: any) => {
-          const [{ useWorkflowStore }, { useSubBlockStore }] = await Promise.all([
-            import('@/stores/workflows/workflow/store'),
-            import('@/stores/workflows/subblock/store'),
-          ])
-
+        const applyRawJoinStateFallback = (workflowId: string, workflowState: any) => {
+          const { workflow, subBlock } = requireCanvasStores()
           const { activeWorkflowId } = useWorkflowRegistry.getState()
           if (activeWorkflowId !== workflowId) {
             logger.info(`Skipping rehydration - workflow ${workflowId} is not active`)
@@ -814,7 +811,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
             })
           })
 
-          useWorkflowStore.getState().replaceWorkflowState({
+          workflow.getState().replaceWorkflowState({
             blocks: workflowState.blocks || {},
             edges: workflowState.edges || [],
             loops: workflowState.loops || {},
@@ -822,7 +819,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
             lastSaved: workflowState.lastSaved || Date.now(),
           })
 
-          useSubBlockStore.setState((state) => ({
+          subBlock.setState((state) => ({
             workflowValues: {
               ...state.workflowValues,
               [workflowId]: subblockValues,
@@ -934,10 +931,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
             const versionsAtJoin = captureDraftVersions(workflowData.id)
 
             try {
-              const { syncLocalDraftFromServer } = await import(
-                '@/stores/workflows/sync-local-draft'
-              )
-              const synced = await syncLocalDraftFromServer(workflowData.id)
+              const synced = await requireCanvasStores().syncLocalDraftFromServer(workflowData.id)
               if (!synced) {
                 logger.info('Join-state sync skipped; keeping local state', {
                   workflowId: workflowData.id,
@@ -962,7 +956,7 @@ export function SocketProvider({ children, user }: SocketProviderProps) {
               }
 
               try {
-                await applyRawJoinStateFallback(workflowData.id, workflowData.state)
+                applyRawJoinStateFallback(workflowData.id, workflowData.state)
               } catch (rehydrateError) {
                 logger.error('Error rehydrating workflow state:', rehydrateError)
               }

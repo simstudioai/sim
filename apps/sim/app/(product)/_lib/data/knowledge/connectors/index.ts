@@ -28,6 +28,7 @@ export {
   useAddConnectorForm,
 } from '@/app/(product)/_lib/data/knowledge/connectors/add-form'
 export {
+  type ConnectorSetupScope,
   useConnectorAvailability,
   useOrganizationConnectorScope,
   useOrganizationConnectorSetupScope,

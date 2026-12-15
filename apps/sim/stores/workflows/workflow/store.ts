@@ -33,7 +33,6 @@ import {
   mergeSubblockState,
   remapConditionIds,
 } from '@/stores/workflows/utils'
-import { provideCanvasBlockNames } from '@/stores/workflows/workflow/block-names'
 import type {
   Position,
   SubBlockState,
@@ -1335,8 +1334,6 @@ function resetWorkflowStore() {
 
 onWorkflowScopeReset('workflow', resetWorkflowStore)
 registerUserDataReset('workflow-store', resetWorkflowStore)
-
-provideCanvasBlockNames((blockId) => useWorkflowStore.getState().blocks[blockId]?.name)
 
 provideOperationTargetCheck('block', (blockId) =>
   Boolean(useWorkflowStore.getState().blocks[blockId])

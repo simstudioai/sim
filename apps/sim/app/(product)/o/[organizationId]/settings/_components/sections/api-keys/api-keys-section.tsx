@@ -144,7 +144,10 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
       <SettingsRead query={keys} failureMessage='Failed to load API keys'>
         {(data) => (
           <>
-            <SettingsList title='Keys' empty={data.length ? undefined : { title: 'No API keys yet' }}>
+            <SettingsList
+              title='Keys'
+              empty={data.length ? undefined : { title: 'No API keys yet' }}
+            >
               {data.map((key) => (
                 <SettingsRow key={key.id} label={key.name} description={apiKeyCaption(key)}>
                   <>
@@ -169,7 +172,10 @@ export default function ApiKeysSection({ organization }: SettingsSectionProps) {
               ))}
             </SettingsList>
             <SettingsSection title='Manage'>
-              <SettingsRow label='New key' description='Create a key for your organization’s automation'>
+              <SettingsRow
+                label='New key'
+                description='Create a key for your organization’s automation'
+              >
                 <Button size='sm' iconLeft='I074' onClick={() => setCreating(true)}>
                   Create API key
                 </Button>

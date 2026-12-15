@@ -13,9 +13,9 @@ function check(sources: Record<string, string>, exempt: Record<string, string> =
 
 describe('findIntegrationAccessViolations', () => {
   it('flags a module that lists a raw catalog without the access gate', () => {
-    const source = "import { listIntegrations } from '@/blocks/integration-matcher'"
+    const source = "import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'"
     expect(check({ 'app/picker.ts': source })).toEqual([
-      expect.objectContaining({ path: 'app/picker.ts', names: ['listIntegrations'] }),
+      expect.objectContaining({ path: 'app/picker.ts', names: ['listIntegrationsByPopularity'] }),
     ])
   })
 
@@ -39,27 +39,21 @@ export const types = metadata.INTEGRATION_METADATA.map((entry) => entry.type)`
 
   it('treats a namespace used other than by member access as reading every export', () => {
     const destructured = `import * as matcher from '@/blocks/integration-matcher'
-const { listIntegrations } = matcher`
+const { listIntegrationsByPopularity } = matcher`
     const indexed = `import * as matcher from '@/blocks/integration-matcher'
-export const all = matcher['listIntegrations']()`
+export const all = matcher['listIntegrationsByPopularity']()`
     const policy = `import * as access from '@/hooks/use-integration-access'
 const { useIntegrationAccessPolicy } = access`
     expect(check({ 'app/a.ts': destructured, 'app/b.ts': indexed, 'app/c.ts': policy })).toEqual([
-      expect.objectContaining({
-        path: 'app/a.ts',
-        names: ['listIntegrations', 'listIntegrationsByPopularity'],
-      }),
-      expect.objectContaining({
-        path: 'app/b.ts',
-        names: ['listIntegrations', 'listIntegrationsByPopularity'],
-      }),
+      expect.objectContaining({ path: 'app/a.ts', names: ['listIntegrationsByPopularity'] }),
+      expect.objectContaining({ path: 'app/b.ts', names: ['listIntegrationsByPopularity'] }),
       expect.objectContaining({ path: 'app/c.ts', names: ['useIntegrationAccessPolicy'] }),
     ])
   })
 
   it('flags a raw listing that imports the gate without calling it', () => {
     const source = `import { useIntegrationAccess } from '@/hooks/use-integration-access'
-import { listIntegrations } from '@/blocks/integration-matcher'`
+import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'`
     expect(check({ 'app/picker.ts': source })).toHaveLength(1)
   })
 
@@ -98,7 +92,7 @@ integrationCatalog.filter((entry) => resolveIntegrationAccess(entry.type, policy
   it('ignores type-only imports and non-catalog names from the same module', () => {
     const source = `import type { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 import { blockTypeToIconMap, type Integration } from '@sim/deployment-config/integration-metadata'
-import { type listIntegrations } from '@/blocks/integration-matcher'`
+import { type listIntegrationsByPopularity } from '@/blocks/integration-matcher'`
     expect(check({ 'app/icons.tsx': source })).toEqual([])
   })
 

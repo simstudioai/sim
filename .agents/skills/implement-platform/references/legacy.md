@@ -1,6 +1,6 @@
 # Legacy UI
 
-The rules of `@sim/emcn-legacy`, for maintaining the screens not yet rebuilt on EMCN: most of `apps/sim/components/**`, `apps/sim/ee/**` and the account and self-hosted settings. Fix these screens in place; build anything new on EMCN under [the frontend contract](../../../../apps/sim/app/(product)/AGENTS.md).
+The rules of `@sim/emcn-legacy`, for maintaining the screens not yet rebuilt on EMCN: most of `apps/sim/components/**` and `apps/sim/ee/**`. Fix these screens in place; build anything new on EMCN under [the frontend contract](../../../../apps/sim/app/(product)/AGENTS.md).
 
 ## Library
 

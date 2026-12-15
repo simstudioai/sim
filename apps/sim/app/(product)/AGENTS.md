@@ -116,7 +116,7 @@ The same product entry serves the browser and `apps/desktop`. Feature-detect `wi
 
 ## Legacy UI
 
-Files on `@sim/emcn-legacy` (most of `apps/sim/components/**`, `apps/sim/ee/**` and the routes not yet rebuilt) are maintained, not extended. Fix them in place with the legacy library; build any new or rebuilt screen on EMCN under this contract, and move nothing from legacy into EMCN. The legacy library's own rules (its chip family, menu chrome, modal keyboard defaults, settings panel and tokens) are in the `implement-platform` skill's `references/legacy.md`. Legacy copy follows [Copy](#copy): no subtitle or helper line under a heading, label or field unless it prevents a mistake.
+Files on `@sim/emcn-legacy` (most of `apps/sim/components/**`, `apps/sim/ee/**` and the routes not yet rebuilt) are maintained, not extended. Fix them in place with the legacy library; build any new or rebuilt screen on EMCN under this contract, and move nothing from legacy into EMCN. The legacy library's own rules (its chip family, menu chrome, modal keyboard defaults and tokens) are in the `implement-platform` skill's `references/legacy.md`. Legacy copy follows [Copy](#copy): no subtitle or helper line under a heading, label or field unless it prevents a mistake.
 
 ## Verification
 

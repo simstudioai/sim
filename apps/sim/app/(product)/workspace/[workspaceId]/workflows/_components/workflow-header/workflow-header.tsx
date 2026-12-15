@@ -23,12 +23,12 @@ import {
   getWorkflowLockToggleIds,
   getWorkspaceUsageLimitAction,
   isWorkflowEffectivelyLocked,
-  useAutoLayout,
+  useAutoLayoutAction,
   useCollaborativeWorkflow,
   useDeleteWorkflowMutation,
   useDeploymentShape,
   useDuplicateWorkflowMutation,
-  useExportWorkflow,
+  useExportWorkflows,
   useFolderMap,
   useSession,
   useUpdateWorkflow,
@@ -82,7 +82,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
   const duplicateWorkflow = useDuplicateWorkflowMutation()
   const deleteWorkflow = useDeleteWorkflowMutation()
   const { isDownloading, downloadWorkflowCode } = useDownloadWorkflowCode()
-  const { isExporting, handleExportWorkflow } = useExportWorkflow({ workspaceId })
+  const { isExporting, exportWorkflows } = useExportWorkflows(workspaceId)
   const [renaming, setRenaming] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -140,7 +140,7 @@ export function WorkflowTrail({ workspaceId, workflowId }: WorkflowHeaderProps) 
       label: 'Export workflow',
       icon: 'I049',
       disabled: !userPermissions.canEdit || !workflow || isExporting,
-      onSelect: () => void handleExportWorkflow(workflowId),
+      onSelect: () => void exportWorkflows([workflowId], []),
     },
     {
       id: 'download-code',
@@ -222,14 +222,11 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
   const workflowLocked = isWorkflowEffectivelyLocked(workflows[workflowId] ?? null, folders)
   const canMutateWorkflow = userPermissions.canEdit && !workflowLocked
   const activeWorkflowId = useWorkflowRegistry((state) => state.activeWorkflowId)
-  const { handleAutoLayout } = useAutoLayout(activeWorkflowId || null, CANVAS_VIEWPORT_OPTIONS)
-  const [isAutoLayouting, setIsAutoLayouting] = useState(false)
-  const { hasBlocks, hasLockedBlocks, allBlocksLocked } = useWorkflowStore(
+  const { hasBlocks, allBlocksLocked } = useWorkflowStore(
     useShallow((state) => {
       const blocks = Object.values(state.blocks)
       return {
         hasBlocks: blocks.length > 0,
-        hasLockedBlocks: blocks.some((block) => block.locked),
         allBlocksLocked: blocks.length > 0 && blocks.every((block) => block.locked),
       }
     })
@@ -271,16 +268,12 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
     handleRunWorkflow,
   ])
 
-  const autoLayout = useCallback(async () => {
-    if (isExecuting || !canMutateWorkflow || isAutoLayouting || hasLockedBlocks) return
-    setIsAutoLayouting(true)
-    try {
-      const result = await handleAutoLayout()
-      if (!result.success && result.error) toast.error(result.error)
-    } finally {
-      setIsAutoLayouting(false)
-    }
-  }, [isExecuting, canMutateWorkflow, isAutoLayouting, hasLockedBlocks, handleAutoLayout])
+  const autoLayout = useAutoLayoutAction({
+    workflowId: activeWorkflowId,
+    canMutate: canMutateWorkflow,
+    isExecuting,
+    viewport: CANVAS_VIEWPORT_OPTIONS,
+  })
 
   useRegisterGlobalCommands(() => [
     createCommand({
@@ -292,7 +285,7 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
       },
       overrides: { allowInEditable: false },
     }),
-    createCommand({ id: 'auto-layout', handler: () => void autoLayout() }),
+    createCommand({ id: 'auto-layout', handler: () => void autoLayout.run() }),
   ])
 
   const toggleLock = useCallback(() => {
@@ -308,9 +301,9 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
         id: 'auto-layout',
         label: 'Auto layout',
         icon: 'I118',
-        disabled: isExecuting || !canMutateWorkflow || isAutoLayouting || hasLockedBlocks,
-        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto layout' : undefined,
-        onSelect: () => void autoLayout(),
+        disabled: autoLayout.disabled,
+        disabledReason: autoLayout.disabledReason,
+        onSelect: () => void autoLayout.run(),
       },
       {
         id: 'variables',
@@ -334,10 +327,6 @@ export function WorkflowActions({ workspaceId, workflowId }: WorkflowHeaderProps
         : []),
     ],
     [
-      isExecuting,
-      canMutateWorkflow,
-      isAutoLayouting,
-      hasLockedBlocks,
       autoLayout,
       variablesOpen,
       setVariablesOpen,

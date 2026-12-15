@@ -21,9 +21,7 @@ function LiveShellProvider({
   navigation: ShellNavigation
   children: ReactNode
 }) {
-  return (
-    <ShellContext.Provider value={useShellData(navigation)}>{children}</ShellContext.Provider>
-  )
+  return <ShellContext.Provider value={useShellData(navigation)}>{children}</ShellContext.Provider>
 }
 
 interface LiveProvidersProps {

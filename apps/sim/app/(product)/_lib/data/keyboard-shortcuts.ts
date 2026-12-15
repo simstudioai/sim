@@ -23,6 +23,7 @@ const COMMAND_ROWS: Record<CommandId, { group: 'Navigation' | 'Workflow editor';
     'goto-logs': { group: 'Workflow editor', label: 'Go to logs' },
     'add-workflow': { group: 'Workflow editor', label: 'New workflow' },
     'add-agent': { group: 'Workflow editor', label: 'Add an Agent block' },
+    'auto-layout': { group: 'Workflow editor', label: 'Auto layout' },
     'open-workflow-search-replace': { group: 'Workflow editor', label: 'Find and replace' },
     'focus-toolbar-search': { group: 'Workflow editor', label: 'Search blocks' },
     'fit-to-view': { group: 'Workflow editor', label: 'Fit to view' },

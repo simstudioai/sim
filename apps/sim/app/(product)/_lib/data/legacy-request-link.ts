@@ -1,3 +1,4 @@
+import { withQuery } from '@/lib/navigation/paths'
 import { type SurfaceScope, surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import {
   getLegacyAccessRequestsQuery,
@@ -19,6 +20,5 @@ export function resolveLegacyRequestLink(
     const value = query[key]
     if (typeof value === 'string') params.set(key, value)
   }
-  const path = surfaceHref(scope, '/settings/requests')
-  return params.size ? `${path}?${params}` : path
+  return withQuery(surfaceHref(scope, '/settings/requests'), params)
 }

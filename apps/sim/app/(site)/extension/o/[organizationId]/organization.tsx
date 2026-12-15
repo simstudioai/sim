@@ -170,7 +170,6 @@ function ExtensionOrganizationConversation({
         header={
           <>
             <ExtensionHeader
-              organizationId={context.organization.id}
               scopeName={context.organization.name}
               history={history}
               chatId={selectedChatId}

@@ -59,9 +59,7 @@ import {
   acquireOrganizationMutationLock,
   acquireUserBillingIdentityLock,
 } from '@/lib/billing/organizations/identity-lock'
-import {
-  getOrganizationTransferCredentialDependencies,
-} from '@/lib/billing/organizations/membership'
+import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import {
@@ -472,8 +470,9 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
         id: row.id,
         name: row.name,
         email: row.email,
+        // A personal organization follows its owner's account, so credit is granted to the user.
         activeOrganization:
-          row.organizationId && row.organizationName && row.organizationKind
+          row.organizationKind === 'team' && row.organizationId && row.organizationName
             ? { id: row.organizationId, name: row.organizationName, kind: row.organizationKind }
             : null,
         usageDollars,

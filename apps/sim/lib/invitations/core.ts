@@ -46,7 +46,7 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
-import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
+import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   attachOwnedWorkspacesToOrganizationTx,
@@ -734,6 +734,11 @@ interface InvitationAcceptanceLockPlan {
    * transaction, so they participate in the same deterministic lock ordering.
    */
   joinerAttachWorkspaceIds: string[]
+  /**
+   * The workspaces of the personal organizations this acceptance may retire or convert: the
+   * invitee's (a join retires it) and the billing owner's (a Pro→Team conversion converts it).
+   */
+  personalOrganizationWorkspaceIds: string[]
   primaryWorkspace: WorkspaceWithOwner | null
 }
 
@@ -780,9 +785,19 @@ async function getInvitationAcceptanceWorkspaceLockIds(
       ).map((row) => row.id)
     : []
 
+  const personalOrganizationWorkspaceIds = [
+    ...(inv.membershipIntent === 'external'
+      ? []
+      : await personalOrganizationWorkspaceIdsTx(tx, inviteeUserId)),
+    ...(billingOwnerCanAttach
+      ? await personalOrganizationWorkspaceIdsTx(tx, primaryWorkspace.billedAccountUserId)
+      : []),
+  ]
+
   return {
     workspaceIds: [...new Set([...grantWorkspaceIds, ...billingOwnerWorkspaceIds])].sort(),
     joinerAttachWorkspaceIds: [...new Set(joinerAttachWorkspaceIds)].sort(),
+    personalOrganizationWorkspaceIds: [...new Set(personalOrganizationWorkspaceIds)].sort(),
     primaryWorkspace,
   }
 }
@@ -868,18 +883,19 @@ export async function acceptInvitation(
       const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
       if (identityFailure) return { success: false, kind: identityFailure }
 
-      /**
-       * A join retires the invitee's personal organization, so its workspace locks (the chat
-       * destination the plan leaves out included) come first, the order every join takes.
-       */
-      if (inv.membershipIntent !== 'external') {
-        await acquirePersonalOrganizationWorkspaceLocksTx(tx, input.userId)
-      }
       const lockPlan = await getInvitationAcceptanceWorkspaceLockIds(tx, inv, input.userId)
+      /**
+       * Every workspace lock in one sorted batch, before the organization and billing-identity
+       * locks, so two crossing acceptances never invert: the grants, the billing owner's and the
+       * invitee's workspaces that attach, and the personal organizations' workspaces a join or a
+       * Pro→Team conversion retires (the chat destination the plan leaves out included).
+       */
       await acquireInvitationMutationLocks(tx, {
         invitationIds: [],
         workspaceIds: [
-          ...new Set([...lockPlan.workspaceIds, ...lockPlan.joinerAttachWorkspaceIds]),
+          ...lockPlan.workspaceIds,
+          ...lockPlan.joinerAttachWorkspaceIds,
+          ...lockPlan.personalOrganizationWorkspaceIds,
         ],
       })
 
@@ -1153,7 +1169,6 @@ async function acceptLockedInvitation(
       fixedSeats = orgResult.fixedSeats
       if (orgResult.postCommitEffects) {
         effects.planConversions.push(...orgResult.postCommitEffects.planConversions)
-        effects.syncUsageLimitUserIds.push(...orgResult.postCommitEffects.usageLimitUserIds)
       }
     }
 
@@ -1189,14 +1204,12 @@ async function acceptLockedInvitation(
       membershipAlreadyExists = membershipResult.alreadyMember
 
       /**
-       * `membershipResult.alreadyMember` is true both for a genuinely
-       * pre-existing member AND for an invitee this very transaction just
-       * auto-joined (the Pro→Team conversion's `keep-external` attach joins
-       * org-less collaborators of the billing owner's workspaces before we
-       * reach here). Only the FORMER may skip the join side effects, so key
-       * them off the pre-acceptance membership snapshot instead — otherwise a
-       * collaborator-invitee silently keeps their workspaces personal, pays
-       * no seat, and loses their invited role.
+       * `membershipResult.alreadyMember` would also be true for an invitee
+       * joined earlier in this very transaction (by the Pro→Team conversion
+       * before we reach here). Only a genuinely pre-existing member may skip
+       * the join side effects, so key them off the pre-acceptance membership
+       * snapshot instead — otherwise such an invitee would keep their
+       * workspaces personal, pay no seat, and lose their invited role.
        */
       const joinedDuringThisAcceptance = !alreadyMemberOfTarget
 
@@ -1233,9 +1246,8 @@ async function acceptLockedInvitation(
       /**
        * A new member's owned personal workspaces follow them into the
        * organization so members never operate outside the org's purview.
-       * Collaborators on those workspaces stay external (`external-all`) —
-       * membership and seats never grow as a side effect of someone else's
-       * join. Fresh joins only: pre-existing members' estates are left
+       * Collaborators on those workspaces stay external — membership and
+       * seats never grow as a side effect of someone else's join. Fresh joins only: pre-existing members' estates are left
        * untouched until an announced backfill.
        *
        * ensureUserInOrganizationTx holds the user's billing-identity lock,
@@ -1280,14 +1292,12 @@ async function acceptLockedInvitation(
             ownerUserId: input.userId,
             organizationId: targetOrganizationId,
             workspaceIds: lockPlan.joinerAttachWorkspaceIds,
-            externalMemberPolicy: 'external-all',
+            externalMemberPolicy: 'keep-external',
             ownerMatch: 'owner',
             includeArchived: true,
             /** A collaborator's fork sharing a Project must not refuse the join. */
             skipSplitProjects: true,
-            actor: { type: 'user', userId: input.userId },
           })
-          effects.syncUsageLimitUserIds.push(...attachResult.usageLimitUserIds)
           effects.attachedWorkspaceIds = attachResult.attachedWorkspaceIds
           effects.skippedSplitProjectWorkspaceIds = attachResult.skippedSplitProjectWorkspaceIds
         }
@@ -1953,28 +1963,6 @@ export async function revokeInvitationWorkspaceGrantTx(
     .set({ status: 'cancelled', updatedAt: new Date() })
     .where(eq(invitation.id, invitationId))
   return { revoked: true, invitationCancelled: true }
-}
-
-/**
- * Pending, unexpired invitations addressed to an email — the invitee-facing
- * list (workspace-switcher Invitations section). Session-bound callers accept
- * without a token, so the rows returned here must never need one.
- */
-export async function listPendingInvitationsForEmail(
-  email: string
-): Promise<InvitationWithGrants[]> {
-  const rows = await db
-    .select()
-    .from(invitation)
-    .where(
-      and(
-        sql`lower(${invitation.email}) = ${normalizeEmail(email)}`,
-        eq(invitation.status, 'pending'),
-        sql`${invitation.expiresAt} > now()`
-      )
-    )
-    .orderBy(invitation.createdAt)
-  return Promise.all(rows.map((row) => hydrateInvitation(row)))
 }
 
 /**

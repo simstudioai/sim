@@ -125,7 +125,6 @@ export function ExtensionChat({ workspaceId, organizationId, workspaceName }: Ex
         className='ph-no-capture flex h-dvh min-w-0 flex-col overflow-hidden bg-[var(--bg)] text-[var(--text-body)]'
       >
         <ExtensionHeader
-          organizationId={organizationId}
           workspaceId={workspaceId}
           scopeName={workspaceName}
           history={history}

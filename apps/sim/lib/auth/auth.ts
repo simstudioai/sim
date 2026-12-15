@@ -53,7 +53,10 @@ import {
   TWO_FACTOR_ISSUER,
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
-import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
+import {
+  isOrganizationProvisioned,
+  refuseDisposableAccountEmail,
+} from '@/lib/auth/disposable-email-gate'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -438,17 +441,20 @@ export const auth = betterAuth({
            * list, so their first workspace is created inside it. With
            * `INSTANCE_ORG_NAME` set that is the instance organization, so
            * org-scoped enterprise settings apply from the start; otherwise it is
-           * their own personal organization. Neither may block a signup: a
-           * failure is logged, and the next product page they open provisions
-           * the personal organization they are still missing. The provisioning
-           * module is imported lazily to keep the billing graph out of the auth
-           * module's load path.
+           * their own personal organization, except for an account SCIM or an
+           * SSO callback creates, which joins its team next. Neither may block a
+           * signup: a failure is logged, and the next product page they open
+           * provisions the personal organization they are still missing. The
+           * provisioning module is imported lazily to keep the billing graph out
+           * of the auth module's load path.
            */
           try {
             const { ensureSignupOrganization } = await import(
               '@/lib/organizations/provision-personal'
             )
-            await ensureSignupOrganization(user.id)
+            await ensureSignupOrganization(user.id, {
+              createPersonal: !isOrganizationProvisioned(context?.path),
+            })
           } catch (error) {
             logger.error('[databaseHooks.user.create.after] Failed to provision an organization', {
               userId: user.id,

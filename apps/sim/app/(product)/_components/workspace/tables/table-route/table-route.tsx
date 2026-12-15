@@ -47,7 +47,7 @@ import {
   useEmbeddedWorkspacePage,
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
-import { useFolderMap } from '@/app/(product)/_lib/data/folders'
+import { useFolderMap, useResourceListAccess } from '@/app/(product)/_lib/data/folders'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import { useSocket } from '@/app/(product)/_lib/data/realtime'
 import {
@@ -84,10 +84,7 @@ import {
   type WorkflowGroup,
   withCellValueFilter,
 } from '@/app/(product)/_lib/data/tables'
-import {
-  useWorkspaceCapabilities,
-  useWorkspaceRole,
-} from '@/app/(product)/_lib/data/workspace-capabilities'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { folderChain } from '@/app/(product)/_lib/folder-chain'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import { LOCALE } from '@/app/(product)/_lib/shared/time'
@@ -182,10 +179,10 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const surfaceScope = useSurfaceScope()
   const embedded = useEmbeddedWorkspacePage()
   const record = useTableRecord(workspaceId, tableId)
-  const role = useWorkspaceRole(workspaceId)
-  const canEdit = role.canEdit
-  const canAdmin = role.canAdmin
-  const canExport = useWorkspaceCapabilities(workspaceId).isCapabilityAllowed('tables.export')
+  const access = useResourceListAccess(workspaceId, 'hideTablesTab')
+  const { canEdit, canAdmin } = access
+  const canExport = access.isCapabilityAllowed('tables.export')
+  const rolePending = useWorkspaceRole(workspaceId).isPending
 
   useTableEventStream({
     tableId,
@@ -523,7 +520,7 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   const deleteRowsAsyncMutation = useDeleteTableRowsAsync({ workspaceId, tableId })
   const { exportCsv } = useTableCsvExport(workspaceId)
   const exportTableCsv = () => {
-    if (tableData?.rowCount) exportCsv(tableId)
+    if (tableData?.rowCount) void exportCsv(tableId)
   }
 
   const handleAddColumnOfType = (type: ColumnDefinition['type']) => {
@@ -589,12 +586,12 @@ export function TableRoute({ workspaceId, tableId }: TableRouteProps) {
   // Announce the lock state once per table on open, once permissions have settled.
   const announcedLockTableIdRef = useRef<string | null>(null)
   useEffect(() => {
-    if (!tableData || role.isPending) return
+    if (!tableData || rolePending) return
     if (announcedLockTableIdRef.current === tableData.id) return
     announcedLockTableIdRef.current = tableData.id
     if (lockedNouns(tableData.locks).length === 0) return
     showBlockedToast('status')
-  }, [tableData, role.isPending, showBlockedToast])
+  }, [tableData, rolePending, showBlockedToast])
 
   // A notice must not outlive the table it describes.
   useEffect(

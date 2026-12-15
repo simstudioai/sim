@@ -1,8 +1,8 @@
-# Platform brief (Emir, 2026-11-12)
+# Platform brief (design owner, 2026-11-12)
 
-The source of truth for the Platform rebuild, the repo cleanup and the frontend guardrails, kept verbatim as Emir wrote it (a pasted chat log is summarized as the decision it records, at the same line numbers). Read it top-down: later sections build on names defined earlier. Before changing a page or an EMCN component, re-read the section that covers it.
+The source of truth for the Platform rebuild, the repo cleanup and the frontend guardrails, kept as the design owner wrote it, with internal-only passages (private paths, licensing deliberation, local URLs, instructions addressed to the implementing agents) replaced by the decision they record at the same line numbers. Read it top-down: later sections build on names defined earlier. Before changing a page or an EMCN component, re-read the section that covers it.
 
-How this brief maps to work, and which decisions came after it, lives in [platform-plan.md](platform-plan.md). Where the two disagree, this brief wins unless the plan records Emir's later decision.
+How this brief maps to work, and which decisions came after it, lives in [platform-plan.md](platform-plan.md). Where the two disagree, this brief wins unless the plan records a later decision.
 
 ---
 
@@ -20,25 +20,25 @@ Consolidated skills to inform the developers or automatically get invoked once u
 
 Linters or compiler-level blockers to ensure nobody can push any code that fails the check and references back instructions or makes it impossible for someone to get around my ruleset without changing the actual rules. 
 
-We will develop these out in this session. I don't have all the answers now, but I have about 80% of the ideas already. So we will develop out the framework, and fill in the gaps throughout this session. Initially, we want to audit the whole codebase, skills, readmes/agent instructions, and linters/checks/tests. 
+We will develop these out as the work proceeds, starting from the core ideas and filling in the gaps along the way. Initially, we want to audit the whole codebase, skills, readmes/agent instructions, and linters/checks/tests. 
 
 First, let's clean up the codebase. Consolidate .agents or .claude or .claude-plugin or .cursor. I'm not sure what we can consolidate from .husky and .github and .turbo. Just clean up and delete anything unnecessary or consolidate them. Nobody uses cursor anymore, so we can delete those instructions. For the others, delete/consolidate directories as much as we can. 
 
 Going into apps, ensure desktop is really lightweight and just has only necessary changes relative to the main sim app. Not much should be different, really only how we handle spacing on the sidebar and the fact that there's a browser and a terminal. Other than that, the platform and the desktop should be very close and the codebase should be very clean to support both instead of adding any unnecessary styling re-writes. 
 
-In Sim, delete /platform and move all code into app. I'm seeing a blog in content in the sim app that should likely be deleted. If you look at GitHub or check my local landing repo, we're migrating out all of the landing assets and content into the new landing repository. So we can delete all landing elements here from the sim app. Let's do that in this pass. Obviously, things like integrations that are referenced in the platform should stay where they are. Everything else that exists purely on the landing should be deleted. Ensure all of that is in some file that we can reference later. I think the landing repo has like an old file as reference with the old landing items. If not, we can just add a directory on the same level as sim and landing in my computer and dump in this landing content. If landing does have it, then just ensure it's all the latest content please. 
+In Sim, delete /platform and move all code into app. The blog content in the sim app should be deleted. All landing assets and content are migrating out into the separate landing repository, so delete all landing elements here from the sim app in this pass. Things like integrations that are referenced in the platform stay where they are. Everything else that exists purely on the landing should be deleted. Keep the removed landing content in a reference archive in the landing repository, refreshed to the latest content. 
 
 Importantly, I want /sim to follow NextJS latest best practices from NextJS latest documentation. We need to ensure things are clean and best practice. 
 
-A part of this will also be solidifying our enterprise offering that's public in our open-source repository. 
+A part of this will also be making the enterprise offering in the open-source repository clear. 
 
-Part of the platform is closed-source (the agent/chat API), part of it is source-available (SSO and governance), and part of it is open-source (Apache 2.0). 
+The editions: the agent/chat API is a hosted service, the enterprise modules (SSO and governance) are source-available, and everything else is open-source (Apache 2.0). 
 
-I want to make that distinction very clear and how to obtain each one of these things in the source license and also in the ee repo. 
+The root license and the enterprise directory should state each edition and how to obtain it. 
 
-The ee repo should gate all the enterprise modules and it should list exactly what people get from the enterprise license:
+The enterprise directory gates the enterprise modules and lists exactly what the enterprise license unlocks:
 
-SSO, Audit Logs, Permission Controls, Data Retention Policies, PII redaction, Data Drains, Security Policies (I'm not sure if I'm missing anything or if my categorization is incorrect) but make sure you look through this and come up with something that makes sense. Maybe some of these things we should include by default since we are sunsetting workspaces and everyone in Sim will default be in an organization. So maybe enterprise should only include SSO and Audit Logs? Or should these other features exist in there as well? You do some research and define what it is. We need to be sure this follows best practices. Where we have to generate a key and give it to them. They shouldn't just be able to turn this on (although technically if they modify the code they can). But we need to issue a key I think is the default way people do it. I want this defined end to end including the email people use to reach out to that's separate from the main sales email. It should be like ee@sim.ai (if we're still calling this folder ee and thats best practice). 
+SSO, Audit Logs, Permission Controls, Data Retention Policies, PII redaction, Data Drains, Security Policies. Enterprise is unlocked by an issued license key, not a switch, and has its own contact address, ee@sim.ai, separate from the sales address. The final scope is recorded in platform-plan.md. 
 
 To access the Sim chat, people will need to obtain an API key from the platform. It exists now, but it's a bit hidden. What will happen going forward is in Settings > Sim Chat users will have the ability to mint an API key to give access to their open-source repo. We will want to give them a direct link or docs/instructions in the repo on how to do it. Or just a copy for their agents to do it since I think there is a CLI action for this now. 
 
@@ -72,7 +72,7 @@ EMCN-docs: docs specific
 EMCN-auth: auth specific 
 EMCN-legacy: old platform styling we are migrating over
 
-Landing will be a completely separate repo. In this session, we will canonicalize these packages. Nothing will be allowed in here unless I (emir) include it. Nothing in the platform will be allowed to be added unless it is confirmed with EMCN styling. 
+Landing will be a completely separate repo. In this pass, we will canonicalize these packages. Nothing will be allowed in here unless the design owner includes it. Nothing in the platform will be allowed to be added unless it is confirmed with EMCN styling. 
 
 All components are correctly organized now. They must be written from scratch or preferably imported from Base UI (base ui will handle all the accessibility and functional components) and Sim will handle the styling elements. I only want names of components actually from base ui. They must be named the exact same thing. 
 
@@ -96,7 +96,7 @@ The docs will reference the blocks/tools in the Sim app. We can leave the docs i
 
 The styling of the docs will be defined by EMCN-docs. EMCN-docs should be completely independent. Same with EMCN-landing (in the landing repo) and EMCN-auth. I want them to share a lot of ideas and structure and colors and components, but they should just operate independently. 
 
-We will need to redraft the root license and just delete the ee repo if we define it there or keep it depending on what's best practice and really clean and elegant. 
+The root license is redrafted to define the editions, with the enterprise terms in the enterprise directory. 
 
 Once users are signed up, an organization is created for them, or they will log into an organization and then will land on home. I will now go through the entire platform and tell you exactly what it needs to look like. You need to follow my direct instructions here. 
 
@@ -342,7 +342,7 @@ Connect ones should just show connect.
 
 That's all on home for now. 
 
-Something that's very important, is that I'm explicitly defining each component and element. If I don't mention something, just delete it. If you're unsure, ask me. Although I'm being explicit and you should have the correct intuition from all my explanations here on exactly what to do.
+Something that's very important, is that I'm explicitly defining each component and element. If I don't mention something, just delete it. If unsure, ask the design owner.
 
 For activity bars, delete the ability to have a chevron on the right. In fact, what we should do is just have selectable and non-selectable. Org dropdown is non-selectable and the right side element is a button with border-shadow styling. 
 
@@ -518,7 +518,7 @@ Now, underneath worked for do a section header to first item gap. Then from that
 
 For the tool call component, i want a optional icon that can be passed through. If we're using a tool from an integration or searching through a website, it should be icon then text (same gap and styling as button). Tool calls might be a different color so then please align that but keep the icon colored. Keep sizing the same. 
 
-Then for all the markdown text, we need to handle tables, markdown files, code, pretty much any markdown. Create a custom library that matches our platform styling to render all markdown elements in the chat really cleanly. A lot of markdown is broken right now in the chat, so please ensure the spacing and gaps are all consistent and really nice for tables, etc. and they render as sim-native components or at least same colors and styling. Like this c hat has really bad markdown as an example http://localhost:3000/o/platform-live-organization/chat/dec0de00-0000-4000-8000-c4a700000022 and same with the one with the table you can see in the local db.
+Then for all the markdown text, we need to handle tables, markdown files, code, pretty much any markdown. Create a custom library that matches our platform styling to render all markdown elements in the chat really cleanly. A lot of markdown is broken right now in the chat, so please ensure the spacing and gaps are all consistent and really nice for tables, etc. and they render as sim-native components or at least same colors and styling. Chats with tables and long markdown show the problem today.
 
 Also, we want to nicely style things like links that the chat passes back, etc. So, if the chat passes back a link we should render that link icon to the left and that link in a different color right. Things like that we should do across the board to make it nice and clean and cool styling for the chat. 
 
@@ -655,26 +655,26 @@ These log rows need to align with activity rows or button styling for a single r
 
 We still have workflow page, table page, and main settings. We will go into those later in more detail because they are highly custom to those pages. 
 
-Everything else, we defined in great detail. You must absolutely follow my direction on everything. If you're unsure about anything, you can ask me, but you should have gotten the full spread of details for literally every pixel of the platform. 
+Everything else is defined in detail here, down to every pixel of the platform. Follow it; when unsure, ask the design owner. 
 
-Most importantly, we can not define new paddings or gaps or radii or colors or fades or icons or anything inside components unless I explicitly said so. 
+Most importantly, no new paddings, gaps, radii, colors, fades, icons or anything else may be defined inside components unless this brief names them. 
 
-Everything I said here is the absolute feature set of what we want in the platform. Delete it if I didn't say so. Just delete and clean up all the platform code. We can leave the apis and libs and schema and hooks intact for now. We're just concerned with the frontend and UI/UX. 
+Everything here is the complete feature set of the platform. Delete what it does not name. APIs, libs, schema and hooks stay intact for now; the scope is the frontend and UI/UX. 
 
-You must do exactly as I say. This document is meant to be read top-down. 
+This document is meant to be read top-down. 
 
-Importantly, you should save this entire prompt in the codebase somewhere. 
+This brief is kept in the codebase. 
 
-Therefore, when you're working through it you can always reference back to what I said here. 
+Refer back to it while working through any section. 
 
-You must first research the entire codebase, nextjs latest docs and best practices for component structure and organization, and see the other references I said. Then review this prompt top down and split out into implementation sections. 
+Before implementing, study the codebase and current Next.js guidance on component structure and organization, then split this brief into implementation sections. 
 
-/goal you must keep working until every single page (with the exception of workflow page, org settings, and table page for now) is aligned exactly with how I wrote it here in this prompt. 
+Done means every page (except the workflow page, org settings and the table page for now) matches this brief exactly. 
 
-You must not stop until we've centrally defined all styles, each category is consolidated to 6 or under (categories being raddi, color section like red or something, typography, fontweights, sizes, animations etc.), components are cleanly defined based on every single attribute and variant and constraint I gave here (what I said and nothing more unless its implicitly needed) and every single page only imports components and these centrally defined styles from the global design system so that we don't custom define anything here. 
+All styles are centrally defined, each category has 6 or fewer members (radii, each color family, typography, font weights, sizes, animations, etc.), components are defined by exactly the attributes, variants and constraints named here (nothing more unless implicitly needed), and every page imports only components and these central styles from the design system, so nothing is custom-defined in a page. 
 
-It should be maximally organized and defined super neatly and each page should follow the correct spacing and gaps as we defined here and colors and sizing, etc. 
+It should be organized and defined neatly, and each page follows the spacing, gaps, colors and sizing defined here. 
 
-You must not stop until we get this all correct and the code is completely clean. Ensure there are no skeletons or anything I didn't explicitly say. Loading states default should just be empty state (as I defined for each component). 
+The code must end up correct and completely clean. No skeletons or anything this brief does not name. The default loading state is the empty state (as defined for each component).
 
-Please be extremely careful and digest each word of what I said. The agents must reference back what I said before implementation on each section and understand very cleanly how it works now and what I said to move it from what it is now to what I want it to be.
+Each section is implemented by re-reading its part of this brief first, understanding how the code works today, and then moving it to what the brief describes.

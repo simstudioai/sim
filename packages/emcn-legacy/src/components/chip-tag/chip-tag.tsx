@@ -16,7 +16,7 @@ import { cn } from '../../lib/cn'
  *
  * @remarks
  * Variants, theme-aware via workspace tokens:
- * - `mono` — borderless, sharing the {@link ChipSwitch} trough surface
+ * - `mono` — borderless, sharing the segmented-control trough surface
  *   (`--surface-5` light / `--surface-4` dark) with strong `--text-primary` text
  *   for emphasis (e.g. a discount next to a primary CTA). Because its fill *is*
  *   the trough/field surface, it disappears on one — use `field` there.

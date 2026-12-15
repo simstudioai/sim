@@ -8,7 +8,7 @@ import { EmptyState } from '@sim/emcn/empty-state'
 import { CopyField } from '@sim/emcn/field/value-fields'
 import { Menu } from '@sim/emcn/menu'
 import { FailureNotice, InlineNotice } from '@sim/emcn/status'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { ConnectorSettingsFields } from '@/app/(product)/_components/connector-settings-fields/connector-settings-fields'
 import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
@@ -284,10 +284,11 @@ function SourceSettingsForm({
   const [saveError, setSaveError] = useState<string | null>(null)
   const save = () => {
     setSaveError(null)
-    form.save().catch((failure: unknown) => {
-      if (toError(failure).name !== 'AbortError')
+    form
+      .save()
+      .catch((failure: unknown) =>
         setSaveError(getErrorMessage(failure, 'Could not save this source.'))
-    })
+      )
   }
   const lifecycle = useConnectorActions({
     connector,

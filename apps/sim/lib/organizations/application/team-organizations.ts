@@ -17,7 +17,6 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import {
   attachOwnedWorkspacesToOrganization,
-  OrganizationSeatLimitError,
   WorkspaceOrganizationMembershipConflictError,
 } from '@/lib/workspaces/organization-workspaces'
 
@@ -153,7 +152,6 @@ export const createTeamOrganization: OperationUseCase<
             ownerUserId: userId,
             organizationId: existingOrganizationId,
             includeArchived: true,
-            actor: { type: 'user', userId },
           })
         } else {
           await requireSubscriptionHomedOn(
@@ -202,9 +200,6 @@ export const createTeamOrganization: OperationUseCase<
       )
       return { organizationId, created: true, organizationName }
     } catch (error) {
-      if (error instanceof OrganizationSeatLimitError) {
-        throw new OrchestrationError('validation', error.message)
-      }
       if (error instanceof WorkspaceOrganizationMembershipConflictError) {
         throw new OrchestrationError(
           'conflict',

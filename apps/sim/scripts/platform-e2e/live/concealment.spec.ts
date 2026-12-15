@@ -14,7 +14,7 @@ import { test } from '@/scripts/platform-e2e/test'
 /**
  * What the live app keeps out of reach. The live environment turns on the `dashboards`,
  * `changelog` and `workflow-tests` rollout flags (`.github/scripts/http-e2e.sh`), so the workspace
- * tabs and Home sections the Platform removed (docs/platform-brief.md L654–700) stay gone whatever
+ * tabs and Home sections the Platform removed (docs/platform-brief.md L654–680) stay gone whatever
  * those flags say.
  */
 const WORKSPACE_ID = '5e1d7c3a-0b6f-4a2e-9c41-7d8e0f1a2b01'

@@ -1,21 +1,18 @@
 'use client'
 
 import { useSearchParams } from 'next/navigation'
-import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { useQueryStates } from 'nuqs'
+import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
-import type { FixtureConnect } from '@/app/(product)/_fixtures/integration-data'
+import type { FixtureConnect } from '@/app/(product)/_fixtures/types'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
 import type { AppSummary } from '@/app/(product)/_lib/integrations/connect-model'
 import { connectHref } from '@/app/(product)/_lib/integrations/connect-navigation'
 import {
-  credentialDescription,
-  credentialSharing,
-} from '@/app/(product)/_lib/integrations/credential-display'
-import {
   credentialParams,
   serializeCredential,
 } from '@/app/(product)/_lib/integrations/credential-navigation'
+import { pastedSecretSummary } from '@/app/(product)/_lib/integrations/workspace-catalog'
 import { platformHref } from '@/app/(product)/_lib/navigation'
 import { useSurfaceScope } from '@/app/(product)/_lib/surface-scope'
 import { ConnectDirectory } from '@/app/(product)/o/[organizationId]/connect/_components/connect-directory/connect-directory'
@@ -25,13 +22,6 @@ import {
 } from '@/app/(product)/o/[organizationId]/connect/_components/connect-page/connect-page'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/connect/_components/credential-detail/credential-detail'
 import { LiveIntegrationDetails } from '@/app/(product)/o/[organizationId]/connect/_components/live-integration-details/live-integration-details'
-
-/** Credential kinds that hold a pasted secret, which the Credentials tab lists. */
-const SECRET_CREDENTIAL_TYPES: ReadonlySet<string> = new Set([
-  'service_account',
-  'personal_token',
-  'slack',
-])
 
 interface ConnectPageProps {
   data: FixtureConnect
@@ -89,21 +79,18 @@ function ConnectContent({ data, section }: ConnectPageProps) {
     )
   }
 
-  // A credential several apps share opens under the first of them.
+  // The live directory's listing rule; a credential several apps share opens under the first.
   const credentials = new Map<string, AppSummary>()
   for (const entry of data.apps)
-    for (const credential of entry.credentials)
-      if (SECRET_CREDENTIAL_TYPES.has(credential.type) && !credentials.has(credential.id))
-        credentials.set(credential.id, {
-          id: credential.id,
-          providerId: entry.providerId,
-          name: credential.displayName,
-          description: credentialDescription(credential),
-          category: 'Credentials',
-          connected: true,
-          scope: credentialSharing(credential),
-          href: serializeCredential(appHref(entry.providerId), { credential: credential.id }),
-        })
+    for (const credential of entry.credentials) {
+      if (credentials.has(credential.id)) continue
+      const summary = pastedSecretSummary(
+        credential,
+        { id: entry.providerId, name: entry.name, category: entry.category },
+        serializeCredential(appHref(entry.providerId), { credential: credential.id })
+      )
+      if (summary) credentials.set(credential.id, summary)
+    }
   return (
     <PageFrame>
       <ConnectDirectory

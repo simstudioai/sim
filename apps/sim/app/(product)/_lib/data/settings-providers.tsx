@@ -10,14 +10,12 @@ import {
 } from '@tanstack/react-query'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { SessionContext, type SessionHookResult } from '@/lib/auth/session-context'
-import type { LicenseDraft, MothershipEnv } from '@/app/(product)/_lib/data/mothership-admin'
 import { OrganizationProvider } from '@/app/(product)/_lib/data/organization'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 
 interface FixtureSettingsActions {
   referenceTime: number
   previewByokWorkspaces: readonly { id: string; name: string; keySource: string }[]
-  generateSampleLicense: (env: MothershipEnv, draft: LicenseDraft) => string
   setSubscriptionCancellation: (cancelled: boolean) => void
 }
 

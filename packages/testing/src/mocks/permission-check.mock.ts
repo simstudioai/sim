@@ -117,7 +117,6 @@ export const permissionCheckMockFns = {
  */
 export const permissionCheckMock = {
   getUserPermissionConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfig,
-    permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   resolveVerifiedUserAccessControlContext:
     permissionGroupsResolveMockFns.mockResolveVerifiedUserAccessControlContext,
   ProviderNotAllowedError: MockProviderNotAllowedError,

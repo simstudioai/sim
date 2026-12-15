@@ -199,10 +199,6 @@ const ROW_BLEED_OWNERS: ReasonedAllowlist = {
 const LOCAL_TOKEN_OWNERS: ReasonedAllowlist = {}
 
 /**
- * Pages that read the whole token layer instead of only the registry, by path prefix: the three
- * pages the brief leaves on their own styling until it covers them (docs/platform-brief.md L656, L672).
- */
-/**
  * Stylesheets the brief lets compose their own geometry from registry tokens (`token-arithmetic`):
  * the calendar, "a custom component we can define purely for rendering calendars" from registry
  * colors and spacing (docs/platform-brief.md L327), and the charts, whose plot, fade and hover
@@ -219,6 +215,10 @@ const OWN_GEOMETRY_OWNERS: ReasonedAllowlist = {
   ]),
 }
 
+/**
+ * Pages that read the whole token layer instead of only the registry, by path prefix: the two
+ * pages the brief leaves on their own styling until it covers them (docs/platform-brief.md L656, L672).
+ */
 const REGISTRY_EXEMPT_PAGES: ReasonedAllowlist = {
   ...granted('The workflow page keeps its own styling until the brief covers it (L656, L672)', [
     `${PRODUCT_ROUTES}workspace/[workspaceId]/workflows/`,
@@ -292,6 +292,8 @@ const serverSeamHelpers: ReasonedAllowlist = {
     "getViewerOrganizationId, the viewer's organization a blocked workspace entry forwards to",
   'lib/organizations/application/surface':
     'The organization surface use case readOrganizationSurface runs',
+  'lib/organizations/settings-sections':
+    'The Settings sections rule the surface read applies, which a preview surface applies too',
   'lib/organizations/application/viewer-organization':
     'ensureViewerOrganization, the personal organization the shell falls back to',
   'lib/settings/prefetch-current-user-settings': "The viewer's settings prefetch the shell seeds",
@@ -510,7 +512,6 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/organizations/integrations-search-params',
       'hooks/use-resource-list-preferences',
       'lib/settings/search-params',
-      'lib/settings/section-availability',
       'stores/folders/types',
       'stores/organization-home/store',
       'hooks/use-seed-deployment-shape',
@@ -735,11 +736,7 @@ const seamHelpers: ReasonedAllowlist = {
   ),
   ...granted(
     "Workspace Secrets and BYOK settings: the secrets editor's row helpers and record writes, credential-sharing email resolution and the provider brand glyphs.",
-    [
-      'components/icons',
-      'lib/core/utils/records',
-      'lib/workspaces/sharing',
-    ]
+    ['components/icons', 'lib/core/utils/records', 'lib/workspaces/sharing']
   ),
   ...granted(
     "The workflow editor's logic, re-exported by `lib/data/workflows` for the ported canvas views.",
@@ -783,11 +780,9 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/search/fuzzy',
       'hooks/workflow-actions/use-can-delete',
       'hooks/workflow-actions/use-delete-selection',
-      'hooks/workflow-actions/use-export-selection',
-      'hooks/workflow-actions/use-export-workflow',
+      'hooks/workflow-actions/use-export-workflows',
       'hooks/workflow-actions/toast-failed-items',
       'hooks/use-posthog',
-      'lib/folders/tree',
       'lib/workflows/operations/load-import-export',
       'lib/workflows/schedules/disable-reasons',
       'providers/pi-successor',
@@ -858,6 +853,7 @@ const seamHelpers: ReasonedAllowlist = {
       'stores/undo-redo',
       'stores/variables/store',
       'stores/workflow-search-replace/store',
+      'stores/workflows/canvas',
       'stores/workflows/prepare-block-state',
       'stores/workflows/registry/store',
       'stores/workflows/registry/utils',
@@ -924,6 +920,7 @@ const seamHelpers: ReasonedAllowlist = {
       'lib/workflows/schedules/utils',
       'lib/workflows/streaming/nested-output-options',
       'lib/workflows/streaming/output-selector',
+      'lib/workflows/tool-input/param-dependents',
       'lib/workflows/tool-input/param-visibility',
       'lib/workflows/tool-input/synthetic-subblocks',
       'lib/workflows/tool-input/types',

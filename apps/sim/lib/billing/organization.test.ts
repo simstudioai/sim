@@ -9,11 +9,7 @@ import {
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
-import {
-  dbChainMockFns,
-  queueTableRows,
-  resetDbChainMock,
-} from '@sim/testing/mocks/database.mock'
+import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { schemaMock } from '@sim/testing/mocks/schema.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -147,7 +143,6 @@ describe('ensureOrganizationForTeamSubscription', () => {
       externalMemberPolicy: 'keep-external',
       includeArchived: true,
       skipSplitProjects: true,
-      actor: BILLING_WEBHOOK,
     })
     expect(mockCreateOrganizationWithOwner).not.toHaveBeenCalled()
   })

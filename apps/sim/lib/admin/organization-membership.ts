@@ -5,7 +5,7 @@ import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membersh
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
-import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
+import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import {
   attachOwnedWorkspacesToOrganizationTx,
   joinAttachableWorkspaceIds,
@@ -46,19 +46,17 @@ export async function addOrganizationMemberAsAdmin({
   actor: PersonalOrganizationAuditActor
 }) {
   return db.transaction(async (tx) => {
-    /**
-     * The add retires their personal organization, so its workspace locks (the chat destination
-     * the sweep leaves out included) come first, the order every join takes.
-     */
-    await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
     /** The workspace that will hold their moved personal-organization chats stays out. */
     const ownedWorkspaceIds = await joinAttachableWorkspaceIds(tx, userId)
-    if (ownedWorkspaceIds.length > 0) {
-      await acquireInvitationMutationLocks(tx, {
-        invitationIds: [],
-        workspaceIds: ownedWorkspaceIds,
-      })
-    }
+    /**
+     * The add retires their personal organization, so its workspace locks (the chat destination
+     * the sweep leaves out included) come first, the order every join takes, in one sorted batch
+     * with the workspaces that follow them in.
+     */
+    await acquireInvitationMutationLocks(tx, {
+      invitationIds: [],
+      workspaceIds: [...(await personalOrganizationWorkspaceIdsTx(tx, userId)), ...ownedWorkspaceIds],
+    })
 
     // Decided under the organization lock a sponsorship issue also takes, so an issue in
     // flight (its row still incomplete) is seen here rather than after the add commits.
@@ -87,7 +85,6 @@ export async function addOrganizationMemberAsAdmin({
       return {
         membership,
         attachedWorkspaceIds: [],
-        usageLimitUserIds: [],
         skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
@@ -113,7 +110,6 @@ export async function addOrganizationMemberAsAdmin({
       return {
         membership,
         attachedWorkspaceIds: [],
-        usageLimitUserIds: [],
         skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
@@ -122,17 +118,15 @@ export async function addOrganizationMemberAsAdmin({
       ownerUserId: userId,
       organizationId,
       workspaceIds: ownedWorkspaceIds,
-      externalMemberPolicy: 'external-all',
+      externalMemberPolicy: 'keep-external',
       ownerMatch: 'owner',
       includeArchived: true,
       /** A collaborator's fork sharing a Project must not refuse the add. */
       skipSplitProjects: true,
-      actor,
     })
     return {
       membership,
       attachedWorkspaceIds: attach.attachedWorkspaceIds,
-      usageLimitUserIds: attach.usageLimitUserIds,
       skippedSplitProjectWorkspaceIds: attach.skippedSplitProjectWorkspaceIds,
       organizationHasFixedSeats,
     }

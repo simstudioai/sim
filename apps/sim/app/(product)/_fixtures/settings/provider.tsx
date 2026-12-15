@@ -15,10 +15,7 @@ import { governanceFixture } from '@/app/(product)/_fixtures/settings/governance
 import { insightsFixture } from '@/app/(product)/_fixtures/settings/insights'
 import { knowledgeGraphsFixture } from '@/app/(product)/_fixtures/settings/knowledge-graphs'
 import { membersFixture } from '@/app/(product)/_fixtures/settings/members'
-import {
-  generateSampleLicense,
-  mothershipFixture,
-} from '@/app/(product)/_fixtures/settings/mothership'
+import { mothershipFixture } from '@/app/(product)/_fixtures/settings/mothership'
 import {
   organizationFixture,
   settingsWorkspaces,
@@ -32,7 +29,6 @@ import {
   type SettingsFixtureProfile,
   type SettingsFixtureState,
 } from '@/app/(product)/_fixtures/settings/state'
-import { refreshMothershipLicenses } from '@/app/(product)/_lib/data/mothership-admin'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { SettingsProviders } from '@/app/(product)/_lib/data/settings-providers'
 import type { PreviewPlan } from '@/app/(product)/_lib/navigation'
@@ -159,11 +155,6 @@ export function SettingsFixtureProvider({
           ...workspace,
           keySource: index === 0 ? 'Workspace key' : 'Inherited from the organization',
         })),
-        generateSampleLicense: (env, draft) => {
-          const sample = generateSampleLicense(mounted.state, env, draft)
-          void refreshMothershipLicenses(mounted.client, env)
-          return sample
-        },
         setSubscriptionCancellation: (cancelled) =>
           setSubscriptionCancellation(mounted.state, cancelled),
       }}

@@ -19,7 +19,6 @@ import type { CredentialRow } from '@/lib/credentials/queries'
 import type { DbTransaction } from '@/lib/db/types'
 import { inheritsOrganizationAdmin } from '@/lib/organizations/team-only'
 import {
-  getEffectiveWorkspacePermission,
   getUserEntityPermissions,
   getUsersWithPermissions,
   getWorkspaceWithOwner,
@@ -199,19 +198,44 @@ export async function listCredentialMembersPage(
 }
 
 /**
- * Each person's effective role on the credential's workspace, read inside the caller's transaction
- * after it locked the credential, so a person removed or demoted meanwhile is seen as they are now.
+ * Each person's effective role on the credential's workspace (an explicit grant, or admin when
+ * they administer the workspace's team), read in two set-based queries inside the caller's
+ * transaction after it locked the credential, so a person removed or demoted meanwhile is seen as
+ * they are now.
  */
 async function readWorkspaceRolesTx(
   tx: DbTransaction,
   workspaceId: string,
   userIds: Iterable<string>
 ): Promise<Map<string, PermissionType | null>> {
+  const ids = [...new Set(userIds)]
+  const roles = new Map<string, PermissionType | null>(ids.map((userId) => [userId, null]))
   const ws = await getWorkspaceWithOwner(workspaceId, { executor: tx })
-  const roles = new Map<string, PermissionType | null>()
-  for (const userId of userIds) {
-    roles.set(userId, ws ? await getEffectiveWorkspacePermission(userId, ws, tx) : null)
-  }
+  if (!ws || ids.length === 0) return roles
+  const explicit = await tx
+    .select({ userId: permissions.userId, permissionType: permissions.permissionType })
+    .from(permissions)
+    .where(
+      and(
+        inArray(permissions.userId, ids),
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, workspaceId)
+      )
+    )
+  const organizationAdmins = ws.organizationId
+    ? await tx
+        .select({ userId: member.userId })
+        .from(member)
+        .where(
+          and(
+            inArray(member.userId, ids),
+            eq(member.organizationId, ws.organizationId),
+            inheritsOrganizationAdmin()
+          )
+        )
+    : []
+  for (const row of explicit) roles.set(row.userId, row.permissionType)
+  for (const row of organizationAdmins) roles.set(row.userId, 'admin')
   return roles
 }
 

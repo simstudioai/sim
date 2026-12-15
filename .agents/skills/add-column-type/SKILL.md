@@ -125,7 +125,7 @@ See `.claude/rules/sim-workflow-code.md`.
 - [ ] Id appended to `COLUMN_TYPES` in `column-types/types.ts`
 - [ ] `column-types/{id}.ts` created, every required field filled in
 - [ ] Registered in **both** `registry.ts` and `registry.server.ts`
-- [ ] Icon added, centered on the family's optical center, exported alphabetically
+- [ ] Product glyph mapped in `COLUMN_TYPE_GLYPHS`; registry `icon` reuses an existing `Type*` glyph
 - [ ] `migrateCellsTo` / `migrateCellsFrom` added if the stored bytes change
 - [ ] New metadata keys added to `TYPE_SPECIFIC_COLUMN_KEYS` + `FOREIGN_METADATA_VERB`
 - [ ] Unit tests for `coerce` / `isCompatibleWith` round-trips only if they pass the `test-audit` authoring gate, verified to fail without the code

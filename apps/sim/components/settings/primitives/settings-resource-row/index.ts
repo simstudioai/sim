@@ -1,5 +1,1 @@
-export {
-  RESOURCE_LIST_STACK,
-  RESOURCE_ROW_ARROW_CLASSES,
-  SettingsResourceRow,
-} from './settings-resource-row'
+export { SettingsResourceRow } from './settings-resource-row'

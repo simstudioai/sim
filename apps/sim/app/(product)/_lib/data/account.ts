@@ -134,9 +134,7 @@ export function useAccountDeletion(email: string) {
   return {
     fetching: plan.isFetching,
     loaded: Boolean(plan.data),
-    planError: plan.error
-      ? 'Failed to check whether this account can be deleted'
-      : undefined,
+    planError: plan.error ? 'Failed to check whether this account can be deleted' : undefined,
     blockers: plan.data?.blockers ?? [],
     deletedCount: toDelete.length,
     deletedNames: formatQuotedNameList(

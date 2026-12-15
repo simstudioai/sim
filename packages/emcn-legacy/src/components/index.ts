@@ -8,21 +8,14 @@ export {
   chipVariants,
 } from './chip/chip'
 export {
-  chipContentIconClass,
   chipContentLabelClass,
   chipFilledFillTokens,
   chipGeometryClass,
   chipHoverSurfaceClass,
   chipIconSlotClass,
   chipRadiusClass,
-  disclosureChevronClass,
 } from './chip/chrome'
-export {
-  ChipButtonGroup,
-  ChipButtonGroupItem,
-} from './chip-button-group/chip-button-group'
 export { ChipCombobox } from './chip-combobox/chip-combobox'
-export { ChipCopyInput } from './chip-copy-input/chip-copy-input'
 export { ChipDropdown, type ChipDropdownOption } from './chip-dropdown/chip-dropdown'
 export { ChipInput } from './chip-input/chip-input'
 export {
@@ -35,16 +28,13 @@ export {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalSurface,
-  ChipModalTabs,
 } from './chip-modal/chip-modal'
 export { ChipSelect } from './chip-select/chip-select'
-export { ChipSwitch } from './chip-switch/chip-switch'
 export { ChipTag, chipTagVariants } from './chip-tag/chip-tag'
 export { ChipTextarea } from './chip-textarea/chip-textarea'
 export { Code } from './code/code'
 export { CopyCodeButton } from './code/copy-code-button'
 export { highlight, languages } from './code/prism'
-export type { ComboboxOption } from './combobox/combobox'
 export { ComposerActionButton } from './composer-action-button/composer-action-button'
 export {
   DropdownMenu,
@@ -63,8 +53,6 @@ export {
   dropdownMenuRowClass,
 } from './dropdown-menu/dropdown-menu'
 export { Expandable, ExpandableContent } from './expandable/expandable'
-export { Info } from './info/info'
-export { Input } from './input/input'
 export { Label } from './label/label'
 export { Lightbox } from './lightbox/lightbox'
 export { useNativeSurfaceOcclusionReady } from './modal/modal'

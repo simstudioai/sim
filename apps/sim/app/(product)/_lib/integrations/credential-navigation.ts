@@ -32,12 +32,3 @@ export const credentialParams = {
 }
 
 export const serializeCredential = createSerializer(credentialParams)
-
-export const clearCredentialView = {
-  credentialFrom: null,
-  credentialTab: null,
-  accessTab: null,
-  accessQ: null,
-  accessRole: null,
-  accessOrder: null,
-} as const

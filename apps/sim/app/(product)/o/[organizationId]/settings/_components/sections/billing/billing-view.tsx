@@ -230,16 +230,17 @@ export function BillingView({ organization }: Pick<SettingsSectionProps, 'organi
           ))}
         </SettingsSection>
       )}
-      {!billing.personal && (
+      {billing.personal ? (
+        <AwsMarketplaceSubscription
+          organizationId={null}
+          title='AWS Marketplace subscription on your account'
+        />
+      ) : (
         <AwsMarketplaceSubscription
           organizationId={organization.organization.id}
           title='AWS Marketplace subscription'
         />
       )}
-      <AwsMarketplaceSubscription
-        organizationId={null}
-        title='AWS Marketplace subscription on your account'
-      />
       <InvoiceList
         title='Invoices'
         invoices={billing.invoices}

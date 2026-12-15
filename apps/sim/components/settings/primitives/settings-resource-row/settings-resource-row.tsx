@@ -64,15 +64,6 @@ type SettingsResourceRowActivation =
 
 type SettingsResourceRowProps = SettingsResourceRowBaseProps & SettingsResourceRowActivation
 
-/** The one navigation chevron for every settings resource row. */
-export const RESOURCE_ROW_ARROW_CLASSES = 'size-4 shrink-0 text-[var(--text-icon)]'
-
-/**
- * Single-column list of {@link SettingsResourceRow}s. The rows carry their own
- * `-mx-2` bleed and padding, so the container only sets the rhythm.
- */
-export const RESOURCE_LIST_STACK = 'flex flex-col gap-y-0.5'
-
 const PLAIN_BASE =
   'flex size-[14px] shrink-0 items-center justify-center text-[var(--text-icon)] [&_svg]:size-[14px] [&_img]:size-[14px]'
 

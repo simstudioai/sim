@@ -1,5 +1,8 @@
-import { escapeHtml, escapeRegExp } from '@sim/utils/string'
-import { highlightSyntax } from '@/app/(product)/_components/workspace/code-field/highlight'
+import { escapeRegExp } from '@sim/utils/string'
+import {
+  highlightSyntax,
+  highlightWithReferences,
+} from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   createEnvVarPattern,
   createWorkflowVariablePattern,
@@ -14,28 +17,16 @@ export function highlightCustomToolCode(
   code: string,
   schemaParameters: readonly SchemaParameter[]
 ): string {
-  const placeholders: Array<{ placeholder: string; original: string }> = []
-  const hold = (prefix: string) => (match: string) => {
-    const placeholder = `__${prefix}_${placeholders.length}__`
-    placeholders.push({ placeholder, original: match })
-    return placeholder
-  }
-
-  let processed = code.replace(createEnvVarPattern(), hold('ENV_VAR'))
-  processed = processed.replace(createWorkflowVariablePattern(), hold('VARIABLE'))
-  for (const param of schemaParameters) {
-    processed = processed.replace(
-      new RegExp(`\\b(${escapeRegExp(param.name)})\\b`, 'g'),
-      hold('PARAM')
-    )
-  }
-
-  let html = highlightSyntax(processed, 'javascript')
-  for (const { placeholder, original } of placeholders) {
-    html = html.replace(
-      placeholder,
-      () => `<span data-code-reference="">${escapeHtml(original)}</span>`
-    )
-  }
-  return html
+  return highlightWithReferences(
+    code,
+    (text, hold) => {
+      let masked = text.replace(createEnvVarPattern(), hold)
+      masked = masked.replace(createWorkflowVariablePattern(), hold)
+      for (const param of schemaParameters) {
+        masked = masked.replace(new RegExp(`\\b(${escapeRegExp(param.name)})\\b`, 'g'), hold)
+      }
+      return masked
+    },
+    (masked) => highlightSyntax(masked, 'javascript')
+  )
 }

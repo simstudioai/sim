@@ -139,7 +139,7 @@ export function useOrganizationConversation({
       onResourceEvent: controller.onResourceEvent,
       activeResourceState: controller.activeResourceState,
       onChatIdResolved,
-      onError: (message) => toast.error(message, { noticeId: 'chat-error' }),
+      onError: (message) => toast.error(message),
     }
   )
   const draftKeyFor = (slot: string) =>

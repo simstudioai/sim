@@ -1,4 +1,4 @@
-import { featureFlagsProviderMock } from '@sim/testing/mocks/feature-flags-provider.mock'
+import { featureFlagsContextMock } from '@sim/testing/mocks/feature-flags-context.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { describe, expect, it, vi } from 'vitest'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
@@ -20,7 +20,7 @@ import {
 
 nextNavigationMockFns.mockUsePathname.mockReturnValue('/workspace/workspace-1/home')
 
-vi.mock('@/lib/core/config/feature-flags-context', () => featureFlagsProviderMock)
+vi.mock('@/lib/core/config/feature-flags-context', () => featureFlagsContextMock)
 
 vi.mock('next/navigation', () => nextNavigationMock)
 

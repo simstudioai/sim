@@ -126,7 +126,6 @@ describe('ensureTeamOrganizationForAcceptance', () => {
             toPlan: 'team_6000',
           },
         ],
-        usageLimitUserIds: [],
       },
     })
     expect(updateCalls.value).toContainEqual(expect.objectContaining({ plan: 'team_6000' }))
@@ -183,7 +182,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
     })
     mockEnsureOrganizationForTeamSubscriptionTx.mockImplementationOnce(async () => {
       lockOrder.push('organization')
-      return { referenceId: 'org-new', usageLimitUserIds: [] }
+      return { referenceId: 'org-new' }
     })
 
     const executor = testExecutor(() => lockOrder.push('subscription'))
@@ -225,10 +224,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
       stripeSubscriptionId: 'stripe_sub',
       cancelAtPeriodEnd: false,
     })
-    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({
-      referenceId: 'org-reused',
-      usageLimitUserIds: [],
-    })
+    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({ referenceId: 'org-reused' })
     mockAssertNoUnresolvedEnterpriseIssuance.mockRejectedValueOnce(
       new Error('Enterprise issuance is unfinished')
     )
@@ -252,10 +248,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
       status: 'active',
       stripeSubscriptionId: 'stripe_sub',
     })
-    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({
-      referenceId: 'org-new',
-      usageLimitUserIds: [],
-    })
+    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({ referenceId: 'org-new' })
 
     const result = await ensureTeamOrganizationForAcceptance({
       actor: ACCEPTOR,

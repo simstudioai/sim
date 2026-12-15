@@ -10,7 +10,7 @@ interface RunPageCommandsInput {
 
 /**
  * What the Logs page offers in search, as legacy's logs page did: Export for a viewer who may
- * export. The Dashboard view is gone (docs/platform-brief.md L599), and its switch with it.
+ * export. The Dashboard view is gone (docs/platform-brief.md L600), and its switch with it.
  */
 export function useRunPageCommands({ exportHref, canExport }: RunPageCommandsInput) {
   usePageCommands(

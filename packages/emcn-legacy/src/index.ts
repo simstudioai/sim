@@ -1,14 +1,8 @@
 export * from './components'
 /**
- * `Calendar` exists in BOTH `./components` (the date picker) and `./icons` (a
- * glyph). Like `Table` above, this explicit re-export resolves the barrel to
- * the COMPONENT; the icon stays available from `@sim/emcn-legacy/icons`.
- */
-export { Calendar } from './components/calendar/calendar'
-/**
  * `Code` exists in BOTH `./components` (the code editor) and `./icons` (a
- * glyph). Same resolution as `Calendar` and `Table`: the barrel yields the
- * COMPONENT, and the icon stays available from `@sim/emcn-legacy/icons`.
+ * glyph). Same resolution as `Table`: the barrel yields the COMPONENT, and the
+ * icon stays available from `@sim/emcn-legacy/icons`.
  */
 export { Code } from './components/code/code'
 export { PortalContainerProvider } from './components/portal-container/portal-container'

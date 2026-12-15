@@ -284,7 +284,6 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
       .describe('Current member credit cap. Approval requires a higher newLimitCredits.'),
   }),
 ])
-export type AccessRequestPreviewResponse = z.output<typeof accessRequestPreviewResponseSchema>
 
 export const discoverAccessRequestsContract = defineRouteContract({
   method: 'GET',

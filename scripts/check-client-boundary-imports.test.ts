@@ -12,16 +12,21 @@ describe('isDeploymentShapeSurface', () => {
     'app/(interfaces)/chat/page.tsx',
     'app/(product)/page.tsx',
     'app/(product)/_lib/shared/rows.ts',
+    'components/settings/settings-guarded-link.tsx',
+    'ee/access-control/search-params.ts',
   ])('covers %s', (file) => {
     expect(isDeploymentShapeSurface(file)).toBe(true)
   })
 
-  it.each(['app/api/auth/route.ts', 'lib/core/config/env-flags.ts', 'components/icons.tsx'])(
-    'leaves %s to the other rules',
-    (file) => {
-      expect(isDeploymentShapeSurface(file)).toBe(false)
-    }
-  )
+  it.each([
+    'app/api/auth/route.ts',
+    'lib/core/config/env-flags.ts',
+    'components/icons.tsx',
+    'components/settings-search.tsx',
+    'lib/ee/license.ts',
+  ])('leaves %s to the other rules', (file) => {
+    expect(isDeploymentShapeSurface(file)).toBe(false)
+  })
 })
 
 describe('shapeEnvVariables', () => {

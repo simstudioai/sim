@@ -1,4 +1,5 @@
 import { Button } from '@sim/emcn/button'
+import { searchParamsQuery, withQuery } from '@/lib/navigation/paths'
 import { SettingsPageHeader } from '@/app/(product)/_components/settings-parts/settings-page'
 import { DetailHeader } from '@/app/(product)/_components/settings-parts/settings-parts'
 import {
@@ -32,14 +33,10 @@ function generalHref(
   query: SettingsSectionProps['query'],
   view?: GeneralView
 ) {
-  const params = new URLSearchParams()
-  for (const [key, value] of Object.entries(query)) {
-    if (key === 'view' || value === undefined) continue
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item)
-  }
+  const params = searchParamsQuery(query)
+  params.delete('view')
   if (view) params.set('view', view)
-  const path = surfaceHref(scope, '/settings/general')
-  return params.size ? `${path}?${params}` : path
+  return withQuery(surfaceHref(scope, '/settings/general'), params)
 }
 
 export default function GeneralSection({ organization, query, fixture }: SettingsSectionProps) {

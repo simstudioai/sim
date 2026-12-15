@@ -4,7 +4,11 @@ import { member, organization, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, count, eq } from 'drizzle-orm'
 import { toMembershipActor } from '@/lib/admin/actor'
-import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
+import {
+  AdminOperationFailedError,
+  type AdminUseCaseArgs,
+  defineAdminUseCase,
+} from '@/lib/admin/operation'
 import {
   addOrganizationMemberAsAdmin,
   WorkspaceSetChangedDuringAddError,
@@ -15,7 +19,6 @@ import { toAdminMemberDetail } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization, requireAdminUser } from '@/lib/admin/records'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
-import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
@@ -186,18 +189,6 @@ export const addAdminOrganizationMember = defineAdminUseCase(
           userId,
           organizationId,
           error: seatError,
-        })
-      }
-    }
-
-    for (const limitUserId of new Set(result.usageLimitUserIds)) {
-      try {
-        await syncUsageLimitsFromSubscription(limitUserId)
-      } catch (syncError) {
-        logger.error('Failed to sync usage limits after admin member add', {
-          userId: limitUserId,
-          organizationId,
-          error: syncError,
         })
       }
     }
@@ -390,7 +381,12 @@ export const removeAdminOrganizationMember = defineAdminUseCase(
       onError: 'throw',
     })
     deliverRunStops(result.stoppedRuns)
-    if (!result.success) throwOrchestrationFailure(result, 'Failed to remove member')
+    if (!result.success) {
+      if (result.errorCode && result.errorCode !== 'internal')
+        throwOrchestrationFailure(result, 'Failed to remove member')
+      // Operators have always read the removal's own reason, as they do for a transfer.
+      throw new AdminOperationFailedError(result.error ?? 'Failed to remove member')
+    }
 
     if (!skipBillingLogic) {
       try {

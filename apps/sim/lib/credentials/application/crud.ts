@@ -1,6 +1,9 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
-import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import {
+  defineAuthorizedWorkspaceUseCase,
+  type WorkspaceUseCaseAuditEntry,
+} from '@/lib/core/application'
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
@@ -196,6 +199,15 @@ const PERSONAL_SCOPE_CREDENTIAL_TYPES: ReadonlySet<PerformCreateCredentialParams
   ['env_personal', 'oauth', 'personal_token']
 )
 
+/** The workspace secret name a create stored a value under, or `null` when it stored none. */
+function storedSecretKey(
+  input: CreateWorkspaceCredentialInput,
+  result: CreateWorkspaceCredentialResult
+): string | null {
+  if (!result.created || input.value === undefined) return null
+  return result.credential.type === 'env_workspace' ? result.credential.envKey : null
+}
+
 export const createWorkspaceCredential = defineAuthorizedWorkspaceUseCase({
   operation: credentialOperations.create,
   resolveContext: async ({ input }: { input: CreateWorkspaceCredentialInput }) => {
@@ -277,23 +289,41 @@ export const createWorkspaceCredential = defineAuthorizedWorkspaceUseCase({
       auditMetadata: result.auditMetadata ?? {},
     }
   },
-  projectAudit: ({ result }) =>
-    result.created
-      ? {
-          action: AuditAction.CREDENTIAL_CREATED,
-          resourceType: AuditResourceType.CREDENTIAL,
-          resourceId: result.credential.id,
-          resourceName: result.credential.displayName,
-          description: `Created ${result.credential.type} credential "${result.credential.displayName}"`,
-          metadata: {
-            ...result.auditMetadata,
-            credentialType: result.credential.type,
-            providerId: result.credential.providerId,
-          },
-        }
-      : [],
-  afterSuccess: ({ principal, context, result }) => {
+  projectAudit: ({ input, context, result }) => {
+    if (!result.created) return []
+    const created: WorkspaceUseCaseAuditEntry = {
+      action: AuditAction.CREDENTIAL_CREATED,
+      resourceType: AuditResourceType.CREDENTIAL,
+      resourceId: result.credential.id,
+      resourceName: result.credential.displayName,
+      description: `Created ${result.credential.type} credential "${result.credential.displayName}"`,
+      metadata: {
+        ...result.auditMetadata,
+        credentialType: result.credential.type,
+        providerId: result.credential.providerId,
+      },
+    }
+    const envKey = storedSecretKey(input, result)
+    if (!envKey) return created
+    // The secret's value joined the workspace's environment, as a save from the Secrets tab does.
+    return [
+      created,
+      {
+        action: AuditAction.ENVIRONMENT_UPDATED,
+        resourceType: AuditResourceType.ENVIRONMENT,
+        resourceId: context.workspaceId,
+        description: 'Updated 1 workspace environment variable(s)',
+        metadata: { variableCount: 1, updatedKeys: [envKey] },
+      },
+    ]
+  },
+  afterSuccess: ({ principal, input, context, result }) => {
     if (!result.created) return
+    if (storedSecretKey(input, result))
+      captureServerEvent(requirePrincipalSubjectUserId(principal), 'environment_updated', {
+        workspace_id: context.workspaceId,
+        key_count: 1,
+      })
     captureServerEvent(
       requirePrincipalSubjectUserId(principal),
       'credential_connected',

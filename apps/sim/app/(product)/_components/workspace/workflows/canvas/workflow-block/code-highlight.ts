@@ -1,49 +1,29 @@
-import { escapeHtml } from '@sim/utils/string'
-import Prism from 'prismjs'
-import 'prismjs/components/prism-python'
-import 'prismjs/components/prism-json'
-import 'prismjs/components/prism-bash'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import Prism from 'prismjs'
+import { highlightWithReferences } from '@/app/(product)/_components/workspace/code-field/highlight'
 import type { CodePreviewLanguage } from '@/app/(product)/_components/workspace/workflows/canvas/workflow-block/types'
 
-/** Matches Prism's own escaping, for the plaintext fallback. */
-function highlightSource(source: string, language: CodePreviewLanguage): string {
-  const grammar = Prism.languages[language] || Prism.languages.javascript
-  return Prism.highlight(source, grammar, language)
-}
-
 /**
- * One line of the legacy `Code.Viewer` with `highlightWorkflowReferences`: Prism markup with every
- * `{{ENV}}` and `<block.output>` reference masked before highlighting and restored as a
- * `data-code-reference` span, so the grammar never splits one.
+ * One line of the legacy `Code.Viewer` with `highlightWorkflowReferences`: Prism markup (its
+ * grammars registered by `code-field/highlight`, as `class="token"` spans) with every
+ * `{{ENV}}` and `<block.output>` reference restored as a `data-code-reference` span, so the grammar
+ * never splits one.
  */
 export function highlightCodeLine(source: string, language: CodePreviewLanguage): string {
-  const placeholders: Array<{ original: string; placeholder: string }> = []
-  let cursor = 0
-  let maskedSource = ''
-
-  const maskReference = (original: string) => {
-    let placeholder = `__SIM_CODE_REFERENCE_${placeholders.length}__`
-    while (source.includes(placeholder)) placeholder += '_'
-    placeholders.push({ original, placeholder })
-    return placeholder
-  }
-
-  for (const token of findWorkflowReferenceTokens(source)) {
-    maskedSource += source.slice(cursor, token.start)
-    maskedSource += maskReference(token.value)
-    cursor = token.end
-  }
-  maskedSource += source.slice(cursor)
-
-  let highlighted = highlightSource(maskedSource, language)
-  for (const { original, placeholder } of placeholders) {
-    highlighted = highlighted.replace(
-      placeholder,
-      () => `<span data-code-reference="">${escapeHtml(original)}</span>`
-    )
-  }
-  return highlighted
+  return highlightWithReferences(
+    source,
+    (text, hold) => {
+      let masked = ''
+      let cursor = 0
+      for (const token of findWorkflowReferenceTokens(text)) {
+        masked += text.slice(cursor, token.start) + hold(token.value)
+        cursor = token.end
+      }
+      return masked + text.slice(cursor)
+    },
+    (masked) =>
+      Prism.highlight(masked, Prism.languages[language] || Prism.languages.javascript, language)
+  )
 }
 
 /** Gutter widths by line-number digit count, as every legacy code surface uses. */

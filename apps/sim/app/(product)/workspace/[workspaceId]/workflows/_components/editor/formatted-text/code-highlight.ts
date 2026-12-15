@@ -2,6 +2,7 @@ import { escapeHtml } from '@sim/utils/string'
 import {
   type CodeFieldLanguage,
   highlightSyntax,
+  highlightWithReferences,
 } from '@/app/(product)/_components/workspace/code-field/highlight'
 import {
   createEnvVarPattern,
@@ -31,37 +32,25 @@ export function highlightCode(
   language: CodeFieldLanguage | 'plain',
   { isReference, isEnvVar, search }: ReferenceHighlightOptions
 ): string {
-  const placeholders: Array<{ placeholder: string; original: string }> = []
   const range = getValidWorkflowSearchRange(code, search)
-  let processed = range
+  const source = range
     ? `${code.slice(0, range.start)}${SEARCH_MATCH_PLACEHOLDER}${code.slice(range.end)}`
     : code
-  processed = processed.replace(createEnvVarPattern(), (match) => {
-    if (!isEnvVar(match.slice(2, -2).trim())) return match
-    const placeholder = `__ENV_VAR_${placeholders.length}__`
-    placeholders.push({ placeholder, original: match })
-    return placeholder
-  })
-  processed = processed.replace(createReferencePattern(), (match) => {
-    if (!isReference(match)) return match
-    const placeholder = `__VAR_REF_${placeholders.length}__`
-    placeholders.push({ placeholder, original: match })
-    return placeholder
-  })
-  let html = highlightSyntax(processed, language)
-  for (const { placeholder, original } of placeholders) {
-    html = html.replace(
-      placeholder,
-      () => `<span data-code-reference="">${escapeHtml(original)}</span>`
-    )
-  }
-  if (range) {
-    html = html.replace(
-      SEARCH_MATCH_PLACEHOLDER,
-      () => `<mark data-code-search="">${escapeHtml(code.slice(range.start, range.end))}</mark>`
-    )
-  }
-  return html
+  const html = highlightWithReferences(
+    source,
+    (text, hold) =>
+      text
+        .replace(createEnvVarPattern(), (match) =>
+          isEnvVar(match.slice(2, -2).trim()) ? hold(match) : match
+        )
+        .replace(createReferencePattern(), (match) => (isReference(match) ? hold(match) : match)),
+    (masked) => highlightSyntax(masked, language)
+  )
+  if (!range) return html
+  return html.replace(
+    SEARCH_MATCH_PLACEHOLDER,
+    () => `<mark data-code-search="">${escapeHtml(code.slice(range.start, range.end))}</mark>`
+  )
 }
 
 /** Conceals a secret: the editor shows this markup over its transparent text. */

@@ -21,7 +21,10 @@ vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveM
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
-import { getOrganizationSurfaceContext, getOrganizationSurfaceGate } from '@/lib/organizations/surface'
+import {
+  getOrganizationSurfaceContext,
+  getOrganizationSurfaceGate,
+} from '@/lib/organizations/surface'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
 const mockSearchAccess = knowledgeAvailabilityMockFns.mockResolveKnowledgeAccessAvailability

@@ -691,7 +691,7 @@ it.each([
   30_000
 )
 
-it('lets the product root layout load the site bootstrap, and a shared model name an EMCN type', () => {
+it('lets the product root layout load the site bootstrap, and a shared model name an EMCN or React type', () => {
   const { root, put, run } = productFixture()
   try {
     put('app/(product)/layout.tsx', `import '@/app/_shell/providers/telemetry'\nexport {}\n`)
@@ -699,6 +699,10 @@ it('lets the product root layout load the site bootstrap, and a shared model nam
     put(
       'app/(product)/_lib/shared/model.ts',
       `import type { IconName } from '@sim/emcn/catalog/icon-geometry'\nexport type Row = IconName\n`
+    )
+    put(
+      'app/(product)/_lib/shared/slot.ts',
+      `import type { ReactNode } from 'react'\nexport type Slot = ReactNode\n`
     )
     expect(run()).toEqual({ status: 0, output: expect.stringContaining('passed') })
   } finally {

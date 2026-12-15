@@ -1,5 +1,5 @@
 /** One side of a comparison: the draft, or a saved deployment version. */
-export type CompareSide = { kind: 'draft' } | { kind: 'version'; version: number }
+type CompareSide = { kind: 'draft' } | { kind: 'version'; version: number }
 
 export interface ComparePair {
   base: CompareSide

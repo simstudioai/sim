@@ -29,3 +29,26 @@ export function highlightSyntax(code: string, language: CodeFieldLanguage | 'pla
     (_, kinds: string) => `data-token="${kinds}"`
   )
 }
+
+/**
+ * Highlights `source` with the references `mask` holds out of the grammar, so a grammar never
+ * splits one, and restores each as a `data-code-reference` span. `mask` replaces each reference
+ * with what `hold` returns; the placeholders never collide with text already in `source`.
+ */
+export function highlightWithReferences(
+  source: string,
+  mask: (text: string, hold: (original: string) => string) => string,
+  highlight: (masked: string) => string
+): string {
+  let prefix = '__SIM_CODE_REFERENCE_'
+  while (source.includes(prefix)) prefix += '_'
+  const held: string[] = []
+  let html = highlight(mask(source, (original) => `${prefix}${held.push(original) - 1}__`))
+  held.forEach((original, index) => {
+    html = html.replace(
+      `${prefix}${index}__`,
+      () => `<span data-code-reference="">${escapeHtml(original)}</span>`
+    )
+  })
+  return html
+}

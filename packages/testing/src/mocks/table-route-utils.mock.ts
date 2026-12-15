@@ -9,8 +9,6 @@ interface MockOrchestrationFailure {
 
 type MockAccessDenial = { ok: false; status: number; capability?: string }
 
-  | { kind: 'workspace_api_key'; keyCreatorUserId: string }
-
 const ORCHESTRATION_ERROR_CODES = new Set([
   'validation',
   'unauthorized',
@@ -57,12 +55,6 @@ function lockResponse(error: unknown): Response | null {
   return null
 }
 
-function errorResponse(message: string, status: number, details?: unknown): Response {
-  return Response.json(details !== undefined ? { error: message, details } : { error: message }, {
-    status,
-  })
-}
-
 /**
  * Controllable mock functions for `@/app/api/table/utils`.
  *
@@ -70,9 +62,7 @@ function errorResponse(message: string, status: number, details?: unknown): Resp
  * `tableLockErrorResponse` (423 for any `Error` named `TableLockedError`, else `null`),
  * `orchestrationErrorResponse` / `orchestrationOutcomeErrorResponse` (real status map and message
  * rule; an error is "classified" when it or its `cause` chain carries a known orchestration `code`),
- * `rootErrorMessage`, `csvProxyBodyCapResponse`, `multipartErrorResponse`,
- * `capabilityGovernedUserId`, `accessError`, `errorResponse`, `badRequestResponse`,
- * `unauthorizedResponse`, `forbiddenResponse`, `notFoundResponse`.
+ * `rootErrorMessage`, `csvProxyBodyCapResponse`, `multipartErrorResponse`, `accessError`.
  * `tableFilterError` returns `null` (the filter is valid). `checkAccess` is a bare `vi.fn()`.
  *
  * @example
@@ -151,8 +141,7 @@ export const tableRouteUtilsMockFns = {
 }
 
 /**
- * Static mock module for `@/app/api/table/utils`. `CSV_IMPORT_PROXY_BODY_CAP_BYTES` carries the
- * real value.
+ * Static mock module for `@/app/api/table/utils`.
  *
  * @example
  * ```ts

@@ -36,7 +36,6 @@ export class MockResourcePolicyRevisionConflictError extends Error {
 export const resourcePolicyRepositoryMockFns = {
   mockRequireResourcePolicy: vi.fn(),
   mockWriteResourcePolicy: vi.fn(),
-  mockDeleteResourcePolicyForResource: vi.fn(),
 }
 
 /**
@@ -54,5 +53,4 @@ export const resourcePolicyRepositoryMock = {
   ResourcePolicyRevisionConflictError: MockResourcePolicyRevisionConflictError,
   requireResourcePolicy: resourcePolicyRepositoryMockFns.mockRequireResourcePolicy,
   writeResourcePolicy: resourcePolicyRepositoryMockFns.mockWriteResourcePolicy,
-    resourcePolicyRepositoryMockFns.mockDeleteResourcePolicyForResource,
 }

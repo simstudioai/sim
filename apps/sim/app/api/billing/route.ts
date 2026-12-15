@@ -8,7 +8,6 @@ import { getSession } from '@/lib/auth'
 import { getPersonalBillingSummary } from '@/lib/billing/core/billing'
 import { hasPrepaidTrialRefusal, isProTrialEligible } from '@/lib/billing/trial'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('PersonalBillingAPI')
 

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { accessRequestsSettingsUrl } from '@/app/(product)/_lib/data/access-requests-entry'
+import { accessRequestsSettingsUrl } from '@/ee/access-requests/lib/navigation'
 
 interface AccessRequestsPageProps {
   params: Promise<{ organizationId: string }>

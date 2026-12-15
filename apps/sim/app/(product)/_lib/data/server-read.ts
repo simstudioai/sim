@@ -50,3 +50,8 @@ export function asRouteResponse<C extends AnyApiRouteContract>(
 export function withinPrefetchBudget<T>(read: () => Promise<T>): Promise<T> {
   return withinDeadline(read, Date.now() + PREFETCH_TIMEOUT_MS)
 }
+
+/** One first-paint read under the shared budget, as the viewer, through the route's use case. */
+export function asViewer<T>(read: (principal: SessionPrincipal) => Promise<T>): Promise<T> {
+  return withinPrefetchBudget(async () => read((await requireSessionViewer()).principal))
+}

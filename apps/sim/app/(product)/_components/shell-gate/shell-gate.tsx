@@ -5,7 +5,7 @@ import { Button } from '@sim/emcn/button'
 import { EmptyState } from '@sim/emcn/empty-state'
 import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
 import { useRouter } from 'next/navigation'
-import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { APP_ENTRY_PATH, WORKSPACES_PATH } from '@/lib/navigation/paths'
 import styles from '@/app/(product)/_components/shell-gate/shell-gate.module.css'
 
 interface ShellGateProps {
@@ -30,18 +30,14 @@ export function ShellGate({ title, description, fullPage, children }: ShellGateP
   return fullPage ? <PlatformSurface theme='system'>{gate}</PlatformSurface> : gate
 }
 
-interface AccessDeniedProps {
-  workspacesHref: string
-}
-
-export function AccessDenied({ workspacesHref }: AccessDeniedProps) {
+export function AccessDenied() {
   return (
     <ShellGate
       fullPage
       title='Organization access denied'
       description='You are not a member of this organization. Ask an organization admin to add you.'
     >
-      <Button variant='primary' onClick={() => window.location.assign(workspacesHref)}>
+      <Button variant='primary' onClick={() => window.location.assign(WORKSPACES_PATH)}>
         View your workspaces
       </Button>
     </ShellGate>

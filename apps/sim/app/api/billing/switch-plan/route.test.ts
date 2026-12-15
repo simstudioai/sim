@@ -135,19 +135,74 @@ describe('POST /api/billing/switch-plan', () => {
   })
 
   it("switches a personal organization's plan on its owner's personal subscription", async () => {
+    const subscription = {
+      id: 'subscription-1',
+      referenceId: 'viewer-1',
+      plan: 'pro_6000',
+      status: 'active',
+      stripeSubscriptionId: 'stripe-subscription-1',
+    }
+    const stripeUpdate = vi.fn().mockResolvedValue({
+      items: { data: [{ id: 'item-1', current_period_start: 1_000, current_period_end: 2_000 }] },
+    })
     payerOrganizationMockFns.mockIsTeamOrganization.mockResolvedValueOnce(false)
-    billingPlanMockFns.mockGetHighestPriorityPersonalSubscription.mockResolvedValue(null)
+    billingPlanMockFns.mockGetHighestPriorityPersonalSubscription.mockResolvedValueOnce(
+      subscription
+    )
+    mockGetEffectiveBillingStatus.mockResolvedValueOnce({
+      billingBlocked: false,
+      billingBlockedReason: null,
+      blockedByOrgOwner: false,
+    })
+    mockIsSubscriptionOrgScoped.mockResolvedValueOnce(false)
+    mockClaimCheckoutAdmission.mockResolvedValueOnce({ claimToken: 'claim-1' })
+    mockReadSwitchBasis.mockResolvedValueOnce({ subscription, pool: undefined })
+    stripeClientMock.requireStripeClient.mockReturnValueOnce({
+      subscriptions: {
+        retrieve: vi.fn().mockResolvedValue({
+          status: 'active',
+          items: {
+            data: [
+              {
+                id: 'item-1',
+                quantity: 1,
+                price: { id: 'price-1', recurring: { interval: 'month' } },
+              },
+            ],
+          },
+        }),
+        update: stripeUpdate,
+      },
+    })
 
     const response = await POST(
       createMockRequest('POST', { targetPlanName: 'pro_25000', organizationId: 'personal-1' }),
       routeContext
     )
 
-    expect(response.status).toBe(404)
+    expect(response.status).toBe(200)
+    await expect(response.json()).resolves.toEqual({
+      success: true,
+      plan: 'pro_25000',
+      interval: 'month',
+    })
     expect(billingPlanMockFns.mockGetHighestPriorityPersonalSubscription).toHaveBeenCalledWith(
       'viewer-1'
     )
     expect(mockGetOrganizationSubscription).not.toHaveBeenCalled()
+    expect(stripeUpdate).toHaveBeenCalledWith('stripe-subscription-1', {
+      items: [{ id: 'item-1', price: 'price-month', quantity: 1 }],
+      proration_behavior: 'always_invoice',
+    })
+    expect(mockRecordPlanSwitch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subscription,
+        targetPlanName: 'pro_25000',
+        targetInterval: 'month',
+        orgScoped: false,
+      })
+    )
+    expect(mockReleaseCheckoutAdmission).toHaveBeenCalledWith({ claimToken: 'claim-1' })
   })
 
   describe('during a Pro free trial', () => {

@@ -1,3 +1,4 @@
+import { isHosted } from '@/lib/core/config/env-flags'
 import { searchParamsQuery } from '@/lib/navigation/paths'
 import { redirectToLandingSettings, redirectToPersonalBilling } from '@/lib/settings/landing'
 
@@ -8,8 +9,8 @@ interface SelfHostSettingsPageProps {
 
 /**
  * The retired self-host settings, which self-hosted deployments still link: each page lands on the
- * same section of product Settings, Chat keys on Sim Chat's API keys, and Billing where the viewer
- * manages their own plan.
+ * same section of product Settings, Chat keys on Sim Chat's API keys (General where Sim Chat is not
+ * offered: a self-hosted deployment), and Billing where the viewer manages their own plan.
  */
 export default async function SelfHostSettingsPage({
   params,
@@ -20,9 +21,6 @@ export default async function SelfHostSettingsPage({
   const location = `/selfhost/settings/${path}`
   const search = searchParamsQuery(query)
   if (path === 'billing') return redirectToPersonalBilling(location, '', search)
-  return redirectToLandingSettings(
-    location,
-    path === 'chat-keys' ? 'sim-chat' : path || 'general',
-    search
-  )
+  const target = path === 'chat-keys' ? (isHosted ? 'sim-chat' : 'general') : path || 'general'
+  return redirectToLandingSettings(location, target, search)
 }

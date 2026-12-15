@@ -1,6 +1,8 @@
+import { withQuery } from '@/lib/navigation/paths'
+
 /**
  * The one table of organization Settings sections the legacy surface reached by an older name.
- * Dependency-free so the product's route resolution, the Settings page and the legacy workspace
+ * Free of app dependencies so the product's route resolution, the Settings page and the legacy workspace
  * mapping all read it, and a legacy workspace URL lands on the section in one hop.
  */
 
@@ -40,6 +42,5 @@ export function settingsAliasHref(
   const { section, view } = ORGANIZATION_SETTINGS_ALIASES[key]
   const params = new URLSearchParams(query)
   if (view) params.set('view', view)
-  const href = `${organizationRoot}/settings/${section}`
-  return params.size ? `${href}?${params}` : href
+  return withQuery(`${organizationRoot}/settings/${section}`, params)
 }

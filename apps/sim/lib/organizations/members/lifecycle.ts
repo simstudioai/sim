@@ -6,8 +6,8 @@ import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organization
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
-import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { stopRunsWithoutWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 
 const logger = createLogger('OrganizationMemberLifecycle')

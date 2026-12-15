@@ -137,10 +137,7 @@ export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
       throw new OrchestrationError('validation', 'New owner must differ from current owner')
     const target = await findOrganizationMemberRecord(organizationId, newOwnerUserId)
     if (!target)
-      throw new OrchestrationError(
-        'validation',
-        'Target user is not a member of this organization'
-      )
+      throw new OrchestrationError('validation', 'Target user is not a member of this organization')
     const newOwner = { email: target.userEmail, name: target.userName }
     const params = { organizationId, currentOwnerUserId: context.userId, newOwnerUserId }
 

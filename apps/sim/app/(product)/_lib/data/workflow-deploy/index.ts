@@ -77,6 +77,8 @@ export { buildSubBlockValues } from '@/lib/workflows/subblocks/visibility'
 export type { InputFormatField } from '@/lib/workflows/types'
 export {
   type DeployOutcome,
+  isStillActive,
+  toastDeployWarnings,
   useWorkflowDeploy,
 } from '@/app/(product)/_lib/data/workflow-deploy/use-workflow-deploy'
 export { apiKeysQueryOptions } from '@/hooks/queries/api-key-list'

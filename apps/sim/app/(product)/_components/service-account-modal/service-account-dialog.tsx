@@ -7,12 +7,12 @@ import { TextAreaField, TextField } from '@sim/emcn/field'
 interface ServiceAccountDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Add for a new account, Reconnect for one replaced in place. */
-  verb: 'Add' | 'Reconnect'
-  /** What the dialog adds, such as "Atlassian service account"; the confirm names its last word. */
-  subject: string
-  /** The confirm's own noun, such as "service account" or "connection". */
-  noun: string
+  /** Such as "Add Atlassian service account" or "Reconnect PostgreSQL connection". */
+  title: string
+  /** Such as "Add service account". */
+  confirmLabel: string
+  /** The confirm while the account saves: "Adding…", or "Verifying…" where the server checks it. */
+  pendingLabel: string
   pending: boolean
   confirmDisabled: boolean
   onConfirm: () => unknown
@@ -37,9 +37,9 @@ interface ServiceAccountDialogProps {
 export function ServiceAccountDialog({
   open,
   onOpenChange,
-  verb,
-  subject,
-  noun,
+  title,
+  confirmLabel,
+  pendingLabel,
   pending,
   confirmDisabled,
   onConfirm,
@@ -56,11 +56,9 @@ export function ServiceAccountDialog({
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`${verb} ${subject}`}
+      title={title}
       description={setupNote}
-      confirmLabel={
-        pending ? (verb === 'Add' ? 'Adding…' : 'Reconnecting…') : `${verb} ${noun}`
-      }
+      confirmLabel={pending ? pendingLabel : confirmLabel}
       confirmDisabled={confirmDisabled}
       pending={pending}
       onConfirm={onConfirm}

@@ -103,9 +103,7 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
       connectorConfig={meta}
       sourceConfig={form.config.sourceConfig}
       selectionLabels={form.config.selectionLabels}
-      credentialId={
-        form.canSetUpGitHubInstallation ? form.contentCredentialId : form.credentialId
-      }
+      credentialId={form.canSetUpGitHubInstallation ? form.contentCredentialId : form.credentialId}
       credentialType={form.credentials.find((item) => item.id === form.credentialId)?.type}
       canonicalGroups={form.config.canonicalGroups}
       canonicalModes={form.config.canonicalModes}
@@ -149,12 +147,12 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
           accessMode={form.accessMode}
           onChange={form.setAccessMode}
           canAdmin={form.canAdmin}
-          locked={form.accessLocked}
           allowMembers={form.allowMembers}
           allowAdmin={form.allowAdmin}
           allowWorkspace={!form.isSearchIndex}
           disabled={disabled}
           onSetupNavigate={form.saveDraft}
+          setupNoticeOnly={form.accessLocked}
         />
       )}
       {!form.slackSetupRequired && (
@@ -210,9 +208,7 @@ export function ConnectorSetupFields({ form }: ConnectorSetupProps) {
                       ? 'Select a credential'
                       : 'Select a service account'
                 }
-                disabled={
-                  disabled || !form.availability.isReady || form.credentialsQuery.isLoading
-                }
+                disabled={disabled || !form.availability.isReady || form.credentialsQuery.isLoading}
                 hint={
                   accountActions.length === 0 && options.length === 0
                     ? `Add a ${meta.name} service account on the Connect page, then return here to select it.`

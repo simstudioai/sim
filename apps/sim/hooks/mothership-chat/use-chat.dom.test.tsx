@@ -27,7 +27,7 @@ import {
   apiClientRequestMockFns,
 } from '@sim/testing/mocks/api-client-request.mock'
 import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-client.mock'
-import { featureFlagsProviderMock } from '@sim/testing/mocks/feature-flags-provider.mock'
+import { featureFlagsContextMock } from '@sim/testing/mocks/feature-flags-context.mock'
 import { libDesktopMock, libDesktopMockFns } from '@sim/testing/mocks/lib-desktop.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { sleep } from '@sim/utils/helpers'
@@ -66,7 +66,7 @@ vi.mock('@sim/utils/retry', async (importOriginal) => {
       mockOutgoingBackoff() ?? actual.backoffWithJitter(...args),
   }
 })
-vi.mock('@/lib/core/config/feature-flags-context', () => featureFlagsProviderMock)
+vi.mock('@/lib/core/config/feature-flags-context', () => featureFlagsContextMock)
 vi.mock('@/hooks/mothership-chat/use-chat-plan-required', () => ({
   useChatPlanRequired: mockChatPlanRequired,
 }))

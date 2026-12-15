@@ -601,12 +601,7 @@ export function KnowledgeBase({ workspaceId, knowledgeBaseId }: KnowledgeBasePro
         </Button>
       )}
       {canUploadDocuments && canEdit && (
-        <Button
-          variant='outline'
-          size='sm'
-          iconLeft='I117'
-          onClick={() => setUploading(true)}
-        >
+        <Button variant='outline' size='sm' iconLeft='I117' onClick={() => setUploading(true)}>
           New documents
         </Button>
       )}

@@ -81,10 +81,7 @@ export function LiveIntegrationDetails({
     return (
       <>
         {selected ? (
-          renderCredential(
-            selected,
-            onDisconnect ? () => setDisconnecting(selected) : undefined
-          )
+          renderCredential(selected, onDisconnect ? () => setDisconnecting(selected) : undefined)
         ) : (
           <EmptyState
             title='This account is no longer connected.'

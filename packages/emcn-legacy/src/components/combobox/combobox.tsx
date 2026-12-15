@@ -49,7 +49,7 @@ const VIRTUALIZE_OPTION_THRESHOLD = 100
 /**
  * Represents a selectable option in the combobox
  */
-export type ComboboxOption = {
+type ComboboxOption = {
   label: string
   value: string
   /** When true, hidden from the picker list but still resolves for display */

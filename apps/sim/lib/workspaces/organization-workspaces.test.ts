@@ -9,7 +9,6 @@ import {
   billingPayerTransferMock,
   billingPayerTransferMockFns,
 } from '@sim/testing/mocks/billing-payer-transfer.mock'
-import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import { idMock, idMockFns } from '@sim/testing/mocks/id.mock'
 import {
   organizationMembershipMock,
@@ -34,8 +33,6 @@ vi.mock('@/lib/invitations/locks', () => ({
 
 vi.mock('@/lib/table/billing', () => tableBillingMock)
 
-vi.mock('@/lib/billing/core/usage', () => billingUsageMock)
-
 vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@sim/audit', () => auditMock)
 
@@ -46,10 +43,8 @@ import {
   WorkspaceOrganizationMembershipConflictError,
 } from '@/lib/workspaces/organization-workspaces'
 
-const { mockEnsureUserInOrganizationTx, mockReapplyPaidOrgJoinBillingForExistingMemberTx } =
-  organizationMembershipMockFns
+const { mockReapplyPaidOrgJoinBillingForExistingMemberTx } = organizationMembershipMockFns
 const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
-const { mockSyncUsageLimitsFromSubscription } = billingUsageMockFns
 
 idMockFns.mockGenerateId.mockReturnValue('generated-id')
 idMockFns.mockGenerateShortId.mockReturnValue('short-id')
@@ -58,9 +53,8 @@ describe('organization workspace helpers', () => {
   beforeEach(() => {
     resetDbChainMock()
     dbChainMockFns.execute.mockResolvedValue([{ acquired: true }])
-    mockEnsureUserInOrganizationTx.mockReset()
     mockChangeProjectAndWorkspaceStoragePayersInTx.mockReset()
-    mockSyncUsageLimitsFromSubscription.mockResolvedValue(undefined)
+    mockReapplyPaidOrgJoinBillingForExistingMemberTx.mockReset()
     mockReapplyPaidOrgJoinBillingForExistingMemberTx.mockResolvedValue({
       proUsageSnapshotted: false,
       proCancelledAtPeriodEnd: false,
@@ -85,13 +79,12 @@ describe('organization workspace helpers', () => {
 
     await expect(
       attachOwnedWorkspacesToOrganization({
-        actor: { type: 'system', name: 'Test' },
         ownerUserId: 'user-1',
         organizationId: 'org-1',
       })
     ).rejects.toBeInstanceOf(WorkspaceOrganizationMembershipConflictError)
 
-    expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
+    expect(mockReapplyPaidOrgJoinBillingForExistingMemberTx).not.toHaveBeenCalled()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
   })
 
@@ -104,20 +97,12 @@ describe('organization workspace helpers', () => {
     queueTableRows(schemaMock.member, [{ userId: 'owner-1' }])
     queueTableRows(schemaMock.permissions, [{ userId: 'owner-1' }, { userId: 'member-2' }])
     queueTableRows(schemaMock.member, [
+      { userId: 'owner-1', organizationId: 'org-1', kind: 'team' },
       { userId: 'member-2', organizationId: 'org-2', kind: 'team' },
     ])
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'ws-1' }])
-    mockEnsureUserInOrganizationTx.mockResolvedValueOnce({
-      success: true,
-      alreadyMember: true,
-      billingActions: {
-        proUsageSnapshotted: false,
-        proCancelledAtPeriodEnd: false,
-      },
-    })
 
     const result = await attachOwnedWorkspacesToOrganization({
-      actor: { type: 'system', name: 'Test' },
       ownerUserId: 'user-1',
       organizationId: 'org-1',
       externalMemberPolicy: 'keep-external',
@@ -130,12 +115,51 @@ describe('organization workspace helpers', () => {
         reason: 'Already a member of another organization; kept as external workspace member',
       },
     ])
-    expect(mockEnsureUserInOrganizationTx).toHaveBeenCalledTimes(1)
-    expect(mockEnsureUserInOrganizationTx).toHaveBeenCalledWith(
+    expect(mockReapplyPaidOrgJoinBillingForExistingMemberTx).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
-      expect.objectContaining({ userId: 'owner-1' })
+      'owner-1',
+      'org-1'
     )
     expect(dbChainMockFns.update).toHaveBeenCalled()
+  })
+
+  it('never joins a collaborator who is not already a member, under any policy', async () => {
+    queueTableRows(schemaMock.workspace, [{ id: 'ws-1' }])
+    queueTableRows(schemaMock.workspace, [{ id: 'ws-1' }])
+    queueTableRows(schemaMock.workspace, [
+      { id: 'ws-1', billedAccountUserId: 'user-1', organizationId: null },
+    ])
+    queueTableRows(schemaMock.member, [{ userId: 'owner-1' }])
+    queueTableRows(schemaMock.permissions, [
+      { userId: 'owner-1' },
+      { userId: 'loner' },
+      { userId: 'solo' },
+    ])
+    queueTableRows(schemaMock.member, [
+      { userId: 'owner-1', organizationId: 'org-1', kind: 'team' },
+      { userId: 'solo', organizationId: 'solo-personal', kind: 'personal' },
+    ])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'ws-1' }])
+
+    const result = await attachOwnedWorkspacesToOrganization({
+      ownerUserId: 'user-1',
+      organizationId: 'org-1',
+      externalMemberPolicy: 'keep-external',
+    })
+
+    expect(result.attachedWorkspaceIds).toEqual(['ws-1'])
+    expect(result.skippedMembers).toEqual([
+      { userId: 'loner', reason: 'Not an organization member; kept as external workspace member' },
+      {
+        userId: 'solo',
+        reason: 'Holds a personal organization; kept as external workspace member',
+      },
+    ])
+    expect(mockReapplyPaidOrgJoinBillingForExistingMemberTx).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      'owner-1',
+      'org-1'
+    )
   })
 
   it('attaches an archived workspace without joining its collaborators', async () => {
@@ -153,7 +177,6 @@ describe('organization workspace helpers', () => {
     dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'ws-archived' }])
 
     const result = await attachOwnedWorkspacesToOrganization({
-      actor: { type: 'system', name: 'Test' },
       ownerUserId: 'user-1',
       organizationId: 'org-1',
       externalMemberPolicy: 'keep-external',
@@ -162,9 +185,8 @@ describe('organization workspace helpers', () => {
 
     // Purview: the archived workspace still moves into the organization…
     expect(result.attachedWorkspaceIds).toEqual(['ws-archived'])
-    // …but nobody is joined (and no seat consumed) off the back of it.
-    expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
-    expect(result.addedMemberIds).toEqual([])
+    // …but nobody is billed as a member off the back of it.
+    expect(mockReapplyPaidOrgJoinBillingForExistingMemberTx).not.toHaveBeenCalled()
   })
 
   it('rolls back membership work when a concurrent move wins before the locked re-read', async () => {
@@ -173,22 +195,17 @@ describe('organization workspace helpers', () => {
     queueTableRows(schemaMock.workspace, [])
 
     const result = await attachOwnedWorkspacesToOrganization({
-      actor: { type: 'system', name: 'Test' },
       ownerUserId: 'user-1',
       organizationId: 'org-1',
       externalMemberPolicy: 'keep-external',
     })
 
-    expect(result).toEqual({
-      attachedWorkspaceIds: [],
-      addedMemberIds: [],
-      skippedMembers: [],
-    })
+    expect(result).toEqual({ attachedWorkspaceIds: [], skippedMembers: [] })
     expect(mockAcquireInvitationMutationLocks).toHaveBeenCalledWith(expect.anything(), {
       invitationIds: [],
       workspaceIds: ['ws-1'],
     })
-    expect(mockEnsureUserInOrganizationTx).not.toHaveBeenCalled()
+    expect(mockReapplyPaidOrgJoinBillingForExistingMemberTx).not.toHaveBeenCalled()
     expect(dbChainMockFns.update).not.toHaveBeenCalled()
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })

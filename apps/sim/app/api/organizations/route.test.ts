@@ -51,7 +51,6 @@ vi.mock('@/lib/billing/subscriptions/utils', () => billingSubscriptionUtilsMock)
 
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
   attachOwnedWorkspacesToOrganization: mockAttachOwnedWorkspacesToOrganization,
-  OrganizationSeatLimitError: class extends Error {},
   WorkspaceOrganizationMembershipConflictError,
 }))
 

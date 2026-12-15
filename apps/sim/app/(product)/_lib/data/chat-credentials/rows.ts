@@ -13,6 +13,7 @@ import { toast } from '@/lib/toast/sink'
 import type { PlatformCredentialRequest } from '@/app/(product)/_lib/data/models/chat'
 import { useOrganization } from '@/app/(product)/_lib/data/organization'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useCustomBlockOverlayVersion } from '@/blocks/custom/client-overlay'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { CredentialWorkspaceContext } from '@/hooks/mothership-chat/credential-workspace-context'
@@ -26,7 +27,6 @@ import {
   useOrganizationSecretSource,
   useSaveOrganizationSecrets,
 } from '@/hooks/queries/organization-secrets'
-import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 import { useSearchIntegrationConnection } from '@/hooks/use-search-integration-connection'
 
 /** The card's workspace target, read by the connection hooks in place of a workspace route. */
@@ -74,13 +74,8 @@ export function useFolderAccess() {
 }
 
 export function useCredentialWorkspace(items: readonly PlatformCredentialRequest[]) {
-  const { data: workspaces = [] } = useWorkspacesQuery()
   const workspaceId = items.find((item) => item.workspaceId)?.workspaceId ?? ''
-  const workspace = workspaces.find((item) => item.id === workspaceId)
-  return {
-    workspaceId,
-    canEdit: workspace?.permissions === 'admin' || workspace?.permissions === 'write',
-  }
+  return { workspaceId, canEdit: useWorkspaceRole(workspaceId).canEdit }
 }
 
 /**

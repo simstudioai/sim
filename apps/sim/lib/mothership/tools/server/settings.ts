@@ -45,7 +45,7 @@ import {
 import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
 import { readSettingsDomains } from '@/lib/mothership/tools/server/settings-security'
 import { readSettingsSimLinks } from '@/lib/mothership/tools/server/settings-sim-links'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { organizationRoutes, WORKSPACE_API_KEYS_PATH, workspacePath } from '@/lib/navigation/paths'
 import {
   getOrganizationDataRetention,
   getOrganizationSessionPolicy,
@@ -57,6 +57,7 @@ import {
   readOrganizationSettings,
   updateOrganizationSettings,
 } from '@/lib/organizations/application/settings'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
 import { isOrganizationSettingsSection } from '@/lib/settings/section-availability'
 import { type SettingsSection, settingsSections } from '@/lib/settings/sections'
@@ -302,6 +303,22 @@ const adapters: Record<string, SettingAdapter> = {
   },
 }
 
+/**
+ * Where an account section opens in the product: personal API keys in the viewer's most recent
+ * workspace, their own plan where they manage it, the rest in their organization's Settings.
+ */
+async function accountSetupUrl(
+  sectionId: string,
+  uiSection: string,
+  userId: string | null
+): Promise<string | undefined> {
+  if (sectionId === 'api-keys') return WORKSPACE_API_KEYS_PATH
+  if (!userId) return undefined
+  if (sectionId === 'billing') return personalBillingPath(userId)
+  const organizationId = await getViewerOrganizationId(userId)
+  return organizationId ? organizationRoutes(organizationId).settingsSection(uiSection) : undefined
+}
+
 async function describeSection(context: SettingsContext, section: SettingsSection) {
   if (
     context.scope === 'organization' &&
@@ -339,10 +356,8 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
     : context.scope === 'organization'
       ? organizationRoutes(organizationInput(context).organizationId).settingsSection(uiSection)
       : context.scope === 'workspace'
-        ? `/workspace/${context.workspaceId}/settings/${uiSection}`
-        : section.id === 'billing' && accountUserId
-          ? await personalBillingPath(accountUserId)
-          : `/account/settings/${uiSection}`
+        ? workspacePath(settingsWorkspaceId(context), `settings/${uiSection}`)
+        : await accountSetupUrl(section.id, uiSection, accountUserId)
   return {
     ...section,
     ...(setupUrl ? { setupUrl } : {}),

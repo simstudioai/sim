@@ -7,7 +7,7 @@ import {
 import { settingsScenarios } from '@/app/(product)/_fixtures/settings-data'
 import { shellScenarios } from '@/app/(product)/_fixtures/shell-data'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
-import { previewSettingsSections } from '@/app/(product)/_lib/data/settings-navigation'
+import { surfaceSettingsSections } from '@/app/(product)/_lib/data/surface'
 import type { PreviewPlan } from '@/app/(product)/_lib/navigation'
 
 export function settingsSurface(scenario: Scenario, plan: PreviewPlan): PlatformOrganization {
@@ -79,7 +79,7 @@ export function settingsSurface(scenario: Scenario, plan: PreviewPlan): Platform
       projects: true,
     },
   }
-  return { ...surface, settingsSections: previewSettingsSections(surface) }
+  return { ...surface, settingsSections: surfaceSettingsSections(surface) }
 }
 
 export function settingsProfile(scenario: Scenario) {

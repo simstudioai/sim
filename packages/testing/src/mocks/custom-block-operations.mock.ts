@@ -33,9 +33,7 @@ export const customBlockOperationsMockFns = {
     async (_workspaceId: string, ..._rest: unknown[]): Promise<unknown[]> => []
   ),
   mockListCustomBlocksWithInputsForWorkspace: vi.fn(),
-  mockListCustomBlockSummariesForWorkspace: vi.fn(),
   mockListCustomBlocksWithInputs: vi.fn(),
-  mockGetCustomBlockWithInputsByWorkflowId: vi.fn(),
   mockGetCustomBlockManageContext: vi.fn(),
   mockGetCustomBlockAuthority: vi.fn(),
   mockResolveCustomBlockToolBinding: vi.fn(),
@@ -62,9 +60,7 @@ export const customBlockOperationsMock = {
   getCustomBlockRowsForWorkspace: customBlockOperationsMockFns.mockGetCustomBlockRowsForWorkspace,
   listCustomBlocksWithInputsForWorkspace:
     customBlockOperationsMockFns.mockListCustomBlocksWithInputsForWorkspace,
-    customBlockOperationsMockFns.mockListCustomBlockSummariesForWorkspace,
   listCustomBlocksWithInputs: customBlockOperationsMockFns.mockListCustomBlocksWithInputs,
-    customBlockOperationsMockFns.mockGetCustomBlockWithInputsByWorkflowId,
   getCustomBlockManageContext: customBlockOperationsMockFns.mockGetCustomBlockManageContext,
   getCustomBlockAuthority: customBlockOperationsMockFns.mockGetCustomBlockAuthority,
   resolveCustomBlockToolBinding: customBlockOperationsMockFns.mockResolveCustomBlockToolBinding,

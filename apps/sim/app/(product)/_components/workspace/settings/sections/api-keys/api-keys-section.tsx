@@ -105,8 +105,11 @@ export default function ApiKeysSection({ workspaceId }: WorkspaceSettingsSection
    * `personal_api_key.use` narrows what may be created, never what the switch shows.
    */
   const storedAllowPersonalApiKeys = hostContext?.workspace.allowPersonalApiKeys ?? true
-  /** The shared rule: the group allows until it answers; the server refuses what it withholds. */
-  const groupDeniesPersonalKeys = !isCapabilityAllowed('personal_api_key.use')
+  /**
+   * Fails closed until the group first answers, so a key type the server would refuse is never
+   * offered; a background refetch keeps the cached answer rather than re-closing on every focus.
+   */
+  const groupDeniesPersonalKeys = !policy.isSuccess || !isCapabilityAllowed('personal_api_key.use')
   const allowPersonalApiKeys = storedAllowPersonalApiKeys && !groupDeniesPersonalKeys
 
   const canCreate = allowPersonalApiKeys || canManageWorkspaceKeys

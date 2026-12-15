@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { toError } from '@sim/utils/errors'
 import type { ConnectorAccessMode, ConnectorData } from '@/lib/api/contracts/knowledge/connectors'
 import { resourceScopeFields } from '@/lib/core/resource-scope'
 import {
@@ -423,7 +424,10 @@ export function useAddConnectorForm({
       .map((field) => field.canonicalParamId ?? field.id)
   )
 
-  /** Creates the connector; a refusal rejects with the server's reason and keeps the draft. */
+  /**
+   * Creates the connector; a refusal rejects with the server's reason and keeps the draft. Resolves
+   * `undefined` when nothing was created, a cancelled request included.
+   */
   async function submit(): Promise<ConnectorData | undefined> {
     if (!selectedType || !canSubmit) return undefined
     const resolved: Record<string, unknown> = {}
@@ -438,25 +442,31 @@ export function useAddConnectorForm({
     if (disabledTagIds.size > 0) resolved.disabledTagIds = Array.from(disabledTagIds)
     if (Object.keys(config.canonicalModes).length > 0)
       resolved._canonicalModes = config.canonicalModes
-    const connector = await createConnector.mutateAsync({
-      knowledgeBaseId,
-      connectorType: selectedType,
-      ...(showGitLabPermissions
-        ? {
-            permissionConfig: gitlabPermissions.input,
-            organizationId: scope.kind === 'organization' ? scope.organizationId : undefined,
-            onDiscovery: gitlabPermissions.setDiscovery,
-          }
-        : {}),
-      accessMode,
-      ...(isApiKeyMode
-        ? apiKey.trim()
-          ? { apiKey }
-          : {}
-        : { credentialId: indexingCredentialId ?? undefined }),
-      sourceConfig: resolved,
-      syncIntervalMinutes: syncInterval,
-    })
+    let connector: ConnectorData
+    try {
+      connector = await createConnector.mutateAsync({
+        knowledgeBaseId,
+        connectorType: selectedType,
+        ...(showGitLabPermissions
+          ? {
+              permissionConfig: gitlabPermissions.input,
+              organizationId: scope.kind === 'organization' ? scope.organizationId : undefined,
+              onDiscovery: gitlabPermissions.setDiscovery,
+            }
+          : {}),
+        accessMode,
+        ...(isApiKeyMode
+          ? apiKey.trim()
+            ? { apiKey }
+            : {}
+          : { credentialId: indexingCredentialId ?? undefined }),
+        sourceConfig: resolved,
+        syncIntervalMinutes: syncInterval,
+      })
+    } catch (error) {
+      if (toError(error).name === 'AbortError') return undefined
+      throw error
+    }
     clearDraft()
     gitlabPermissions.reset()
     setApiKey('')

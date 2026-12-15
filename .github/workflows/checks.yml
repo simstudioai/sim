@@ -7,6 +7,10 @@ on:
         description: Optional comparison commit for a scoped manual check
         type: string
         required: false
+    secrets:
+      SIM_CI_LICENSE_KEY:
+        description: License key the e2e suites' self-hosted enterprise features need
+        required: false
   workflow_dispatch:
     inputs:
       base:

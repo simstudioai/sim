@@ -6,19 +6,6 @@ interface MockTokenBucketConfig {
   refillIntervalMs: number
 }
 
-/** Faithful copy of the real `toTokenBucketConfig`. */
-function toTokenBucketConfig(
-  limitPerMinute: number,
-  burstMultiplier = 2,
-  windowMs = 60000
-): MockTokenBucketConfig {
-  return {
-    maxTokens: limitPerMinute * burstMultiplier,
-    refillRate: limitPerMinute,
-    refillIntervalMs: windowMs,
-  }
-}
-
 /**
  * `RateLimitResult` with `remaining`/`resetAt` optional so overrides may return a partial
  * result (e.g. `{ allowed: false, retryAfterMs: 1_000 }`).

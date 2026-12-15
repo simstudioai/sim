@@ -170,7 +170,7 @@ export function ConnectorSettingsFields({ form }: ConnectorSettingsFieldsProps) 
                 {form.switchingAccess ? 'Updating…' : 'Change connection'}
               </Button>
               <Button size='sm' onClick={form.resetAccess} disabled={busy}>
-                Discard
+                Cancel
               </Button>
             </span>
           )}

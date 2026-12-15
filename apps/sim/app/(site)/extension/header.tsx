@@ -21,8 +21,6 @@ import type { useMothershipChats } from '@/hooks/queries/mothership-chats'
 import { useWorkspacesQuery } from '@/hooks/queries/workspace'
 
 interface ExtensionHeaderProps {
-  /** The organization whose chat the scope menu returns to. */
-  organizationId: string
   /** The open workspace chat's workspace; absent in the organization chat. */
   workspaceId?: string
   scopeName: string
@@ -33,7 +31,6 @@ interface ExtensionHeaderProps {
 }
 
 export function ExtensionHeader({
-  organizationId,
   workspaceId,
   scopeName,
   history,
@@ -65,7 +62,7 @@ export function ExtensionHeader({
           <DropdownMenuItem
             active={!workspaceId}
             disabled={!workspaceId}
-            onSelect={() => router.push(`/extension/o/${encodeURIComponent(organizationId)}`)}
+            onSelect={() => router.push('/extension')}
           >
             Organization chat
           </DropdownMenuItem>

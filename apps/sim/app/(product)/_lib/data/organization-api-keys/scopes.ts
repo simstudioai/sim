@@ -3,13 +3,6 @@ import {
   type OrganizationApiKeyScopeValue,
 } from '@/lib/api/contracts/api-keys'
 
-export type { OrganizationApiKey, OrganizationApiKeyScopeValue } from '@/lib/api/contracts/api-keys'
-export {
-  useCreateOrganizationApiKey,
-  useDeleteOrganizationApiKey,
-  useOrganizationApiKeys,
-} from '@/hooks/queries/organization-api-keys'
-
 const SCOPE_LABELS: Record<OrganizationApiKeyScopeValue, string> = {
   'org-members:read': 'Read organization members',
 }

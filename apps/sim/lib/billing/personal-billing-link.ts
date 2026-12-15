@@ -1,25 +1,18 @@
-import { db } from '@sim/db'
-import { member, organization } from '@sim/db/schema'
-import { asc, eq } from 'drizzle-orm'
+import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 
 /**
  * Where a person manages their own subscription in the product. A personal organization bills its
- * owner, so its Subscription page is theirs. A team member has no personal organization: their own
- * plan sits in General settings of the organization they land on, under Personal billing. Someone
- * in no organization yet goes to the app entry, which creates their first one.
+ * owner, so its Subscription page is theirs, with `subpath` (`credit-usage`) beneath it. A team
+ * member has no personal organization: their own plan sits in General settings of the
+ * organization they land on, under Personal billing, as does everyone's on a deployment without
+ * billing. Someone in no organization yet goes to the app entry, which creates their first one.
  */
-export async function personalBillingPath(userId: string): Promise<string> {
-  const [landing] = await db
-    .select({ organizationId: member.organizationId, kind: organization.kind })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, userId))
-    .orderBy(asc(member.createdAt))
-    .limit(1)
-  if (!landing) return APP_ENTRY_PATH
-  const routes = organizationRoutes(landing.organizationId)
-  return landing.kind === 'personal'
-    ? routes.settingsSection('billing')
-    : routes.settingsSection('general')
+export async function personalBillingPath(userId: string, subpath = ''): Promise<string> {
+  const membership = await getUserOrganization(userId)
+  if (!membership) return APP_ENTRY_PATH
+  const routes = organizationRoutes(membership.organizationId)
+  if (!isBillingEnabled || membership.kind !== 'personal') return routes.settingsSection('general')
+  return routes.settingsSection(subpath ? `billing/${subpath}` : 'billing')
 }

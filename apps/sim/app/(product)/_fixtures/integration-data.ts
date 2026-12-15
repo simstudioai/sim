@@ -1,7 +1,11 @@
 import 'server-only'
 import type { Scenario } from '@/app/(product)/_fixtures'
-import { type ConnectPeople, connectPeople } from '@/app/(product)/_fixtures/connect-data'
+import ninaPhoto from '@/app/(product)/_fixtures/media/attendee-1.jpg'
+import alexPhoto from '@/app/(product)/_fixtures/media/attendee-2.jpg'
+import mayaPhoto from '@/app/(product)/_fixtures/media/attendee-3.jpg'
+import type { FixtureApp, FixtureConnect } from '@/app/(product)/_fixtures/types'
 import { integrationCatalog } from '@/app/(product)/_lib/integrations/catalog.generated'
+import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import type {
   CredentialToolPermissions,
   IntegrationCredential,
@@ -11,21 +15,28 @@ import {
   providerMetadata,
 } from '@/app/(product)/_lib/integrations/metadata.generated'
 
-/** An app as the live Connect directory and app page receive it, with its example credentials. */
-export interface FixtureApp {
-  providerId: string
-  name: string
-  description: string
-  category: string
-  docsUrl: string
-  credentials: IntegrationCredential[]
+/** The person viewing Connect, who holds the example accounts. */
+const viewer: IntegrationPerson = { id: 'emir', name: 'Emir Karabeg', email: 'emir@example.test' }
+const nina: IntegrationPerson = {
+  id: 'nina',
+  name: 'Nina Patel',
+  email: 'nina@example.test',
+  src: ninaPhoto.src,
 }
-
-/** Example Connect data: the apps and the person viewing them. */
-export interface FixtureConnect {
-  apps: FixtureApp[]
-  viewer: ConnectPeople['viewer']
+const alex: IntegrationPerson = {
+  id: 'alex',
+  name: 'Alex Chen',
+  email: 'alex@example.test',
+  src: alexPhoto.src,
 }
+const maya: IntegrationPerson = {
+  id: 'maya',
+  name: 'Maya Thompson',
+  email: 'maya@example.test',
+  src: mayaPhoto.src,
+}
+const daniel: IntegrationPerson = { id: 'daniel', name: 'Daniel Kim', email: 'daniel@example.test' }
+const people = [viewer, nina, alex, maya, daniel]
 
 type AccountMethod = 'oauth' | 'service_account' | 'mcp' | 'slack'
 
@@ -89,8 +100,7 @@ const stress: Record<string, ExampleAccount | null> = {
 
 /** Every catalog app, then each Search provider it lacks, with the viewer's credentials. */
 export function connectFixture(scenario: Scenario): FixtureConnect {
-  const people = connectPeople()
-  if (scenario === 'empty') return { apps: [], viewer: people.viewer }
+  if (scenario === 'empty') return { apps: [], viewer }
   const accounts = scenario === 'full' ? full : stress
   const catalogIds = new Set(integrationCatalog.map((entry) => entry.id))
   const apps: FixtureApp[] = [
@@ -100,7 +110,7 @@ export function connectFixture(scenario: Scenario): FixtureConnect {
       description: entry.description,
       category: entry.category,
       docsUrl: entry.docsUrl,
-      credentials: credentialExamples(entry.id, accounts[entry.id] ?? null, scenario, people),
+      credentials: credentialExamples(entry.id, accounts[entry.id] ?? null, scenario),
     })),
     ...providerMetadata
       .filter((provider) => provider.id in accounts && !catalogIds.has(provider.id))
@@ -110,22 +120,16 @@ export function connectFixture(scenario: Scenario): FixtureConnect {
         description: provider.description,
         category: provider.category,
         docsUrl: provider.setupGuideUrl,
-        credentials: credentialExamples(
-          provider.id,
-          accounts[provider.id] ?? null,
-          scenario,
-          people
-        ),
+        credentials: credentialExamples(provider.id, accounts[provider.id] ?? null, scenario),
       })),
   ]
-  return { apps, viewer: people.viewer }
+  return { apps, viewer }
 }
 
 function credentialExamples(
   appId: string,
   account: ExampleAccount | null,
-  scenario: Scenario,
-  { viewer, people }: ConnectPeople
+  scenario: Scenario
 ): IntegrationCredential[] {
   const member = (id: string, role: 'admin' | 'member', inherited = false) => {
     const person = people.find((entry) => entry.id === id)

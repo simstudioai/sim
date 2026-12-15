@@ -17,4 +17,5 @@ jobs:
       checks: read
     uses: ./.github/workflows/checks.yml
     # The e2e suites read the CI license key that self-hosted enterprise features need.
-    secrets: inherit
+    secrets:
+      SIM_CI_LICENSE_KEY: ${{ secrets.SIM_CI_LICENSE_KEY }}

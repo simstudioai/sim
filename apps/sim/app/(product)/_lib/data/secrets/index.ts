@@ -1,13 +1,3 @@
-export {
-  applyVariableEdits,
-  copySecretName,
-  createEmptyEnvVar,
-  parseEnvVarLine,
-  parseValidEnvVars,
-  type UIEnvironmentVariable,
-  updateEnvVarArray,
-  validateEnvVarKey,
-} from '@/app/(product)/_lib/data/secrets/secret-rows'
 export { isApiClientError } from '@/lib/api/client/errors'
 export type {
   SecretReferenceResourcePayload,
@@ -24,6 +14,16 @@ export {
 } from '@/lib/credentials/client-state'
 export { customToolIdParam, mcpServerIdParam } from '@/lib/settings/search-params'
 export { DELETED_WORKFLOW_LABEL } from '@/lib/workflows/labels'
+export {
+  applyVariableEdits,
+  copySecretName,
+  createEmptyEnvVar,
+  parseEnvVarLine,
+  parseValidEnvVars,
+  type UIEnvironmentVariable,
+  updateEnvVarArray,
+  validateEnvVarKey,
+} from '@/app/(product)/_lib/data/secrets/rows'
 export {
   useSecretReferences,
   useSecretUsage,

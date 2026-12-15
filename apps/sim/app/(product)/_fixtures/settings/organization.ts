@@ -26,5 +26,4 @@ export async function organizationFixture(
       })),
     }
   if (base === '/workspaces') return { workspaces }
-  if (base === '/api/invitations') return { invitations: [] }
 }

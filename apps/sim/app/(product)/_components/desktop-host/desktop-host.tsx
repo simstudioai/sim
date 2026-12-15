@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useSyncExternalStore } from 'react'
 import { type DesktopCommand, observeDesktopTitleBar } from '@sim/desktop-bridge'
-import { getDesktopBridge } from '@/lib/desktop'
+import { getDesktopBridge } from '@/app/(product)/_lib/data/desktop'
 
 const subscribe = () => () => {}
 const web = () => false

@@ -507,7 +507,6 @@ async function main(): Promise<void> {
           ownerUserId: ownerId,
           organizationId,
           externalMemberPolicy: 'keep-external',
-          actor: CONSOLIDATION_ACTOR,
         })
         workspacesAttached += result.attachedWorkspaceIds.length
       } catch (error) {

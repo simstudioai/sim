@@ -9,10 +9,7 @@ import {
 } from '@/lib/api/contracts/workflows'
 import { getMeaningfulWorkflowDescription } from '@/lib/mcp/workflow-tool-schema'
 import { migrateSubblockIds } from '@/lib/workflows/migrations/subblock-migrations'
-import {
-  type ExportWorkflowState,
-  sanitizeForExport,
-} from '@/lib/workflows/sanitization/json-sanitizer'
+import { sanitizeForExport } from '@/lib/workflows/sanitization/json-sanitizer'
 import { sanitizeMalformedSubBlocks } from '@/lib/workflows/sanitization/subblocks'
 import { normalizeImportedVariables } from '@/lib/workflows/variables/parse'
 import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
@@ -137,32 +134,6 @@ export function exportWorkflowToJson(workflowData: WorkflowExportData): string {
 
   const exportState = sanitizeForExport(workflowState)
   return JSON.stringify(exportState, null, 2)
-}
-
-/**
- * Exports multiple workflows to a ZIP file.
- * Workflows are placed at the root level (no folder structure).
- */
-export async function exportWorkflowsToZip(workflows: WorkflowExportData[]): Promise<Blob> {
-  const JSZip = await getJSZip()
-  const zip = new JSZip()
-  const seenFilenames = new Set<string>()
-
-  for (const workflow of workflows) {
-    const jsonContent = exportWorkflowToJson(workflow)
-    const baseName = sanitizePathSegment(workflow.workflow.name)
-    let filename = `${baseName}.json`
-    let counter = 1
-
-    while (seenFilenames.has(filename.toLowerCase())) {
-      filename = `${baseName}-${counter}.json`
-      counter++
-    }
-    seenFilenames.add(filename.toLowerCase())
-    zip.file(filename, jsonContent)
-  }
-
-  return await zip.generateAsync({ type: 'blob' })
 }
 
 /** The longest folder name the API accepts. */

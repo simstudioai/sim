@@ -85,14 +85,6 @@ export function SettingsNavigationProvider({
   )
 }
 
-export function useSettingsNavigationState(): SettingsNavigationState {
-  const state = useContext(SettingsNavigationContext)
-  if (!state) {
-    throw new Error('useSettingsNavigationState must be used within a SettingsNavigationProvider')
-  }
-  return state
-}
-
 /** Embedded surfaces open full settings outside their constrained frame. */
 export function useSettingsNavigationTarget(): '_self' | '_blank' {
   return useContext(SettingsNavigationContext)?.navigationTarget ?? '_self'

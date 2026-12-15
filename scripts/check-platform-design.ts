@@ -1077,8 +1077,9 @@ function resolveSource(file: string, specifier: string): string | null {
  * Walks what the seam actually bundles, past the modules it names directly. A `.tsx` under `@/app`
  * or `@/components` is legacy UI riding in behind a hook, and so is any import of the legacy EMCN
  * barrel. The workflow seam is walked under its own exception; every other seam must reach neither
- * the block, tool or trigger registry nor legacy views, so the workflow and sub-block stores load
- * only by dynamic import outside the workflow seam. The walk starts from every seam module,
+ * the block, tool or trigger registry nor legacy views, by a static or a dynamic import: outside
+ * the workflow seam the canvas stores are reached only through `stores/workflows/canvas`, which
+ * the editor connects. The walk starts from every seam module,
  * `app/(product)/_lib/shared`, and each `platformHostModules` entry, which views import directly. A server-only module is not walked from:
  * it never reaches a browser bundle.
  */

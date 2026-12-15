@@ -31,19 +31,15 @@
         "scripts/platform-e2e/live/support/scripted-agent.ts",
         "background/**/*.ts",
         // People's data layer: the org chart reads its directory, while the import, sync, edit and
-        // provisioning hooks stay for the UI that returns them (Emir, 2026-11-12: "Delete all the UI
-        // for now and keep the logic"). Remove this entry when those hooks have callers or go.
+        // provisioning hooks stay for the UI that returns them (docs/platform-plan.md, People
+        // decision). Remove this entry when those hooks have callers or go.
         "app/(product)/_lib/data/people.ts",
         "app/(product)/_lib/shared/people.ts",
         // Hooks kept after the UI that read them was deleted for not being in the brief: the
-        // workspace Dashboard, Changelog and Tests, and Home's Workspaces (docs/platform-brief.md
-        // L662: "We can leave the apis and libs and schema and hooks intact for now"). Remove each
-        // entry when its UI returns or its logic goes.
-        "hooks/queries/changelog.ts",
+        // workspace Tests and Home's Workspaces (docs/platform-brief.md L662: "APIs, libs, schema
+        // and hooks stay intact for now"). Remove each entry when its UI returns or its logic goes.
         "hooks/queries/workflow-tests.ts",
         "hooks/queries/organization-home.ts",
-        "components/dashboards/search-params.ts",
-        "components/dashboards/use-dashboard-time.ts",
         "scripts/**/*.{ts,tsx}",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",
@@ -73,10 +69,9 @@
         "lib/api/contracts/project-files.ts": ["types"],
         "lib/api/contracts/project-file-folders.ts": ["types"],
         "lib/api/contracts/project-file-lifecycle.ts": ["types"],
-        // Client aliases kept after the workspace Changelog and Tests UI that read them was deleted
-        // (docs/platform-brief.md L662: "We can leave the apis and libs and schema and hooks intact
-        // for now"). Remove each entry when its UI returns.
-        "lib/api/contracts/changelog.ts": ["types"],
+        // Client aliases kept after the workspace Tests UI that read them was deleted
+        // (docs/platform-brief.md L662: "APIs, libs, schema and hooks stay intact for now"). Remove
+        // the entry when its UI returns.
         "lib/api/contracts/workflow-tests.ts": ["types"],
         "sandboxes/index.ts": ["files"],
         "lib/api/contracts/file-copy.ts": ["exports", "types"],

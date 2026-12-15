@@ -3,8 +3,8 @@
 import { Chip } from '@sim/emcn-legacy'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useConsentBanner } from '@/lib/consent/choices'
 import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
-import { useConsentBanner } from '@/app/(product)/_lib/data/cookie-consent'
 
 /** Shared expo-out easing and timings, matching the toast stack's motion. */
 const EASE = [0.22, 1, 0.36, 1] as const
@@ -92,18 +92,12 @@ export function ConsentBanner() {
             </div>
             <div className='flex items-center gap-1'>
               {allowedActions.includes('reject') && (
-                <Chip
-                  variant='border'
-                  onClick={() => void choose('reject')}
-                >
+                <Chip variant='border' onClick={() => void choose('reject')}>
                   Reject all
                 </Chip>
               )}
               {allowedActions.includes('accept') && (
-                <Chip
-                  variant='border'
-                  onClick={() => void choose('accept')}
-                >
+                <Chip variant='border' onClick={() => void choose('accept')}>
                   Accept all
                 </Chip>
               )}

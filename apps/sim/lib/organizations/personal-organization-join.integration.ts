@@ -49,7 +49,10 @@ import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { personalOrganizationAuditOutboxHandlers } from '@/lib/organizations/lifecycle-audit'
 import { PERSONAL_ORGANIZATION_AUDIT_EVENT } from '@/lib/organizations/lifecycle-audit-event'
 import { ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE } from '@/lib/organizations/membership-read'
-import { findCascadingOrganizationContentTx } from '@/lib/organizations/personal'
+import {
+  findCascadingOrganizationContentTx,
+  lockPersonalOrganizationForConversionTx,
+} from '@/lib/organizations/personal'
 import { createPersonalOrganization } from '@/lib/organizations/provision-personal'
 import { createDefaultPersonalWorkspaceInTransaction } from '@/lib/workspaces/create'
 
@@ -507,6 +510,53 @@ describe('joining a team while an invitation into a personal workspace is being 
 
     expect(identityFree).toBe(true)
     expect(joined).toMatchObject({ success: true })
+  })
+})
+
+describe('converting a personal organization while an invitation into it is being accepted', () => {
+  it('queues behind the acceptance before taking the organization and billing locks', async () => {
+    const ownerId = await createUser()
+    const personalId = await personalOrganizationOf(ownerId)
+    const personalWorkspace = await db.transaction((tx) =>
+      createDefaultPersonalWorkspaceInTransaction(tx, {
+        userId: ownerId,
+        userName: 'Join Test',
+        personalOrganizationId: personalId,
+      })
+    )
+
+    const {
+      release,
+      settled: acceptance,
+      holderPid,
+    } = await holdOpen((tx) =>
+      acquireInvitationMutationLocks(tx, {
+        invitationIds: [],
+        workspaceIds: [personalWorkspace.id],
+      })
+    )
+    const conversion = db.transaction((tx) => lockPersonalOrganizationForConversionTx(tx, ownerId))
+    await waitForBackendBlockedBy(db, holderPid)
+    const [organizationFree, identityFree] = await db.transaction(async (tx) => [
+      await tryAcquireAdvisoryXactLock(
+        tx,
+        'organization_mutation',
+        `organization-mutation:${personalId}`
+      ),
+      await tryAcquireAdvisoryXactLock(
+        tx,
+        'user_billing_identity',
+        `user-billing-identity:${ownerId}`
+      ),
+    ])
+    release()
+    await acceptance
+
+    expect({ organizationFree, identityFree }).toEqual({
+      organizationFree: true,
+      identityFree: true,
+    })
+    expect(await conversion).toBe(personalId)
   })
 })
 

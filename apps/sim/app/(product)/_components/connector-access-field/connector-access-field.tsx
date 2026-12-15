@@ -79,6 +79,8 @@ interface ConnectorAccessFieldProps {
   footer?: ReactNode
   /** Saves the form before Set up Slack leaves the page. */
   onSetupNavigate?: () => void
+  /** Only the Slack setup notice, for a new source whose method an earlier step chose. */
+  setupNoticeOnly?: boolean
 }
 
 /**
@@ -101,6 +103,7 @@ export function ConnectorAccessField({
   allowWorkspace,
   footer,
   onSetupNavigate,
+  setupNoticeOnly = false,
 }: ConnectorAccessFieldProps) {
   const surface = useSurfaceScope()
   const field = useConnectorAccessField({
@@ -113,6 +116,25 @@ export function ConnectorAccessField({
     allowAdmin,
     allowWorkspace,
   })
+  /** The organization's Slack app, where the credential group members connect through lives. */
+  const slackSetupHref = surfaceHref(surface, '/settings/search-slack')
+  const slackSetup = !field.showSlackSetup ? null : field.accountsQuery.isError ? (
+    <FailureNotice
+      message='Could not check Slack setup.'
+      retrying={field.accountsQuery.isFetching}
+      onRetry={() => void field.accountsQuery.refetch()}
+    />
+  ) : field.accountsQuery.isSuccess && !field.configured ? (
+    <InlineNotice
+      message='Members connect through your organization’s Slack app. Set it up first.'
+      action={
+        <Button variant='outline' size='sm' href={slackSetupHref} onClick={onSetupNavigate}>
+          Set up Slack
+        </Button>
+      }
+    />
+  ) : null
+  if (setupNoticeOnly) return slackSetup
   if (field.hidden) return null
   if (field.singleMode)
     return canAdmin && footer ? <div className={styles.footer}>{footer}</div> : null
@@ -123,9 +145,6 @@ export function ConnectorAccessField({
       : accessMode === 'workspace'
         ? 'Everyone in this workspace can search these documents.'
         : undefined
-  /** The organization's Slack app, where the credential group members connect through lives. */
-  const slackSetupHref = surfaceHref(surface, '/settings/search-slack')
-
   return (
     <DetailsField label={label}>
       <div className={styles.field}>
@@ -165,23 +184,7 @@ export function ConnectorAccessField({
             {notice}
           </span>
         )}
-        {field.showSlackSetup &&
-          (field.accountsQuery.isError ? (
-            <FailureNotice
-              message='Could not check Slack setup.'
-              retrying={field.accountsQuery.isFetching}
-              onRetry={() => void field.accountsQuery.refetch()}
-            />
-          ) : field.accountsQuery.isSuccess && !field.configured ? (
-            <InlineNotice
-              message='Members connect through your organization’s Slack app. Set it up first.'
-              action={
-                <Button variant='outline' size='sm' href={slackSetupHref} onClick={onSetupNavigate}>
-                  Set up Slack
-                </Button>
-              }
-            />
-          ) : null)}
+        {slackSetup}
         {canAdmin && footer}
       </div>
     </DetailsField>

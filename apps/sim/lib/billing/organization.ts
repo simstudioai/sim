@@ -108,8 +108,7 @@ const PENDING_WORKSPACE_ATTACH_KEY = 'teamPlanWorkspacesPending'
 /** Attaches the buyer's workspaces to their team and clears the pending marker; throws on failure. */
 async function attachAndClearPendingTeamPlanWorkspaces(
   ownerUserId: string,
-  organizationId: string,
-  actor: PersonalOrganizationAuditActor
+  organizationId: string
 ): Promise<void> {
   await attachOwnedWorkspacesToOrganization({
     ownerUserId,
@@ -117,7 +116,6 @@ async function attachAndClearPendingTeamPlanWorkspaces(
     externalMemberPolicy: 'keep-external',
     includeArchived: true,
     skipSplitProjects: true,
-    actor,
   })
   await clearPendingTeamPlanWorkspaces(organizationId)
 }
@@ -151,7 +149,7 @@ async function attachPendingTeamPlanWorkspaces(
   actor: PersonalOrganizationAuditActor
 ): Promise<void> {
   try {
-    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId, actor)
+    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId)
   } catch (error) {
     logger.error("Failed to attach the Team buyer's workspaces; queued a retry", {
       ownerUserId,
@@ -232,7 +230,7 @@ export const teamPlanWorkspaceAttachOutboxHandlers: OutboxHandlerRegistry = {
       await clearPendingTeamPlanWorkspaces(organizationId)
       return
     }
-    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId, actor)
+    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId)
   },
 }
 
@@ -506,9 +504,9 @@ export async function ensureOrganizationForTeamSubscriptionTx(
   tx: DbTransaction,
   subscription: SubscriptionData & { workspaceIdsToAttach: string[] },
   actor: PersonalOrganizationAuditActor
-): Promise<SubscriptionData & { usageLimitUserIds: string[] }> {
+): Promise<SubscriptionData> {
   if (!isOrgPlan(subscription.plan)) {
-    return { ...subscription, usageLimitUserIds: [] }
+    return subscription
   }
 
   const [referencedOrganization] = await tx
@@ -526,7 +524,6 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     return {
       ...subscription,
       referenceId: referencedOrganization.id,
-      usageLimitUserIds: [],
     }
   }
 
@@ -615,19 +612,14 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     .set({ referenceId: organizationId })
     .where(eq(subscriptionTable.id, subscription.id))
 
-  const attached = await attachOwnedWorkspacesToOrganizationTx(tx, {
+  await attachOwnedWorkspacesToOrganizationTx(tx, {
     ownerUserId: userId,
     organizationId,
     workspaceIds: subscription.workspaceIdsToAttach,
     includeArchived: true,
-    actor,
   })
 
-  return {
-    ...subscription,
-    referenceId: organizationId,
-    usageLimitUserIds: attached.usageLimitUserIds,
-  }
+  return { ...subscription, referenceId: organizationId }
 }
 
 /**

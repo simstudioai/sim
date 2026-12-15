@@ -13,7 +13,8 @@ interface CanvasMenuProps {
   onRedo: () => void
   onPaste: () => void
   onAddBlock: () => void
-  onAutoLayout: () => void
+  /** The shared Auto layout action, with its own guards. */
+  autoLayout: { run: () => unknown; disabled: boolean; disabledReason?: string }
   onFitToView: () => void
   onOpenLogs: () => void
   onOpenSearchReplace: () => void
@@ -25,8 +26,6 @@ interface CanvasMenuProps {
   canAdmin?: boolean
   canUndo?: boolean
   canRedo?: boolean
-  /** Whether the workflow has locked blocks (disables auto-layout) */
-  hasLockedBlocks?: boolean
   /** Whether all blocks in the workflow are locked */
   allBlocksLocked?: boolean
   /** Whether the workflow has any blocks */
@@ -45,7 +44,7 @@ export function CanvasMenu({
   onRedo,
   onPaste,
   onAddBlock,
-  onAutoLayout,
+  autoLayout,
   onFitToView,
   onOpenLogs,
   onOpenSearchReplace,
@@ -57,7 +56,6 @@ export function CanvasMenu({
   canAdmin = false,
   canUndo = false,
   canRedo = false,
-  hasLockedBlocks = false,
   allBlocksLocked = false,
   hasBlocks = false,
 }: CanvasMenuProps) {
@@ -105,10 +103,10 @@ export function CanvasMenu({
       {
         id: 'auto-layout',
         label: 'Auto layout',
-        disabled: disableEdit || hasLockedBlocks,
-        disabledReason: hasLockedBlocks ? 'Unlock blocks to use auto layout' : undefined,
+        disabled: autoLayout.disabled,
+        disabledReason: autoLayout.disabledReason,
         onSelect: () => {
-          onAutoLayout()
+          void autoLayout.run()
           onClose()
         },
       },

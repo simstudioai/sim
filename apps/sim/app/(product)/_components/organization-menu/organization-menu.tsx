@@ -4,16 +4,14 @@ import { type RefObject, useRef, useState } from 'react'
 import { ActivityRow } from '@sim/emcn/activity-row'
 import { Avatar } from '@sim/emcn/avatar'
 import { Button } from '@sim/emcn/button'
-import { Dialog } from '@sim/emcn/dialog'
 import { MenuItem } from '@sim/emcn/menu'
 import { Popover } from '@sim/emcn/popover'
-import { RecipientField } from '@sim/emcn-platform/workspace-fields'
 import dynamic from 'next/dynamic'
 import styles from '@/app/(product)/_components/organization-menu/organization-menu.module.css'
 import type { ShellData, ShellOrganizationActions } from '@/app/(product)/_lib/data/models/shell'
 import { plural } from '@/app/(product)/_lib/shared/plural'
 
-/** Lazy because its form reads real data, which a fixture session never loads. */
+/** Lazy, as only an administrator who opens Invite needs its form. */
 const OrganizationInviteModal = dynamic(
   () =>
     import('@/app/(product)/_components/invite-modal/invite-modal').then(
@@ -83,7 +81,7 @@ export function OrganizationMenu({
                 organization ? plural(organization.memberCount, 'person', 'people') : undefined
               }
               actions={
-                (!actions || actions.canInvite) && (
+                actions?.canInvite && (
                   <Button
                     variant='outline'
                     onClick={() => {
@@ -107,22 +105,12 @@ export function OrganizationMenu({
           />
         </div>
       </Popover>
-      {actions ? (
-        invite && <OrganizationInviteModal open={invite} onOpenChange={onInviteChange} />
-      ) : (
-        <Dialog
-          title='Invite people'
+      {invite && actions && (
+        <OrganizationInviteModal
           open={invite}
           onOpenChange={onInviteChange}
-          confirmLabel='Send invites'
-          confirmDisabled
-        >
-          <RecipientField
-            label='Email addresses'
-            name='recipients'
-            placeholder='name@company.com'
-          />
-        </Dialog>
+          canInvite={actions.canInvite}
+        />
       )}
     </>
   )

@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation'
-import { getSession } from '@/lib/auth'
 import { parseUpgradeReason, UPGRADE_REASON_PARAM } from '@/lib/billing/upgrade-reasons'
-import { organizationRoutes } from '@/lib/navigation/paths'
-import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
+import { WORKSPACES_PATH, withQuery } from '@/lib/navigation/paths'
+import { landingSettingsHref, requireViewer } from '@/lib/settings/landing'
 
 /**
  * Public upgrade entry, for callers that cannot know an organization — a self-hosted deployment
@@ -15,21 +14,9 @@ export default async function UpgradePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const [session, params] = await Promise.all([getSession(), searchParams])
-
-  const reason = parseUpgradeReason(params)
-  const reasonQuery = reason ? `${UPGRADE_REASON_PARAM}=${reason}` : ''
-
-  if (!session?.user) {
-    const callbackUrl = reasonQuery ? `/upgrade?${reasonQuery}` : '/upgrade'
-    redirect(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)
-  }
-
-  const organizationId = await getViewerOrganizationId(session.user.id)
-  if (!organizationId) {
-    redirect(`/workspace?redirect=upgrade${reasonQuery ? `&${reasonQuery}` : ''}`)
-  }
-
-  const plans = organizationRoutes(organizationId).settingsSection('billing/plans')
-  redirect(reasonQuery ? `${plans}?${reasonQuery}` : plans)
+  const reason = parseUpgradeReason(await searchParams)
+  const query = new URLSearchParams(reason ? { [UPGRADE_REASON_PARAM]: reason } : {})
+  const userId = await requireViewer('/upgrade', query)
+  const plans = await landingSettingsHref({ user: { id: userId } }, 'billing/plans')
+  redirect(withQuery(plans ?? `${WORKSPACES_PATH}?redirect=upgrade`, query))
 }

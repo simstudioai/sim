@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { getErrorMessage } from '@sim/utils/errors'
+import { getErrorMessage, toError } from '@sim/utils/errors'
 import { isEqual } from 'es-toolkit'
 import type {
   ConnectorAccessMode,
@@ -406,12 +406,23 @@ export function useConnectorSettingsForm({
     (!showGitLabPermissions || gitlabPermissions.complete)
 
   /**
-   * Saves the settings. A refusal rejects with the server's reason, which the caller shows while
-   * keeping the edits; `error` is for the connection-method change, which has no save of its own.
+   * Saves the settings and resolves whether they were saved: a cancelled request resolves `false`.
+   * A refusal rejects with the server's reason, which the caller shows while keeping the edits;
+   * `error` is for the connection-method change, which has no save of its own.
    */
-  async function save() {
-    if (!canSave) return
+  async function save(): Promise<boolean> {
+    if (!canSave) return false
     setError(null)
+    try {
+      await persist()
+      return true
+    } catch (failure) {
+      if (toError(failure).name === 'AbortError') return false
+      throw failure
+    }
+  }
+
+  async function persist() {
     const updates: UpdateConnectorBody = {}
     if (showGitLabPermissions && gitlabPermissions.dirty) {
       updates.permissionConfig = gitlabPermissions.input
@@ -531,7 +542,6 @@ export function useConnectorSettingsForm({
     allowMembers,
     availability,
     accessDirty,
-    accessModeChanged,
     accessComplete,
     accessSetupHint,
     isContentCredentialChange,

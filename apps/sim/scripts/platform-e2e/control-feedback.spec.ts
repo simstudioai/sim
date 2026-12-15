@@ -27,17 +27,21 @@ test('a notice stays actionable while hovered and can be reopened after its feed
     'data-edges',
     'end'
   )
-  await page.getByRole('button', { name: 'Organization menu' }).click()
-  const inviteShadow = await page
-    .getByRole('button', { name: 'Invite', exact: true })
-    .evaluate((button) => getComputedStyle(button).boxShadow)
-  await page.keyboard.press('Escape')
+  // The outline ring a shadow-border control paints, read from the token the tray surface uses.
+  const outlineShadow = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.boxShadow = 'var(--shadow-outline)'
+    document.querySelector('[data-emcn]')?.append(probe)
+    const shadow = getComputedStyle(probe).boxShadow
+    probe.remove()
+    return shadow
+  })
   // A notice card adds no elevation of its own: it is as flat as the dashboard it sits over, and the
   // stack's surface carries the popover's.
   const flatShadow = await page
     .getByRole('region', { name: 'Home dashboard' })
     .evaluate((region) => getComputedStyle(region).boxShadow)
-  expect(flatShadow).not.toBe(inviteShadow)
+  expect(flatShadow).not.toBe(outlineShadow)
   await page.clock.install()
   await page.getByRole('button', { name: 'Customize Home' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Email', exact: true }).click()
@@ -63,7 +67,7 @@ test('a notice stays actionable while hovered and can be reopened after its feed
     await expect(card).toHaveCSS('box-shadow', flatShadow)
   }
   const surface = viewport.locator('..')
-  await expect(surface).toHaveCSS('box-shadow', inviteShadow)
+  await expect(surface).toHaveCSS('box-shadow', outlineShadow)
 
   // Sample just below the scrolling edge, where the shadow falls on the page.
   const clip = await viewport.evaluate((element) => {

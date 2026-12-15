@@ -18,13 +18,6 @@ export function loginHref(callbackUrl: string): string {
 }
 
 /**
- * The public homepage, even for a signed-in viewer (Sim Cloud serves the website there;
- * self-hosted has none and sends the viewer to the app). `/` is answered outside the app
- * router, so navigate to it with a document navigation, never `router.push`.
- */
-export const LANDING_HREF = '/?home'
-
-/**
  * The workspace picker: resolves to the viewer's most recent workspace. Use it only
  * where the viewer explicitly asked for workspaces; the default landing is
  * {@link APP_ENTRY_PATH}.
@@ -33,6 +26,9 @@ export const WORKSPACES_PATH = '/workspace'
 
 /** Opens full settings in the viewer's most recent accessible workspace. */
 export const WORKSPACE_SETTINGS_PATH = `${WORKSPACES_PATH}?redirect=settings`
+
+/** Opens API keys, personal ones beside the workspace's, in the viewer's most recent workspace. */
+export const WORKSPACE_API_KEYS_PATH = `${WORKSPACES_PATH}?redirect=api-keys`
 
 /** A workspace itself; its route opens the page `workspaceHome` names for the server's data. */
 export function workspaceEntry(workspaceId: string) {

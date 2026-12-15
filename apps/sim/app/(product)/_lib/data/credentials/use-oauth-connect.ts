@@ -176,8 +176,7 @@ export function useOAuthConnect({
   const userName = session?.user?.name
 
   const providerName =
-    serviceName ??
-    resolveServiceName(provider ?? providerId, serviceId ?? providerId)
+    serviceName ?? resolveServiceName(provider ?? providerId, serviceId ?? providerId)
 
   const clientConfiguration = getServiceConfigByProviderId(providerId)?.clientConfiguration
   const clientFields: readonly OAuthClientField[] = clientConfiguration?.fields ?? []

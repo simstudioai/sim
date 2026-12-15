@@ -82,7 +82,10 @@ export async function reconcileChatStreamMarkers(
           .from(copilotRuns)
           .where(
             and(
-              inArray(copilotRuns.streamId, orphaned.map((candidate) => candidate.streamId)),
+              inArray(
+                copilotRuns.streamId,
+                orphaned.map((candidate) => candidate.streamId)
+              ),
               notInArray(copilotRuns.status, ['complete', 'error', 'cancelled']),
               isDurableStreamRun(copilotRuns.requestContext)
             )

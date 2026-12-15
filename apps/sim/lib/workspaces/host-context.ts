@@ -30,21 +30,13 @@ async function resolveWorkspaceHostContextForViewer(
   /**
    * The host is the paying organization. A workspace in a personal organization is hosted by its
    * billed account, exactly as an organization-less workspace was, so every billing, upgrade and
-   * organization-feature decision made from this context keeps treating it as personal. The payer
-   * is the workspace's organization or none, so its access is read alongside and kept only for a
-   * paying organization.
+   * organization-feature decision made from this context keeps treating it as personal.
    */
-  const workspaceOrganizationId = access.workspace.organizationId
-  const [ownerBilling, workspaceOrganizationAccess] = await Promise.all([
-    getWorkspaceOwnerSubscriptionAccess(workspaceId),
-    workspaceOrganizationId ? getOrganizationSettingsAccess(workspaceOrganizationId, userId) : null,
-  ])
+  const ownerBilling = await getWorkspaceOwnerSubscriptionAccess(workspaceId)
   const hostOrganizationId = ownerBilling.organizationId
-  const hostOrganizationAccess = !hostOrganizationId
-    ? { role: null, isMember: false, isAdmin: false }
-    : hostOrganizationId === workspaceOrganizationId && workspaceOrganizationAccess
-      ? workspaceOrganizationAccess
-      : await getOrganizationSettingsAccess(hostOrganizationId, userId)
+  const hostOrganizationAccess = hostOrganizationId
+    ? await getOrganizationSettingsAccess(hostOrganizationId, userId)
+    : { role: null, isMember: false, isAdmin: false }
   const [credentialGroupsAvailable, knowledgeAccess, organizationSearch, chat] = await Promise.all([
     hostOrganizationId
       ? isScopedCredentialGroupsAvailable({

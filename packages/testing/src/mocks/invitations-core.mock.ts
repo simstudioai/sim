@@ -36,7 +36,6 @@ export const invitationsCoreMockFns = {
   mockRejectInvitation: vi.fn(),
   mockRevokeInvitationAsAdmin: vi.fn(),
   mockRevokeInvitationWorkspaceGrantTx: vi.fn(),
-  mockListPendingInvitationsForEmail: vi.fn(),
   mockListInvitationsForWorkspaces: vi.fn(),
 }
 
@@ -65,6 +64,5 @@ export const invitationsCoreMock = {
   rejectInvitation: invitationsCoreMockFns.mockRejectInvitation,
   revokeInvitationAsAdmin: invitationsCoreMockFns.mockRevokeInvitationAsAdmin,
   revokeInvitationWorkspaceGrantTx: invitationsCoreMockFns.mockRevokeInvitationWorkspaceGrantTx,
-  listPendingInvitationsForEmail: invitationsCoreMockFns.mockListPendingInvitationsForEmail,
   listInvitationsForWorkspaces: invitationsCoreMockFns.mockListInvitationsForWorkspaces,
 }

@@ -3,6 +3,7 @@
 import { FailureNotice } from '@sim/emcn/status'
 import { SecretRows } from '@/app/(product)/_components/secrets-editor/secret-rows'
 import { setRecordValue, useWorkspaceSecrets } from '@/app/(product)/_lib/data/secrets'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { useWorkspaceSettingsSection } from '@/app/(product)/_lib/data/workspace-settings'
 
 export interface WorkspaceSecretsProps {
@@ -16,8 +17,8 @@ export interface WorkspaceSecretsProps {
  * as a pending create request.
  */
 export function WorkspaceSecrets({ workspaceId, onViewDetails }: WorkspaceSecretsProps) {
-  const { canMutate, permission } = useWorkspaceSettingsSection(workspaceId, 'secrets')
-  const secrets = useWorkspaceSecrets(workspaceId, permission === 'admin')
+  const { canMutate } = useWorkspaceSettingsSection(workspaceId, 'secrets')
+  const secrets = useWorkspaceSecrets(workspaceId, useWorkspaceRole(workspaceId).canAdmin)
 
   if (secrets.failed)
     return (

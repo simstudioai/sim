@@ -48,7 +48,6 @@ import { ChipCopyInput } from '../chip-copy-input/chip-copy-input'
 import { ChipDropdown, type ChipDropdownOption } from '../chip-dropdown/chip-dropdown'
 import { ChipEmailsInput, type ChipEmailsInputProps } from '../chip-emails-input/chip-emails-input'
 import { ChipInput } from '../chip-input/chip-input'
-import { ChipSwitch } from '../chip-switch/chip-switch'
 import { ChipTextarea } from '../chip-textarea/chip-textarea'
 import { Label } from '../label/label'
 import { focusFirstTextInputIn, isElementVisible } from '../modal/auto-focus'
@@ -372,72 +371,6 @@ const ChipModalHeader = React.forwardRef<HTMLDivElement, ChipModalHeaderProps>(
 )
 
 ChipModalHeader.displayName = 'ChipModalHeader'
-
-/** Tab entry for {@link ChipModalTabs}. */
-interface ChipModalTab {
-  /** Stable value used to track the active tab. */
-  value: string
-  /** Visible tab label. */
-  label: React.ReactNode
-  /** Optional leading icon rendered before the label. */
-  icon?: React.ComponentType<{ className?: string }>
-}
-
-interface ChipModalTabsProps {
-  /** Tab definitions in display order. */
-  tabs: ReadonlyArray<ChipModalTab>
-  /** Currently-active tab value. */
-  value: string
-  /** Called with the next tab value when a tab is selected. */
-  onChange: (value: string) => void
-  /** Optional accessible label for the underlying radio group. */
-  'aria-label'?: string
-  /** Forwarded to the switch container. */
-  className?: string
-}
-
-/**
- * Tab switcher for tabbed modals, rendered as a {@link ChipSwitch} segmented
- * control so the chrome reads as a single pill — `--surface` trough with the
- * active tab a clean lifted surface — instead of loose floating chips. Render
- * it at the top of a `ChipModalBody`; the consumer renders the active tab's
- * content conditionally below.
- *
- * Reusing `ChipSwitch` keeps every tabbed modal visually identical to the
- * segmented toggles elsewhere in the app (e.g. the billing-period switch),
- * including the `w-fit` trough that hugs its tabs in a flex column.
- *
- * @example
- * ```tsx
- * <ChipModalBody>
- *   <ChipModalTabs
- *     tabs={[{ value: 'settings', label: 'Settings' }, { value: 'documents', label: 'Documents' }]}
- *     value={tab}
- *     onChange={setTab}
- *   />
- *   {tab === 'settings' ? <SettingsFields /> : <DocumentsList />}
- * </ChipModalBody>
- * ```
- */
-function ChipModalTabs({
-  tabs,
-  value,
-  onChange,
-  'aria-label': ariaLabel,
-  className,
-}: ChipModalTabsProps) {
-  return (
-    <ChipSwitch
-      value={value}
-      onChange={onChange}
-      aria-label={ariaLabel}
-      options={tabs.map((tab) => ({ value: tab.value, label: tab.label, icon: tab.icon }))}
-      className={cn('shrink-0', className)}
-    />
-  )
-}
-
-ChipModalTabs.displayName = 'ChipModalTabs'
 
 /**
  * Body container. Applies the panel's standard vertical spacing between
@@ -1183,7 +1116,7 @@ type ChipModalFooterAction = ChipModalFooterActionBase &
 /**
  * Escape hatch for the left-docked footer cluster: renders the given node in
  * place of a declarative action Chip. Reserve it for chip-chrome controls
- * (`ChipTimePicker`, `ChipDropdown`, ...) so the footer
+ * (`ChipDropdown`, ...) so the footer
  * stays visually canonical — the cluster's `gap-2` alone sets the rhythm, as
  * it does for the footer's own Chips, so the control must carry no outer
  * margin. The primary action stays declarative by design; only
@@ -1763,5 +1696,4 @@ export {
   ChipModalField,
   ChipModalFooter,
   ChipModalHeader,
-  ChipModalTabs,
 }

@@ -67,11 +67,7 @@ export function InviteModal({
     }
   }
 
-  const roleOptions = inWorkspace
-    ? WORKSPACE_ROLE_OPTIONS
-    : isOrganizationAdmin
-      ? ORGANIZATION_ROLE_OPTIONS
-      : ORGANIZATION_ROLE_OPTIONS.slice(0, 1)
+  const roleOptions = inWorkspace ? WORKSPACE_ROLE_OPTIONS : ORGANIZATION_ROLE_OPTIONS
   let grant: InviteRole | null = null
   if (inWorkspace && isWorkspacePermission(role)) grant = { kind: 'workspace', permission: role }
   if (!inWorkspace && isAssignableOrganizationRole(role)) grant = { kind: 'organization', role }
@@ -128,10 +124,16 @@ export function InviteModal({
 interface OrganizationInviteModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The entry's own invite rule, so the modal never disagrees with the button that opened it. */
+  canInvite: boolean
 }
 
 /** The organization-wide invite, for the entries inside the organization's own surface. */
-export function OrganizationInviteModal({ open, onOpenChange }: OrganizationInviteModalProps) {
+export function OrganizationInviteModal({
+  open,
+  onOpenChange,
+  canInvite,
+}: OrganizationInviteModalProps) {
   const { organization, viewer } = useOrganization()
   return (
     <InviteModal
@@ -139,11 +141,7 @@ export function OrganizationInviteModal({ open, onOpenChange }: OrganizationInvi
       onOpenChange={onOpenChange}
       organizationId={organization.id}
       isOrganizationAdmin={viewer.isAdmin}
-      disabledReason={
-        viewer.isAdmin && viewer.canInviteMembers
-          ? null
-          : 'Invitations are turned off for this organization'
-      }
+      disabledReason={canInvite ? null : 'Invitations are turned off for this organization'}
     />
   )
 }

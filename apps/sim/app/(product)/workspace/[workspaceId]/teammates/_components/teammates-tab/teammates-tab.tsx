@@ -32,6 +32,7 @@ import {
   type WorkspaceTeammate,
   workspaceRoleLockReason,
 } from '@/app/(product)/_lib/data/teammates'
+import { useWorkspaceRole } from '@/app/(product)/_lib/data/workspace-capabilities'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
 import {
   isWorkspacePermission,
@@ -121,14 +122,17 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
   const host = useWorkspaceHostContextQuery(workspaceId)
   const viewerId = useSession().data?.user?.id
   const { data: workspaces } = useWorkspacesQuery()
+  const { canAdmin: canManage } = useWorkspaceRole(workspaceId)
   const { inviteDisabledReason, isInvitationsDisabled } = useWorkspaceInvitePolicy(workspaceId)
+  const inviteBlockedReason = isInvitationsDisabled
+    ? (inviteDisabledReason ?? 'Invitations are turned off for this workspace')
+    : null
   const resendInvitation = useResendWorkspaceInvitation()
   const cancelInvitation = useCancelWorkspaceInvitation()
   const removeMember = useRemoveWorkspaceMember()
   const updatePermissions = useUpdateWorkspacePermissions()
 
   const hostContext = host.data
-  const canManage = hostContext?.viewer.permission === 'admin'
   const workspace = workspaces?.find((candidate) => candidate.id === workspaceId)
   const organizationId = workspace?.organizationId ?? null
 
@@ -195,7 +199,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
     <Button
       variant='outline'
       disabled={isInvitationsDisabled}
-      disabledReason={inviteDisabledReason ?? 'Invitations are turned off for this workspace'}
+      disabledReason={inviteBlockedReason ?? undefined}
       onClick={() => setInviting(true)}
     >
       Invite
@@ -321,11 +325,7 @@ export function TeammatesTab({ workspaceId }: TeammatesTabProps) {
               hostContext?.hostOrganizationId === organizationId &&
               hostContext.viewer.isHostOrganizationAdmin
           )}
-          disabledReason={
-            isInvitationsDisabled
-              ? (inviteDisabledReason ?? 'Invitations are turned off for this workspace')
-              : null
-          }
+          disabledReason={inviteBlockedReason}
         />
       )}
     </LiveWorkspacePage>

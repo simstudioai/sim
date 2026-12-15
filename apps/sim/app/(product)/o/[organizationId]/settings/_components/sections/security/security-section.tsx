@@ -147,11 +147,6 @@ function SessionPolicySection({ organizationId }: { organizationId: string }) {
   )
 }
 
-/** Only administrators open Security, and the count is withheld only from other members. */
-function membersWithoutTwoFactor(policy: OrganizationTwoFactorPolicy): number {
-  return policy.membersWithoutTwoFactor ?? 0
-}
-
 function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy): string {
   if (!policy.isEntitled) {
     return policy.requireTwoFactor
@@ -161,7 +156,8 @@ function describeTwoFactorPolicy(policy: OrganizationTwoFactorPolicy): string {
   if (!policy.requireTwoFactor && !policy.viewerHasTwoFactor) {
     return 'Set up two-factor authentication in Preferences before requiring it'
   }
-  const missing = membersWithoutTwoFactor(policy)
+  // Only administrators open Security; the count is withheld only from other members.
+  const missing = policy.membersWithoutTwoFactor ?? 0
   if (missing === 0) return 'Every member has set up two-factor authentication'
   return policy.requireTwoFactor
     ? `${plural(missing, 'member')} will be asked to set it up when they next sign in`
@@ -195,7 +191,7 @@ function TwoFactorSection({ organizationId }: { organizationId: string }) {
   return (
     <SettingsRead query={query} failureMessage='Failed to load the two-factor requirement'>
       {(policy) => {
-        const missing = membersWithoutTwoFactor(policy)
+        const missing = policy.membersWithoutTwoFactor ?? 0
         return (
           <SettingsSection title='Two-factor authentication'>
             <SwitchRow

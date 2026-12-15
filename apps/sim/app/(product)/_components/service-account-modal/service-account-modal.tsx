@@ -180,15 +180,16 @@ function KeyFormModal({
     initialDescription: replacedAccount?.description,
     reconnectCredentialId: replacedAccount?.credentialId,
   })
+  const verb = replacedAccount ? 'Reconnect' : 'Add'
   const subject = `${form.vendorName ?? serviceName} ${form.connectNoun}`
 
   return (
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      verb={replacedAccount ? 'Reconnect' : 'Add'}
-      subject={subject}
-      noun={form.connectNoun}
+      title={`${verb} ${subject}`}
+      confirmLabel={`${verb} ${form.connectNoun}`}
+      pendingLabel={replacedAccount ? 'Reconnecting…' : 'Adding…'}
       pending={form.isPending}
       confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}

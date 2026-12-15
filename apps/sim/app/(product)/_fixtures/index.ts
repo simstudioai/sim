@@ -100,11 +100,6 @@ export async function loadConversationData(scenario: Scenario) {
 export async function loadConnectFixture(scenario: Scenario) {
   return (await import('@/app/(product)/_fixtures/integration-data')).connectFixture(scenario)
 }
-export async function loadIntegrationCatalogEntry(scenario: Scenario, providerId?: string) {
-  if (scenario === 'empty' || !providerId) return null
-  const { integrationCatalog } = await import('@/app/(product)/_lib/integrations/catalog.generated')
-  return integrationCatalog.find((entry) => entry.id === providerId) ?? null
-}
 export async function loadPanelData(scenario: Scenario) {
   return (await import('@/app/(product)/_fixtures/panel-data')).panelScenarios[scenario]
 }

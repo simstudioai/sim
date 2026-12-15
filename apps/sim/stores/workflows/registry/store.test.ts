@@ -70,7 +70,11 @@ vi.mock('@/hooks/queries/deployments', () => ({
 
 import * as requestModule from '@/lib/api/client/request'
 import * as getQueryClientModule from '@/hooks/queries/utils/get-query-client'
+import { useVariablesStore } from '@/stores/variables/store'
+import * as canvasModule from '@/stores/workflows/canvas'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
+import { useSubBlockStore } from '@/stores/workflows/subblock/store'
+import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 /**
  * Spy on the real module namespaces instead of vi.mock: under `isolate: false`
@@ -81,7 +85,14 @@ import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
  */
 let mockRequestJson: MockInstance<typeof requestModule.requestJson>
 let getQueryClientSpy: MockInstance<typeof getQueryClientModule.getQueryClient>
+let getCanvasStoresSpy: MockInstance<typeof canvasModule.getCanvasStores>
 beforeEach(() => {
+  getCanvasStoresSpy = vi.spyOn(canvasModule, 'getCanvasStores').mockReturnValue({
+    workflow: useWorkflowStore,
+    subBlock: useSubBlockStore,
+    variables: useVariablesStore,
+    syncLocalDraftFromServer: vi.fn(),
+  })
   mockRequestJson = vi.spyOn(requestModule, 'requestJson')
   getQueryClientSpy = vi
     .spyOn(getQueryClientModule, 'getQueryClient')
@@ -91,6 +102,7 @@ beforeEach(() => {
 afterAll(() => {
   mockRequestJson.mockRestore()
   getQueryClientSpy.mockRestore()
+  getCanvasStoresSpy.mockRestore()
 })
 
 function makeEnvelope(overrides: Record<string, unknown> = {}) {
@@ -222,7 +234,7 @@ describe('registry store loadWorkflowState (collapsed cache)', () => {
     })
   })
 
-  it('drops an activation whose workspace changed while the canvas store was loading', async () => {
+  it('drops an activation whose workspace changed while its state was loading', async () => {
     mockRequestJson.mockResolvedValue({ data: makeEnvelope() })
 
     const activation = useWorkflowRegistry.getState().setActiveWorkflow('wf-1')

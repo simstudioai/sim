@@ -28,6 +28,10 @@ export {
   reindexToolCanonicalModes,
   resolveDependencyValue,
 } from '@/lib/workflows/subblocks/visibility'
+export {
+  clearDependentToolParams,
+  getParamsForToolOperation,
+} from '@/lib/workflows/tool-input/param-dependents'
 export { isUserSuppliedToolParam } from '@/lib/workflows/tool-input/param-visibility'
 export {
   buildToolSubBlockId,
@@ -39,10 +43,6 @@ export {
   getAgentToolUsageControlMode,
   resolveAgentToolUsageControl,
 } from '@/lib/workflows/tool-input/usage-control'
-export {
-  clearDependentToolParams,
-  getParamsForToolOperation,
-} from '@/app/(product)/_lib/data/workflow-editor/tool-input/param-dependents'
 export {
   isAgentToolBlock,
   isCustomToolAlreadySelected,
@@ -66,7 +66,6 @@ export {
 } from '@/hooks/queries/custom-tools'
 export { useDeploymentInfo, useDeployWorkflow } from '@/hooks/queries/deployments'
 export {
-  useAllowedMcpDomains,
   useCreateMcpServer,
   useForceRefreshMcpTools,
   useMcpToolServers,

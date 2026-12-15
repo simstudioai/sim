@@ -2,8 +2,10 @@ import { expect } from '@playwright/test'
 import { escapeRegExp } from '@sim/utils/string'
 import {
   adminEmail,
+  memberEmail,
   organizationId,
   organizationName,
+  signIn,
   signInAsAdmin,
 } from '@/scripts/platform-e2e/live/session'
 import { withLiveDatabase, withPerson } from '@/scripts/platform-e2e/live/support/database'
@@ -75,6 +77,46 @@ for (const [from, to] of QUERY_REDIRECTS) {
     expect(await firstHopFrom(page, from)).toBe(to)
   })
 }
+
+/**
+ * The retired account, self-host and access-request settings, which emails and self-hosted
+ * deployments still link (`lib/settings/landing.ts`): each lands on the same section of the
+ * viewer's product Settings in one hop, query kept.
+ */
+const RETIRED_SETTINGS: readonly (readonly [string, string])[] = [
+  ['/account/settings', liveRoute('/settings/general')],
+  ['/account/settings/members?from=mail', liveRoute('/settings/members?from=mail')],
+  ['/selfhost/settings/members?from=mail', liveRoute('/settings/members?from=mail')],
+  [
+    `/access-requests?organizationId=${organizationId()}&requestId=req-1`,
+    liveRoute('/settings/requests?view=requests&requestId=req-1'),
+  ],
+]
+
+for (const [from, to] of RETIRED_SETTINGS) {
+  test(`a retired ${from} reaches ${to} in one hop`, async ({ page }) => {
+    await signInAsAdmin(page, liveRoute('/home'))
+    expect(await firstHopFrom(page, from)).toBe(to)
+  })
+}
+
+test('a retired settings link opened signed out signs in and comes back to it', async ({
+  page,
+}) => {
+  const from = '/account/settings/members?from=mail'
+  await page.goto(from)
+  await expect(page).toHaveURL(/\/login\?/)
+  expect(new URL(page.url()).searchParams.get('callbackUrl')).toBe(from)
+})
+
+test('a retired link to a section the viewer may not open lands on General, not a not-found', async ({
+  page,
+}) => {
+  await signIn(page, memberEmail(), liveRoute('/home'))
+  expect(await firstHopFrom(page, '/account/settings/audit-logs?from=mail')).toBe(
+    liveRoute('/settings/general')
+  )
+})
 
 test('a saved link to a workspace the viewer cannot open is not found, naming no organization', async ({
   page,

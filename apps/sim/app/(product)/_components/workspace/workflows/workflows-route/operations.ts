@@ -15,15 +15,12 @@ import {
 } from '@/app/(product)/_lib/data/folders'
 import {
   captureEvent,
-  collectSelectedFolders,
-  collectWorkflowsInFolder,
   createLogger,
   type FailedItem,
   folderKeys,
   generateCreativeWorkflowName,
   generateFolderName,
   generateSubfolderName,
-  getChildFolders,
   getFolderMap,
   getWorkflows,
   invalidateWorkflowLists,
@@ -87,8 +84,7 @@ function duplicateFolderName(baseName: string, siblingNames: ReadonlySet<string>
 
 /**
  * The Workflows list's commands, each opening the workspace's own editor: creating a workflow or
- * folder, duplicating, exporting a folder, importing JSON or ZIP files, and moving rows into a
- * folder.
+ * folder, duplicating, importing JSON or ZIP files, and moving rows into a folder.
  */
 export function useWorkflowListOperations(workspaceId: string) {
   const { push } = useWorkspaceNavigation()
@@ -109,9 +105,8 @@ export function useWorkflowListOperations(workspaceId: string) {
   const reorderFolders = useReorderFolders().mutateAsync
 
   const [isDuplicating, setIsDuplicating] = useState(false)
-  const [exportingFolderId, setExportingFolderId] = useState<string | null>(null)
   const [isImporting, setIsImporting] = useState(false)
-  const busy = useRef({ duplicating: false, exporting: false })
+  const busy = useRef({ duplicating: false })
 
   const openWorkflow = useCallback(
     (workflowId: string) => push(hrefFor(workflowEditorPath(workspaceId, workflowId))),
@@ -252,69 +247,6 @@ export function useWorkflowListOperations(workspaceId: string) {
       }
     },
     [duplicateFolderAsync, duplicateWorkflowAsync, openWorkflow, workspaceId]
-  )
-
-  /** One folder's workflows and subfolders as `<folder>-export.zip`, paths kept relative to it. */
-  const exportFolder = useCallback(
-    async (folderId: string) => {
-      if (busy.current.exporting) return
-      busy.current.exporting = true
-      setExportingFolderId(folderId)
-      try {
-        const folders = getFolderMap(workspaceId)
-        const workflows = getWorkflows(workspaceId)
-        const folder = folders[folderId]
-        if (!folder) {
-          logger.warn('Folder not found for export', { folderId })
-          return
-        }
-        const workflowById = new Map(workflows.map((w) => [w.id, w]))
-        const workflowsToExport = collectWorkflowsInFolder(
-          folderId,
-          workflows,
-          Object.values(folders)
-        ).flatMap(({ id, folderId: parentId }) => {
-          const workflow = workflowById.get(id)
-          if (!workflow) return []
-          return [
-            {
-              id,
-              name: workflow.name,
-              description: workflow.description,
-              folderId: parentId === folderId ? null : parentId,
-            },
-          ]
-        })
-        if (workflowsToExport.length === 0) {
-          logger.warn('No workflows found in folder to export', { folderId })
-          return
-        }
-        const subfolders = collectSelectedFolders(
-          getChildFolders(folders, folderId).map((child) => child.id),
-          folders
-        )
-        const { downloadFile, exportFolderToZip, fetchWorkflowsForExport, sanitizePathSegment } =
-          await loadImportExport()
-        const { exported, failed } = await fetchWorkflowsForExport(workflowsToExport)
-        const zipBlob = await exportFolderToZip(folder.name, exported, subfolders, (failure) =>
-          failed.push(failure)
-        )
-        toastFailedItems('export', failed, workflowsToExport.length)
-        if (failed.length === workflowsToExport.length) return
-        downloadFile(zipBlob, `${sanitizePathSegment(folder.name)}-export.zip`, 'application/zip')
-        logger.info('Folder exported', {
-          folderId,
-          workflowCount: workflowsToExport.length - failed.length,
-        })
-      } catch (error) {
-        logger.error('Error exporting folder', { error })
-        toast.error('Failed to export', { description: getErrorMessage(error, 'Try again.') })
-      } finally {
-        busy.current.exporting = false
-        setExportingFolderId(null)
-      }
-    },
-    [workspaceId]
   )
 
   const importSingleWorkflow = useCallback(
@@ -608,8 +540,6 @@ export function useWorkflowListOperations(workspaceId: string) {
     isCreatingFolder: createFolderMutation.isPending,
     duplicate,
     isDuplicating,
-    exportFolder,
-    exportingFolderId,
     importFiles,
     isImporting,
     moveInto,

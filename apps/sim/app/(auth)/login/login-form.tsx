@@ -503,11 +503,7 @@ export default function LoginPage({
               </AuthFormMessage>
             )}
 
-            <AuthSubmitButton
-              loading={isLoading}
-              loadingLabel='Signing in…'
-              disabled={!canSubmit}
-            >
+            <AuthSubmitButton loading={isLoading} loadingLabel='Signing in…' disabled={!canSubmit}>
               Sign in
             </AuthSubmitButton>
           </form>

@@ -133,7 +133,13 @@ export function AddConnectorModal({
         title={form.title}
         onBack={form.back}
         confirmLabel={
-          form.slackSetupRequired ? undefined : form.creating ? 'Adding…' : 'Add source'
+          form.slackSetupRequired
+            ? undefined
+            : form.creating
+              ? 'Adding…'
+              : form.isMembersMode
+                ? 'Create & invite'
+                : 'Add source'
         }
         confirmDisabled={!form.canSubmit}
         pending={form.creating}
@@ -146,7 +152,7 @@ export function AddConnectorModal({
               }
             : undefined
         }
-        onConfirm={() => form.submit()}
+        onConfirm={async () => Boolean(await form.submit())}
       >
         <ConnectorSetupFields form={form} />
       </Dialog>

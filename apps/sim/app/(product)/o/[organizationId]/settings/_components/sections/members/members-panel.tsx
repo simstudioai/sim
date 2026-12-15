@@ -203,7 +203,13 @@ export function MembersPanel({ organization }: MembersPanelProps) {
           </SettingsRow>
         </SettingsSection>
       )}
-      {canManage && <OrganizationInviteModal open={inviting} onOpenChange={setInviting} />}
+      {canManage && (
+        <OrganizationInviteModal
+          open={inviting}
+          onOpenChange={setInviting}
+          canInvite={members.canInvite}
+        />
+      )}
       <RemoveMemberModal target={removal} onClose={() => setRemoval(null)} />
       <AlertDialog
         target={workspaceRemoval}

@@ -1,6 +1,5 @@
 'use client'
 
-import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   type ChangeEvent,
   type ComponentType,
@@ -25,6 +24,7 @@ import {
   FieldPopoverRow,
   useActiveRowIntoView,
 } from '@/app/(product)/_components/field-popover/field-popover'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   checkTagTrigger,
   type SubBlockConfig,

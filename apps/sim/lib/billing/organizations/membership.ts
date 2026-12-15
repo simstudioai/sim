@@ -75,6 +75,7 @@ import {
 } from '@/lib/organizations/membership-read'
 import {
   acquirePersonalOrganizationWorkspaceLocksTx,
+  assertPersonalOrganizationWorkspacesLockedTx,
   createPersonalOrganizationTx,
   type RetirePersonalOrganizationResult,
   retirePersonalOrganizationTx,
@@ -145,15 +146,17 @@ export async function acquireOrganizationUserMutationLocks(
 /**
  * The locks a user joining an organization takes, in the order every join takes them: their
  * personal organization's workspaces first (the join may retire it, which row-locks them), then
- * {@link acquireOrganizationUserMutationLocks} for the organization they join.
+ * {@link acquireOrganizationUserMutationLocks} for the organization they join. A personal
+ * workspace created between the two refuses the join rather than being locked out of order.
  */
 export async function acquireOrganizationJoinLocksTx(
   tx: DbTransaction,
   userId: string,
   organizationId: string
 ): Promise<void> {
-  await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
+  const personalWorkspaceIds = await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
   await acquireOrganizationUserMutationLocks(tx, { userId, organizationIds: [organizationId] })
+  await assertPersonalOrganizationWorkspacesLockedTx(tx, userId, personalWorkspaceIds)
 }
 
 export type BillingBlockReason = 'payment_failed' | 'dispute'
@@ -1993,10 +1996,7 @@ async function transferOrganizationOwnershipTx(
     .update(workspace)
     .set({ ownerId: newOwnerUserId })
     .where(
-      and(
-        eq(workspace.organizationId, organizationId),
-        eq(workspace.ownerId, currentOwnerUserId)
-      )
+      and(eq(workspace.organizationId, organizationId), eq(workspace.ownerId, currentOwnerUserId))
     )
     .returning({ id: workspace.id })
 

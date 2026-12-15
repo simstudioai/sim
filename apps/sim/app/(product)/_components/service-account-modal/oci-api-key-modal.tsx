@@ -33,9 +33,9 @@ export function OciApiKeyModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      verb='Add'
-      subject={`${serviceName} API key`}
-      noun='API key'
+      title={`Add ${serviceName} API key`}
+      confirmLabel='Add API key'
+      pendingLabel='Adding…'
       pending={form.isPending}
       confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}

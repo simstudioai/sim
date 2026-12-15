@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { account, credential, credentialMember, workspaceEnvironment } from '@sim/db/schema'
+import { account, credential, credentialMember } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { getPostgresErrorCode } from '@sim/utils/errors'
@@ -20,7 +20,7 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { getCredentialActorContext } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
-import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import { writeWorkspaceEnvValuesTx } from '@/lib/credentials/env-locks'
 import {
   getCredentialCreationWorkspaceContext,
   hasWorkspaceEnvValue,
@@ -547,30 +547,13 @@ export async function createCredentialRecord(
            * both back. Any stored value under the name refuses the create: setting one replaces
            * a secret, which is not what creating one means.
            */
-          await lockWorkspaceEnvMap(tx, scope.workspaceId)
-          const [row] = await tx
-            .select({ variables: workspaceEnvironment.variables })
-            .from(workspaceEnvironment)
-            .where(eq(workspaceEnvironment.workspaceId, scope.workspaceId))
-            .limit(1)
-          const variables = { ...((row?.variables as Record<string, string> | null) ?? {}) }
-          if (Object.hasOwn(variables, resolvedEnvKey)) {
-            return failure('A secret with this name already exists', 'conflict')
-          }
-          variables[resolvedEnvKey] = encryptedValue
-          await tx
-            .insert(workspaceEnvironment)
-            .values({
-              id: generateId(),
-              workspaceId: scope.workspaceId,
-              variables,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .onConflictDoUpdate({
-              target: [workspaceEnvironment.workspaceId],
-              set: { variables, updatedAt: now },
-            })
+          const stored = await writeWorkspaceEnvValuesTx(
+            tx,
+            scope.workspaceId,
+            { [resolvedEnvKey]: encryptedValue },
+            { refuseExisting: true, updatedAt: now }
+          )
+          if (!stored) return failure('A secret with this name already exists', 'conflict')
         } else if (
           !currentContext.canAdmin &&
           (await hasWorkspaceEnvValue({

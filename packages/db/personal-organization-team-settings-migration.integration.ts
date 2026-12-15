@@ -25,6 +25,7 @@ const TEAM_ONLY_TABLES = [
   'subscription_sponsorship',
   'enterprise_seat_true_up',
   'organization_api_key',
+  'aws_marketplace_usage_tally',
 ]
 
 /**

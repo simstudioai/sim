@@ -1,13 +1,13 @@
 # Platform plan
 
-How [platform-brief.md](platform-brief.md) turns into work, what is done, and what Emir decided after writing it. The brief says *what*; this file says *how* and *where it stands*. Brief references are line numbers in `platform-brief.md` (for example, "Sidebar, L103–250").
+How [platform-brief.md](platform-brief.md) turns into work, what is done, and what was decided after it was written. The brief says *what*; this file says *how* and *where it stands*. Brief references are line numbers in `platform-brief.md` (for example, "Sidebar, L103–250").
 
 ## Working rules
 
-- **Branch:** `improvement/platform-canon`, cut from `improvement/platform-core-chat` at `57504589a4`. Commit in logical Conventional Commits; push only when Emir says. Merge Waleed's new commits in as we go: keep his logic, background jobs, APIs and hooks, and execute the brief over his UI.
+- **Existing logic stays:** keep the current logic, background jobs, APIs and hooks, and execute the brief over the UI.
 - **Before each section:** re-read its brief lines, inventory how the code works today, then change it. Do not work from memory of the brief.
 - **Tokens only:** no padding, gap, radius, color, fade, motion or icon is defined inside a component unless the brief names it. Everything resolves to a token in the [registry](#31-token-registry). Each token category has at most six members.
-- **Delete what the brief does not name.** If a page has something the brief doesn't mention, delete it; ask Emir when unsure.
+- **Delete what the brief does not name.** If a page has something the brief doesn't mention, delete it; ask the design owner when unsure.
 - **Loading is the empty state.** No skeletons, shimmer or loading copy anywhere.
 - **Scope:** frontend and UI/UX. APIs, `lib/`, schema and hooks stay unless a brief item needs them. Out of scope for now: the workflow editor page, the table page and organization Settings.
 
@@ -15,12 +15,12 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 
 | Date | Decision |
 |---|---|
-| 2026-11-12 | Rebuild on `improvement/platform-canon`; Waleed's UI may be deleted when it is in the way, his logic stays. |
+| 2026-11-12 | Rebuild the UI over the existing code: old UI may be deleted when it is in the way, its logic stays. |
 | 2026-11-12 | `.agents/skills/` is the one home for skills (the cross-agent location); `.claude/skills/<name>` stays a generated link so Claude Code finds them. Cursor support removed. |
 | 2026-11-12 | `.claude-plugin/`, `plugins/` and `server.json` stay: they publish Sim's MCP server to Claude Code and the MCP Registry, not contributor tooling. |
 | 2026-11-12 | Enterprise covers all governance: SSO + SCIM, Audit Logs, Permission Controls, Data Retention, PII Redaction, Data Drains, Security Policies, Whitelabeling. That code moves into `ee/` directories under the Sim Enterprise License, unlocked by a signed offline license key; contact `ee@sim.ai`. Organizations, members, invites and basic roles stay Apache-2.0. |
 | 2026-11-12 | The composer (user input) is an EMCN component, shared by Home and Chat. |
-| 2026-11-12 | People: delete all of its UI and keep the logic; the page renders empty until Emir specs it. |
+| 2026-11-12 | People: delete all of its UI and keep the logic; the page renders empty until the design owner specs it. |
 | 2026-11-12 | Licensing boundary: the admin side of each enterprise feature lives in `ee/`; recording audit events and evaluating permissions stay Apache-2.0, so open source runs without a key. Workspace forks are free; organization usage stays enterprise. |
 | 2026-11-12 | Components are replaced in place: one Button, Menu and Dialog for the whole app with the brief's variants; out-of-scope pages (workflow editor, table page, org Settings) are codemodded onto them, and old components are deleted once unused. |
 | 2026-11-12 | Sidebar: only Home is fixed. The scroll area runs from Connect to the bottom of Chats, above the fixed Settings and help footer. At rest the spacing matches the unscrolled layout and only the bottom fade shows; the top fade appears once scrolled. |
@@ -44,7 +44,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 - Done: `.env.example` regrouped (required first, then services, sign-in, Sim Chat, models, email, storage, sandboxes, Search, enterprise, limits, flags), with the missing self-host variables added and Sim Cloud internals removed.
 
 ### 1.3 Landing (L29, L93) — done
-- The landing repo's legacy reference archive was refreshed from sim `57504589a4` (380 files updated, 297 added; `verify-archive` passes) and five newer marketing redirects were added to its ledger. Both are local commits in `~/landing`.
+- The landing repo's legacy reference archive was refreshed from sim `57504589a4` (380 files updated, 297 added; `verify-archive` passes) and five newer marketing redirects were added to its ledger. Both live in the landing repository.
 - Sim no longer has the landing route group, the content, assets, SEO routes, landing APIs, the SEO e2e suite or the IndexNow job. `/` serves the website's homepage to signed-out hosted visitors through `LANDING_INTERNAL_ORIGIN` (self-hosted `/` goes to sign-in), `/integrations` links redirect to the docs, and legal links point at `SIM_SITE_URL`.
 
 ### 1.4 Desktop (L27)
@@ -61,7 +61,7 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 - `apps/sim/ee/LICENSE` rewritten (dev and test free, production needs a key, patches allowed, no circumvention, `ee@sim.ai`); `apps/sim/ee/README.md` lists what the license unlocks and how to get and install a key.
 - License key: an Ed25519-signed offline token (`@sim/deployment-config/ee/license-key`), set as `SIM_LICENSE_KEY`, checked at load with a 14-day grace. Self-hosted, SSO, SCIM, audit logs, permission groups, retention and PII redaction, drains, session policies and usage monitoring need it; their flags can only switch them off. Minted with `apps/sim/scripts/mint-license-key.ts`; the private signing key is kept out of the repo in a secret manager, and its public half is in `license-public-keys.ts`.
 - Code moved: audit logs, data drains and SSO into `ee/<feature>/lib`; workspace forking out of `ee/` into `lib/workspace-forking` and `components/workspace-forking`.
-- Follow-ups: add a `SIM_CI_LICENSE_KEY` GitHub secret (a key minted for CI) before merging, or the self-hosted e2e groups that use permission groups lose them; build the Settings › Sim Chat page (today `sim.ai/selfhost/settings/chat-keys`) when organization Settings is rebuilt.
+- Follow-ups: add a `SIM_CI_LICENSE_KEY` GitHub secret (a key minted for CI) before merging, or the self-hosted e2e groups that use permission groups lose them; Sim Chat keys now live in organization Settings › Sim Chat; the old self-hosted settings URL redirects there.
 - README "Editions" table (Open source, Enterprise, Sim Chat) and the Sim Chat key instructions; docs pages updated.
 
 ### 1.7 Feature flags (L53–64)
@@ -86,11 +86,11 @@ How [platform-brief.md](platform-brief.md) turns into work, what is done, and wh
 Packages: `emcn` (main), `emcn-docs`, `emcn-auth` (each independent, sharing ideas), `emcn-legacy` (old UI being migrated). `emcn-platform` folds into `emcn` or the product. Components wrap Base UI (`@base-ui/react` 1.9.0) where a primitive exists and take its exact name; everything else is from scratch. No `className`/`style`; required props over optional ones; the fewest variants that cover the brief.
 
 ### 3.1 Token registry
-Lives in `packages/emcn/src/styles/system.css`, loaded last by `global.css` so it wins over the generated tokens. Values were measured from today's UI (sidebar padding 8px, section gap 24px, the dialog Emir approved: 16px padding, 2px title→description, 8px label→field, 12px between fields, 18px medium title). The default weight is now 450 everywhere. Next: move components and pages onto these names, then delete the generated and role tokens nothing reads (`tokens.css`, `component-roles.css`, `platform.css` roles) and make `check:platform-design` accept only registry tokens in product CSS.
+Lives in `packages/emcn/src/styles/system.css`, loaded last by `global.css` so it wins over the generated tokens. Values were measured from today's UI (sidebar padding 8px, section gap 24px, the approved dialog: 16px padding, 2px title→description, 8px label→field, 12px between fields, 18px medium title). The default weight is now 450 everywhere. Next: move components and pages onto these names, then delete the generated and role tokens nothing reads (`tokens.css`, `component-roles.css`, `platform.css` roles) and make `check:platform-design` accept only registry tokens in product CSS.
 
 The table below is the design intent; `system.css` is authoritative where they differ.
 
-| Category | Token (proposed) | Emir's name | Used by (brief) |
+| Category | Token (proposed) | Brief's name | Used by (brief) |
 |---|---|---|---|
 | Padding | `--padding-control` | sidebar-padding | sidebar on all sides (L107, L151), command palette surround (L155), chat header and composer bottom (L495), right panel (L503), panel tabs |
 | Padding | `--padding-page-inline` / `--padding-page-block` | page-x / page-y padding | pages (L253–255), chat x (L495), app details (L405) |
@@ -120,7 +120,7 @@ The table below is the design intent; `system.css` is authoritative where they d
 | `Menu`, `ContextMenu` | Menu, ContextMenu | L123–125, L199–203, L245, L271, L293–299 | groups with headers, items (icon + label), `destructive`, check mark only; optional search; one width; max height; glass surface |
 | `Dialog` | Dialog | L211–249 | title (medium, lg), one-line description, close button, fields, footer primary / secondary / tertiary; no outline buttons in the footer |
 | `Field`, `Form` | Field, Form | L223–241, L427–433 | label + "(optional)" + control; controls: email input, textarea, select, combobox, button, file, logo, toggle group, read-only with copy; auto-save or submit |
-| `ToggleGroup` | ToggleGroup | L279–281, L527 | Emir's "switch" (Build / Research / Search); items may have icons |
+| `ToggleGroup` | ToggleGroup | L279–281, L527 | the brief's "switch" (Build / Research / Search); items may have icons |
 | `Tabs` | Tabs | L365 | wrap buttons in a fading scroll area |
 | `ScrollArea` | ScrollArea | L139, L165, L365 | the one fade; no arrows |
 | `Tooltip` | Tooltip | L491 | line limit |

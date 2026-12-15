@@ -39,10 +39,6 @@ import {
   type LiveSearchProviderId,
 } from '../apps/sim/lib/sim-search/live/provider-catalog'
 import { getToolMetadata } from '../apps/sim/tools/metadata'
-import {
-  SLACK_CAPABILITIES,
-  SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY,
-} from '../apps/sim/triggers/slack/capabilities'
 import { formatGeneratedSource } from './format-generated-source'
 import { integrationConnections } from './platform-integration-connections'
 
@@ -230,8 +226,6 @@ export const credentialTypeCatalog = ${JSON.stringify(getOrganizationCredentialT
 export const credentialGroupCatalog = ${JSON.stringify(credentialGroupCatalog)} as const
 export const gmailToolMetadata = ${JSON.stringify(gmailTools)} as const
 export const memberSecretMetadata = ${JSON.stringify({ name: title, description, setupGuideUrl: `${SIM_DOCS_URL}/search/${secretGuide}` })} as const
-export const slackBotCapabilities = ${JSON.stringify(SLACK_CAPABILITIES.map(({ id, label, description, defaultChecked, group }) => ({ id, label, description, defaultChecked, group })))} as const
-export const slackManagedUserAuthorization = ${JSON.stringify(SLACK_MANAGED_USER_AUTHORIZATION_CAPABILITY)} as const
 `,
   output,
   root

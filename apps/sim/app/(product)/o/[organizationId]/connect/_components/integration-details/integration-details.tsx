@@ -12,11 +12,11 @@ import {
 } from '@/app/(product)/_lib/shared/integrations'
 import { ConnectionAccess } from '@/app/(product)/o/[organizationId]/connect/_components/connection-access/connection-access'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/connect/_components/credential-detail/credential-detail'
-import { WorkspaceCapabilities } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-capabilities/workspace-capabilities'
 import {
   type ConnectMethod,
   LiveIntegrationDetails,
 } from '@/app/(product)/o/[organizationId]/connect/_components/live-integration-details/live-integration-details'
+import { WorkspaceCapabilities } from '@/app/(product)/o/[organizationId]/connect/_components/workspace-capabilities/workspace-capabilities'
 import {
   useWorkspaceAppCredentials,
   WorkspaceAppDialogs,

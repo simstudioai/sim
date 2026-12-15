@@ -33,7 +33,7 @@ import {
 } from '@/lib/mothership/chat/tool-activity-labels'
 import { getActivityAttentionKey, needsToolInput } from '@/lib/mothership/chat/tool-interactions'
 import { isToolDone } from '@/lib/mothership/chat/tool-status'
-import { type ToolCallData, ToolCallStatus } from '@/lib/mothership/chat/types'
+import { ToolCallStatus } from '@/lib/mothership/chat/types'
 import type { ToolActivity } from '@/lib/mothership/generated/protocol'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
 import { getToolDisplayTitle } from '@/lib/mothership/tools/display'

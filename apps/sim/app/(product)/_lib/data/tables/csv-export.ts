@@ -45,21 +45,15 @@ export function useTableCsvExport(workspaceId: string) {
   }, [jobs, waitingIds, workspaceId])
 
   return {
-    exportCsv(tableId: string) {
-      exportTable.mutate(
-        { tableId },
-        {
-          onSuccess: (exported) => {
-            captureClientEvent('table_exported', { table_id: tableId, workspace_id: workspaceId })
-            if (exported.status === 'completed') {
-              void download(workspaceId, exported.id)
-              return
-            }
-            setWaitingIds((ids) => [...ids, exported.id])
-            toast.success('Export started. The download will begin when it finishes')
-          },
-        }
-      )
+    /** Each call settles on its own, so a second export never drops the first one's result. */
+    async exportCsv(tableId: string) {
+      // The mutation's own onError already reported a failure.
+      const exported = await exportTable.mutateAsync({ tableId }).catch(() => null)
+      if (!exported) return
+      captureClientEvent('table_exported', { table_id: tableId, workspace_id: workspaceId })
+      if (exported.status === 'completed') return download(workspaceId, exported.id)
+      setWaitingIds((ids) => [...ids, exported.id])
+      toast.success('Export started. The download will begin when it finishes')
     },
   }
 }

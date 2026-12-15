@@ -24,10 +24,22 @@ export interface UserMembership {
   kind: OrganizationKind
 }
 
-/** `member.role` is free text in the schema; every writer stores one of the three roles. */
+/** A membership row whose role is none of the three every writer stores. */
+class UnknownOrganizationRoleError extends Error {
+  constructor(role: string) {
+    super(`Organization membership has an unknown role: ${role}`)
+    this.name = 'UnknownOrganizationRoleError'
+  }
+}
+
+/**
+ * `member.role` is free text in the schema, and Better Auth's organization plugin can store a
+ * comma-joined list. Every writer stores one of the three roles, so anything else is corrupt data
+ * that must not be read as some role.
+ */
 function toOrganizationRole(role: string): OrganizationRole {
   if (role === 'owner' || role === 'admin' || role === 'member') return role
-  throw new Error(`Organization membership has an unknown role: ${role}`)
+  throw new UnknownOrganizationRoleError(role)
 }
 
 async function readMembership(

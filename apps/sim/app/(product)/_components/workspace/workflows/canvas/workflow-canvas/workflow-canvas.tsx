@@ -136,7 +136,7 @@ import {
   TriggerUtils,
   useAutoConnect,
   useAutoFocusOnClick,
-  useAutoLayout,
+  useAutoLayoutAction,
   useCanUndoRedo,
   useCanvasContextMenu,
   useCanvasModeStore,
@@ -431,8 +431,6 @@ const WorkflowContent = memo(function WorkflowContent({
 
   const hasBlocks = useMemo(() => Object.keys(blocks).length > 0, [blocks])
 
-  const hasLockedBlocks = useMemo(() => Object.values(blocks).some((b) => b.locked), [blocks])
-
   const isWorkflowReady = useMemo(
     () =>
       !isWorkflowMapPlaceholderData &&
@@ -514,11 +512,6 @@ const WorkflowContent = memo(function WorkflowContent({
       document.body.style.cursor = 'copy'
     }
   }, [])
-
-  const { handleAutoLayout: autoLayoutWithFitView } = useAutoLayout(
-    activeWorkflowId || null,
-    CANVAS_VIEWPORT_OPTIONS
-  )
 
   const isWorkflowEmpty = !hasBlocks
 
@@ -921,12 +914,12 @@ const WorkflowContent = memo(function WorkflowContent({
     ]
   )
 
-  /** Applies auto layout to the workflow canvas from its menu, saying when it fails. */
-  const handleAutoLayout = useCallback(async () => {
-    if (Object.keys(blocks).length === 0 || isExecuting) return
-    const result = await autoLayoutWithFitView()
-    if (!result.success && result.error) toast.error(result.error)
-  }, [blocks, isExecuting, autoLayoutWithFitView])
+  const autoLayout = useAutoLayoutAction({
+    workflowId: activeWorkflowId,
+    canMutate: effectivePermissions.canEdit,
+    isExecuting,
+    viewport: CANVAS_VIEWPORT_OPTIONS,
+  })
 
   const {
     isBlockMenuOpen,
@@ -4783,7 +4776,7 @@ const WorkflowContent = memo(function WorkflowContent({
               onRedo={redo}
               onPaste={handleContextPaste}
               onAddBlock={handleContextAddBlock}
-              onAutoLayout={handleAutoLayout}
+              autoLayout={autoLayout}
               onFitToView={() => fitViewToBounds({ padding: 0.1, duration: 300 })}
               onOpenLogs={handleContextOpenLogs}
               onOpenSearchReplace={handleContextOpenSearchReplace}
@@ -4793,7 +4786,6 @@ const WorkflowContent = memo(function WorkflowContent({
               disableEdit={!effectivePermissions.canEdit}
               canUndo={canUndo}
               canRedo={canRedo}
-              hasLockedBlocks={hasLockedBlocks}
               onToggleWorkflowLock={handleToggleWorkflowLock}
               allBlocksLocked={allBlocksLocked}
               canAdmin={effectivePermissions.canAdmin && !workflowReadOnly}

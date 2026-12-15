@@ -21,8 +21,6 @@ export const mothershipKeys = {
   userBreakdown: (env: MothershipEnv, start: string, end: string) =>
     [...mothershipKeys.all, 'user-breakdown', env, start, end] as const,
   licenses: (env: MothershipEnv) => [...mothershipKeys.all, 'licenses', env] as const,
-  licenseDetails: (env: MothershipEnv, id?: string, name?: string) =>
-    [...mothershipKeys.all, 'license-details', env, id, name] as const,
 }
 
 export function useMothershipRequests(

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@sim/emcn/button'
 import { InlineNotice } from '@sim/emcn/status'
-import { getErrorMessage, toError } from '@sim/utils/errors'
+import { getErrorMessage } from '@sim/utils/errors'
 import {
   ConnectorSetupDialogs,
   ConnectorSetupFields,
@@ -19,42 +19,36 @@ import {
 } from '@/app/(product)/_components/settings-parts/settings-parts'
 import { SettingsSection } from '@/app/(product)/_components/settings-parts/settings-section'
 import {
+  type ConnectorSetupScope,
   useAddConnectorForm,
-  useOrganizationConnectorSetupScope,
 } from '@/app/(product)/_lib/data/knowledge/connectors'
-import type { ConnectorData, ResourceScope } from '@/app/(product)/_lib/data/search-sources'
+import type { ConnectorData } from '@/app/(product)/_lib/data/search-sources'
 
 interface SourceSetupFormProps {
-  scope: Extract<ResourceScope, { kind: 'organization' }>
+  /** The organization's Search scope with the viewer's group policy, built once by the host. */
+  connectorScope: ConnectorSetupScope
   knowledgeBaseId: string
   connectorType: string
   accessMode: 'members' | 'admin'
   draftKey: string
   backLabel: string
-  canConnectAccount: boolean
-  allowedConnectors: readonly string[] | null
   onClose: () => void
   onCreated: (connectorType: string, connector: ConnectorData) => void
 }
 
 /** A new Search connection, on a page so its credential dialogs have nothing to fight for focus. */
 export function SourceSetupForm({
-  scope,
+  connectorScope,
   knowledgeBaseId,
   connectorType,
   accessMode,
   draftKey,
   backLabel,
-  canConnectAccount,
-  allowedConnectors,
   onClose,
   onCreated,
 }: SourceSetupFormProps) {
   const form = useAddConnectorForm({
-    connectorScope: useOrganizationConnectorSetupScope(scope, {
-      canConnectAccount,
-      allowedConnectors,
-    }),
+    connectorScope,
     knowledgeBaseId,
     isSearchIndex: true,
     initialConnectorType: connectorType,
@@ -73,10 +67,7 @@ export function SourceSetupForm({
         form.close()
         onCreated(connectorType, connector)
       },
-      (failure: unknown) => {
-        if (toError(failure).name !== 'AbortError')
-          setError(getErrorMessage(failure, 'Could not add this source.'))
-      }
+      (failure: unknown) => setError(getErrorMessage(failure, 'Could not add this source.'))
     )
   }
   return (

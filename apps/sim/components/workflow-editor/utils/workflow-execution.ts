@@ -29,8 +29,8 @@ import {
   saveExecutionPointer,
   useTerminalConsoleStore,
 } from '@/stores/terminal'
+import { getCanvasStores } from '@/stores/workflows/canvas'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
-import { useWorkflowStore } from '@/stores/workflows/workflow/store'
 
 const logger = createLogger('workflow-execution-utils')
 const BLOCK_FAILURE_DISPLAY_MESSAGE = 'Block failed'
@@ -987,7 +987,8 @@ export async function executeWorkflowWithFullLogging(
   const { setActiveBlocks, setBlockRunStatus, setEdgeRunStatus, setCurrentExecutionId } =
     useExecutionStore.getState()
   const wfId = targetWorkflowId
-  const workflowEdges = useWorkflowStore.getState().edges
+  // A chat run outside the editor has no canvas edges to mark.
+  const workflowEdges = getCanvasStores()?.workflow.getState().edges ?? []
 
   const activeBlocksSet = new Set<string>()
   const activeBlockRefCounts = new Map<string, number>()

@@ -78,8 +78,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
     oauthServiceAvailability: availability.oauthServiceAvailability,
     isIntegrationAvailabilityReady: availability.isReady,
   })
-  const unavailable =
-    availability.isReady && !access.admin && !access.members
+  const unavailable = availability.isReady && !access.admin && !access.members
   const typeMeta = sourceTypeMeta(connectorType)
   const description =
     approved && unavailable
@@ -89,8 +88,7 @@ export function ProviderDetail({ connectorType }: ProviderDetailProps) {
           ? 'Service account connections'
           : typeMeta.serviceScope
         : undefined
-  const pending =
-    overview.isPending || overview.isError || !availability.isReady
+  const pending = overview.isPending || overview.isError || !availability.isReady
   const connectorAllowed = !allowlistDenies(viewer.allowedKnowledgeConnectors, connectorType)
   const startSource = () =>
     void setSetup({

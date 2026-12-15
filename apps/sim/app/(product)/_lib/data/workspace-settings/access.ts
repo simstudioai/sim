@@ -82,8 +82,7 @@ const SECRETS_RESTRICTION = workspaceSettingRestriction('secrets')
  */
 export function useWorkspaceRestrictions(workspaceId: string | undefined) {
   const { policy, config } = useWorkspaceCapabilities(workspaceId)
-  const withheld = (key: BooleanPermissionGroupConfigKey | undefined) =>
-    Boolean(key && config[key])
+  const withheld = (key: BooleanPermissionGroupConfigKey | undefined) => Boolean(key && config[key])
   return {
     settled: !workspaceId || !policy.isPending,
     mcp: withheld(MCP_RESTRICTION),

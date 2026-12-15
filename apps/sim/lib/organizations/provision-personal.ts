@@ -198,15 +198,20 @@ export async function createPersonalOrganization(userId: string): Promise<string
 /**
  * Signup's organization: the instance organization on an instance-organization deployment, otherwise
  * (or when the instance organization cannot admit them) their personal organization
- * ({@link createPersonalOrganization}, which attaches no workspace). Signup is the only automatic
- * path into the instance organization, and the one caller that may provision it with this user as
- * its owner: a later visit never re-joins, so a member removed from it stays out.
+ * ({@link createPersonalOrganization}, which attaches no workspace) unless `createPersonal` is
+ * false: an account SCIM or SSO creates joins its team next, which would only retire it, and the
+ * product provisions one on the first page an account left outside any team opens. Signup is the
+ * only automatic path into the instance organization, and the one caller that may provision it with
+ * this user as its owner: a later visit never re-joins, so a member removed from it stays out.
  */
-export async function ensureSignupOrganization(userId: string): Promise<string | null> {
+export async function ensureSignupOrganization(
+  userId: string,
+  { createPersonal = true }: { createPersonal?: boolean } = {}
+): Promise<string | null> {
   const joined = await joinInstanceOrganization(userId, {
     atSignup: true,
     actor: { type: 'user', userId },
   })
   if (joined) return getViewerOrganizationId(userId)
-  return createPersonalOrganization(userId)
+  return createPersonal ? createPersonalOrganization(userId) : null
 }

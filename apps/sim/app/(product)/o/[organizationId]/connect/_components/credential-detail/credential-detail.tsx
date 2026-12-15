@@ -9,8 +9,8 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDateTime } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { DirectorySubject } from '@/app/(product)/_components/resource-directory/resource-directory'
+import { SettingsSaveBar } from '@/app/(product)/_components/settings-parts/save-bar'
 import { useSavedTokenExpiryLabel } from '@/app/(product)/_lib/data/saved-token-expiry'
-import { useSettingsUnsavedGuard } from '@/app/(product)/_lib/data/settings-guard'
 import type { IntegrationPerson } from '@/app/(product)/_lib/integrations/connect-model'
 import { canShareCredential } from '@/app/(product)/_lib/integrations/credential-access'
 import type { IntegrationCredential } from '@/app/(product)/_lib/integrations/credential-model'
@@ -103,11 +103,6 @@ export function CredentialDetail({
     setDescription(saved.description)
     setError(undefined)
   }
-  useSettingsUnsavedGuard({
-    isDirty: editable && dirty,
-    navigationBlocked: saving,
-    onDiscard: discard,
-  })
   const existing = new Set(
     credential.members
       .filter((member) => member.status !== 'revoked')
@@ -253,18 +248,12 @@ export function CredentialDetail({
                   <p className={styles.managed}>Managed by {credential.scope.name}</p>
                 )}
                 {editable && (
-                  <div className={styles.actions}>
-                    <Button disabled={saving || !dirty} onClick={discard}>
-                      Discard
-                    </Button>
-                    <Button
-                      variant='primary'
-                      submit
-                      disabled={saving || !dirty || !displayName.trim()}
-                    >
-                      {saving ? 'Saving…' : 'Save'}
-                    </Button>
-                  </div>
+                  <SettingsSaveBar
+                    dirty={dirty}
+                    saving={saving}
+                    blocked={!displayName.trim()}
+                    onDiscard={discard}
+                  />
                 )}
               </form>
             ),

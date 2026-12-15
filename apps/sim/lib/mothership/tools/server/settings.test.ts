@@ -159,6 +159,13 @@ describe('settings tool dispatch', () => {
     expect(JSON.stringify(result)).not.toContain('/settings/admin')
   })
 
+  it('links account sections to product pages, never the retired account settings', async () => {
+    resolve.mockResolvedValue({ scope: 'account', organizationId: 'org', principal })
+    const result = await settingsServerTool.execute({ scope: 'account', action: 'list' })
+    expect(JSON.stringify(result)).not.toContain('/account/settings')
+    expect(JSON.stringify(result)).toContain('/workspace?redirect=api-keys')
+  })
+
   it('pages roster metadata through the canonical organization authority and preserves refusals', async () => {
     const read = vi.spyOn(readOrganizationRoster, 'execute').mockResolvedValue({
       members: [],

@@ -19,9 +19,9 @@ export default async function AppEntryPage() {
    * this branch means the cookie is present but its session is gone — and
    * redirecting to `/login` would be bounced straight back by the proxy, which
    * reads cookie presence rather than validity, looping until the browser gives up.
-   * Hand off to the workspace loader instead: it is the app's one identity-recovery
-   * surface, and it clears the stale cookies through `recoverFromStaleSession`
-   * before navigating to `/login`.
+   * Hand off to the workspace entry instead: the product shell around it is the
+   * app's one identity-recovery surface, and it signs the stale session out
+   * (`StaleSession`) before navigating to `/login`.
    */
   if (!session?.user) {
     redirect(WORKSPACES_PATH)

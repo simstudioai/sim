@@ -3,7 +3,11 @@ import { credential, environment, workspaceEnvironment } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { encryptSecret } from '@/lib/core/security/encryption'
-import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import {
+  lockPersonalEnvMap,
+  lockWorkspaceEnvMap,
+  writeWorkspaceEnvValuesTx,
+} from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   deletePersonalEnvCredentialForUser,
@@ -37,34 +41,13 @@ export async function setWorkspaceSecret(params: {
   const updatedAt = new Date()
 
   const created = await db.transaction(async (tx) => {
-    await lockWorkspaceEnvMap(tx, workspaceId)
-    const [row] = await tx
-      .select({
-        id: workspaceEnvironment.id,
-        variables: workspaceEnvironment.variables,
-        createdAt: workspaceEnvironment.createdAt,
-      })
-      .from(workspaceEnvironment)
-      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
-      .limit(1)
-
-    const variables = { ...((row?.variables as Record<string, string> | null) ?? {}) }
-    const existed = Object.hasOwn(variables, name)
-    variables[name] = encrypted
-
-    await tx
-      .insert(workspaceEnvironment)
-      .values({
-        id: row?.id ?? generateId(),
-        workspaceId,
-        variables,
-        createdAt: row?.createdAt ?? updatedAt,
-        updatedAt,
-      })
-      .onConflictDoUpdate({
-        target: [workspaceEnvironment.workspaceId],
-        set: { variables, updatedAt },
-      })
+    const previous = await writeWorkspaceEnvValuesTx(
+      tx,
+      workspaceId,
+      { [name]: encrypted },
+      { updatedAt }
+    )
+    const existed = Object.hasOwn(previous ?? {}, name)
 
     await createWorkspaceEnvCredentials({
       workspaceId,

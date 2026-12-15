@@ -1,7 +1,7 @@
 import { type ReactNode, Suspense } from 'react'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { loginHref, WORKSPACES_PATH, withQuery } from '@/lib/navigation/paths'
+import { loginHref, withQuery } from '@/lib/navigation/paths'
 import { resolveLiveDestinations } from '@/app/(product)/_components/destinations'
 import { LiveComposerHost } from '@/app/(product)/_components/live-shell/live-composer-host'
 import { StaleSession } from '@/app/(product)/_components/live-shell/stale-session'
@@ -46,15 +46,13 @@ export async function LiveShell({
     if (surface.status === 'unauthenticated')
       return (
         <StaleSession
-          loginHref={
-            location ? loginHref(withQuery(location.pathname, location.query)) : '/login'
-          }
+          loginHref={location ? loginHref(withQuery(location.pathname, location.query)) : '/login'}
         />
       )
     if (surface.status === 'denied') {
       const moved = await deniedSurfaceHref(surface.retired)
       if (moved) redirect(moved)
-      return <AccessDenied workspacesHref={WORKSPACES_PATH} />
+      return <AccessDenied />
     }
     return <SurfaceUnavailable />
   }

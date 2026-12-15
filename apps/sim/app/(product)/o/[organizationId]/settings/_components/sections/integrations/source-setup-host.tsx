@@ -10,6 +10,7 @@ import { FailureNotice, InlineNotice } from '@sim/emcn/status'
 import { getErrorMessage } from '@sim/utils/errors'
 import { organizationDraftKey } from '@/lib/organizations/draft-key'
 import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { useOrganizationConnectorSetupScope } from '@/app/(product)/_lib/data/knowledge/connectors'
 import {
   getSearchConnectionLabels,
   type ResourceScope,
@@ -33,6 +34,10 @@ interface SourceSetupProps {
 export function SourceSetup({ backLabel, children, ...options }: SourceSetupProps) {
   const { scope } = options
   const setup = useSearchSourceSetup(options)
+  const connectorScope = useOrganizationConnectorSetupScope(scope, {
+    canConnectAccount: setup.canConnectAccount,
+    allowedConnectors: options.allowedConnectors,
+  })
   if (setup.hidden) return children
   const { selectedType, knowledgeBaseId, userId } = setup
   if (setup.canShowForm && knowledgeBaseId && selectedType && userId) {
@@ -40,7 +45,7 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
     return (
       <SourceSetupForm
         key={`${userId}:${knowledgeBaseId}:${selectedType}:${accessMode}`}
-        scope={scope}
+        connectorScope={connectorScope}
         knowledgeBaseId={knowledgeBaseId}
         connectorType={selectedType}
         accessMode={accessMode}
@@ -50,8 +55,6 @@ export function SourceSetup({ backLabel, children, ...options }: SourceSetupProp
           `${knowledgeBaseId}:${selectedType}:${accessMode}`
         )}
         backLabel={backLabel}
-        canConnectAccount={setup.canConnectAccount}
-        allowedConnectors={options.allowedConnectors}
         onClose={() => void setup.setSelectedType(null)}
         onCreated={(type, connector) => void setup.handleCreated(type, connector, accessMode)}
       />

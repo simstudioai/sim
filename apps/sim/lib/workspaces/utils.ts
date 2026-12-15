@@ -158,7 +158,7 @@ export interface ReassignWorkflowOwnershipResult {
   unresolved: string[]
 }
 
-export const WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR =
+const WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR =
   'Cannot remove the workspace billing account. Please reassign billing first.'
 
 export class WorkspaceBillingAccountRemovalError extends Error {

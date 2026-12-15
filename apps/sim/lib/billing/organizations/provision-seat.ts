@@ -34,7 +34,6 @@ export interface AcceptancePlanConversion {
 
 interface AcceptanceProvisioningPostCommitEffects {
   planConversions: AcceptancePlanConversion[]
-  usageLimitUserIds: string[]
 }
 
 type EnsureTeamOrganizationFailureCode = 'upgrade-required' | 'server-error'
@@ -149,7 +148,6 @@ async function ensureOrganizationOnTeamPlan(
       fixedSeats: false,
       postCommitEffects: {
         planConversions: [{ organizationId, actorId, fromPlan: orgSub.plan, toPlan: targetPlan }],
-        usageLimitUserIds: [],
       },
     }
   }
@@ -235,14 +233,7 @@ async function convertPersonalSubscriptionToTeam(
     success: true,
     organizationId: updated.referenceId,
     fixedSeats: false,
-    ...(planConversions.length > 0 || updated.usageLimitUserIds.length > 0
-      ? {
-          postCommitEffects: {
-            planConversions,
-            usageLimitUserIds: updated.usageLimitUserIds,
-          },
-        }
-      : {}),
+    ...(planConversions.length > 0 ? { postCommitEffects: { planConversions } } : {}),
   }
 }
 

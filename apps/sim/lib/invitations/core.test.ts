@@ -87,7 +87,7 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
 }))
 
 vi.mock('@/lib/organizations/personal', () => ({
-  acquirePersonalOrganizationWorkspaceLocksTx: vi.fn(),
+  personalOrganizationWorkspaceIdsTx: vi.fn(async () => []),
 }))
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
@@ -162,9 +162,7 @@ describe('acceptInvitation', () => {
     })
     mockAttachOwnedWorkspacesToOrganizationTx.mockResolvedValue({
       attachedWorkspaceIds: [],
-      addedMemberIds: [],
       skippedMembers: [],
-      usageLimitUserIds: [],
     })
   })
 
@@ -495,9 +493,7 @@ describe('acceptInvitation', () => {
     })
     mockAttachOwnedWorkspacesToOrganizationTx.mockResolvedValueOnce({
       attachedWorkspaceIds: ['joiner-ws-1'],
-      addedMemberIds: [],
       skippedMembers: [],
-      usageLimitUserIds: [],
     })
 
     queueWhereResponses([
@@ -1035,7 +1031,6 @@ describe('acceptInvitation', () => {
             toPlan: 'team_6000',
           },
         ],
-        usageLimitUserIds: ['collaborator-1'],
       },
     })
 

@@ -19,4 +19,3 @@ export function useShell(): ShellSession {
   if (!shell) throw new Error('useShell must be used within a session that provides the shell')
   return shell
 }
-

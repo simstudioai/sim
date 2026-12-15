@@ -1,4 +1,5 @@
 import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
+import type { AppSummary } from '@/app/(product)/_lib/integrations/connect-model'
 import type { CredentialConnection } from '@/app/(product)/_lib/integrations/credential-model'
 
 /**
@@ -202,4 +203,29 @@ export function appCredentials<T extends WorkspaceConnectedCredential>(
       ? credential.providerId !== null && app.credentialProviders.includes(credential.providerId)
       : isAppSecret(app, credential)
   )
+}
+
+/** Credential kinds that hold a pasted secret, which the Credentials tab lists beside the secrets. */
+const PASTED_SECRET_TYPES: ReadonlySet<string> = new Set(['service_account', 'personal_token'])
+
+/**
+ * A pasted-secret credential (a service account or a personal token) as the Credentials tab lists
+ * it, opening under `app`; `null` for any other kind. A personal token is the viewer's own.
+ */
+export function pastedSecretSummary(
+  credential: Pick<WorkspaceConnectedCredential, 'id' | 'type' | 'displayName' | 'description'>,
+  app: Pick<WorkspaceApp, 'id' | 'name' | 'category'>,
+  href: string
+): AppSummary | null {
+  if (!PASTED_SECRET_TYPES.has(credential.type)) return null
+  return {
+    id: credential.id,
+    providerId: app.id,
+    href,
+    name: credential.displayName,
+    description: credential.description || app.name,
+    category: app.category,
+    connected: true,
+    scope: credential.type === 'personal_token' ? 'personal' : 'shared',
+  }
 }

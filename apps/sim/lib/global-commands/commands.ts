@@ -1,5 +1,3 @@
-import type { GlobalCommand } from '@/lib/global-commands/provider'
-
 /**
  * Identifiers for all globally-available commands.
  *
@@ -98,6 +96,15 @@ export const COMMAND_DEFINITIONS: Record<CommandId, CommandDefinition> = {
     shortcut: 'Mod+B',
     allowInEditable: false,
   },
+}
+
+/** A command registered with the global command provider. */
+export interface GlobalCommand {
+  id?: string
+  /** Keyboard binding. Omit for palette-only commands invoked by id. */
+  shortcut?: string
+  allowInEditable?: boolean
+  handler: (event: KeyboardEvent) => void
 }
 
 /**

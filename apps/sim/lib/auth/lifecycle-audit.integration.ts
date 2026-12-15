@@ -553,6 +553,47 @@ describe('authentication audit history in PostgreSQL', () => {
       await db.delete(organization).where(eq(organization.id, providerOrganizationId))
     }
   })
+  it('files an SSO sign-in of a personal-organization owner under the provider organization', async () => {
+    const providerOrganizationId = generateId()
+    const providerId = generateId()
+    await db.update(member).set({ role: 'owner' }).where(eq(member.userId, userId))
+    await db
+      .update(organization)
+      .set({ kind: 'personal' })
+      .where(eq(organization.id, organizationId))
+    await db.insert(organization).values({
+      id: providerOrganizationId,
+      name: 'SSO authentication audit fixture',
+      slug: providerOrganizationId,
+      createdAt: new Date(),
+    })
+    await db.insert(ssoProvider).values({
+      id: generateId(),
+      issuer: 'https://sso.authentication-audit.test',
+      domain: 'authentication-audit.test',
+      userId,
+      providerId,
+      organizationId: providerOrganizationId,
+    })
+    try {
+      await recordAuthenticationAudit({
+        path: '/sso/callback/:providerId',
+        userId,
+        providerId,
+        ssoAdmissionCompleted: true,
+        returned: undefined,
+        request: request('/sso/callback', {}),
+      })
+      await expect.poll(async () => (await history()).length).toBe(1)
+      const [entry] = await history()
+      expect(entry).toMatchObject({
+        actorId: userId,
+        metadata: { organizationId: providerOrganizationId, providerId },
+      })
+    } finally {
+      await db.delete(organization).where(eq(organization.id, providerOrganizationId))
+    }
+  })
   it.each(['started', 'ended'] as const)(
     'records impersonation %s against the target organization with the administrator as actor',
     async (outcome) => {

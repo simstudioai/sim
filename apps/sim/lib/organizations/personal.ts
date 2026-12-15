@@ -75,28 +75,69 @@ export async function lockPersonalOrganizationTx(tx: DbTransaction, organization
  * row-locks a workspace, for every workspace of this personal organization, so a retirement (which
  * row-locks them) queues behind an in-flight acceptance instead of inverting with it.
  */
-async function acquireOrganizationWorkspaceLocksTx(tx: DbTransaction, organizationId: string) {
+async function organizationWorkspaceIdsTx(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<string[]> {
   const rows = await tx
     .select({ id: workspace.id })
     .from(workspace)
     .where(eq(workspace.organizationId, organizationId))
+  return rows.map((row) => row.id)
+}
+
+async function acquireOrganizationWorkspaceLocksTx(tx: DbTransaction, organizationId: string) {
   await acquireInvitationMutationLocks(tx, {
     invitationIds: [],
-    workspaceIds: rows.map((row) => row.id),
+    workspaceIds: await organizationWorkspaceIdsTx(tx, organizationId),
   })
 }
 
 /**
- * {@link acquireOrganizationWorkspaceLocksTx} for the user's personal organization, if any. A join
- * takes these before the organization and billing-identity locks, the order every attach path
- * uses; the retirement inside it re-takes them, a no-op once held.
+ * The workspaces of the user's personal organization, none when they have none: the workspace
+ * locks a join takes first, since it may retire that organization. A caller taking other workspace
+ * locks too takes them all in one sorted batch, so two crossing joins never invert.
+ */
+export async function personalOrganizationWorkspaceIdsTx(
+  tx: DbTransaction,
+  userId: string
+): Promise<string[]> {
+  const personal = await getPersonalOrganizationMembership(userId, tx)
+  return personal ? organizationWorkspaceIdsTx(tx, personal.organizationId) : []
+}
+
+/**
+ * Locks the user's personal organization's workspaces, if any, and returns their ids. A join takes
+ * these before the organization and billing-identity locks, the order every attach path uses; the
+ * retirement inside it re-takes them, a no-op once held.
  */
 export async function acquirePersonalOrganizationWorkspaceLocksTx(
   tx: DbTransaction,
   userId: string
+): Promise<string[]> {
+  const workspaceIds = await personalOrganizationWorkspaceIdsTx(tx, userId)
+  await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds })
+  return workspaceIds
+}
+
+/**
+ * Refuses a join whose personal-organization workspace set grew after its locks were taken: a
+ * workspace created in between would be locked only later, by the retirement, after the
+ * organization and billing-identity locks. Personal workspace creation takes the billing-identity
+ * lock, so once the caller holds it the set read here is final. The retry locks the new set.
+ */
+export async function assertPersonalOrganizationWorkspacesLockedTx(
+  tx: DbTransaction,
+  userId: string,
+  lockedWorkspaceIds: readonly string[]
 ): Promise<void> {
-  const personal = await getPersonalOrganizationMembership(userId, tx)
-  if (personal) await acquireOrganizationWorkspaceLocksTx(tx, personal.organizationId)
+  const locked = new Set(lockedWorkspaceIds)
+  const current = await personalOrganizationWorkspaceIdsTx(tx, userId)
+  if (current.some((workspaceId) => !locked.has(workspaceId)))
+    throw new OrchestrationError(
+      'conflict',
+      'A workspace was created while joining the organization. Try again.'
+    )
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clearDependentToolParams } from '@/app/(product)/_lib/data/workflow-editor/tool-input/param-dependents'
+import { clearDependentToolParams } from '@/lib/workflows/tool-input/param-dependents'
 import { getBlock } from '@/blocks/registry'
 import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 

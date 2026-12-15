@@ -1,6 +1,5 @@
 'use client'
 
-import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   createRef,
   type DragEvent,
@@ -13,6 +12,7 @@ import {
 import { Button } from '@sim/emcn/button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
 import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   checkTagTrigger,
   createShouldHighlightEnvVar,

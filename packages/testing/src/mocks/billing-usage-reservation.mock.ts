@@ -19,29 +19,12 @@ export class MockUsageReservationUnavailableError extends Error {
   }
 }
 
-const MAX_IDENTIFIER_LENGTH = 128
-
-/** Faithful port of the real `resolveBillingEntityKey`, including identifier validation. */
-function resolveBillingEntityKey(billingEntity: { type: string; id: string }): string {
-  const id = billingEntity.id
-  if (
-    typeof id !== 'string' ||
-    id.length === 0 ||
-    new TextEncoder().encode(id).length > MAX_IDENTIFIER_LENGTH ||
-    !/^[A-Za-z0-9._:-]+$/.test(id)
-  ) {
-    throw new MockUsageReservationUnavailableError('Invalid billing entity for usage reservation')
-  }
-  return `${billingEntity.type === 'organization' ? 'org' : 'user'}:${id}`
-}
-
 /**
  * Controllable mock functions for `@/lib/billing/calculations/usage-reservation`.
  *
  * `reserveExecutionSlot` and `refreshExecutionSlotExpiry` are bare `vi.fn()` (resolve
  * `undefined`); set `mockResolvedValue({ reserved: true, created: true })` for an admitted
  * path. `releaseExecutionSlot` is bare too (the real one resolves `void`).
- * `resolveBillingEntityKey` defaults to the real pure logic (`org:<id>` / `user:<id>`).
  *
  * @example
  * ```ts

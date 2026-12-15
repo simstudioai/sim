@@ -42,9 +42,9 @@ interface ConnectorFieldsProps {
  * load only when a source with a selector field is being configured.
  */
 const ConnectorSelectorField = lazy(() =>
-  import(
-    '@/app/(product)/_components/connector-selector-field/connector-selector-field'
-  ).then((module) => ({ default: module.ConnectorSelectorField }))
+  import('@/app/(product)/_components/connector-selector-field/connector-selector-field').then(
+    (module) => ({ default: module.ConnectorSelectorField })
+  )
 )
 
 /**

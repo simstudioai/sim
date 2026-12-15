@@ -91,7 +91,7 @@ export function blockedWorkspaceEntryHref(
   organization: PlatformOrganization,
   redirect: string | null
 ): string {
-  return redirect === 'settings'
+  return redirect === 'settings' || redirect === 'api-keys'
     ? surfaceHref(organization, '/settings')
     : organizationLandingHref(organization)
 }

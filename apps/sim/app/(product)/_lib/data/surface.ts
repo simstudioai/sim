@@ -7,6 +7,7 @@ import {
   OrganizationNotFoundError,
   readOrganizationSurface as readOrganizationSurfaceUseCase,
 } from '@/lib/organizations/application/surface'
+import { organizationSurfaceSettingsNavigation } from '@/lib/organizations/settings-sections'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
 import { asRouteResponse, readSessionViewer } from '@/app/(product)/_lib/data/server-read'
 import { readShellOrganizationId } from '@/app/(product)/_lib/data/shell-scope'
@@ -62,4 +63,21 @@ export async function readOrganizationSurface(
 /** The viewer's surface in the organization they land in, whatever this request's shell names. */
 export function readLandingOrganizationSurface(): Promise<OrganizationSurfaceResult> {
   return readSurfaceIn(undefined)
+}
+
+/** The Settings sections a surface offers, by the rule the surface read applies to a live one. */
+export function surfaceSettingsSections(
+  surface: Omit<PlatformOrganization, 'settingsSections'>
+): string[] {
+  return organizationSurfaceSettingsNavigation(
+    surface.viewer.isAdmin,
+    surface.settingsFeatures,
+    {
+      connectedAccounts: surface.connectedAccountsAvailable,
+      search: surface.searchAccess.memberScoped,
+      meetings: surface.navFlags.meetings,
+      knowledgeGraphs: surface.featureFlags['mothership-memory-spaces'],
+    },
+    surface.navFlags.platformAdmin
+  )
 }

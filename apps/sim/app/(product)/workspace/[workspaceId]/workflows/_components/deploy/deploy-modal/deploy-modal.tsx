@@ -13,12 +13,14 @@ import { CreateApiKeyModal } from '@/app/(product)/_components/workspace/create-
 import { CreateMcpServerModal } from '@/app/(product)/_components/workspace/create-mcp-server-modal/create-mcp-server-modal'
 import {
   type ComparePair,
-  type DeployOutcome,
   type DeploymentViewState,
+  type DeployOutcome,
   type DeployReadiness,
   formatVersionLabel,
   invalidateDeploymentQueries,
+  isStillActive,
   resolveComparePair,
+  toastDeployWarnings,
   useActivateDeploymentVersion,
   useApiKeys,
   useChatDeploymentInfo,
@@ -34,7 +36,6 @@ import {
   usePermissionConfig,
   useUserPermissionsContext,
   useWorkflowMap,
-  useWorkflowRegistry,
 } from '@/app/(product)/_lib/data/workflows'
 import { ApiInfoModal } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-info-modal'
 import { ApiTab } from '@/app/(product)/workspace/[workspaceId]/workflows/_components/deploy/api-tab/api-tab'
@@ -170,8 +171,6 @@ function DeployDialog({
     deploymentInfo?.latestDeploymentAttempt?.error?.message ??
     (attemptStatus === 'failed' ? 'Deployment failed' : null)
 
-  const isStillActive = (id: string) => useWorkflowRegistry.getState().activeWorkflowId === id
-
   const chat = useChatDeploy({
     workflowId,
     existingChat: chatInfo.existingChat ?? null,
@@ -189,15 +188,6 @@ function DeployDialog({
     isLoadingDeployedState: isAwaitingSnapshot,
   })
 
-  /** Post-activation warnings ride an `active` attempt, so the Live state alone would hide them. */
-  const toastWarnings = (
-    title: string,
-    result: { latestDeploymentAttempt?: { status: string } | null; warnings?: string[] }
-  ) => {
-    if (result.latestDeploymentAttempt?.status !== 'active' || !result.warnings?.length) return
-    toast.warning(title, { description: result.warnings.join(' ') })
-  }
-
   /** Deploys or updates the deployment; a failure stays in the dialog. */
   const deploy = async (redeploy: boolean) => {
     setDeployError(null)
@@ -212,7 +202,7 @@ function DeployDialog({
     setDeployError(null)
     try {
       const result = await activateMutation.mutateAsync({ workflowId, version })
-      if (isStillActive(workflowId)) toastWarnings(`Promoted v${version} to live`, result)
+      if (isStillActive(workflowId)) toastDeployWarnings(`Promoted v${version} to live`, result)
     } catch (error) {
       if (!isStillActive(workflowId)) return
       logger.error('Error promoting version', { error })
@@ -253,17 +243,16 @@ function DeployDialog({
     return entry ? formatVersionLabel(entry.version, entry.name) : `v${version}`
   }
 
-  const isSubmitting = isDeploying
   const isUndeploying = undeployMutation.isPending
-  const deployBlocked = deployReadiness.isBlocked || isSettling || isSubmitting || isUndeploying
+  const deployBlocked = deployReadiness.isBlocked || isSettling || isDeploying || isUndeploying
   const blockedMessage =
-    deployReadiness.isBlocked && !deployReadiness.isSyncing && !isSubmitting && !isUndeploying
+    deployReadiness.isBlocked && !deployReadiness.isSyncing && !isDeploying && !isUndeploying
       ? deployReadiness.tooltip
       : null
   const undeployAction: FooterStartAction = {
     label: isUndeploying ? 'Undeploying…' : 'Undeploy',
     variant: 'destructive',
-    disabled: isUndeploying || isSubmitting,
+    disabled: isUndeploying || isDeploying,
     onClick: () => setUndeploying(true),
   }
 
@@ -277,7 +266,7 @@ function DeployDialog({
       case 'general':
         if (!isDeployed)
           return {
-            confirmLabel: isSubmitting ? 'Deploying…' : 'Deploy',
+            confirmLabel: isDeploying ? 'Deploying…' : 'Deploy',
             confirmDisabled: deployBlocked,
             onConfirm: async () => {
               await deploy(false)
@@ -286,7 +275,7 @@ function DeployDialog({
           }
         if (needsRedeployment || isSettling)
           return {
-            confirmLabel: isSubmitting ? 'Updating…' : 'Update',
+            confirmLabel: isDeploying ? 'Updating…' : 'Update',
             confirmDisabled: deployBlocked,
             start: undeployAction,
             onConfirm: async () => {

@@ -90,8 +90,12 @@ describe('Transferring ownership and leaving in PostgreSQL', () => {
       .select({ userId: schema.member.userId, role: schema.member.role })
       .from(schema.member)
       .where(eq(schema.member.organizationId, organizationId))
-    expect(members).toHaveLength(2)
-    expect(members).toContainEqual({ userId: newOwnerId, role: 'owner' })
+    expect(new Map(members.map((row) => [row.userId, row.role]))).toEqual(
+      new Map([
+        [newOwnerId, 'owner'],
+        [memberId, 'member'],
+      ])
+    )
     const [subscription] = await db
       .select({ seats: schema.subscription.seats })
       .from(schema.subscription)

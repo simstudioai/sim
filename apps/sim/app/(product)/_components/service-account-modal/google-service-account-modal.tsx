@@ -44,9 +44,9 @@ export function GoogleServiceAccountModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      verb='Add'
-      subject={`${serviceName} service account`}
-      noun='service account'
+      title={`Add ${serviceName} service account`}
+      confirmLabel='Add service account'
+      pendingLabel='Adding…'
       pending={form.isPending}
       confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}

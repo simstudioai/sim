@@ -71,9 +71,8 @@ const pauseResumeManagerMockFns = {
  * - `mockUpdateResumeOutputInAggregationBuffers` rewrites the paused loop/parallel output in place.
  * - `mockComputeEarliestResumeAt` returns the earliest valid `time` pause `resumeAt` (or `null`).
  *
- * `mockCreateResumeAttemptTimeoutController` and `mockExtractResumeBillingAttributionFromSnapshot`
- * are bare, as is every `PauseResumeManager` static (`mockProcessQueuedResumes`,
- * `mockStartResumeExecution`, `mockGetPausedExecutionSnapshot`, …).
+ * `mockCreateResumeAttemptTimeoutController` is bare, as is every `PauseResumeManager` static
+ * (`mockProcessQueuedResumes`, `mockStartResumeExecution`, `mockGetPausedExecutionSnapshot`, …).
  *
  * @example
  * ```ts
@@ -160,7 +159,6 @@ export const humanInTheLoopManagerMockFns = {
     }
   ),
   mockCreateResumeAttemptTimeoutController: vi.fn(),
-  mockExtractResumeBillingAttributionFromSnapshot: vi.fn(),
   mockComputeEarliestResumeAt: vi.fn(
     (points: Iterable<MockPausePoint>, options: { after?: Date } = {}): Date | null => {
       const { after } = options
@@ -193,7 +191,6 @@ export const humanInTheLoopManagerMock = {
     humanInTheLoopManagerMockFns.mockUpdateResumeOutputInAggregationBuffers,
   createResumeAttemptTimeoutController:
     humanInTheLoopManagerMockFns.mockCreateResumeAttemptTimeoutController,
-    humanInTheLoopManagerMockFns.mockExtractResumeBillingAttributionFromSnapshot,
   computeEarliestResumeAt: humanInTheLoopManagerMockFns.mockComputeEarliestResumeAt,
   PauseResumeManager: {
     persistPauseResult: pauseResumeManagerMockFns.mockPersistPauseResult,

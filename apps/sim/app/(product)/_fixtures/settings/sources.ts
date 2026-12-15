@@ -1,15 +1,13 @@
 import { generateId } from '@sim/utils/id'
-import {
-  type SearchIntegrationStatus,
-  updateSearchIntegrationContract,
-} from '@/lib/api/contracts/knowledge/search-integrations'
+import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
 import {
   configureSecretSourceContract,
+  defaultLiveSearchPolicy,
   type GenericSecretSource,
+  type SearchIntegrationStatus,
   saveOrganizationSecretsContract,
-} from '@/lib/api/contracts/organization-secrets'
-import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
-import type { SettingsFixtureState } from '@/app/(product)/_fixtures/settings/state'
+  updateSearchIntegrationContract,
+} from '@/app/(product)/_lib/data/search-sources'
 
 interface SourcesFixture {
   integrations: SearchIntegrationStatus[]

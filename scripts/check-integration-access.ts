@@ -45,7 +45,7 @@ const FAIL_OPEN_READER = 'hooks/use-permission-config.ts'
 
 /** Each module that exports a whole integration catalog, and the exports that are one. */
 const RAW_CATALOGS: Readonly<Record<string, readonly string[]>> = {
-  '@/blocks/integration-matcher': ['listIntegrations', 'listIntegrationsByPopularity'],
+  '@/blocks/integration-matcher': ['listIntegrationsByPopularity'],
   '@sim/deployment-config/integration-metadata': ['INTEGRATION_METADATA'],
   '@/app/(product)/_lib/integrations/catalog.generated': ['integrationCatalog'],
 }

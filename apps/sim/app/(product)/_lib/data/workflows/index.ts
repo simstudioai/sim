@@ -98,7 +98,6 @@ export {
   useFloatDrag,
   useFloatLayout,
 } from '@/components/workflow-editor/hooks/float'
-export { useAutoLayout } from '@/components/workflow-editor/hooks/use-auto-layout'
 export { useBlockCurrentWorkflow } from '@/components/workflow-editor/hooks/use-block-current-workflow'
 export { useBlockDimensions } from '@/components/workflow-editor/hooks/use-block-dimensions'
 export { useCurrentWorkflow } from '@/components/workflow-editor/hooks/use-current-workflow'
@@ -163,13 +162,8 @@ export { getWorkspaceUsageLimitAction } from '@/lib/billing/workspace-permission
 export { useDeploymentShape } from '@/lib/core/config/deployment-shape'
 export { isMacPlatform } from '@/lib/core/utils/platform'
 export { getBaseUrl } from '@/lib/core/utils/urls'
-export {
-  collectSelectedFolders,
-  collectWorkflowsInFolder,
-  getChildFolders,
-} from '@/lib/folders/tree'
 /** The canvas chrome's shortcut definitions and the search panel's resource hooks. */
-export { type CommandId, createCommand } from '@/lib/global-commands/commands'
+export { type CommandId, createCommand, type GlobalCommand } from '@/lib/global-commands/commands'
 export { createMcpToolId } from '@/lib/mcp/shared'
 export { getProviderIdFromServiceId } from '@/lib/oauth'
 export { OPERATION_SUBBLOCK_ID } from '@/lib/permission-groups/operation-access'
@@ -276,15 +270,16 @@ export { getTriggersForSidebar, hasTriggerCapability } from '@/lib/workflows/tri
 export { getUserColor } from '@/lib/workspaces/colors'
 /** The Workflows list's create, delete and export commands: legacy's own naming and hooks. */
 export { generateFolderName, generateSubfolderName } from '@/lib/workspaces/naming'
+export { season } from '@/app/_styles/fonts/season/season'
 /** The legacy document face the canvas's block and note text is set in. */
 export { canRunInEditor, runDeniedReason } from '@/app/(product)/_lib/data/workflows/run-access'
+export { useAutoLayoutAction } from '@/app/(product)/_lib/data/workflows/use-auto-layout-action'
 export { useCanUndoRedo } from '@/app/(product)/_lib/data/workflows/use-can-undo-redo'
 export {
   type BlockInfo,
   useCanvasContextMenu,
 } from '@/app/(product)/_lib/data/workflows/use-canvas-context-menu'
 export { useChildWorkflow } from '@/app/(product)/_lib/data/workflows/use-child-workflow'
-export { season } from '@/app/_styles/fonts/season/season'
 export { getBlock } from '@/blocks'
 export {
   buildCustomBlockConfig,
@@ -359,8 +354,7 @@ export { useWorkspaceWorkflowsRoom } from '@/hooks/use-workspace-workflows-room'
 export { toastFailedItems } from '@/hooks/workflow-actions/toast-failed-items'
 export { useCanDelete } from '@/hooks/workflow-actions/use-can-delete'
 export { useDeleteSelection } from '@/hooks/workflow-actions/use-delete-selection'
-export { useExportSelection } from '@/hooks/workflow-actions/use-export-selection'
-export { useExportWorkflow } from '@/hooks/workflow-actions/use-export-workflow'
+export { useExportWorkflows } from '@/hooks/workflow-actions/use-export-workflows'
 export { getModelSuccessor, getModelSunsetStatus } from '@/providers/models'
 export { getPiModelSuccessor } from '@/providers/pi-successor'
 export { useCanvasModeStore } from '@/stores/canvas-mode'

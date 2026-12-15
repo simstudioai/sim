@@ -3,7 +3,6 @@
 import { useState } from 'react'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { MothershipEnvironment } from '@/lib/api/contracts/user'
-import { clearBrowserUserData } from '@/lib/auth/browser-storage'
 import { useSession } from '@/lib/auth/client'
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
@@ -27,6 +26,7 @@ import {
 } from '@/hooks/queries/admin-users'
 import { useGeneralSettings, useUpdateGeneralSetting } from '@/hooks/queries/general-settings'
 import { useImportWorkflow } from '@/hooks/queries/workflow-import'
+import { clearUserData } from '@/stores'
 
 function toDirectoryUser(user: AdminUser): DirectoryUser {
   return {
@@ -153,9 +153,9 @@ export function useLiveAdminConsole(
               setImpersonatingUserId(null)
               toast.error(error.message)
             },
-            onSuccess: () => {
+            onSuccess: async () => {
               recordImpersonation(user.email)
-              clearBrowserUserData({ preserveRecentImpersonations: true })
+              await clearUserData({ preserveRecentImpersonations: true })
               window.location.assign(APP_ENTRY_PATH)
             },
           }

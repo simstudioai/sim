@@ -224,10 +224,7 @@ export function PermissionGrid({
           />
         }
       >
-        <PermissionBulkSelect
-          targets={filtered.map((item) => item.target)}
-          controls={controls}
-        />
+        <PermissionBulkSelect targets={filtered.map((item) => item.target)} controls={controls} />
       </ControlBar>
       {!filtered.length && <EmptyState title='No matching items' />}
       <div ref={scrollRef} className={styles.grid}>

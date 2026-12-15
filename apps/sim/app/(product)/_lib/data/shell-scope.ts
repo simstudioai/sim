@@ -24,8 +24,8 @@ const ensureViewerLandingOrganization = cache(async (): Promise<string | null> =
 
 /**
  * The organization whose shell a workspace the viewer can open renders in, or `null` when they
- * cannot (or are signed out): its own when they are a member of it, else their landing one
- * (`readWorkspaceShell`), provisioned when they belong to none.
+ * cannot (or are signed out): always the viewer's own (`readWorkspaceShell`), whatever
+ * organization the workspace belongs to, provisioned when they belong to none.
  */
 export const readWorkspaceShellOrganizationId = cache(
   async (workspaceId: string): Promise<string | null> => {

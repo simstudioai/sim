@@ -29,6 +29,15 @@ it('names each added, removed and changed path between snapshot and live surface
   ])
 })
 
+it('names an export or a listed member the live surface no longer has as removed', () => {
+  expect(
+    surfaceDiff(
+      { exports: { './button': { names: ['Button', 'IconButton'] }, './chip': 'asset' } },
+      { exports: { './button': { names: ['Button'] } } }
+    )
+  ).toEqual(['- exports › ./button › names › IconButton', '- exports › ./chip'])
+})
+
 it('fails when an export, prop, nested field, parameter, token, selector or class style changes in EMCN', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'sim-emcn-surface-'))
   const put = (file: string, content: string) => {

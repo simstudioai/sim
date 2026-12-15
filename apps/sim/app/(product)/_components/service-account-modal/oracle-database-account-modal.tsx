@@ -42,9 +42,9 @@ export function OracleDatabaseAccountModal({
     <ServiceAccountDialog
       open={open}
       onOpenChange={onOpenChange}
-      verb='Add'
-      subject='Oracle Database connection'
-      noun='connection'
+      title='Add Oracle Database connection'
+      confirmLabel='Add connection'
+      pendingLabel='Verifying…'
       pending={form.isPending}
       confirmDisabled={form.confirmDisabled}
       onConfirm={() => form.submit()}

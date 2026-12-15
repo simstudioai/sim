@@ -70,11 +70,7 @@ function LicenseForm({ env }: LicenseFormProps) {
     <SettingsSection title='Generate license'>
       {key ? (
         <FieldStack>
-          <CopyField
-            label='License key'
-            value={key}
-            hint='Copy it now. It won’t be shown again.'
-          />
+          <CopyField label='License key' value={key} hint='Copy it now. It won’t be shown again.' />
           <ActionRow>
             <Button size='sm' onClick={() => setKey('')}>
               Done

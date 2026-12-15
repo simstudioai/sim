@@ -87,11 +87,6 @@ export function useAutoFocusOnClick(): boolean {
   return data?.autoFocusOnClick ?? true
 }
 
-export function useBillingUsageNotifications(): boolean {
-  const { data } = useGeneralSettings()
-  return data?.billingUsageNotificationsEnabled ?? true
-}
-
 /**
  * The user's effective timezone: a valid saved preference, otherwise the browser zone.
  * Callers that must distinguish Auto from invalid or unavailable settings use

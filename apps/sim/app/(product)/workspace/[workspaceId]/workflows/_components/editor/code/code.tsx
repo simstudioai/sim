@@ -1,6 +1,5 @@
 'use client'
 
-import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -17,6 +16,7 @@ import { CopyButton } from '@sim/emcn/button/copy-button'
 import { EnvVarDropdown } from '@/app/(product)/_components/env-var-dropdown/env-var-dropdown'
 import { CodeField } from '@/app/(product)/_components/workspace/code-field/code-field'
 import type { CodeFieldLanguage } from '@/app/(product)/_components/workspace/code-field/highlight'
+import { checkEnvVarTrigger } from '@/app/(product)/_lib/data/credentials'
 import {
   CodeLanguage,
   checkTagTrigger,

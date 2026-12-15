@@ -31,6 +31,7 @@ export const organizationMembershipMockFns = {
   mockGetOrganizationTransferCredentialDependencies: vi.fn(),
   mockTransferUserBetweenOrganizations: vi.fn(),
   mockRemoveUserFromOrganization: vi.fn(),
+  mockTransferOwnershipAndLeave: vi.fn(),
   mockRemoveExternalUserFromOrganizationWorkspaces: vi.fn(),
   mockTransferOrganizationOwnership: vi.fn(),
   mockIsSoleOwnerOfPaidOrganization: vi.fn(),
@@ -65,6 +66,7 @@ export const organizationMembershipMock = {
   transferUserBetweenOrganizations:
     organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
   removeUserFromOrganization: organizationMembershipMockFns.mockRemoveUserFromOrganization,
+  transferOwnershipAndLeave: organizationMembershipMockFns.mockTransferOwnershipAndLeave,
   removeExternalUserFromOrganizationWorkspaces:
     organizationMembershipMockFns.mockRemoveExternalUserFromOrganizationWorkspaces,
   transferOrganizationOwnership: organizationMembershipMockFns.mockTransferOrganizationOwnership,

@@ -17,8 +17,8 @@ const logger = createLogger('AdminDashboardWorkspaceMoves')
 
 /**
  * Runs a move step, answering a refused move as the operator's to fix: a missing workspace or
- * organization is a 404 when `notFound` says so, a personal-organization refusal a 409, and any
- * other refusal a 400 with its own message.
+ * organization is a 404 when `notFound` says so, and any other refusal (a personal organization
+ * included) a 400 with its own message, which the admin app treats as final rather than retrying.
  * An unexpected failure is logged under `failureLog` when given.
  */
 async function refusingWorkspaceMoveErrors<T>(
@@ -47,12 +47,6 @@ async function refusingWorkspaceMoveErrors<T>(
         error.code === 'workspace-not-found' ? 'Workspace not found' : 'Organization not found',
         { cause: error }
       )
-    }
-    if (
-      error.code === 'destination-personal-organization' ||
-      error.code === 'holds-moved-personal-chats'
-    ) {
-      throw new OrchestrationError('conflict', error.message, { cause: error })
     }
     throw new OrchestrationError('validation', error.message, { cause: error })
   }

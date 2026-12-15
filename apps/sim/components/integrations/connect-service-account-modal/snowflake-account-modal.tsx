@@ -26,6 +26,11 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import {
+  bareHost,
+  buildSnowflakeCreateUserStatement,
+  SNOWFLAKE_HOST_PATTERN,
+} from '@/lib/credentials/config-service-accounts/descriptors'
+import {
   getTokenServiceAccountDescriptor,
   getTokenServiceAccountErrorMessage,
   SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -53,7 +58,6 @@ type SnowflakeAuthType = 'workload_identity' | 'key_pair' | 'programmatic_access
 
 const SNOWFLAKE_DESCRIPTOR = getTokenServiceAccountDescriptor(SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID)
 const SNOWFLAKE_DOCS_URL = 'https://docs.sim.ai/integrations/snowflake-service-account'
-const HOST_PATTERN = /^[a-z0-9][a-z0-9_.-]*\.snowflakecomputing\.(com|cn)$/i
 
 /** Copy for the shared verification codes a key-pair save reports. */
 function keyPairErrorMessage(code: string): string | undefined {
@@ -77,31 +81,6 @@ function keylessErrorMessage(code: string): string | undefined {
     default:
       return undefined
   }
-}
-
-/**
- * The statement that creates a service user trusting only this credential's
- * subject. Snowflake accepts the default `snowflakecomputing.com` audience with
- * no `OIDC_AUDIENCE_LIST`; a custom audience must be listed there.
- */
-function buildCreateUserStatement(issuer: string, subject: string, customAudience?: string) {
-  return [
-    'CREATE USER SIM_WORKFLOWS',
-    '  WORKLOAD_IDENTITY = (',
-    '    TYPE = OIDC',
-    `    ISSUER = '${issuer}'`,
-    `    SUBJECT = '${subject}'`,
-    ...(customAudience ? [`    OIDC_AUDIENCE_LIST = ('${customAudience}')`] : []),
-    '  )',
-    '  TYPE = SERVICE;',
-  ].join('\n')
-}
-
-function normalizeHostInput(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/[/?#].*$/, '')
 }
 
 /**
@@ -172,7 +151,7 @@ function SnowflakeAccountForm({
     onClose: close,
     messageForCode: authType === 'key_pair' ? keyPairErrorMessage : keylessErrorMessage,
   })
-  const normalizedHost = normalizeHostInput(host)
+  const normalizedHost = bareHost(host)
   const isPending =
     connectionSubmit.isPending || createCredential.isPending || updateCredential.isPending
   const disabled =
@@ -257,9 +236,8 @@ function SnowflakeAccountForm({
 
   const createUserStatement =
     authType === 'workload_identity' && keyless.trust && !keyless.audienceError
-      ? buildCreateUserStatement(
-          keyless.trust.issuer,
-          keyless.trust.subject,
+      ? buildSnowflakeCreateUserStatement(
+          { ...keyless.trust, audience: keyless.audience },
           keyless.customAudience
         )
       : null
@@ -299,7 +277,7 @@ function SnowflakeAccountForm({
           required
           autoComplete='off'
           error={
-            normalizedHost && !HOST_PATTERN.test(normalizedHost)
+            normalizedHost && !SNOWFLAKE_HOST_PATTERN.test(normalizedHost)
               ? 'Snowflake account hosts end in .snowflakecomputing.com, or .snowflakecomputing.cn in China.'
               : undefined
           }

@@ -22,11 +22,7 @@ import {
   listPermissionGroupWorkspaces,
 } from '@/lib/permission-groups/application/use-cases'
 import type { PlatformOrganization } from '@/app/(product)/_lib/data/organization-model'
-import {
-  asRouteResponse,
-  requireSessionViewer,
-  withinPrefetchBudget,
-} from '@/app/(product)/_lib/data/server-read'
+import { asRouteResponse, asViewer } from '@/app/(product)/_lib/data/server-read'
 import {
   type LiveSettingsKey,
   resolveLiveSetting,
@@ -64,13 +60,6 @@ type SectionPrefetch = (
   queryClient: QueryClient,
   organization: PlatformOrganization
 ) => Promise<unknown>
-
-type SessionPrincipal = Awaited<ReturnType<typeof requireSessionViewer>>['principal']
-
-/** One read under the shared budget, as the viewer, through the route's own use case and contract. */
-async function asViewer<T>(read: (principal: SessionPrincipal) => Promise<T>) {
-  return withinPrefetchBudget(async () => read((await requireSessionViewer()).principal))
-}
 
 /** The organization's workspaces, as `useOrganizationWorkspaces` reads them. */
 function prefetchOrganizationWorkspaces(queryClient: QueryClient, organizationId: string) {

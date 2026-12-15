@@ -83,17 +83,5 @@ export const chipContentLabelClass =
 export const chipHoverSurfaceClass = 'hover-hover:bg-[var(--surface-hover)]'
 /** @see {@link chipHoverSurfaceClass} — the selected half of the same pair. */
 export const chipActiveSurfaceClass = 'bg-[var(--surface-active)]'
-/**
- * The disclosure chevron that rotates to expand or collapse a sidebar section or a
- * tree row: 14px at `--text-icon`, animating on the same 150ms curve the section
- * body expands on so the chevron and what it reveals read as one gesture. Opacity
- * is in the property list for the consumers that also fade the chevron in.
- *
- * Single source for the sidebar section headers and the two sidebar trees. Other
- * collapsible surfaces still carry their own literals at 8-12px and 100-200ms;
- * migrating them onto this token is the remaining half of the consolidation.
- */
-export const disclosureChevronClass =
-  'size-[14px] shrink-0 text-[var(--text-icon)] transition-[opacity,transform] duration-150'
 /** The 16px square a chip-row icon or chevron centers in, so every row's label starts on the same baseline. */
 export const chipIconSlotClass = 'inline-flex size-[16px] shrink-0 items-center justify-center'

@@ -331,6 +331,10 @@ export {
   featureFlagsMock,
   featureFlagsMockFns,
 } from './feature-flags.mock'
+export {
+  featureFlagsContextMock,
+  featureFlagsContextMockFns,
+} from './feature-flags-context.mock'
 // Isolated VM mocks (for @/lib/execution/isolated-vm)
 export {
   isolatedVmMock,

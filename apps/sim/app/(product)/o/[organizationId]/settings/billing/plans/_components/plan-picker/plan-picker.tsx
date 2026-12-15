@@ -70,9 +70,7 @@ function ManagedPlans({ organizationId, personal, header }: Omit<PlanPickerProps
   )
 }
 
-interface PlansProps extends Parameters<typeof usePlanPicker>[0] {
-  header: string
-}
+type PlansProps = Parameters<typeof usePlanPicker>[0] & { header: string }
 
 function Plans({ header, ...options }: PlansProps) {
   const [comparing, setComparing] = useState(false)

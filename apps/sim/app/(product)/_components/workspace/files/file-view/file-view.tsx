@@ -42,8 +42,8 @@ import {
   WorkspaceEmpty,
 } from '@/app/(product)/_components/workspace/workspace-page/workspace-page'
 import {
-  fileAbsoluteHref,
   type FileDownloadSource,
+  fileAbsoluteHref,
   fileBrowserTypeLabel,
   filesParsers,
   filesUrlKeys,
