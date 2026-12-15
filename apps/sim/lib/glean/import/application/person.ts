@@ -21,13 +21,18 @@ import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { GLEAN_ITEM_KINDS, type GleanCapabilities, type GleanItemKind } from '@/lib/glean/types'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
-const NOT_YET = 'Sim cannot import this yet'
+const NOT_HERE = 'Your organization cannot import this'
 
 /** Which kinds would come over with the sign-in as last seen, and why the others would not. */
-function readableKinds(capabilities: GleanCapabilities | null) {
-  const importable = new Set(gleanImportWiring.kinds.map(({ kind }) => kind))
+async function readableKinds(organizationId: string, capabilities: GleanCapabilities | null) {
+  const kinds = await Promise.all(
+    gleanImportWiring.kinds.map(async ({ kind, isAvailable }) =>
+      (await isAvailable(organizationId)) ? kind : null
+    )
+  )
+  const importable = new Set(kinds)
   return GLEAN_ITEM_KINDS.map((kind: GleanItemKind) => {
-    if (!importable.has(kind)) return { kind, readable: false, reason: NOT_YET }
+    if (!importable.has(kind)) return { kind, readable: false, reason: NOT_HERE }
     const readable = capabilities?.readable[kind]
     return readable && !readable.ok
       ? { kind, readable: false, reason: readable.why }
@@ -52,7 +57,10 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
       available: registered && settings !== null,
       settings,
       connection,
-      kinds: readableKinds((row?.capabilities ?? null) as GleanCapabilities | null),
+      kinds: await readableKinds(
+        context.organizationId,
+        (row?.capabilities ?? null) as GleanCapabilities | null
+      ),
       keepImporting: row?.keepImporting ?? true,
       hasPersonalWorkspace: workspaceId !== null,
       latestRun: row && (await readLatestRun(row.id)),

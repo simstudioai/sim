@@ -20,6 +20,8 @@ export interface PreparedGleanItem {
 /** A kind of Glean item that Sim can import. */
 export interface GleanKindImport {
   kind: GleanItemKind
+  /** Whether the organization has what the items become; everywhere, unless said otherwise. */
+  isAvailable(organizationId: string): Promise<boolean>
   prepare(input: {
     person: GleanImportPerson
     ledgerItemId: string
@@ -29,10 +31,12 @@ export interface GleanKindImport {
 
 /** Joins a writer to the import, keeping what it staged to itself. */
 export function importWith<K extends GleanItemKind, Staged>(
-  writer: GleanItemWriter<K, Staged>
+  writer: GleanItemWriter<K, Staged>,
+  { isAvailable = async () => true }: Partial<Pick<GleanKindImport, 'isAvailable'>> = {}
 ): GleanKindImport {
   return {
     kind: writer.kind,
+    isAvailable,
     async prepare({ item, ...input }) {
       if (item.kind !== writer.kind) {
         throw new Error(`Glean returned a ${item.kind} in place of a ${writer.kind}`)

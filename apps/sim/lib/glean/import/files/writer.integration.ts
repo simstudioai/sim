@@ -281,10 +281,14 @@ describe('storage', () => {
       ({ key }) => key
     )
     const [held] = await db
-      .select({ key: workspaceFiles.key })
+      .select({ id: workspaceFiles.id, key: workspaceFiles.key })
       .from(workspaceFiles)
       .where(eq(workspaceFiles.workspaceId, workspaceId))
     expect(deleted).not.toContain(held.key)
+    await edit(held.id, 'newer')
+    const before = await cleanups()
+    await deleteUnusedBytes(held.key)
+    expect(await cleanups(), 'now held by the file’s history').toBe(before)
     expect(deleted).toContain(staged.find(({ key }) => key !== held.key)?.key)
   })
 

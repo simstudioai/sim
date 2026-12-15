@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { db } from '@sim/db'
 import { workspaceFiles, workspaceFileVersion } from '@sim/db/schema'
-import { eq } from 'drizzle-orm'
+import { eq, exists, or, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import {
@@ -80,20 +80,21 @@ export async function discardFiles(staged: StagedFiles<string>): Promise<void> {
   await Promise.all(contentsOf(staged).map(discardStagedFileContent))
 }
 
-/** Deletes a stored object that no file, nor any version of one, ever came to hold. */
+/**
+ * Deletes a stored object that no file, nor any version of one, ever came to hold. Both are asked
+ * in one statement: between two, an edit could move the bytes from the file to its history.
+ */
 export async function deleteUnusedBytes(key: string): Promise<void> {
-  const [[file], [version]] = await Promise.all([
-    db
-      .select({ id: workspaceFiles.id })
-      .from(workspaceFiles)
-      .where(eq(workspaceFiles.key, key))
-      .limit(1),
-    db
-      .select({ id: workspaceFileVersion.id })
-      .from(workspaceFileVersion)
-      .where(eq(workspaceFileVersion.key, key))
-      .limit(1),
-  ])
-  if (file || version) return
-  await enqueueWorkspaceFileStorageCleanups(db, [key], 'workspace')
+  const file = db
+    .select({ id: workspaceFiles.id })
+    .from(workspaceFiles)
+    .where(eq(workspaceFiles.key, key))
+  const version = db
+    .select({ id: workspaceFileVersion.id })
+    .from(workspaceFileVersion)
+    .where(eq(workspaceFileVersion.key, key))
+  const [row] = await db.execute<{ held: boolean }>(
+    sql`SELECT ${or(exists(file), exists(version))} AS held`
+  )
+  if (!row.held) await enqueueWorkspaceFileStorageCleanups(db, [key], 'workspace')
 }

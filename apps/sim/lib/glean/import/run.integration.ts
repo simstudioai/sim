@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const storage = vi.hoisted(() => ({ root: '' }))
 const dispatched = vi.hoisted(() => [] as string[])
+const withheld = vi.hoisted(() => ({ files: false }))
 const wiring = vi.hoisted(() => ({ source: undefined as unknown, kinds: [] as unknown[] }))
 vi.hoisted(() => vi.stubEnv('GLEAN_IMPORT_CLEANUP', 'true'))
 vi.mock('@/lib/uploads/core/setup.server', () => ({
@@ -24,6 +25,16 @@ vi.mock('@/lib/uploads/core/setup.server', () => ({
     return storage.root
   },
 }))
+vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/permission-groups/capability-assertions')>()
+  return {
+    ...actual,
+    isWorkspaceCapabilityWithheld: async (
+      ...args: Parameters<typeof actual.isWorkspaceCapabilityWithheld>
+    ) => withheld.files || actual.isWorkspaceCapabilityWithheld(...args),
+  }
+})
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 vi.mock('@/lib/glean/import/dispatch', () => ({
   dispatchRun: async (runId: string) => {
@@ -192,6 +203,7 @@ describe('a run that is cut short', () => {
 
     expect(await filesIn(person.workspaceId)).toEqual([])
     expect((await itemsOf(person)).a.status).toBe('found')
+    expect(glean.closed, 'its session is closed all the same').toBe(glean.opened)
   })
 
   it('gives up after workers that get nowhere, rather than going round forever', async () => {
@@ -404,6 +416,38 @@ describe('what Glean no longer lists', () => {
 
     expect(finished.status).toBe('completed')
     expect((await itemsOf(person)).a.goneAt).toBeInstanceOf(Date)
+  })
+})
+
+describe('a listing that cannot be finished', () => {
+  it('is given up when Glean keeps refusing its own cursor, and what it found comes over', async () => {
+    const person = await addPerson()
+    glean.pageSize = 1
+    glean.items = [document('a'), document('b')]
+    glean.beforeDiscover = (_, { cursor }) => {
+      if (cursor) throw new ConnectorSourceError('Unknown cursor', 400, 'request_rejected')
+    }
+
+    const finished = await run(person, 'manual')
+
+    expect(finished).toMatchObject({ status: 'failed', error: 'glean_unavailable' })
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
+  it('is given up when it goes round in a circle', { timeout: 60_000 }, async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    let page = 0
+    glean.changeDiscovery = (result) => ({
+      ...result,
+      hasMore: true,
+      nextCursor: page++ % 2 ? '0' : '00',
+    })
+
+    expect(await run(person, 'preview')).toMatchObject({
+      status: 'failed',
+      error: 'glean_unavailable',
+    })
   })
 })
 
@@ -936,6 +980,35 @@ describe('the end of an import', () => {
     ).rejects.toMatchObject({ code: 'validation' })
 
     expect(await importOf(person)).toBeUndefined()
+  })
+})
+
+describe('a person whose organization withholds files', () => {
+  it('gets neither files nor folders, and is told why', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    withheld.files = true
+    try {
+      await run(person, 'manual')
+    } finally {
+      withheld.files = false
+    }
+
+    expect((await itemsOf(person)).a).toMatchObject({ status: 'failed', reason: 'rejected' })
+    expect((await importOf(person)).destinations).toEqual({})
+  })
+})
+
+describe('a kind the organization does not have', () => {
+  it('is neither listed nor imported', async () => {
+    const person = await addPerson()
+    wiring.kinds = [importWith(gleanFileWriter, { isAvailable: async () => false })]
+    glean.items = [document('a')]
+
+    expect((await run(person, 'manual')).status).toBe('completed')
+
+    expect(glean.discoveries).toEqual([])
+    expect(await itemsOf(person)).toEqual({})
   })
 })
 

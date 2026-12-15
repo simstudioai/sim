@@ -60,6 +60,8 @@ export class FakeGlean implements GleanImportSource {
   reads: string[] = []
   discoveries: { kind: GleanItemKind; page: GleanDiscoverPage }[] = []
   signedOut: string[] = []
+  opened = 0
+  closed = 0
 
   isRegistered = async () => this.status !== 'not_registered'
   connection = async () => this.status
@@ -69,9 +71,13 @@ export class FakeGlean implements GleanImportSource {
 
   open = async () => {
     await this.beforeOpen()
+    this.opened++
     if (this.status !== 'connected') throw new GleanSignInError(this.status)
     return {
       host: this.host,
+      close: async () => {
+        this.closed++
+      },
       session: {
         probe: async () => ({
           person: { gleanPersonId: this.personId, email: 'person@example.test', name: 'Person' },

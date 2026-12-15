@@ -27,6 +27,12 @@ import type {
  */
 const MAX_SHARED_ITEMS = 5_000
 
+/**
+ * Pages of nothing new after which a listing is taken to be going round. A listing may run to any
+ * length; only documents there is no room for can look like this in good faith.
+ */
+const MAX_STALE_PAGES = 2_000
+
 const TITLE_MAX_LENGTH = 1_000
 const URL_MAX_LENGTH = 4_000
 const NOTE_MAX_LENGTH = 480
@@ -58,22 +64,31 @@ function listedValues(ref: GleanItemRef, runId: string, now: Date) {
   }
 }
 
+/** What a page came to. */
+interface PageOutcome {
+  /** Whether it had anything this run had not seen. */
+  fresh: boolean
+  /** Items there was no room for. */
+  leftOut: number
+}
+
 async function recordMeetings(
   tx: DbTransaction,
   held: GleanRunLease,
   refs: GleanMeetingRef[],
   modeOf: ModeOf,
   now: Date
-): Promise<void> {
+): Promise<PageOutcome> {
   const ids = refs.flatMap(refPartIds)
-  if (ids.length === 0) return
-  const known: (MeetingIdentity & { id: string })[] = await tx
+  if (ids.length === 0) return { fresh: false, leftOut: 0 }
+  const known: (MeetingIdentity & { id: string; lastSeenRunId: string | null })[] = await tx
     .select({
       id: gleanImportItem.id,
       externalId: gleanImportItem.externalId,
       summaryExternalId: gleanImportItem.summaryExternalId,
       notesExternalId: gleanImportItem.notesExternalId,
       versionKey: gleanImportItem.versionKey,
+      lastSeenRunId: gleanImportItem.lastSeenRunId,
     })
     .from(gleanImportItem)
     .where(
@@ -89,9 +104,11 @@ async function recordMeetings(
     )
     .orderBy(asc(gleanImportItem.id))
     .for('update')
+  let fresh = false
   for (const ref of refs) {
     const values = listedValues(ref, held.runId, now)
     const { changed, added } = matchMeeting(ref, known)
+    if (added || changed.some((row) => row.lastSeenRunId !== held.runId)) fresh = true
     for (const row of changed) {
       known[known.findIndex(({ id }) => id === row.id)] = row
       await tx
@@ -107,7 +124,7 @@ async function recordMeetings(
     }
     if (added) {
       const id = generateId()
-      known.push({ ...added, id })
+      known.push({ ...added, id, lastSeenRunId: held.runId })
       await tx.insert(gleanImportItem).values({
         ...values,
         ...added,
@@ -119,9 +136,10 @@ async function recordMeetings(
       })
     }
   }
+  return { fresh, leftOut: 0 }
 }
 
-/** Records a page of anything but meetings, returning how many were left out for want of room. */
+/** Records a page of anything but meetings. */
 async function recordItems(
   tx: DbTransaction,
   held: GleanRunLease,
@@ -129,30 +147,37 @@ async function recordItems(
   refs: GleanItemRef[],
   modeOf: ModeOf,
   now: Date
-): Promise<number> {
+): Promise<PageOutcome> {
   const listed = [...new Map(refs.map((ref) => [ref.externalId, ref])).values()]
-  if (listed.length === 0) return 0
+  if (listed.length === 0) return { fresh: false, leftOut: 0 }
   const inImport = eq(gleanImportItem.importId, held.importId)
-  let kept = listed
-  if (
-    listed.some(
-      (ref) => gleanImportSectionOf(kind, ref.ownedByCaller) === GLEAN_IMPORT_SHARED_SECTION
+  const rows = await tx
+    .select({
+      externalId: gleanImportItem.externalId,
+      lastSeenRunId: gleanImportItem.lastSeenRunId,
+    })
+    .from(gleanImportItem)
+    .where(
+      and(
+        inImport,
+        eq(gleanImportItem.kind, kind),
+        inArray(
+          gleanImportItem.externalId,
+          listed.map((ref) => ref.externalId)
+        )
+      )
     )
-  ) {
+  const known = new Map(rows.map((row) => [row.externalId, row.lastSeenRunId]))
+  const isShared = (ref: GleanItemRef) =>
+    gleanImportSectionOf(kind, ref.ownedByCaller) === GLEAN_IMPORT_SHARED_SECTION
+  let kept = listed
+  if (listed.some((ref) => isShared(ref) && !known.has(ref.externalId))) {
     const [stored] = await tx
       .select({ shared: count() })
       .from(gleanImportItem)
       .where(and(inImport, eq(gleanImportItem.section, GLEAN_IMPORT_SHARED_SECTION)))
-    const ids = listed.map((ref) => ref.externalId)
-    const rows = await tx
-      .select({ externalId: gleanImportItem.externalId })
-      .from(gleanImportItem)
-      .where(
-        and(inImport, eq(gleanImportItem.kind, kind), inArray(gleanImportItem.externalId, ids))
-      )
-    const known = new Set(rows.map((row) => row.externalId))
     let room = MAX_SHARED_ITEMS - stored.shared
-    kept = listed.filter((ref) => ref.ownedByCaller || known.has(ref.externalId) || room-- > 0)
+    kept = listed.filter((ref) => !isShared(ref) || known.has(ref.externalId) || room-- > 0)
   }
   const values = kept.map(
     (ref): ItemInsert => ({
@@ -187,7 +212,10 @@ async function recordItems(
         },
       })
   }
-  return listed.length - kept.length
+  return {
+    fresh: kept.some((ref) => known.get(ref.externalId) !== held.runId),
+    leftOut: listed.length - kept.length,
+  }
 }
 
 function addCount(
@@ -207,8 +235,7 @@ export async function recordPage(
   held: GleanRunLease,
   progress: GleanRunProgress,
   listing: GleanListing,
-  page: GleanDiscoverResult,
-  isLast: boolean
+  page: GleanDiscoverResult
 ): Promise<GleanRunProgress> {
   const { kind } = listing
   return withRun(held, 'update', async (tx) => {
@@ -221,17 +248,25 @@ export async function recordPage(
       .for('update')
     const modeOf = await readModes(tx, held.importId)
     const refs = page.refs.filter((ref) => ref.kind === kind)
-    let leftOut = 0
-    if (kind === 'meeting') {
-      const meetings = refs.filter((ref): ref is GleanMeetingRef => ref.kind === 'meeting')
-      await recordMeetings(tx, held, meetings, modeOf, now)
-    } else {
-      leftOut = await recordItems(tx, held, kind, refs, modeOf, now)
-    }
+    const { fresh, leftOut } =
+      kind === 'meeting'
+        ? await recordMeetings(
+            tx,
+            held,
+            refs.filter((ref): ref is GleanMeetingRef => ref.kind === 'meeting'),
+            modeOf,
+            now
+          )
+        : await recordItems(tx, held, kind, refs, modeOf, now)
+    const stalePages = fresh ? 0 : listing.stalePages + 1
+    /** It leads nowhere, or round in a circle: there is no end of it to reach. */
+    const broken =
+      page.hasMore &&
+      (!page.nextCursor || page.nextCursor === listing.cursor || stalePages >= MAX_STALE_PAGES)
     const listed: GleanListing = {
       ...listing,
       cursor: page.nextCursor,
-      pages: listing.pages + 1,
+      stalePages,
       full: listing.full && page.coverage === 'full',
       notImportable: addCount(
         addCount(listing.notImportable, kind, page.notImportable ?? 0),
@@ -239,7 +274,7 @@ export async function recordPage(
         leftOut
       ),
     }
-    if (!isLast) {
+    if (page.hasMore && !broken) {
       const next = { ...progress, listing: listed, waits: 0 }
       await saveProgressInTx(tx, held, next)
       return next
@@ -311,7 +346,8 @@ export async function restartListing(
         ...listing,
         startedAt: new Date().toISOString(),
         cursor: undefined,
-        pages: 0,
+        stalePages: 0,
+        restarts: listing.restarts + 1,
         full: true,
         notImportable: {},
       },

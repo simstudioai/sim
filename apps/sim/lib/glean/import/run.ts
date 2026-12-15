@@ -35,9 +35,11 @@ import {
   GleanSignInError,
   gleanTrouble,
   isSignInLost,
+  type OpenGlean,
 } from '@/lib/glean/import/source'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanCapabilities, GleanItemKind, GleanSession } from '@/lib/glean/types'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { notifyFileListChanged } from '@/lib/realtime/notify'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
@@ -60,8 +62,8 @@ const MAX_WAITS_IN_A_ROW = 3
 const COUNTS_EVERY_MS = 5_000
 const RETRY_PASS_DELAY_MS = 1_000
 
-/** No listing is this long: one that goes on is going round, and is given up as unfinished. */
-const MAX_LISTING_PAGES = 10_000
+/** Times a listing may begin again because Glean no longer knew the cursor it had given. */
+const MAX_LISTING_RESTARTS = 3
 /** A daily run asks for what changed since the last listing, less this much for safety. */
 const SINCE_OVERLAP_MS = DAY_MS
 /** And lists everything this often, which is the only way to see what was deleted in Glean. */
@@ -109,7 +111,8 @@ class Slice {
     for (const kindImport of gleanImportWiring.kinds) {
       const { kind } = kindImport
       if (this.progress.done.includes(kind)) continue
-      if (this.capabilities.readable[kind].ok) {
+      const available = await kindImport.isAvailable(this.held.person.organizationId)
+      if (available && this.capabilities.readable[kind].ok) {
         if (this.held.trigger !== 'retry' && this.progress.listed !== kind) await this.list(kind)
         if (this.held.trigger !== 'preview') await this.bring(kindImport)
       }
@@ -140,7 +143,8 @@ class Slice {
     const listing: GleanListing = {
       kind,
       startedAt: now.toISOString(),
-      pages: 0,
+      stalePages: 0,
+      restarts: 0,
       full: true,
       notImportable: {},
     }
@@ -171,11 +175,12 @@ class Slice {
       } catch (error) {
         const { reason, refused } = gleanTrouble(error)
         logger.warn('Glean could not be listed', { runId: this.held.runId, kind, reason })
-        if (refused && listing.cursor !== undefined) {
+        if (refused && listing.cursor !== undefined && listing.restarts < MAX_LISTING_RESTARTS) {
           /** Glean forgets a cursor in time, as a run that was paused for long finds out. */
           this.progress = await restartListing(this.held, this.progress, listing)
+          continue
         }
-        this.waitForGlean()
+        if (!refused) this.waitForGlean()
         await this.save({
           listing: null,
           listed: kind,
@@ -183,12 +188,7 @@ class Slice {
         })
         return
       }
-      const stuck = page.hasMore && (!page.nextCursor || page.nextCursor === listing.cursor)
-      const isLast = !page.hasMore || stuck || listing.pages + 1 >= MAX_LISTING_PAGES
-      if (isLast && page.hasMore) {
-        logger.warn('Glean listing was cut short', { runId: this.held.runId, kind, stuck })
-      }
-      this.progress = await recordPage(this.held, this.progress, listing, page, isLast)
+      this.progress = await recordPage(this.held, this.progress, listing, page)
       await this.count()
     }
   }
@@ -202,6 +202,15 @@ class Slice {
       await this.putOffRest(kind, 'no_personal_workspace')
       return
     }
+    /** Without it every item is refused, and folders would be made for nothing. */
+    const mayKeepFiles =
+      workspaceId !== null &&
+      !(await isWorkspaceCapabilityWithheld(
+        this.held.person.userId,
+        workspaceId,
+        'files.use',
+        this.held.person.organizationId
+      ))
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ; ) {
       this.checkTime()
@@ -215,8 +224,7 @@ class Slice {
       }
       afterId = rows[rows.length - 1].id
       const sections = new Set(rows.map((row) => row.section as GleanImportSection))
-      const destinations =
-        workspaceId === null ? {} : await ensureFolders(this.held, workspaceId, sections)
+      const destinations = mayKeepFiles ? await ensureFolders(this.held, workspaceId, sections) : {}
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         importItem(this.held, this.session, kindImport, row, destinations)
       )
@@ -305,6 +313,7 @@ async function workOn(
   signal: AbortSignal
 ): Promise<SliceResult> {
   let slice: Slice | undefined
+  let glean: OpenGlean | undefined
   const handBack = async (resumeAt?: Date): Promise<SliceResult> => {
     await handBackRun(held, slice?.progress ?? progress, resumeAt)
     return { next: 'continue', resumeAt }
@@ -314,9 +323,11 @@ async function workOn(
     return { next: 'nothing' }
   }
   try {
-    const { session, host } = await gleanImportWiring.source.open(held.person, signal)
+    glean = await gleanImportWiring.source.open(held.person, signal)
+    const { session } = glean
     const capabilities = await session.probe()
-    if (!(await recordSignIn(held, host, capabilities))) return await fail('different_glean_person')
+    if (!(await recordSignIn(held, glean.host, capabilities)))
+      return await fail('different_glean_person')
     slice = new Slice(held, progress, session, capabilities, Date.now() + budgetMs, signal)
     await slice.work()
     await finishRun(held, slice.progress)
@@ -337,12 +348,17 @@ async function workOn(
     if (!wait) return fail('glean_unavailable')
     await handBackRun(held, wait.progress, wait.resumeAt)
     return { next: 'continue', resumeAt: wait.resumeAt }
+  } finally {
+    await glean?.close().catch((error: unknown) => {
+      logger.warn('Glean could not be closed', { runId: held.runId, error: describeError(error) })
+    })
   }
 }
 
 /**
  * Works on a run until it is done, its time is up, or it is no longer this worker's. Everything
- * done is saved as it goes, so whoever takes the run up next goes on from there.
+ * done is saved as it goes, so whoever takes the run up next goes on from there. A worker that
+ * fails leaves the run for the sweep to find.
  */
 export async function workOnRun(
   runId: string,
@@ -358,6 +374,8 @@ export async function workOnRun(
   } catch (error) {
     /** Paused or taken over while it was being handed back. */
     if (error instanceof GleanRunLostError) return { next: 'nothing' }
-    throw error
+    /** Not thrown on: a failed query carries what it was given, and here that is people's titles. */
+    logger.error('Glean import worker stopped', { runId, error: describeError(error) })
+    return { next: 'nothing' }
   }
 }

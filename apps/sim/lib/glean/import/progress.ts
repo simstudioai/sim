@@ -16,7 +16,10 @@ const listingSchema = z.object({
   /** Asked of Glean on every page, so a listing taken up later stays the same listing. */
   since: instant.optional(),
   cursor: z.string().optional(),
-  pages: count.default(0),
+  /** Pages in a row with nothing on them that this run had not seen. */
+  stalePages: count.default(0),
+  /** Times Glean refused the cursor and the listing began again. */
+  restarts: count.default(0),
   /** False once a page left items out, which can then not be told from deleted ones. */
   full: z.boolean().default(true),
   /** Seen in Glean but never coming over, by section. */
