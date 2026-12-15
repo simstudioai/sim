@@ -28,7 +28,7 @@ import type {
 const MAX_SHARED_ITEMS = 5_000
 
 /** Pages in a row of nothing new after which a listing is taken to be going round. */
-const MAX_STALE_PAGES = 2_000
+const MAX_STALE_PAGES = 50
 /** Documents there was no room for are not kept, so only their number can tell that they repeat. */
 const MAX_LEFT_OUT = 1_000_000
 

@@ -36,7 +36,7 @@ describe('a document’s file name', () => {
   it('is cut without splitting a character or losing its ending', () => {
     const name = nameOf('😀'.repeat(300))
     expect(name.endsWith('.md')).toBe(true)
-    expect(name.isWellFormed()).toBe(true)
+    expect(() => encodeURIComponent(name), 'half a character').not.toThrow()
     expect(name.length).toBeLessThan(200)
   })
 

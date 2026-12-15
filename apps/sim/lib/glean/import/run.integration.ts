@@ -434,7 +434,7 @@ describe('a listing that cannot be finished', () => {
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
   })
 
-  it('is given up when it goes round in a circle', { timeout: 60_000 }, async () => {
+  it('is given up when it goes round in a circle', async () => {
     const person = await addPerson()
     glean.items = [document('a')]
     let page = 0
