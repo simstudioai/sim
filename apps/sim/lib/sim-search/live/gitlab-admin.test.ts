@@ -424,6 +424,31 @@ describe('administrator-managed GitLab group search with CSV permissions', () =>
       expect(page.nextCursor).toBeDefined()
     }
   )
+  it('refuses a cursor whose collection page size exceeds the page', async () => {
+    const forged = {
+      revision: 3,
+      pageSize: 10,
+      collectionPageSize: 100,
+      kinds: ['issues'],
+      nextKind: 0,
+      capped: false,
+      positions: [{ mode: 'group', projectIndex: 0 }],
+    }
+    await expect(
+      (await session(groupConfig)).search({
+        query: 'atlas',
+        limit: 10,
+        scopes: [],
+        native: {
+          provider: 'gitlab',
+          query: 'atlas',
+          kind: 'issues',
+          cursor: `g1.${Buffer.from(JSON.stringify(forged)).toString('base64url')}`,
+        },
+      })
+    ).rejects.toThrow('Restart the search')
+    expect(mocks.search).not.toHaveBeenCalled()
+  })
   it('keeps each collection’s page size on later pages', async () => {
     fullPages()
     const sources = await session(groupConfig)

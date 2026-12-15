@@ -673,6 +673,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (
         cursor.revision !== stored.revision ||
         cursor.pageSize !== search.limit ||
+        (cursor.collectionPageSize ?? cursor.pageSize) > cursor.pageSize ||
         cursor.kinds.join(',') !== kinds.join(',') ||
         cursor.positions.length !== kinds.length ||
         cursor.nextKind >= kinds.length ||
@@ -706,7 +707,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
-    /** Each collection's page size; cursors from before shares read full pages. */
+    /** Each collection's page size; cursors issued before shares existed read a full page each. */
     const share = cursor.collectionPageSize ?? search.limit
     /** Searches one collection's next page and advances its position past what it read. */
     const step = async (index: number): Promise<NativeDocument[]> => {
