@@ -42,7 +42,8 @@ listDocuments: async (accessToken, sourceConfig, cursor) => {
   const response = await fetchWithRetry(listUrl, { ... })
   // fetchWithRetry returns non-retryable errors (e.g. 401, 404) instead of throwing
   if (!response.ok) throw new Error(`List failed: ${response.status}`)
-  const files = (await response.json()).files
+  // Bounded read: readResponseJsonWithLimit from @/lib/core/utils/stream-limits (as google-chat.ts does)
+  const { files } = await readResponseJsonWithLimit<ListResponse>(response, { maxBytes: MAX_LIST_RESPONSE_BYTES, label: 'list response' })
   const documents = files.map(fileToStub)
   return { documents, nextCursor, hasMore }
 }
@@ -53,7 +54,7 @@ getDocument: async (accessToken, sourceConfig, externalId) => {
   // null only for a confirmed deletion; any other failure throws
   if (metadata.status === 404) return null
   if (!metadata.ok) throw new Error(`Metadata fetch failed: ${metadata.status}`)
-  const file = await metadata.json()
+  const file = await readResponseJsonWithLimit<ServiceFile>(metadata, { maxBytes: MAX_LIST_RESPONSE_BYTES, label: 'metadata response' })
   if (file.trashed) return null
 
   const stub = fileToStub(file)

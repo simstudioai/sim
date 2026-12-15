@@ -55,8 +55,10 @@ existing provider of the same shape (Webflow for a simple one) through each file
    to the `OAuthService` union.
 2. `apps/sim/lib/oauth/oauth.ts`: the `OAUTH_PROVIDERS` entry (service, `providerId`, scopes).
 3. `apps/sim/lib/api/contracts/v2/credentials.ts`: add the provider id to
-   `V2_OAUTH_CONNECTION_PROVIDER_IDS` at the same position as in `OAUTH_PROVIDERS`;
-   `credentials.test.ts` requires the list to equal provider discovery in that order.
+   `V2_OAUTH_CONNECTION_PROVIDER_IDS`. `credentials.test.ts` requires it to equal
+   `getAllOAuthServices()` filtered to `authType === 'oauth'`, flattened to each service's `providerId`
+   then its `additionalProviderIds`, in `OAUTH_PROVIDERS` iteration order: insert the new id at that
+   flattened position, not by counting `OAUTH_PROVIDERS` entries.
 4. `apps/sim/lib/oauth/refresh.server.ts`: a `case` in `getProviderAuthConfig` with the token
    endpoint, `useBasicAuth` (how the token endpoint takes client credentials), and
    `supportsRefreshTokenRotation`. Without it every refresh throws `Unsupported provider`.
