@@ -831,22 +831,22 @@ async function lockInvitationJoinTargetOrganization(
 }
 
 /**
- * Why the caller may not answer an invitation sent to `invitedEmail`, or null when they may.
+ * Why the caller may not see or answer an invitation sent to `invitedEmail`, or null when they may.
  *
  * A matching address is not proof of owning it: Microsoft sign-in creates accounts under addresses
  * any Entra tenant can assert. The link's token is not proof either, because links are copied and
  * forwarded. Deployments that cannot send a verification code keep the address check alone.
  */
-async function findInviteeIdentityFailure(
-  tx: DbTransaction,
+export async function findInviteeIdentityFailure(
   input: Pick<AcceptInvitationInput, 'userId' | 'userEmail'>,
-  invitedEmail: string
+  invitedEmail: string,
+  executor: DbOrTx = db
 ): Promise<'email-mismatch' | 'email-not-verified' | null> {
   const recipientEmail = normalizeEmail(invitedEmail)
   if (normalizeEmail(input.userEmail) !== recipientEmail) return 'email-mismatch'
   if (!isEmailVerificationEffectivelyEnabled()) return null
 
-  const [verified] = await tx
+  const [verified] = await executor
     .select({ id: user.id })
     .from(user)
     .where(
@@ -907,7 +907,7 @@ export async function acceptInvitation(
           .where(and(eq(invitation.id, inv.id), eq(invitation.status, 'pending')))
         return { success: false, kind: 'expired' }
       }
-      const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
+      const identityFailure = await findInviteeIdentityFailure(input, inv.email, tx)
       if (identityFailure) return { success: false, kind: identityFailure }
 
       const lockPlan = await getInvitationAcceptanceWorkspaceLockIds(tx, inv, input.userId)
@@ -1908,7 +1908,7 @@ export async function rejectInvitation(
         kind: expired.length > 0 ? 'expired' : 'already-processed',
       }
     }
-    const identityFailure = await findInviteeIdentityFailure(tx, input, inv.email)
+    const identityFailure = await findInviteeIdentityFailure(input, inv.email, tx)
     if (identityFailure) return { success: false, kind: identityFailure }
 
     const now = new Date()
@@ -2037,25 +2037,34 @@ export async function revokeInvitationAsAdmin(input: {
 }
 
 /**
- * Pending, unexpired invitations addressed to an email — the invitee-facing
+ * Pending, unexpired invitations addressed to the caller's email — the invitee-facing
  * list (workspace-switcher Invitations section). Session-bound callers accept
- * without a token, so the rows returned here must never need one.
+ * without a token, so the rows returned here must never need one. Until
+ * {@link findInviteeIdentityFailure} accepts the caller as the inbox's owner, only
+ * how many there are is returned, as `withheldCount`.
  */
-export async function listPendingInvitationsForEmail(
-  email: string
-): Promise<InvitationWithGrants[]> {
+export async function listPendingInvitationsForInvitee(
+  input: Pick<AcceptInvitationInput, 'userId' | 'userEmail'>
+): Promise<{ invitations: InvitationWithGrants[]; withheldCount: number }> {
+  const pendingForInvitee = and(
+    sql`lower(${invitation.email}) = ${normalizeEmail(input.userEmail)}`,
+    eq(invitation.status, 'pending'),
+    sql`${invitation.expiresAt} > now()`
+  )
+  if (await findInviteeIdentityFailure(input, input.userEmail)) {
+    const [row] = await db.select({ count: count() }).from(invitation).where(pendingForInvitee)
+    return { invitations: [], withheldCount: row?.count ?? 0 }
+  }
+
   const rows = await db
     .select()
     .from(invitation)
-    .where(
-      and(
-        sql`lower(${invitation.email}) = ${normalizeEmail(email)}`,
-        eq(invitation.status, 'pending'),
-        sql`${invitation.expiresAt} > now()`
-      )
-    )
+    .where(pendingForInvitee)
     .orderBy(invitation.createdAt)
-  return Promise.all(rows.map((row) => hydrateInvitation(row)))
+  return {
+    invitations: await Promise.all(rows.map((row) => hydrateInvitation(row))),
+    withheldCount: 0,
+  }
 }
 
 /**

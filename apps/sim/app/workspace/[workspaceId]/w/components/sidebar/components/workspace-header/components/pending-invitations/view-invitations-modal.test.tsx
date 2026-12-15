@@ -84,7 +84,7 @@ beforeEach(() => {
     },
   }
   mocks.query.mockImplementation(() => ({
-    data: [invitation],
+    data: { invitations: [invitation], withheldCount: 0 },
     isPending: false,
     isError: false,
     isFetching: false,
@@ -140,7 +140,11 @@ describe('ViewInvitationsModal', () => {
         { workspaceId: 'engineering', workspaceName: 'Engineering', permission: 'write' },
       ],
     }
-    mocks.query.mockReturnValue({ data: [first, second], isPending: false, isError: false })
+    mocks.query.mockReturnValue({
+      data: { invitations: [first, second], withheldCount: 0 },
+      isPending: false,
+      isError: false,
+    })
     await renderModal()
     expect(document.body.textContent).not.toContain('Before you join')
     expect(document.body.textContent).not.toContain('without joining an organization')
@@ -228,4 +232,17 @@ describe('ViewInvitationsModal', () => {
       )
     }
   )
+
+  it('sends an unverified email to verify and back to this page when invitations are withheld', async () => {
+    mocks.query.mockReturnValue({
+      data: { invitations: [], withheldCount: 2 },
+      isPending: false,
+      isError: false,
+    })
+    await renderModal()
+    await act(async () => button('Verify email')?.click())
+    expect(mockPush).toHaveBeenCalledWith(
+      `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/workspace/workspace-1/home')}`
+    )
+  })
 })

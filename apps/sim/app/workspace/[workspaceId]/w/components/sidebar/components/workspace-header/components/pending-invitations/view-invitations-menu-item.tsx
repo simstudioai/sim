@@ -15,9 +15,9 @@ interface ViewInvitationsMenuItemProps {
  * content, so the check runs when the menu opens (cached between opens).
  */
 export function ViewInvitationsMenuItem({ onOpen }: ViewInvitationsMenuItemProps) {
-  const { data: invitations } = useMyPendingInvitations()
+  const { data } = useMyPendingInvitations()
 
-  if (!invitations || invitations.length === 0) {
+  if (!data || (data.invitations.length === 0 && data.withheldCount === 0)) {
     return null
   }
 
