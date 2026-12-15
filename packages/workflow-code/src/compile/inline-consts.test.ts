@@ -290,6 +290,220 @@ describe('literal consts', () => {
     ])
   })
 
+  it.each([
+    ['a field', "const a = api('A', { url: H.url })", "const a = api('A', { url: 'https://x' })"],
+    [
+      'a field by a string key',
+      "const a = api('A', { url: H['url'] })",
+      "const a = api('A', { url: 'https://x' })",
+    ],
+    [
+      'an element by a string index',
+      "const a = api('A', { url: L['0'] })",
+      "const a = api('A', { url: 'p' })",
+    ],
+    [
+      'a nested field and an array element',
+      "const a = api('A', { url: H.auth.header, body: L[1].v })",
+      "const a = api('A', { url: 'Bearer', body: 2 })",
+    ],
+    [
+      'an object field in a JSON param',
+      "const a = api('A', { url: L[0], headers: H.auth })",
+      "const a = api('A', { url: 'p', headers: { header: 'Bearer' } })",
+    ],
+    [
+      "a field spliced into a t template's ${}",
+      "const a = api('A', { url: t`${H.url}/${start.input}` })",
+      "const a = api('A', { url: t`https://x/${start.input}` })",
+    ],
+    [
+      'a field read by a template const in the body',
+      "const P = t`${H.auth.header} ${start.input}`\nconst a = api('A', { url: P })",
+      "const a = api('A', { url: t`Bearer ${start.input}` })",
+    ],
+  ])('stores a member read of %s as the value written there', (_, body, inlined) => {
+    const top =
+      "const H = { url: 'https://x', auth: { header: 'Bearer' } }\nconst L = ['p', { v: 2 }]"
+    const withConst = compile(top, `${START}\n${body}`)
+    const written = compile('', `${START}\n${inlined}`)
+    expect(withConst.diagnostics.filter((d) => d.code.startsWith('E_'))).toEqual([])
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it.each([
+    [
+      'a missing field',
+      'H.zz',
+      'H has no field zz.',
+      'Read one of its fields (url, auth), or write the value here.',
+    ],
+    [
+      'an array property',
+      'L.length',
+      'L has no element length.',
+      'Read an element by its index, L[0] to L[1].',
+    ],
+    [
+      'a prototype member',
+      'H.constructor',
+      'H has no field constructor.',
+      'Read one of its fields (url, auth), or write the value here.',
+    ],
+    [
+      'a negative index',
+      'L[-1]',
+      'L has no element -1.',
+      'Read an element by its index, L[0] to L[1].',
+    ],
+    [
+      'an index past the end',
+      'L[2]',
+      'L has no element 2.',
+      'Read an element by its index, L[0] to L[1].',
+    ],
+    [
+      'a field of a string',
+      'H.url.length',
+      'H.url holds a single value, which has no fields.',
+      'Read H.url itself.',
+    ],
+    [
+      'a key that is not a literal',
+      'H[start.k]',
+      'H[start.k] reads a key that is not a literal.',
+      "Use a literal key: H.key, H['key'] or H[0].",
+    ],
+    [
+      'a method call',
+      'H.url.trim()',
+      'H.url.trim() is a call, and nothing in a workflow file runs.',
+      'Read a field of H, or write the value here.',
+    ],
+    [
+      'an optional chain',
+      'H?.url',
+      'An optional chain is not supported.',
+      "Use . or [] in place of ?.: a const's fields are known.",
+    ],
+  ])('refuses a member read of %s once, at the read', (_, read, message, hint) => {
+    const top =
+      "const H = { url: 'https://x', auth: { header: 'Bearer' } }\nconst L = ['p', { v: 2 }]"
+    const body = `${START}\nconst a = api('A', { url: ${read} })`
+    const result = compile(top, body)
+    expect(result.workflow).toBeNull()
+    expect(result.diagnostics.map((d) => [d.code, d.span?.start, d.message, d.hint])).toEqual([
+      ['E_UNSUPPORTED_SYNTAX', source(top, body).indexOf(read), message, hint],
+    ])
+  })
+
+  it.each([
+    [
+      'a checked option',
+      "const a = api('A', { url: 'u', method: H.zz })",
+      'H.zz',
+      'H has no field zz.',
+    ],
+    [
+      'a statement',
+      "const a = api('A', { url: 'u' })\nL.forEach(1)",
+      'L.forEach(1)',
+      'L.forEach(1) is a call, and nothing in a workflow file runs.',
+    ],
+  ])('reports nothing past the refusal of a member read in %s', (_, body, read, message) => {
+    const top = "const H = { m: 'GET' }\nconst L = ['p']"
+    const text = source(top, `${START}\n${body}`)
+    const result = compile(top, `${START}\n${body}`)
+    expect(result.diagnostics.map((d) => [d.code, d.span?.start, d.message])).toEqual([
+      ['E_UNSUPPORTED_SYNTAX', text.indexOf(read), message],
+    ])
+  })
+
+  it('reads the last of duplicate keys, as JS does', () => {
+    const withConst = compile(
+      "const H = { url: 'a', url: 'b' }",
+      `${START}\nconst a = api('A', { url: H.url })`
+    )
+    const written = compile('', `${START}\nconst a = api('A', { url: 'b' })`)
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it("refuses a field a template's ${} cannot splice, naming the member read", () => {
+    const top = "const H = { auth: { header: 'Bearer' } }"
+    const body = `${START}\nconst a = api('A', { url: t\`\${H.auth}\` })`
+    const result = compile(top, body)
+    expect(result.diagnostics.map((d) => [d.code, d.span?.start, d.message])).toEqual([
+      [
+        'E_UNSUPPORTED_SYNTAX',
+        source(top, body).indexOf('H.auth'),
+        "H.auth holds a value a template's ${} cannot take: only a string or an unsigned number is spliced as text.",
+      ],
+    ])
+  })
+
+  it('counts a member read by the bytes of the field it writes', () => {
+    const top = `const H = { short: 's', long: '${'x'.repeat(200)}' }`
+    const reads = (field: string) =>
+      [
+        START,
+        ...Array.from({ length: 5 }, (_, i) => `const a${i} = api('A${i}', { url: H.${field} })`),
+      ].join('\n')
+    const limits = (body: string) => ({ maxTotalBytes: utf8ByteLength(source(top, body)) + 100 })
+    const short = compile(top, reads('short'), { limits: limits(reads('short')) })
+    const long = compile(top, reads('long'), { limits: limits(reads('long')) })
+    expect(short.workflow).not.toBeNull()
+    expect(long.diagnostics.map((d) => d.code)).toContain('E_LIMIT_EXCEEDED')
+  })
+
+  it.each([
+    [
+      'a name a loop param binds too',
+      "const URL = 'https://x'",
+      [
+        "const a = api('A', { url: URL })",
+        "const l = loop.for('L', { count: 2 }, (URL) => {",
+        "  const b = api('B', { url: 'u' })",
+        '  URL.to(b)',
+        '})',
+      ],
+      3,
+      'URL is bound 2 times (lines 3, 7); rename one so its value is written at each read.',
+    ],
+    [
+      'a name its template reads that a loop param binds too',
+      '',
+      [
+        'const MSG = t`${start.input}`',
+        "const a = api('A', { url: MSG })",
+        "const l = loop.forEach('L', { collection: [1, 2] }, (start) => {",
+        "  const b = api('B', { url: 'u' })",
+        '  start.to(b)',
+        '})',
+      ],
+      6,
+      "start, which MSG's template reads, is bound 2 times (lines 5, 8); rename one so MSG is written at each read.",
+    ],
+    [
+      'a name its template reads that nothing binds',
+      '',
+      ['const MSG = t`${strat.input}`', "const a = api('A', { url: MSG })"],
+      6,
+      "strat, which MSG's template reads, is bound nowhere in the file; read a block or variable that exists.",
+    ],
+    [
+      'a top-level template reading an output',
+      'const MSG = t`${start.input}`',
+      ["const a = api('A', { url: MSG })"],
+      3,
+      "MSG's template reads names in its ${}, which only a const in the workflow body may; declare MSG inside the body.",
+    ],
+  ])('says why a const of literals is not written in place: %s', (_, top, body, line, hint) => {
+    const result = compile(top, [START, ...body].join('\n'))
+    const declaration = result.diagnostics.find((d) => d.code === 'E_UNSUPPORTED_SYNTAX')
+    expect([declaration?.span?.line, declaration?.hint]).toEqual([line, hint])
+    expect(result.diagnostics.find((d) => d.code === 'E_UNKNOWN_IDENTIFIER')?.hint).toBe(hint)
+  })
+
   it('still refuses a const whose name is bound twice', () => {
     const result = compile("const a = 'https://x'", `${START}\nconst a = api('A', { url: a })`)
     expect(result.workflow).toBeNull()

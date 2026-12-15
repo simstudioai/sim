@@ -60,12 +60,16 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   spread); `as const`, `satisfies T` and a `: T` annotation are ignored. In a body (not at the top
   level, which sees no block), an SDK template's `${}` may also read outputs
   (`` const ask = t`Answer ${start.question}` ``). Every declarator of the statement must qualify,
-  and its name must be bound nowhere else in the file (no other declaration, param or import, in
-  any scope). Inside a template's `${}`, only a const holding a string, backtick string or
+  and its name, a template's tag and each name its `${}` reads must be bound only once in the file
+  (no other declaration, param or import, in any scope). A field read of an object or array const
+  (`H.url`, `H['a-b']`, `L[0]`, `H.auth.header`) compiles as the value written there; a field it
+  does not hold (`L.length` too), a key that is not a literal, `?.` or a call is
+  `E_UNSUPPORTED_SYNTAX` at the read. Inside a template's `${}`, only a string, backtick string or
   unsigned number is spliced, as text; a read of any other there is `E_UNSUPPORTED_SYNTAX` at the
-  read. A comment on its own line above the declaration, after it on its last line, or inside it
+  read. The compile stops after reporting refused reads. A comment on its own line above the declaration, after it on its last line, or inside it
   moves to the nearest anchor (`W_COMMENT_MOVED`). Any other value const is
-  `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
+  `E_UNSUPPORTED_SYNTAX`, with a hint saying why a const of literals was not written in place, and
+  each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.
@@ -434,7 +438,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_LOOKALIKE_NAME` | Two block names whose keys differ only by Unicode normalization (NFC vs NFD), or a block name with a word that mixes Latin letters with Cyrillic, Greek, Armenian or Cherokee ones (`Сlaude`); the message names the code point. |
 | `W_LOOKALIKE_NAME` | A look-alike pair the stored workflow already holds, kept so it round-trips. |
 | `W_SUSPICIOUS_CHARACTER` | A block or workflow name holds a bidi control or zero-width character. |
-| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says to write the value for a const refused for holding one, and points `process.env` at `env.NAME`. |
+| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says why a const refused for holding a value was not written in place (or to write the value), and points `process.env` at `env.NAME`. |
 | `E_OUT_OF_SCOPE` | A ref or wiring into a sibling subflow's child. |
 | `E_UNKNOWN_VARIABLE` | `vars.x` names no declared variable. |
 | `E_DUPLICATE_VARIABLE` | Two variables with one key. |
