@@ -70,7 +70,7 @@ helm test sim -n simstudio --logs --timeout 10m
 
 The migrations init container must complete before the app starts. A CronJob's schedule does not prove its endpoint call succeeded; inspect failed Job pods and their logs.
 
-`helm test` runs two pods. One checks that the app and realtime Services answer. The other calls the app's authenticated self-check, which passes only when the database answers and is migrated, Redis answers, realtime is healthy, the Mothership is healthy when the chart runs it, and, with the Kubernetes sandbox provider, a sandbox runs user code confined (sandbox user, no cloud metadata credentials or Kubernetes API, no reach into the app, its data stores, or another sandbox). `--logs` prints each check's result. It skips, passing, when `CRON_SECRET` is not in the app Secret.
+`helm test` runs two pods. One checks that the app and realtime Services answer. The other calls the app's authenticated self-check, which passes only when the database answers and is migrated, Redis answers, Microsoft is reachable when a [Microsoft app](/platform/self-hosting/integrations-oauth#microsoft-verify) is configured and the app signs in (or warns, for the cases the [error table](/platform/self-hosting/integrations-oauth#microsoft-verify) marks) when `MICROSOFT_TENANT_ID` is set, realtime is healthy, the Mothership is healthy when the chart runs it, and, with the Kubernetes sandbox provider, a sandbox runs user code confined (sandbox user, no cloud metadata credentials or Kubernetes API, no reach into the app, its data stores, or another sandbox). `--logs` prints each check's result. It skips, passing, when `CRON_SECRET` is not in the app Secret.
 
 For Compose:
 

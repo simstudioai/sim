@@ -122,6 +122,25 @@ describe('setup coherence checks', () => {
     })
   })
 
+  it('fails when a mistyped Microsoft cloud switches off a configured Microsoft app', async () => {
+    const microsoft = { MICROSOFT_CLIENT_ID: 'client-id', MICROSOFT_CLIENT_SECRET: 'secret' }
+    const mistyped = await runChecks(rootContext({ ...microsoft, MICROSOFT_CLOUD: 'gcc-high' }), [
+      'coherence',
+    ])
+    expect(mistyped).toContainEqual(
+      expect.objectContaining({
+        status: 'fail',
+        message: expect.stringContaining('MICROSOFT_CLOUD must be one of'),
+        fix: 'npx sim-setup add integration microsoft',
+      })
+    )
+
+    const unconfigured = await runChecks(rootContext({ MICROSOFT_CLOUD: 'gcc-high' }), [
+      'coherence',
+    ])
+    expect(unconfigured.some((finding) => finding.message.includes('MICROSOFT_CLOUD'))).toBe(false)
+  })
+
   it('accepts an enterprise feature set on the server alone', async () => {
     const findings = await runChecks(
       rootContext({ ENTERPRISE_ENABLED: 'true', CUSTOM_BLOCKS_ENABLED: 'false' }),

@@ -1,11 +1,18 @@
 import {
   EMBEDDING_PROVIDER_ALLOWLIST_IDS,
+  getMicrosoftTenantProblem,
   knowledgeEmbeddingFamily,
   LLM_KEY_POOLS,
   OAUTH_CLIENT_CAPABILITIES,
   parseAllowedModelProviders,
   resolveOAuthClientCapabilityId,
 } from '@sim/deployment-config/env-capabilities'
+import {
+  isMicrosoftCloudId,
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUD_LABELS,
+  type MicrosoftCloudId,
+} from '@sim/deployment-config/microsoft-clouds'
 import { SETUP_FEATURE_USAGE } from './arguments'
 import {
   getCapabilitySetup,
@@ -24,17 +31,60 @@ import { isBedrockOnly } from './capability-status'
 import { type ConfigurationSource, discoverConfigurationSources } from './configuration-sources'
 import { type EnvTarget, holdsReference, readEnvFile, reconcileEnvValues } from './env-files'
 import * as p from './prompter'
-import { chatFlagValues, mothershipOverride, promptCopilotKey } from './steps'
-import { theme } from './theme'
+import {
+  chatFlagValues,
+  microsoftAppRegistrationsUrl,
+  mothershipOverride,
+  promptCopilotKey,
+} from './steps'
+import { link, theme } from './theme'
 
 function isSetupFeatureId(value: string): value is SetupFeatureId {
   return SETUP_FEATURES.some((feature) => feature.id === value)
 }
 
+/** Values to write, and keys to remove from the env file. */
+interface SetupResult {
+  remove: readonly string[]
+  values: Record<string, string>
+}
+
+/** Asks which Microsoft cloud the tenant is in, and points at that cloud's app registrations. */
+async function promptMicrosoftCloud(vars: ReadonlyMap<string, string>): Promise<MicrosoftCloudId> {
+  const configured = vars.get('MICROSOFT_CLOUD')?.trim() || 'global'
+  const current = isMicrosoftCloudId(configured) ? configured : undefined
+  const cloud = await p.select<MicrosoftCloudId>({
+    message: 'Microsoft cloud your tenant is in?',
+    options: MICROSOFT_CLOUD_IDS.map((id) => ({
+      value: id,
+      label: MICROSOFT_CLOUD_LABELS[id],
+      hint: id === current ? 'Currently used' : undefined,
+    })),
+    initialValue: current ?? 'global',
+  })
+  const registrations = microsoftAppRegistrationsUrl(cloud)
+  p.log.info(`Register the app at ${link(registrations, registrations)}`)
+  return cloud
+}
+
+/**
+ * Asks for the tenant a single-tenant app signs in to. Empty keeps the multi-tenant default, which
+ * a single-tenant app refuses.
+ */
+function promptMicrosoftTenant(vars: ReadonlyMap<string, string>): Promise<string> {
+  return p.text({
+    message:
+      'MICROSOFT_TENANT_ID: tenant ID or verified domain (leave empty for a multi-tenant app)',
+    initialValue: vars.get('MICROSOFT_TENANT_ID'),
+    validate: (candidate) =>
+      getMicrosoftTenantProblem({ MICROSOFT_TENANT_ID: candidate }) ?? undefined,
+  })
+}
+
 async function setupIntegration(
   requestedId: string | undefined,
   vars: Map<string, string>
-): Promise<Record<string, string>> {
+): Promise<SetupResult> {
   if (!requestedId) {
     throw new Error('Missing integration id. Example: npx sim-setup add integration slack')
   }
@@ -45,6 +95,7 @@ async function setupIntegration(
     )
   }
   const fields = getOAuthClientSetupFields(providerId)
+  const cloud = providerId === 'microsoft' ? await promptMicrosoftCloud(vars) : undefined
 
   const values: Record<string, string> = {}
   for (const field of fields) {
@@ -65,22 +116,22 @@ async function setupIntegration(
       })
     }
   }
+  const remove: string[] = []
+  if (cloud) {
+    if (cloud === 'global') remove.push('MICROSOFT_CLOUD')
+    else values.MICROSOFT_CLOUD = cloud
+    const tenant = (await promptMicrosoftTenant(vars)).trim()
+    if (tenant) values.MICROSOFT_TENANT_ID = tenant
+    else remove.push('MICROSOFT_TENANT_ID')
+  }
   p.log.info(`Configured the ${providerId} OAuth client.`)
-  return values
+  return { values, remove }
 }
 
 type LlmKeyPoolId = keyof typeof LLM_KEY_POOLS
 
-interface LlmSetupResult {
-  remove: readonly string[]
-  values: Record<string, string>
-}
-
 /** Reconciles every rotation and legacy fallback key owned by the selected pool. */
-function reconcileLlmSetup(
-  providerId: LlmKeyPoolId,
-  values: Record<string, string>
-): LlmSetupResult {
+function reconcileLlmSetup(providerId: LlmKeyPoolId, values: Record<string, string>): SetupResult {
   const pool = LLM_KEY_POOLS[providerId]
   const fields = [...pool.keys, ...('fallbackKey' in pool ? [pool.fallbackKey] : [])]
   return {
@@ -96,7 +147,7 @@ const BEDROCK_DEFAULT_MODEL = 'bedrock/anthropic.claude-sonnet-5-5'
  * lends the deployment's AWS credentials, plus the default model and the provider allowlist. A
  * Bedrock `DEFAULT_MODEL` the operator already chose is kept.
  */
-async function setupBedrockOnly(vars: ReadonlyMap<string, string>): Promise<LlmSetupResult> {
+async function setupBedrockOnly(vars: ReadonlyMap<string, string>): Promise<SetupResult> {
   if (!isBedrockOnly(vars) || knowledgeEmbeddingFamily(vars) !== 'bedrock') {
     p.log.warn("Existing knowledge bases that use another provider's embeddings stop working.")
   }
@@ -141,7 +192,7 @@ async function promptAllowProvider(
   return { ALLOWED_MODEL_PROVIDERS: [...allowed, provider].join(',') }
 }
 
-async function setupLlm(vars: Map<string, string>): Promise<LlmSetupResult> {
+async function setupLlm(vars: Map<string, string>): Promise<SetupResult> {
   const currentProvider = Object.entries(LLM_KEY_POOLS).find(([, pool]) =>
     [...pool.keys, ...('fallbackKey' in pool ? [pool.fallbackKey] : [])].some((key) =>
       vars.has(key)
@@ -302,8 +353,9 @@ export async function runFeatureSetup(feature: string, args: readonly string[]):
     values = await setupChat(vars)
     remove = []
   } else if (feature === 'integration') {
-    values = await setupIntegration(args[0], vars)
-    remove = []
+    const result = await setupIntegration(args[0], vars)
+    values = result.values
+    remove = result.remove
   } else if (feature === 'llm') {
     const result = await setupLlm(vars)
     values = result.values

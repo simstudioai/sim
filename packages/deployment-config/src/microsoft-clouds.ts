@@ -11,3 +11,16 @@
 export const MICROSOFT_CLOUD_IDS = ['global', 'usgov', 'usgov_dod', 'china'] as const
 
 export type MicrosoftCloudId = (typeof MICROSOFT_CLOUD_IDS)[number]
+
+/** Whether `value` names a Microsoft cloud Sim supports. */
+export function isMicrosoftCloudId(value: unknown): value is MicrosoftCloudId {
+  return (MICROSOFT_CLOUD_IDS as readonly unknown[]).includes(value)
+}
+
+/** Each cloud's display name, for a picker. */
+export const MICROSOFT_CLOUD_LABELS: Readonly<Record<MicrosoftCloudId, string>> = {
+  global: 'Global (including GCC)',
+  usgov: 'US Government (GCC High)',
+  usgov_dod: 'US Government (DoD)',
+  china: 'China (operated by 21Vianet)',
+}

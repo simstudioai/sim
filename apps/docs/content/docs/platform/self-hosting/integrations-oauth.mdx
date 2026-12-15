@@ -76,6 +76,27 @@ A tenant in a Microsoft national cloud needs an app registered in that cloud and
 
 Connections and token refresh use the cloud's hosts. **Sign in with Microsoft** is not available in a national cloud, so Sim turns it off; members sign in with [SSO](/platform/enterprise/sso) or another method. Power BI, Dataverse, and Dynamics 365 call APIs outside Microsoft Graph that Sim reaches only in the global cloud, so a national-cloud deployment does not offer them for member connections, and a connect attempt is refused with a message saying so. [Microsoft app credentials](/integrations/microsoft-app-credentials#national-clouds) for Azure AD, SharePoint, and Intune must be registered in the same cloud. Switching `MICROSOFT_CLOUD` on a deployment that already has Microsoft connections requires members to reconnect them.
 
+#### Check the setup [#microsoft-verify]
+
+The app's self-check, which `helm test` and `npx sim-setup doctor` run, checks the Microsoft app before anyone connects. With `MICROSOFT_TENANT_ID` set, it signs in to the tenant as the app, which proves the cloud, tenant, client ID, and secret together, then reaches Microsoft Graph. Without it, it checks only that Sim reaches the cloud's sign-in and Graph hosts. The app needs no application permissions for this.
+
+Microsoft shows an `AADSTS` code on its sign-in page when a connection fails, and the self-check reports the code Entra returned:
+
+| Code | Fix |
+| --- | --- |
+| `AADSTS50194` | The app is single-tenant: set `MICROSOFT_TENANT_ID`. |
+| `AADSTS90002` | `MICROSOFT_TENANT_ID` is not a tenant in this cloud: check it and `MICROSOFT_CLOUD`. |
+| `AADSTS700016` | No app with `MICROSOFT_CLIENT_ID` exists in the tenant: check the client ID, and that the app is registered in the tenant and cloud the settings name. |
+| `AADSTS50011` | The redirect URI does not match: register the exact callback, such as `<NEXT_PUBLIC_APP_URL>/api/auth/oauth2/callback/outlook`. |
+| `AADSTS65001` or **Need admin approval** | Grant tenant admin consent for the delegated permissions. |
+| `AADSTS7000215` | `MICROSOFT_CLIENT_SECRET` is wrong: use the secret's **Value**, not its **Secret ID**. |
+| `AADSTS7000222` | The client secret has expired: create a new one. |
+| `AADSTS7000112` | The app registration is disabled in the tenant: enable it. |
+| `AADSTS7000229` | The app has no service principal in the tenant yet: grant admin consent, which creates it. The self-check warns rather than fails. |
+| `AADSTS53003` | A Conditional Access policy blocks the app-only sign-in the self-check uses, so it cannot verify the client ID and secret; the self-check warns rather than fails. Connect a Microsoft account to verify them. |
+
+When the self-check cannot reach Microsoft, it says whether sign-in or Graph failed: allow outbound HTTPS to that host for your `MICROSOFT_CLOUD` in the table above.
+
 ### Atlassian
 
 Configure Confluence and Jira with their respective OAuth credentials and callbacks. A personal/member OAuth app is separate from an Atlassian service-account credential used to restrict a Search source.
