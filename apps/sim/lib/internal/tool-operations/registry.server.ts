@@ -1330,6 +1330,29 @@ const LATEX_TOOL_IDS = ['latex_compile'] as const
 
 const ONEDRIVE_TOOL_IDS = ['onedrive_copy', 'onedrive_download', 'onedrive_upload'] as const
 
+const QUALYS_TOOL_IDS = [
+  'qualys_count_assets',
+  'qualys_get_asset',
+  'qualys_get_cve_scores',
+  'qualys_get_kb_vulnerabilities',
+  'qualys_list_host_detections',
+  'qualys_list_hosts',
+  'qualys_mtg_get_job_results',
+  'qualys_mtg_list_jobs',
+  'qualys_pm_create_job_progress_report',
+  'qualys_pm_download_report',
+  'qualys_pm_get_job',
+  'qualys_pm_get_job_results',
+  'qualys_pm_get_patches',
+  'qualys_pm_get_remediation_insights',
+  'qualys_pm_list_assets',
+  'qualys_pm_list_job_runs',
+  'qualys_pm_list_jobs',
+  'qualys_pm_list_patches',
+  'qualys_pm_list_reports',
+  'qualys_search_assets',
+] as const
+
 const VANTA_TOOL_IDS = [
   'vanta_download_document_file',
   'vanta_get_control',
@@ -2012,6 +2035,9 @@ registerFamily(handlerLoaders, LATEX_TOOL_IDS, async () => {
 })
 registerFamily(handlerLoaders, ONEDRIVE_TOOL_IDS, async () => {
   return (await import('@/lib/internal/onedrive/execute-tool')).executeOneDriveTool
+})
+registerFamily(handlerLoaders, QUALYS_TOOL_IDS, async () => {
+  return (await import('@/lib/internal/qualys/execute-tool')).executeQualysTool
 })
 registerFamily(handlerLoaders, VANTA_TOOL_IDS, async () => {
   return (await import('@/lib/internal/vanta/execute-tool')).executeVantaTool

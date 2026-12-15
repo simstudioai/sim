@@ -9088,6 +9088,7 @@ export type GetSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -13704,6 +13705,7 @@ export type ListSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -24688,6 +24690,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',
@@ -27241,6 +27244,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',

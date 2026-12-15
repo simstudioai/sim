@@ -19,6 +19,7 @@ import {
   ORACLE_P6_SERVICE_ACCOUNT_PROVIDER_ID,
   PALANTIR_FOUNDRY_SERVICE_ACCOUNT_PROVIDER_ID,
   partitionClientCredentialFields,
+  QUALYS_SERVICE_ACCOUNT_PROVIDER_ID,
   RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
   SAILPOINT_SERVICE_ACCOUNT_PROVIDER_ID,
   SALESFORCE_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -43,6 +44,7 @@ import { mintOracleEpmServiceAccountToken } from '@/lib/credentials/client-crede
 import { mintOracleFusionServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-fusion'
 import { mintOracleP6ServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/oracle-p6'
 import { mintPalantirFoundryServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/palantir-foundry'
+import { mintQualysServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/qualys'
 import { mintRampServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/ramp'
 import { mintSailPointServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/sailpoint'
 import { mintSalesforceServiceAccountToken } from '@/lib/credentials/client-credential-accounts/minters/salesforce'
@@ -216,6 +218,7 @@ const CLIENT_CREDENTIAL_ACCOUNT_MINTERS: Record<
   [ZOOMINFO_SERVICE_ACCOUNT_PROVIDER_ID]: mintZoomInfoServiceAccountToken,
   [ZENDESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintZendeskServiceAccountToken,
   [AUTODESK_SERVICE_ACCOUNT_PROVIDER_ID]: mintAutodeskServiceAccountToken,
+  [QUALYS_SERVICE_ACCOUNT_PROVIDER_ID]: mintQualysServiceAccountToken,
 }
 
 export function getClientCredentialAccountMinter(
