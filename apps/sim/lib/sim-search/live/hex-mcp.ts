@@ -109,7 +109,7 @@ export async function searchHexMcp(
   const localDates = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
   return {
     documents: read.results,
-    hasMore: capped,
+    hasMore: capped || read.interrupted,
     partial: dropped || capped || localDates || read.interrupted,
     message:
       'Hex searches published and unpublished projects. Previews contain project metadata, not notebook evidence. Read a result for its available draft source cells. Search is bounded and has no continuation.' +

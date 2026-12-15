@@ -74,6 +74,7 @@ describe('searchZoomMcp', () => {
     expect(page.partial).toBe(true)
     // A continuation would skip the meeting the deadline cut off.
     expect(page.nextCursor).toBeUndefined()
+    expect(page.hasMore).toBe(true)
   })
 
   it('lists a meeting whose assets exceed the read limit without a revision, so its read explains the limit', async () => {
@@ -93,6 +94,15 @@ describe('searchZoomMcp', () => {
         INPUT
       )
     ).rejects.toBe(limited)
+  })
+
+  it('reports the provider error when it refused every asset read', async () => {
+    await expect(
+      searchZoomMcp(
+        zoomClient(() => toolError),
+        INPUT
+      )
+    ).rejects.toBe(toolError)
   })
 
   it('fails the search when no asset read finished', async () => {

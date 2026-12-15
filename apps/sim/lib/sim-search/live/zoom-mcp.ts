@@ -140,6 +140,8 @@ export async function searchZoomMcp(
     },
     isMcpToolError
   )
+  // When every meeting's read was refused, the refusal is the answer, not an empty page.
+  if (!read.answered && read.excluded !== undefined) throw read.excluded
   dropped ||= read.dropped
   // A cursor past an interrupted page would skip the meetings it could not read.
   const nextCursor =
@@ -163,7 +165,7 @@ export async function searchZoomMcp(
       (capped ? ' The candidate limit was reached; narrow the query.' : '') +
       (dropped ? ' Unsupported or no-longer-readable meetings were excluded.' : '') +
       (read.interrupted
-        ? ' Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. Search again for the rest.'
+        ? ` Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. ${input.native?.cursor ? 'Repeat this search with the same cursor' : 'Search again'} for the rest.`
         : ''),
   }
 }

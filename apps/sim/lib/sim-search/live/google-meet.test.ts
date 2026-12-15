@@ -30,8 +30,8 @@ function entry(conferenceName: string, text: unknown) {
   }
 }
 
-/** Two ended conferences with one transcript each; `broken` names the one whose entry is malformed. */
-function meetClient(broken: string): NativeClient {
+/** Two ended conferences with one transcript each; `broken` names those whose entry is malformed. */
+function meetClient(...broken: string[]): NativeClient {
   const responses = new Map<string, unknown>([
     ['/v2/conferenceRecords', { conferenceRecords: CONFERENCES.map(conference) }],
   ])
@@ -46,7 +46,7 @@ function meetClient(broken: string): NativeClient {
       ],
     })
     responses.set(`/v2/${name}/transcripts/t1/entries`, {
-      transcriptEntries: [entry(name, name === broken ? 42 : 'The roadmap is approved.')],
+      transcriptEntries: [entry(name, broken.includes(name) ? 42 : 'The roadmap is approved.')],
     })
   }
   const fail = async (): Promise<never> => {
@@ -73,6 +73,13 @@ describe('searchGoogleMeet', () => {
       `${CONFERENCES[1]}/transcripts/t1`,
     ])
     expect(page.partial).toBe(true)
+    expect(page.message).toContain('failed validation')
+  })
+
+  it('reports the failed check when every transcript fails validation', async () => {
+    await expect(
+      searchGoogleMeet(meetClient(...CONFERENCES), { query: 'roadmap', limit: 5, scopes: [] })
+    ).rejects.toThrow(/malformed, duplicated, or misattributed/)
   })
 })
 

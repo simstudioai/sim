@@ -362,6 +362,9 @@ export async function searchGoogleMeet(
   const meetings = list(result, 'conferenceRecords')
   let partial = Boolean(continuation(result)) || meetings.length > MAX_SEARCH_CONFERENCES
   let hydrated = 0
+  /** The first item search skipped for failing a check, and whether any artifact was read at all. */
+  let skipped: MeetValidationError | undefined
+  let loaded = false
   const documents: NativeDocument[] = []
   const seen = new Set<string>()
   outer: for (const value of meetings.slice(0, MAX_SEARCH_CONFERENCES)) {
@@ -374,6 +377,7 @@ export async function searchGoogleMeet(
       meeting = conference(value)
     } catch (error) {
       if (!(error instanceof MeetValidationError)) throw error
+      skipped ??= error
       partial = true
       continue
     }
@@ -412,22 +416,27 @@ export async function searchGoogleMeet(
             }
             hydrated++
             const source = artifact(row, row.name)
-            const loaded = await readArtifact(client, { id: source.name }, work, meeting, source)
-            if (!query || loaded.searchable.toLowerCase().includes(query.toLowerCase()))
-              documents.push(loaded.document)
+            const read = await readArtifact(client, { id: source.name }, work, meeting, source)
+            loaded = true
+            if (!query || read.searchable.toLowerCase().includes(query.toLowerCase()))
+              documents.push(read.document)
           } catch (error) {
             if (!(error instanceof MeetValidationError)) throw error
+            skipped ??= error
             partial = true
           }
         }
       } catch (error) {
         if (!(error instanceof MeetLimitError) && !(error instanceof MeetValidationError))
           throw error
+        if (error instanceof MeetValidationError) skipped ??= error
         partial = true
         if (work.remaining <= 0) break outer
       }
     }
   }
+  // With nothing read, the failed check is the answer, not an empty page.
+  if (skipped && !loaded) throw skipped
   const limit = Math.max(1, Math.min(input.limit, MAX_SEARCH_ARTIFACTS))
   if (documents.length > limit) partial = true
   return {
@@ -438,6 +447,9 @@ export async function searchGoogleMeet(
       'Google Meet searches literal phrases locally in complete transcript entries and speaker names from at most 3 recent conferences and 5 generated artifacts. Conference records and API transcript entries expire 30 days after a meeting ends. Dates use meeting start time. Smart notes are metadata and Google Docs links only; search or read their bodies through Google Drive. No meeting titles, account-wide full-text search, or continuation are available.' +
       (partial
         ? ' Coverage is incomplete; narrow dates or a meeting space. Date ordering covers only examined meetings.'
+        : '') +
+      (skipped
+        ? ' Some meetings were skipped because Google Meet returned data that failed validation.'
         : ''),
   }
 }
