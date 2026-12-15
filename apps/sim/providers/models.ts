@@ -111,10 +111,9 @@ export interface ModelCapabilities {
   memory?: boolean
   /**
    * The kinds of attached file the model reads. A provider sets it for its whole family and a
-   * model only where it differs; absent means the model reads no attachments. Auto routing, the
-   * editor's attachment warning and the check before each call all read it, so a model that is
-   * missing a kind here is refused that kind everywhere. Which formats of a kind arrive intact is
-   * the provider adapter's concern (`providers/attachments.ts`).
+   * model only where it differs; absent means the model reads no attachments. A model missing a
+   * kind here is refused that kind everywhere: in Auto routing, the editor and the run. Which
+   * formats of a kind arrive intact is the provider adapter's concern (`providers/attachments.ts`).
    */
   inputs?: readonly ModelInput[]
 }

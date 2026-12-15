@@ -34,6 +34,7 @@ import { ModelRouterRequest } from '@/lib/mothership/generated/model-router'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
+import { getModelInputs } from '@/providers/models'
 
 const mockFetchWorker = mothershipWorkerFetchMockFns.mockFetchWorker
 const mockGetMothershipBaseURL = mothershipAgentUrlMockFns.mockGetMothershipBaseURL
@@ -129,13 +130,9 @@ describe('resolveAutoModel', () => {
     expect(result.tier).toBe('3')
   })
 
-  it.each([
-    ['1', 'gemini-3.8-flash'],
-    ['2', 'gemini-4-hydrogen'],
-    ['3', 'gemini-4-carbon'],
-  ] as const)(
+  it.each(['1', '2', '3'] as const)(
     'routes audio and video at tier %s to a model that can watch and hear them',
-    async (choice, model) => {
+    async (choice) => {
       mockFetchWorker.mockResolvedValue(routerResponse({ choice }))
 
       const result = await resolveAutoModel({
@@ -145,7 +142,8 @@ describe('resolveAutoModel', () => {
         fallbackModel: 'claude-sonnet-5',
       })
 
-      expect(result).toMatchObject({ model, tier: choice })
+      expect(result.tier).toBe(choice)
+      expect(getModelInputs(result.model)).toEqual(expect.arrayContaining(['audio', 'video']))
       // Every other provider in the pool and fallback chain would refuse the video.
       expect(result.backups).toEqual([])
     }

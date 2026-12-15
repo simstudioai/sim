@@ -609,6 +609,10 @@ describe('which models can read an attachment', () => {
     expect(findUnreadableAttachment('bedrock/amazon.nova-pro-v1:0', [mp4])).toBeNull()
   })
 
+  it('reads video on a Nova inference profile as it does on the Nova model it routes to', () => {
+    expect(findUnreadableAttachment('bedrock/us.amazon.nova-pro-v1:0', [mp4])).toBeNull()
+  })
+
   it('lets a locally installed Ollama model read images, as the run sends them to Ollama', () => {
     expect(findUnreadableAttachment('llava:7b', [imageFile])).toBeNull()
   })

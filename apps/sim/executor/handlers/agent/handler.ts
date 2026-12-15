@@ -207,19 +207,20 @@ function persistsMemory(ctx: ExecutionContext, inputs: AgentInputs): boolean {
 }
 
 /**
- * Fails before anything is downloaded when `model` cannot read a file on a user turn, so the error
- * names the file and the model instead of surfacing as the provider's refusal. Every provider sends
- * user turns' files; some adapters drop other roles' files, and those that send them check their
- * format as they do, so other roles' files are left to the adapter.
+ * Why `model` cannot read a file on a user turn, or `null`. Every provider sends user turns'
+ * files; some adapters drop other roles' files, and those that send them check their format as
+ * they do, so other roles' files are left to the adapter.
  */
-function assertModelReadsAttachments(model: string, messages: Message[] | undefined): void {
-  if (!messages?.some((message) => message.files?.length)) return
+function findUnreadableUserAttachment(
+  model: string,
+  messages: Message[] | undefined
+): string | null {
+  if (!messages?.some((message) => message.files?.length)) return null
   const replayed = selectReplayAttachments(messages)
-  const reason = findUnreadableAttachment(
+  return findUnreadableAttachment(
     model,
     messages.flatMap((message, index) => (message.role === 'user' ? replayed[index] : []))
   )
-  if (reason) throw new Error(reason)
 }
 
 /** Appends a section to the first system message, or opens the conversation with it. */
@@ -626,31 +627,76 @@ export class AgentBlockHandler implements BlockHandler {
         storedConversation
       )
       if (autoRouting) {
-        const routed = autoRouting
-        autoRouting = await widenAutoRouting({
+        const widened = await widenAutoRouting({
           ctx,
-          routing: routed,
+          routing: autoRouting,
           routedKind: autoRoutedKind,
           mediaKind: this.resolveMediaKind(
             messagesWithInputFiles?.flatMap((message) => message.files ?? []) ?? []
           ),
           fallbackModel: resolveDeploymentDefaultModel(),
         })
-        if (autoRouting.model !== routed.model) {
-          model = autoRouting.model
+        if (widened.model !== autoRouting.model) {
+          model = widened.model
           await validateModelProvider(ctx.userId, ctx.workspaceId, model, ctx)
           providerId = getProviderFromModel(model)
           logger.info(
             'Re-resolved sim-auto model for files replayed from memory',
             projectAgentDiagnosticMetadata(
               ctx,
-              { blockId: block.id, model, tier: autoRouting.tier },
-              { blockId: block.id, tier: autoRouting.tier }
+              { blockId: block.id, model, tier: widened.tier },
+              { blockId: block.id, tier: widened.tier }
             )
           )
         }
+        autoRouting = widened
       }
-      assertModelReadsAttachments(model, messagesWithInputFiles)
+      /**
+       * Retry on fail retries the selected model; the fallbacks join only on the
+       * try after which the executor promises no other. Until then a failure of
+       * the primary is left to escape, so the executor's policy can replay it.
+       */
+      const configuredFallbacks = getModelFallbacks(
+        ctx,
+        block,
+        filteredInputs.fallbackModels,
+        logger
+      )
+      if (configuredFallbacks.some((candidate) => isEvaluationModel(candidate.model))) {
+        throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
+      }
+      // Auto's backup runs after the builder's rows, on another provider, so one outage
+      // does not fail every Auto block; a model the builder already listed keeps its row.
+      const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
+      const autoBackups = (autoRouting?.backups ?? []).filter(
+        (backup) => !configuredModels.has(backup.toLowerCase())
+      )
+      const fallbacks = [
+        ...configuredFallbacks,
+        ...autoBackups.map((backup) => ({ model: backup })),
+      ]
+      const retry = nodeMetadata?.retry
+      const fallbacksHeld = areFallbacksHeld(retry)
+      if (fallbacks.length > 0 && fallbacksHeld) {
+        logger.info('Fallback models held for the final try', {
+          blockId: block.id,
+          attempt: retry?.attempt,
+          maxTries: retry?.maxTries,
+        })
+      }
+      // Fails before anything is downloaded when no candidate can read a file, naming the file and
+      // the model instead of surfacing the provider's refusal. When a fallback can, the primary
+      // runs as before and its refusal hands the request to that fallback.
+      const unreadableAttachment = findUnreadableUserAttachment(model, messagesWithInputFiles)
+      if (
+        unreadableAttachment &&
+        fallbacks.every(
+          (candidate) =>
+            findUnreadableUserAttachment(candidate.model, messagesWithInputFiles) !== null
+        )
+      ) {
+        throw new Error(unreadableAttachment)
+      }
       /**
        * The primary hydrates before the registries settle and fork, as it always
        * has: hydration imports file provenance into the live registry, and the
@@ -688,39 +734,6 @@ export class AgentBlockHandler implements BlockHandler {
         }
       }
 
-      /**
-       * Retry on fail retries the selected model; the fallbacks join only on the
-       * try after which the executor promises no other. Until then a failure of
-       * the primary is left to escape, so the executor's policy can replay it.
-       */
-      const configuredFallbacks = getModelFallbacks(
-        ctx,
-        block,
-        filteredInputs.fallbackModels,
-        logger
-      )
-      if (configuredFallbacks.some((candidate) => isEvaluationModel(candidate.model))) {
-        throw new NonRetryableExecutionError('Evaluation models cannot serve as chat fallbacks')
-      }
-      // Auto's backup runs after the builder's rows, on another provider, so one outage
-      // does not fail every Auto block; a model the builder already listed keeps its row.
-      const configuredModels = new Set(configuredFallbacks.map((c) => c.model.toLowerCase()))
-      const autoBackups = (autoRouting?.backups ?? []).filter(
-        (backup) => !configuredModels.has(backup.toLowerCase())
-      )
-      const fallbacks = [
-        ...configuredFallbacks,
-        ...autoBackups.map((backup) => ({ model: backup })),
-      ]
-      const retry = nodeMetadata?.retry
-      const fallbacksHeld = areFallbacksHeld(retry)
-      if (fallbacks.length > 0 && fallbacksHeld) {
-        logger.info('Fallback models held for the final try', {
-          blockId: block.id,
-          attempt: retry?.attempt,
-          maxTries: retry?.maxTries,
-        })
-      }
       const {
         result,
         servedModel,
@@ -2747,7 +2760,8 @@ export class AgentBlockHandler implements BlockHandler {
       retry: config.retry,
       credentials: { inputs: config.modelInputs, callerLabel: 'vertex-agent' },
       prepare: async (candidate, { providerId }) => {
-        assertModelReadsAttachments(candidate.model, config.messages)
+        const unreadableAttachment = findUnreadableUserAttachment(candidate.model, config.messages)
+        if (unreadableAttachment) throw new Error(unreadableAttachment)
         if (hydratedByProvider.has(providerId)) return
         hydratedByProvider.set(
           providerId,

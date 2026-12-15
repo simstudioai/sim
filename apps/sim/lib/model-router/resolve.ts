@@ -523,13 +523,19 @@ export async function widenAutoRouting(args: {
 
   const canServe = createServeCheck(ctx, mediaKind)
   const tierModel = routing.tier ? await pickModelForTier(mediaKind, routing.tier, canServe) : null
-  const model = tierModel ?? (await pickFallbackModel(fallbackModel, canServe))
-  const tier = tierModel ? routing.tier : null
+  if (tierModel) {
+    return {
+      ...routing,
+      model: tierModel,
+      backups: await pickBackupModel(tierModel, mediaKind, routing.tier, canServe),
+    }
+  }
+  const model = await pickFallbackModel(fallbackModel, canServe)
   return {
     ...routing,
     model,
-    tier,
-    decidedBy: tierModel ? routing.decidedBy : 'fallback',
-    backups: await pickBackupModel(model, mediaKind, tier, canServe),
+    tier: null,
+    decidedBy: 'fallback',
+    backups: await pickBackupModel(model, mediaKind, null, canServe),
   }
 }

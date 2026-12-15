@@ -1390,6 +1390,21 @@ describe('AgentBlockHandler', () => {
         expect((result as { model: string }).model).toBe('gemini-3.8-flash')
       })
 
+      it('hands a video the primary cannot watch to a fallback that can', async () => {
+        mockExecuteProviderRequest
+          .mockRejectedValueOnce(new Error('Claude refused the video'))
+          .mockResolvedValueOnce(providerResponse('gemini-3.8-flash', 'from gemini'))
+
+        const result = await handler.execute(mockContext, mockBlock, {
+          ...baseInputs,
+          model: 'claude-sonnet-5-5',
+          files: [video],
+          fallbackModels: [{ model: 'gemini-3.8-flash' }],
+        })
+
+        expect((result as { model: string }).model).toBe('gemini-3.8-flash')
+      })
+
       it('runs an Auto follow-up on a model that can watch the video its memory replays', async () => {
         setEnvFlags({ isHosted: true })
         const fetch = vi.spyOn(agentMemory.memoryService, 'fetchMemoryMessages').mockResolvedValue([

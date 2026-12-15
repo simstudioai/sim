@@ -13,6 +13,7 @@ import {
 } from '@/lib/uploads/utils/file'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import type { UserFile } from '@/executor/types'
+import { getBedrockBaseModelId } from '@/providers/bedrock/model-id'
 import {
   getNativeConversationMessage,
   retainConversationMessageSource,
@@ -481,8 +482,7 @@ function listModelInputs(inputs: readonly ModelInput[]): string {
  * Why `model` cannot read one of `files`, naming the first such file, or `null` when it reads
  * them all. It checks the kinds the model reads (its `inputs` in `models.ts`) and the formats its
  * provider's adapter delivers, from each file's name and declared type alone, so it runs before
- * anything is downloaded: the agent block calls it for the model it is about to run, and the
- * editor for the model the block has selected. An image's format is left to its bytes, which
+ * anything is downloaded. An image's format is left to its bytes, which
  * {@link prepareProviderAttachments} reads after the download and which can correct a wrong
  * declared type.
  */
@@ -490,30 +490,30 @@ export function findUnreadableAttachment(
   model: string,
   files: ReadonlyArray<Pick<UserFile, 'name' | 'type'>>
 ): string | null {
-  const inputs = getModelInputs(model)
-  const provider = getAttachmentProvider(getProviderFromModel(model))
+  const providerId = getProviderFromModel(model)
+  // A Bedrock inference profile reads what the catalog model it routes to reads.
+  const inputs = getModelInputs(
+    providerId === 'bedrock' ? `bedrock/${getBedrockBaseModelId(model)}` : model
+  )
+  const provider = supportsFileAttachments(providerId) ? getAttachmentProvider(providerId) : null
 
   for (const file of files) {
     const mimeType = inferAttachmentMimeType(file)
     const contentType = getAttachmentContentType(mimeType)
     if (!contentType) {
-      return `Model "${model}" can't read "${file.name}": ${mimeType ? `${mimeType} is` : 'its type is'} not an image, document, audio or video type.`
+      const type = mimeType || 'its type'
+      return `Model "${model}" can't read "${file.name}": ${type} is not an image, document, audio or video type.`
     }
-    if (inputs.length === 0) {
+    if (!provider || inputs.length === 0) {
       return `Model "${model}" can't read attached files such as "${file.name}".`
     }
     if (!inputs.includes(contentType)) {
-      return `Model "${model}" can't read ${MODEL_INPUT_NOUNS[contentType]} files such as "${file.name}". It reads ${listModelInputs(inputs)}.`
+      return `Model "${model}" can't read ${contentType} files such as "${file.name}". It reads ${listModelInputs(inputs)}.`
     }
+    const extension = getAttachmentExtension(file, mimeType)
     if (
-      !provider ||
-      (contentType !== 'image' &&
-        !isMimeTypeSupportedByProvider(
-          provider,
-          mimeType,
-          contentType,
-          getAttachmentExtension(file, mimeType)
-        ))
+      contentType !== 'image' &&
+      !isMimeTypeSupportedByProvider(provider, mimeType, contentType, extension)
     ) {
       return `Model "${model}" can't read "${file.name}": its provider doesn't accept ${mimeType} files.`
     }

@@ -411,23 +411,28 @@ export function FileUpload({
   const value = isControlled ? controlledValue : isPreview ? previewValue : storeValue
   const filesArray = useMemo<UploadedFile[]>(() => toFileArray(value), [value])
 
-  const maxSizeInBytes = useMemo(() => {
-    const fallback = maxSize * BYTES_PER_MB
-    if (typeof modelValue !== 'string' || !modelValue) return fallback
-    // sim-auto has no provider until routed, and may route images to an inline-only model.
-    const provider = findConfiguredModelProvider(modelValue)
-    return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
-  }, [modelValue, maxSize])
-  // sim-auto has no provider until routed, and routes to a model that reads what is attached;
-  // a model given by reference is only known at run time, which checks it then.
-  const unreadableFileWarning =
-    checksModelInputs &&
-    typeof modelValue === 'string' &&
-    modelValue !== '' &&
-    !containsReference(modelValue) &&
-    findConfiguredModelProvider(modelValue) !== null
-      ? findUnreadableAttachment(modelValue, filesArray)
-      : null
+  // sim-auto has no provider until routed: it may route images to an inline-only model, and
+  // routes only to models that read what is attached.
+  const modelProvider = useMemo(
+    () =>
+      typeof modelValue === 'string' && modelValue ? findConfiguredModelProvider(modelValue) : null,
+    [modelValue]
+  )
+  const maxSizeInBytes = modelProvider
+    ? Math.max(maxSize * BYTES_PER_MB, getProviderAttachmentMaxBytes(modelProvider))
+    : maxSize * BYTES_PER_MB
+  // A model given by reference is only known at run time, which checks it then.
+  const unreadableFileWarning = useMemo(
+    () =>
+      checksModelInputs &&
+      modelProvider &&
+      filesArray.length > 0 &&
+      typeof modelValue === 'string' &&
+      !containsReference(modelValue)
+        ? findUnreadableAttachment(modelValue, filesArray)
+        : null,
+    [checksModelInputs, modelProvider, modelValue, filesArray]
+  )
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
     maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MB,
