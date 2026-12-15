@@ -48,6 +48,9 @@ import type { ModelPricing, ProviderId } from '@/providers/types'
 /** How a model's thinking appears on the agent-events stream. */
 export type ThinkingStreamVisibility = 'full' | 'summary' | 'none'
 
+/** A kind of attached file a model can read, matching the content type an upload resolves to. */
+export type ModelInput = 'image' | 'document' | 'audio' | 'video'
+
 export interface ModelCapabilities {
   temperature?: {
     min: number
@@ -106,6 +109,13 @@ export interface ModelCapabilities {
   evaluation?: boolean
   /** Whether this model supports conversation memory. Defaults to true if omitted. */
   memory?: boolean
+  /**
+   * The kinds of attached file the model reads. A provider sets it for its whole family and a
+   * model only where it differs; absent means the model reads no attachments. A model missing a
+   * kind here is refused that kind everywhere: in Auto routing, the editor and the run. Which
+   * formats of a kind arrive intact is the provider adapter's concern (`providers/attachments.ts`).
+   */
+  inputs?: readonly ModelInput[]
 }
 
 export interface ModelDefinition {
@@ -130,9 +140,16 @@ export interface ModelDefinition {
    * superseded but still callable (amber); `deprecated` — the provider retired
    * it and API calls now fail (red). `deprecated` models are hidden from pickers
    * but stay {@link isKnownModelId} so existing pinned workflows still validate.
+   *
+   * `replacedBy` names the model a `deprecated` one runs on instead
+   * ({@link getModelSuccessor}): a current model of the same provider, so the
+   * workspace's key and BYOK entry still apply. Every `deprecated` model sets it,
+   * to `null` where nothing can stand in: Azure always runs the deployment the
+   * customer's endpoint names, and a deep-research agent has no chat equivalent.
    */
   sunset?: {
     status: 'legacy' | 'deprecated'
+    replacedBy?: string | null
   }
 }
 
@@ -231,6 +248,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#FF6D3A',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -241,10 +259,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
      * Fireworks serverless rate, which differs from the vendor's native rate.
      * User-configured `fireworks/<anything-else>` ids stay dynamic and BYOK.
      *
-     * Image input is decided per provider, not per model: Sim sends image
-     * attachments to every Fireworks model as `image_url` parts. Fireworks
-     * serves images on all of these except GLM-5.3 and GLM-5.2, which are
-     * text-only and reject an image request.
+     * Sim sends image attachments to every Fireworks model as `image_url`
+     * parts, and Fireworks serves images on all of these except GLM-5.3 and
+     * GLM-5.2. Those two are text-only, so they declare `inputs: []` and Sim
+     * refuses an attachment before the call.
      *
      * The sim-auto routing pool is a separate, explicit subset (`POOL` in
      * `lib/model-router/resolve.ts`), so adding an entry here never changes
@@ -262,6 +280,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-10-07',
         },
         capabilities: {
+          inputs: [],
           toolUsageControl: true,
           maxOutputTokens: 1040000,
         },
@@ -348,6 +367,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-07-29',
         },
         capabilities: {
+          inputs: [],
           toolUsageControl: true,
           maxOutputTokens: 131072,
         },
@@ -401,6 +421,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#052B42',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -411,21 +432,21 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { input: 0.3, output: 1.2, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: false, nativeStructuredOutputs: false },
         contextWindow: 1048000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Flash-0731',
         pricing: { input: 0.14, output: 0.28, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 1024000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Pro',
         pricing: { input: 1.75, output: 3.5, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 1048576,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/deepseek-ai/DeepSeek-V4-Pro-0813' },
       },
       {
         id: 'nebius/deepseek-ai/DeepSeek-V4-Pro-0813',
@@ -451,14 +472,14 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { input: 0.95, output: 4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/moonshotai/Kimi-K3' },
       },
       {
         id: 'nebius/moonshotai/Kimi-K2.7-Code',
         pricing: { input: 0.95, output: 4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/moonshotai/Kimi-K3' },
       },
       {
         id: 'nebius/moonshotai/Kimi-K3',
@@ -512,14 +533,14 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { input: 0.658, output: 1.11, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: false, nativeStructuredOutputs: true },
         contextWindow: 32000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3-Flash' },
       },
       {
         id: 'nebius/Qwen/Qwen3-235B-A22B-Instruct-2507',
         pricing: { input: 0.2, output: 0.6, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507' },
       },
       {
         id: 'nebius/Qwen/Qwen3-30B-A3B-Instruct-2507',
@@ -532,7 +553,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { input: 0.6, output: 3.6, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: false },
         contextWindow: 262144,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/Qwen/Qwen3.8-27B' },
       },
       {
         id: 'nebius/Qwen/Qwen3.8-27B',
@@ -546,7 +567,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: { input: 1.4, output: 4.4, updatedAt: '2026-10-07' },
         capabilities: { toolUsageControl: true, nativeStructuredOutputs: true },
         contextWindow: 202752,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nebius/zai-org/GLM-5.3' },
       },
       {
         id: 'nebius/zai-org/GLM-5.2',
@@ -575,7 +596,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     id: 'thinkingmachines',
     name: 'Thinking Machines',
     description: 'Inkling models via Tinker serverless inference',
-    defaultModel: 'thinkingmachines/inkling',
+    defaultModel: 'thinkingmachines/inkling-2-small',
     modelPatterns: [/^thinkingmachines\//],
     icon: ThinkingMachinesIcon,
     color: '#111111',
@@ -591,6 +612,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2026-07-16',
+        sunset: { status: 'deprecated', replacedBy: 'thinkingmachines/inkling-2-small' },
       },
       {
         id: 'thinkingmachines/inkling-2-small',
@@ -616,6 +638,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: MiniMaxIcon,
     color: '#E21680',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
       forcedToolUse: false,
     },
@@ -662,6 +685,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: QwenIcon,
     color: '#082DFF',
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 1.5 },
       toolUsageControl: true,
     },
@@ -728,6 +752,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#EF2CC1',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 1 },
       toolUsageControl: true,
     },
@@ -835,6 +860,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#1A1A2E',
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -918,6 +944,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OpenRouterIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -934,6 +961,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: VercelIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -949,6 +977,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OllamaIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: false,
     },
@@ -964,6 +993,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'vllm/generic',
     modelPatterns: [/^vllm\//],
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -978,6 +1008,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: '',
     modelPatterns: [/^litellm\//],
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -994,6 +1025,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: OpenAIIcon,
     color: '#E8E8E8',
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     models: [
@@ -1263,24 +1295,24 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1047576,
         releaseDate: '2025-04-14',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-luna' },
       },
       // GPT-5.6 family
       {
         id: 'gpt-5.6-sol',
         pricing: {
-          input: 4.0,
-          cachedInput: 0.4,
-          output: 20.0,
+          input: 5.0,
+          cachedInput: 0.5,
+          output: 30.0,
           tiers: [
             {
               aboveInputTokens: 272000,
-              input: 8.0,
-              cachedInput: 0.8,
-              output: 30.0,
+              input: 10.0,
+              cachedInput: 1.0,
+              output: 45.0,
             },
           ],
-          updatedAt: '2026-09-04',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           reasoningEffort: {
@@ -1590,7 +1622,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-10-06',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'gpt-5',
@@ -1611,7 +1643,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'gpt-5-mini',
@@ -1632,7 +1664,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.1-terra' },
       },
       {
         id: 'gpt-5-nano',
@@ -1653,7 +1685,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 400000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6-luna' },
       },
       {
         id: 'chat-latest',
@@ -1683,7 +1715,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       // o-series reasoning models
       {
@@ -1702,7 +1734,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-terra' },
       },
       {
         id: 'o3-pro',
@@ -1716,7 +1748,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-06-10',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'o3',
@@ -1734,7 +1766,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-04-16',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-6.2-sol' },
       },
       {
         id: 'o3-mini',
@@ -1752,7 +1784,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-01-31',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       {
         id: 'o1',
@@ -1770,7 +1802,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2024-12-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gpt-5.6-sol' },
       },
       // Legacy
       {
@@ -1801,6 +1833,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: AnthropicIcon,
     color: '#D97757',
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
       // Models with a different minimum cacheable prefix override it below.
       promptCaching: { minimumCacheableTokens: 1024 },
@@ -2094,7 +2127,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-08-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
       },
       {
         id: 'claude-opus-4-0',
@@ -2115,7 +2148,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-opus-5-5' },
       },
       {
         id: 'claude-sonnet-4-5',
@@ -2137,7 +2170,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-09-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-4-6' },
       },
       {
         id: 'claude-sonnet-4-0',
@@ -2158,7 +2191,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2025-05-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-sonnet-5-5' },
       },
       {
         id: 'claude-haiku-5-5',
@@ -2223,7 +2256,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 200000,
         releaseDate: '2024-03-13',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'claude-haiku-4-5' },
       },
     ],
   },
@@ -2234,6 +2267,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'azure/gpt-5.4',
     modelPatterns: [/^azure\//],
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     icon: AzureIcon,
@@ -2365,19 +2399,19 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         mirrorOf: 'o3',
         id: 'azure/o3',
         pricing: { updatedAt: '2026-06-11' },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         mirrorOf: 'o4-mini',
         id: 'azure/o4-mini',
         pricing: { updatedAt: '2026-06-11' },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         mirrorOf: 'gpt-4.1',
@@ -2420,6 +2454,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: AzureIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
       // Microsoft Foundry supports the same cache_control breakpoints.
       promptCaching: { minimumCacheableTokens: 1024 },
@@ -2504,13 +2539,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         mirrorOf: 'claude-sonnet-4-5',
         id: 'azure-anthropic/claude-sonnet-4-5',
         pricing: { updatedAt: '2026-06-11' },
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         mirrorOf: 'claude-opus-4-1',
         id: 'azure-anthropic/claude-opus-4-1',
         pricing: { updatedAt: '2026-06-11' },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
       {
         mirrorOf: 'claude-haiku-4-5',
@@ -2527,6 +2562,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     defaultModel: 'gemini-3.8-flash',
     modelPatterns: [/^gemini/],
     capabilities: {
+      inputs: ['image', 'document', 'audio', 'video'],
       toolUsageControl: true,
     },
     icon: GeminiIcon,
@@ -2573,10 +2609,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-4-carbon',
         pricing: {
-          input: 2,
-          cachedInput: 0.1,
-          output: 10,
-          updatedAt: '2026-11-20',
+          input: 4,
+          cachedInput: 0.2,
+          output: 20,
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           thinking: {
@@ -2592,10 +2628,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         id: 'gemini-4-argon',
         pricing: {
-          input: 2,
-          cachedInput: 0.1,
-          output: 10,
-          updatedAt: '2026-10-13',
+          input: 4,
+          cachedInput: 0.2,
+          output: 20,
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           thinking: {
@@ -2606,6 +2642,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-10-13',
+        sunset: { status: 'deprecated', replacedBy: 'gemini-4-carbon' },
       },
       {
         id: 'gemini-3.8-flash',
@@ -2613,7 +2650,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-02',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2634,7 +2677,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-14',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2646,7 +2695,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-08-13',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.8-flash' },
       },
       {
         id: 'gemini-3.6-flash',
@@ -2654,7 +2703,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           input: 0.75,
           cachedInput: 0.075,
           output: 3.75,
-          updatedAt: '2026-09-14',
+          scheduled: {
+            effectiveFrom: '2027-01-01T00:00:00-08:00',
+            input: 1.5,
+            cachedInput: 0.15,
+            output: 7.5,
+          },
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2705,7 +2760,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-05-19',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.6-flash' },
       },
       {
         id: 'gemini-3.1-pro-preview',
@@ -2739,8 +2794,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: {
           input: 0.25,
           cachedInput: 0.025,
+          audioInput: 0.5,
+          cachedAudioInput: 0.05,
           output: 1.5,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2759,8 +2816,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         pricing: {
           input: 0.5,
           cachedInput: 0.05,
+          audioInput: 1.0,
+          cachedAudioInput: 0.1,
           output: 3.0,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2799,7 +2858,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-03-25',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.8-flash' },
       },
       {
         id: 'gemini-2.5-flash',
@@ -2819,15 +2878,17 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-05-20',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.5-flash-lite' },
       },
       {
         id: 'gemini-2.5-flash-lite',
         pricing: {
           input: 0.1,
           cachedInput: 0.01,
+          audioInput: 0.3,
+          cachedAudioInput: 0.03,
           output: 0.4,
-          updatedAt: '2026-06-11',
+          updatedAt: '2026-12-14',
         },
         capabilities: {
           temperature: { min: 0, max: 2 },
@@ -2855,7 +2916,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.6-flash' },
       },
       {
         id: 'gemini-2.0-flash-lite',
@@ -2870,7 +2931,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-02-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'gemini-3.1-flash-lite' },
       },
       {
         id: 'deep-research-pro-preview-12-2025',
@@ -2885,7 +2946,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2025-12-11',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
     ],
   },
@@ -2898,6 +2959,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: VertexIcon,
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document', 'audio', 'video'],
       toolUsageControl: true,
     },
     models: [
@@ -2915,17 +2977,17 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-4-carbon',
         id: 'vertex/gemini-4-carbon',
-        pricing: { updatedAt: '2026-11-20' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-4-argon',
         id: 'vertex/gemini-4-argon',
-        pricing: { updatedAt: '2026-11-20' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-3.8-flash',
         id: 'vertex/gemini-3.8-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
@@ -2934,7 +2996,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.7-flash',
         id: 'vertex/gemini-3.7-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
@@ -2943,11 +3005,11 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.6-flash',
         id: 'vertex/gemini-3.6-flash',
-        pricing: { updatedAt: '2026-09-14' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           temperature: undefined,
         },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-4-hydrogen' },
       },
       {
         mirrorOf: 'gemini-3.5-flash-lite',
@@ -2971,7 +3033,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
       {
         mirrorOf: 'gemini-3.1-flash-lite',
         id: 'vertex/gemini-3.1-flash-lite',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
         speedOptimized: true,
       },
       {
@@ -2991,12 +3053,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.1-pro-preview' },
       },
       {
         mirrorOf: 'gemini-3-flash-preview',
         id: 'vertex/gemini-3-flash-preview',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
       },
       {
         mirrorOf: 'gemini-2.5-pro',
@@ -3005,7 +3067,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {
           maxOutputTokens: 65535,
         },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.8-flash' },
       },
       {
         mirrorOf: 'gemini-2.5-flash',
@@ -3014,17 +3076,17 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {
           maxOutputTokens: 65535,
         },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         mirrorOf: 'gemini-2.5-flash-lite',
         id: 'vertex/gemini-2.5-flash-lite',
-        pricing: { updatedAt: '2026-06-11' },
+        pricing: { updatedAt: '2026-12-14' },
         capabilities: {
           maxOutputTokens: 65535,
         },
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         mirrorOf: 'gemini-2.0-flash',
@@ -3038,7 +3100,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {
           maxOutputTokens: undefined,
         },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         mirrorOf: 'gemini-2.0-flash-lite',
@@ -3047,13 +3109,13 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {
           maxOutputTokens: undefined,
         },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'vertex/gemini-3.5-flash-lite' },
       },
       {
         mirrorOf: 'deep-research-pro-preview-12-2025',
         id: 'vertex/deep-research-pro-preview-12-2025',
         pricing: { updatedAt: '2026-06-11' },
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: null },
       },
     ],
   },
@@ -3136,7 +3198,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-04-24',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-chat',
@@ -3152,7 +3214,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2024-12-26',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-v3',
@@ -3167,7 +3229,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-12-26',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-r1',
@@ -3185,7 +3247,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-01-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
       {
         id: 'deepseek-reasoner',
@@ -3207,7 +3269,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-01-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'deepseek-flash' },
       },
     ],
   },
@@ -3221,6 +3283,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: xAIIcon,
     color: '#555555',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -3339,7 +3402,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-07-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-0709',
@@ -3354,7 +3417,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-07-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-1-fast-reasoning',
@@ -3369,7 +3432,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-1-fast-non-reasoning',
@@ -3384,7 +3447,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-11-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-fast-reasoning',
@@ -3399,7 +3462,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-09-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-4-fast-non-reasoning',
@@ -3414,7 +3477,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-09-19',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-code-fast-1',
@@ -3429,7 +3492,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-08-28',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.5' },
       },
       {
         id: 'grok-4.20-0309-reasoning',
@@ -3513,7 +3576,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-02-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
       {
         id: 'grok-3-fast-latest',
@@ -3528,7 +3591,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2025-02-17',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'grok-4.3' },
       },
     ],
   },
@@ -3587,7 +3650,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {},
         contextWindow: 32768,
         releaseDate: '2024-08-27',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/gpt-oss-120b' },
       },
       {
         id: 'cerebras/qwen-3-235b-a22b-instruct-2507',
@@ -3599,7 +3662,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {},
         contextWindow: 131072,
         releaseDate: '2025-07-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/gpt-oss-120b' },
       },
       {
         id: 'cerebras/zai-glm-4.7',
@@ -3614,7 +3677,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-12-22',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/qwen-3.8-27b' },
       },
       {
         id: 'cerebras/gemma-4-31b',
@@ -3629,7 +3692,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2026-04-02',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'cerebras/qwen-3.8-27b' },
       },
     ],
   },
@@ -3643,6 +3706,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: GroqIcon,
     color: '#F55036',
     capabilities: {
+      inputs: ['image'],
       temperature: { min: 0, max: 2 },
       toolUsageControl: true,
     },
@@ -3717,7 +3781,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-29',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/qwen/qwen3.8-27b',
@@ -3753,7 +3817,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2026-04-21',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/qwen/qwen3.8-27b' },
       },
       {
         id: 'groq/llama-3.1-8b-instant',
@@ -3768,7 +3832,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         contextWindow: 131072,
         releaseDate: '2024-07-23',
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-20b' },
       },
       {
         id: 'groq/llama-3.3-70b-versatile',
@@ -3782,7 +3846,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2024-12-06',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/meta-llama/llama-4-scout-17b-16e-instruct',
@@ -3796,7 +3860,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
       {
         id: 'groq/moonshotai/kimi-k2-instruct-0905',
@@ -3808,7 +3872,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         capabilities: {},
         contextWindow: 262144,
         releaseDate: '2025-09-05',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'groq/openai/gpt-oss-120b' },
       },
     ],
   },
@@ -3948,7 +4012,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-10-15',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1',
@@ -3964,7 +4028,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-04-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/llama-3.3-nemotron-super-49b-v1.5',
@@ -3980,7 +4044,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 131072,
         releaseDate: '2025-07-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/nemotron-3-nano-30b-a3b',
@@ -3997,7 +4061,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         contextWindow: 262144,
         releaseDate: '2025-12-15',
         speedOptimized: true,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
       },
       {
         id: 'nvidia/nemotron-3-super-120b-a12b',
@@ -4013,7 +4077,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1048576,
         releaseDate: '2026-03-11',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'nvidia/nemotron-3-ultra-550b-a55b' },
       },
       {
         id: 'nvidia/nemotron-3-ultra-550b-a55b',
@@ -4145,6 +4209,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#1783FF',
     contextInformationAvailable: true,
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -4566,6 +4631,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1050000,
         releaseDate: '2026-09-22',
+        sunset: { status: 'deprecated', replacedBy: 'kie/gpt-5-6-luna' },
       },
       {
         id: 'kie/gpt-5-6-sol',
@@ -4634,6 +4700,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1050000,
         releaseDate: '2026-04-23',
+        sunset: { status: 'deprecated', replacedBy: 'kie/gpt-6-1-sol' },
       },
       {
         id: 'kie/grok-4-6',
@@ -5022,6 +5089,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     icon: MistralIcon,
     color: '#F7D046',
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: true,
     },
     models: [
@@ -5100,7 +5168,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 1000000,
         releaseDate: '2026-08-06',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'zai-glm-5-3' },
       },
       {
         /** Free preview retires September 30, 2026: https://docs.mistral.ai/resources/changelogs */
@@ -5117,7 +5185,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 256000,
         releaseDate: '2026-06-30',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'mistral-large-latest',
@@ -5173,7 +5241,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-large-2411',
@@ -5187,7 +5255,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-11-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-medium-latest',
@@ -5201,7 +5269,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-medium-2509',
@@ -5215,7 +5283,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'magistral-small-latest',
@@ -5229,7 +5297,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'magistral-small-2509',
@@ -5243,7 +5311,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-09-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'mistral-medium-latest',
@@ -5285,7 +5353,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-08-12',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-medium-2505',
@@ -5299,7 +5367,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-05-07',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'mistral-small-latest',
@@ -5326,7 +5394,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-06-20',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'open-mistral-nemo',
@@ -5340,7 +5408,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-07-18',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'ministral-8b-2512' },
       },
       {
         id: 'codestral-latest',
@@ -5380,7 +5448,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'devstral-small-latest',
@@ -5394,7 +5462,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 256000,
         releaseDate: '2025-12-09',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'devstral-small-2507',
@@ -5408,7 +5476,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-07-10',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-small-2603' },
       },
       {
         id: 'devstral-medium-2507',
@@ -5422,7 +5490,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2025-07-10',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'mistral-large-4' },
       },
       {
         id: 'ministral-14b-latest',
@@ -5518,6 +5586,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     modelPatterns: [/^ollama\//],
     icon: OllamaIcon,
     capabilities: {
+      inputs: ['image'],
       toolUsageControl: false, // Ollama does not support tool_choice parameter
     },
     contextInformationAvailable: false,
@@ -5533,6 +5602,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
     color: '#FF9900',
     isReseller: true,
     capabilities: {
+      inputs: ['image', 'document'],
       toolUsageControl: true,
     },
     models: [
@@ -5876,6 +5946,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 64000,
         },
@@ -5891,11 +5962,12 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 1000000,
         releaseDate: '2025-04-30',
-        sunset: { status: 'legacy' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/amazon.nova-2-lite-v1:0' },
       },
       {
         id: 'bedrock/amazon.nova-pro-v1:0',
@@ -5906,6 +5978,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -5921,6 +5994,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: ['image', 'document', 'video'],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -5936,6 +6010,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-06-11',
         },
         capabilities: {
+          inputs: [],
           temperature: { min: 0, max: 1 },
           maxOutputTokens: 5120,
         },
@@ -5997,7 +6072,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/meta.llama4-maverick-17b-instruct-v1:0',
+        },
       },
       {
         id: 'bedrock/meta.llama3-2-11b-instruct-v1:0',
@@ -6011,7 +6089,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-2-3b-instruct-v1:0',
@@ -6025,7 +6103,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-2-1b-instruct-v1:0',
@@ -6039,7 +6117,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
         },
         contextWindow: 128000,
         releaseDate: '2024-09-25',
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/meta.llama4-scout-17b-instruct-v1:0' },
       },
       {
         id: 'bedrock/meta.llama3-1-405b-instruct-v1:0',
@@ -6052,7 +6130,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'deprecated' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/meta.llama4-maverick-17b-instruct-v1:0',
+        },
       },
       {
         id: 'bedrock/meta.llama3-1-70b-instruct-v1:0',
@@ -6201,7 +6282,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 32000,
-        sunset: { status: 'deprecated' },
+        sunset: { status: 'deprecated', replacedBy: 'bedrock/amazon.nova-pro-v1:0' },
       },
       {
         id: 'bedrock/cohere.command-r-plus-v1:0',
@@ -6214,7 +6295,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'legacy' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/mistral.mistral-large-3-675b-instruct',
+        },
       },
       {
         id: 'bedrock/cohere.command-r-v1:0',
@@ -6227,7 +6311,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           temperature: { min: 0, max: 1 },
         },
         contextWindow: 128000,
-        sunset: { status: 'legacy' },
+        sunset: {
+          status: 'deprecated',
+          replacedBy: 'bedrock/mistral.mistral-large-3-675b-instruct',
+        },
       },
     ],
   },
@@ -6446,11 +6533,25 @@ export function resolveTuningModelId(modelId: string): string {
 }
 
 const MODEL_SUNSET_STATUS = new Map<string, 'legacy' | 'deprecated'>()
+const MODEL_SUCCESSOR = new Map<string, string>()
 for (const [providerId, provider] of Object.entries(PROVIDER_DEFINITIONS)) {
   if ((DYNAMIC_MODEL_PROVIDERS as readonly string[]).includes(providerId)) continue
   for (const model of provider.models) {
-    if (model.sunset) MODEL_SUNSET_STATUS.set(model.id.toLowerCase(), model.sunset.status)
+    if (!model.sunset) continue
+    MODEL_SUNSET_STATUS.set(model.id.toLowerCase(), model.sunset.status)
+    if (model.sunset.status === 'deprecated' && model.sunset.replacedBy) {
+      MODEL_SUCCESSOR.set(model.id.toLowerCase(), model.sunset.replacedBy)
+    }
   }
+}
+
+/**
+ * The model a retired (`deprecated`) model runs on instead, or `undefined` when
+ * `modelId` is not retired or names no successor. Legacy models are still
+ * callable, so they never resolve.
+ */
+export function getModelSuccessor(modelId: string | undefined | null): string | undefined {
+  return modelId ? MODEL_SUCCESSOR.get(modelId.toLowerCase()) : undefined
 }
 
 /**
@@ -6610,10 +6711,18 @@ export function getModelPricing(modelId: string): ModelPricing | null {
   for (const provider of Object.values(PROVIDER_DEFINITIONS)) {
     const model = provider.models.find((m) => m.id.toLowerCase() === modelId.toLowerCase())
     if (model) {
-      return model.pricing
+      return resolveScheduledPricing(model.pricing)
     }
   }
   return null
+}
+
+/** The rates in force now: the scheduled ones once their `effectiveFrom` has passed. */
+function resolveScheduledPricing(pricing: ModelPricing): ModelPricing {
+  const { scheduled, ...listed } = pricing
+  if (!scheduled || Date.now() < Date.parse(scheduled.effectiveFrom)) return listed
+  const { effectiveFrom, ...rates } = scheduled
+  return { ...rates, updatedAt: pricing.updatedAt }
 }
 
 export function getModelCapabilities(modelId: string): ModelCapabilities | null {
@@ -6627,6 +6736,18 @@ export function getModelCapabilities(modelId: string): ModelCapabilities | null 
 
   const providerId = findProviderFromModel(modelId)
   return providerId ? PROVIDER_DEFINITIONS[providerId]?.capabilities || null : null
+}
+
+/**
+ * The kinds of attached file `modelId` reads, from its `inputs` or its provider's; empty for none.
+ * A name no provider claims runs on Ollama ({@link getProviderFromModel}), so it reads what Ollama's
+ * models read.
+ */
+export function getModelInputs(modelId: string): readonly ModelInput[] {
+  const capabilities =
+    getModelCapabilities(modelId) ??
+    PROVIDER_DEFINITIONS[getProviderFromModel(modelId)]?.capabilities
+  return capabilities?.inputs ?? []
 }
 
 export function getProvidersWithToolUsageControl(): string[] {

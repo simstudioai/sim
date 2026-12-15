@@ -134,7 +134,7 @@ describe('Hex source retrieval', () => {
       'request_budget_exceeded'
     ),
   ])(
-    'isolates project read errors while preserving connection and request failures: %s',
+    'keeps the other projects when one read fails or is cut short, but reports connection and request failures: %s',
     async (error) => {
       const result = searchHexMcp(
         client({
@@ -150,7 +150,7 @@ describe('Hex source retrieval', () => {
         }),
         { query: 'deployment', limit: 10, scopes: [] }
       )
-      if (error instanceof NativeSearchError && error.diagnosticCode === 'mcp_tool_error') {
+      if (!(error instanceof NativeSearchError) || error.diagnosticCode === 'mcp_tool_error') {
         const page = await result
         expect(page.documents.map((document) => document.id)).toEqual([PROJECT])
         expect(page.partial).toBe(true)

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OutlookReplyParams, OutlookReplyResponse } from '@/tools/outlook/types'
 import { buildOutlookRecipientMessage } from '@/tools/outlook/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -50,7 +51,9 @@ export const outlookReplyTool: ToolConfig<OutlookReplyParams, OutlookReplyRespon
 
   request: {
     url: (params) =>
-      `https://graph.microsoft.com/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/reply`,
+      microsoftGraphUrl(
+        `/v1.0/me/messages/${safeUrlPathSegment(params.messageId, 'messageId', { allowSeparators: true })}/reply`
+      ),
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsChannelResponse,
   MicrosoftTeamsUpdateChannelParams,
@@ -65,7 +66,9 @@ export const updateChannelTool: ToolConfig<
       const teamId = params.teamId?.trim()
       const channelId = params.channelId?.trim()
       if (!teamId || !channelId) throw new Error('Team ID and Channel ID are required')
-      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}`
+      )
     },
     method: 'PATCH',
     headers: (params) => {

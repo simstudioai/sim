@@ -23,6 +23,7 @@ export const WORKSPACE_USER_FK_CONSTRAINTS = new Set([
   'project_owner_id_user_id_fk',
   'workspace_owner_id_user_id_fk',
   'workspace_billed_account_user_id_user_id_fk',
+  'workspace_member_user_id_user_id_fk',
 ])
 
 const logger = createLogger('WorkspaceCreate')
@@ -78,9 +79,30 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * Required rather than optional: the `workspace.create` capability is enforced
    * under that organization's permission-group lock inside this transaction, and
    * a silently-omitted value would skip the gate rather than fail to compile.
+   * Not read with an {@link organizationGrant}, which the capability does not govern.
    */
   governingPermissionGroupOrganizationId: string | null
+  /** The organization authorizes this creation for `userId`, in place of their role. */
+  organizationGrant?: OrganizationWorkspaceGrant
 }
+
+/**
+ * How an organization authorizes a workspace for one of its members, in place of their role and
+ * the `workspace.create` capability.
+ */
+type OrganizationWorkspaceGrant =
+  /**
+   * The member's own workspace, from the organization's setting. The organization owner gets no
+   * explicit grant: their role already makes them an admin of every organization workspace.
+   */
+  | { kind: 'member' }
+  /** Created by the organization through its API; only its owners and admins delete it. */
+  | {
+      kind: 'managed'
+      externalRef: string | null
+      /** Hash of the creating request, kept only with an `externalRef`, the one thing that replays it. */
+      requestFingerprint: string | null
+    }
 
 /**
  * Canonical transaction-enlisted workspace creation primitive.
@@ -104,8 +126,11 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId,
     governingPermissionGroupOrganizationId,
+    organizationGrant,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
+  const memberWorkspace = organizationGrant?.kind === 'member'
+  const managed = organizationGrant?.kind === 'managed' ? organizationGrant : null
   const workspaceId = generateId()
   const workflowId = generateId()
   const now = new Date()
@@ -115,7 +140,10 @@ export async function createWorkspaceWithProjectInTransaction(
     userId,
     organizationId,
     observedOrganizationId,
-    governingPermissionGroupOrganizationId,
+    governingPermissionGroupOrganizationId: organizationGrant
+      ? null
+      : governingPermissionGroupOrganizationId,
+    grant: organizationGrant?.kind,
   })
   const committedBilledAccountUserId =
     workspaceMode === WORKSPACE_MODE.ORGANIZATION
@@ -138,6 +166,10 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId: committedBilledAccountUserId,
     allowPersonalApiKeys: true,
+    memberUserId: memberWorkspace ? userId : null,
+    managedByOrganization: managed !== null,
+    externalRef: managed?.externalRef ?? null,
+    externalRequestFingerprint: managed?.requestFingerprint ?? null,
     createdAt: now,
     updatedAt: now,
   })
@@ -153,7 +185,11 @@ export async function createWorkspaceWithProjectInTransaction(
       updatedAt: now,
     },
   ]
-  if (workspaceMode === WORKSPACE_MODE.ORGANIZATION && committedBilledAccountUserId !== userId) {
+  if (
+    workspaceMode === WORKSPACE_MODE.ORGANIZATION &&
+    committedBilledAccountUserId !== userId &&
+    !memberWorkspace
+  ) {
     permissionRows.push({
       id: generateId(),
       entityType: 'workspace' as const,
@@ -272,6 +308,12 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
   }
 }
 
+/** Initial name of a workspace Sim creates on a person's behalf. */
+export function defaultWorkspaceName(userName: string | null | undefined): string {
+  const firstName = userName?.split(' ')[0] || null
+  return firstName ? `${firstName}'s Workspace` : 'My Workspace'
+}
+
 /**
  * The same default personal workspace a first visit would create.
  *
@@ -285,11 +327,10 @@ export async function createDefaultPersonalWorkspaceInTransaction(
   tx: DbTransaction,
   params: { userId: string; userName: string | null | undefined }
 ): Promise<CreatedWorkspace> {
-  const firstName = params.userName?.split(' ')[0] || null
   return createWorkspaceInTransaction(tx, {
     userId: params.userId,
     observedOrganizationId: null,
-    name: firstName ? `${firstName}'s Workspace` : 'My Workspace',
+    name: defaultWorkspaceName(params.userName),
     organizationId: null,
     workspaceMode: WORKSPACE_MODE.PERSONAL,
     billedAccountUserId: params.userId,

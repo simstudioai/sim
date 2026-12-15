@@ -10,6 +10,7 @@ export type Principal =
   | SystemPrincipal
   | CredentialGroupEnrollmentPrincipal
   | ScimConnectionPrincipal
+  | OrganizationApiKeyPrincipal
   | SlackInstallationPrincipal
   | SlackAppPrincipal
 
@@ -108,6 +109,35 @@ export interface ScimConnectionPrincipal {
   connectionId: string
   credentialId: string
   scopes: readonly ScimCredentialScope[]
+}
+
+/**
+ * Scopes an organization API key may be granted. Mirrors `OrganizationApiKeyScope`
+ * in the schema; each operation that admits organization keys adds its scope.
+ */
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
+
+/**
+ * An organization's automation, authenticated by a key the organization owns.
+ *
+ * Like {@link ScimConnectionPrincipal} it represents no human, so it outlives
+ * the administrator who created it and never borrows anyone's grants: it reaches
+ * only operations that admit it, within its own organization and `scopes`.
+ * `keyName` is admission-time display metadata for the audit trail; it never
+ * grants authority.
+ */
+export interface OrganizationApiKeyPrincipal {
+  kind: 'organization_api_key'
+  organizationId: string
+  keyId: string
+  keyName: string
+  scopes: readonly OrganizationApiKeyScope[]
 }
 
 export interface ExternalUserSubject {
@@ -758,6 +788,12 @@ export type PrincipalActor =
       connectionId: string
       credentialId: string
     }
+  | {
+      kind: 'organization_api_key'
+      organizationId: string
+      keyId: string
+      keyName: string
+    }
 
 export interface PrincipalAttribution {
   actor: PrincipalActor
@@ -812,6 +848,7 @@ export function resolvePrincipalSubject(principal: Principal): PrincipalSubject 
     case 'workspace_api_key':
     case 'credential_group_enrollment':
     case 'scim_connection':
+    case 'organization_api_key':
     case 'slack_installation':
     case 'slack_app':
     case 'admin':
@@ -909,6 +946,13 @@ export function toPrincipalActor(principal: Principal): PrincipalActor {
         connectionId: principal.connectionId,
         credentialId: principal.credentialId,
       }
+    case 'organization_api_key':
+      return {
+        kind: principal.kind,
+        organizationId: principal.organizationId,
+        keyId: principal.keyId,
+        keyName: principal.keyName,
+      }
   }
 }
 
@@ -956,6 +1000,8 @@ export function resolvePrincipalAuditAttribution(principal: Principal): Principa
       return { actor, actorId: null, actorName: actor.email }
     case 'scim_connection':
       return { actor, actorId: null, actorName: 'SCIM provisioning' }
+    case 'organization_api_key':
+      return { actor, actorId: null, actorName: actor.keyName }
     case 'slack_installation':
       return { actor, actorId: null, actorName: 'Slack Search' }
     case 'slack_app':
@@ -1009,6 +1055,7 @@ export function resolvePrincipalAttribution(
     }
     case 'credential_group_enrollment':
     case 'scim_connection':
+    case 'organization_api_key':
     case 'slack_installation':
     case 'slack_app':
     case 'admin':

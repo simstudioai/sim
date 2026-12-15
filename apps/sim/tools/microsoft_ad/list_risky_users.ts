@@ -20,6 +20,7 @@ export const listRiskyUsersTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['IdentityRiskyUser.Read.All'],
   },
   params: {
     accessToken: {

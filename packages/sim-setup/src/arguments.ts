@@ -1,7 +1,7 @@
 import { SETUP_FEATURES } from './capability-config'
 import { parsePublicUrl } from './urls'
 
-type WizardMode = 'compose' | 'dev' | 'k8s'
+export type WizardMode = 'compose' | 'dev' | 'k8s'
 
 const LIFECYCLE_COMMANDS = [
   'start',
@@ -14,7 +14,7 @@ const LIFECYCLE_COMMANDS = [
   'reset',
 ] as const
 
-type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
+export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number]
 
 /** Commands that ask before acting and accept `--yes` to confirm up front. */
 const CONFIRMING_COMMANDS: readonly LifecycleCommand[] = ['update', 'down', 'reset']

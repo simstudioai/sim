@@ -175,7 +175,7 @@ export async function renderUsageLimitReachedEmail(params: {
 }
 
 export async function renderPermissionAccessRequestEmail(params: {
-  kind: 'created' | 'decided'
+  kind: 'created' | 'decided' | 'filed-decided'
   requestLink: string
 }): Promise<string> {
   return await render(PermissionAccessRequestEmail(params))
@@ -223,6 +223,7 @@ export async function renderDeprecatedModelEmail(params: {
   recipientName?: string
   workflowName: string
   model: string
+  successor?: string
   workflowLink?: string
 }): Promise<string> {
   return await render(DeprecatedModelEmail(params))

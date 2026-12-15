@@ -495,6 +495,18 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries',
+    load: () =>
+      import('@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/route'),
+  },
+  {
+    pattern: '/api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]/route'
+      ),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/search/sources/prepare',
     load: () => import('@/app/api/v2/organizations/[organizationId]/search/sources/prepare/route'),
   },

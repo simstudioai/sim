@@ -127,6 +127,7 @@ import {
   getConnectorApiKeyConfig,
   isConnectorCredentialTypeAllowed,
 } from '@/connectors/auth'
+import { discoveryReference } from '@/connectors/gitlab/permission-config/discovery'
 import { getConnectorMeta } from '@/connectors/registry'
 import type { ConnectorAuthConfig } from '@/connectors/types'
 import { PER_MEMBER_LISTING_CONTEXT } from '@/connectors/utils'
@@ -230,7 +231,7 @@ const CONNECTOR_ALLOWLIST_RULE = CAPABILITY_RULES['knowledge.connectors']
  * `ForbiddenOperationError` carrying this rule's own detail code, so the status
  * and error contract are the ones this already raised.
  */
-async function assertConnectorTypeAllowed(
+export async function assertConnectorTypeAllowed(
   userId: string | undefined,
   scope: ResourceScope,
   connectorType: string
@@ -694,7 +695,7 @@ async function rejectShellStyleSecretReference(
 }
 
 /** Resolves a secret reference at setup time; the connector stores an encrypted token snapshot. */
-async function resolveConnectorApiKey(
+export async function resolveConnectorApiKey(
   apiKey: string | undefined,
   principal: Principal,
   workspaceId: string | undefined
@@ -835,6 +836,15 @@ async function executeCreateKnowledgeConnector({
         accessMode: input.accessMode ?? 'workspace',
         sourceConfig,
         permissionConfig: input.permissionConfig,
+        discovery: discoveryReference(
+          principal,
+          {
+            organizationId: context.organizationId,
+            discoveryId: input.permissionConfig.discoveryId,
+            expectedRevision: input.permissionConfig.expectedRevision,
+          },
+          'setup'
+        ),
         apiKey,
       })
     : undefined
@@ -974,6 +984,16 @@ export const updateKnowledgeConnector = defineAuthorizedKnowledgeUseCase({
         permissionConfig,
         apiKey: await resolveConnectorApiKey(apiKey, principal, context.workspaceId),
         existing: connector,
+        discovery: discoveryReference(
+          principal,
+          {
+            organizationId: context.organizationId,
+            sourceId: connector.id,
+            discoveryId: permissionConfig?.discoveryId,
+            expectedRevision: permissionConfig?.expectedRevision,
+          },
+          'setup'
+        ),
       })
       if (permissionChange && !permissionConfig && apiKey === undefined) {
         const subjectUserId = resolvePrincipalSubjectUserId(principal)

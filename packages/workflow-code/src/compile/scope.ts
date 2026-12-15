@@ -465,8 +465,14 @@ function collectDeclaration(
   }
   const { name } = declarator.id
   const refuseValue = () => {
-    ctx.valueConsts.add(name)
-    unsupported(ctx, statement, `${name} holds a value, not a block.`, HINTS.nonBuilderConst)
+    const declined = ctx.declinedConsts.get(statement) ?? null
+    ctx.valueConsts.set(name, declined ?? ctx.valueConsts.get(name) ?? null)
+    unsupported(
+      ctx,
+      statement,
+      `${name} holds a value, not a block.`,
+      declined ?? HINTS.nonBuilderConst
+    )
   }
   if (!init || init.type !== 'CallExpression') {
     refuseValue()

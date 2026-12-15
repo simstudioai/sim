@@ -19,6 +19,7 @@ import { getPaymentMethodId } from '@/lib/billing/stripe-payment-method'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'
 import { isCanceledPrepaidTrial } from '@/lib/billing/trial'
+import { finishUsagePeriodRestatement } from '@/lib/billing/usage-period-restatement'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { stripeWebhookIdempotency } from '@/lib/billing/webhooks/idempotency'
 import { getBilledOverageForSubscription } from '@/lib/billing/webhooks/invoices'
@@ -489,6 +490,8 @@ export async function handleSubscriptionDeleted(
       'subscription-deleted',
       idempotencyIdentifier,
       async () => {
+        await finishUsagePeriodRestatement(subscription.id)
+
         // Settle any elapsed period the sweep has not closed yet — a deleted
         // subscription leaves the sweep's candidate set, so this is the last
         // chance to bill it (and to reset the threshold tracker so the

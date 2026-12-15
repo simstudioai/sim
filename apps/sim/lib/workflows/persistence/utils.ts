@@ -565,6 +565,7 @@ export const CREDENTIAL_SUBBLOCK_IDS = new Set([
   'triggerCredentials',
   'customBotCredential',
   'manualBotCredential',
+  'appCredential',
 ])
 
 /** Credential values in `blocks` that are not `cred_` ids: legacy account ids to remap. */

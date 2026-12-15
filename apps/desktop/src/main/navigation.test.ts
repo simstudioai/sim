@@ -158,6 +158,29 @@ describe('loginHandoffIntent', () => {
       )
     ).toEqual({ returnPath: '/workspace/ws1', provider: 'sso' })
   })
+
+  it.each([
+    [
+      'carries an SSO login hint',
+      `${APP}/sso`,
+      'https://acme.okta.com/authorize?login_hint=ana%40acme.com',
+      { provider: 'sso', email: 'ana@acme.com' },
+    ],
+    [
+      'drops an SSO login hint that is not an email',
+      `${APP}/sso`,
+      'https://acme.okta.com/authorize?login_hint=ana',
+      { provider: 'sso' },
+    ],
+    [
+      'ignores the login hint of a social sign-in',
+      `${APP}/login`,
+      'https://accounts.google.com/o/oauth2/v2/auth?login_hint=ana%40acme.com',
+      { provider: 'google' },
+    ],
+  ])('%s', (_case, current, target, intent) => {
+    expect(loginHandoffIntent(current, target, APP)).toEqual(intent)
+  })
 })
 
 describe('safeReturnPath', () => {

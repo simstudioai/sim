@@ -74,6 +74,11 @@ export const LIVE_SEARCH_PROVIDER_CATALOG = {
     credentialProviderIds: ['linear'],
     modes: ['member'],
   },
+  airtable: {
+    origin: 'https://api.airtable.com',
+    credentialProviderIds: ['airtable'],
+    modes: ['member'],
+  },
   lucid: {
     origin: 'https://mcp.lucid.app',
     credentialProviderIds: ['mcp:lucid'],

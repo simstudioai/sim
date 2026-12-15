@@ -15,7 +15,7 @@ The app, realtime, and migrations images must run the same release; they share t
 <Tabs items={['Docker Compose', 'Kubernetes (Helm)']}>
   <Tab value="Docker Compose">
 
-Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (e.g. the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
+Set `SIM_VERSION` in `.env` to a `vX.Y.Z` release tag from the [releases page](https://github.com/simstudioai/sim/releases) (such as the release marked Latest), not a `helm-chart-*` tag. One variable drives all three images; without it they track `latest`.
 
 ```bash
 SIM_VERSION=<release-tag>
@@ -35,11 +35,17 @@ Pin the chart with `--version`. Each chart version installs its `appVersion` rel
 
 Read every entry between your current release and the target. Chart-only value changes are in the chart's [README](https://github.com/simstudioai/sim/blob/main/helm/sim/README.md) for the current version and its [CHANGELOG](https://github.com/simstudioai/sim/blob/main/helm/sim/CHANGELOG.md) for earlier ones; read every chart version you cross.
 
+### v0.9.81
+
+| Change | What to do |
+| --- | --- |
+| Sealing the same account token twice now stores two different values. Releases from v0.9.33 up to, but not including, v0.9.80 can read them but cannot save a refreshed token over one, so some connected accounts would have to be reconnected. | If you run a release older than v0.9.80, upgrade to v0.9.80 first, stop old pods before starting new ones, or set `ENCRYPT_ACCOUNT_TOKENS=false` until every pod runs the new release. Do not roll back below v0.9.80 afterwards. See [Account token sealing](/platform/self-hosting/security#account-token-sealing). |
+
 ### v0.9.80
 
 | Change | What to do |
 | --- | --- |
-| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes sign-up, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
+| On/off settings also read `yes`, `on`, `no`, and `off`, in any case. A value a setting used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED=no` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION=yes` closes signup, and `DISABLE_AUTH=yes` turns authentication off. | Before upgrading, search your environment for those words and set what you mean as `true` or `false`. |
 
 ### v0.9.74
 

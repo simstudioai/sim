@@ -7,8 +7,10 @@ const {
   mockGenerateContent,
   mockGenerateFalAudio,
   mockGenerateFalVideo,
+  mockIsModelVendorAllowed,
   mockWriteWorkspaceFileByPath,
 } = vi.hoisted(() => ({
+  mockIsModelVendorAllowed: vi.fn(async () => true),
   mockGenerateContent: vi.fn(),
   mockGenerateFalAudio: vi.fn(),
   mockGenerateFalVideo: vi.fn(),
@@ -24,6 +26,9 @@ vi.mock('@/lib/core/config/api-keys', () => ({ getRotatingApiKey: vi.fn(() => 'a
 vi.mock('@/lib/mothership/vfs/resource-writer', () => ({
   validateCopilotWorkspaceFileWriteTarget: vi.fn(),
   writeCopilotWorkspaceFileByPath: mockWriteWorkspaceFileByPath,
+}))
+vi.mock('@/lib/permission-groups/model-vendors.server', () => ({
+  isModelVendorAllowed: mockIsModelVendorAllowed,
 }))
 vi.mock('@/lib/media/falai-audio', () => ({ generateFalAudio: mockGenerateFalAudio }))
 vi.mock('@/lib/media/falai-video', () => ({ generateFalVideo: mockGenerateFalVideo }))
@@ -131,6 +136,19 @@ describe('Mothership media model boundaries', () => {
       ['falai_video', 0.1],
       ['falai_audio', 0.1],
     ])
+  })
+
+  it("sends nothing to Fal.ai when the member's group withholds it", async () => {
+    mockIsModelVendorAllowed.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    const context = contextWithSecrets([])
+    for (const result of [
+      await generateVideoServerTool.execute({ prompt: 'video' }, context),
+      await generateAudioServerTool.execute({ prompt: 'audio', type: 'music' }, context),
+    ]) {
+      expect(result).toMatchObject({ success: false })
+    }
+    expect(mockGenerateFalVideo).not.toHaveBeenCalled()
+    expect(mockGenerateFalAudio).not.toHaveBeenCalled()
   })
 
   it.each([

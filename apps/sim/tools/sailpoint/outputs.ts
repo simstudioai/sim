@@ -6,10 +6,11 @@ const string = (description: string, optional = true, nullable = false): ToolOut
   optional,
   ...(nullable ? { nullable: true } : {}),
 })
-const number = (description: string, optional = true): ToolOutputProperty => ({
+const number = (description: string, optional = true, nullable = false): ToolOutputProperty => ({
   type: 'number',
   description,
   optional,
+  ...(nullable ? { nullable: true } : {}),
 })
 const boolean = (description: string, optional = true): ToolOutputProperty => ({
   type: 'boolean',
@@ -491,6 +492,71 @@ const TASK_DEFINITION_SUMMARY_PROPERTIES = {
   parentName: string('Parent task-definition name', false),
   executor: string('Task-definition executor', false, true),
   arguments: json('Task-definition arguments', false),
+} satisfies Record<string, ToolOutputProperty>
+
+export const SAILPOINT_LIFECYCLE_STATE_OUTPUT_PROPERTIES = {
+  id: string('Lifecycle state ID; pass it to Set Lifecycle State'),
+  name: string('Lifecycle state name', true, true),
+  technicalName: string('Lifecycle state technical name', false),
+  description: string('Lifecycle state description', true, true),
+  enabled: boolean('Whether the lifecycle state is enabled'),
+  identityCount: number('Number of identities in the lifecycle state'),
+  identityState: string(
+    'Associated identity state (ACTIVE, INACTIVE_SHORT_TERM, INACTIVE_LONG_TERM), or null',
+    true,
+    true
+  ),
+  priority: number('Sort priority; lower numbers list first', true, true),
+  emailNotificationOption: json('Email notification settings for state changes'),
+  accountActions: array('Account actions applied when an identity enters the state'),
+  accessProfileIds: array('Access profile IDs granted in the state', true, false, {
+    type: 'string',
+  }),
+  accessActionConfiguration: json('Access removal settings for the state'),
+  created: string('Creation timestamp'),
+  modified: string('Last modification timestamp'),
+} satisfies Record<string, ToolOutputProperty>
+
+const IDENTITY_PROFILE_REF_PROPERTIES = {
+  type: string('Object type'),
+  id: string('Object ID'),
+  name: string('Object name'),
+} satisfies Record<string, ToolOutputProperty>
+
+export const SAILPOINT_IDENTITY_PROFILE_OUTPUT_PROPERTIES = {
+  id: string('Identity profile ID; pass it to List Lifecycle States'),
+  name: string('Identity profile name', true, true),
+  description: string('Identity profile description', true, true),
+  owner: {
+    type: 'object',
+    description: 'Identity profile owner (type IDENTITY, id, name)',
+    optional: true,
+    nullable: true,
+    properties: IDENTITY_PROFILE_REF_PROPERTIES,
+  },
+  priority: number('Identity profile priority'),
+  authoritativeSource: {
+    type: 'object',
+    description: 'Authoritative source (type SOURCE, id, name)',
+    optional: true,
+    properties: IDENTITY_PROFILE_REF_PROPERTIES,
+  },
+  identityRefreshRequired: boolean('Whether an identity refresh is needed'),
+  identityCount: number('Number of identities in the profile'),
+  identityAttributeConfig: json('Identity attribute mapping (enabled, attributeTransforms)'),
+  identityExceptionReportReference: {
+    type: 'object',
+    description: 'Identity exception report (taskResultId, reportName)',
+    optional: true,
+    nullable: true,
+    properties: {
+      taskResultId: string('Task result ID'),
+      reportName: string('Report name'),
+    },
+  },
+  hasTimeBasedAttr: boolean('Whether the profile requires periodic refresh'),
+  created: string('Creation timestamp'),
+  modified: string('Last modification timestamp'),
 } satisfies Record<string, ToolOutputProperty>
 
 export const SAILPOINT_TASK_STATUS_OUTPUT_PROPERTIES = {

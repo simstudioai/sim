@@ -426,6 +426,21 @@ async function isolatedFrameContext(
 }
 
 /**
+ * The message a page-side exception carries to the model. Chromium's description of a thrown
+ * `Error` is its stack (`Error: message` then `    at …` frames of Sim's own injected functions),
+ * which tells the model nothing it can act on, so only the message is kept.
+ */
+function pageExceptionMessage(
+  details: { text?: string; exception?: { description?: string } },
+  fallback: string
+): string {
+  const description = details.exception?.description
+  if (!description) return details.text || fallback
+  const [message] = description.split(/\n\s+at /, 1)
+  return message.replace(/^Error: /, '').trim() || fallback
+}
+
+/**
  * Executes code in a persistent isolated world belonging to one frame.
  * WebFrameMain.executeJavaScript runs in the untrusted page's main world,
  * where the page can replace the ref registry and built-ins between tools.
@@ -453,11 +468,7 @@ export async function evaluateInIsolatedFrame(
     sessionId
   )
   if (evaluation.exceptionDetails) {
-    throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'Frame evaluation failed'
-    )
+    throw new Error(pageExceptionMessage(evaluation.exceptionDetails, 'Frame evaluation failed'))
   }
   if (!evaluation.result) throw new Error('Chromium returned no frame evaluation result')
   if ('value' in evaluation.result) return evaluation.result.value
@@ -851,9 +862,7 @@ async function checkedRemoteResult(
     ])
     await Promise.all([...ids].map((id) => releaseRemoteObject(contents, id, sessionId)))
     throw new Error(
-      evaluation.exceptionDetails.exception?.description ||
-        evaluation.exceptionDetails.text ||
-        'File input evaluation failed'
+      pageExceptionMessage(evaluation.exceptionDetails, 'File input evaluation failed')
     )
   }
   if (!evaluation.result) throw new Error('Chromium returned no file input evaluation result')

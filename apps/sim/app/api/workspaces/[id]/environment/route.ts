@@ -19,6 +19,7 @@ import {
   createWorkspaceEnvCredentials,
   deleteWorkspaceEnvCredentials,
   getPersonalEnvKeyRawAccess,
+  getUnwritableWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
 } from '@/lib/credentials/environment'
 import {
@@ -269,8 +270,14 @@ export const PUT = withRouteHandler(
         })
       ).then((entries) => Object.fromEntries(entries))
 
-      const { merged } = await db.transaction(async (tx) => {
+      const saved = await db.transaction(async (tx) => {
         await lockWorkspaceEnvMap(tx, workspaceId)
+        const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+          workspaceId,
+          envKeys: incomingKeys,
+          userId,
+        })
+        if (unwritable.length > 0) return { unwritable }
 
         const [existingRow] = await tx
           .select()
@@ -314,6 +321,19 @@ export const PUT = withRouteHandler(
 
         return { merged: mergedVars }
       })
+      if ('unwritable' in saved) {
+        logger.warn('Workspace env update denied', {
+          workspaceId,
+          userId,
+          reason: 'not-secret-admin',
+          keys: saved.unwritable,
+        })
+        return NextResponse.json(
+          { error: 'You must be an admin of these secrets to edit them' },
+          { status: 403 }
+        )
+      }
+      const { merged } = saved
 
       invalidateEffectiveDecryptedEnvCache({ workspaceId })
 

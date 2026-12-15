@@ -28,7 +28,7 @@ import type {
   JsonRouteDefinition,
 } from '@/lib/api/server/routes/types'
 import {
-  authenticateV2ApiKey,
+  authenticateV2Credential,
   type V2ApiKeyAuthContext,
   V2ApiKeyUnauthenticatedError,
   type V2CredentialType,
@@ -51,6 +51,7 @@ import {
   ReadOnlyApiKeyError,
   requireOAuthOperationScope,
 } from '@/lib/core/application'
+import { admitsOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
 import {
   getRateLimit,
   RateLimiter,
@@ -88,7 +89,7 @@ export class V2RouteInfrastructureError extends Error {
  */
 export const v2ApiKeyAuth = {
   authenticate(request: NextRequest) {
-    return authenticateV2ApiKey(
+    return authenticateV2Credential(
       readV2CredentialHeaders(request.headers),
       getOAuthAccessTokenAudience()
     )
@@ -154,7 +155,6 @@ async function enforceV2Buckets(
     remaining: rateLimit.remaining,
     resetAt: rateLimit.resetAt,
     retryAfterMs: rateLimit.retryAfterMs,
-    keyType: auth.keyType,
   }
   recordRateLimitSnapshot(request, snapshot)
   return rateLimit.allowed ? null : v2RateLimitError(snapshot)
@@ -496,7 +496,16 @@ async function admitAuthenticatedV2Request(
   }
 
   const limited = await rateLimitPolicy.enforce(request, auth, operation)
-  return limited ? { success: false, response: limited } : { success: true, auth }
+  if (limited) return { success: false, response: limited }
+  /**
+   * After rate limiting, so a refused call still counts against the key, and
+   * ahead of every route-specific branch: an organization key reaches only
+   * operations that opted in.
+   */
+  if (auth.principal.kind === 'organization_api_key' && !admitsOrganizationApiKey(operation)) {
+    return { success: false, response: v2Error('NOT_FOUND', 'Not found') }
+  }
+  return { success: true, auth }
 }
 
 type V2AdmissionAuth =

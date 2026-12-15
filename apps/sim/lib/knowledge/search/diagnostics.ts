@@ -252,6 +252,10 @@ const FAILURE_REASONS = [
   'outbound_admission',
   'provider_validation',
   'provider_access_denied',
+  /** The file's owner or admin restricts downloading it; reconnecting will not help. */
+  'provider_policy',
+  /** The connected account reaches no site or workspace the provider can search. */
+  'no_accessible_site',
   'provider_rate_limited',
   'provider_http_error',
   'request_budget_exceeded',
@@ -294,6 +298,12 @@ const ERROR_CODES = new Set([
   'MANAGED_CREDENTIAL_CONFIGURATION_UNAVAILABLE',
   'MANAGED_CREDENTIAL_IDENTITY_UNAVAILABLE',
   'MANAGED_CREDENTIAL_REFRESH_FAILED',
+  'CONFIGURATION_UNAVAILABLE',
+  'INVALID_CONFIGURATION',
+  'MISSING_SCOPE',
+  'ROUTE_BLOCKED',
+  'UNSUPPORTED_TRANSPORT',
+  'GATEWAY_UNAVAILABLE',
 ])
 
 interface ProviderMetadata {
@@ -355,19 +365,47 @@ interface ProviderTrace {
   signals: Partial<Record<SearchProviderSignal, number>>
 }
 
-/** Failure classes recognized by error name when no diagnostic code or domain class applies. */
+/**
+ * Failure classes recognized by error name, on the error or its cause, when no diagnostic code or
+ * domain class applies. `ResponseAborted` is the reason Next.js gives a request's signal when its
+ * caller disconnects; `AbortError` is a cancellation of Sim's own.
+ */
 const NAMED_FAILURES: Record<string, string> = {
   AbortError: 'aborted',
+  OutboundRoutingError: 'outbound_routing',
   PayloadSizeLimitError: 'response_size_limit',
+  ResponseAborted: 'cancelled',
   SyntaxError: 'invalid_json',
   TimeoutError: 'timeout',
+}
+
+const namedFailure = (name: unknown) =>
+  typeof name === 'string' && Object.hasOwn(NAMED_FAILURES, name) ? NAMED_FAILURES[name] : undefined
+
+/**
+ * The MCP SDK rejects a request it timed out with RequestTimeout (-32001) and the timeout in
+ * `data`, and a request cancelled through its signal with the same code and the abort reason's
+ * text (`<name>: <message>`) after this prefix.
+ */
+const MCP_CANCELLED = /^MCP error -32001: (\w+)/
+
+function mcpRequestTimeoutReason(record: Record<string, unknown>): string | undefined {
+  if (record.name !== 'McpError' || record.code !== -32001) return undefined
+  if (typeof toRecord(record.data).timeout === 'number') return 'timeout'
+  const cancelled = MCP_CANCELLED.exec(typeof record.message === 'string' ? record.message : '')
+  return namedFailure(cancelled?.[1])
 }
 
 function failureReason(error: unknown, record: Record<string, unknown>): string {
   const coded = FAILURE_REASONS.find((candidate) => candidate === record.diagnosticCode)
   if (coded) return coded
   if (error instanceof OrchestrationError) return error.code
-  return (typeof record.name === 'string' && NAMED_FAILURES[record.name]) || 'unexpected_error'
+  return (
+    namedFailure(record.name) ??
+    mcpRequestTimeoutReason(record) ??
+    namedFailure(toRecord(record.cause).name) ??
+    'unexpected_error'
+  )
 }
 
 /** Error messages, stacks, response bodies, and arbitrary provider codes never enter logs. */
@@ -390,9 +428,16 @@ function describeFailure(error: unknown) {
       : undefined
   const errorCode = code(record.code)
   const causeCode = code(toRecord(record.cause).code)
+  const retryAfterSeconds =
+    typeof record.retryAfterSeconds === 'number' &&
+    Number.isFinite(record.retryAfterSeconds) &&
+    record.retryAfterSeconds > 0
+      ? Math.ceil(record.retryAfterSeconds)
+      : undefined
   return {
     reason,
     ...(httpStatus === undefined ? {} : { httpStatus }),
+    ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     ...(errorCode === undefined ? {} : { code: errorCode }),
     ...(causeCode === undefined ? {} : { causeCode }),
   }

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { OutlookCreateFolderParams, OutlookCreateFolderResponse } from '@/tools/outlook/types'
 import { OUTLOOK_FOLDER_OUTPUT_PROPERTIES } from '@/tools/outlook/types'
 import type { ToolConfig } from '@/tools/types'
@@ -39,7 +40,7 @@ export const outlookCreateFolderTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/mailFolders',
+    url: () => microsoftGraphUrl('/v1.0/me/mailFolders'),
     method: 'POST',
     headers: (params) => {
       if (!params.accessToken) {

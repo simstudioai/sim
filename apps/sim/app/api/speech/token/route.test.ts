@@ -31,7 +31,7 @@ import {
   workspaceContextMock,
   workspaceContextMockFns,
 } from '@sim/testing/mocks/workspace-context.mock'
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest'
 
 const hoisted = vi.hoisted(() => ({
   billOverage: vi.fn(),
@@ -62,13 +62,17 @@ const mocks = {
   workspaceContext: workspaceContextMockFns.mockResolveActiveWorkspaceApplicationContext,
 }
 
-let permission: MockInstance<typeof workspaceAuthz.resolveEffectiveWorkspacePermission>
+/** The caller's workspace role; the funnel reads it through `resolveEffectiveWorkspaceAccess`. */
+let permission: Mock<typeof workspaceAuthz.resolveEffectiveWorkspacePermission>
 const principal = createSessionPrincipal({ userId: 'member-1' })
 const billingEntity = { type: 'organization', id: 'org-1' } as const
 const billingPeriod = { start: new Date('2026-07-01'), end: new Date('2026-08-01') }
 
 beforeEach(() => {
-  permission = vi.spyOn(workspaceAuthz, 'resolveEffectiveWorkspacePermission')
+  permission = vi.fn<typeof workspaceAuthz.resolveEffectiveWorkspacePermission>()
+  vi.spyOn(workspaceAuthz, 'resolveEffectiveWorkspaceAccess').mockImplementation(
+    async (...args) => ({ permission: await permission(...args), retired: false })
+  )
   resetDbChainMock()
   setEnv({ ELEVENLABS_API_KEY: 'test-key' })
   setEnvFlags({ isBillingEnabled: true })

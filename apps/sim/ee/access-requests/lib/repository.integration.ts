@@ -22,7 +22,9 @@ async function createFixture() {
       id text PRIMARY KEY, organization_id text, workspace_id text, requester_id text,
       target jsonb DEFAULT '{"kind":"feature","configKey":"hideTablesTab"}',
       target_label text, reason text DEFAULT '', status text, decision_reason text,
-      created_at timestamp DEFAULT now(), decided_at timestamp, group_name text
+      created_at timestamp DEFAULT now(), decided_at timestamp, group_name text,
+      filed_by_kind text, filed_by_user_id text, filed_by_api_key_id text, filed_by_name text,
+      request_context jsonb
     );
     INSERT INTO "user" VALUES
       ('one', 'Alex Example', 'alex@example.com'),

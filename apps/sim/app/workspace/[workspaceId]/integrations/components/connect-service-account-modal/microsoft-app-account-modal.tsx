@@ -2,6 +2,11 @@
 
 import { type ComponentType, useState } from 'react'
 import {
+  MICROSOFT_CLOUD_IDS,
+  MICROSOFT_CLOUDS,
+  type MicrosoftCloudId,
+} from '@sim/deployment-config/microsoft-clouds'
+import {
   ChipModal,
   ChipModalBody,
   ChipModalError,
@@ -11,11 +16,6 @@ import {
   SecretInput,
 } from '@sim/emcn'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
-import {
-  MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUDS,
-  type MicrosoftCloudId,
-} from '@/lib/credentials/microsoft-clouds'
 import { MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID } from '@/lib/oauth/types'
 import {
   KeylessTrustFields,
@@ -182,7 +182,7 @@ function MicrosoftAppAccountForm({
           options={CLOUD_OPTIONS}
           placeholder='Choose the app’s cloud'
           required
-          hint='Where the app is registered. Only Azure Data Explorer works outside the global cloud.'
+          hint='Where the app is registered. Azure AD, SharePoint and Intune need the deployment’s cloud; Power BI and Dataverse need Global; Azure Data Explorer accepts any.'
         />
         <ChipModalField
           type='input'

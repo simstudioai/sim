@@ -32,6 +32,9 @@ const person = (id: string, managerExternalId: string | null = null): DirectoryP
   department: null,
   startDate: null,
   timezone: null,
+  costCenter: null,
+  division: null,
+  employeeType: null,
 })
 const published = () =>
   db

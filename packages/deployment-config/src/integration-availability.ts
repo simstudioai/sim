@@ -110,8 +110,7 @@ function resolveOAuthIntegrationAvailability(
     )
   }
 
-  const oauth = inspectOAuthClientCapability(capabilityId, values)
-  const setupCommand = `npx sim-setup add integration ${capabilityId}`
+  const oauth = inspectOAuthClientCapability(oauthServiceId, values)
   const serviceAccountAvailable = Boolean(
     serviceAccount &&
       serviceAccount.deploymentRequirement !== 'preview-gated' &&
@@ -134,7 +133,9 @@ function resolveOAuthIntegrationAvailability(
     oauthAvailable: oauth.state === 'ready',
     serviceAccountAvailable,
     missingFields: oauth.missingFields,
-    setupCommand,
+    ...(oauth.unavailableReason
+      ? {}
+      : { setupCommand: `npx sim-setup add integration ${capabilityId}` }),
   }
 }
 

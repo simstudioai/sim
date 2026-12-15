@@ -112,12 +112,20 @@ export async function appendPermissionImportPart(
     }
     if (input.field === 'userMapping') {
       const rows = parsed.rows.map(([userId, email]) => ({ userId, subjectToken: `u:${email}` }))
+      // Two EXISTS joined by OR stay per-row index probes. A join or a single EXISTS can become a
+      // nested loop over every saved identity while a new import's statistics are stale.
       const [conflict] = await tx.execute<{ conflict: boolean }>(sql`
         select exists (
           select 1 from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as incoming("userId" text, "subjectToken" text)
-          join ${identities} saved on saved.import_id = ${record.id}
-            and (saved.user_id = incoming."userId" or saved.subject_token = incoming."subjectToken")
-          where saved.user_id <> incoming."userId" or saved.subject_token <> incoming."subjectToken"
+          where exists (
+            select 1 from ${identities} saved
+            where saved.import_id = ${record.id} and saved.user_id = incoming."userId"
+              and saved.subject_token <> incoming."subjectToken"
+          ) or exists (
+            select 1 from ${identities} saved
+            where saved.import_id = ${record.id} and saved.subject_token = incoming."subjectToken"
+              and saved.user_id <> incoming."userId"
+          )
         ) as conflict`)
       if (conflict?.conflict)
         throw new OrchestrationError(

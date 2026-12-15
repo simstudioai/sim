@@ -66,6 +66,7 @@ import {
   mergeInvitationRole,
   partitionInvitationGrantsForWorkspaceMove,
 } from '@/lib/workspaces/invitation-migration-plan'
+import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
 const logger = createLogger('AdminWorkspaceMove')
@@ -1086,6 +1087,11 @@ export async function moveWorkspaceToOrganization(params: {
          * `FOR KEY SHARE` on it. See the module header of
          * `lib/billing/storage/tracking.ts`.
          */
+        /**
+         * Moving ends a retirement, so a departed member's leftovers are handed over first. Before
+         * the workspace row lock below, in the project-then-workspace order archiving takes.
+         */
+        await handOverRetiredWorkspacesTx(tx, [params.workspaceId])
         const [workspaceRow] = await tx
           .select({
             id: workspace.id,

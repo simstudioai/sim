@@ -54,6 +54,22 @@ const RATE_LIMIT_REASONS = new Set([
   'RATE_LIMIT_EXCEEDED',
 ])
 
+/**
+ * Owner-imposed download restrictions on an otherwise readable file. The credential is valid, so
+ * these are not authorization failures; `cannotExportFile` and `cannotDownloadFile` are what Drive
+ * returns when the owner disabled download, print, and copy for viewers.
+ */
+const DOWNLOAD_POLICY_REASONS = new Set([
+  'download_restricted_for_revision',
+  'cannotDownloadFile',
+  'cannotExportFile',
+])
+
+/** Whether a Google error reason reports a file download restriction rather than a denial. */
+export function isGoogleDownloadPolicyReason(reason: string): boolean {
+  return DOWNLOAD_POLICY_REASONS.has(reason)
+}
+
 /** Whether a Google error reason reports an exhausted rate or usage quota rather than a denial. */
 export function isGoogleQuotaReason(reason: string): boolean {
   return (

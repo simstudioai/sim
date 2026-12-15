@@ -157,10 +157,11 @@ async function ensureComposePortsFree(
     p.log.step(`Existing Sim containers hold :${skipped.join(', :')} — compose will reconcile them`)
   }
   if (toCheck.length === 0) return
-  if (await ensurePortsFree(toCheck)) return
-  throw new SetupError(`ports ${toCheck.map((port) => `:${port}`).join('/')} are in use`, [
+  const busy = await ensurePortsFree(toCheck)
+  if (busy.length === 0) return
+  throw new SetupError(`ports ${busy.map((port) => `:${port}`).join('/')} are in use`, [
     `free the ports, then re-run: ${theme.command('npx sim-setup')}`,
-    `see what holds them: ${theme.command('lsof -nP -iTCP:3000 -sTCP:LISTEN')}`,
+    `see what holds them: ${theme.command(`lsof -nP -iTCP:${busy.join(',')} -sTCP:LISTEN`)}`,
     `stop a container publishing them: ${theme.command('docker ps')}`,
     `compose files in play: ${composeFiles.join(', ')}`,
   ])
@@ -266,14 +267,20 @@ export async function runComposeMode(
       deployment: 'compose',
     })
     stageCapabilitySetupTransition(stagedVars, values, remove, storage)
-    Object.assign(values, await promptSignInProviders(stagedVars, appUrl))
+    stageCapabilitySetupTransition(
+      stagedVars,
+      values,
+      remove,
+      await promptSignInProviders(stagedVars, appUrl)
+    )
     const email = await promptCapabilitySetup(EMAIL_SETUP, stagedVars, {
       deployment: 'compose',
     })
     stageCapabilitySetupTransition(stagedVars, values, remove, email)
+    // Compose's app and realtime share this .env, so realtime's DISABLE_AUTH is the same key.
     const security = await promptSecurity(root.vars)
-    Object.assign(values, security.sim, security.mirrorToRealtime)
-    Object.assign(values, await promptUnlocks(root.vars))
+    stageCapabilitySetupTransition(stagedVars, values, remove, security.sim)
+    stageCapabilitySetupTransition(stagedVars, values, remove, await promptUnlocks(root.vars))
   }
   if (!root.vars.get('LOG_LEVEL')) {
     values.LOG_LEVEL = 'INFO'
@@ -281,7 +288,6 @@ export async function runComposeMode(
       'Set LOG_LEVEL=INFO (production containers default to ERROR, which hides startup problems)'
     )
   }
-  if (!root.vars.get('NEXT_TELEMETRY_DISABLED')) values.NEXT_TELEMETRY_DISABLED = '1'
   for (const key of Object.keys(values)) remove.delete(key)
   reconcileEnvValues('root', [...remove], values)
   p.log.step('Wrote .env (compose reads it for variable substitution)')

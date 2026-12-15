@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type { SharepointGetListItemResponse, SharepointToolParams } from '@/tools/sharepoint/types'
 import {
   graphPathSegment,
@@ -70,7 +71,9 @@ export const getListItemTool: ToolConfig<SharepointToolParams, SharepointGetList
       const listSegment = graphPathSegment(listId, 'listId')
       const itemSegment = graphPathSegment(itemId, 'itemId')
       const url = new URL(
-        `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+        microsoftGraphUrl(
+          `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/lists/${listSegment}/items/${itemSegment}`
+        )
       )
       const selectFields = optionalTrim(params.selectFields)
       url.searchParams.set('$expand', selectFields ? `fields($select=${selectFields})` : 'fields')

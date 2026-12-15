@@ -4555,6 +4555,7 @@ export async function getToolInfo(
         toolPrefix === 'sailpoint' ||
         toolPrefix === 'otter' ||
         toolPrefix === 'plane' ||
+        toolPrefix === 'qualys' ||
         toolName === 'file_edit' ||
         hasWrappedToolBase(toolName, toolFileContent)
           ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
@@ -5037,7 +5038,7 @@ async function buildOAuthScopesSection(
 
   if (gatedScopes.length) {
     section +=
-      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after Slack approves the app for these scopes:\n\n'
+      'Requested only when `SLACK_EXTENDED_SCOPES` is enabled. Enable it only after adding these bot scopes to your Slack app (a Slack Marketplace app needs Slack to approve them first):\n\n'
     section += scopeTable(gatedScopes, describe)
   }
 

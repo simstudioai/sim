@@ -1,4 +1,5 @@
 import { toArray } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   SharepointDrive,
   SharepointListDrivesResponse,
@@ -52,7 +53,9 @@ export const listDrivesTool: ToolConfig<SharepointToolParams, SharepointListDriv
         return assertGraphNextPageUrlForCollection(params.nextPageUrl, ['drives'])
       }
       const siteId = optionalTrim(params.siteId) || 'root'
-      return `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drives?$select=id,name,description,driveType,webUrl,createdDateTime,lastModifiedDateTime`
+      return microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drives?$select=id,name,description,driveType,webUrl,createdDateTime,lastModifiedDateTime`
+      )
     },
     method: 'GET',
     headers: (params) => ({

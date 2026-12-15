@@ -10,6 +10,7 @@ import { RateLimiter } from '@/lib/core/rate-limiter'
 import { isEmailAllowed } from '@/lib/core/security/deployment'
 import { getClientIp } from '@/lib/core/utils/request'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
+import { workflowWorkspaceNotRetired } from '@/lib/workspaces/retirement/state'
 import { createCodedErrorResponse, createSuccessResponse } from '@/app/api/workflows/utils'
 
 const logger = createLogger('ChatSSOAPI')
@@ -66,7 +67,13 @@ export const POST = withRouteHandler(
         isActive: chat.isActive,
       })
       .from(chat)
-      .where(and(eq(chat.identifier, identifier), isNull(chat.archivedAt)))
+      .where(
+        and(
+          eq(chat.identifier, identifier),
+          isNull(chat.archivedAt),
+          workflowWorkspaceNotRetired(chat.workflowId)
+        )
+      )
       .limit(1)
 
     if (!deployment || !deployment.isActive) {

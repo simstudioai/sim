@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { previewConfluence, readAtlassian, searchAtlassian } from '@/lib/sim-search/live/atlassian'
 import { NativeSearchError } from '@/lib/sim-search/live/http'
+import { defaultLiveSearchPolicy } from '@/lib/sim-search/live/policy-schema'
 import type { NativeClient } from '@/lib/sim-search/live/types'
 
 const SITE = { id: 'cloud', url: 'https://acme.atlassian.net' }
@@ -434,5 +435,33 @@ describe('Atlassian contributors', () => {
       expect.arrayContaining(['creator', 'reporter', 'assignee'])
     )
     expect(options(confluenceApi, '/rest/api/search')?.query?.expand).toContain('content.history')
+  })
+})
+
+describe('Atlassian site coverage', () => {
+  const OTHER = { id: 'other', url: 'https://beta.atlassian.net' }
+  /** A grant reaching `granted`, whose every Jira search returns one issue and a next page. */
+  const grant = (granted: unknown[]): NativeClient => ({
+    json: vi.fn(async (path: string) =>
+      path === '/oauth/token/accessible-resources'
+        ? granted
+        : {
+            issues: [{ key: 'ENG-1', fields: { updated: '2026-09-01T00:00:00.000Z' } }],
+            nextPageToken: 'next',
+          }
+    ),
+    text: vi.fn(),
+    bytes: vi.fn(),
+  })
+  const newest = { query: 'launch', limit: 10, scopes: [], filters: { sortBy: 'newest' as const } }
+
+  it('names the fix when the grant reaches no site, or only sites the source does not allow', async () => {
+    await expect(searchAtlassian(grant([]), 'confluence', newest)).rejects.toThrow(
+      'choose the site that has Confluence'
+    )
+    const policy = { ...defaultLiveSearchPolicy('confluence'), sites: ['acme.atlassian.net'] }
+    await expect(
+      searchAtlassian(grant([OTHER]), 'confluence', { ...newest, policy })
+    ).rejects.toThrow('no site this source allows (acme.atlassian.net)')
   })
 })

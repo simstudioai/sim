@@ -1,8 +1,11 @@
 import { useCallback, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { useRouter } from 'next/navigation'
 import { getChildFolders, getFolderById } from '@/lib/folders/tree'
+import type { FailedItem } from '@/lib/workflows/operations/import-export'
+import { toastFailedItems } from '@/app/workspace/[workspaceId]/w/hooks/toast-failed-items'
 import { useDuplicateFolderMutation } from '@/hooks/queries/folders'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { getWorkflows } from '@/hooks/queries/utils/workflow-cache'
@@ -69,6 +72,7 @@ export function useDuplicateSelection({ workspaceId, onSuccess }: UseDuplicateSe
 
         const duplicatedWorkflowIds: string[] = []
         const duplicatedFolderIds: string[] = []
+        const failed: FailedItem[] = []
 
         for (const folderId of folderIds) {
           const folder = getFolderById(folderMap, folderId)
@@ -84,16 +88,18 @@ export function useDuplicateSelection({ workspaceId, onSuccess }: UseDuplicateSe
 
           const duplicateName = generateDuplicateFolderName(folder.name, siblingNames)
 
-          const result = await duplicateFolderMutation.mutateAsync({
-            id: folderId,
-            workspaceId: workspaceIdRef.current,
-            name: duplicateName,
-            parentId: folder.parentId,
-            newId: generateId(),
-          })
-
-          if (result?.id) {
+          try {
+            const result = await duplicateFolderMutation.mutateAsync({
+              id: folderId,
+              workspaceId: workspaceIdRef.current,
+              name: duplicateName,
+              parentId: folder.parentId,
+              newId: generateId(),
+            })
             duplicatedFolderIds.push(result.id)
+          } catch (error) {
+            logger.error('Failed to duplicate folder', { folderId, error })
+            failed.push({ name: folder.name, reason: getErrorMessage(error, 'Try again.') })
           }
         }
 
@@ -104,37 +110,45 @@ export function useDuplicateSelection({ workspaceId, onSuccess }: UseDuplicateSe
             continue
           }
 
-          const result = await duplicateWorkflowMutation.mutateAsync({
-            workspaceId: workspaceIdRef.current,
-            sourceId: workflowId,
-            name: `${workflow.name} (Copy)`,
-            description: workflow.description,
-            folderId: workflow.folderId,
-            newId: generateId(),
-          })
-
-          duplicatedWorkflowIds.push(result.id)
+          try {
+            const result = await duplicateWorkflowMutation.mutateAsync({
+              workspaceId: workspaceIdRef.current,
+              sourceId: workflowId,
+              name: `${workflow.name} (Copy)`,
+              description: workflow.description,
+              folderId: workflow.folderId,
+              newId: generateId(),
+            })
+            duplicatedWorkflowIds.push(result.id)
+          } catch (error) {
+            logger.error('Failed to duplicate workflow', { workflowId, error })
+            failed.push({ name: workflow.name, reason: getErrorMessage(error, 'Try again.') })
+          }
         }
+
+        toastFailedItems('duplicate', failed, folderIds.length + workflowIds.length)
+        if (duplicatedWorkflowIds.length === 0 && duplicatedFolderIds.length === 0) return
 
         const { clearSelection, clearFolderSelection } = useFolderStore.getState()
         clearSelection()
         clearFolderSelection()
 
-        logger.info('Selection duplicated successfully', {
+        logger.info('Selection duplicated', {
           workflowIds,
           folderIds,
           duplicatedWorkflowIds,
           duplicatedFolderIds,
         })
 
-        if (duplicatedWorkflowIds.length === 1 && duplicatedFolderIds.length === 0) {
+        if (
+          failed.length === 0 &&
+          duplicatedWorkflowIds.length === 1 &&
+          duplicatedFolderIds.length === 0
+        ) {
           router.push(`/workspace/${workspaceIdRef.current}/w/${duplicatedWorkflowIds[0]}`)
         }
 
         onSuccessRef.current?.()
-      } catch (error) {
-        logger.error('Error duplicating selection:', { error })
-        throw error
       } finally {
         setIsDuplicating(false)
       }

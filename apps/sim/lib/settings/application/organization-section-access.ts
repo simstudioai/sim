@@ -3,7 +3,10 @@ import {
   isOrganizationSettingsSectionAvailable,
   type OrganizationSettingsSection,
 } from '@/components/settings/navigation'
-import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
+import {
+  isOrganizationFeatureEntitled,
+  isOrganizationOnEnterprisePlan,
+} from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
@@ -35,6 +38,9 @@ export async function authorizeOrganizationSettingsSection({
   }
   if (section === 'search-mcp' || section === 'search-slack' || section === 'integrations')
     return isKnowledgeMemberAccessAvailable({ organizationId })
+
+  /** The same entitlement creating a key and every request with one check. */
+  if (section === 'api-keys') return isOrganizationFeatureEntitled(organizationId, true)
 
   const deployment = getDeploymentShape()
   const needsEnterprisePlan =

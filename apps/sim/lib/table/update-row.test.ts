@@ -2,6 +2,8 @@ import { tableRowExecutions, userTableRows } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { tableBillingMock, tableBillingMockFns } from '@sim/testing/mocks/table-billing.mock'
 import { tableRowsLiveSchemaMock } from '@sim/testing/mocks/table-rows-live-schema.mock'
+import { tableTriggerMock } from '@sim/testing/mocks/table-trigger.mock'
+import { tableWorkflowColumnsMock } from '@sim/testing/mocks/table-workflow-columns.mock'
 import { sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { batchUpdateRows, replaceTableRows, updateRow, upsertRow } from '@/lib/table/rows/service'
@@ -17,6 +19,12 @@ tableBillingMockFns.mockWouldExceedRowLimit.mockReturnValue(false)
 vi.mock('@/lib/table/billing', () => tableBillingMock)
 
 vi.mock('@/lib/table/rows/live-schema', () => tableRowsLiveSchemaMock)
+
+// A write fires table triggers and workflow columns without awaiting them; the real modules load
+// more of the app in the background after the test has finished.
+vi.mock('@/lib/table/trigger', () => tableTriggerMock)
+
+vi.mock('@/lib/table/workflow-columns', () => tableWorkflowColumnsMock)
 
 vi.mock('@/lib/table/validation', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/table/validation')>()

@@ -2,7 +2,7 @@ import { OutlookIcon } from '@/components/icons'
 import { getDefaultToolScopesForProvider } from '@/lib/oauth/utils'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { mapperOperation, normalizeFileInput, toolCallArg } from '@/blocks/utils'
+import { mapperOperation, NO_CHANGE_OPTION, normalizeFileInput, toolCallArg } from '@/blocks/utils'
 import { getTrigger } from '@/triggers'
 
 /**
@@ -580,6 +580,7 @@ export const OutlookBlock: BlockConfig = {
       title: 'Flag Status',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Not Flagged', id: 'notFlagged' },
         { label: 'Flagged', id: 'flagged' },
         { label: 'Complete', id: 'complete' },
@@ -592,6 +593,7 @@ export const OutlookBlock: BlockConfig = {
       title: 'Importance',
       type: 'dropdown',
       options: [
+        NO_CHANGE_OPTION,
         { label: 'Low', id: 'low' },
         { label: 'Normal', id: 'normal' },
         { label: 'High', id: 'high' },

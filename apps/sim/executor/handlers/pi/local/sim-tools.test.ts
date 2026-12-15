@@ -14,6 +14,7 @@ vi.mock('@/lib/core/security/encryption', () => encryptionMock)
 import { buildSimToolSpecs } from '@/executor/handlers/pi/local/sim-tools'
 import type { ExecutionContext } from '@/executor/types'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { ToolCallParamsError } from '@/providers/tool-params-error'
 
 const mockTransformBlockTool = providersUtilsMockFns.mockTransformBlockTool
 const mockExecuteTool = toolsMockFns.mockExecuteTool
@@ -40,6 +41,51 @@ function mockToolAdapter(params: Record<string, unknown> = {}): void {
 describe('buildSimToolSpecs', () => {
   beforeEach(() => {
     encryptionMockFns.mockDecryptSecret.mockReset()
+  })
+
+  it("drops a model's value for a param the tool keeps from the model", async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'slack_message',
+      name: 'Send Message',
+      description: 'Send a Slack message',
+      params: { channel: 'general' },
+      parameters: { type: 'object', properties: {} },
+      modelBlockedParams: ['botToken'],
+    })
+    mockExecuteTool.mockClear()
+    mockExecuteTool.mockResolvedValue({ success: true, output: {} })
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'slack', operation: 'slack_message', usageControl: 'auto' },
+    ])
+    await spec.execute({ botToken: 'model-chosen' })
+
+    const [, params] = mockExecuteTool.mock.calls[0]
+    expect(params).toMatchObject({ channel: 'general' })
+    expect(params).not.toHaveProperty('botToken')
+  })
+
+  it('fails the call instead of running unmapped arguments', async () => {
+    mockTransformBlockTool.mockResolvedValue({
+      id: 'bitbucket_create_branch',
+      name: 'Create Branch',
+      description: 'Create a branch',
+      params: { branchName: 'release-pinned' },
+      parameters: { type: 'object', properties: {} },
+      paramsTransform: () => {
+        throw new Error('pageLen must be a positive integer')
+      },
+    })
+    mockExecuteTool.mockClear()
+
+    const [spec] = await buildSimToolSpecs(executionContext(undefined), 'pi-1', [
+      { type: 'bitbucket', operation: 'bitbucket_create_branch', usageControl: 'auto' },
+    ])
+
+    await expect(spec.execute({ name: 'model-branch', pageLen: '{bad' })).rejects.toThrow(
+      ToolCallParamsError
+    )
+    expect(mockExecuteTool).not.toHaveBeenCalled()
   })
 
   it('aliases duplicate instances while executing each with its canonical id and bound params', async () => {

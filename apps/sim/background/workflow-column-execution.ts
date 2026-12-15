@@ -64,6 +64,7 @@ import { flattenWorkflowOutputs } from '@/lib/workflows/blocks/flatten-outputs'
 import { normalizeInputFormatValue } from '@/lib/workflows/input-format'
 import type { DeployedWorkflowData } from '@/lib/workflows/persistence/utils'
 import { TriggerUtils } from '@/lib/workflows/triggers/triggers'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 export type { WorkflowGroupCellPayload }
@@ -225,7 +226,7 @@ export async function terminalizeAbortedQueuedCarrierMarker(
   return true
 }
 
-/** Builds the guarded null patch used to clear a usage-blocked cell pre-stamp. */
+/** Builds the guarded null patch that clears a halted cell's pre-stamp (usage limit, retired workspace). */
 export function buildTableUsageLimitClear(args: {
   tableId: string
   rowId: string
@@ -537,6 +538,26 @@ async function runWorkflowAndWriteTerminal(
           )
           return 'cancelled'
         }
+      }
+
+      /**
+       * Nothing runs in a retired workspace, workflows and enrichments alike. The cell reverts to
+       * un-run rather than being marked failed, so it can simply be run again after a restore.
+       */
+      if (await isWorkspaceRetired(workspaceId)) {
+        logger.info('Workspace is retired; halting the cell', { tableId, rowId, groupId })
+        const { updateRow } = await import('@/lib/table/rows/service')
+        /** Not swallowed: a failed clear retries the job rather than leaving the cell pending. */
+        await updateRow(
+          buildTableUsageLimitClear({ tableId, rowId, workspaceId, groupId, executionId }),
+          table,
+          requestId
+        )
+        if (dispatchId) {
+          const { completeDispatchFromCell } = await import('@/lib/table/dispatcher')
+          await completeDispatchFromCell(dispatchId)
+        }
+        return 'blocked'
       }
 
       /** Pre-execution cancellation guard: a cell cancelled while it sat in the

@@ -57,6 +57,11 @@ export function scopeAtlassianQuery(query: string, scope?: string, order?: strin
   return order ? `${result} ORDER BY ${order}`.trim() : result
 }
 
+/** The connected account no longer reaches the Atlassian site a search or read needs. */
+function noAccessibleSite(message: string): NativeSearchError {
+  return new NativeSearchError('reconnect', message, undefined, undefined, 'no_accessible_site')
+}
+
 function issue(row: Record<string, unknown>, cloudId: string, site: string): NativeDocument {
   const fields = object(row.fields)
   return {
@@ -237,11 +242,34 @@ async function atlassianPersonClause(
   return `(assignee = ${user} OR reporter = ${user})`
 }
 
-/** The sites a grant can reach that the source settings allow. */
-async function policySites(client: NativeClient, policy: LiveSearchPolicy | undefined) {
-  return (await sites(client)).filter(
+const PRODUCT_NAMES = { jira: 'Jira', confluence: 'Confluence' } as const
+
+/** The first few allowed site hosts, so a long admin list stays readable. */
+const allowedSites = (hosts: string[]) =>
+  hosts.length > 3
+    ? `${hosts.slice(0, 3).join(', ')} and ${hosts.length - 3} more`
+    : hosts.join(', ')
+
+/**
+ * The grant's sites the source settings allow. When none remain, the error names the fix: the
+ * grant reaches no site at all, or only sites outside the ones the source allows.
+ */
+async function policySites(
+  client: NativeClient,
+  provider: 'jira' | 'confluence',
+  policy: LiveSearchPolicy | undefined
+) {
+  const granted = await sites(client)
+  const allowed = granted.filter(
     (site) =>
       !policy?.sites.length || policy.sites.includes(new URL(string(site.url)).host.toLowerCase())
+  )
+  if (allowed.length) return allowed
+  const product = PRODUCT_NAMES[provider]
+  throw noAccessibleSite(
+    granted.length && policy?.sites.length
+      ? `This ${product} connection reaches no site this source allows (${allowedSites(policy.sites)}). Reconnect and choose one of those sites.`
+      : `This ${product} connection reaches no Atlassian site. Reconnect and choose the site that has ${product}.`
   )
 }
 
@@ -266,14 +294,13 @@ export async function searchAtlassian(
       ? confluenceTextClause(text, input.textMatch)
       : ''
   if (confluenceClause === undefined) return { documents: [] }
-  const allSites = await policySites(client, input.policy)
+  const allSites = await policySites(client, provider, input.policy)
   const selected = input.native?.project
     ? allSites.filter((site) => string(site.id) === input.native?.project)
     : allSites.slice(0, 4)
   if (!selected.length)
-    throw new NativeSearchError(
-      'reconnect',
-      'No accessible Atlassian site matches this account or site ID.'
+    throw noAccessibleSite(
+      `No ${PRODUCT_NAMES[provider]} site this connection can search has this site ID. Set project to a cloud ID from an earlier result, or use a site this source allows.`
     )
   const single = selected.length === 1
   const policyScope = policyClause(provider, input.policy)
@@ -951,9 +978,7 @@ export async function atlassianActivity(
   provider: 'jira' | 'confluence',
   input: NativeActivityInput
 ): Promise<NativeActivityPage> {
-  const allSites = await policySites(client, input.policy)
-  if (!allSites.length)
-    throw new NativeSearchError('reconnect', 'No accessible Atlassian site matches this account.')
+  const allSites = await policySites(client, provider, input.policy)
   const selected = allSites.slice(0, MAX_ACTIVITY_SITES)
   const listings = (
     await Promise.all(
@@ -997,7 +1022,9 @@ export async function readAtlassian(
 ): Promise<NativeDocument> {
   const site = (await sites(client)).find((row) => string(row.id) === cloudId)
   if (!site || !cloudId)
-    throw new NativeSearchError('reconnect', 'The Atlassian site is no longer accessible.')
+    throw noAccessibleSite(
+      `This ${PRODUCT_NAMES[provider]} connection no longer reaches this item's site.`
+    )
   if (provider === 'jira')
     return issue(
       object(

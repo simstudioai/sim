@@ -812,6 +812,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.search.personal-integrations.connect',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],
@@ -867,6 +868,7 @@ export const knowledgeOperations = {
     defineWorkspaceOperation({
       id: 'knowledge.connectors.members.enroll',
       minimumRole: 'read',
+      mutates: true,
       workspaceApiKey: 'deny',
       capability: 'knowledge.use',
       principalKinds: ['session'],
@@ -1067,6 +1069,20 @@ function defineKnowledgeSessionOperation<const Id extends string>(
 }
 
 export const searchSourceOperations = {
+  startDiscovery: defineOrganizationOperation({
+    id: 'knowledge.search.sources.discovery.start',
+    oauthScope: 'api:write',
+    minimumRole: 'admin',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    capability: 'knowledge.use',
+  }),
+  readDiscovery: defineOrganizationOperation({
+    id: 'knowledge.search.sources.discovery.read',
+    oauthScope: 'api:read',
+    minimumRole: 'admin',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
+    capability: 'knowledge.use',
+  }),
   create: defineOrganizationOperation({
     id: 'knowledge.search.sources.manage.create',
     oauthScope: 'api:write',

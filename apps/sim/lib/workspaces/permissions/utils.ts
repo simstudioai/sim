@@ -10,6 +10,7 @@ import {
   resolveEffectiveWorkspacePermission,
 } from '@sim/platform-authz/workspace'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { HttpError } from '@/lib/core/utils/http-error'
 import type { DbOrTx } from '@/lib/db/types'
 
@@ -499,12 +500,9 @@ export async function hasWorkspaceAdminAccess(
  */
 export async function isOrganizationAdminOrOwner(
   userId: string,
-  organizationId: string
+  organizationId: string,
+  executor?: DbOrTx,
+  lock?: 'update' | 'share'
 ): Promise<boolean> {
-  const [row] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  return isOrgAdminRole(row?.role)
+  return isOrgAdminRole(await readOrganizationRole(userId, organizationId, { executor, lock }))
 }

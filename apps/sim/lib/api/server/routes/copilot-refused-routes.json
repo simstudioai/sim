@@ -231,6 +231,16 @@
   },
   {
     "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries",
+    "operation": "knowledge.search.sources.discovery.start"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]",
+    "operation": "knowledge.search.sources.discovery.read"
+  },
+  {
+    "method": "POST",
     "path": "/api/v2/organizations/[organizationId]/search/sources/prepare",
     "operation": "knowledge.search.sources.prepare"
   },
@@ -290,6 +300,11 @@
     "operation": "organizations.workspaces.list"
   },
   {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/workspaces",
+    "operation": "organizations.workspaces.create"
+  },
+  {
     "method": "GET",
     "path": "/api/v2/projects/[projectId]/files/[fileId]/versions",
     "operation": "project_files.versions.list"
@@ -323,6 +338,11 @@
     "method": "GET",
     "path": "/api/v2/workspaces",
     "operation": "workspaces.list_public"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/workspaces/[workspaceId]/members/[userId]",
+    "operation": "workspaces.members.set"
   },
   {
     "method": "GET",

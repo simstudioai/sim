@@ -2200,6 +2200,17 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelOrganizationAccessRequestResponse = {
@@ -2574,6 +2585,17 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CancelWorkspaceAccessRequestResponse = {
@@ -2941,7 +2963,9 @@ export type CompleteSourcePermissionImportParams = {
 
 export type CompleteSourcePermissionImportQuery = Record<string, never>
 
-export type CompleteSourcePermissionImportBody = Record<string, never>
+export type CompleteSourcePermissionImportBody = {
+  discoveryId?: string
+}
 
 export type CompleteSourcePermissionImportResponse = {
   data: {
@@ -3109,6 +3133,7 @@ export type CreateCredentialConnectionBody =
         | 'google-groups'
         | 'google-chat'
         | 'google-meet'
+        | 'google-workspace-admin'
         | 'vertex-ai'
         | 'microsoft-ad'
         | 'microsoft-dataverse'
@@ -3135,6 +3160,7 @@ export type CreateCredentialConnectionBody =
         | 'monday'
         | 'box'
         | 'dropbox'
+        | 'bamboohr'
         | 'shopify'
         | 'slack'
         | 'reddit'
@@ -3148,6 +3174,7 @@ export type CreateCredentialConnectionBody =
         | 'pipedrive'
         | 'ramp'
         | 'helpscout'
+        | 'autodesk'
         | 'hubspot'
         | 'apollo'
         | 'linkedin'
@@ -3962,6 +3989,13 @@ export type CreateOrganizationAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateOrganizationAccessRequestResponseRef0 = {
@@ -4053,6 +4087,17 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateOrganizationAccessRequestResponse = {
@@ -4085,6 +4130,38 @@ type CreateOrganizationInvitationResponseRef0 = {
 
 export type CreateOrganizationInvitationResponse = {
   data: CreateOrganizationInvitationResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/workspaces` */
+export type CreateOrganizationWorkspaceParams = {
+  organizationId: string
+}
+
+export type CreateOrganizationWorkspaceQuery = Record<string, never>
+
+export type CreateOrganizationWorkspaceBody = {
+  name: string
+  ownerUserId: string
+  permissionGroupId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type CreateOrganizationWorkspaceResponseRef0 = {
+  id: string
+  name: string
+  ownerUserId: string
+  permissionGroupId: string | null
+  externalRef: string | null
+  createdAt: string
+}
+
+export type CreateOrganizationWorkspaceResponse = {
+  data: CreateOrganizationWorkspaceResponseRef0
 }
 
 /** `POST /api/v2/organizations/[organizationId]/permission-groups` */
@@ -4164,6 +4241,7 @@ export type CreatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4241,6 +4319,7 @@ type CreatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -4498,6 +4577,7 @@ export type CreateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -4614,6 +4694,7 @@ export type CreateSourcePermissionImportBody = {
     parts: number
     rowCount: number
   }
+  discoveryId?: string
 }
 
 export type CreateSourcePermissionImportResponse = {
@@ -5697,6 +5778,13 @@ export type CreateWorkspaceAccessRequestBody = {
         id: 'member'
       }
   reason?: string
+  requesterUserId?: string
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
 }
 
 type CreateWorkspaceAccessRequestResponseRef0 = {
@@ -5788,6 +5876,17 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type CreateWorkspaceAccessRequestResponse = {
@@ -6775,6 +6874,7 @@ export type DiscoverOrganizationAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -6884,6 +6984,7 @@ export type DiscoverWorkspaceAccessRequestsQuery = {
     | 'chat_deploy_auth'
     | 'usage_limit'
   state?: 'allowed' | 'requestable' | 'unavailable'
+  forUserId?: string
   sortBy?: 'label'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -8663,6 +8764,7 @@ type GetPermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -8991,6 +9093,24 @@ export type GetSearchSourceResponse = {
   }
 }
 
+/** `GET /api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]` */
+export type GetSearchSourceDiscoveryParams = {
+  organizationId: string
+  discoveryId: string
+}
+
+export type GetSearchSourceDiscoveryQuery = Record<string, never>
+
+export type GetSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
+  }
+}
+
 /** `GET /api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions` */
 export type GetSearchSourcePermissionsParams = {
   organizationId: string
@@ -9018,6 +9138,10 @@ export type GetSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -9056,6 +9180,7 @@ export type GetSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -11160,6 +11285,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12762,6 +12888,17 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyOrganizationAccessRequestsResponse = {
@@ -12871,6 +13008,17 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListMyWorkspaceAccessRequestsResponse = {
@@ -12981,6 +13129,17 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ListOrganizationAccessRequestsResponse = {
@@ -13360,6 +13519,7 @@ type ListPermissionGroupsResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -13628,6 +13788,10 @@ export type ListSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -13666,6 +13830,7 @@ export type ListSelectorBody = {
     | 'harmonic.savedSearches'
     | 'jama.projects'
     | 'jama.itemTypes'
+    | 'qualys.jobs'
     | 'foundry.ontologies'
     | 'foundry.objectTypes'
     | 'foundry.actionTypes'
@@ -15801,6 +15966,17 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -15849,6 +16025,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -15961,6 +16138,17 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       name: string | null
       email: string
     }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
   }
   changes: Array<{
     configKey:
@@ -16009,6 +16197,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17266,6 +17455,15 @@ export type RemoveWorkspaceMemberParams = {
 
 export type RemoveWorkspaceMemberQuery = Record<string, never>
 
+export type RemoveWorkspaceMemberBody = {
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
 type RemoveWorkspaceMemberResponseRef0 = {
   userId: string
   deleted: true
@@ -17349,6 +17547,7 @@ export type ReplaceSearchSourcePermissionsParams = {
 export type ReplaceSearchSourcePermissionsQuery = Record<string, never>
 
 export type ReplaceSearchSourcePermissionsBody = {
+  discoveryId?: string
   expectedRevision: number
   permissions: {
     provider: 'gitlab'
@@ -17771,6 +17970,17 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     name: string | null
     email: string
   }
+  filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  context: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  } | null
 }
 
 export type ResolveOrganizationAccessRequestResponse = {
@@ -18774,6 +18984,38 @@ export type SetSecretResponse = {
   data: SetSecretResponseRef0
 }
 
+/** `PUT /api/v2/workspaces/[workspaceId]/members/[userId]` */
+export type SetWorkspaceMemberParams = {
+  workspaceId: string
+  userId: string
+}
+
+export type SetWorkspaceMemberQuery = Record<string, never>
+
+export type SetWorkspaceMemberBody = {
+  role: 'admin' | 'write' | 'read'
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type SetWorkspaceMemberResponseRef0 = {
+  userId: string
+  email: string
+  name: string
+  image: string | null
+  role: 'admin' | 'write' | 'read'
+  isExternal: boolean
+  joinedAt: string
+}
+
+export type SetWorkspaceMemberResponse = {
+  data: SetWorkspaceMemberResponseRef0
+}
+
 /** `POST /api/v2/workspaces/[workspaceId]/source/blobs` */
 export type StageWorkspaceSourceBlobsParams = {
   workspaceId: string
@@ -18788,6 +19030,38 @@ export type StageWorkspaceSourceBlobsResponse = {
       sha256: string
       size: number
     }>
+  }
+}
+
+/** `POST /api/v2/organizations/[organizationId]/search/sources/discoveries` */
+export type StartSearchSourceDiscoveryParams = {
+  organizationId: string
+}
+
+export type StartSearchSourceDiscoveryQuery = Record<string, never>
+
+export type StartSearchSourceDiscoveryBody = {
+  sourceId?: string
+  expectedRevision?: number
+  importId?: string
+  setup?: {
+    mode: 'administrator' | 'csv'
+    apiKey?: string
+    sourceConfig: {
+      host: string
+      group: string
+      includeSubgroups?: 'true' | 'false'
+    }
+  }
+}
+
+export type StartSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
   }
 }
 
@@ -19548,6 +19822,7 @@ export type UpdatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19625,6 +19900,7 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -19949,6 +20225,7 @@ export type UpdateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -21649,7 +21926,12 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'json',
     summary: 'Complete source permission import',
-    body: {},
+    body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Fresh discovery started after the final part for this import.',
+      },
+    },
   },
   completeTableImport: {
     method: 'POST',
@@ -22233,7 +22515,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createOrganizationInvitation: {
@@ -22252,6 +22548,33 @@ export const V2_OPERATIONS = {
         default: 'member',
         describe:
           'Organization role to offer. Defaults to member; grants no workspace-specific permissions.',
+      },
+    },
+  },
+  createOrganizationWorkspace: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/workspaces',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create organization workspace',
+    workspaceKeyUnsupported: true,
+    body: {
+      name: { kind: 'string', required: true, describe: 'Workspace display name.' },
+      ownerUserId: {
+        kind: 'string',
+        required: true,
+        describe:
+          'User identifier of the organization member who owns the workspace and gets admin access to it.',
+      },
+      permissionGroupId: {
+        kind: 'string',
+        describe:
+          "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+      },
+      context: {
+        kind: 'object',
+        describe: 'The request this workspace fulfils. Every field is optional.',
       },
     },
   },
@@ -22541,6 +22864,10 @@ export const V2_OPERATIONS = {
         kind: 'object',
         required: true,
         describe: 'Complete project membership snapshot.',
+      },
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
       },
     },
   },
@@ -22833,7 +23160,21 @@ export const V2_OPERATIONS = {
         describe:
           'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.',
       },
-      reason: { kind: 'string', default: '', describe: 'Why the acting user needs this access.' },
+      reason: {
+        kind: 'string',
+        default: '',
+        describe: 'Why the requester needs this access. Shown to reviewers.',
+      },
+      requesterUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+      },
     },
   },
   createWorkspaceInvitations: {
@@ -23481,7 +23822,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -23541,7 +23887,12 @@ export const V2_OPERATIONS = {
         kind: 'enum',
         values: ['allowed', 'requestable', 'unavailable'] as const,
         describe:
-          'Filter by the acting user’s current access. Requestable items can be submitted for review.',
+          'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.',
+      },
+      forUserId: {
+        kind: 'string',
+        describe:
+          'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.',
       },
       sortBy: {
         kind: 'enum',
@@ -24516,6 +24867,17 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get Search source',
   },
+  getSearchSourceDiscovery: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]',
+    pathParams: ['organizationId', 'discoveryId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      discoveryId: 'Identifier returned when starting discovery.',
+    },
+    responseMode: 'json',
+    summary: 'Get Search source discovery',
+  },
   getSearchSourcePermissions: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions',
@@ -24550,6 +24912,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -24588,6 +24954,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',
@@ -27099,6 +27466,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -27137,6 +27508,7 @@ export const V2_OPERATIONS = {
           'harmonic.savedSearches',
           'jama.projects',
           'jama.itemTypes',
+          'qualys.jobs',
           'foundry.ontologies',
           'foundry.objectTypes',
           'foundry.actionTypes',
@@ -28747,6 +29119,13 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Remove workspace member',
     workspaceKeyUnsupported: true,
+    body: {
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
   },
   renameFile: {
     method: 'PATCH',
@@ -28790,6 +29169,10 @@ export const V2_OPERATIONS = {
     summary: 'Replace Search source permissions',
     workspaceKeyUnsupported: true,
     body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
+      },
       expectedRevision: {
         kind: 'integer',
         required: true,
@@ -29768,6 +30151,33 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  setWorkspaceMember: {
+    method: 'PUT',
+    path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+    pathParams: ['workspaceId', 'userId'] as const,
+    pathParamDocs: {
+      workspaceId: 'Workspace to grant access to.',
+      userId:
+        "User identifier of a member of the workspace's organization, as returned by List organization members.",
+    },
+    responseMode: 'json',
+    summary: 'Set workspace member',
+    workspaceKeyUnsupported: true,
+    body: {
+      role: {
+        kind: 'enum',
+        required: true,
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
+  },
   stageWorkspaceSourceBlobs: {
     method: 'POST',
     path: '/api/v2/workspaces/[workspaceId]/source/blobs',
@@ -29775,6 +30185,31 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to read or apply.' },
     responseMode: 'json',
     summary: 'Stage workspace source blobs',
+  },
+  startSearchSourceDiscovery: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Start Search source discovery',
+    body: {
+      sourceId: { kind: 'string', describe: 'Existing source ID. Omit only for new group setup.' },
+      expectedRevision: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe: 'Current permission revision obtained before generating this snapshot.',
+      },
+      importId: {
+        kind: 'string',
+        describe: 'Set only after uploading all parts, to discover again for import completion.',
+      },
+      setup: {
+        kind: 'object',
+        describe:
+          'Supply only for a new or edited group connection. Omit for a permission refresh.',
+      },
+    },
   },
   syncKnowledgeConnector: {
     method: 'POST',

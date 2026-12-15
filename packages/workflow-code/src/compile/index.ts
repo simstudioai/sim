@@ -57,7 +57,7 @@ import {
 import { EdgeCollector } from './edges'
 import { referencedResultKind } from './function-returns'
 import { didYouMean, HINTS, hintForNode, nodeLabel } from './hints'
-import { inlineLiteralConsts, reportRemovedComments } from './inline-consts'
+import { inlineLiteralConsts, reportRefusedReads, reportRemovedComments } from './inline-consts'
 import { type CompileLimits, DEFAULT_LIMITS, parseWorkflowSource, sdkHeader } from './parse'
 import { ErrorLimitReached, type OmittedFinding, type Range, Reporter } from './report'
 import { checkSuspiciousName, collectBody, collisionSuffix } from './scope'
@@ -220,8 +220,8 @@ const WORKFLOW_OPTIONS = ['description', 'variables']
 
 /**
  * Whether a top-level declaration names only values, not blocks: no declarator calls an SDK block
- * builder. Moving it into the workflow body would not help, since a value const is refused there
- * too; a const's names go in `valueConsts` so each later use says to write the value there.
+ * builder. One the inliner did not write in place is refused; a const's names go in `valueConsts`
+ * so each later use says why (from `declinedConsts`) or to write the value there.
  */
 function declaresValues(declaration: VariableDeclaration, scope: Scope): boolean {
   return declaration.declarations.every(({ init }) => {
@@ -690,7 +690,12 @@ function compileEntry(
   const ast = parsed.ast
   if (!ast) return emptyResult(reporter, parsed.sdkMajor)
   checkStorableLiterals(file, text, ast, reporter)
-  const { over: overBudget, removed } = inlineLiteralConsts(ast, text, limits.maxTotalBytes)
+  const {
+    over: overBudget,
+    removed,
+    refused,
+    declined,
+  } = inlineLiteralConsts(ast, text, limits.maxTotalBytes)
   if (overBudget) {
     reporter.report(
       'E_LIMIT_EXCEEDED',
@@ -700,6 +705,12 @@ function compileEntry(
         hint: 'Read a long value from one block (a workflow variable or a Function) instead of a const.',
       }
     )
+    return emptyResult(reporter, parsed.sdkMajor)
+  }
+  if (refused.length > 0) {
+    // What the file means at a refused read is unknown, so compiling on would only report
+    // consequences of it.
+    reportRefusedReads(file, reporter, refused)
     return emptyResult(reporter, parsed.sdkMajor)
   }
 
@@ -742,7 +753,8 @@ function compileEntry(
     unresolvedTags: [],
     errorOutputRefs: [],
     refusedBranches: new Map(),
-    valueConsts: new Set(),
+    valueConsts: new Map(),
+    declinedConsts: declined,
   }
 
   const moduleScope: Scope = { parent: null, bindings: new Map(), container: null }
@@ -762,7 +774,9 @@ function compileEntry(
     valueDeclarations.add(statement)
     if (statement.kind !== 'const') continue
     for (const { id } of statement.declarations) {
-      for (const name of boundNames(id)) ctx.valueConsts.add(name)
+      for (const name of boundNames(id)) {
+        ctx.valueConsts.set(name, declined.get(statement) ?? ctx.valueConsts.get(name) ?? null)
+      }
     }
   }
   for (const directive of ast.program.directives)
@@ -811,7 +825,7 @@ function compileEntry(
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportAllDeclaration'
         ? hintForNode(statement)
         : valueDeclarations.has(statement)
-          ? HINTS.topLevelValue
+          ? (declined.get(statement) ?? HINTS.topLevelValue)
           : HINTS.extraStatement
     unsupported(ctx, statement, `${nodeLabel(statement)} is not allowed at the top level.`, hint)
   }

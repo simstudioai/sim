@@ -60,6 +60,7 @@ import {
   getScheduleTimeValues,
   getSubBlockValue,
 } from '@/lib/workflows/schedules/utils'
+import { WORKSPACE_RETIRED_CODE } from '@/lib/workspaces/retirement/state'
 import { ExecutionSnapshot } from '@/executor/execution/snapshot'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import { hasExecutionResult } from '@/executor/utils/errors'
@@ -1058,6 +1059,15 @@ export async function executeScheduleJob(
               message: preprocessingError.message,
               cause: preprocessingError.cause,
             })
+            return
+          }
+
+          /** A retired workspace's schedule keeps its state and resumes if the workspace is restored. */
+          if (preprocessingError.code === WORKSPACE_RETIRED_CODE) {
+            await releaseClaim(
+              now,
+              `Failed to release schedule ${payload.scheduleId} in a retired workspace`
+            )
             return
           }
 

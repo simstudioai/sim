@@ -300,6 +300,27 @@
               "type": "string",
               "description": "Set to 'true' to hide GitHub OAuth login even when credentials are configured"
             },
+            "MICROSOFT_CLIENT_ID": {
+              "type": "string",
+              "description": "Microsoft (Entra ID) OAuth client ID"
+            },
+            "MICROSOFT_CLIENT_SECRET": {
+              "type": "string",
+              "description": "Microsoft (Entra ID) OAuth client secret"
+            },
+            "MICROSOFT_CLOUD": {
+              "type": "string",
+              "pattern": "^\\s*(global|usgov|usgov_dod|china)?\\s*$",
+              "description": "Microsoft cloud the tenant lives in: global, usgov, usgov_dod or china; empty means global"
+            },
+            "MICROSOFT_TENANT_ID": {
+              "type": "string",
+              "description": "Tenant ID (GUID) or verified domain of a single-tenant Entra app; empty means multi-tenant"
+            },
+            "DISABLE_MICROSOFT_AUTH": {
+              "type": "string",
+              "description": "Set to 'true' to hide Microsoft OAuth login even when credentials are configured"
+            },
             "MSHIP_SYSPROMPT_OVERRIDE": {
               "type": "string",
               "description": "Optional enterprise-only highest-priority system prompt override forwarded to Mothership"
@@ -323,18 +344,6 @@
             "MISTRAL_API_KEY": {
               "type": "string",
               "description": "Mistral AI API key"
-            },
-            "ANTHROPIC_API_KEY_1": {
-              "type": "string",
-              "description": "Primary Anthropic Claude API key"
-            },
-            "ANTHROPIC_API_KEY_2": {
-              "type": "string",
-              "description": "Additional Anthropic API key for load balancing"
-            },
-            "ANTHROPIC_API_KEY_3": {
-              "type": "string",
-              "description": "Additional Anthropic API key for load balancing"
             },
             "OLLAMA_URL": {
               "type": "string",
@@ -368,7 +377,7 @@
             },
             "WAND_OPENAI_MODEL_NAME": {
               "type": "string",
-              "description": "Wand generation model deployment name (works with both regular OpenAI and Azure OpenAI)."
+              "description": "Azure OpenAI deployment AI field generation runs on when AZURE_OPENAI_* is set (default gpt-4o)."
             },
             "OCR_AZURE_ENDPOINT": {
               "type": "string",

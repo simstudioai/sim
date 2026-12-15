@@ -141,18 +141,13 @@ conditions freshly after every push.
    migration safety, and the regenerate + audit phases. A review-fix round is still a code change
    and can trip any of them just as easily as the original commit did.
 
-7. **Commit and push** the round's fixes as one commit — `--force-with-lease` whenever step 6's
-   sync check rewrote history, which includes a plain `git rebase origin/staging` that completed
-   with no conflicts, not only the cherry-pick rebuild path; both rewrite commits already
-   published to the remote, so a plain `git push` can be rejected either way — then run `/ship`
-   step 9's post-push verify — not just before the first push, every push in the loop:
+7. **Commit and push** the round's fixes as one commit. Use `--force-with-lease` whenever
+   step 6 rewrote history (a clean rebase counts, not only the cherry-pick rebuild). After every
+   push, run `/ship` step 9's check that the PR's commit list matches the branch:
    ```bash
    git fetch origin staging && git log --oneline --reverse origin/staging..HEAD
    gh pr view <n> --json commits -q '.commits[].messageHeadline'
    ```
-   These two lists must describe the same commits. A review loop runs many pushes across many
-   rounds; checking sync only before the push (step 6) and never after is how a bad push or a
-   PR whose commit history quietly went stale between rounds goes unnoticed.
 
 8. **Re-trigger both reviewers only if this push warrants it** (see "Two reviewers"); otherwise
    go to step 9 and wait for CI alone. Post each as its own PR comment — a combined comment does
@@ -187,14 +182,3 @@ your replies back, so a leak propagates. `/ship`'s "What to Omit" (the category 
 pre-publish grep) applies to every post in this loop. Triaging a finding often means pasting
 evidence gathered from prod — that is exactly the moment it gets violated. Run the grep on the
 reply before posting, not after: editing a comment does not unsend its notification email.
-
-## Hard rules
-
-- Never paste prod evidence into a reply without scrubbing it first (see above).
-- Never resolve a thread without replying to it first.
-- Never fix a finding with a hacky workaround — if the clean fix isn't obvious, find the sibling
-  pattern elsewhere in the codebase solving the same class of problem and match it.
-- Never silently drop a finding — every thread gets either a code fix or a reasoned reply.
-- Never re-trigger a review with nothing new to judge. When a push does warrant one, trigger both
-  reviewers and confirm both are `pending` before you start waiting.
-- Always re-run the `/ship`-style sync check before every push in the loop, not just the first.

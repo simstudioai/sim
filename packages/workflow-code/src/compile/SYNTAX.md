@@ -53,14 +53,24 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   dotted catalog path: `agent`, `slack.sendMessage`, `table.insertRow`, `trigger.gmail.poller`,
   `legacy.<path>` for hidden legacy versions. An unknown path is `E_UNKNOWN_BUILDER` with a
   did-you-mean.
-- A `const` holding only literals (a string, a backtick string with no `${}`, a number, a boolean,
-  `null`, an SDK template with no `${}`, or arrays and objects of those; `as const`, `satisfies T` and a `: T` annotation are ignored),
-  whose name binds nothing else in the file, compiles as that value written at each read of it
-  (inside a template, a string is spliced as text), and the declaration is dropped: the printed
-  source writes the value there; a comment on the declaration moves to the nearest anchor
-  (`W_COMMENT_MOVED`). In a body (not at the top level, which sees no block), an SDK
-  template may also read outputs (`` const ask = t`Answer ${start.question}` ``). Any other value
-  const is `E_UNSUPPORTED_SYNTAX`, and each read of it `E_UNKNOWN_IDENTIFIER`.
+- A `const` holding only literals compiles as that value written at each read of it, and the
+  declaration is dropped: the printed source writes the value there. A literal is a string, a
+  number (`-1` too), a boolean, `null`, a backtick string or SDK template (`t`, `js`, `py`, `sh`,
+  `json`, `md`, aliases too) with no `${}`, or arrays and objects of those (plain keys, no
+  spread); `as const`, `satisfies T` and a `: T` annotation are ignored. In a body (not at the top
+  level, which sees no block), an SDK template's `${}` may also read outputs
+  (`` const ask = t`Answer ${start.question}` ``); anywhere, it may read a literal const declared
+  above it, or a field of one (`` t`${H.url}/v1` ``). Every declarator of the statement must qualify,
+  and its name, a template's tag and each name its `${}` reads must be bound only once in the file
+  (no other declaration, param or import, in any scope). A field read of an object or array const
+  (`H.url`, `H['a-b']`, `L[0]`, `H.auth.header`) compiles as the value written there; a field it
+  does not hold (`L.length` too), a key that is not a literal, `?.` or a call is
+  `E_UNSUPPORTED_SYNTAX` at the read. Inside a template's `${}`, only a string, backtick string or
+  unsigned number is spliced, as text; a read of any other there is `E_UNSUPPORTED_SYNTAX` at the
+  read. The compile stops after reporting refused reads. A comment on its own line above the declaration, after it on its last line, or inside it
+  moves to the nearest anchor (`W_COMMENT_MOVED`). Any other value const is
+  `E_UNSUPPORTED_SYNTAX`, with a hint saying why a const of literals was not written in place, and
+  each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.
@@ -429,7 +439,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_LOOKALIKE_NAME` | Two block names whose keys differ only by Unicode normalization (NFC vs NFD), or a block name with a word that mixes Latin letters with Cyrillic, Greek, Armenian or Cherokee ones (`Сlaude`); the message names the code point. |
 | `W_LOOKALIKE_NAME` | A look-alike pair the stored workflow already holds, kept so it round-trips. |
 | `W_SUSPICIOUS_CHARACTER` | A block or workflow name holds a bidi control or zero-width character. |
-| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says to write the value for a const refused for holding one, and points `process.env` at `env.NAME`. |
+| `E_UNKNOWN_IDENTIFIER` | An identifier that names nothing in scope; the hint has a did-you-mean, says why a const refused for holding a value was not written in place (or to write the value), and points `process.env` at `env.NAME`. |
 | `E_OUT_OF_SCOPE` | A ref or wiring into a sibling subflow's child. |
 | `E_UNKNOWN_VARIABLE` | `vars.x` names no declared variable. |
 | `E_DUPLICATE_VARIABLE` | Two variables with one key. |

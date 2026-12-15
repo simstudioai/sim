@@ -1,24 +1,14 @@
 import { AuditAction, AuditResourceType, recordAudit, recordAuditOnce } from '@sim/audit'
 import type { PrincipalActor } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import {
-  foldedEmail,
-  invitation,
-  invitationWorkspaceGrant,
-  member,
-  permissions,
-  workspaceEnvironment,
-} from '@sim/db/schema'
+import { member, permissions, workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent, type OutboxHandler } from '@/lib/core/outbox/service'
 import { PlatformEvents } from '@/lib/core/telemetry'
@@ -29,9 +19,12 @@ import {
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
   type DirectGrantEmailPayload,
 } from '@/lib/invitations/direct-grant-event'
-import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { sendWorkspaceAddedEmail } from '@/lib/invitations/send'
 import { captureServerEvent } from '@/lib/posthog/server'
+import {
+  acquireWorkspaceMembershipLocks,
+  WorkspaceMembershipInvitationsChangedError,
+} from '@/lib/workspaces/permissions/membership-store'
 import {
   getEffectiveWorkspacePermission,
   getWorkspaceWithOwner,
@@ -52,13 +45,6 @@ export class DirectGrantContextChangedError extends Error {
   constructor() {
     super('Workspace or organization membership changed before access could be granted')
     this.name = 'DirectGrantContextChangedError'
-  }
-}
-
-class DirectGrantInvitationSetChangedError extends Error {
-  constructor(readonly invitationIds: string[]) {
-    super('Pending invitation set changed while granting workspace access')
-    this.name = 'DirectGrantInvitationSetChangedError'
   }
 }
 
@@ -98,25 +84,6 @@ export interface GrantWorkspaceAccessDirectlyInput {
   ) => Promise<WorkspaceInvitePolicy>
 }
 
-async function getPendingWorkspaceInvitationIds(
-  executor: DbOrTx,
-  workspaceId: string,
-  normalizedEmail: string
-): Promise<string[]> {
-  const rows = await executor
-    .select({ invitationId: invitation.id })
-    .from(invitation)
-    .innerJoin(invitationWorkspaceGrant, eq(invitationWorkspaceGrant.invitationId, invitation.id))
-    .where(
-      and(
-        eq(foldedEmail(invitation.email), normalizedEmail),
-        eq(invitation.status, 'pending'),
-        eq(invitationWorkspaceGrant.workspaceId, workspaceId)
-      )
-    )
-  return [...new Set(rows.map((row) => row.invitationId))].sort()
-}
-
 /**
  * Grants a user workspace access immediately, without an invitation or
  * acceptance step. Intended for users who already belong to the workspace's
@@ -128,29 +95,20 @@ export async function grantWorkspaceAccessDirectly(
   input: GrantWorkspaceAccessDirectlyInput
 ): Promise<DirectGrantOutcome> {
   const normalizedEmail = normalizeEmail(input.email)
-  let candidateInvitationIds = await getPendingWorkspaceInvitationIds(
-    db,
-    input.workspaceId,
-    normalizedEmail
-  )
   let result: DirectGrantOutcome | undefined
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
       result = await db.transaction(async (tx): Promise<DirectGrantOutcome> => {
         /**
-         * Match acceptance/admin-move/removal ordering: invitation + workspace
-         * advisory locks first, then organization → user → membership locks.
-         * Every authorization read below is transaction-local and happens only
-         * after that shared fence.
+         * The shared invitation fence: invitation + workspace advisory locks, then
+         * organization → user → membership. Every authorization read below is
+         * transaction-local and happens only after it.
          */
-        await acquireInvitationMutationLocks(tx, {
-          invitationIds: candidateInvitationIds,
-          workspaceIds: [input.workspaceId],
-        })
-        await acquireOrganizationUserMutationLocks(tx, {
+        const locks = await acquireWorkspaceMembershipLocks(tx, {
+          workspaceId: input.workspaceId,
+          organizationId: input.organizationId,
           userId: input.userId,
-          organizationIds: [input.organizationId],
         })
         /** Access to a workspace a directory group is mapped to comes from the directory, not by hand. */
         await assertWorkspaceAccessNotScimManaged({
@@ -159,16 +117,6 @@ export async function grantWorkspaceAccessDirectly(
           workspaceIds: [input.workspaceId],
           executor: tx,
         })
-
-        const currentInvitationIds = await getPendingWorkspaceInvitationIds(
-          tx,
-          input.workspaceId,
-          normalizedEmail
-        )
-        const candidateSet = new Set(candidateInvitationIds)
-        if (currentInvitationIds.some((id) => !candidateSet.has(id))) {
-          throw new DirectGrantInvitationSetChangedError(currentInvitationIds)
-        }
 
         // Effective admin access may be inherited. Lock the exact actor member
         // row so a concurrent direct role demotion cannot commit after this
@@ -277,13 +225,11 @@ export async function grantWorkspaceAccessDirectly(
               : { outcome: 'added', permission: input.permission }
         }
 
-        if (currentInvitationIds.length > 0) {
-          for (const invitationId of currentInvitationIds) {
-            await revokeInvitationWorkspaceGrantTx(tx, {
-              invitationId,
-              workspaceId: input.workspaceId,
-            })
-          }
+        for (const invitationId of locks.invitationIds) {
+          await revokeInvitationWorkspaceGrantTx(tx, {
+            invitationId,
+            workspaceId: input.workspaceId,
+          })
         }
 
         if (outcome.outcome === 'added' && (input.notify ?? true)) {
@@ -300,10 +246,7 @@ export async function grantWorkspaceAccessDirectly(
       })
       break
     } catch (error) {
-      if (error instanceof DirectGrantInvitationSetChangedError) {
-        candidateInvitationIds = error.invitationIds
-        continue
-      }
+      if (error instanceof WorkspaceMembershipInvitationsChangedError) continue
       throw error
     }
   }

@@ -25,6 +25,8 @@ export const AuditAction = {
   API_KEY_REVOKED: 'api_key.revoked',
   PERSONAL_API_KEY_CREATED: 'personal_api_key.created',
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
+  ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
+  ORGANIZATION_API_KEY_REVOKED: 'organization_api_key.revoked',
 
   // OAuth apps (Sim as the authorization server)
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
@@ -159,6 +161,8 @@ export const AuditAction = {
   MCP_SERVER_UPDATED: 'mcp_server.updated',
   MCP_SERVER_REMOVED: 'mcp_server.removed',
 
+  MEETING_DELETED: 'meeting.deleted',
+  MEETING_RESTORED: 'meeting.restored',
   MEETING_SHARED: 'meeting.shared',
   MEETING_UNSHARED: 'meeting.unshared',
 

@@ -821,6 +821,15 @@ async function completeDispatch(dispatch: DispatchRow, cursor: number): Promise<
   })
 }
 
+/**
+ * Ends a dispatch from outside its own step (a cell that found its workspace retired), with the
+ * same completion event the step publishes, so the client drops it from the running list.
+ */
+export async function completeDispatchFromCell(dispatchId: string): Promise<void> {
+  const dispatch = await readDispatch(dispatchId)
+  if (dispatch) await completeDispatch(dispatch, dispatch.cursor)
+}
+
 /** Pre-batch stamp: write each targeted cell as `pending` (no executionId)
  *  before firing the batch so the renderer shows the cell as in-flight
  *  immediately. The cell-task overwrites with `running` (and its own

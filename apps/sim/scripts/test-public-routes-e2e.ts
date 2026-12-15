@@ -132,7 +132,7 @@ async function run() {
       ['/models/context-windows', '/models/context-windows'],
       ['/models/pricing-calculator', '/models/pricing'],
       ['/models/token-counter', '/models/tokens'],
-      ['/models/compare/gpt-5-vs-claude-sonnet-4-5', '/models/compare/gpt-5-vs-claude-sonnet-4-6'],
+      ['/models/compare/gpt-5-vs-claude-sonnet-4-5', '/models/openai/gpt-5'],
     ]
     const failures = await permanentRedirectFailures(
       paths.map(([path, destination]) => [path, `${SIM_DOCS_URL}${destination}`])

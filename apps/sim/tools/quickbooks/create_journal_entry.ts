@@ -23,7 +23,7 @@ export const quickbooksCreateJournalEntryTool: ToolConfig<
 > = {
   id: 'quickbooks_create_journal_entry',
   name: 'QuickBooks Create Journal Entry',
-  description: 'Post a balanced journal entry after explicit confirmation',
+  description: 'Post a balanced journal entry',
   version: '1.0.0',
   effect: 'write',
   params: {
@@ -50,12 +50,6 @@ export const quickbooksCreateJournalEntryTool: ToolConfig<
       required: true,
       visibility: 'user-or-llm',
       description: 'Two to 100 balanced debit and credit lines',
-    },
-    confirmPosting: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit confirmation that this journal entry should be posted',
     },
     transactionDate: {
       type: 'string',

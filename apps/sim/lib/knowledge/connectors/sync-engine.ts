@@ -106,6 +106,7 @@ import { hardDeleteDocuments } from '@/lib/knowledge/documents/service'
 import { getRetryAfterMs, isRateLimitError } from '@/lib/knowledge/documents/utils'
 import { getCredentialTerminalRefreshError } from '@/lib/oauth/credential-service'
 import { isCredentialRevocationError } from '@/lib/oauth/refresh-error-codes'
+import { isWorkspaceRetired } from '@/lib/workspaces/retirement/state'
 import { connectorHasAuthSource, connectorUsesCredential } from '@/connectors/auth'
 import { CONNECTOR_REGISTRY } from '@/connectors/registry.server'
 import type {
@@ -1005,6 +1006,26 @@ export async function executeSync(
 
   if (!requiresConnectorIndexing(kbRows[0].isSearchIndex))
     return { ...result, skipReason: 'connector_not_syncable' }
+
+  /**
+   * Queued before its workspace retired; the cron selects none while it is retired. Its claim is
+   * released, not failed, so the connector syncs as it was once the workspace is restored.
+   */
+  if (kbRows[0].workspaceId && (await isWorkspaceRetired(kbRows[0].workspaceId))) {
+    logger.info('Skipping sync: workspace is retired', { connectorId })
+    if (options.dispatchToken) {
+      await db
+        .update(knowledgeConnector)
+        .set({ syncLockToken: null, syncLockLeaseAt: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(knowledgeConnector.id, connectorId),
+            eq(knowledgeConnector.syncLockToken, options.dispatchToken)
+          )
+        )
+    }
+    return { ...result, skipReason: 'connector_not_syncable' }
+  }
 
   const userId = kbRows[0].userId
   // Resolved once per sync and threaded into add/updateDocument so every synced

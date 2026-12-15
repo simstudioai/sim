@@ -7,7 +7,7 @@
 # Prerequisites:
 #   - A premium StorageClass with reclaimPolicy: Retain
 #   - cert-manager (for TLS) or pre-provisioned certs
-#   - ingress-nginx (or equivalent) for ingress
+#   - an Ingress controller (set `ingress.className`; the default is nginx)
 #   - metrics-server in the cluster (HPA)
 #   - (recommended) External Secrets Operator — see values-external-secrets.yaml
 #
@@ -15,7 +15,7 @@
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
 #   curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-production.yaml"
 #   helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#     --namespace sim --create-namespace \
+#     --namespace simstudio --create-namespace \
 #     --values values-production.yaml \
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
@@ -32,19 +32,18 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   resources:
-    limits:
-      memory: "8Gi"
-      cpu: "2000m"
     requests:
       memory: "6Gi"
-      cpu: "1000m"
-  
-  # Production URLs (REQUIRED - update with your actual domain names)
+
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET are REQUIRED:
+  # pass them with --set (see Install above) or a secret manager; the install fails while
+  # any is empty. Generate each with: openssl rand -hex 32. API_ENCRYPTION_KEY (same
+  # command) is optional but recommended: it encrypts stored API keys.
   env:
+    # Production URLs (REQUIRED - update with your actual domain names)
     NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
     # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
 
@@ -57,50 +56,30 @@ app:
     # EDIT: execution files need their own bucket; every other purpose uses
     # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
     S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
-    
-    # Security settings (REQUIRED - pass with --set or an external secret manager;
-    # the install fails while any is empty). Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""
-    ENCRYPTION_KEY: ""
-    INTERNAL_API_SECRET: ""
-    CRON_SECRET: ""
 
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended
-    
-    # Email verification (set to true if you want to require email verification)
-    EMAIL_VERIFICATION_ENABLED: "false"
-    
-    # Optional third-party service integrations (configure as needed)
-    RESEND_API_KEY: ""
-    GOOGLE_CLIENT_ID: ""
-    GOOGLE_CLIENT_SECRET: ""
+    # EMAIL_VERIFICATION_ENABLED: "true"               # Uncomment to require email verification
+
+    # Optional third-party service integrations (configure as needed; pass secrets with --set)
+    # RESEND_API_KEY: ""
+    # GOOGLE_CLIENT_ID: ""
+    # GOOGLE_CLIENT_SECRET: ""
+    # MICROSOFT_CLIENT_ID: ""
+    # MICROSOFT_CLIENT_SECRET: ""
+    # MICROSOFT_CLOUD: ""                              # global (default), usgov, usgov_dod or china
+    # MICROSOFT_TENANT_ID: ""                          # Single-tenant Entra app's tenant ID or domain
     # DISABLE_GOOGLE_AUTH: "true"                      # Uncomment to hide Google OAuth login
     # DISABLE_GITHUB_AUTH: "true"                      # Uncomment to hide GitHub OAuth login
+    # DISABLE_MICROSOFT_AUTH: "true"                   # Uncomment to hide Microsoft OAuth login
 
-# Realtime service
+# Realtime service (resources: chart defaults)
 realtime:
-  enabled: true
   # Safe to scale: Socket.IO bridges events across pods through its Redis
   # adapter. Sim requires Redis — the chart bundles it (redis.enabled) unless
   # you supply REDIS_URL for a managed instance.
   replicaCount: 2
 
-  resources:
-    limits:
-      memory: "1Gi"
-      cpu: "500m"
-    requests:
-      memory: "512Mi"
-      cpu: "250m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://sim.acme.ai"
-
 # Database migrations
 migrations:
-  enabled: true
   resources:
     limits:
       memory: "2Gi"
@@ -111,13 +90,9 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
-  
-  # Database authentication (REQUIRED - set secure credentials)
   auth:
-    password: ""  # Set via --set flag or external secret manager
     database: simstudio
-  
+
   # Resource allocation for production workloads
   resources:
     limits:
@@ -126,13 +101,11 @@ postgresql:
     requests:
       memory: "2Gi"
       cpu: "1000m"
-  
-  # Persistent storage configuration
+
+  # Persistent storage (uses global.storageClass above)
   persistence:
-    enabled: true
-    storageClass: ""  # your cluster's StorageClass (empty = cluster default)
     size: 50Gi
-  
+
   # SSL/TLS configuration (recommended for production). Requires
   # certManager.enabled below — the Certificate's issuerRef (sim-ca-issuer)
   # only exists when the chart creates its CA issuer.
@@ -144,16 +117,12 @@ postgresql:
     maxWalSize: "8GB"
     minWalSize: "160MB"
 
-# Ollama AI models (optional - enable if you need local AI model serving)
-ollama:
-  enabled: false
-
 # Ingress configuration
 ingress:
   enabled: true
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
-  
+
   # Main application. Realtime is routed on this host under /socket.io
   # (ingress.realtime defaults).
   app:
@@ -195,12 +164,26 @@ autoscaling:
 # Pod disruption budget (ensures minimum availability during cluster maintenance)
 podDisruptionBudget:
   enabled: true
-  maxUnavailable: 1  
-  unhealthyPodEvictionPolicy: AlwaysAllow 
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
 
 # Network policies (restricts pod-to-pod communication for security)
 networkPolicy:
   enabled: true
+  # The telemetry collector below exports to in-cluster Prometheus and Jaeger. NetworkPolicy
+  # matches the pods' ports, not the Services': Prometheus listens on 9090, Jaeger's OTLP on 4317.
+  # These rules apply to the app and realtime pods too, so keep them scoped to the namespace
+  # that runs your monitoring stack (here `monitoring`).
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9090
+        - protocol: TCP
+          port: 4317
 
 # Telemetry and observability (comprehensive monitoring and tracing)
 telemetry:
@@ -208,15 +191,17 @@ telemetry:
   resources:
     limits:
       memory: "1Gi"
-      cpu: "500m"
     requests:
       memory: "512Mi"
       cpu: "200m"
-  # Configure endpoints based on your observability infrastructure
+  # Configure endpoints based on your observability infrastructure. Both point at the `monitoring`
+  # namespace the egress rule above allows. Prometheus accepts remote writes only when started with
+  # --web.enable-remote-write-receiver.
   prometheus:
     enabled: true
+    endpoint: "http://prometheus-server.monitoring/api/v1/write"
   jaeger:
     enabled: true
     # Jaeger's OTLP gRPC endpoint (the chart exports via otlp/jaeger;
     # Jaeger >=1.35 ingests OTLP natively)
-    endpoint: "jaeger-collector:4317"
+    endpoint: "jaeger-collector.monitoring:4317"

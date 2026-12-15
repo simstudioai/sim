@@ -50,7 +50,7 @@ describe('BYOK resolution across database failures', () => {
       CREATE TABLE stored_keys (
         id text, workspace_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );
-      CREATE TABLE workspace (id text, organization_id text);
+      CREATE TABLE workspace (id text, organization_id text, retired_at timestamp);
       CREATE TABLE organization_byok_keys (
         id text, organization_id text, provider_id text, encrypted_api_key text, base_url text, created_at timestamp
       );

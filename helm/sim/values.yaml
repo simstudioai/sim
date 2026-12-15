@@ -1,6 +1,6 @@
 # Global configuration
 global:
-  # Image registry and pull policy
+  # Image registry
   imageRegistry: "ghcr.io"
   # Use registry for all images, not just simstudioai/* images
   useRegistryForAllImages: false
@@ -152,12 +152,17 @@ app:
     GOOGLE_CLIENT_SECRET: ""                              # Google OAuth client secret
     GITHUB_CLIENT_ID: ""                                  # GitHub OAuth client ID
     GITHUB_CLIENT_SECRET: ""                              # GitHub OAuth client secret
+    MICROSOFT_CLIENT_ID: ""                               # Microsoft (Entra ID) OAuth client ID
+    MICROSOFT_CLIENT_SECRET: ""                           # Microsoft (Entra ID) OAuth client secret
+    MICROSOFT_CLOUD: ""                                   # Cloud the Microsoft tenant lives in: global, usgov, usgov_dod or china (empty = global)
+    MICROSOFT_TENANT_ID: ""                               # Tenant ID or verified domain of a single-tenant Entra app (empty = multi-tenant)
     DISABLE_GOOGLE_AUTH: ""                               # Set to "true" to hide Google OAuth login
     DISABLE_GITHUB_AUTH: ""                               # Set to "true" to hide GitHub OAuth login
+    DISABLE_MICROSOFT_AUTH: ""                            # Set to "true" to hide Microsoft OAuth login
 
     # Google Vertex AI Configuration
     VERTEX_PROJECT: ""                                    # Google Cloud project ID for Vertex AI
-    VERTEX_LOCATION: ""                                   # Google Cloud region for Vertex AI (default "us-central1" via envDefaults)
+    VERTEX_LOCATION: ""                                   # Google Cloud region for Vertex AI (empty: the app uses global for Gemini 3+ and us-central1 otherwise)
 
     # Azure OpenAI Configuration (leave empty if not using Azure OpenAI)
     AZURE_OPENAI_ENDPOINT: ""                             # Azure OpenAI service endpoint (e.g., https://your-resource.openai.azure.com)
@@ -169,7 +174,7 @@ app:
     AZURE_ANTHROPIC_API_KEY: ""                           # Azure Anthropic API key
     AZURE_ANTHROPIC_API_VERSION: ""                       # Azure Anthropic API version (e.g., 2023-06-01)
     KB_OPENAI_MODEL_NAME: ""                              # Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set)
-    WAND_OPENAI_MODEL_NAME: ""                            # Wand generation model deployment name (works with both regular OpenAI and Azure OpenAI)
+    WAND_OPENAI_MODEL_NAME: ""                            # Azure OpenAI deployment AI field generation runs on when AZURE_OPENAI_* is set (default gpt-4o)
 
     # Azure Mistral OCR Configuration (leave empty if not using Azure-hosted OCR for document processing)
     OCR_PROVIDER: ""                                      # One of: local, mistral, azure-mistral. Empty preserves legacy credential inference
@@ -332,9 +337,6 @@ app:
     # Email defaults
     EMAIL_VERIFICATION_ENABLED: "false"
 
-    # Vertex AI defaults
-    VERTEX_LOCATION: "us-central1"
-
     # Admission Gate
     ADMISSION_GATE_MAX_INFLIGHT: "500"                    # Max concurrent in-flight execution requests per pod
 
@@ -347,35 +349,16 @@ app:
     # RATE_LIMIT_FREE_SYNC: "50"                          # Sync API executions per minute
     # RATE_LIMIT_FREE_ASYNC: "200"                        # Async API executions per minute
 
-    # Billing concurrency limits (in-flight executions per billing account)
-    BILLING_CONCURRENCY_LIMIT_FREE: "10"
-    BILLING_CONCURRENCY_LIMIT_PRO: "50"                   # Pro tier (Pro and Pro for Teams)
-    BILLING_CONCURRENCY_LIMIT_TEAM: "200"                 # Max tier (Max and Max for Teams)
-    BILLING_CONCURRENCY_LIMIT_ENTERPRISE: "1000"          # Default; Enterprise subscription metadata can override
-
-    # Execution Timeouts (seconds) — sync timeouts apply to synchronous API calls
-    # EXECUTION_TIMEOUT_FREE: "300"                       # Opt-in; unset means untimed on a self-host
-    EXECUTION_TIMEOUT_PRO: "3000"                         # Pro tier sync timeout (50 minutes)
-    EXECUTION_TIMEOUT_TEAM: "3000"                        # Team tier sync timeout (50 minutes)
-    EXECUTION_TIMEOUT_ENTERPRISE: "3000"                  # Enterprise tier sync timeout (50 minutes)
-    # Async timeouts apply to async/background job executions
-    # EXECUTION_TIMEOUT_ASYNC_FREE: "5400"                # Opt-in; unset means untimed on a self-host
-    EXECUTION_TIMEOUT_ASYNC_PRO: "5400"                   # Pro tier async timeout (90 minutes)
-    EXECUTION_TIMEOUT_ASYNC_TEAM: "5400"                  # Team tier async timeout (90 minutes)
-    EXECUTION_TIMEOUT_ASYNC_ENTERPRISE: "5400"            # Enterprise tier async timeout (90 minutes)
+    # Execution timeouts (seconds); unset means untimed on a self-host
+    # EXECUTION_TIMEOUT_FREE: "300"                       # Opt-in sync timeout
+    # EXECUTION_TIMEOUT_ASYNC_FREE: "5400"                # Opt-in async/background timeout
 
     # Agent tool-call loop
     # MAX_TOOL_ITERATIONS: "20"                           # Model round trips per Agent block tool-call loop
 
-    # Table Feature Limits (per workspace, per plan)
-    # FREE_TABLES_LIMIT: "3"                              # Opt-in; unset means no cap on a self-host
-    # FREE_TABLE_ROWS_LIMIT: "1000"                       # Opt-in; unset means no cap on a self-host
-    PRO_TABLES_LIMIT: "25"                                # Max user tables per workspace on pro tier
-    PRO_TABLE_ROWS_LIMIT: "5000"                          # Max rows per table on pro tier
-    TEAM_TABLES_LIMIT: "100"                              # Max user tables per workspace on team tier
-    TEAM_TABLE_ROWS_LIMIT: "10000"                        # Max rows per table on team tier
-    ENTERPRISE_TABLES_LIMIT: "10000"                      # Max user tables per workspace on enterprise tier
-    ENTERPRISE_TABLE_ROWS_LIMIT: "1000000"                # Max rows per table on enterprise tier
+    # Table limits; unset means no cap on a self-host
+    # FREE_TABLES_LIMIT: "5"                              # Opt-in max user tables per workspace
+    # FREE_TABLE_ROWS_LIMIT: "50000"                      # Opt-in max rows per user table
 
     # Isolated-VM Worker Pool
     IVM_POOL_SIZE: "4"                                    # Max worker processes in pool
@@ -402,12 +385,13 @@ app:
     targetPort: 3000
 
   # Health checks. Probes use the container's named port `http`, which follows service.targetPort.
+  # /api/health answers 200 while the server serves HTTP; it does not check the database or Redis.
   # startupProbe shields a slow Next.js cold start (large bundle, 4Gi memory limits) from
   # liveness restarts. Once it succeeds, liveness + readiness take over. Total cold-start
   # budget: failureThreshold * periodSeconds = 60 * 5s = 300s (5 minutes).
   startupProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 10
     periodSeconds: 5
@@ -417,7 +401,7 @@ app:
   # Liveness: lenient — only restart on true deadlock. failureThreshold * periodSeconds = 180s.
   livenessProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 30
     periodSeconds: 30
@@ -427,7 +411,7 @@ app:
   # Readiness: fast — shift traffic in/out within ~30s of state change.
   readinessProbe:
     httpGet:
-      path: /
+      path: /api/health
       port: http
     initialDelaySeconds: 5
     periodSeconds: 10
@@ -438,7 +422,7 @@ app:
   extraVolumes: []
   extraVolumeMounts: []
 
-# Realtime socket server configuration
+# Realtime configuration
 realtime:
   # Enable/disable the realtime service
   enabled: true
@@ -1001,7 +985,7 @@ ingress:
       - path: /socket.io
         pathType: Prefix
 
-  # Copilot service (optional, use /copilot when sharing host)
+  # The Mothership (optional, use /copilot when sharing host)
   # copilot:
   #   host: sim.local
   #   paths:
@@ -1097,14 +1081,15 @@ autoscaling:
 # Tri-state activation:
 #   enabled: true   → force PDB on (any replicaCount)
 #   enabled: false  → force PDB off (explicit opt-out, even at replicaCount > 1)
-#   enabled: null   → auto-enable when replicaCount > 1 (recommended default)
+#   enabled: null   → auto-enable when replicaCount > 1, or the component's HPA
+#                     has minReplicas > 1 (recommended default)
 podDisruptionBudget:
   enabled: null
   # Use either minAvailable or maxUnavailable (not both).
   # Percentages scale with HPA / replicaCount; absolute numbers do not.
-  # Default `maxUnavailable: "25%"` allows rolling updates while keeping
-  # 75% of pods serving — matches the K8s docs guidance for stateless HA
-  # frontends (https://kubernetes.io/docs/tasks/run-application/configure-pdb/).
+  # Default `maxUnavailable: "25%"` lets a drain evict about a quarter of the
+  # pods at a time; Kubernetes rounds up, so with 2 replicas one may go. This
+  # matches the K8s docs guidance for stateless HA frontends (https://kubernetes.io/docs/tasks/run-application/configure-pdb/).
   # - minAvailable: minimum pods that must remain available (e.g., 1, "90%")
   # - maxUnavailable: maximum pods that can be unavailable (e.g., 1, "25%")
   minAvailable: null
@@ -1156,7 +1141,7 @@ networkPolicy:
   #
   # Off by default: this chart is deliberately stricter than the common chart
   # default, which permits unrestricted egress. Leave it false and enumerate
-  # what you need under `egress` below. Turn it on when you run managed
+  # what you need under `egress` above. Turn it on when you run managed
   # datastores on non-443 ports (Redis, Postgres) and would rather not maintain
   # CIDR lists — the bundled Postgres and Redis are already allowed by pod
   # selector and do not need it.
@@ -1499,9 +1484,10 @@ cronjobs:
     renewSubscriptions:
       enabled: true
       name: renew-subscriptions
-      description: "Renews Microsoft Teams chat subscriptions, which Microsoft Graph expires after about three days"
+      description: "Renews Microsoft Teams chat subscriptions (Graph expires them after about three days) and refreshes Airtable webhooks (disabled seven days after the last refresh)"
       schedule: "0 */12 * * *"
       path: "/api/cron/renew-subscriptions"
+      requestTimeoutSeconds: 120
 
     billingCycleClose:
       enabled: true
@@ -1509,6 +1495,7 @@ cronjobs:
       description: "Billing only: collects final overage and resets per-period usage trackers"
       schedule: "0 */6 * * *"
       path: "/api/cron/billing-cycle-close"
+      requestTimeoutSeconds: 120
 
     reconcileBillingSeats:
       enabled: true
@@ -1516,6 +1503,7 @@ cronjobs:
       description: "Billing only: reconciles subscription seats; safe to disable without billing"
       schedule: "0 * * * *"
       path: "/api/cron/reconcile-billing-seats"
+      requestTimeoutSeconds: 120
 
     # Releases AgentMail inbox + webhook for workspaces whose Sim Mailer plan
     # lapsed (canceled/downgraded off Max/Enterprise). Tolerates past_due, so a
@@ -1526,6 +1514,7 @@ cronjobs:
       description: "Releases Sim Mailer inboxes for workspaces whose plan lapsed"
       schedule: "0 3 * * *"
       path: "/api/cron/reconcile-inbox-entitlement"
+      requestTimeoutSeconds: 120
 
     workspaceEventsPoll:
       enabled: true
@@ -1547,6 +1536,7 @@ cronjobs:
       description: "Syncs knowledge base connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/sync"
+      requestTimeoutSeconds: 120
 
     connectorMemberSync:
       enabled: true
@@ -1554,6 +1544,7 @@ cronjobs:
       description: "Syncs per-member content and access for indexed connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/member-sync"
+      requestTimeoutSeconds: 120
 
     connectorDirectorySync:
       enabled: true
@@ -1561,6 +1552,7 @@ cronjobs:
       description: "Refreshes stored groups for indexed administrator-mode connectors"
       schedule: "*/5 * * * *"
       path: "/api/knowledge/connectors/directory-sync"
+      requestTimeoutSeconds: 120
 
     runDataDrains:
       enabled: true
@@ -1570,6 +1562,8 @@ cronjobs:
       # a slower schedule makes those drains run at the slower rate.
       schedule: "*/15 * * * *"
       path: "/api/cron/run-data-drains"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     peopleDirectorySync:
       enabled: true
@@ -1589,6 +1583,8 @@ cronjobs:
       description: "Re-applies SCIM directory group mappings"
       schedule: "17 * * * *"
       path: "/api/cron/scim-reconcile"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     cleanupTableRowTtl:
       enabled: true
@@ -1605,6 +1601,7 @@ cronjobs:
       description: "Deletes OAuth access and refresh tokens after their retention tail"
       schedule: "0 * * * *"
       path: "/api/cron/cleanup-oauth-tokens"
+      requestTimeoutSeconds: 120
 
     # Deletes the Credential Group connect flow's short-lived rows: the workflow connection
     # request log past the daily cap's window, and session links a day past expiry.
@@ -1623,6 +1620,15 @@ cronjobs:
       description: "Deletes organization activity history past its 400-day retention"
       schedule: "45 4 * * *"
       path: "/api/cron/cleanup-activity-history"
+      requestTimeoutSeconds: 120
+
+    archiveRetiredWorkspaces:
+      enabled: true
+      name: archive-retired-workspaces
+      description: "Archives member workspaces retired more than 90 days ago"
+      schedule: "50 4 * * *"
+      path: "/api/cron/archive-retired-workspaces"
+      requestTimeoutSeconds: 120
 
     cleanupSourceStaging:
       enabled: true
@@ -1640,6 +1646,8 @@ cronjobs:
       description: "Deletes unused prebuilt sandbox images past their retention window"
       schedule: "30 4 * * *"
       path: "/api/cron/cleanup-sandbox-images"
+      requestTimeoutSeconds: 300
+      activeDeadlineSeconds: 360
 
     # Kills chat workbenches the sandbox provider paused once they went idle. The
     # provider keeps paused sandboxes indefinitely, so this bounds how long a
@@ -1830,9 +1838,9 @@ telemetry:
   # Container security context (sim.containerSecurityContext restricted defaults apply)
   securityContext: {}
 
-# Copilot service configuration (optional microservice)
+# The Mothership (copilot) configuration (optional)
 copilot:
-  # Enable/disable the copilot service
+  # Enable/disable the Mothership
   enabled: false
 
   # Server deployment configuration
@@ -1976,10 +1984,12 @@ copilot:
       timeoutSeconds: 5
       failureThreshold: 6
 
-    # Pod Disruption Budget for high availability
+    # Pod Disruption Budget for high availability. Use either minAvailable or
+    # maxUnavailable (not both); minAvailable wins when both are set. With one
+    # replica, minAvailable: 1 would block every node drain.
     podDisruptionBudget:
       enabled: false
-      minAvailable: 1
+      maxUnavailable: 1
 
   # PostgreSQL database for copilot (separate from main Sim database)
   postgresql:
@@ -2013,7 +2023,8 @@ copilot:
         cpu: "250m"
 
     # Pod security context
-    # PostgreSQL image's `postgres` user is uid/gid 999.
+    # Runs as uid/gid 999; fsGroup makes the data volume writable by it. (The
+    # postgres:17-alpine image's own `postgres` user is uid 70.)
     podSecurityContext:
       runAsUser: 999
       runAsGroup: 999
@@ -2040,8 +2051,8 @@ copilot:
       targetPort: 5432
 
     # Health checks
-    # startupProbe shields liveness from slow first-boot scenarios (pgvector
-    # extension init, WAL replay after a crash). Gives postgres up to 150s
+    # startupProbe shields liveness from slow first-boot scenarios (initdb on
+    # the first start, WAL replay after a crash). Gives postgres up to 150s
     # (30 * 5s) to become ready before liveness takes over.
     startupProbe:
       exec:

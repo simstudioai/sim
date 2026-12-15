@@ -44,7 +44,7 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
-  authorizeAccessRequestScope: hoistedMocks.authorize,
+  authorizeAccessRequestAdministration: hoistedMocks.authorize,
   loadAccessRequestMembership: hoistedMocks.membership,
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
@@ -140,6 +140,11 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     decidedAt: null,
+    filedByKind: null,
+    filedByUserId: null,
+    filedByApiKeyId: null,
+    filedByName: null,
+    requestContext: null,
     ...overrides,
   }
 }
@@ -158,6 +163,8 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
+    filedBy: null,
+    context: null,
   }
 }
 
@@ -183,10 +190,9 @@ beforeEach(() => {
     mocks.group(...args)
   )
   mocks.authorize.mockResolvedValue({
-    organizationId: 'organization',
-    workspaceId: null,
-    membershipId: 'admin-membership',
-    role: 'admin',
+    actor: { kind: 'user', userId: 'admin' },
+    actorMembershipId: 'admin-membership',
+    context: { organizationId: 'organization', workspaceId: null },
   })
   mocks.membership.mockResolvedValue({ membershipId: 'membership', role: 'read' })
   mocks.enabled.mockResolvedValue(true)

@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdGetUserParams,
   MicrosoftAdGetUserResponse,
@@ -59,7 +60,9 @@ export const getUserTool: ToolConfig<MicrosoftAdGetUserParams, MicrosoftAdGetUse
       const expand = isTrueFlag(params.includeManager)
         ? `&$expand=manager($select=${MANAGER_SELECT})`
         : ''
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}?$select=${USER_SELECT}${expand}`
+      return microsoftGraphUrl(
+        `/v1.0/users/${safeUrlPathSegment(userId, 'userId')}?$select=${USER_SELECT}${expand}`
+      )
     },
     method: 'GET',
     headers: (params) => ({

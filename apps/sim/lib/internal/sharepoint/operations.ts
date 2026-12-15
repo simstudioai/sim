@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import {
   DRIVE_UPLOAD_FRAGMENT_BYTES,
   GraphUploadSessionError,
@@ -132,8 +133,10 @@ function buildUploadUrl(input: SharePointUploadFileInput, fileName: string): Upl
   const driveId = input.driveId?.trim()
   const siteId = input.siteId.trim() || 'root'
   const itemPath = driveId
-    ? `https://graph.microsoft.com/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}`
-    : `https://graph.microsoft.com/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}`
+    ? microsoftGraphUrl(`/v1.0/drives/${graphPathSegment(driveId, 'driveId')}/root:${encodedPath}`)
+    : microsoftGraphUrl(
+        `/v1.0/sites/${graphPathSegment(siteId, 'siteId')}/drive/root:${encodedPath}`
+      )
   const url = `${itemPath}:/content`
   assertNoDotPathSegments(url)
   return {

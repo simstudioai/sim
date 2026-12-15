@@ -51,12 +51,12 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     people: {
       type: 'array',
       description:
-        'Matching people: personId, name, title, email, department, location, startDate, timezone, slackUserId, manager, managerPersonId, managerEmail, totalDirectReports',
+        'Matching people: personId, name, title, email, department, location, startDate, timezone, costCenter, division, employeeType, slackUserId, manager, managerPersonId, managerEmail, totalDirectReports',
     },
     person: {
       type: 'json',
       description:
-        'The one matching person with managerChain, directReports and totalDirectReports',
+        'The one matching person with managerChain, directReports, totalDirectReports and totalOrgSize',
     },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same query' },
     note: { type: 'string', description: 'Guidance when no one matches' },
@@ -65,7 +65,7 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     experts: {
       type: 'array',
       description:
-        'Ranked experts: personId, name, email, title, department, location, slackUserId, score, contributions, evidence',
+        'Ranked experts: personId, name, email, title, department, costCenter, division, employeeType, location, slackUserId, manager, managerPersonId, managerEmail, score, contributions, evidence',
     },
     otherContributors: {
       type: 'array',

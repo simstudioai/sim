@@ -16,7 +16,7 @@ export const intuneRemoteLockDeviceTool: ToolConfig<
 > = {
   id: 'intune_remote_lock_device',
   name: 'Microsoft Intune Remote Lock Device',
-  description: 'Request a remote device lock after explicit confirmation on supported platforms',
+  description: 'Request a remote device lock on supported platforms',
   version: '1.0.0',
   effect: 'write',
   oauth: { required: true, provider: 'microsoft-intune' },
@@ -28,16 +28,9 @@ export const intuneRemoteLockDeviceTool: ToolConfig<
       visibility: 'user-or-llm',
       description: 'Intune managed device ID (not the Microsoft Entra device ID)',
     },
-    confirmAction: {
-      type: 'boolean',
-      required: true,
-      visibility: 'user-only',
-      description: 'Explicit user confirmation to perform this disruptive device action',
-    },
   },
   request: {
-    url: (params) =>
-      buildIntuneActionUrl(params.managedDeviceId, 'remoteLock', params.confirmAction),
+    url: (params) => buildIntuneActionUrl(params.managedDeviceId, 'remoteLock'),
     method: 'POST',
     headers: intuneHeaders,
     retry: { enabled: false },

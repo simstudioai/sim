@@ -880,7 +880,12 @@ Example 2 - Product Data:
   outputs: {
     email: { type: 'string', description: 'Work email, when found' },
     emailVerified: { type: 'boolean', description: 'Whether the work email is mailbox-verified' },
-    phone: { type: 'string', description: 'Phone number, preferring mobile when available' },
+    emailDomainMatch: {
+      type: 'boolean',
+      description:
+        'Whether the email found is on the requested company domain (null when no domain was given); when false, email is withheld',
+    },
+    phone: { type: 'string', description: 'Mobile phone number, when found' },
     linkedinUrl: { type: 'string', description: 'LinkedIn profile URL, when found' },
     domain: { type: 'string', description: 'Company website domain, when found' },
     employeeCount: { type: 'string', description: 'Company headcount or size range' },

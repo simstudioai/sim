@@ -139,21 +139,6 @@ export const IntuneBlock: BlockConfig = {
       required: true,
     },
     {
-      id: 'confirmAction',
-      title: 'Confirm Device Action',
-      type: 'switch',
-      condition: {
-        field: 'operation',
-        value: [
-          'intune_reboot_device',
-          'intune_remote_lock_device',
-          'intune_retire_device',
-          'intune_wipe_device',
-        ],
-      },
-      required: true,
-    },
-    {
       id: 'keepEnrollmentData',
       title: 'Keep Enrollment State',
       type: 'switch',
@@ -275,7 +260,6 @@ export const IntuneBlock: BlockConfig = {
           params.top === '' || params.top === undefined || params.top === null
             ? undefined
             : Number(params.top),
-        confirmAction: toBooleanFromInput(params.confirmAction) === true,
         keepEnrollmentData: toBooleanFromInput(params.keepEnrollmentData),
         keepUserData: toBooleanFromInput(params.keepUserData),
         persistEsimDataPlan: toBooleanFromInput(params.persistEsimDataPlan),
@@ -292,10 +276,6 @@ export const IntuneBlock: BlockConfig = {
     detectedAppId: { type: 'string', description: 'Detected application ID' },
     compliancePolicyId: { type: 'string', description: 'Device compliance policy ID' },
     configurationId: { type: 'string', description: 'Device configuration ID' },
-    confirmAction: {
-      type: 'boolean',
-      description: 'Confirm restart, remote lock, retirement, or wipe of the selected device',
-    },
     keepEnrollmentData: {
       type: 'boolean',
       description: 'Keep the device enrolled in Intune after the wipe (Windows)',

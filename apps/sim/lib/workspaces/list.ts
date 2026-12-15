@@ -87,8 +87,9 @@ async function buildWorkspacesWithInviteFlags(
 
     return {
       ...presentWorkspace(workspaceDetails),
+      /** A retired workspace's owner only anchors its lifecycle, so they are not shown as owner. */
       role:
-        workspaceDetails.ownerId === userId
+        workspaceDetails.ownerId === userId && !workspaceDetails.retiredAt
           ? ('owner' as const)
           : permissionType === 'admin'
             ? ('admin' as const)
@@ -119,9 +120,9 @@ export async function listWorkspacesForViewer(params: {
   /** Workspace pins ride along here; see `pinnedResourceTypeSchema` for why. */
   const [creationPolicy, workspaces, userSettings, workspacePins, recentIds] = await Promise.all([
     getWorkspaceCreationPolicy({ userId, activeOrganizationId }),
-    listAccessibleWorkspaceRowsForUser(userId, scope).then((rows) =>
-      buildWorkspacesWithInviteFlags(rows, userId)
-    ),
+    listAccessibleWorkspaceRowsForUser(userId, scope, undefined, {
+      omitDerivedMemberWorkspaces: true,
+    }).then((rows) => buildWorkspacesWithInviteFlags(rows, userId)),
     db
       .select({ lastActiveWorkspaceId: settings.lastActiveWorkspaceId })
       .from(settings)
@@ -139,8 +140,11 @@ export async function listWorkspacesForViewer(params: {
 
   return {
     workspaces: orderedWorkspaces,
-    /** Visits supersede the settings column, which only predates them. */
-    lastActiveWorkspaceId: lastVisitedId ?? userSettings[0]?.lastActiveWorkspaceId ?? null,
+    /** Visits supersede the settings column, which only predates them and may name an unlisted workspace. */
+    lastActiveWorkspaceId:
+      lastVisitedId ??
+      orderedWorkspaces.find((ws) => ws.id === userSettings[0]?.lastActiveWorkspaceId)?.id ??
+      null,
     pinnedWorkspaceIds: workspacePins.map((row) => row.resourceId),
     creationPolicy,
   }

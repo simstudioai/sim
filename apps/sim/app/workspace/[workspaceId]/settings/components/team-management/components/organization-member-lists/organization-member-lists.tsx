@@ -8,6 +8,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import {
   type OrgRole,
+  organizationRoleLockReason,
   type PermissionType,
   RoleLockTooltip,
   workspaceRoleLockReason,
@@ -138,21 +139,23 @@ export function OrganizationMemberLists({
         }
         roleControl={
           editable ? (
-            <ChipDropdown
-              value={member.role}
-              onChange={(role) =>
-                updateMemberRole
-                  .mutateAsync({
-                    orgId: organizationId,
-                    userId: member.userId,
-                    role: role as OrgRole,
-                  })
-                  .catch((error) => logger.error('Failed to update member role', { error }))
-              }
-              options={ORG_ROLE_OPTIONS}
-              matchTriggerWidth={false}
-              disabled={updateMemberRole.isPending}
-            />
+            <RoleLockTooltip reason={organizationRoleLockReason(member.isRoleDirectoryManaged)}>
+              <ChipDropdown
+                value={member.role}
+                onChange={(role) =>
+                  updateMemberRole
+                    .mutateAsync({
+                      orgId: organizationId,
+                      userId: member.userId,
+                      role: role as OrgRole,
+                    })
+                    .catch((error) => logger.error('Failed to update member role', { error }))
+                }
+                options={ORG_ROLE_OPTIONS}
+                matchTriggerWidth={false}
+                disabled={updateMemberRole.isPending || member.isRoleDirectoryManaged}
+              />
+            </RoleLockTooltip>
           ) : (
             <ChipTag variant='mono'>{capitalize(member.role)}</ChipTag>
           )

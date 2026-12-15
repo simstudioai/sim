@@ -20,6 +20,7 @@ import {
   SPONSORSHIP_END_EVENT_TYPE,
   SPONSORSHIP_SYNC_EVENT_TYPE,
 } from '@/lib/billing/sponsorships/constants'
+import { USAGE_PERIOD_RESTATEMENT_EVENT_TYPE } from '@/lib/billing/usage-period-restatement-event'
 import { OUTBOX_EVENT_TYPES } from '@/lib/billing/webhooks/outbox-events'
 import {
   CHAT_BACKEND_CLEANUP_EVENT,
@@ -69,6 +70,10 @@ import {
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
+  MEMBER_WORKSPACE_BACKFILL_EVENT,
+  MEMBER_WORKSPACE_ENSURE_EVENT,
+} from '@/lib/workspaces/member-workspaces/events'
+import {
   WORKSPACE_MCP_CHANGED_EVENT,
   WORKSPACE_OPERATION_OBSERVE_EVENT,
   WORKSPACE_WORKFLOWS_CHANGED_EVENT,
@@ -77,6 +82,7 @@ import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
+  PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
@@ -119,6 +125,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [MEMBER_WORKSPACE_ENSURE_EVENT, MEMBER_WORKSPACE_BACKFILL_EVENT],
+    load: async () => {
+      const { memberWorkspaceOutboxHandlers } = await import(
+        '@/lib/workspaces/member-workspaces/outbox'
+      )
+      return memberWorkspaceOutboxHandlers
+    },
+  },
+  {
     events: [ADMIN_MEMBER_OPERATION_EVENT_TYPE],
     load: async () => {
       const { adminMemberOperationOutboxHandlers } = await import('@/lib/admin/member-operation')
@@ -154,6 +169,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/billing/enterprise-provisioning'
       )
       return enterpriseIssuanceOutboxHandlers
+    },
+  },
+  {
+    events: [USAGE_PERIOD_RESTATEMENT_EVENT_TYPE],
+    load: async () => {
+      const { usagePeriodRestatementOutboxHandlers } = await import(
+        '@/lib/billing/usage-period-restatement'
+      )
+      return usagePeriodRestatementOutboxHandlers
     },
   },
   {
@@ -297,6 +321,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
       PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
       PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
     ],
     load: async () => {
       const { permissionAccessRequestOutboxHandlers } = await import(

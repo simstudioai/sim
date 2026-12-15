@@ -46,6 +46,7 @@ import {
   isConversationHistoryNotice,
   markConversationHistoryNotice,
 } from '@/providers/conversation-metadata'
+import { getModelCapabilities, getModelSuccessor, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { executeProviderTool } from '@/providers/runtime-context'
 import type { AgentStreamEvent } from '@/providers/stream-events'
 import type { ProviderRequest, ProviderResponse, ProviderToolConfig } from '@/providers/types'
@@ -893,6 +894,32 @@ describe('executeProviderRequest — BYOK regression', () => {
  * inside the stream drain without knowing key provenance or the margin, so the
  * shared policy is installed on the live output before the stream is returned.
  */
+describe('executeProviderRequest — retired models', () => {
+  it('runs a retired model on its successor, keyed and capped for the successor', async () => {
+    const retired = PROVIDER_DEFINITIONS.anthropic.models.find(
+      (model) => model.sunset?.status === 'deprecated' && model.sunset.replacedBy
+    )
+    const successor = getModelSuccessor(retired?.id)
+    const cap = successor ? getModelCapabilities(successor)?.maxOutputTokens : undefined
+    expect(retired && successor && cap).toBeTruthy()
+    mockGetApiKeyWithBYOK.mockResolvedValue({ apiKey: 'sk-rotating', isBYOK: false })
+    mockExecuteRequest.mockResolvedValue({
+      content: 'ok',
+      model: successor,
+      tokens: { input: 10, output: 5, total: 15 },
+    })
+
+    await executeProviderRequest('anthropic', {
+      model: retired?.id as string,
+      workspaceId: 'ws-1',
+      maxTokens: (cap as number) + 1000,
+    })
+
+    expect(mockGetApiKeyWithBYOK.mock.calls[0][1]).toBe(successor)
+    expect(mockExecuteRequest.mock.calls[0][0]).toMatchObject({ model: successor, maxTokens: cap })
+  })
+})
+
 describe('executeProviderRequest — stored BYOK endpoint', () => {
   const litellmResponse = (): ProviderResponse => ({
     content: 'hi',

@@ -19,6 +19,7 @@ vi.mock('@sim/utils/id', () => idMock)
 
 import { isChatChunkFrame } from '@/lib/workflows/streaming/agent-stream-protocol'
 import type { ChatMessage } from '@/app/(interfaces)/chat/components/message/message'
+import { CHAT_ERROR_MESSAGES } from '@/app/(interfaces)/chat/constants'
 import { useChatStreaming } from '@/app/(interfaces)/chat/hooks/use-chat-streaming'
 
 idMockFns.mockGenerateId.mockReturnValue('msg-assistant-1')
@@ -165,6 +166,7 @@ describe('useChatStreaming thinking + abort', () => {
 
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
     expect(assistant?.content).toBe('B output\n\nIt is 68°F.')
+    expect(assistant?.notice).toBeUndefined()
   })
 
   it('does not append thinking payload into answer when mislabeled as chunk', async () => {
@@ -193,6 +195,43 @@ describe('useChatStreaming thinking + abort', () => {
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
     expect(assistant?.content).toBe('ok')
     expect(assistant?.thinking).toBe('real thought')
+  })
+
+  it.each([
+    {
+      name: 'the connection closes early',
+      end: async () => {},
+    },
+    {
+      name: 'the connection drops',
+      end: async () => {
+        throw new TypeError('network error')
+      },
+    },
+    {
+      name: 'the run fails',
+      end: (onEvent: (event: unknown) => unknown) =>
+        onEvent({ event: 'final', data: { success: false, error: 'Block failed', output: {} } }),
+    },
+    {
+      name: 'the server reports an error',
+      end: (onEvent: (event: unknown) => unknown) =>
+        onEvent({ event: 'error', error: 'Execution timed out' }),
+    },
+  ])('keeps the partial reply and says it is incomplete when $name', async ({ end }) => {
+    mockReadSSEEvents.mockImplementation(async (_source, options) => {
+      await options.onEvent({ blockId: 'agent-1', chunk: 'Half an answer' })
+      await end(options.onEvent)
+    })
+
+    await act(async () => {
+      await handle.latest().handleStreamedResponse(makeSseResponse(), setMessages, vi.fn(), vi.fn())
+    })
+    await flushUiBatch()
+
+    const assistant = messages.find((m) => m.id === 'msg-assistant-1')
+    expect(assistant?.content).toBe('Half an answer')
+    expect(assistant?.notice).toBe(CHAT_ERROR_MESSAGES.INCOMPLETE_REPLY)
   })
 
   it('does not replace Stop notice with server Client cancelled request error', async () => {
@@ -241,9 +280,8 @@ describe('useChatStreaming thinking + abort', () => {
     await streamPromise
 
     const assistant = messages.find((m) => m.id === 'msg-assistant-1')
-    expect(String(assistant?.content)).toContain('partial answer')
-    expect(String(assistant?.content)).toContain('Response stopped by user')
-    expect(String(assistant?.content)).not.toContain('Client cancelled request')
+    expect(assistant?.content).toBe('partial answer')
+    expect(assistant?.notice).toBe('Response stopped by user.')
     expect(assistant?.isStreaming).toBe(false)
   })
 })

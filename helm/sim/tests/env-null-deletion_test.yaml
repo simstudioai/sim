@@ -98,8 +98,8 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content:
-            name: BILLING_CONCURRENCY_LIMIT_FREE
-            value: "10"
+            name: IVM_POOL_SIZE
+            value: "4"
 
   - it: nulling only app.env lets a matching envDefaults value apply again
     template: deployment-app.yaml

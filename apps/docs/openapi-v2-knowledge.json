@@ -6104,6 +6104,7 @@
         "type": "string",
         "enum": [
           "INSUFFICIENT_WORKSPACE_ROLE",
+          "WORKSPACE_RETIRED",
           "PERSONAL_API_KEYS_DISABLED",
           "WORKSPACE_KEY_OPERATION_NOT_PERMITTED",
           "PRINCIPAL_KIND_NOT_PERMITTED",

@@ -19,7 +19,7 @@ import type {
 } from '@/blocks/types'
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { resolveModelDefaults } from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -36,7 +36,10 @@ import {
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
@@ -313,19 +316,21 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
 }
 
 /**
- * The deployment's default model wherever the caller runs: resolved from the server's settings
- * on the server, and read off the server-projected deployment shape in the browser, where those
- * settings are absent.
+ * The model a model field declaring `declared` starts on and, when empty, runs on this
+ * deployment: the built-in defaults map to the deployment's (`resolveModelDefaults`), resolved
+ * from the server's settings on the server and read off the server-projected deployment shape in
+ * the browser, where those settings are absent. Any other declared default stands for itself.
  */
-function getDeploymentDefaultModel(): string {
-  if (typeof window === 'undefined') return resolveDeploymentDefaultModel()
-  return getDeploymentShape().defaultModel ?? DEFAULT_BLOCK_MODEL
+export function resolveDeclaredModelDefault(declared: string): string {
+  const modelDefaults =
+    typeof window === 'undefined' ? resolveModelDefaults() : getDeploymentShape().modelDefaults
+  return modelDefaults?.[declared] ?? declared
 }
 
 /**
  * The models a new block's model field starts on, most preferred first: Auto on hosted Sim
- * where the field offers it, then the field's declared default. A declared default that is
- * the built-in one stands for the deployment's default (`DEFAULT_MODEL`). A caller takes the
+ * where the field offers it, then the field's declared default, which a built-in default maps to
+ * the deployment's ({@link resolveDeclaredModelDefault}). A caller takes the
  * first one the workspace's permission group allows, so a group that denies Auto still gets
  * a model. Self-hosted deployments have no Auto, so they keep the declared default.
  */
@@ -334,11 +339,7 @@ export function getModelFieldDefaults(
 ): string[] {
   const declared =
     typeof subBlock.defaultValue === 'string'
-      ? [
-          subBlock.defaultValue === DEFAULT_BLOCK_MODEL
-            ? getDeploymentDefaultModel()
-            : subBlock.defaultValue,
-        ]
+      ? [resolveDeclaredModelDefault(subBlock.defaultValue)]
       : []
   return getDeploymentShape().hosted && offersAutoModel(subBlock)
     ? [SIM_AUTO_MODEL_ID, ...declared]
@@ -546,7 +547,7 @@ export function resolveModelProviderId(model: unknown): ProviderId {
   const candidate =
     typeof model === 'string' && model && !containsReference(model) && !isAutoModel(model)
       ? model
-      : getDeploymentDefaultModel()
+      : resolveDeclaredModelDefault(DEFAULT_BLOCK_MODEL)
 
   try {
     return getProviderFromModel(candidate)
@@ -1018,6 +1019,38 @@ export function parseOptionalJsonInput<T = unknown>(value: unknown, label: strin
   return value as T
 }
 
+interface DropdownOption {
+  label: string
+  id: string
+}
+
+/**
+ * The option an optional dropdown on an update operation leads with. A dropdown seeds its first
+ * option into an untouched field, so without it every run would overwrite the provider's value.
+ */
+export const NO_CHANGE_OPTION: DropdownOption = { label: 'No change', id: '' }
+
+/**
+ * Options for an optional dropdown that create and update operations share. A known
+ * `seedingOperations` operation lists `options` alone, so it still seeds its first option, on the
+ * canvas and in an agent tool row alike. Any other operation leads with "No change". Called without
+ * values (Copilot validation, catalogs), "No change" goes last so the listed default stays first.
+ * Pair it with `dependsOn: ['operation']` so switching the operation clears the value and it
+ * reseeds.
+ */
+export function noChangeOptionsUnless(
+  seedingOperations: readonly string[],
+  options: readonly DropdownOption[]
+): (params?: { values: Record<string, unknown> }) => DropdownOption[] {
+  return (params) => {
+    if (!params) return [...options, NO_CHANGE_OPTION]
+    const operation = params.values.operation
+    return typeof operation === 'string' && seedingOperations.includes(operation)
+      ? [...options]
+      : [NO_CHANGE_OPTION, ...options]
+  }
+}
+
 const COLUMN_SELECTION_LABEL = 'Columns to Return'
 
 function parseColumnSelection(raw: unknown): string[] | undefined {
@@ -1200,19 +1233,11 @@ export function blockFieldOrToolArg(
 }
 
 /**
- * What the model is told when a block rejects a tool call's params. Deliberately static: a
- * mapper's own message can quote the value it rejected (`Invalid Limit "…"`, a JSON parse
- * snippet), and by then a model-written `{{SECRET}}` placeholder has been resolved to plaintext.
- */
-const TOOL_CALL_PARAMS_REJECTED_MESSAGE =
-  'The tool was not run: its arguments could not be mapped to the tool inputs. Check the argument values (filters, sort, row data, limit) and try again.'
-
-/**
- * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} so
- * the call fails instead of running on the raw merged params. Use it where those raw params are
- * unsafe: a pinned value under a block-only key (a filter builder) drops out of them, leaving the
- * model's own argument for the same tool param in its place. The original error stays on `cause`
- * for server logs; the canvas rethrows it unchanged.
+ * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} with
+ * the generic message. Agent tool calls fail on any mapper error already; this also stops paths
+ * that otherwise run the raw params (a Human-in-the-loop notification tool), for mappers whose raw
+ * params would be unsafe to run. The original error stays on `cause` for server logs; the canvas
+ * rethrows it unchanged.
  */
 export function failToolCallOnError<T>(
   context: BlockToolParamsContext | undefined,

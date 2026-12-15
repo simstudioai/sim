@@ -30,13 +30,20 @@ describe('reportAllowedModelProviders', () => {
     expect(logger.error).toHaveBeenCalledTimes(1)
   })
 
-  it('warns when the default model is on a provider the allowlist hides', () => {
-    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+  it('warns when no listed provider has a default model, so the default stays on a hidden one', () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['ollama'])
     reportAllowedModelProviders()
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('DEFAULT_MODEL'),
       expect.objectContaining({ defaultModel: 'claude-sonnet-5-5' })
     )
+    expect(logger.error).not.toHaveBeenCalled()
+  })
+
+  it("stays quiet when the default moves to a listed provider's own default", () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    reportAllowedModelProviders()
+    expect(logger.warn).not.toHaveBeenCalled()
     expect(logger.error).not.toHaveBeenCalled()
   })
 })

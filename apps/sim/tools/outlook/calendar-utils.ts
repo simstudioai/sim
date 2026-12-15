@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CleanedOutlookEvent,
   CleanedOutlookEventAttendee,
@@ -39,8 +40,6 @@ export const CALENDAR_RETRY: ToolRetryConfig = {
   retryIdempotentOnly: false,
 }
 
-const GRAPH_BASE_URL = 'https://graph.microsoft.com/v1.0'
-
 /** Graph event and calendar ids are opaque and can contain `/`, which encodes as `%2F`. */
 const GRAPH_ID_SEGMENT = { allowSeparators: true } as const
 
@@ -55,8 +54,10 @@ const GRAPH_ID_SEGMENT = { allowSeparators: true } as const
  */
 export function buildCalendarScopedUrl(collection: 'events' | 'calendarView', calendarId?: string) {
   return calendarId?.trim()
-    ? `${GRAPH_BASE_URL}/me/calendars/${safeUrlPathSegment(calendarId, 'calendarId', GRAPH_ID_SEGMENT)}/${collection}`
-    : `${GRAPH_BASE_URL}/me/${collection}`
+    ? microsoftGraphUrl(
+        `/v1.0/me/calendars/${safeUrlPathSegment(calendarId, 'calendarId', GRAPH_ID_SEGMENT)}/${collection}`
+      )
+    : microsoftGraphUrl(`/v1.0/me/${collection}`)
 }
 
 /**
@@ -66,7 +67,9 @@ export function buildCalendarScopedUrl(collection: 'events' | 'calendarView', ca
  * the user's calendars — no calendar scoping is needed for get / update / delete / respond.
  */
 export function buildEventUrl(eventId: string, suffix?: string) {
-  const base = `${GRAPH_BASE_URL}/me/events/${safeUrlPathSegment(eventId, 'eventId', GRAPH_ID_SEGMENT)}`
+  const base = microsoftGraphUrl(
+    `/v1.0/me/events/${safeUrlPathSegment(eventId, 'eventId', GRAPH_ID_SEGMENT)}`
+  )
   return suffix ? `${base}/${suffix}` : base
 }
 

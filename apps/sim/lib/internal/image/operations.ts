@@ -102,6 +102,8 @@ export interface ImageOperationContext {
    * Absent when the caller has no principal, which only a prompt-only request may lack.
    */
   referenceAccess?: ExecutionMaterializationContext
+  /** Set by a caller that bills an undelivered fal job itself, instead of Chat's service meter. */
+  onFalCost?: (cost: FalAICostMetadata) => void
 }
 
 export async function executeImageGeneration(
@@ -163,6 +165,7 @@ export async function executeImageGeneration(
         logger,
         (cost) => {
           undeliveredFalCost = cost
+          context.onFalCost?.(cost)
         },
         context.signal
       )
@@ -194,15 +197,17 @@ export async function executeImageGeneration(
         requestId,
         falaiBilling: undeliveredFalCost,
       })
-      const { requestId: jobId, endpointId, costDollars } = undeliveredFalCost
-      await recordServiceMeteringFailure(
-        `Undelivered fal image ${jobId} (${endpointId}): USD ${costDollars} (${undeliveredFalCost.source}); reconciliation required`
-      ).catch((meteringError) => {
-        logger.error('Failed to record undelivered fal image for reconciliation', {
-          requestId,
-          error: getErrorMessage(meteringError),
+      if (!context.onFalCost) {
+        const { requestId: jobId, endpointId, costDollars } = undeliveredFalCost
+        await recordServiceMeteringFailure(
+          `Undelivered fal image ${jobId} (${endpointId}): USD ${costDollars} (${undeliveredFalCost.source}); reconciliation required`
+        ).catch((meteringError) => {
+          logger.error('Failed to record undelivered fal image for reconciliation', {
+            requestId,
+            error: getErrorMessage(meteringError),
+          })
         })
-      })
+      }
     }
     context.signal?.throwIfAborted()
     logger.error('Image generation operation error:', error, { requestId })

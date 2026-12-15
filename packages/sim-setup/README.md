@@ -18,15 +18,13 @@ other resources in a running Sim workspace, use the separate
 - Node.js 20 or newer
 - Docker with the Compose plugin
 - Ports `3000` and `3002` available
-- At least 12 GB of system memory and 20 GB of free disk for a small installation
+- At least 12 GiB of system memory and 20 GB of free disk for a small installation
 
-Allocate at least 8 GB of memory to Docker for reliable workflow execution.
+Allocate at least 8 GiB of memory to Docker for reliable workflow execution.
 Docker Desktop, OrbStack, Colima, and Docker Engine are supported as long as the
 `docker` command can reach the daemon.
 
 ## Install and run
-
-You normally do not need to install the package globally:
 
 ```bash
 npx sim-setup
@@ -72,7 +70,7 @@ The wizard:
 6. starts PostgreSQL, Redis, the Sim application, realtime, and scheduled jobs
 7. runs migrations and waits for the health checks to pass
 
-Choose **Quick** for sensible defaults and the fewest questions. Choose
+Choose **Quick** for defaults and the fewest questions. Choose
 **Custom** to configure additional options such as object storage, email,
 sign-in providers, security settings, and self-hosted feature flags. Skip the
 prompt with:
@@ -82,8 +80,8 @@ npx sim-setup --quick
 ```
 
 The wizard detects an existing installation. Re-running it lets you keep and
-check the current configuration, review and update it, or archive the current
-`.env` and build a new configuration. If setup fails partway through, fix the
+check the current configuration, or review and update it. To start over, run
+`npx sim-setup reset` first. If setup fails partway through, fix the
 reported problem and run the same command again; completed configuration is
 preserved.
 
@@ -134,16 +132,12 @@ specific installation.
 | `npx sim-setup down` | Remove containers but keep data volumes |
 | `npx sim-setup reset` | Remove containers and delete managed data volumes, then archive `.env` |
 
-`down` and `reset` are deliberately different. Use `down` when you want to
-remove containers and bring the same installation back later. `reset` is a
-destructive fresh start and asks for confirmation before deleting data.
-
 `update`, `down`, and `reset` ask before acting. Pass `--yes` to confirm up
 front; without an interactive terminal (CI, a pipe, `ssh` without `-t`) they
 refuse to run unless you do. The setup wizard and `add` always need a terminal.
 
 `status` exits with code 1 when no installation is found or the app or realtime
-is not healthy, so scripts can rely on it.
+is not healthy.
 
 ### Check configuration
 
@@ -155,10 +149,11 @@ npx sim-setup config
 ```
 
 `doctor` validates environment files, required values, cross-service
-consistency, and live dependencies. When the app is running and `CRON_SECRET`
-is set, the database, migrations, Redis, and realtime results come from the
-app's own self-check; otherwise doctor probes them from the host. It exits with
-code 1 when any check fails:
+consistency, and live dependencies. With the app running and `CRON_SECRET` set,
+migrations and Redis come from the app's own self-check. The database (with
+pgvector) is probed from the host when the env file sets `DATABASE_URL` (Docker
+Compose sets its own), and the app and realtime ports are always probed from
+the host. It exits with code 1 when any check fails:
 
 ```bash
 npx sim-setup doctor
@@ -180,10 +175,7 @@ npx sim-setup desktop --url https://sim.example.com
 npx sim-setup desktop --no-open
 ```
 
-The desktop app is not tied to sim.ai — it bakes in only a default server, and
-every Sim deployment already serves `/api/desktop/update/download` and the
-update feed installed apps poll. Install the signed build, then point it at your
-deployment with **Sim → Server…**. Nothing has to be built or signed by you.
+See [Desktop app on your deployment](https://docs.sim.ai/platform/self-hosting/desktop).
 
 ### Add or change capabilities
 
@@ -204,7 +196,7 @@ npx sim-setup add integration slack
 Run `npx sim-setup start` after changing a Docker Compose capability so the app
 container receives the new environment.
 
-## Updating
+## Update
 
 Update a Docker Compose installation with:
 
@@ -213,18 +205,8 @@ npx sim-setup update
 npx sim-setup status
 ```
 
-The update command keeps Docker volumes, applies the current managed Compose
-file, pulls the version selected by `SIM_VERSION`, and runs migrations. If
-`SIM_VERSION` is unset, the deployment tracks `latest`. It also updates a
-manually installed `docker-compose.prod.yml`: after you confirm (or with
-`--yes`), it moves that file to a timestamped backup beside it and installs the
-current one. It refuses to overwrite a file you edited after `sim-setup`
-installed it; keep customizations in a Compose overlay.
-
-For production, pin an explicit version, back up the database first, and read
-the [upgrade guide](https://docs.sim.ai/platform/self-hosting/upgrades). Docker
-Compose updates briefly interrupt the application because Compose does not
-provide rolling deployments.
+Versions, backups, and what `update` changes are in
+[Upgrades](https://docs.sim.ai/platform/self-hosting/upgrades).
 
 ## Files, secrets, and data
 
@@ -290,7 +272,7 @@ bun run sim-setup --mode k8s
 Standalone npm use supports Docker Compose mode only. Development and Kubernetes
 modes need source-only files and are rejected outside a complete checkout.
 
-Dev mode publishes the managed Postgres and Redis containers on `127.0.0.1`
+Dev mode publishes the managed PostgreSQL and Redis containers on `127.0.0.1`
 only. Containers created by an earlier version publish on every network
 interface; run `bun run sim-setup down` and then re-run setup to rebind them.
 Your data is kept.
@@ -305,11 +287,11 @@ npx sim-setup --version
 Further documentation:
 
 - [Self-hosting overview](https://docs.sim.ai/platform/self-hosting)
-- [Docker Compose](https://docs.sim.ai/platform/self-hosting/docker)
+- [Docker](https://docs.sim.ai/platform/self-hosting/docker)
 - [Environment variables](https://docs.sim.ai/platform/self-hosting/environment-variables)
 - [Upgrades](https://docs.sim.ai/platform/self-hosting/upgrades)
 - [Troubleshooting](https://docs.sim.ai/platform/self-hosting/troubleshooting)
-- [Verification checklist](https://docs.sim.ai/platform/self-hosting/verify)
+- [Verify your install](https://docs.sim.ai/platform/self-hosting/verify)
 
 ## License
 

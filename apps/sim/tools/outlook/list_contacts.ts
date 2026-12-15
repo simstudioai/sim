@@ -1,4 +1,5 @@
 import { toArray, toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookContact,
@@ -70,7 +71,7 @@ export const outlookListContactsTool: ToolConfig<
           )
         : 10
       const query = new URLSearchParams({ $top: String(maxResults), $select: CONTACT_FIELDS })
-      return `https://graph.microsoft.com/v1.0/me/contacts?${query.toString()}`
+      return microsoftGraphUrl(`/v1.0/me/contacts?${query.toString()}`)
     },
     method: 'GET',
     headers: (params) => outlookGraphHeaders(params.accessToken),

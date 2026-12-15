@@ -3,7 +3,7 @@ title: Self-hosting
 description: Deploy and operate Sim on your own infrastructure
 ---
 
-Sim runs on your infrastructure as an app, a realtime server, PostgreSQL with pgvector, Redis, and a scheduler. [Architecture](/platform/self-hosting/architecture) shows how they connect and where state lives.
+Sim runs on your infrastructure as the app, realtime, PostgreSQL with pgvector, Redis, and a scheduler. [Architecture](/platform/self-hosting/architecture) shows how they connect and where state lives.
 
 ## Choose a deployment
 
@@ -30,7 +30,7 @@ Size for concurrent executions, file processing, vector queries, and database gr
 | RAM | 12 GiB | 16 GiB | 32+ GiB |
 | Storage | 20 GiB SSD | 50 GiB SSD | 100+ GiB SSD |
 
-The Helm chart requests 4 GiB for the app and limits it to 8 GiB; Compose limits it to 8 GB. Memory-heavy executions and document parsing can need more. See [Scaling](/platform/self-hosting/scaling).
+The Helm chart requests 4 GiB for the app and limits it to 8 GiB; Compose limits it to 8 GiB. Memory-heavy executions and document parsing can need more. See [Scaling](/platform/self-hosting/scaling).
 
 ## External dependencies
 
@@ -39,7 +39,7 @@ The editor and execution engine run inside your deployment. These features need 
 | Feature | Dependency |
 | --- | --- |
 | Agent blocks | A model provider key, or a self-hosted endpoint such as Ollama, vLLM, LM Studio, or LiteLLM. See [Local models](/platform/self-hosting/local-models). |
-| Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, or your own Ollama. See [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases). |
+| Knowledge bases | An embedding provider: OpenAI, Azure OpenAI, OpenRouter, Gemini, Amazon Titan on Bedrock, or your own Ollama. See [Knowledge bases](/platform/self-hosting/environment-variables#knowledge-bases). |
 | Chat | `COPILOT_API_KEY` for the Sim-hosted Chat service, or your own Mothership. See [Chat service](/platform/self-hosting/chat). |
 | OAuth integrations | A provider app and its client credentials for each service. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth). |
 | Enterprise features (SSO, SCIM, audit logs, permission groups) | `ENTERPRISE_ENABLED` and an organization. See [Self-hosted enterprise](/platform/enterprise/self-hosted). |

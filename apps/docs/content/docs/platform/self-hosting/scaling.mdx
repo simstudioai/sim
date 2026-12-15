@@ -1,13 +1,13 @@
 ---
 title: Scaling and high availability
-description: Replicas, connection pooling, autoscaling, and where the limits actually are
+description: Replicas, connection pooling, autoscaling, and where the limits are
 ---
 
 import { Callout } from '@/components/ui/callout'
 
 ## Prerequisites before scaling past one replica
 
-Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart refuses more than one app replica without it.
+Every replica must reach the same [Redis](/platform/self-hosting/redis), and uploads need shared [object storage](/platform/self-hosting/object-storage): local storage is per pod, and the chart [refuses to render](/platform/self-hosting/object-storage#more-than-one-app-replica) more than one app replica without it.
 
 ## What scales how
 
@@ -33,11 +33,11 @@ app:
       cpu: 1000m
 ```
 
-The `resources` shown are the chart's defaults; only `replicaCount` needs setting. CPU values may be strings such as `2000m` or plain numbers. More than one replica needs object storage, or the chart fails to render; `app.storage.allowLocalWithReplicas=true` opts out and keeps uploads on each pod, lost on restart.
+The `resources` shown are the chart's defaults; only `replicaCount` needs setting. CPU values may be strings such as `2000m` or plain numbers.
 
 Local JavaScript workers and in-memory file parsing share the app pod's memory limit, and an OOMKill ends in-flight runs. Measure peak memory and CPU with representative files, concurrency, and sandbox providers, then raise the limit or reduce concurrent work.
 
-A PodDisruptionBudget is created automatically once `replicaCount > 1`, or once `autoscaling.enabled` with `minReplicas > 1` (`maxUnavailable: 25%`). The app and realtime each consider their own `replicaCount`, but the autoscaling term is shared: `minReplicas > 1` creates both PDBs, including realtime's when `autoscaling.realtime.enabled` is false and no realtime HPA exists. Tighten it with `podDisruptionBudget.minAvailable` if you need to.
+A PodDisruptionBudget is created automatically once `replicaCount > 1`, or once `autoscaling.enabled` with `minReplicas > 1` (`maxUnavailable: 25%`). The app and realtime each consider their own `replicaCount`; `minReplicas > 1` creates realtime's PDB only when `autoscaling.realtime.enabled` gives realtime its own HPA. The same `podDisruptionBudget` values apply to both. An absolute `minAvailable` at or above realtime's replica count, such as `2` with two realtime replicas, blocks every node drain for realtime; prefer `maxUnavailable`, or a percentage.
 
 ### Autoscaling
 
@@ -70,19 +70,21 @@ autoscaling:
 
 Each process can open more than one database pool. Budget the sum of active pools across replicas and workers against PostgreSQL's `max_connections`, with headroom for migrations and administration.
 
-| Pool | Default primary ceiling | Replica ceiling | Use |
-|---|---|---|---|
-| `web` | 10 | 4 | Main app pool |
-| `realtime` | 5 | 3 | Realtime process |
-| `exec` | 10 | 4 | Execution subpool profile; current `dbFor` client opens a primary pool |
-| `cleanup` | 5 | 2 | Cleanup subpool profile; current `dbFor` client opens a primary pool |
-| `search` | 5 | 0 | File-search subpool |
-| `billing` | 4 | 0 | Usage-ledger and threshold-billing subpool |
-| `auth` | 3 | 0 | Session and API-key lookup subpool |
+| Pool | Primary ceiling | Replica ceiling | URL variable | Use |
+|---|---|---|---|---|
+| `web` | 10 | 4 | `DATABASE_URL_WEB` | The app's main pool |
+| `realtime` | 5 | 3 | `DATABASE_URL_REALTIME` | Realtime |
+| `exec` | 10 | None | `DATABASE_URL_EXEC` | Execution log writes in the app |
+| `cleanup` | 5 | None | `DATABASE_URL_CLEANUP` | Cleanup and retention jobs |
+| `search` | 5 | None | `DATABASE_URL_SEARCH` | File search reads |
+| `billing` | 4 | None | `DATABASE_URL_BILLING` | Usage-ledger and threshold-billing writes |
+| `auth` | 3 | None | `DATABASE_URL_AUTH` | Session and API-key lookups |
 
-App subpools are created lazily, so a web process using all five can open up to 37 primary connections in addition to its configured read-replica pool. Count the actual pools and URLs used by each process. CronJob pods make HTTP calls to the app; they do not open their own PostgreSQL pools.
+`DATABASE_URL_WEB` and `DATABASE_URL_REALTIME` fall back to `DATABASE_URL`; the five app workload pools fall back to the app's own URL (`DATABASE_URL_WEB`, then `DATABASE_URL`). Point one at its own database user or pooler to separate that workload's connections. Each pool sets its own `application_name` (`sim-app`, `sim-realtime`, `sim-exec`, and so on), so `pg_stat_activity` shows which one holds connections.
 
-A pooler such as **PgBouncer** can separate app replica count from database connection count. Before using transaction pooling, verify the application's session-lock requirements and give the migrator a [direct, non-pooled connection](/platform/self-hosting/upgrades#migration-environment). Point the chart at the chosen endpoint with `externalDatabase.enabled: true`, `externalDatabase.host`, and `externalDatabase.port`, alongside `postgresql.enabled: false`. Both halves are required — with `postgresql.enabled: false` and `externalDatabase.enabled` still false the chart renders an empty `DATABASE_URL`. Setting `app.env.DATABASE_URL` does nothing — the chart computes `DATABASE_URL` itself and inlines it on the container, where it overrides anything from the Secret. Set the pooler's server-connection budget for your database and verify the resulting workload before increasing replicas.
+The app opens a workload pool on first use, always on the primary, so one app process can open up to 37 primary connections plus its read-replica pool. CronJob pods make HTTP calls to the app; they do not open their own PostgreSQL pools.
+
+A pooler such as **PgBouncer** can separate app replica count from database connection count. Before using transaction pooling, verify the application's session-lock requirements and give the migrator a [direct, non-pooled connection](/platform/self-hosting/upgrades#migration-environment). Point the chart at the pooler as an [external database](/platform/self-hosting/kubernetes#external-database). Set the pooler's server-connection budget for your database and verify the resulting workload before increasing replicas.
 
 ### Read replicas
 
@@ -98,7 +100,7 @@ Reads fall back to the primary when unset. Per-role overrides exist if different
 |---|---|
 | `DATABASE_REPLICA_URL` | Default for all roles |
 | `DATABASE_REPLICA_URL_WEB` | The web app |
-| `DATABASE_REPLICA_URL_REALTIME` | The realtime service |
+| `DATABASE_REPLICA_URL_REALTIME` | Realtime |
 
 Read replicas can lag. Recently written logs may briefly be absent from reads routed to a replica. Monitor replication lag and use the primary where immediate visibility is required.
 
@@ -154,10 +156,10 @@ autoscaling:
   maxReplicas: 10
 
 podDisruptionBudget:
-  minAvailable: 2
+  maxUnavailable: 1
 ```
 
-An inline password must match `^[a-zA-Z0-9._-]+$`. With `externalDatabase.existingSecret` it is not needed; under External Secrets, map `externalSecrets.remoteRefs.externalDatabase.password`, or no Secret renders and the pod cannot start. Pair this with managed PostgreSQL with point-in-time recovery, Redis in an HA tier, versioned object storage, and a pinned chart version.
+For the database password and secret options, see [Choose the database](/platform/self-hosting/kubernetes#external-database). Pair this with managed PostgreSQL with point-in-time recovery, Redis in an HA tier, versioned object storage, and a pinned chart version.
 
 ## Related docs
 

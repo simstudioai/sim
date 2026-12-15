@@ -13,7 +13,11 @@ import {
   getHighestPrioritySubscription,
   getOrganizationSubscriptionUsable,
 } from '@/lib/billing/core/subscription'
-import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
+import {
+  type BillingEntity,
+  getBillingPeriodUsageCost,
+  type UsageQueryPeriod,
+} from '@/lib/billing/core/usage-log'
 import { isSubscriptionCycleCloseCurrent } from '@/lib/billing/cycle-close'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
@@ -34,11 +38,6 @@ const USAGE_TOTAL_EPSILON = 0.000001
 interface OrganizationUsageSnapshot {
   ownerId: string
   memberSignature: string
-}
-
-interface ThresholdBillingPeriod {
-  start: Date
-  end: Date
 }
 
 export type ThresholdSettlementErrorCode =
@@ -84,7 +83,7 @@ export class ThresholdSettlementError extends Error {
 
 export interface ThresholdBillingOptions {
   onError?: 'log' | 'throw'
-  expectedBillingPeriod?: ThresholdBillingPeriod
+  expectedBillingPeriod?: UsageQueryPeriod
 }
 
 type InternalThresholdSettlementResult =
@@ -155,7 +154,9 @@ function assertExpectedBillingPeriod(
   options: ThresholdBillingOptions
 ): void {
   const expected = options.expectedBillingPeriod
-  if (!expected) return
+  // A run admitted under a reporting period settles only once its contract has moved onto Stripe's
+  // period, which the reporting one never matches.
+  if (!expected || expected.source === 'reporting') return
 
   if (!periodStart || !periodEnd) {
     logger.error('Resolved subscription is missing its billing period', {

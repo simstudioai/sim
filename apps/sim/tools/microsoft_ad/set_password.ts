@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdSetPasswordParams,
   MicrosoftAdSetPasswordResponse,
@@ -19,6 +20,7 @@ export const setPasswordTool: ToolConfig<
   oauth: {
     required: true,
     provider: 'microsoft-ad',
+    requiredScopes: ['User-PasswordProfile.ReadWrite.All'],
   },
   params: {
     accessToken: {
@@ -59,7 +61,7 @@ export const setPasswordTool: ToolConfig<
     url: (params) => {
       const userId = params.userId?.trim()
       if (!userId) throw new Error('User ID is required')
-      return `https://graph.microsoft.com/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`
+      return microsoftGraphUrl(`/v1.0/users/${safeUrlPathSegment(userId, 'userId')}`)
     },
     method: 'PATCH',
     headers: (params) => ({

@@ -105,6 +105,7 @@ import { useRegisterGlobalCommands } from '@/app/workspace/[workspaceId]/provide
 import { useUserPermissionsContext } from '@/app/workspace/[workspaceId]/providers/workspace-permissions-provider'
 import { BrandIcon } from '@/blocks/brand-icon'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
+import { useKnowledgeConnectorAccess } from '@/ee/access-requests/components/use-knowledge-connector-access'
 import {
   hasProcessingDocuments,
   useKnowledgeBase,
@@ -319,7 +320,11 @@ export function KnowledgeBase({
 
   useOAuthReturnForKBConnectors(id)
   const userPermissions = useUserPermissionsContext()
-  const { isCapabilityAllowed, hasAllowedKnowledgeConnector } = usePermissionConfig()
+  const { isCapabilityAllowed } = usePermissionConfig()
+  const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
+    scope: { kind: 'workspace', workspaceId },
+    enabled: userPermissions.canEdit,
+  })
   const canUploadDocuments = isCapabilityAllowed('knowledge.upload')
   const canExport = isCapabilityAllowed('knowledge.export')
 
@@ -1045,7 +1050,7 @@ export function KnowledgeBase({
       ...(canExport
         ? [{ text: 'Export', icon: Download, onSelect: () => downloadKnowledgeBaseExport(id) }]
         : []),
-      ...(hasAllowedKnowledgeConnector && (userPermissions.canEdit || userPermissions.isLoading)
+      ...(canAddConnector && (userPermissions.canEdit || userPermissions.isLoading)
         ? [
             {
               text: 'New connector',
@@ -1071,7 +1076,7 @@ export function KnowledgeBase({
       id,
       canExport,
       canUploadDocuments,
-      hasAllowedKnowledgeConnector,
+      canAddConnector,
       userPermissions.canEdit,
       userPermissions.isLoading,
       setShowAddConnectorModal,
@@ -1480,7 +1485,7 @@ export function KnowledgeBase({
         knowledgeBaseId={id}
       />
 
-      {showAddConnectorModal && hasAllowedKnowledgeConnector && knowledgeBase && (
+      {showAddConnectorModal && canAddConnector && userPermissions.canEdit && knowledgeBase && (
         <AddConnectorModal
           open
           onOpenChange={setShowAddConnectorModal}

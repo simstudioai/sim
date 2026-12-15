@@ -2,7 +2,7 @@ import { Mail } from '@sim/emcn/icons'
 import { MailchimpIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
-import { withSavedCredential } from '@/blocks/utils'
+import { noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
 
 /** Upsert and unarchive identify the member by either address field; first filled wins. */
 const MEMBER_EMAIL_FIELD = ['subscriberEmail', 'emailAddress'] as const
@@ -732,13 +732,17 @@ Return ONLY the JSON object - no explanations or markdown.`,
       id: 'status',
       title: 'Status',
       type: 'dropdown',
-      options: [
-        { label: 'Subscribed', id: 'subscribed' },
-        { label: 'Unsubscribed', id: 'unsubscribed' },
-        { label: 'Cleaned', id: 'cleaned' },
-        { label: 'Pending', id: 'pending' },
-        { label: 'Transactional', id: 'transactional' },
-      ],
+      dependsOn: ['operation'],
+      options: noChangeOptionsUnless(
+        ['get_members', 'add_member', 'unarchive_member'],
+        [
+          { label: 'Subscribed', id: 'subscribed' },
+          { label: 'Unsubscribed', id: 'unsubscribed' },
+          { label: 'Cleaned', id: 'cleaned' },
+          { label: 'Pending', id: 'pending' },
+          { label: 'Transactional', id: 'transactional' },
+        ]
+      ),
       required: {
         field: 'operation',
         value: ['add_member', 'unarchive_member'],

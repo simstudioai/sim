@@ -192,6 +192,22 @@ function pageElementText(element: SlidesPageElement): string[] {
   return []
 }
 
+/**
+ * The FieldMask for a style or properties update: the caller's own mask, else the fields it set,
+ * else the keys of its raw JSON. Never falls back to `*`, which resets every property the request
+ * leaves out.
+ */
+export function resolveUpdateFieldMask(
+  explicitMask: string | undefined,
+  setFields: string[],
+  properties: Record<string, unknown>
+): string {
+  const mask =
+    explicitMask?.trim() || (setFields.length > 0 ? setFields : Object.keys(properties)).join(',')
+  if (!mask) throw new Error('Set at least one property to update')
+  return mask
+}
+
 /** Plain text of every shape, table cell, and grouped element on a page, one block per line. */
 export function extractPageText(page: SlidesPage | undefined): string {
   return (page?.pageElements ?? [])

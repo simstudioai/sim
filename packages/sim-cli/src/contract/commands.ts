@@ -1457,6 +1457,14 @@ blocks you add from it.`,
     command: 'organizations search sources permissions get',
     pathFlags: ORGANIZATION_FLAG,
   },
+  startSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries start',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getSearchSourceDiscovery: {
+    command: 'organizations search sources discoveries get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   createSourcePermissionImport: {
     command: 'organizations search sources permissions imports create',
     pathFlags: ORGANIZATION_FLAG,
@@ -1539,9 +1547,16 @@ blocks you add from it.`,
     confirm: 'This removes the domain claim and revokes verified SSO authority for its providers.',
   },
   listOrganizationWorkspaces: {
-    command: 'organizations workspaces',
+    command: 'organizations workspaces list',
+    // `organizations workspaces` shipped as this list before the group gained
+    // create, so naming the group still lists.
+    defaultSubcommand: true,
     pathFlags: ORGANIZATION_FLAG,
     columns: [{ header: 'id' }, { header: 'name' }],
+  },
+  createOrganizationWorkspace: {
+    command: 'organizations workspaces create',
+    pathFlags: ORGANIZATION_FLAG,
   },
   listOrganizationMembers: {
     command: 'organizations members list',
@@ -1770,6 +1785,10 @@ blocks you add from it.`,
       { header: 'joined', path: 'joinedAt', format: 'timestamp' },
       { header: 'user', path: 'userId' },
     ],
+  },
+  setWorkspaceMember: {
+    command: 'workspaces members set',
+    profileWorkspacePath: true,
   },
   updateWorkspaceMember: {
     command: 'workspaces members update',

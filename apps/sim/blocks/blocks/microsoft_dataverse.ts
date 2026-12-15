@@ -660,6 +660,8 @@ Return ONLY the expand expression - no $expand= prefix, no explanations.`,
         if (operation === 'search' && rest.searchEntities) {
           cleanParams.entities = rest.searchEntities
           rest.searchEntities = undefined
+          // The row's entities beat a model `entities` arg in the copy below
+          rest.entities = undefined
         }
         if (operation === 'execute_function' && rest.functionParameters) {
           cleanParams.parameters = rest.functionParameters

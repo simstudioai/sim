@@ -30,11 +30,23 @@ import { checkrHeaders } from '@/tools/checkr/utils'
 import { convexApiUrl, convexAuthHeaders } from '@/tools/convex/utils'
 import { buildDynatraceUrl, dynatraceHeaders } from '@/tools/dynatrace/utils'
 import { normalizeEmailBisonBaseUrl } from '@/tools/emailbison/utils'
+import { isFreshserviceAccessError } from '@/tools/freshservice/errors'
+import {
+  freshserviceHeaders,
+  freshserviceUrl,
+  normalizeFreshserviceDomain,
+} from '@/tools/freshservice/utils'
 import { normalizeGitLabHost } from '@/tools/gitlab/utils'
 import { gongAuthorization } from '@/tools/gong/utils'
 import { GRANOLA_API_BASE, granolaHeaders } from '@/tools/granola/utils'
 import { DEFAULT_HEX_HOST, hexApiBase, normalizeHexHost } from '@/tools/hex/utils'
+import { iruHeaders, normalizeIruDomain } from '@/tools/iru/utils'
 import { buildJotformHeaders, buildJotformUrl, JOTFORM_REGION_HOSTS } from '@/tools/jotform/utils'
+import {
+  JUMPCLOUD_REGIONS,
+  jumpcloudHeaders,
+  normalizeJumpCloudOrgId,
+} from '@/tools/jumpcloud/utils'
 import { buildKalshiAuthHeaders, buildKalshiUrl } from '@/tools/kalshi/types'
 import { LANGSMITH_REGIONS } from '@/tools/langsmith/utils'
 import { LAUNCHDARKLY_INSTANCES } from '@/tools/launchdarkly/utils'
@@ -706,6 +718,21 @@ export const validateGammaServiceAccount = tokenCheckValidator({
 })
 
 /**
+ * Listing one ticket answers 200 for a valid key and 401 otherwise. An agent whose role or plan
+ * does not reach tickets gets a 403 that says so, which still proves the key; every other 403 (a
+ * locked or suspended account) rejects it. https://api.freshservice.com/#error
+ */
+export const validateFreshserviceServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Freshservice',
+  domain: ({ domain }) => normalizeFreshserviceDomain(domain ?? ''),
+  provesKey: isFreshserviceAccessError,
+  request: ({ apiToken, domain = '' }) => ({
+    url: freshserviceUrl(domain, '/tickets', { per_page: 1 }),
+    headers: freshserviceHeaders({ accessToken: apiToken }),
+  }),
+})
+
+/**
  * GitHub's authenticated-user endpoint is available to fine-grained and classic personal
  * access tokens alike (fine-grained tokens need no permission for it): 200 with the token
  * owner for a valid token, 401 for a bad one, and 403 for a token that cannot act as a user
@@ -900,15 +927,16 @@ export const validateGranolaServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Hex's list-projects endpoint (the one the Hex tools call) answers 200 for a valid token and 401
- * otherwise, on the hex.tech host of the token's workspace.
+ * Hex's Me endpoint needs no scope, so it answers 200 for any valid personal or workspace token
+ * (including one scoped only to users, groups, or data connections) and 401 otherwise, on the
+ * hex.tech host of the token's workspace.
  */
 export const validateHexServiceAccount = tokenCheckValidator({
   serviceLabel: 'Hex',
   domain: ({ domain }) => normalizeHexHost(domain),
   defaultDomain: DEFAULT_HEX_HOST,
   request: ({ apiToken, domain }) => ({
-    url: `${hexApiBase(domain)}/projects?limit=1`,
+    url: `${hexApiBase(domain)}/users/me`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
 })
@@ -980,6 +1008,30 @@ export const validateIntercomServiceAccount = tokenCheckValidator({
       'Intercom-Version': '2.14',
     },
   }),
+})
+
+/**
+ * A one-device list on the tenant host the tools use. A wrong subdomain answers 401 just like a
+ * wrong token, so the error help names both. Iru documents 403 for a request it understood but
+ * cannot authorize, so a JSON 403 is taken as a valid token without the Device list permission.
+ */
+export const validateIruServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Iru',
+  forbiddenMeansScoped: true,
+  domain: ({ domain }) => normalizeIruDomain(domain ?? ''),
+  request: ({ apiToken, domain }) => ({
+    url: `https://${domain}/api/v1/devices?limit=1`,
+    headers: iruHeaders({ accessToken: apiToken.trim() }),
+  }),
+  acceptsBody: (body) => {
+    if (!Array.isArray(body)) {
+      throw new TokenServiceAccountValidationError('provider_unavailable', 502, {
+        step: 'verify',
+        reason: 'Iru returned an unexpected device list',
+      })
+    }
+    return true
+  },
 })
 
 /**
@@ -1095,6 +1147,23 @@ export const validateRailwayServiceAccount = tokenCheckValidator({
     const [queried] = Object.values(toRecord(record.data))
     return Object.keys(toRecord(queried)).length > 0
   },
+})
+
+/**
+ * Listing one JumpCloud user answers 200 for a valid key and 401 otherwise. JumpCloud does not
+ * document a 403 here; a JSON one is taken as a valid key whose role cannot read users, so an
+ * organization ID the key cannot manage may also pass and fail on first use.
+ * https://docs.jumpcloud.com/api/1.0/index.html#operation/systemusers_list
+ */
+export const validateJumpCloudServiceAccount = tokenCheckValidator({
+  serviceLabel: 'JumpCloud',
+  ...vendorRegion(JUMPCLOUD_REGIONS),
+  workspaceId: ({ providerWorkspaceId }) => normalizeJumpCloudOrgId(providerWorkspaceId),
+  forbiddenMeansScoped: true,
+  request: ({ apiToken, domain, providerWorkspaceId }) => ({
+    url: `${JUMPCLOUD_REGIONS.apiBase(domain)}/systemusers?limit=1`,
+    headers: jumpcloudHeaders({ accessToken: apiToken.trim(), domain, providerWorkspaceId }),
+  }),
 })
 
 /**
