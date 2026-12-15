@@ -129,6 +129,8 @@ interface FileUploadProps {
   checksModelInputs?: boolean
   isPreview?: boolean
   previewValue?: any | null
+  /** The block's `model` in the previewed version, read in place of the live store's. */
+  previewModel?: unknown
   disabled?: boolean
   /**
    * A sibling folder field that narrows what this picker offers, and the switch
@@ -347,6 +349,7 @@ export function FileUpload({
   checksModelInputs = false,
   isPreview = false,
   previewValue,
+  previewModel,
   disabled = false,
   folderScope,
   value: controlledValue,
@@ -388,7 +391,8 @@ export function FileUpload({
     },
     [activeWorkflowId, blockId, isControlled, onValueChange, setStoreValue, subBlockId]
   )
-  const [modelValue] = useSubBlockValue(blockId, 'model')
+  const [storeModelValue] = useSubBlockValue(blockId, 'model')
+  const modelValue = isPreview ? previewModel : storeModelValue
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([])
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | null>(null)

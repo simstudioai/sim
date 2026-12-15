@@ -932,6 +932,7 @@ function SubBlockComponent({
             folderScope={config.folderScope}
             isPreview={isPreview}
             previewValue={previewValue as any}
+            previewModel={isPreview ? subBlockValues?.model?.value : undefined}
             disabled={isDisabled}
           />
         )
