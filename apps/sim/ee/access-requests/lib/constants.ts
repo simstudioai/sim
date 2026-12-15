@@ -7,4 +7,5 @@ export const ACCESS_REQUEST_MAX_PENDING = 100
 export const ACCESS_REQUEST_SUBMISSION_WINDOW_MS = 24 * 60 * 60 * 1000
 /** How long a workspace membership request waits for review before it expires. */
 export const WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS = 30 * 24 * 60 * 60 * 1000
-export const WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON = 'Expired after 30 days'
+/** Why a pending request that reached its expiry was closed. */
+export const ACCESS_REQUEST_EXPIRED_REASON = 'Expired after 30 days'

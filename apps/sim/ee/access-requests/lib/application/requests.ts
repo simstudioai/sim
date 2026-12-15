@@ -37,6 +37,7 @@ import {
 import { ACCESS_REQUEST_MAX_PENDING } from '@/ee/access-requests/lib/constants'
 import {
   accessRequestFilingColumns,
+  accessRequestScopeKey,
   beginAccessRequestFiling,
   decideAccessRequest,
   findPendingAccessRequest,
@@ -80,12 +81,6 @@ function requireOrganization(organizationId: string | null): string {
       'Access requests require an organization-owned workspace'
     )
   return organizationId
-}
-
-function accessRequestScopeKey(scope: AccessRequestScope): string {
-  return scope.kind === 'workspace'
-    ? `workspace:${scope.workspaceId}`
-    : `organization:${scope.organizationId}`
 }
 
 function memberLimitScopeKey(organizationId: string): string {

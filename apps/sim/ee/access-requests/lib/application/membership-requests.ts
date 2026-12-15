@@ -15,6 +15,7 @@ import {
   type UseCaseAuditSource,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/resolve.server'
 import {
@@ -22,11 +23,12 @@ import {
   loadAccessRequestMembership,
 } from '@/ee/access-requests/lib/application/authorization'
 import {
-  WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON,
+  ACCESS_REQUEST_EXPIRED_REASON,
   WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS,
 } from '@/ee/access-requests/lib/constants'
 import {
   accessRequestFilingColumns,
+  accessRequestScopeKey,
   beginAccessRequestFiling,
   decideAccessRequest,
   findPendingAccessRequest,
@@ -130,94 +132,97 @@ export async function fileWorkspaceMembershipRequest(
   input: FileWorkspaceMembershipRequestInput
 ): Promise<FileWorkspaceMembershipRequestResult> {
   const { organizationId, workspaceId, inviterId, invitee } = input
-  return db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    await beginAccessRequestFiling(tx, organizationId)
-    const workspaceName = await assertInviterMayRequest(tx, input)
+  return withTransactionRetry(
+    async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      await beginAccessRequestFiling(tx, organizationId)
+      const workspaceName = await assertInviterMayRequest(tx, input)
 
-    const membership = await loadAccessRequestMembership(
-      tx,
-      invitee.id,
-      { kind: 'organization', organizationId },
-      organizationId,
-      true
-    )
-    if (!membership?.organizationMemberId)
-      return { outcome: 'refused', error: notInOrganizationRefusal(invitee.email) }
-    const current = await resolveEffectiveWorkspacePermission(
-      invitee.id,
-      workspaceId,
-      organizationId,
-      tx,
-      { forUpdate: true }
-    )
-    if (permissionSatisfies(current, input.permission))
-      return {
-        outcome: 'refused',
-        error: `${invitee.email} already has this access to the workspace.`,
-      }
+      const membership = await loadAccessRequestMembership(
+        tx,
+        invitee.id,
+        { kind: 'organization', organizationId },
+        organizationId,
+        true
+      )
+      if (!membership?.organizationMemberId)
+        return { outcome: 'refused', error: notInOrganizationRefusal(invitee.email) }
+      const current = await resolveEffectiveWorkspacePermission(
+        invitee.id,
+        workspaceId,
+        organizationId,
+        tx,
+        { forUpdate: true }
+      )
+      if (permissionSatisfies(current, input.permission))
+        return {
+          outcome: 'refused',
+          error: `${invitee.email} already has this access to the workspace.`,
+        }
 
-    const scopeKey = `workspace:${workspaceId}`
-    const pending = await findPendingAccessRequest(tx, {
-      organizationId,
-      requesterId: invitee.id,
-      scopeKey,
-      targetKey: WORKSPACE_MEMBERSHIP_TARGET_KEY,
-    })
-    let closed: StoredAccessRequest | undefined
-    if (pending) {
-      if (!isAccessRequestExpired(pending) && pending.membershipId === membership.membershipId)
-        return { outcome: 'requested', requestId: pending.id, alreadyPending: true }
-      closed = await decideAccessRequest(tx, pending.id, {
-        status: 'closed',
-        decisionReason: isAccessRequestExpired(pending)
-          ? WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON
-          : 'Their organization membership changed after this request was created.',
-      })
-    }
-
-    const target: WorkspaceMembershipTarget = {
-      kind: 'workspace_membership',
-      id: 'member',
-      permission: input.permission,
-    }
-    const row = await insertAccessRequest(
-      tx,
-      {
+      const scopeKey = accessRequestScopeKey({ kind: 'workspace', workspaceId })
+      const pending = await findPendingAccessRequest(tx, {
         organizationId,
         requesterId: invitee.id,
-        workspaceId,
         scopeKey,
         targetKey: WORKSPACE_MEMBERSHIP_TARGET_KEY,
-        target,
-        targetLabel: `Join ${workspaceName}`,
-        membershipId: membership.membershipId,
-        groupId: null,
-        groupName: null,
-        reason: '',
-        ...accessRequestFilingColumns({ kind: 'user', id: inviterId, name: input.inviterName }),
-        requestContext: null,
-        expiresAt: new Date(Date.now() + WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS),
-      },
-      'other'
-    )
-
-    const source = { ...input.audit, workspaceId, organizationId }
-    if (closed)
-      await recordUseCaseAuditTx(tx, source, {
-        action: AuditAction.PERMISSION_ACCESS_REQUEST_CLOSED,
-        resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
-        resourceId: closed.id,
-        metadata: { target: closed.target, requesterId: invitee.id },
       })
-    await recordUseCaseAuditTx(tx, source, {
-      action: AuditAction.PERMISSION_ACCESS_REQUEST_CREATED,
-      resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
-      resourceId: row.id,
-      metadata: { target, requesterId: invitee.id, filedBy: { kind: 'user', id: inviterId } },
-    })
-    return { outcome: 'requested', requestId: row.id, alreadyPending: false }
-  })
+      let closed: StoredAccessRequest | undefined
+      if (pending) {
+        if (!isAccessRequestExpired(pending) && pending.membershipId === membership.membershipId)
+          return { outcome: 'requested', requestId: pending.id, alreadyPending: true }
+        closed = await decideAccessRequest(tx, pending.id, {
+          status: 'closed',
+          decisionReason: isAccessRequestExpired(pending)
+            ? ACCESS_REQUEST_EXPIRED_REASON
+            : 'Their organization membership changed after this request was created.',
+        })
+      }
+
+      const target: WorkspaceMembershipTarget = {
+        kind: 'workspace_membership',
+        id: 'member',
+        permission: input.permission,
+      }
+      const row = await insertAccessRequest(
+        tx,
+        {
+          organizationId,
+          requesterId: invitee.id,
+          workspaceId,
+          scopeKey,
+          targetKey: WORKSPACE_MEMBERSHIP_TARGET_KEY,
+          target,
+          targetLabel: `Join ${workspaceName}`,
+          membershipId: membership.membershipId,
+          groupId: null,
+          groupName: null,
+          reason: '',
+          ...accessRequestFilingColumns({ kind: 'user', id: inviterId, name: input.inviterName }),
+          requestContext: null,
+          expiresAt: new Date(Date.now() + WORKSPACE_MEMBERSHIP_REQUEST_TTL_MS),
+        },
+        'other'
+      )
+
+      const source = { ...input.audit, workspaceId, organizationId }
+      if (closed)
+        await recordUseCaseAuditTx(tx, source, {
+          action: AuditAction.PERMISSION_ACCESS_REQUEST_CLOSED,
+          resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
+          resourceId: closed.id,
+          metadata: { target: closed.target, requesterId: invitee.id },
+        })
+      await recordUseCaseAuditTx(tx, source, {
+        action: AuditAction.PERMISSION_ACCESS_REQUEST_CREATED,
+        resourceType: AuditResourceType.PERMISSION_ACCESS_REQUEST,
+        resourceId: row.id,
+        metadata: { target, requesterId: invitee.id, filedBy: { kind: 'user', id: inviterId } },
+      })
+      return { outcome: 'requested', requestId: row.id, alreadyPending: false }
+    },
+    { label: 'access_requests.file_membership' }
+  )
 }
 
 /**

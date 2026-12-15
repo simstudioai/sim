@@ -8,11 +8,9 @@ import { creditsToDollars } from '@/lib/billing/credits/conversion'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import type { WorkspaceUseCaseAuditEntry } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { reconcileWorkspacePermissionCredentials } from '@/lib/workspaces/permissions/management-store'
-import { WorkspaceMembershipInvitationsChangedError } from '@/lib/workspaces/permissions/membership-store'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import { defineAuthorizedAccessRequestAdministrationUseCase } from '@/ee/access-requests/lib/application/authorized-use-case'
 import {
@@ -27,7 +25,7 @@ import {
   prepareAccessRequestPolicy,
 } from '@/ee/access-requests/lib/application/prepare'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
-import { WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
+import { ACCESS_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
 import { decideAccessRequest, isAccessRequestExpired } from '@/ee/access-requests/lib/filing'
 import { loadAccessRequestGroupImpact } from '@/ee/access-requests/lib/impact'
 import {
@@ -333,9 +331,6 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
       return undefined
     return lockMembershipRequest(executor, row, target.data)
   },
-  retryTransaction: (error) =>
-    error instanceof WorkspaceMembershipInvitationsChangedError ||
-    isRetryableTransactionError(error),
   async execute({
     input,
     actor,
@@ -358,7 +353,7 @@ export const resolveAccessRequest = defineAuthorizedAccessRequestAdministrationU
         executor,
         row.id,
         isAccessRequestExpired(row, now)
-          ? { status: 'closed', decisionReason: WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON }
+          ? { status: 'closed', decisionReason: ACCESS_REQUEST_EXPIRED_REASON }
           : { status: 'declined', decisionReason: input.decision.reason, decidedBy: actorUserId },
         now
       )

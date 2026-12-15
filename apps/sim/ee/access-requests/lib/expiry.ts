@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
+import { ACCESS_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
 import { closeExpiredAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const EXPIRY_BATCH_SIZE = 200
@@ -14,11 +14,7 @@ export async function expirePendingAccessRequests(): Promise<{ closed: number }>
   let closed = 0
   while (Date.now() < stopAt) {
     const batch = await db.transaction((tx) =>
-      closeExpiredAccessRequestsTx(
-        tx,
-        WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON,
-        EXPIRY_BATCH_SIZE
-      )
+      closeExpiredAccessRequestsTx(tx, ACCESS_REQUEST_EXPIRED_REASON, EXPIRY_BATCH_SIZE)
     )
     closed += batch
     if (batch < EXPIRY_BATCH_SIZE) break

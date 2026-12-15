@@ -10,7 +10,7 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
-import { withTransactionRetry } from '@/lib/db/transaction'
+import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbClient, DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   type AccessRequestAdministration,
@@ -44,7 +44,7 @@ interface AccessRequestExecution<I, E extends DbOrTx, P, L> extends AccessReques
   executor: E
   prepared: P
   /** What the definition's `lock` hook returned in this transaction; undefined without one. */
-  locked: L | undefined
+  locked: L
 }
 
 interface AccessRequestAuditProjection<I, R> extends AccessRequestCall<I> {
@@ -56,19 +56,16 @@ interface AccessRequestUseCaseDefinition<I, R, A extends Authorization> {
   operation: AccessRequestOperation
   scope(input: I): AccessRequestScope
   projectAudit?(args: A & AccessRequestAuditProjection<I, R>): WorkspaceUseCaseAuditEntry[]
-  /** Work that follows the commit, such as reconciling what the committed change reaches. */
-  afterCommit?(args: AccessRequestCall<I> & { result: R }): Promise<void>
 }
 
 /**
- * A mutation's hooks into its transaction. `lock` runs first, before the organization mutation
+ * A mutation's hooks around its transaction. `lock` runs first, before the organization mutation
  * lock, for locks the platform orders ahead of it; what it returns reaches `execute` as `locked`.
- * `retryTransaction` names the errors after which the whole transaction is worth running again;
- * the last one is answered as a conflict.
+ * `afterCommit` runs once the change and its audit are recorded, for work that follows the commit.
  */
-interface AccessRequestTransactionHooks<I, L> {
+interface AccessRequestTransactionHooks<I, R, L> {
   lock?(args: AccessRequestCall<I> & { executor: DbTransaction }): Promise<L>
-  retryTransaction?(error: unknown): boolean
+  afterCommit?(args: AccessRequestCall<I> & { result: R }): Promise<void>
 }
 
 interface PreparedAccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L>
@@ -89,12 +86,12 @@ type AccessRequestUseCase<I, R, P, E extends DbOrTx, A extends Authorization, L>
 
 type PreparedDefinition<I, R, P, A extends Authorization, L = undefined> =
   | (PreparedAccessRequestUseCase<I, R, P, DbTransaction, A, L> &
-      AccessRequestTransactionHooks<I, L> & { mutation: true })
+      AccessRequestTransactionHooks<I, R, L> & { mutation: true })
   | (PreparedAccessRequestUseCase<I, R, P, DbClient, A, undefined> & { mutation?: false })
 
 type UnpreparedDefinition<I, R, A extends Authorization, L = undefined> =
   | (UnpreparedAccessRequestUseCase<I, R, DbTransaction, A, L> &
-      AccessRequestTransactionHooks<I, L> & { mutation: true })
+      AccessRequestTransactionHooks<I, R, L> & { mutation: true })
   | (UnpreparedAccessRequestUseCase<I, R, DbClient, A, undefined> & { mutation?: false })
 
 type AnyAccessRequestUseCase<I, R, P, A extends Authorization, L> =
@@ -117,13 +114,10 @@ type Authorize<I, A extends Authorization> = (
   expected?: A
 ) => Promise<A>
 
-/** How many times a transaction its definition calls worth retrying runs before a conflict. */
-const TRANSACTION_ATTEMPTS = 5
-
 type Execute<R, E extends DbOrTx, A extends Authorization, L> = (
   authorization: A,
   executor: E,
-  locked: L | undefined
+  locked: L
 ) => Promise<R>
 
 /**
@@ -164,39 +158,8 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
       const initial = await authorize(principal, input)
       const { organizationId } = initial.context
       return runWithOutboundOrganization(organizationId, async () => {
-        let authorization = initial
-        let result: R
-        if (definition.mutation) {
-          const execute = await prepareExecution(definition, call, initial)
-          const { retryTransaction } = definition
-          try {
-            result = await withTransactionRetry(
-              async (executor) => {
-                const locked = await definition.lock?.({ ...call, executor })
-                if (organizationId) await acquireOrganizationMutationLock(executor, organizationId)
-                authorization = await authorize(principal, input, executor, initial)
-                return execute(authorization, executor, locked)
-              },
-              {
-                attempts: TRANSACTION_ATTEMPTS,
-                label: definition.operation.id,
-                retryable: retryTransaction ?? (() => false),
-              }
-            )
-          } catch (error) {
-            if (retryTransaction?.(error))
-              throw new OrchestrationError(
-                'conflict',
-                'This changed while it was saving. Try again.'
-              )
-            throw error
-          }
-        } else {
-          const execute = await prepareExecution(definition, call, initial)
-          result = await execute(initial, db, undefined)
-        }
-        if (definition.afterCommit) await definition.afterCommit({ ...call, result })
-        if (definition.projectAudit) {
+        const recordAudit = (authorization: A, result: R) => {
+          if (!definition.projectAudit) return
           recordProjectedUseCaseAuditEntries(
             definition.operation,
             authorization.context.workspaceId,
@@ -206,6 +169,35 @@ function defineAccessRequestUseCase<I, R, P, A extends Authorization, L>(
             authorization.context.organizationId ?? undefined
           )
         }
+        if (!definition.mutation) {
+          const execute = await prepareExecution(definition, call, initial)
+          const result = await execute(initial, db, undefined)
+          recordAudit(initial, result)
+          return result
+        }
+        const execute = await prepareExecution(definition, call, initial)
+        let authorization = initial
+        let result: R
+        try {
+          result = await withTransactionRetry(
+            async (executor) => {
+              /** A definition without `lock` has `L` of undefined. */
+              const locked = (
+                definition.lock ? await definition.lock({ ...call, executor }) : undefined
+              ) as L
+              if (organizationId) await acquireOrganizationMutationLock(executor, organizationId)
+              authorization = await authorize(principal, input, executor, initial)
+              return execute(authorization, executor, locked)
+            },
+            { label: definition.operation.id }
+          )
+        } catch (error) {
+          if (isRetryableTransactionError(error))
+            throw new OrchestrationError('conflict', 'This changed while it was saving. Try again.')
+          throw error
+        }
+        recordAudit(authorization, result)
+        await definition.afterCommit?.({ ...call, result })
         return result
       })
     },

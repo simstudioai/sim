@@ -22,6 +22,7 @@ import {
 } from '@/ee/access-requests/lib/notification-events'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
+import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestFiler } from '@/ee/access-requests/lib/types'
 
 // The steps every way of filing a request shares: the organization's preference and the filing
@@ -44,6 +45,13 @@ export async function beginAccessRequestFiling(
   await acquirePermissionGroupOrgLock(executor, organizationId, {
     lockTimeoutAlreadyBounded: true,
   })
+}
+
+/** The scope a request is filed in, as its `scope_key` stores it. */
+export function accessRequestScopeKey(scope: AccessRequestScope): string {
+  return scope.kind === 'workspace'
+    ? `workspace:${scope.workspaceId}`
+    : `organization:${scope.organizationId}`
 }
 
 /** The requester's pending request for this target in this scope; at most one exists. */
@@ -74,7 +82,7 @@ export function isAccessRequestExpired(
   return row.expiresAt !== null && row.expiresAt <= now
 }
 
-type AccessRequestDecision = Pick<
+type AccessRequestOutcome = Pick<
   typeof permissionAccessRequest.$inferInsert,
   'status' | 'decisionReason' | 'decidedBy' | 'decision'
 >
@@ -86,36 +94,37 @@ type AccessRequestDecision = Pick<
 async function decideAccessRequestsTx(
   executor: DbTransaction,
   where: SQL,
-  decision: AccessRequestDecision,
+  decision: AccessRequestOutcome,
   now: Date = new Date()
-): Promise<StoredAccessRequest[]> {
+): Promise<string[]> {
+  /** Ids only: removals run this against whatever request columns the schema has so far. */
   const decided = await executor
     .update(permissionAccessRequest)
     .set({ ...decision, decidedAt: now, updatedAt: now })
     .where(where)
-    .returning()
-  for (const batch of chunkArray(decided, MAX_BULK_ENQUEUE_EVENTS))
+    .returning({ id: permissionAccessRequest.id })
+  const ids = decided.map(({ id }) => id)
+  for (const batch of chunkArray(ids, MAX_BULK_ENQUEUE_EVENTS))
     await enqueueOutboxEvents(
       executor,
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
-      batch.map(({ id }) => ({ requestId: id }))
+      batch.map((requestId) => ({ requestId }))
     )
-  return decided
+  return ids
 }
 
-/** {@link decideAccessRequestsTx} for one request, which must exist. */
+/** {@link decideAccessRequestsTx} for one request, which must exist, read back as decided. */
 export async function decideAccessRequest(
   executor: DbTransaction,
   requestId: string,
-  decision: AccessRequestDecision,
+  decision: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<StoredAccessRequest> {
-  const [decided] = await decideAccessRequestsTx(
-    executor,
-    eq(permissionAccessRequest.id, requestId),
-    decision,
-    now
-  )
+  const where = eq(permissionAccessRequest.id, requestId)
+  const [decidedId] = await decideAccessRequestsTx(executor, where, decision, now)
+  const [decided] = decidedId
+    ? await executor.select().from(permissionAccessRequest).where(where).limit(1)
+    : []
   if (!decided) throw new OrchestrationError('not_found', 'Access request not found')
   return decided
 }

@@ -21,7 +21,15 @@ const RETRYABLE_TRANSACTION_CODES = new Set(['40001', '40P01', '55P03'])
 
 const DEFAULT_ATTEMPTS = 3
 
+/**
+ * Thrown by a caller's own fence to ask for the transaction to run again, the way Postgres asks
+ * with a serialization failure: nothing was written, and a fresh attempt may succeed. Extend it
+ * rather than teach each retry loop a new error.
+ */
+export class TransactionRetryRequestedError extends Error {}
+
 export function isRetryableTransactionError(error: unknown): boolean {
+  if (error instanceof TransactionRetryRequestedError) return true
   const code = getPostgresErrorCode(error)
   return code !== undefined && RETRYABLE_TRANSACTION_CODES.has(code)
 }
@@ -32,36 +40,33 @@ export function isRetryableTransactionError(error: unknown): boolean {
  *
  * All three are the database asking the loser to try again, and none leaves
  * partial work behind, so without a retry they surface as a generic 500 for a
- * condition that would have succeeded on a second attempt. Any other error,
- * including the typed domain errors a caller throws to force a rollback,
- * propagates on the first occurrence.
+ * condition that would have succeeded on a second attempt. A caller's own fence
+ * asks for the same by throwing a {@link TransactionRetryRequestedError}. Any
+ * other error, including the typed domain errors a caller throws to force a
+ * rollback, propagates on the first occurrence.
  *
  * Each attempt is its own transaction, so the pooled connection is released
  * between them — pairing a short `lock_timeout` with a retry holds a connection
  * for far less time than a single unbounded wait would.
  *
- * When the attempts are exhausted the original Postgres error propagates;
+ * When the attempts are exhausted the last retryable error propagates;
  * callers that answer HTTP should map it with {@link isRetryableTransactionError}
  * rather than let it become a generic 500.
- *
- * `retryable` widens what is retried, for a caller whose own fence throws a
- * typed "try again" error; it replaces the default rather than adding to it.
  *
  * `fn` must be free of side effects outside the transaction: it can run more
  * than once, and only the committing attempt is durable.
  */
 export async function withTransactionRetry<T>(
   fn: (tx: DbTransaction) => Promise<T>,
-  options: { attempts?: number; label?: string; retryable?: (error: unknown) => boolean } = {}
+  options: { attempts?: number; label?: string } = {}
 ): Promise<T> {
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS
-  const retryable = options.retryable ?? isRetryableTransactionError
 
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await db.transaction(fn)
     } catch (error) {
-      if (attempt >= attempts || !retryable(error)) throw error
+      if (attempt >= attempts || !isRetryableTransactionError(error)) throw error
       logger.warn('Retrying transaction aborted by the database', {
         label: options.label,
         attempt,

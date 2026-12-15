@@ -1,6 +1,11 @@
 import { AuditAction } from '@sim/audit'
 import { db } from '@sim/db'
-import { organizationMemberUsageLimit, permissionGroup, workspace } from '@sim/db/schema'
+import {
+  organizationMemberUsageLimit,
+  permissionAccessRequest,
+  permissionGroup,
+  workspace,
+} from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import {
@@ -31,6 +36,12 @@ import type { AccessRequestRecord, AccessRequestTarget } from '@/lib/api/contrac
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import { createAccessRequestCatalog } from '@/ee/access-requests/lib/targets'
+
+/** A decision's update returns the request id, and the request is read back decided. */
+function queueDecided(rows: unknown[]) {
+  dbChainMockFns.returning.mockResolvedValueOnce(rows)
+  queueTableRows(permissionAccessRequest, rows)
+}
 
 const hoistedMocks = vi.hoisted(() => ({
   authorize: vi.fn(),
@@ -311,9 +322,7 @@ describe('permission request review', () => {
         input: { ...input, decision: { action: 'apply', expectedFingerprint: before.fingerprint } },
       })
     ).rejects.toThrow('turned off')
-    dbChainMockFns.returning.mockResolvedValueOnce([
-      stored({ status: 'declined', decisionReason: 'Use the existing provider.' }),
-    ])
+    queueDecided([stored({ status: 'declined', decisionReason: 'Use the existing provider.' })])
     const result = await resolveAccessRequest.execute({
       principal,
       input: { ...input, decision: { action: 'decline', reason: 'Use the existing provider.' } },
@@ -327,7 +336,7 @@ describe('permission request review', () => {
     'attributes a declined request to its stored scope %s',
     async (workspaceId) => {
       mocks.stored.mockResolvedValue(stored({ workspaceId }))
-      dbChainMockFns.returning.mockResolvedValueOnce([stored({ workspaceId, status: 'declined' })])
+      queueDecided([stored({ workspaceId, status: 'declined' })])
       await resolveAccessRequest.execute({
         principal,
         input: { ...input, decision: { action: 'decline', reason: 'Use the existing provider.' } },
@@ -399,7 +408,7 @@ describe('member limit review', () => {
       canApply: true,
     })
     queueLimit(2000)
-    dbChainMockFns.returning.mockResolvedValueOnce([
+    queueDecided([
       stored({
         workspaceId: null,
         status: 'fulfilled',

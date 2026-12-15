@@ -41,7 +41,12 @@ export interface WorkspaceMembershipTarget {
 /** Every target a stored request may hold: the requestable ones and those filed by other flows. */
 export type StoredAccessRequestTarget = AccessRequestTarget | WorkspaceMembershipTarget
 
-export const WORKSPACE_MEMBERSHIP_TARGET_KEY = 'workspace_membership:member'
+/** Every membership request has this key, whatever permission it asks for. */
+export const WORKSPACE_MEMBERSHIP_TARGET_KEY = getAccessRequestTargetKey({
+  kind: 'workspace_membership',
+  id: 'member',
+  permission: 'read',
+})
 
 export function isWorkspaceMembershipTarget(
   target: StoredAccessRequestTarget
