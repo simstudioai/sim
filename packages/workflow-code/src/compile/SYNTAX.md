@@ -59,7 +59,8 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   `json`, `md`, aliases too) with no `${}`, or arrays and objects of those (plain keys, no
   spread); `as const`, `satisfies T` and a `: T` annotation are ignored. In a body (not at the top
   level, which sees no block), an SDK template's `${}` may also read outputs
-  (`` const ask = t`Answer ${start.question}` ``). Every declarator of the statement must qualify,
+  (`` const ask = t`Answer ${start.question}` ``); anywhere, it may read a literal const declared
+  above it, or a field of one (`` t`${H.url}/v1` ``). Every declarator of the statement must qualify,
   and its name, a template's tag and each name its `${}` reads must be bound only once in the file
   (no other declaration, param or import, in any scope). A field read of an object or array const
   (`H.url`, `H['a-b']`, `L[0]`, `H.auth.header`) compiles as the value written there; a field it

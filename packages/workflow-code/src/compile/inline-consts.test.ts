@@ -419,6 +419,35 @@ describe('literal consts', () => {
     ])
   })
 
+  it.each([
+    [
+      'a body template const',
+      "const H = { 'a.b': 'x' }",
+      "const P = t`${H['a.b']} ${start.input}`\nconst a = api('A', { url: P })",
+      "const a = api('A', { url: t`x ${start.input}` })",
+    ],
+    [
+      'a top-level template const',
+      "const H = { 'a.b': 'x' }\nconst P = t`${H['a.b']}!`",
+      "const a = api('A', { url: P })",
+      "const a = api('A', { url: t`x!` })",
+    ],
+  ])("writes a const's field read in %s's ${} there", (_, top, body, inlined) => {
+    const withConst = compile(top, `${START}\n${body}`)
+    const written = compile('', `${START}\n${inlined}`)
+    expect(withConst.diagnostics.filter((d) => d.code.startsWith('E_'))).toEqual([])
+    expect(withConst.workflow).toEqual(written.workflow)
+  })
+
+  it("never reads an object literal's __proto__ as a field", () => {
+    const top = "const H = { __proto__: 1, a: 'x' }"
+    const body = `${START}\nconst a = api('A', { url: H.__proto__ })`
+    const result = compile(top, body)
+    expect(result.diagnostics.map((d) => [d.code, d.message])).toEqual([
+      ['E_UNSUPPORTED_SYNTAX', 'H has no field __proto__.'],
+    ])
+  })
+
   it('reads the last of duplicate keys, as JS does', () => {
     const withConst = compile(
       "const H = { url: 'a', url: 'b' }",

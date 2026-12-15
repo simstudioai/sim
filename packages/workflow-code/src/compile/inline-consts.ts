@@ -56,6 +56,8 @@ interface Allowed {
    * `<loop.x>`). Absent, binding counts are not checked.
    */
   bound?: ReadonlyMap<string, readonly number[]>
+  /** The literal consts in scope: a template's `${}` may read one, or a field of one. */
+  consts?: ReadonlySet<string>
 }
 
 /** Whether `name` resolves to the same binding wherever it is read. */
@@ -84,12 +86,12 @@ function isInlinable(node: Node | null | undefined, allowed: Allowed): node is E
         node.tag.type === 'Identifier' &&
         allowed.tags.has(node.tag.name) &&
         bindsOnce(node.tag.name, allowed) &&
-        (node.quasi.expressions.length === 0 ||
-          (allowed.references &&
-            node.quasi.expressions.every((expression) => {
-              const root = referenceRoot(expression)
-              return root !== null && bindsOnce(root, allowed)
-            })))
+        node.quasi.expressions.every((expression) => {
+          const read = chainRoot(expression)
+          if (read.type === 'Identifier' && allowed.consts?.has(read.name)) return true
+          const root = allowed.references ? referenceRoot(expression) : null
+          return root !== null && bindsOnce(root, allowed)
+        })
       )
     case 'UnaryExpression':
       return node.operator === '-' && node.argument.type === 'NumericLiteral'
@@ -156,7 +158,12 @@ function isRead(parent: Node, key: string): boolean {
     case 'ImportDefaultSpecifier':
     case 'ImportNamespaceSpecifier':
     case 'TSTypeReference':
+    case 'UpdateExpression':
       return false
+    case 'AssignmentExpression':
+    case 'ForInStatement':
+    case 'ForOfStatement':
+      return key !== 'left'
     default:
       return true
   }
@@ -183,7 +190,7 @@ function chainRoot(node: Node): Node {
 function readRoot(parent: Node, key: string, child: Node): Identifier | null {
   if (child.type === 'Identifier') return isRead(parent, key) ? child : null
   const root = chainRoot(child)
-  return root !== child && root.type === 'Identifier' ? root : null
+  return root !== child && root.type === 'Identifier' && isRead(parent, key) ? root : null
 }
 
 /** Why a read of a const is refused, and the fix. */
@@ -281,7 +288,11 @@ function fieldOf(
   }
   if (holder.type === 'ObjectExpression') {
     // Like JS, the last property written with the key is the one read.
-    const found = holder.properties.filter((entry) => keyText(entry) === String(key)).at(-1)
+    // An object literal's `__proto__` sets its prototype (or nothing); it is never a field.
+    const found =
+      String(key) === '__proto__'
+        ? undefined
+        : holder.properties.filter((entry) => keyText(entry) === String(key)).at(-1)
     if (found?.type === 'ObjectProperty') return { node: found.value }
     const keys = holder.properties.flatMap((entry) => keyText(entry) ?? [])
     return {
@@ -422,7 +433,11 @@ export function inlineLiteralConsts(
   const placed = new Set<Expression>()
   let over: Node | null = null
   const expanding = new Set<string>()
-  const whyDeclined = (values: ReadonlyMap<string, Expression>, inBody: boolean) => {
+  const whyDeclined = (
+    values: ReadonlyMap<string, Expression>,
+    inBody: boolean,
+    consts: ReadonlySet<string>
+  ) => {
     for (const [name, value] of values) {
       const lines = bound.get(name) ?? []
       if (lines.length !== 1) {
@@ -437,27 +452,30 @@ export function inlineLiteralConsts(
           return `${read}, which ${name}'s template reads, is bound ${boundAt(readLines)}; rename one so ${name} is written at each read.`
         }
       }
-      if (!inBody && !isInlinable(value, { tags, references: false })) {
+      if (!inBody && !isInlinable(value, { tags, references: false, consts })) {
         return `${name}'s template reads names in its \${}, which only a const in the workflow body may; declare ${name} inside the body.`
       }
     }
     return null
   }
-  const inlinable = (statement: Statement, inBody: boolean) => {
+  const inlinable = (statement: Statement, inBody: boolean, consts: ReadonlySet<string>) => {
     if (statement.type !== 'VariableDeclaration' || statement.kind !== 'const') return null
     const values = new Map<string, Expression>()
     for (const declarator of statement.declarations) {
       const init = unwrapType(declarator.init)
-      if (declarator.id.type !== 'Identifier' || !isInlinable(init, { tags, references: true }))
+      if (
+        declarator.id.type !== 'Identifier' ||
+        !isInlinable(init, { tags, references: true, consts })
+      )
         return null
       values.set(declarator.id.name, init)
     }
     for (const [name, value] of values) {
       if (
         bound.get(name)?.length !== 1 ||
-        !isInlinable(value, { tags, references: inBody, bound })
+        !isInlinable(value, { tags, references: inBody, bound, consts })
       ) {
-        const why = whyDeclined(values, inBody)
+        const why = whyDeclined(values, inBody, consts)
         if (why) declined.set(statement, why)
         return null
       }
@@ -471,10 +489,15 @@ export function inlineLiteralConsts(
     let inner = scope
     if (node.type === 'Program' || node.type === 'BlockStatement') {
       const own = new Map<string, Expression>()
+      // The consts a statement's templates may read: those of enclosing scopes and those above it.
+      const known = new Set(scope.keys())
       const kept = node.body.filter((statement, index, body) => {
-        const values = inlinable(statement, node.type === 'BlockStatement')
+        const values = inlinable(statement, node.type === 'BlockStatement', known)
         if (values === null) return true
-        for (const [name, value] of values) own.set(name, value)
+        for (const [name, value] of values) {
+          own.set(name, value)
+          known.add(name)
+        }
         removed.push({ statement, previous: body[index - 1] ?? null })
         return false
       })
