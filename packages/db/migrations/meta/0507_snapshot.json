@@ -1,5 +1,5 @@
 {
-  "id": "c0e68cb1-367f-48df-a92c-956c4ff24992",
+  "id": "8d2839f9-5787-46ee-a44b-fec3585e1034",
   "prevId": "f5103559-9471-4773-ad49-7bc178131513",
   "version": "7",
   "dialect": "postgresql",
@@ -11281,6 +11281,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "report_seen_at": {
+          "name": "report_seen_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "imported_count": {
           "name": "imported_count",
           "type": "integer",
@@ -11913,11 +11919,11 @@
         },
         "glean_import_item_parts_check": {
           "name": "glean_import_item_parts_check",
-          "value": "CASE WHEN \"glean_import_item\".\"kind\" = 'meeting' THEN \"glean_import_item\".\"external_id\" IS NOT DISTINCT FROM \"glean_import_item\".\"summary_external_id\" OR \"glean_import_item\".\"external_id\" IS NOT DISTINCT FROM \"glean_import_item\".\"notes_external_id\" ELSE \"glean_import_item\".\"summary_external_id\" IS NULL AND \"glean_import_item\".\"notes_external_id\" IS NULL END"
+          "value": "CASE WHEN \"glean_import_item\".\"kind\" = 'meeting' THEN (\"glean_import_item\".\"external_id\" IS NOT DISTINCT FROM \"glean_import_item\".\"summary_external_id\" OR \"glean_import_item\".\"external_id\" IS NOT DISTINCT FROM \"glean_import_item\".\"notes_external_id\") AND \"glean_import_item\".\"summary_external_id\" IS DISTINCT FROM \"glean_import_item\".\"notes_external_id\" ELSE \"glean_import_item\".\"summary_external_id\" IS NULL AND \"glean_import_item\".\"notes_external_id\" IS NULL END"
         },
         "glean_import_item_object_check": {
           "name": "glean_import_item_object_check",
-          "value": "(\"glean_import_item\".\"sim_object_id\" IS NULL) = (\"glean_import_item\".\"sim_object_type\" IS NULL) AND (\"glean_import_item\".\"status\" <> 'imported' OR \"glean_import_item\".\"sim_object_id\" IS NOT NULL)"
+          "value": "(\"glean_import_item\".\"sim_object_id\" IS NULL) = (\"glean_import_item\".\"sim_object_type\" IS NULL) AND (\"glean_import_item\".\"sim_object_id\" IS NULL) = (\"glean_import_item\".\"sim_revision\" IS NULL) AND (\"glean_import_item\".\"status\" <> 'imported' OR \"glean_import_item\".\"sim_object_id\" IS NOT NULL)"
         },
         "glean_import_item_conflict_check": {
           "name": "glean_import_item_conflict_check",

@@ -2625,6 +2625,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'destinations',
     'firstImportedAt',
     'lastRunCompletedAt',
+    'reportSeenAt',
     'importedCount',
     'failedCount',
     'lastRemindedAt',

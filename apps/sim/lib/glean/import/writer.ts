@@ -59,12 +59,19 @@ export type GleanWriteResult =
       outcome: 'created' | 'updated'
       object: SimObjectRef
       extraObjects?: GleanExtraObject[]
+      /** What this write left out. It replaces what an earlier write said; none means nothing was. */
       notes?: GleanImportNote[]
     }
   /** Sim already holds this version. */
   | { outcome: 'unchanged'; extraObjects?: GleanExtraObject[] }
   /** The person edited the object, so Glean's version went into a separate copy beside it. */
-  | { outcome: 'conflict_copy'; copy: SimObjectRef; extraObjects?: GleanExtraObject[] }
+  | {
+      outcome: 'conflict_copy'
+      copy: SimObjectRef
+      extraObjects?: GleanExtraObject[]
+      /** What the copy left out. It replaces what an earlier write said. */
+      notes?: GleanImportNote[]
+    }
   /** The person edited the object, and it was left exactly as they made it. */
   | { outcome: 'kept_sim_edit'; extraObjects?: GleanExtraObject[] }
   /** The person deleted the object. It is never written again. */
@@ -89,6 +96,15 @@ export interface GleanItemWriter<K extends GleanItemKind, Staged = undefined> {
   /** Undoes `stage` when the transaction did not commit. */
   discard?(staged: Staged): Promise<void>
 }
+
+/** Outcomes that say what became of a Sim object the item already has. */
+const OUTCOMES_OF_AN_IMPORTED_ITEM: ReadonlySet<GleanWriteResult['outcome']> = new Set([
+  'updated',
+  'unchanged',
+  'conflict_copy',
+  'kept_sim_edit',
+  'deleted_in_sim',
+])
 
 type GleanItemRecord = typeof gleanImportItem.$inferInsert
 
@@ -127,7 +143,9 @@ export interface GleanLedgerContext {
  * rules that protect a person's work hold for all of them: an edit made in Sim is never taken for
  * the import's own write, an item deleted in Sim is final, and an imported item stays imported.
  *
- * @throws If the item was deleted in Sim. Nothing may be written for it again, so no outcome is valid.
+ * @throws If the outcome cannot follow the item's status: anything at all for an item deleted in
+ * Sim, an outcome about an existing Sim object for an item that has none, or a second object for
+ * an item that has one. Recording any of them would lose track of an item or of an object.
  */
 export function ledgerUpdateFor(
   result: GleanWriteResult,
@@ -136,10 +154,17 @@ export function ledgerUpdateFor(
   if (context.status === 'deleted_in_sim') {
     throw new Error('An item deleted in Sim is never written again')
   }
+  const wasImported = context.status === 'imported'
+  if (!wasImported && OUTCOMES_OF_AN_IMPORTED_ITEM.has(result.outcome)) {
+    throw new Error(`An item that was never imported cannot be ${result.outcome}`)
+  }
+  if (wasImported && result.outcome === 'created') {
+    throw new Error('An imported item already has its Sim object')
+  }
   const base = { settledRunId: context.runId, updatedAt: context.now }
   const settled = { ...base, handledVersionKey: context.versionKey }
   const unlessImported = (status: GleanItemStatus): GleanItemStatus =>
-    context.status === 'imported' ? 'imported' : status
+    wasImported ? 'imported' : status
   const extras = (extraObjects?: GleanExtraObject[]) =>
     extraObjects === undefined ? {} : { extraObjects }
 
@@ -149,7 +174,7 @@ export function ledgerUpdateFor(
       return {
         ...settled,
         ...extras(result.extraObjects),
-        ...(result.notes === undefined ? {} : { notes: result.notes }),
+        notes: result.notes ?? [],
         status: 'imported',
         reason: null,
         detail: null,
@@ -165,6 +190,7 @@ export function ledgerUpdateFor(
       return {
         ...settled,
         ...extras(result.extraObjects),
+        notes: result.notes ?? [],
         reason: GLEAN_EDITED_IN_SIM_REASON,
         detail: null,
         conflictObjectId: result.copy.id,

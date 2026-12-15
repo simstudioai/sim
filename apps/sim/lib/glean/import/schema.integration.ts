@@ -107,6 +107,22 @@ describe('a meeting is recorded or imported, never between', () => {
     }
   )
 
+  it.each([
+    ['closed by someone', { endedBy: 'owner' as const }],
+    ['waiting for a summary', { summaryRequestId: 'request-1' }],
+    ['with time recorded', { recordedMs: 1 }],
+    ['with time billed', { billedMs: 1 }],
+    ['with a speech model', { sttModel: 'test' }],
+    ['with a heartbeat', { lastHeartbeatAt: new Date() }],
+  ])('refuses an imported meeting %s, which only a recording has', async (_, values) => {
+    const write = addMeeting(
+      { userId: owner, organizationId },
+      { ...imported, importExternalId: generateId(), ...values }
+    )
+
+    expect(await refusedBy(write)).toBe('meeting_origin_check')
+  })
+
   it('refuses an import source without the ID it was imported under', async () => {
     const write = addMeeting({ userId: owner, organizationId }, imported)
 
@@ -196,6 +212,16 @@ describe('one record per Glean item', () => {
       'a meeting whose ID is neither of its parts',
       { kind: 'meeting', section: 'meeting', summaryExternalId: 'summary-1' },
     ],
+    [
+      'a meeting whose summary and notes are the same Glean item',
+      {
+        kind: 'meeting',
+        section: 'meeting',
+        externalId: 'part-1',
+        summaryExternalId: 'part-1',
+        notesExternalId: 'part-1',
+      },
+    ],
     ['a document that claims a meeting part', { notesExternalId: 'notes-1' }],
   ])('refuses %s, which no listing could find again', async (_, values) => {
     const write = db.insert(gleanImportItem).values(item(values))
@@ -213,8 +239,14 @@ describe('one record per Glean item', () => {
     expect(await refusedBy(write)).toBe('glean_import_item_section_check')
   })
 
-  it('refuses an imported item that names no Sim object', async () => {
-    const write = db.insert(gleanImportItem).values(item({ status: 'imported' }))
+  it.each([
+    ['an imported item that names no Sim object', { status: 'imported' as const }],
+    [
+      'a Sim object with no revision to tell a later edit by',
+      { simObjectType: 'workspace_file', simObjectId: 'wf_1' },
+    ],
+  ])('refuses %s', async (_, values) => {
+    const write = db.insert(gleanImportItem).values(item(values))
 
     expect(await refusedBy(write)).toBe('glean_import_item_object_check')
   })
@@ -265,6 +297,7 @@ describe('what outlives what', () => {
       status: 'imported',
       simObjectType: 'meeting',
       simObjectId: meetingId,
+      simRevision: '1',
     })
     await db.insert(gleanImportItem).values(row)
 

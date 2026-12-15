@@ -10647,6 +10647,8 @@ export const gleanImport = pgTable(
     destinations: jsonb('destinations').$type<Record<string, string>>().notNull().default({}),
     firstImportedAt: timestamp('first_imported_at'),
     lastRunCompletedAt: timestamp('last_run_completed_at'),
+    /** When they last opened their report. A run that finished after it is news to them. */
+    reportSeenAt: timestamp('report_seen_at'),
     /** Items that have a Sim object, counted from the items when a run ends. */
     importedCount: integer('imported_count').notNull().default(0),
     /** Items whose last attempt failed, counted from the items when a run ends. */
@@ -10823,11 +10825,11 @@ export const gleanImportItem = pgTable(
     /** A meeting is known by its parts, and its own ID is always one of them. */
     check(
       'glean_import_item_parts_check',
-      sql`CASE WHEN ${table.kind} = 'meeting' THEN ${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
+      sql`CASE WHEN ${table.kind} = 'meeting' THEN (${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId}) AND ${table.summaryExternalId} IS DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
     ),
     check(
       'glean_import_item_object_check',
-      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL)`
+      sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL)`
     ),
     check(
       'glean_import_item_conflict_check',

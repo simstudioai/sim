@@ -24,6 +24,7 @@ describe('ledgerUpdateFor', () => {
       simObjectId: 'wf_1',
       simRevision: '3',
       contentHash: 'a1',
+      notes: [],
       importedAt: now,
       handledVersionKey: 'v2',
       settledRunId: 'run-1',
@@ -52,6 +53,18 @@ describe('ledgerUpdateFor', () => {
     })
   })
 
+  it('drops a warning the latest write no longer earns, and keeps it when nothing was written', () => {
+    expect(ledgerUpdateFor({ outcome: 'updated', object: file }, imported).notes).toEqual([])
+    expect(ledgerUpdateFor({ outcome: 'unchanged' }, imported)).not.toHaveProperty('notes')
+    expect(ledgerUpdateFor({ outcome: 'kept_sim_edit' }, imported)).not.toHaveProperty('notes')
+  })
+
+  it('reports what a conflict copy left out', () => {
+    const result: GleanWriteResult = { outcome: 'conflict_copy', copy, notes: ['layout_lost'] }
+
+    expect(ledgerUpdateFor(result, imported).notes).toEqual(['layout_lost'])
+  })
+
   it('makes an item deleted in Sim final for the version it was found deleted at', () => {
     expect(ledgerUpdateFor({ outcome: 'deleted_in_sim' }, imported)).toMatchObject({
       status: 'deleted_in_sim',
@@ -71,6 +84,24 @@ describe('ledgerUpdateFor', () => {
       )
     }
   )
+
+  it.each<GleanWriteResult>([
+    { outcome: 'unchanged' },
+    { outcome: 'kept_sim_edit' },
+    { outcome: 'conflict_copy', copy },
+    { outcome: 'updated', object: file },
+  ])(
+    'refuses $outcome for an item that has no Sim object, which would settle it unseen',
+    (result) => {
+      expect(() => ledgerUpdateFor(result, fresh)).toThrow('never imported')
+    }
+  )
+
+  it('refuses a second Sim object for an imported item, which would orphan the first', () => {
+    expect(() => ledgerUpdateFor({ outcome: 'created', object: file }, imported)).toThrow(
+      'already has its Sim object'
+    )
+  })
 
   it.each<GleanWriteResult>([
     { outcome: 'waiting', reason: 'rate_limited' },
