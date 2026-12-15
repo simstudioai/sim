@@ -1,6 +1,7 @@
 export {
   jamfComputerAddedTrigger,
   jamfComputerInventoryCompletedTrigger,
+  jamfComputerPatchPolicyCompletedTrigger,
   jamfComputerPolicyFinishedTrigger,
   jamfDeviceAddedToDepTrigger,
   jamfMobileDeviceCommandCompletedTrigger,

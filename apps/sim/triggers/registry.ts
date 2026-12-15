@@ -380,6 +380,7 @@ import {
 import {
   jamfComputerAddedTrigger,
   jamfComputerInventoryCompletedTrigger,
+  jamfComputerPatchPolicyCompletedTrigger,
   jamfComputerPolicyFinishedTrigger,
   jamfDeviceAddedToDepTrigger,
   jamfMobileDeviceCommandCompletedTrigger,
@@ -1028,6 +1029,7 @@ export const TRIGGER_REGISTRY: TriggerRegistry = {
   jamf_computer_added: jamfComputerAddedTrigger,
   jamf_computer_inventory_completed: jamfComputerInventoryCompletedTrigger,
   jamf_computer_policy_finished: jamfComputerPolicyFinishedTrigger,
+  jamf_computer_patch_policy_completed: jamfComputerPatchPolicyCompletedTrigger,
   jamf_mobile_device_enrolled: jamfMobileDeviceEnrolledTrigger,
   jamf_mobile_device_unenrolled: jamfMobileDeviceUnenrolledTrigger,
   jamf_mobile_device_command_completed: jamfMobileDeviceCommandCompletedTrigger,
