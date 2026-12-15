@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { webhook as webhookTable, workflow as workflowTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { and, eq, inArray, or } from 'drizzle-orm'
 import { type NextRequest, NextResponse } from 'next/server'
@@ -111,7 +112,7 @@ async function renewSubscription(
 
   const accessToken = await getCredentialAccessToken(credentialId, requestId)
   if (!accessToken) {
-    logger.error(`Failed to get access token for webhook ${webhook.id}`)
+    logger.error('Failed to get access token for webhook', { webhookId: webhook.id })
     return false
   }
 
@@ -234,9 +235,9 @@ async function renewExpiringSubscriptions(): Promise<{
       )
     )
 
-  logger.info(
-    `Found ${webhooksWithWorkflows.length} active renewable webhooks, checking for expiring subscriptions`
-  )
+  logger.info('Checking active renewable webhooks for expiring subscriptions', {
+    webhookCount: webhooksWithWorkflows.length,
+  })
 
   /** Renew any subscription expiring within the next 48 hours. */
   const renewalThreshold = new Date(Date.now() + 48 * 60 * 60 * 1000)
@@ -276,7 +277,10 @@ async function renewExpiringSubscriptions(): Promise<{
         else totalFailed++
       })
       .catch((error) => {
-        logger.error(`Error renewing subscription for webhook ${webhook.id}:`, error)
+        logger.error('Error renewing webhook subscription', {
+          webhookId: webhook.id,
+          error: getErrorMessage(error),
+        })
         totalFailed++
       })
       .finally(() => {
@@ -292,9 +296,11 @@ async function renewExpiringSubscriptions(): Promise<{
 
   await Promise.allSettled(running)
 
-  logger.info(
-    `Webhook subscription renewal job completed. Checked: ${totalChecked}, Renewed: ${totalRenewed}, Failed: ${totalFailed}`
-  )
+  logger.info('Webhook subscription renewal job completed', {
+    checked: totalChecked,
+    renewed: totalRenewed,
+    failed: totalFailed,
+  })
 
   return {
     checked: totalChecked,

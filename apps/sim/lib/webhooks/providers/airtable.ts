@@ -163,6 +163,23 @@ async function readAirtableCursor(
   return { found: true, cursor: toCursor(toRecord(row.providerConfig).externalWebhookCursor) }
 }
 
+/**
+ * Airtable could not list a ping's payloads for now (429, 5xx, or a dropped connection) before
+ * any were claimed. Its code is one the webhook job's setup boundary treats as retryable
+ * infrastructure, so the job requeues the ping and releases its idempotency claim instead of
+ * completing it as an empty batch that a redelivery would then be deduplicated against.
+ */
+class AirtablePayloadsUnavailableError extends Error {
+  readonly code = 'SERVICE_OVERLOADED'
+
+  constructor(cause: unknown) {
+    super(typeof cause === 'string' ? cause : 'Airtable /payloads request failed', {
+      cause: typeof cause === 'string' ? undefined : cause,
+    })
+    this.name = 'AirtablePayloadsUnavailableError'
+  }
+}
+
 function toCursor(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) ? value : null
 }
@@ -228,10 +245,12 @@ async function registerAirtableWebhook({
 
   if (!response.ok || record.error) {
     const errorMessage = airtableErrorMessage(responseBody)
-    logger.error(
-      `Failed to create webhook in Airtable for webhook ${webhookId}. Status: ${response.status}`,
-      { requestId, message: errorMessage }
-    )
+    logger.error('Failed to create Airtable webhook', {
+      requestId,
+      webhookId,
+      status: response.status,
+      message: errorMessage,
+    })
 
     if (response.status === 404) {
       throw new Error(
@@ -340,14 +359,18 @@ async function renewAirtableWebhook({
 
   const accessToken = await getCredentialAccessToken(credentialId, requestId)
   if (!accessToken) {
-    logger.error(`Failed to get access token for Airtable webhook ${webhookRecord.id}`)
+    logger.error('Failed to get access token for Airtable webhook', {
+      requestId,
+      webhookId: webhookRecord.id,
+    })
     return false
   }
 
   const state = await getAirtableHookState(baseId, externalId, accessToken)
   if (state.kind === 'unknown') {
-    logger.warn(`Could not list Airtable webhooks for webhook ${webhookRecord.id}`, {
+    logger.warn('Could not list Airtable webhooks', {
       requestId,
+      webhookId: webhookRecord.id,
       status: state.status,
     })
     return false
@@ -365,12 +388,14 @@ async function renewAirtableWebhook({
       body: JSON.stringify({ enable: true }),
     })
     if (enabled.ok) {
-      logger.warn(`Re-enabled notifications for Airtable webhook ${webhookRecord.id}`, {
+      logger.warn('Re-enabled notifications for Airtable webhook', {
         requestId,
+        webhookId: webhookRecord.id,
       })
     } else {
-      logger.error(`Failed to re-enable notifications for Airtable webhook ${webhookRecord.id}`, {
+      logger.error('Failed to re-enable notifications for Airtable webhook', {
         requestId,
+        webhookId: webhookRecord.id,
         status: enabled.status,
       })
       delivering = false
@@ -394,8 +419,9 @@ async function renewAirtableWebhook({
     if (expirationTime) {
       await saveForHook(webhookRecord.id, externalId, { subscriptionExpiration: expirationTime })
     }
-    logger.info(`Refreshed Airtable webhook for webhook ${webhookRecord.id}`, {
+    logger.info('Refreshed Airtable webhook', {
       requestId,
+      webhookId: webhookRecord.id,
       expirationTime,
     })
     return delivering
@@ -404,14 +430,16 @@ async function renewAirtableWebhook({
     return recreateAirtableWebhook(webhookRecord, externalId, accessToken, requestId)
   }
   if (status === 429 || status >= 500) {
-    logger.warn(`Airtable refresh for webhook ${webhookRecord.id} failed; retrying next run`, {
+    logger.warn('Airtable webhook refresh failed; retrying next run', {
       requestId,
+      webhookId: webhookRecord.id,
       status,
       message,
     })
   } else {
-    logger.error(`Airtable refused to refresh webhook ${webhookRecord.id}`, {
+    logger.error('Airtable refused to refresh webhook', {
       requestId,
+      webhookId: webhookRecord.id,
       status,
       message,
     })
@@ -434,8 +462,9 @@ async function recreateAirtableWebhook(
   const config = webhookRecord.providerConfig
   const { baseId, tableId } = parseAirtableIds(config)
   if (!baseId || !tableId) {
-    logger.error(`Airtable webhook ${webhookRecord.id} lapsed and has no valid table ID`, {
+    logger.error('Lapsed Airtable webhook has no valid table ID', {
       requestId,
+      webhookId: webhookRecord.id,
     })
     return false
   }
@@ -457,35 +486,50 @@ async function recreateAirtableWebhook(
     webhookId: webhookRecord.id,
     requestId,
   }).catch((error: unknown) => {
-    logger.error(`Failed to recreate Airtable webhook for webhook ${webhookRecord.id}`, {
+    logger.error('Failed to recreate Airtable webhook', {
       requestId,
+      webhookId: webhookRecord.id,
       error: getErrorMessage(error),
     })
     return null
   })
   if (!registration) return false
 
-  const saved = await saveForHook(webhookRecord.id, externalId, {
-    externalId: registration.externalId,
-    [MAC_SECRET_KEY]: registration.macSecret,
-    subscriptionExpiration: registration.expirationTime,
-    externalWebhookCursor: null,
-  })
+  // An unsaved replacement would hold one of the integration's two per-base slots forever.
+  const removeReplacement = () =>
+    deleteAirtableWebhookById(baseId, registration.externalId, accessToken).catch(() => undefined)
+
+  let saved: boolean
+  try {
+    saved = await saveForHook(webhookRecord.id, externalId, {
+      externalId: registration.externalId,
+      [MAC_SECRET_KEY]: registration.macSecret,
+      subscriptionExpiration: registration.expirationTime,
+      externalWebhookCursor: null,
+    })
+  } catch (error) {
+    await removeReplacement()
+    throw error
+  }
   if (!saved) {
     logger.warn(
-      `Airtable webhook ${webhookRecord.id} changed or was retired while it was being recreated; removing the replacement`,
-      { requestId, externalId: registration.externalId }
+      'Airtable webhook changed or was retired while being recreated; removed the replacement',
+      {
+        requestId,
+        webhookId: webhookRecord.id,
+        externalId: registration.externalId,
+      }
     )
-    await deleteAirtableWebhookById(baseId, registration.externalId, accessToken).catch(
-      () => undefined
-    )
+    await removeReplacement()
     return false
   }
 
-  logger.warn(
-    `Recreated Airtable webhook for webhook ${webhookRecord.id}; changes made while it was disabled were not delivered`,
-    { requestId, previousExternalId: externalId, externalId: registration.externalId }
-  )
+  logger.warn('Recreated Airtable webhook; changes made while it was disabled were not delivered', {
+    requestId,
+    webhookId: webhookRecord.id,
+    previousExternalId: externalId,
+    externalId: registration.externalId,
+  })
   return true
 }
 
@@ -504,22 +548,28 @@ async function fetchAndProcessAirtablePayloads(
   const config = toRecord(webhookData.providerConfig)
   const { baseId, externalId } = parseAirtableIds(config)
   if (!baseId || !externalId) {
-    logger.error(`Missing baseId or externalId for Airtable webhook ${webhookData.id}`, {
+    logger.error('Airtable webhook is missing its base or webhook ID', {
       requestId,
+      webhookId: webhookData.id,
     })
     return
   }
 
   const credentialId = toStringOrNull(config.credentialId)
   if (!credentialId) {
-    logger.error(`Missing credentialId for Airtable webhook ${webhookData.id}`, { requestId })
+    logger.error('Airtable webhook is missing its credential', {
+      requestId,
+      webhookId: webhookData.id,
+    })
     return
   }
 
   const accessToken = await getCredentialAccessToken(credentialId, requestId)
   if (!accessToken) {
-    logger.error(`Failed to obtain Airtable access token via credential ${credentialId}`, {
+    logger.error('Failed to get access token for Airtable webhook', {
       requestId,
+      webhookId: webhookData.id,
+      credentialId,
     })
     return
   }
@@ -534,26 +584,34 @@ async function fetchAndProcessAirtablePayloads(
     const url = new URL(`${AIRTABLE_API_BASE}/bases/${baseId}/webhooks/${externalId}/payloads`)
     if (cursor !== null) url.searchParams.set('cursor', String(cursor))
 
-    let responseBody: Record<string, unknown>
+    let response: Response
     try {
-      const response = await outboundFetch(url.toString(), {
+      response = await outboundFetch(url.toString(), {
         method: 'GET',
         headers: { Authorization: `Bearer ${accessToken}` },
       })
-      responseBody = toRecord(await response.json().catch(() => null))
-      if (!response.ok || responseBody.error) {
-        logger.error(`Airtable /payloads request failed (page ${pagesRead})`, {
-          requestId,
-          webhookId: webhookData.id,
-          status: response.status,
-          error: airtableErrorMessage(responseBody),
-        })
-        break
-      }
     } catch (fetchError) {
-      logger.error(`Network error calling Airtable /payloads for webhook ${webhookData.id}`, {
+      if (allPayloads.length === 0) throw new AirtablePayloadsUnavailableError(fetchError)
+      logger.warn('Airtable payload listing failed; later payloads wait for the next ping', {
         requestId,
+        webhookId: webhookData.id,
+        page: pagesRead,
         error: getErrorMessage(fetchError),
+      })
+      break
+    }
+    const responseBody = toRecord(await response.json().catch(() => null))
+    if (!response.ok || responseBody.error) {
+      const transient = response.status === 429 || response.status >= 500
+      if (transient && allPayloads.length === 0) {
+        throw new AirtablePayloadsUnavailableError(`Airtable /payloads returned ${response.status}`)
+      }
+      logger.error('Airtable payload listing failed', {
+        requestId,
+        webhookId: webhookData.id,
+        page: pagesRead,
+        status: response.status,
+        error: airtableErrorMessage(responseBody),
       })
       break
     }
@@ -607,13 +665,16 @@ async function fetchAndProcessAirtablePayloads(
   }
 
   const airtableChanges = Array.from(consolidatedChangesMap.values())
-  logger.info(`Consolidated ${airtableChanges.length} Airtable changes from ${pagesRead} pages`, {
+  logger.info('Consolidated Airtable changes', {
     requestId,
     workflowId,
+    changeCount: airtableChanges.length,
+    pagesRead,
     rawPayloadCount: allPayloads.length,
   })
 
-  if (allPayloads.length === 0) return
+  // Error payloads ride along with real changes in `payloads`, but alone they start no run.
+  if (!allPayloads.some((payload) => payload.error !== true)) return
 
   const latestPayload = allPayloads[allPayloads.length - 1]
   return {
@@ -731,10 +792,11 @@ export const airtableHandler: WebhookProviderHandler = {
         ? await getCredentialAccessToken(credentialId, requestId)
         : await getOAuthToken(userId, 'airtable')
       if (!accessToken) {
-        logger.warn(
-          `Could not retrieve Airtable access token for user ${userId}. Cannot create webhook in Airtable.`,
-          { requestId }
-        )
+        logger.warn('Could not get an Airtable access token to create the webhook', {
+          requestId,
+          webhookId: webhookRecord.id,
+          userId,
+        })
         throw new Error(
           'Airtable account connection required. Please connect your Airtable account in the trigger configuration and try again.'
         )
@@ -749,8 +811,9 @@ export const airtableHandler: WebhookProviderHandler = {
         webhookId: String(webhookRecord.id),
         requestId,
       })
-      logger.info(`Successfully created webhook in Airtable for webhook ${webhookRecord.id}.`, {
+      logger.info('Created Airtable webhook', {
         requestId,
+        webhookId: webhookRecord.id,
         airtableWebhookId: registration.externalId,
       })
       return {
@@ -762,8 +825,9 @@ export const airtableHandler: WebhookProviderHandler = {
       }
     } catch (error: unknown) {
       if (error instanceof WebhookDeploymentConfigurationError) throw error
-      logger.error(`Exception during Airtable webhook creation for webhook ${webhookRecord.id}.`, {
+      logger.error('Airtable webhook creation failed', {
         requestId,
+        webhookId: webhookRecord.id,
         message: getErrorMessage(error),
       })
       throw error
@@ -804,8 +868,9 @@ export const airtableHandler: WebhookProviderHandler = {
 
       const credentialId = config.credentialId as string | undefined
       if (!credentialId) {
-        logger.warn(`Missing credentialId for Airtable webhook deletion ${webhookRecord.id}`, {
+        logger.warn('Airtable webhook deletion is missing its credential', {
           requestId,
+          webhookId: webhookRecord.id,
         })
         if (strict) throw new Error('Missing Airtable credentialId for webhook deletion')
         return
@@ -919,10 +984,13 @@ export const airtableHandler: WebhookProviderHandler = {
           responseBody = await airtableResponse.json()
         } catch {}
 
-        logger.warn(
-          `Failed to delete Airtable webhook in Airtable. Status: ${airtableResponse.status}`,
-          { requestId, baseId, externalId: resolvedExternalId, response: responseBody }
-        )
+        logger.warn('Failed to delete Airtable webhook', {
+          requestId,
+          baseId,
+          externalId: resolvedExternalId,
+          status: airtableResponse.status,
+          response: responseBody,
+        })
         if (strict) throw new Error(`Failed to delete Airtable webhook: ${airtableResponse.status}`)
       } else {
         logger.info('Successfully deleted Airtable webhook in Airtable', {

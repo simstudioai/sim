@@ -18,6 +18,7 @@ vi.mock('@/lib/webhooks/provider-subscription-utils', () => ({
     webhook.providerConfig,
 }))
 
+import { isRetryableInfrastructureError } from '@/lib/core/errors/retryable-infrastructure'
 import { airtableHandler } from '@/lib/webhooks/providers/airtable'
 
 const { renewal, formatInput, createSubscription } = airtableHandler
@@ -280,6 +281,19 @@ describe('airtable webhook renewal', () => {
     expect(calls('POST ')).toHaveLength(0)
   })
 
+  it('removes the replacement when saving it fails', async () => {
+    airtableApi({
+      'GET ': () => json({ webhooks: [] }),
+      [`DELETE /${OLD_HOOK}`]: () => json({}),
+      'POST ': created,
+      [`DELETE /${NEW_HOOK}`]: () => json({}),
+    })
+    dbChainMockFns.returning.mockRejectedValueOnce(new Error('connection reset'))
+
+    await expect(renew()).rejects.toThrow('connection reset')
+    expect(calls(`DELETE /${NEW_HOOK}`)).toHaveLength(1)
+  })
+
   it('removes the replacement when the webhook changed while it was being recreated', async () => {
     airtableApi({
       'GET ': () => json({ webhooks: [] }),
@@ -294,32 +308,76 @@ describe('airtable webhook renewal', () => {
   })
 })
 
-describe('airtable payload cursor', () => {
-  it('fails the run when the cursor cannot be saved, instead of skipping it as claimed', async () => {
-    airtableApi({
-      [`GET /${OLD_HOOK}/payloads?cursor=41`]: () =>
-        json({ cursor: 42, mightHaveMore: false, payloads: [{ timestamp: 't1' }] }),
+describe('airtable ping processing', () => {
+  const PAYLOADS = `GET /${OLD_HOOK}/payloads?cursor=41`
+  const runPing = () =>
+    formatInput({
+      webhook: {
+        id: 'hook-1',
+        providerConfig: {
+          baseId: BASE_ID,
+          externalId: OLD_HOOK,
+          credentialId: 'cred-1',
+          externalWebhookCursor: 41,
+        },
+      },
+      workflow: { id: 'workflow-1', userId: 'user-1' },
+      body: {},
+      headers: {},
+      query: {},
+      method: 'POST',
+      requestId: 'request-1',
     })
+  const page = (payloads: unknown[]) => () => json({ cursor: 42, mightHaveMore: false, payloads })
+  const errorPayload = { timestamp: 't0', error: true, code: 'INVALID_FILTERS' }
+  const change = {
+    timestamp: 't1',
+    changedTablesById: {
+      [TABLE_ID]: {
+        changedRecordsById: { recAAAAAAAAAAAAAA: { current: { cellValuesByFieldId: { f: 1 } } } },
+      },
+    },
+  }
+
+  it('fails the run when the cursor cannot be saved, instead of skipping it as claimed', async () => {
+    airtableApi({ [PAYLOADS]: page([change]) })
     dbChainMockFns.returning.mockRejectedValueOnce(new Error('connection reset'))
 
-    await expect(
-      formatInput({
-        webhook: {
-          id: 'hook-1',
-          providerConfig: {
-            baseId: BASE_ID,
-            externalId: OLD_HOOK,
-            credentialId: 'cred-1',
-            externalWebhookCursor: 41,
-          },
-        },
-        workflow: { id: 'workflow-1', userId: 'user-1' },
-        body: {},
-        headers: {},
-        query: {},
-        method: 'POST',
-        requestId: 'request-1',
-      })
-    ).rejects.toThrow('connection reset')
+    await expect(runPing()).rejects.toThrow('connection reset')
+  })
+
+  it.each([
+    ['rate limited', () => json({ errors: [] }, 429)],
+    ['unavailable', () => json({}, 503)],
+    [
+      'unreachable',
+      () => {
+        throw Object.assign(new Error('fetch failed'), { code: 'ECONNRESET' })
+      },
+    ],
+  ])('hands a ping whose payloads are %s back to the job as retryable', async (_, respond) => {
+    airtableApi({ [PAYLOADS]: respond })
+
+    const failure = await runPing().catch((error: unknown) => error)
+
+    expect(isRetryableInfrastructureError(failure)).toBe(true)
+    expect(dbChainMockFns.update).not.toHaveBeenCalled()
+  })
+
+  it('skips a ping whose only payloads are Airtable error payloads', async () => {
+    airtableApi({ [PAYLOADS]: page([errorPayload]) })
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'hook-1' }])
+
+    expect((await runPing()).input).toBeNull()
+  })
+
+  it('keeps an error payload alongside real changes', async () => {
+    airtableApi({ [PAYLOADS]: page([errorPayload, change]) })
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'hook-1' }])
+
+    expect((await runPing()).input).toMatchObject({
+      payloads: [errorPayload, change],
+      airtableChanges: [{ recordId: 'recAAAAAAAAAAAAAA', changedFields: { f: 1 } }],
+    })
   })
 })
