@@ -7897,6 +7897,13 @@ export const TOOL_RUNTIME_SCHEMAS: Record<string, ToolRuntimeSchemaEntry> = {
           minLength: 1,
           maxLength: 255,
         },
+        underPersonId: {
+          description:
+            'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.',
+          type: 'string',
+          minLength: 1,
+          maxLength: 255,
+        },
         cursor: {
           description: 'nextCursor from the previous page of the same query and filters.',
           type: 'string',

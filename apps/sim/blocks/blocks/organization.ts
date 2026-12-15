@@ -280,6 +280,14 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'underPersonId',
+      title: 'Under Person ID',
+      type: 'short-input',
+      placeholder: 'A personId, to list everyone under them',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
       id: 'personId',
       title: 'Person ID',
       type: 'short-input',
@@ -362,6 +370,10 @@ export const OrganizationBlock: BlockConfig = {
     department: { type: 'string', description: 'Search People: part of a department' },
     location: { type: 'string', description: 'Search People: part of a location' },
     managerPersonId: { type: 'string', description: 'Search People: list this person’s reports' },
+    underPersonId: {
+      type: 'string',
+      description: 'Search People: list everyone under this person at any depth',
+    },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },

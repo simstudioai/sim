@@ -613,6 +613,7 @@ describe('people lookup', () => {
       chain: [person('lead', 'Grace Lead', 'Director')],
       reports: [],
       totalReports: 0,
+      orgSize: 0,
     })
     expect(await lookUp({ query: 'ada' })).toEqual({
       person: {
@@ -622,6 +623,7 @@ describe('people lookup', () => {
         email: 'report@example.test',
         managerChain: [{ personId: 'lead', name: 'Grace Lead', title: 'Director' }],
         totalDirectReports: 0,
+        totalOrgSize: 0,
       },
     })
   })

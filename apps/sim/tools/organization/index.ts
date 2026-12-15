@@ -56,7 +56,7 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     person: {
       type: 'json',
       description:
-        'The one matching person with managerChain, directReports and totalDirectReports',
+        'The one matching person with managerChain, directReports, totalDirectReports and totalOrgSize',
     },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same query' },
     note: { type: 'string', description: 'Guidance when no one matches' },

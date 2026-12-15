@@ -56,6 +56,11 @@ const status = z.object({
   retryBlocked: z.boolean(),
   /** People the chart shows from this directory. */
   peopleCount: z.number().int().nonnegative(),
+  /**
+   * People this directory names no manager for, leaders at the top among them. A manager the
+   * directory doesn't hold counts toward `unmatchedManagers` instead.
+   */
+  peopleWithoutManager: z.number().int().nonnegative(),
   /** Distinct manager references the last publish matched to nobody, such as departed managers. */
   unmatchedManagers: z.number().int().nonnegative(),
   /** What the last publish could not take as the source gave it. */
