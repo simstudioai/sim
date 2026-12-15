@@ -24,6 +24,11 @@ import {
   ORGANIZATION_WEBHOOK_DELIVER_EVENT,
   ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
 } from '@/lib/organization-webhooks/events'
+import {
+  bringPendingDeliveriesForwardTx,
+  FAILING_ENDPOINT_PROBE_INTERVAL_MS,
+  scheduleNextProbeTx,
+} from '@/lib/organization-webhooks/schedule'
 import { signOrganizationWebhookBody } from '@/lib/organization-webhooks/signing'
 
 const logger = createLogger('OrganizationWebhookDelivery')
@@ -44,11 +49,6 @@ const RETRY_DELAYS_MS = [
   2 * 60 * 60_000,
   4 * 60 * 60_000,
 ]
-/**
- * While an endpoint is failing, it gets one attempt per this interval: other deliveries wait
- * instead of each spending up to the attempt timeout on a dead endpoint in the shared worker.
- */
-const FAILING_ENDPOINT_PROBE_INTERVAL_MS = 60_000
 /**
  * A failure this long after the endpoint's previous one starts a new failing run rather than
  * extending the current one: longer than the widest retry gap (4 hours plus jitter), so one
@@ -226,14 +226,16 @@ async function sendAttempt(
   handlerSignal: AbortSignal
 ): Promise<AttemptOutcome> {
   const signal = AbortSignal.any([handlerSignal, AbortSignal.timeout(ATTEMPT_TIMEOUT_MS)])
-  const resolved = await validateUrlWithDNS(target.url, 'url', 'configuredEndpoint', { signal })
-  handlerSignal.throwIfAborted()
-  if (!resolved.isValid) return { ok: false, status: null, error: resolved.error }
-
   const body = JSON.stringify(target.payload)
-  const timestamp = Math.floor(Date.now() / 1000)
   const secrets = await signingSecrets(target, new Date())
   try {
+    const resolved = await validateUrlWithDNS(target.url, 'url', 'configuredEndpoint', { signal })
+    handlerSignal.throwIfAborted()
+    if (!resolved.isValid) {
+      if (signal.aborted) throw signal.reason
+      return { ok: false, status: null, error: resolved.error }
+    }
+    const timestamp = Math.floor(Date.now() / 1000)
     const response = await secureFetchWithPinnedIP(target.url, resolved.resolvedIP, {
       profile: 'configuredEndpoint',
       method: 'POST',
@@ -296,12 +298,14 @@ async function recordSuccessfulAttempt(
 ): Promise<void> {
   await db.transaction(async (tx) => {
     // Locks the endpoint first, like every writer of both, and only while it has state to clear.
-    await tx
+    // A result from a URL the endpoint no longer has says nothing about the endpoint.
+    const [cleared] = await tx
       .update(organizationWebhookEndpoint)
       .set({ lastSuccessAt: attemptedAt, failingSince: null, lastFailureAt: null })
       .where(
         and(
           eq(organizationWebhookEndpoint.id, target.endpointId),
+          eq(organizationWebhookEndpoint.url, target.url),
           or(
             isNotNull(organizationWebhookEndpoint.failingSince),
             isNull(organizationWebhookEndpoint.lastSuccessAt),
@@ -312,6 +316,7 @@ async function recordSuccessfulAttempt(
           )
         )
       )
+      .returning({ id: organizationWebhookEndpoint.id })
     await tx
       .update(organizationWebhookDelivery)
       .set({
@@ -330,6 +335,10 @@ async function recordSuccessfulAttempt(
           inArray(organizationWebhookDelivery.status, ['pending', 'cancelled'])
         )
       )
+    // The endpoint recovered: the deliveries held behind it go out now rather than on their holds.
+    if (cleared && target.failingSince) {
+      await bringPendingDeliveriesForwardTx(tx, target.endpointId, attemptedAt, 'all')
+    }
   })
 }
 
@@ -402,25 +411,30 @@ async function recordFailedAttempt(
   attemptedAt: Date
 ): Promise<DeliveryRetry | null> {
   return db.transaction(async (tx) => {
-    const [endpoint] = await tx
-      .update(organizationWebhookEndpoint)
-      .set({
-        failingSince: sql`case
+    const [current] = await tx
+      .select({ status: organizationWebhookEndpoint.status, url: organizationWebhookEndpoint.url })
+      .from(organizationWebhookEndpoint)
+      .where(eq(organizationWebhookEndpoint.id, target.endpointId))
+      .for('update')
+    const active = current?.status === 'active'
+    // A failure at a URL the endpoint no longer has is the delivery's alone.
+    const [endpoint] =
+      !active || current.url !== target.url
+        ? []
+        : await tx
+            .update(organizationWebhookEndpoint)
+            .set({
+              failingSince: sql`case
           when ${organizationWebhookEndpoint.failingSince} is null
             or ${organizationWebhookEndpoint.lastFailureAt} is null
             or ${organizationWebhookEndpoint.lastFailureAt} < ${new Date(attemptedAt.getTime() - FAILING_RUN_GAP_MS).toISOString()}::timestamp
           then ${attemptedAt.toISOString()}::timestamp
           else ${organizationWebhookEndpoint.failingSince}
         end`,
-        lastFailureAt: attemptedAt,
-      })
-      .where(
-        and(
-          eq(organizationWebhookEndpoint.id, target.endpointId),
-          eq(organizationWebhookEndpoint.status, 'active')
-        )
-      )
-      .returning({ failingSince: organizationWebhookEndpoint.failingSince })
+              lastFailureAt: attemptedAt,
+            })
+            .where(eq(organizationWebhookEndpoint.id, target.endpointId))
+            .returning({ failingSince: organizationWebhookEndpoint.failingSince })
 
     const attempts = target.attempts + 1
     const next = await nextAttemptDelay(
@@ -431,11 +445,11 @@ async function recordFailedAttempt(
       attemptedAt
     )
     const retryAt = new Date(attemptedAt.getTime() + next.delayMs)
-    const retrying = Boolean(endpoint) && retryAt < target.expiresAt
+    const retrying = active && retryAt < target.expiresAt
     const [recorded] = await tx
       .update(organizationWebhookDelivery)
       .set({
-        status: retrying ? 'pending' : endpoint ? 'failed' : 'cancelled',
+        status: retrying ? 'pending' : active ? 'failed' : 'cancelled',
         attempts,
         lastAttemptAt: attemptedAt,
         lastResponseStatus: outcome.status,
@@ -450,7 +464,13 @@ async function recordFailedAttempt(
         )
       )
       .returning({ id: organizationWebhookDelivery.id })
-    if (!recorded || !endpoint?.failingSince) return null
+    if (!recorded) return null
+    if (!retrying && endpoint?.failingSince) {
+      await scheduleNextProbeTx(tx, target.endpointId, attemptedAt)
+    }
+    if (!endpoint?.failingSince) {
+      return retrying ? { retryInMs: retryAt.getTime() - Date.now(), consumeAttempt: true } : null
+    }
 
     if (attemptedAt.getTime() - endpoint.failingSince.getTime() >= DISABLE_AFTER_FAILING_MS) {
       await disableFailingEndpointTx(tx, target, attemptedAt)
@@ -573,6 +593,9 @@ export async function attemptOrganizationWebhookDelivery(
   }
   if (now >= target.expiresAt) {
     await closeDelivery(target.id, 'failed', now)
+    if (target.failingSince) {
+      await scheduleNextProbeTx(db, target.endpointId, now)
+    }
     return null
   }
   if (target.failingSince && !(await claimProbe(target, now))) {

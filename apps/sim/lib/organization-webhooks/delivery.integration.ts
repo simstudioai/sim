@@ -24,6 +24,24 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 
 const plan = vi.hoisted(() => ({ entitled: true }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+/** A host whose DNS lookup never answers, for the attempt deadline. */
+const HANGING_DNS_HOST = 'dns-hangs.webhook-delivery.test'
+vi.mock('@/lib/core/security/input-validation.server', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/core/security/input-validation.server')>()
+  return {
+    ...actual,
+    validateUrlWithDNS: (...args: Parameters<typeof actual.validateUrlWithDNS>) => {
+      const [url, , , options] = args
+      if (!url?.includes(HANGING_DNS_HOST)) return actual.validateUrlWithDNS(...args)
+      return new Promise<never>((_, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(options.signal?.reason), {
+          once: true,
+        })
+      })
+    },
+  }
+})
 vi.mock('@/lib/billing/core/subscription', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/core/subscription')>()),
   isOrganizationFeatureEntitled: async () => plan.entitled,
@@ -59,9 +77,10 @@ const organizationId = generateId()
 const otherOrganizationId = generateId()
 const ownerId = generateId()
 const memberId = generateId()
+const adminId = generateId()
 const otherOwnerId = generateId()
 const organizationIds = [organizationId, otherOrganizationId]
-const userIds = [ownerId, memberId, otherOwnerId]
+const userIds = [ownerId, memberId, adminId, otherOwnerId]
 
 const session = (userId: string): SessionPrincipal => ({
   kind: 'session',
@@ -198,6 +217,7 @@ describe('organization webhooks in PostgreSQL', () => {
     await db.insert(member).values([
       { id: generateId(), organizationId, userId: ownerId, role: 'owner' },
       { id: generateId(), organizationId, userId: memberId, role: 'member' },
+      { id: generateId(), organizationId, userId: adminId, role: 'admin' },
       {
         id: generateId(),
         organizationId: otherOrganizationId,
@@ -315,6 +335,14 @@ describe('organization webhooks in PostgreSQL', () => {
         listOrganizationWebhooks.execute({ principal, input: { organizationId } })
 
       await expect(list(organizationKey(['webhooks:manage']))).resolves.toHaveLength(1)
+      const byAdmin = await createEndpoint(session(adminId))
+      await expect(list(session(adminId))).resolves.toHaveLength(2)
+      expect(
+        await updateOrganizationWebhook.execute({
+          principal: session(adminId),
+          input: { organizationId, webhookId: byAdmin.id, description: 'Owned by an admin' },
+        })
+      ).toMatchObject({ description: 'Owned by an admin' })
       await expect(list(session(memberId))).rejects.toMatchObject({
         detailCode: 'ORGANIZATION_ADMIN_REQUIRED',
       })
@@ -538,6 +566,133 @@ describe('organization webhooks in PostgreSQL', () => {
       })
       expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
     }, 20_000)
+
+    it('counts a DNS lookup that never answers as a failed attempt', async () => {
+      const endpoint = await createEndpoint()
+      const { deliveryIds } = await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ url: `https://${HANGING_DNS_HOST}/sim-events` })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      const startedAt = Date.now()
+      expect(await attempt(deliveryIds[0])).toBe('pending')
+      expect(Date.now() - startedAt).toBeLessThan(8_000)
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({
+        attempts: 1,
+        lastError: 'The endpoint did not respond within 5 seconds',
+      })
+      expect((await readEndpoint(endpoint.id)).failingSince).not.toBeNull()
+    }, 20_000)
+
+    it('ignores the endpoint-state effect of an attempt made to a URL since replaced', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => {
+        setTimeout(() => response.writeHead(503).end(), 500)
+      }
+      const { deliveryIds } = await emitAndFanOut()
+
+      const attempting = attempt(deliveryIds[0])
+      await new Promise((resolve) => setTimeout(resolve, 150))
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ url: `${receiverUrl}/moved` })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      expect(await attempting).toBe('pending')
+
+      expect(await readDelivery(deliveryIds[0])).toMatchObject({
+        status: 'pending',
+        attempts: 1,
+        lastResponseStatus: 503,
+      })
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        failingSince: null,
+        lastFailureAt: null,
+      })
+    })
+
+    it('sends every held delivery once the probe succeeds', async () => {
+      const endpoint = await createEndpoint()
+      const [probe, ...held] = [
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+        await emitAndFanOut(),
+      ].map(({ deliveryIds }) => deliveryIds[0])
+      const later = new Date(Date.now() + 3 * HOUR_MS)
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ nextAttemptAt: later })
+        .where(inArray(organizationWebhookDelivery.id, held))
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: later })
+        .where(
+          inArray(
+            outboxEvent.id,
+            held.map((id) => `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`)
+          )
+        )
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({
+          failingSince: new Date(Date.now() - 10 * 60_000),
+          lastFailureAt: new Date(Date.now() - 2 * 60_000),
+        })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      expect(
+        await processOutboxEventById(
+          `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${probe}`,
+          organizationWebhookOutboxHandlers
+        )
+      ).toBe('completed')
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+      for (const id of held) {
+        expect((await readDelivery(id)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(Date.now())
+        const [row] = await db
+          .select({ availableAt: outboxEvent.availableAt })
+          .from(outboxEvent)
+          .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${id}`))
+        expect(row.availableAt.getTime()).toBeLessThanOrEqual(Date.now())
+      }
+    })
+
+    it('hands the probe to the next delivery when the probe expires while the endpoint is failing', async () => {
+      const endpoint = await createEndpoint()
+      const [probe, next] = [await emitAndFanOut(), await emitAndFanOut()].map(
+        ({ deliveryIds }) => deliveryIds[0]
+      )
+      const later = new Date(Date.now() + 3 * HOUR_MS)
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ nextAttemptAt: later })
+        .where(eq(organizationWebhookDelivery.id, next))
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: later })
+        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${next}`))
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() - 1_000) })
+        .where(eq(organizationWebhookDelivery.id, probe))
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({
+          failingSince: new Date(Date.now() - 10 * 60_000),
+          lastFailureAt: new Date(Date.now() - 2 * 60_000),
+        })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      expect(await attempt(probe)).toBe('completed')
+      expect((await readDelivery(probe)).status).toBe('failed')
+      const dueBy = Date.now() + 61_000
+      expect((await readDelivery(next)).nextAttemptAt?.getTime()).toBeLessThanOrEqual(dueBy)
+      const [row] = await db
+        .select({ availableAt: outboxEvent.availableAt })
+        .from(outboxEvent)
+        .where(eq(outboxEvent.id, `${ORGANIZATION_WEBHOOK_DELIVER_EVENT}:${next}`))
+      expect(row.availableAt.getTime()).toBeLessThanOrEqual(dueBy)
+    })
 
     it('leaves the delivery and endpoint untouched when the outbox aborts the attempt', async () => {
       const endpoint = await createEndpoint()
@@ -805,9 +960,9 @@ describe('organization webhooks in PostgreSQL', () => {
 
         expect(outcome).toBe('completed')
         const recipients = emailMailerMockFns.mockSendEmail.mock.calls.map(([email]) => email.to)
-        expect(recipients).toHaveLength(56)
+        expect(recipients).toHaveLength(57)
         expect(new Set(recipients)).toEqual(
-          new Set([ownerId, ...adminIds].map((id) => `${id}@webhook-delivery.test`))
+          new Set([ownerId, adminId, ...adminIds].map((id) => `${id}@webhook-delivery.test`))
         )
       } finally {
         emailMailerMockFns.mockHasEmailService.mockReset()

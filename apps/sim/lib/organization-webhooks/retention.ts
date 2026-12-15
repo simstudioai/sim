@@ -2,6 +2,7 @@ import { db } from '@sim/db'
 import { organizationWebhookDelivery, organizationWebhookEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, asc, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm'
+import { scheduleNextProbeTx } from '@/lib/organization-webhooks/schedule'
 
 const logger = createLogger('OrganizationWebhookRetention')
 
@@ -13,7 +14,8 @@ const PRUNE_BATCH_SIZE = 1_000
 /**
  * Settles deliveries still `pending` past their 24-hour window. The delivery handler does this
  * itself when it runs, but a delivery whose outbox row dead-lettered would otherwise stay pending
- * for good, and keep its event from ever being pruned.
+ * for good, and keep its event from ever being pruned. If it was its endpoint's probe, the next
+ * oldest pending delivery takes over within a minute.
  */
 async function failExpiredDeliveries(now: Date): Promise<number> {
   const expired = db
@@ -35,7 +37,10 @@ async function failExpiredDeliveries(now: Date): Promise<number> {
         eq(organizationWebhookDelivery.status, 'pending')
       )
     )
-    .returning({ id: organizationWebhookDelivery.id })
+    .returning({ endpointId: organizationWebhookDelivery.endpointId })
+  for (const endpointId of new Set(failed.map((row) => row.endpointId))) {
+    await scheduleNextProbeTx(db, endpointId, now)
+  }
   return failed.length
 }
 
