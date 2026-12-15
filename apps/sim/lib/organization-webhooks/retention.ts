@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { organizationWebhookDelivery, organizationWebhookEvent } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { and, asc, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, lt, notExists, notInArray, sql } from 'drizzle-orm'
 
 const logger = createLogger('OrganizationWebhookRetention')
 
@@ -14,8 +14,8 @@ const PRUNE_BATCH_SIZE = 1_000
  * Deletes one oldest-first batch of events older than the retention window, with their
  * deliveries. An event with a delivery still pending inside its window, such as a recent
  * redelivery, is kept until that delivery settles; one pending past its window, whose drain never
- * came back to it, no longer holds the event. The candidates are locked first and only then
- * checked for pending deliveries, in a later statement that sees every redelivery committed before
+ * came back to it, no longer holds the event. The batch is drawn from events that look deletable,
+ * then locked and checked again in a later statement, which sees every redelivery committed before
  * the lock; one inserted after it waits on the lock and then finds its event gone. Overlapping
  * runs skip each other's locked rows.
  */
@@ -23,10 +23,28 @@ export async function pruneOrganizationWebhookHistory(now = new Date()): Promise
   const cutoff = new Date(now.getTime() - ORGANIZATION_WEBHOOK_RETENTION_MS)
   const pruned = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('statement_timeout', '10000', true)`)
+    const pendingInWindow = (eventId: typeof organizationWebhookEvent.id) =>
+      tx
+        .select({ id: organizationWebhookDelivery.id })
+        .from(organizationWebhookDelivery)
+        .where(
+          and(
+            eq(organizationWebhookDelivery.eventId, eventId),
+            eq(organizationWebhookDelivery.status, 'pending'),
+            gt(organizationWebhookDelivery.expiresAt, now)
+          )
+        )
+    // Only events already deletable count toward the batch, so old events still held by a pending
+    // delivery cannot fill every batch and stop pruning behind them.
     const candidates = await tx
       .select({ id: organizationWebhookEvent.id })
       .from(organizationWebhookEvent)
-      .where(lt(organizationWebhookEvent.createdAt, cutoff))
+      .where(
+        and(
+          lt(organizationWebhookEvent.createdAt, cutoff),
+          notExists(pendingInWindow(organizationWebhookEvent.id))
+        )
+      )
       .orderBy(asc(organizationWebhookEvent.createdAt))
       .limit(PRUNE_BATCH_SIZE)
       .for('update', { skipLocked: true })

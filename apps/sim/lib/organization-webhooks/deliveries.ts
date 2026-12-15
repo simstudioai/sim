@@ -100,6 +100,8 @@ export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<n
   const rows = await db
     .select({
       organizationId: organizationWebhookEvent.organizationId,
+      type: organizationWebhookEvent.type,
+      createdAt: organizationWebhookEvent.createdAt,
       endpointId: organizationWebhookEndpoint.id,
     })
     .from(organizationWebhookEvent)
@@ -112,9 +114,10 @@ export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<n
       )
     )
     .where(eq(organizationWebhookEvent.id, eventId))
-  const organizationId = rows[0]?.organizationId
+  const event = rows[0]
+  const organizationId = event?.organizationId
   const endpointIds = rows.flatMap(({ endpointId }) => (endpointId ? [endpointId] : []))
-  if (!organizationId || endpointIds.length === 0) return 0
+  if (!event || !organizationId || endpointIds.length === 0) return 0
   if (!(await isOrganizationWebhooksEntitled(organizationId))) {
     logger.info('Skipped organization webhook fan-out for an organization without the plan', {
       eventId,
@@ -125,13 +128,17 @@ export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<n
 
   const now = new Date()
   return db.transaction(async (tx) => {
+    // The subscription is checked again in the locking read: a row changed while this waited for
+    // its lock is re-evaluated as it now is, so an endpoint that unsubscribed or was turned off
+    // in the meantime gets nothing.
     const locked = await tx
       .select({ id: organizationWebhookEndpoint.id })
       .from(organizationWebhookEndpoint)
       .where(
         and(
           inArray(organizationWebhookEndpoint.id, endpointIds),
-          eq(organizationWebhookEndpoint.status, 'active')
+          eq(organizationWebhookEndpoint.status, 'active'),
+          sql`${event.type} = any(${organizationWebhookEndpoint.eventTypes})`
         )
       )
       .orderBy(asc(organizationWebhookEndpoint.id))
@@ -145,6 +152,7 @@ export async function fanOutOrganizationWebhookEvent(eventId: string): Promise<n
           eventId,
           endpointId,
           organizationId,
+          eventCreatedAt: event.createdAt,
           nextAttemptAt: now,
           expiresAt: deliveryWindowEnd(now),
         }))

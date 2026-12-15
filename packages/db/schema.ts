@@ -1868,6 +1868,8 @@ export const organizationWebhookDelivery = pgTable(
       .notNull()
       .references(() => organizationWebhookEndpoint.id, { onDelete: 'cascade' }),
     organizationId: text('organization_id').notNull(),
+    /** The event's `created_at`, copied so the endpoint's queue is read in event order by index. */
+    eventCreatedAt: timestamp('event_created_at').notNull(),
     status: text('status', { enum: ['pending', 'succeeded', 'failed', 'cancelled'] })
       .notNull()
       .default('pending'),
@@ -1898,7 +1900,7 @@ export const organizationWebhookDelivery = pgTable(
     eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
     /** The endpoint's queue, in the order its drain sends it. */
     pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
-      .on(table.endpointId, table.createdAt, table.id)
+      .on(table.endpointId, table.eventCreatedAt, table.eventId, table.createdAt, table.id)
       .where(sql`${table.status} = 'pending'`),
     endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
       table.endpointId,

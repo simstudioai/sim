@@ -18,6 +18,7 @@ import {
   outboxEvent,
   user,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -948,6 +949,35 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readDelivery(deliveryIds[0])).status).toBe('succeeded')
     })
 
+    it('gives no delivery to an endpoint that unsubscribes while fan-out waits for its lock', async () => {
+      const endpoint = await createEndpoint()
+      const eventId = await emitEvent()
+      const changed = createDeferred<void>()
+      const release = createDeferred<void>()
+      const unsubscribing = db.transaction(async (tx) => {
+        await tx
+          .update(organizationWebhookEndpoint)
+          .set({ eventTypes: ['workspace.member.added'] })
+          .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+        changed.resolve()
+        await release.promise
+      })
+      await changed.promise
+
+      const fanningOut = fanOutOrganizationWebhookEvent(eventId)
+      await sleep(200)
+      release.resolve()
+      await unsubscribing
+
+      expect(await fanningOut).toBe(0)
+      expect(
+        await db
+          .select({ id: organizationWebhookDelivery.id })
+          .from(organizationWebhookDelivery)
+          .where(eq(organizationWebhookDelivery.eventId, eventId))
+      ).toEqual([])
+    })
+
     it('never sends a delivery from two drains running at once', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => {
@@ -1104,6 +1134,55 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readDelivery(recentStuck.deliveryIds[0])).status).toBe('pending')
       await drain((await readDelivery(recentStuck.deliveryIds[0])).endpointId)
       expect((await readDelivery(recentStuck.deliveryIds[0])).status).toBe('failed')
+    })
+
+    it('prunes deletable old events behind a full batch of old events still in use', async () => {
+      const endpoint = await createEndpoint()
+      const heldAt = new Date(Date.now() - 40 * 24 * HOUR_MS)
+      const held = Array.from({ length: 1_000 }, () => `evt_${generateId().replaceAll('-', '')}`)
+      await db.insert(organizationWebhookEvent).values(
+        held.map((id) => ({
+          id,
+          organizationId,
+          type: 'access_request.created',
+          payload: {},
+          createdAt: heldAt,
+        }))
+      )
+      await db.insert(organizationWebhookDelivery).values(
+        held.map((eventId) => ({
+          id: generateId(),
+          eventId,
+          endpointId: endpoint.id,
+          organizationId,
+          eventCreatedAt: heldAt,
+          status: 'pending' as const,
+          nextAttemptAt: new Date(),
+          expiresAt: new Date(Date.now() + HOUR_MS),
+          redeliveryOfId: null,
+        }))
+      )
+      const deletable = `evt_${generateId().replaceAll('-', '')}`
+      await db.insert(organizationWebhookEvent).values({
+        id: deletable,
+        organizationId,
+        type: 'access_request.created',
+        payload: {},
+        createdAt: new Date(Date.now() - 31 * 24 * HOUR_MS),
+      })
+
+      await pruneOrganizationWebhookHistory()
+
+      const [deletableLeft] = await db
+        .select({ id: organizationWebhookEvent.id })
+        .from(organizationWebhookEvent)
+        .where(eq(organizationWebhookEvent.id, deletable))
+      expect(deletableLeft).toBeUndefined()
+      const [{ heldLeft }] = await db
+        .select({ heldLeft: sql<number>`count(*)::int` })
+        .from(organizationWebhookEvent)
+        .where(inArray(organizationWebhookEvent.id, held))
+      expect(heldLeft).toBe(1_000)
     })
 
     it('emails every owner and admin once when an endpoint is turned off, page by page', async () => {

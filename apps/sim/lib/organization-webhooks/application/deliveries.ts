@@ -52,7 +52,7 @@ const deliveryColumns = {
 
 type DeliveryRecord = Omit<
   typeof organizationWebhookDelivery.$inferSelect,
-  'endpointId' | 'organizationId' | 'requestedBy'
+  'endpointId' | 'organizationId' | 'requestedBy' | 'eventCreatedAt'
 > & { eventType: string }
 type DeliveryRow = DeliveryRecord & { createdAtCursor: string }
 
@@ -153,6 +153,7 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
           .select({
             eventId: organizationWebhookDelivery.eventId,
             eventType: organizationWebhookEvent.type,
+            eventCreatedAt: organizationWebhookEvent.createdAt,
           })
           .from(organizationWebhookDelivery)
           .innerJoin(
@@ -182,6 +183,7 @@ export const redeliverOrganizationWebhook = defineAuthorizedOrganizationUseCase(
             eventId: source.eventId,
             endpointId: endpoint.id,
             organizationId: input.organizationId,
+            eventCreatedAt: source.eventCreatedAt,
             nextAttemptAt: now,
             expiresAt: deliveryWindowEnd(now),
             redeliveryOfId: input.deliveryId,

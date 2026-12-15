@@ -450,6 +450,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'eventId',
     'endpointId',
     'organizationId',
+    'eventCreatedAt',
     'status',
     'attempts',
     'nextAttemptAt',

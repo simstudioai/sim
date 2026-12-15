@@ -61,10 +61,10 @@ const LAST_SUCCESS_RESOLUTION_MS = 60_000
 
 type Endpoint = typeof organizationWebhookEndpoint.$inferSelect
 
-/** Queue order; the deliveries query must join the event. */
+/** Queue order, served by the pending-queue index: event time, then the delivery's own. */
 const QUEUE_ORDER = [
-  asc(organizationWebhookEvent.createdAt),
-  asc(organizationWebhookEvent.id),
+  asc(organizationWebhookDelivery.eventCreatedAt),
+  asc(organizationWebhookDelivery.eventId),
   asc(organizationWebhookDelivery.createdAt),
   asc(organizationWebhookDelivery.id),
 ]
