@@ -3113,7 +3113,8 @@ export const workspace = pgTable(
     /**
      * The caller's own reference for the request that created this workspace (an approval or
      * ticket id), unique within the organization so a repeated request returns this workspace.
-     * Kept after the workspace is deleted, so a reference is never reused.
+     * Kept after the workspace is deleted, so the organization never reuses a reference; cleared
+     * when the workspace leaves the organization.
      */
     externalRef: text('external_ref'),
     /** Hash of the creating request, telling a repeat of it from a different request reusing `externalRef`. */

@@ -19,14 +19,23 @@ async function loadRuntime() {
     drizzle,
     { createManagedWorkspace },
     { isManagedWorkspaceDeletionRefused },
+    { detachOrganizationWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
     import('drizzle-orm'),
     import('@/lib/workspaces/application/create-managed-workspace'),
     import('@/lib/workspaces/managed'),
+    import('@/lib/workspaces/organization-workspaces'),
   ])
-  return { db, schema, ...drizzle, createManagedWorkspace, isManagedWorkspaceDeletionRefused }
+  return {
+    db,
+    schema,
+    ...drizzle,
+    createManagedWorkspace,
+    isManagedWorkspaceDeletionRefused,
+    detachOrganizationWorkspaces,
+  }
 }
 
 describe('organization-managed workspace creation in PostgreSQL', () => {
@@ -148,12 +157,18 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
   })
 
   afterEach(async () => {
-    const { db, schema, inArray } = rt
+    const { db, schema, inArray, or } = rt
     const organizations = [organizationId, otherOrganizationId]
+    /** By owner too, so a workspace a test detached is removed with the rest. */
     const workspaces = await db
       .select({ id: schema.workspace.id, projectId: schema.workspace.projectId })
       .from(schema.workspace)
-      .where(inArray(schema.workspace.organizationId, organizations))
+      .where(
+        or(
+          inArray(schema.workspace.organizationId, organizations),
+          inArray(schema.workspace.ownerId, userIds)
+        )
+      )
     if (workspaces.length > 0) {
       const ids = workspaces.map((row) => row.id)
       await db.delete(schema.auditLog).where(inArray(schema.auditLog.workspaceId, ids))
@@ -318,17 +333,30 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
   })
 
   it('refuses an organization key without the scope, and a key of another organization', async () => {
-    await expect(create({}, organizationKey(['org-members:read']))).rejects.toBeDefined()
+    await expect(create({}, organizationKey(['org-members:read']))).rejects.toMatchObject({
+      name: 'OrganizationApiKeyNotPermittedError',
+    })
     await expect(
       create({}, { ...organizationKey(), organizationId: otherOrganizationId })
-    ).rejects.toBeDefined()
+    ).rejects.toMatchObject({ name: 'OrganizationApiKeyNotPermittedError' })
   })
 
   it('accepts an organization admin’s session and refuses a member’s', async () => {
     expect((await create({}, adminSession())).created).toBe(true)
     await expect(
       create({}, { kind: 'session', userId: memberId, sessionId: generateId() })
-    ).rejects.toBeDefined()
+    ).rejects.toMatchObject({ detailCode: 'ORGANIZATION_ADMIN_REQUIRED' })
+  })
+
+  it('still returns a repeated request’s workspace after the plan lapses', async () => {
+    const body = { context: { externalRef: `REQ-${generateId()}` } }
+    const first = await create(body)
+    await rt.db
+      .update(rt.schema.subscription)
+      .set({ status: 'canceled' })
+      .where(rt.eq(rt.schema.subscription.referenceId, organizationId))
+
+    expect((await create(body)).workspace.id).toBe(first.workspace.id)
   })
 
   it('refuses an organization without a Team or Enterprise plan', async () => {
@@ -343,7 +371,34 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
   it('lets only organization owners and admins delete a managed workspace', async () => {
     const { workspace } = await create({})
 
-    expect(await rt.isManagedWorkspaceDeletionRefused(memberId, workspace.id)).toBe(true)
-    expect(await rt.isManagedWorkspaceDeletionRefused(adminId, workspace.id)).toBe(false)
+    const [{ projectId }] = await rt.db
+      .select({ projectId: rt.schema.workspace.projectId })
+      .from(rt.schema.workspace)
+      .where(rt.eq(rt.schema.workspace.id, workspace.id))
+
+    expect(
+      await rt.isManagedWorkspaceDeletionRefused(memberId, { workspaceId: workspace.id })
+    ).toBe(true)
+    expect(await rt.isManagedWorkspaceDeletionRefused(memberId, { projectId })).toBe(true)
+    expect(await rt.isManagedWorkspaceDeletionRefused(adminId, { workspaceId: workspace.id })).toBe(
+      false
+    )
+    expect(await rt.isManagedWorkspaceDeletionRefused(adminId, { projectId })).toBe(false)
+  })
+
+  it('stops managing a workspace that leaves the organization', async () => {
+    const { workspace } = await create({ context: { externalRef: `REQ-${generateId()}` } })
+
+    await rt.detachOrganizationWorkspaces(organizationId)
+
+    expect(await readWorkspace(workspace.id)).toMatchObject({
+      organizationId: null,
+      managedByOrganization: false,
+      externalRef: null,
+      externalRequestFingerprint: null,
+    })
+    expect(
+      await rt.isManagedWorkspaceDeletionRefused(memberId, { workspaceId: workspace.id })
+    ).toBe(false)
   })
 })

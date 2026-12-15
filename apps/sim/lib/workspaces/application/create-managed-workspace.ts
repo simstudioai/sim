@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { AuditAction, AuditResourceType } from '@sim/audit'
+import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { member, permissionGroup, permissionGroupWorkspace, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -13,11 +14,15 @@ import type {
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { recordUseCaseAuditTx } from '@/lib/core/application/authorized-workspace-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import {
+  OrchestrationError,
+  type OrchestrationRequestContext,
+} from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import { captureServerEvent } from '@/lib/posthog/server'
 import {
   createWorkspaceWithProjectInTransaction,
   emitWorkspaceCreatedPlatformEvent,
@@ -47,18 +52,9 @@ interface CreateManagedWorkspaceResult {
  */
 function fingerprintRequest(input: CreateManagedWorkspaceInput): string {
   const { name, ownerUserId, permissionGroupId, context } = input
+  /** Absent fields drop out, so a field added later leaves earlier requests' fingerprints alone. */
   return createHash('sha256')
-    .update(
-      JSON.stringify([
-        name,
-        ownerUserId,
-        permissionGroupId ?? null,
-        context?.externalRef ?? null,
-        context?.reason ?? null,
-        context?.approvedBy ?? null,
-        context?.evidence ?? null,
-      ])
-    )
+    .update(JSON.stringify({ name, ownerUserId, permissionGroupId, context }))
     .digest('hex')
 }
 
@@ -155,15 +151,15 @@ async function requireTargetablePermissionGroup(
  */
 export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.createWorkspace,
-  async authorizeResource({ input }: { input: CreateManagedWorkspaceInput }) {
-    if (!(await isOrganizationWorkspacePlanActive(input.organizationId))) {
-      throw new ForbiddenOperationError(
-        'ORGANIZATION_PLAN_REQUIRED',
-        'Creating organization workspaces needs a Team or Enterprise plan'
-      )
-    }
-  },
-  async execute({ principal, input, request }): Promise<CreateManagedWorkspaceResult> {
+  async execute({
+    principal,
+    input,
+    request,
+  }: {
+    principal: Principal
+    input: CreateManagedWorkspaceInput
+    request?: OrchestrationRequestContext
+  }): Promise<CreateManagedWorkspaceResult> {
     const { organizationId, name, ownerUserId, permissionGroupId, context } = input
     const externalRef = context?.externalRef ?? null
     const requestFingerprint = fingerprintRequest(input)
@@ -173,6 +169,13 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
       if (existing) return { workspace: existing, created: false }
     }
 
+    /** After the replay, so a repeat still returns its workspace once the plan has lapsed. */
+    if (!(await isOrganizationWorkspacePlanActive(organizationId))) {
+      throw new ForbiddenOperationError(
+        'ORGANIZATION_PLAN_REQUIRED',
+        'Creating organization workspaces needs a Team or Enterprise plan'
+      )
+    }
     const [ownerMembership] = await db
       .select({ id: member.id })
       .from(member)
@@ -281,7 +284,7 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
       ) {
         throw new OrchestrationError(
           'conflict',
-          "The owner's membership or the organization's plan changed during the request; retry it"
+          "The owner's membership or the organization's plan or ownership changed while the workspace was being created"
         )
       }
       throw error
@@ -292,6 +295,17 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
       workspaceId: created.id,
     })
     emitWorkspaceCreatedPlatformEvent({ workspaceId: created.id, userId: ownerUserId, name })
+    captureServerEvent(
+      ownerUserId,
+      'workspace_created',
+      {
+        workspace_id: created.id,
+        name,
+        workspace_mode: WORKSPACE_MODE.ORGANIZATION,
+        organization_id: organizationId,
+      },
+      { groups: { workspace: created.id } }
+    )
     return { workspace: created, created: true }
   },
 })

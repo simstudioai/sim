@@ -27,7 +27,10 @@ import { captureServerEvent } from '@/lib/posthog/server'
 import { workspaceUpdateOperations } from '@/lib/workspaces/application/operations'
 import { updateWorkspace } from '@/lib/workspaces/application/update-workspace'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
-import { isManagedWorkspaceDeletionRefused } from '@/lib/workspaces/managed'
+import {
+  isManagedWorkspaceDeletionRefused,
+  MANAGED_WORKSPACE_DELETION_REFUSED,
+} from '@/lib/workspaces/managed'
 import { presentWorkspace } from '@/lib/workspaces/response'
 
 const logger = createLogger('WorkspaceByIdAPI')
@@ -125,11 +128,8 @@ export const DELETE = withRouteHandler(
     if (userPermission !== 'admin') {
       return NextResponse.json({ error: 'Insufficient permissions' }, { status: 403 })
     }
-    if (await isManagedWorkspaceDeletionRefused(session.user.id, workspaceId)) {
-      return NextResponse.json(
-        { error: 'Only organization owners and admins can delete this workspace' },
-        { status: 403 }
-      )
+    if (await isManagedWorkspaceDeletionRefused(session.user.id, { workspaceId })) {
+      return NextResponse.json({ error: MANAGED_WORKSPACE_DELETION_REFUSED }, { status: 403 })
     }
 
     try {
