@@ -16,6 +16,7 @@
 #   export ENCRYPTION_KEY=$(openssl rand -hex 32)
 #   export INTERNAL_API_SECRET=$(openssl rand -hex 32)
 #   export CRON_SECRET=$(openssl rand -hex 32)
+#   export API_ENCRYPTION_KEY=$(openssl rand -hex 32)
 #   export DB_PASSWORD=$(openssl rand -hex 24)
 #
 #   # Examples are not in the chart package: fetch them at the chart's release tag.
@@ -31,25 +32,22 @@
 #     --set app.env.BETTER_AUTH_SECRET="$BETTER_AUTH_SECRET" \
 #     --set app.env.ENCRYPTION_KEY="$ENCRYPTION_KEY" \
 #     --set app.env.INTERNAL_API_SECRET="$INTERNAL_API_SECRET" \
-#     --set app.env.CRON_SECRET="$CRON_SECRET"
-
-# Global configuration
-global:
-  imageRegistry: "ghcr.io"
+#     --set app.env.CRON_SECRET="$CRON_SECRET" \
+#     --set app.env.API_ENCRYPTION_KEY="$API_ENCRYPTION_KEY"
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
-  
+
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
-  
+
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET are REQUIRED:
+  # pass them with --set (see Install above) or a secret manager. API_ENCRYPTION_KEY is
+  # optional but recommended: it encrypts stored API keys.
   env:
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
     # Realtime is served on the app host under /socket.io; leave NEXT_PUBLIC_SOCKET_URL unset.
@@ -63,29 +61,9 @@ app:
     # EDIT: execution files need their own bucket; every other purpose uses
     # S3_BUCKET_NAME unless you set its S3_*_BUCKET_NAME.
     S3_EXECUTION_FILES_BUCKET_NAME: "acme-sim-execution-files"
-    
-    # Security settings (REQUIRED - replace with your own secure secrets)
-    # Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""  # Set via --set flag or external secret manager
-    ENCRYPTION_KEY: ""      # Set via --set flag or external secret manager
-    INTERNAL_API_SECRET: "" # Set via --set flag or external secret manager
-    CRON_SECRET: ""         # Set via --set flag or external secret manager
-
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended - encrypts API keys at rest
-    
-    NODE_ENV: "production"
-    NEXT_TELEMETRY_DISABLED: "1"
 
 # Realtime service
 realtime:
-  enabled: true
-  # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter. Sim requires Redis — the chart bundles it unless you set
-  # redis.enabled=false and supply REDIS_URL yourself.
-  replicaCount: 1
-  
   resources:
     limits:
       memory: "4Gi"
@@ -93,15 +71,9 @@ realtime:
     requests:
       memory: "2Gi"
       cpu: "500m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    NODE_ENV: "production"
 
 # Database migrations
 migrations:
-  enabled: true
-  
   resources:
     limits:
       memory: "2Gi"
@@ -117,26 +89,21 @@ postgresql:
 # Configure external database connection
 externalDatabase:
   enabled: true
-  
-  # Database connection details (REQUIRED - configure for your external database)
+
+  # Database connection details (REQUIRED - configure for your external database).
+  # Pass the password with --set externalDatabase.password (see Install above) or use
+  # externalDatabase.existingSecret. sslMode defaults to require (options: disable,
+  # allow, prefer, require, verify-ca, verify-full).
   host: "postgres.acme.com"   # REQUIRED - your database hostname (RDS/Cloud SQL/Azure endpoint or IP)
   username: "simstudio_user"  # REQUIRED - your database username
-  password: ""                # Database password - set via --set flag or external secret
   database: ""                # Database name (e.g., "simstudio_production")
-  
-  # SSL mode for database connections (recommended: 'require' for production)
-  sslMode: "require"          # Options: disable, allow, prefer, require, verify-ca, verify-full
-
-# Ollama (optional for AI models)
-ollama:
-  enabled: false
 
 # Ingress configuration
 ingress:
   enabled: true
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
-  
+
   # Realtime is routed on this host under /socket.io (ingress.realtime defaults).
   app:
     host: simstudio.acme.com
@@ -156,8 +123,8 @@ autoscaling:
   targetCPUUtilizationPercentage: 70
 podDisruptionBudget:
   enabled: true
-  maxUnavailable: 1  
-  unhealthyPodEvictionPolicy: AlwaysAllow 
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
 networkPolicy:
   enabled: true
   # `networkPolicy.egress` is a LIST of NetworkPolicy egress rules. With the
@@ -175,19 +142,3 @@ networkPolicy:
       ports:
         - protocol: TCP
           port: 5432
-
-# Example deployment command with secure secret generation:
-# # Examples are not in the chart package: fetch them at the chart's release tag.
-# curl -fsSLO "https://raw.githubusercontent.com/simstudioai/sim/helm-chart-${CHART_VERSION}/helm/sim/examples/values-external-db.yaml"
-# helm install sim oci://ghcr.io/simstudioai/charts/sim --version "$CHART_VERSION" \
-#   --values values-external-db.yaml \
-#   --set externalDatabase.host="your-db-host.com" \
-#   --set externalDatabase.username="your-db-user" \
-#   --set externalDatabase.password="your-db-password" \
-#   --set externalDatabase.database="your-db-name" \
-#   --set "networkPolicy.egress[0].to[0].ipBlock.cidr=10.20.0.0/24" \
-#   --set app.env.BETTER_AUTH_SECRET="$(openssl rand -hex 32)" \
-#   --set app.env.ENCRYPTION_KEY="$(openssl rand -hex 32)" \
-#   --set app.env.INTERNAL_API_SECRET="$(openssl rand -hex 32)" \
-#   --set app.env.CRON_SECRET="$(openssl rand -hex 32)" \
-#   --set app.env.API_ENCRYPTION_KEY="$(openssl rand -hex 32)"

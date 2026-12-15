@@ -22,10 +22,11 @@ import {
 } from '@/app/(product)/_lib/data/tables'
 import { formatTimestamp } from '@/app/(product)/_lib/shared/time'
 
-type ResultStatus = 'matched' | 'no_match' | 'error' | 'not_run' | 'cancelled'
+type ResultStatus = 'matched' | 'unconfirmed' | 'no_match' | 'error' | 'not_run' | 'cancelled'
 
 const RESULT_STATUS_LABEL: Record<ResultStatus, string> = {
   matched: 'Matched',
+  unconfirmed: 'Unconfirmed',
   no_match: 'No match',
   error: 'Failed',
   not_run: 'Not run',
@@ -82,7 +83,7 @@ function didRun(provider: EnrichmentProviderOutcome): boolean {
  */
 function deriveResultStatus(detail: EnrichmentRunDetail): ResultStatus {
   if (detail.aborted) return 'cancelled'
-  if (detail.matchedProvider) return 'matched'
+  if (detail.matchedProvider) return detail.unconfirmed ? 'unconfirmed' : 'matched'
   const ran = detail.providers.filter(didRun)
   if (ran.length === 0) return 'not_run'
   if (ran.every((provider) => provider.status === 'error')) return 'error'

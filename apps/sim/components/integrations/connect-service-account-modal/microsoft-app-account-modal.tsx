@@ -3,7 +3,7 @@
 import { type ComponentType, useState } from 'react'
 import {
   MICROSOFT_CLOUD_IDS,
-  MICROSOFT_CLOUD_LABELS,
+  MICROSOFT_CLOUDS,
   type MicrosoftCloudId,
 } from '@sim/deployment-config/microsoft-clouds'
 import {
@@ -43,7 +43,7 @@ const DOCS_URL = 'https://docs.sim.ai/integrations/microsoft-app-credentials'
 
 const CLOUD_OPTIONS = MICROSOFT_CLOUD_IDS.map((id) => ({
   value: id,
-  label: MICROSOFT_CLOUD_LABELS[id],
+  label: MICROSOFT_CLOUDS[id].label,
 }))
 
 /** Saved Microsoft app credentials share the standard credential create/reconnect lifecycle. */

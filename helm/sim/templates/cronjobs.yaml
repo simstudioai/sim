@@ -1,4 +1,5 @@
-{{- if .Values.cronjobs.enabled }}
+{{- /* Every job calls the app Service, which renders only with app.enabled. */}}
+{{- if and .Values.app.enabled .Values.cronjobs.enabled }}
 {{- range $jobKey, $jobConfig := .Values.cronjobs.jobs }}
 {{- if $jobConfig.enabled }}
 ---

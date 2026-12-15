@@ -3,9 +3,8 @@ import {
   getMicrosoftConfigurationProblem,
   getMicrosoftTenantProblem,
 } from '@sim/deployment-config/env-capabilities'
-import type { MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
+import { MICROSOFT_CLOUDS, type MicrosoftCloudId } from '@sim/deployment-config/microsoft-clouds'
 import { env } from '@/lib/core/config/env'
-import { MICROSOFT_CLOUDS } from '@/lib/credentials/microsoft-clouds'
 
 /**
  * The Microsoft endpoints a deployment's member connections use: the Microsoft cloud its tenant
