@@ -539,7 +539,7 @@ export const searchPeopleInputSchema = z
     costCenter: peopleFieldFilter('Only people whose cost center contains this text.'),
     division: peopleFieldFilter('Only people whose division contains this text.'),
     employeeType: peopleFieldFilter(
-      'Only people whose employee type, such as Employee or Contractor, contains this text.'
+      'Only people with this employee type, such as Employee or Contractor, ignoring case.'
     ),
     managerPersonId: z
       .string()
