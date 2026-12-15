@@ -741,6 +741,36 @@ describe('organization webhooks in PostgreSQL', () => {
       expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
     })
 
+    it("sends a failing endpoint's backlog on the next run once its URL is changed", async () => {
+      const endpoint = await createEndpoint(session(ownerId), `${receiverUrl}/broken`)
+      respond = (response) =>
+        response.writeHead(response.req.url?.endsWith('/broken') ? 503 : 200).end()
+      const queue = [(await emitAndFanOut()).deliveryIds[0], (await emitAndFanOut()).deliveryIds[0]]
+      expect(await drain(endpoint.id)).toBe('pending')
+      const later = new Date(Date.now() + 4 * HOUR_MS)
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ nextAttemptAt: later })
+        .where(eq(organizationWebhookDelivery.id, queue[0]))
+      const [waiting] = await pendingDrains(endpoint.id)
+      await db.update(outboxEvent).set({ availableAt: later }).where(eq(outboxEvent.id, waiting.id))
+
+      await updateOrganizationWebhook.execute({
+        principal: session(ownerId),
+        input: { organizationId, webhookId: endpoint.id, url: receiverUrl },
+      })
+
+      expect((await readEndpoint(endpoint.id)).failingSince).toBeNull()
+      const [restarted] = await pendingDrains(endpoint.id)
+      expect(restarted.id).toBe(waiting.id)
+      expect(restarted.availableAt.getTime()).toBeLessThanOrEqual(Date.now())
+      expect(await processOutboxEventById(restarted.id, organizationWebhookOutboxHandlers)).toBe(
+        'completed'
+      )
+      for (const id of queue) expect((await readDelivery(id)).status).toBe('succeeded')
+      expect(received.slice(1).map(({ headers }) => headers['x-sim-delivery-id'])).toEqual(queue)
+    })
+
     it('never sends a delivery from two drains running at once', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => {

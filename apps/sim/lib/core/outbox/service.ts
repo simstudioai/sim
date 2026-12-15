@@ -268,6 +268,12 @@ export interface CoalescedOutboxEnqueueOptions extends EnqueueOptions {
     payloadKey: string
     payloadValue: string
   }
+  /**
+   * Which time a pending event keeps when it already has one: the later (default), so a burst of
+   * mutations settles before the side effect runs, or the earlier, so new information that the
+   * work is ready now cuts a wait short.
+   */
+  keep?: 'later' | 'earlier'
 }
 
 /**
@@ -309,8 +315,11 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   }
 
   const requestedAvailableAt = options.availableAt ?? new Date()
-  const availableAt =
-    existing.availableAt > requestedAvailableAt ? existing.availableAt : requestedAvailableAt
+  const keepExisting =
+    options.keep === 'earlier'
+      ? existing.availableAt < requestedAvailableAt
+      : existing.availableAt > requestedAvailableAt
+  const availableAt = keepExisting ? existing.availableAt : requestedAvailableAt
   const [rescheduled] = await executor
     .update(outboxEvent)
     .set({ availableAt })

@@ -27,16 +27,53 @@ export function deliveryWindowEnd(from: Date): Date {
 /**
  * Makes sure the endpoint's drain will run, in the transaction that queued work for it. A drain
  * still pending is reused rather than duplicated and keeps its time, so new work waits out a
- * failing endpoint's backoff instead of cutting it short. Callers hold the endpoint row lock,
- * which serializes the writers of one endpoint's drain.
+ * failing endpoint's backoff instead of cutting it short; `now` cuts it short instead, for a
+ * change that makes the backoff moot. Callers hold the endpoint row lock, which serializes the
+ * writers of one endpoint's drain.
  */
-export async function enqueueEndpointDrainTx(tx: DbTransaction, endpointId: string): Promise<void> {
+export async function enqueueEndpointDrainTx(
+  tx: DbTransaction,
+  endpointId: string,
+  options: { now?: boolean } = {}
+): Promise<void> {
   await enqueueOrReschedulePendingOutboxEvent(
     tx,
     ORGANIZATION_WEBHOOK_DRAIN_EVENT,
     { endpointId },
-    { coalesceOn: { payloadKey: 'endpointId', payloadValue: endpointId } }
+    {
+      coalesceOn: { payloadKey: 'endpointId', payloadValue: endpointId },
+      ...(options.now ? { keep: 'earlier' as const } : {}),
+    }
   )
+}
+
+/**
+ * Makes the endpoint's queue go out on the next run, after a URL change that may have fixed it:
+ * the head's retry time, the only one that holds the queue back, becomes now, and so does the
+ * drain's. Callers hold the endpoint row lock.
+ */
+export async function restartEndpointQueueTx(
+  tx: DbTransaction,
+  endpointId: string,
+  now: Date
+): Promise<void> {
+  const [head] = await tx
+    .select({ id: organizationWebhookDelivery.id })
+    .from(organizationWebhookDelivery)
+    .where(
+      and(
+        eq(organizationWebhookDelivery.endpointId, endpointId),
+        eq(organizationWebhookDelivery.status, 'pending')
+      )
+    )
+    .orderBy(asc(organizationWebhookDelivery.createdAt), asc(organizationWebhookDelivery.id))
+    .limit(1)
+  if (!head) return
+  await tx
+    .update(organizationWebhookDelivery)
+    .set({ nextAttemptAt: now })
+    .where(eq(organizationWebhookDelivery.id, head.id))
+  await enqueueEndpointDrainTx(tx, endpointId, { now: true })
 }
 
 /**

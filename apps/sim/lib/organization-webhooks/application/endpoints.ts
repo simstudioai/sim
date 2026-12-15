@@ -27,6 +27,7 @@ import {
 import {
   cancelPendingDeliveriesTx,
   enqueueEndpointDrainTx,
+  restartEndpointQueueTx,
 } from '@/lib/organization-webhooks/deliveries'
 import { assertOrganizationWebhooksEntitled } from '@/lib/organization-webhooks/entitlement'
 import { MAX_ORGANIZATION_WEBHOOK_ENDPOINTS } from '@/lib/organization-webhooks/events'
@@ -180,12 +181,11 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
       const now = new Date()
       const disabling = input.enabled === false && current.status === 'active'
       const enabling = input.enabled === true && current.status === 'disabled'
+      const urlChanged = input.url !== undefined && input.url !== current.url
       const [updated] = await tx
         .update(organizationWebhookEndpoint)
         .set({
-          ...(input.url !== undefined && input.url !== current.url
-            ? { url: input.url, failingSince: null }
-            : {}),
+          ...(urlChanged ? { url: input.url, failingSince: null } : {}),
           ...(input.eventTypes !== undefined ? { eventTypes: input.eventTypes } : {}),
           ...(input.description !== undefined ? { description: input.description || null } : {}),
           ...(disabling ? { status: 'disabled', disabledReason: 'manual', disabledAt: now } : {}),
@@ -203,6 +203,9 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
         .returning()
       if (disabling) await cancelPendingDeliveriesTx(tx, current.id, now)
       if (enabling) await enqueueEndpointDrainTx(tx, current.id)
+      else if (urlChanged && updated.status === 'active') {
+        await restartEndpointQueueTx(tx, current.id, now)
+      }
       await recordOrganizationWebhookAuditTx(
         tx,
         organizationWebhookOperations.update,
