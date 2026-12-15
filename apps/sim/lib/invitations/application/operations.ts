@@ -5,7 +5,7 @@ import { defineWorkspaceOperation } from '@/lib/core/application/workspace-opera
 export const invitationOperations = {
   sendBatch: defineOperation({
     id: 'invitations.send_batch',
-    capability: 'invitations.send',
+    capability: 'invitations.workspace',
     principalKinds: ['session', 'personal_api_key', 'oauth_access_token'],
     oauthScope: 'api:write',
   }),
@@ -59,7 +59,7 @@ export const workspaceInvitationOperations = {
   sendBatch: defineWorkspaceOperation({
     id: 'workspace_invitations.send_batch',
     minimumRole: 'admin',
-    capability: 'invitations.send',
+    capability: 'invitations.workspace',
     contentDelivery: 'none',
     workspaceApiKey: 'deny',
     principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],

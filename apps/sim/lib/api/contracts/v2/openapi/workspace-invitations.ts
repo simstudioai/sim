@@ -15,7 +15,7 @@ export const workspaceInvitationOpenApiRoutes = [
       applicationOperation: workspaceInvitationOperations.sendBatch,
       operationId: 'createWorkspaceInvitations',
       summary: 'Create workspace invitations',
-      description: `Invite people to a workspace or grant access immediately to existing organization members. Requires workspace Admin access and current invitation eligibility; invitations offering organization Admin membership also require organization Admin access. Recipients are processed independently: inspect \`failed\` even after HTTP \`200\`, and inspect invitation status before retrying a delivery failure. Existing access is preserved. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Invite people to a workspace or grant access immediately to existing organization members. Requires workspace Admin access and current invitation eligibility; invitations offering organization Admin membership also require organization Admin access. Recipients are processed independently: inspect \`failed\` even after HTTP \`200\`, and inspect invitation status before retrying a delivery failure. Existing access is preserved. Where your permission group requires invitation approval and you are not an organization owner or Admin, each organization member becomes one request per workspace in \`requested\` for an organization Admin to approve, and anyone outside the organization is listed in \`failed\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Workspaces'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -59,6 +59,7 @@ export const workspaceInvitationOpenApiRoutes = [
                   membershipIntent: 'internal',
                 },
               ],
+              requested: [],
             },
           },
         ]

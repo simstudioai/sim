@@ -1,9 +1,15 @@
+import type { PermissionType } from '@sim/platform-authz/predicates'
 import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import type {
   AccessRequestDecision,
   AccessRequestFilingContext,
+  WorkspaceMembershipChange,
 } from '@/ee/access-requests/lib/schemas'
-import type { AccessRequestScope, AccessRequestTarget } from '@/ee/access-requests/lib/targets'
+import type {
+  AccessRequestScope,
+  AccessRequestTarget,
+  StoredAccessRequestTarget,
+} from '@/ee/access-requests/lib/targets'
 
 export type AccessRequestStatus = 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
 
@@ -15,7 +21,7 @@ export interface AccessRequestRecord {
   id: string
   organizationId: string
   workspaceId: string | null
-  target: AccessRequestTarget
+  target: StoredAccessRequestTarget
   targetLabel: string
   reason: string
   status: AccessRequestStatus
@@ -85,14 +91,20 @@ export interface AccessRequestDiscovery {
 }
 
 export type ResolveAccessRequestDecision =
-  | { action: 'apply'; expectedFingerprint: string; newLimitCredits?: number }
+  | {
+      action: 'apply'
+      expectedFingerprint: string
+      newLimitCredits?: number
+      /** For a workspace membership request: the permission to grant, at most the requested one. */
+      permission?: PermissionType
+    }
   | { action: 'decline'; reason: string }
 
 export type AccessRequestImpact = AccessRequestDecision['impact']
 
 export type AccessRequestPreview = Omit<
   AccessRequestDecision,
-  'resolutionKind' | 'group' | 'currentLimitCredits'
+  'resolutionKind' | 'group' | 'currentLimitCredits' | 'membership'
 > & {
   request: AccessRequestRecord
   canApply: boolean
@@ -103,7 +115,17 @@ export type AccessRequestPreview = Omit<
         group: AccessRequestDecision['group']
         currentLimitCredits: null
       }
-    | { resolutionKind: 'usage_limit'; group: null; currentLimitCredits: number | null }
+    | {
+        resolutionKind: 'usage_limit'
+        group: null
+        currentLimitCredits: number | null
+      }
+    | {
+        resolutionKind: 'workspace_membership'
+        group: null
+        currentLimitCredits: null
+        membership: WorkspaceMembershipChange
+      }
   )
 
 /** The kinds a list can send a viewer to request, and what the catalog calls each. */

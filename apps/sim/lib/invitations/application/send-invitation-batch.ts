@@ -43,8 +43,13 @@ import {
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
+import { hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
 import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
+import {
+  fileWorkspaceMembershipRequest,
+  requiresInvitationApproval,
+} from '@/ee/access-requests/lib/application/membership-requests'
 
 const logger = createLogger('InvitationBatch')
 
@@ -62,6 +67,42 @@ interface SendInvitationBatchResult {
   added: string[]
   failed: { email: string; error: string }[]
   invitations: WorkspaceInvitationResult[]
+  /** Invitations that became requests for an organization admin to approve, one per workspace. */
+  requested: { email: string; workspaceId: string; requestId: string; alreadyPending: boolean }[]
+}
+
+/** A workspace whose invitations from this inviter become requests an organization admin approves. */
+interface ApprovalWorkspace {
+  workspaceId: string
+  organizationId: string
+}
+
+/**
+ * Splits off the workspaces where the inviter's group requires invitation approval, so each
+ * invitation there becomes a membership request instead of an invitation. Checks the inviter is
+ * an admin of each one before saying anything about it, as sending an invitation does.
+ */
+async function selectApprovalWorkspaces(
+  inviterId: string,
+  workspaceIds: readonly string[]
+): Promise<ApprovalWorkspace[]> {
+  const approval: ApprovalWorkspace[] = []
+  for (const workspaceId of new Set(workspaceIds)) {
+    const context = await resolveActiveWorkspaceApplicationContext(workspaceId)
+    const organizationId = context.workspaceOrganizationId
+    if (
+      !organizationId ||
+      !(await requiresInvitationApproval(inviterId, workspaceId, organizationId))
+    )
+      continue
+    if (!(await hasWorkspaceAdminAccess(inviterId, workspaceId)))
+      throw new WorkspaceInvitationError({
+        message: 'You need admin permissions to invite users',
+        status: 403,
+      })
+    approval.push({ workspaceId, organizationId })
+  }
+  return approval
 }
 
 /**
@@ -86,7 +127,7 @@ export const sendInvitationBatch: OperationUseCase<
 async function executeInvitationBatch(
   principal: Principal,
   input: SendInvitationBatchInput,
-  operation: Pick<ApplicationOperation, 'id'>,
+  operation: ApplicationOperation,
   request?: OrchestrationRequestContext
 ): Promise<SendInvitationBatchResult> {
   const actorId = requirePrincipalSubjectUserId(principal)
@@ -127,13 +168,19 @@ async function executeInvitationBatch(
       await assertWorkspaceCapability(
         actorId,
         workspaceId,
-        'invitations.send',
+        'invitations.workspace',
         context.workspaceOrganizationId,
         db
       )
     }
   }
   await authorizeCredential()
+  const approvalWorkspaces = organizationOnly
+    ? []
+    : await selectApprovalWorkspaces(actorId, input.workspaceIds)
+  const directWorkspaceIds = input.workspaceIds.filter(
+    (workspaceId) => !approvalWorkspaces.some((target) => target.workspaceId === workspaceId)
+  )
   const [inviter] = await db
     .select({ name: user.name, email: user.email })
     .from(user)
@@ -166,27 +213,36 @@ async function executeInvitationBatch(
           organizationId: input.organizationId,
         })
       : null
-  const workspaceContext = organizationOnly
-    ? null
-    : await prepareWorkspaceInvitationContext({
-        ...identity,
-        workspaceIds: input.workspaceIds,
-      }).catch((error: unknown) => {
-        if (isUserCredentialPrincipal(principal) && error instanceof WorkspaceInvitationError) {
-          if (error.status === 403) {
-            throw new ForbiddenOperationError(
-              error.upgradeRequired ? 'ORGANIZATION_PLAN_REQUIRED' : 'INSUFFICIENT_WORKSPACE_ROLE',
-              error.message
-            )
+  const workspaceContext =
+    organizationOnly || directWorkspaceIds.length === 0
+      ? null
+      : await prepareWorkspaceInvitationContext({
+          ...identity,
+          workspaceIds: directWorkspaceIds,
+          invitationCapability: 'invitations.workspace',
+        }).catch((error: unknown) => {
+          if (isUserCredentialPrincipal(principal) && error instanceof WorkspaceInvitationError) {
+            if (error.status === 403) {
+              throw new ForbiddenOperationError(
+                error.upgradeRequired
+                  ? 'ORGANIZATION_PLAN_REQUIRED'
+                  : 'INSUFFICIENT_WORKSPACE_ROLE',
+                error.message
+              )
+            }
+            if (error.status === 404)
+              throw new OrchestrationError('not_found', 'Workspace not found')
           }
-          if (error.status === 404) throw new OrchestrationError('not_found', 'Workspace not found')
-        }
-        throw error
-      })
+          throw error
+        })
+  const organizationIds = new Set([
+    ...(workspaceContext ? [workspaceContext.organizationId] : []),
+    ...approvalWorkspaces.map((target) => target.organizationId),
+  ])
   if (
-    workspaceContext &&
-    input.organizationId &&
-    workspaceContext.organizationId !== input.organizationId
+    organizationIds.size > 1 ||
+    (input.organizationId &&
+      [...organizationIds].some((organizationId) => organizationId !== input.organizationId))
   ) {
     throw new WorkspaceInvitationError({
       message: 'Selected workspaces do not belong to this organization.',
@@ -199,6 +255,7 @@ async function executeInvitationBatch(
     added: [],
     failed: [],
     invitations: [],
+    requested: [],
   }
   const seenEmails = new Set<string>()
   for (const email of input.emails) {
@@ -211,6 +268,44 @@ async function executeInvitationBatch(
       continue
     }
     seenEmails.add(normalizedEmail)
+    for (const target of approvalWorkspaces) {
+      try {
+        await authorizeCredential()
+        const filed = await fileWorkspaceMembershipRequest({
+          inviterId: actorId,
+          inviterName: identity.inviterName,
+          workspaceId: target.workspaceId,
+          organizationId: target.organizationId,
+          email,
+          permission: input.permission ?? 'read',
+          audit: { operation, principal, request },
+        })
+        if (filed.outcome === 'refused') {
+          result.failed.push({ email: normalizedEmail, error: filed.error })
+        } else {
+          result.requested.push({
+            email: normalizedEmail,
+            workspaceId: target.workspaceId,
+            requestId: filed.requestId,
+            alreadyPending: filed.alreadyPending,
+          })
+        }
+      } catch (error) {
+        if (
+          error instanceof ForbiddenOperationError ||
+          (error instanceof OrchestrationError && error.code !== 'internal')
+        ) {
+          result.failed.push({ email: normalizedEmail, error: error.message })
+        } else {
+          logger.error('Invitation approval request failed', { email: normalizedEmail, error })
+          result.failed.push({
+            email: normalizedEmail,
+            error: 'Unable to send this invitation for approval. Try again.',
+          })
+        }
+      }
+    }
+    if (!organizationContext && !workspaceContext) continue
     try {
       await authorizeCredential()
       const invitation = organizationContext
@@ -252,10 +347,24 @@ async function executeInvitationBatch(
                     await assertWorkspaceCapability(
                       actorId,
                       workspace.id,
-                      'invitations.send',
+                      'invitations.workspace',
                       workspace.organizationId,
                       tx
                     )
+                    if (
+                      await requiresInvitationApproval(
+                        actorId,
+                        workspace.id,
+                        workspace.organizationId,
+                        tx
+                      )
+                    ) {
+                      throw new WorkspaceInvitationError({
+                        message:
+                          'Your organization now requires approval for invitations. Send the invitation again.',
+                        status: 409,
+                      })
+                    }
                     const policy = await getWorkspaceInvitePolicy(workspace, tx)
                     if (!policy.allowed) {
                       throw new WorkspaceInvitationError({

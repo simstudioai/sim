@@ -3990,9 +3990,10 @@ sim organizations access-requests resolve <requestId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group or member credit cap. decline: Decline the request without changing permissions or credit limits. Accepted values: `apply`, `decline`. |
+| `--action <value>` | Yes | apply: Apply the reviewed change to the governing group, member credit cap, or workspace membership. decline: Decline the request without changing permissions or credit limits. Accepted values: `apply`, `decline`. |
 | `--expected-fingerprint <value>` | Conditional | Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict. Available when action is apply. Required when action is apply. |
 | `--new-limit-credits <value>` | Conditional | Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply. |
+| `--permission <value>` | No | Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply. Accepted values: `admin`, `write`, `read`. |
 | `--reason <value>` | Conditional | Required explanation for declining this request. Available when action is decline. Required when action is decline. |
 
 </CommandTable>

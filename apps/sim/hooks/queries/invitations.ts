@@ -234,13 +234,17 @@ type SendInvitationsParams = Omit<BatchWorkspaceInvitationBody, 'organizationId'
   organizationId?: string | null
 }
 
-type SendInvitationsResult = Pick<BatchInvitationResultContract, 'successful' | 'added' | 'failed'>
+type SendInvitationsResult = Pick<
+  BatchInvitationResultContract,
+  'successful' | 'added' | 'failed' | 'requested'
+>
 
 /**
  * Sends invitations for one or more workspaces. Existing organization members
  * are added directly (no acceptance) and reported in `added`; everyone else
  * receives a single pending invitation covering every selected workspace and
- * is reported in `successful`.
+ * is reported in `successful`. Where the inviter's group requires approval,
+ * each invitation becomes a request reported in `requested`.
  */
 export function useSendWorkspaceInvitations() {
   const queryClient = useQueryClient()
@@ -267,6 +271,7 @@ export function useSendWorkspaceInvitations() {
         successful: result.successful,
         added: result.added,
         failed: result.failed,
+        requested: result.requested,
       }
     },
     onSettled: (_data, _error, variables) => {

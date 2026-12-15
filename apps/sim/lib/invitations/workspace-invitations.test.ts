@@ -694,6 +694,11 @@ describe('prepareWorkspaceInvitationContext refusal ordering', () => {
         inviterName: 'Owner',
       })
     ).rejects.toThrow('Sending invitations is not available under your permission group')
-    expect(validateInvitationsAllowed).toHaveBeenCalledWith('user-1', 'ws-1')
+    expect(validateInvitationsAllowed).toHaveBeenCalledWith(
+      'user-1',
+      'ws-1',
+      undefined,
+      'invitations.send'
+    )
   })
 })

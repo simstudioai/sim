@@ -727,6 +727,21 @@ export function GroupDetail({
         disabled={editingConfig.disableOAuthAppAccess}
       />
     ),
+    'disable-invitations': (
+      <div className='flex items-center justify-between gap-3'>
+        <span className='text-[var(--text-body)] text-small'>Invites need approval</span>
+        <Switch
+          aria-label='Invites need approval'
+          checked={editingConfig.invitationApproval === 'required'}
+          onCheckedChange={(checked) =>
+            setEditingConfig((previous) => ({
+              ...previous,
+              invitationApproval: checked ? 'required' : 'none',
+            }))
+          }
+        />
+      </div>
+    ),
     'hide-knowledge-base': (
       <PermissionGrid
         items={KNOWLEDGE_CONNECTOR_OPTIONS.map(({ value, label }) => ({ id: value, label }))}

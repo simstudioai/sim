@@ -2188,6 +2188,11 @@ type CancelOrganizationAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -2572,6 +2577,11 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
       }
   targetLabel: string
   reason: string
@@ -4075,6 +4085,11 @@ type CreateOrganizationAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -4242,6 +4257,7 @@ export type CreatePermissionGroupBody = {
       | string
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
+    invitationApproval?: 'none' | 'required'
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4320,6 +4336,7 @@ type CreatePermissionGroupResponseRef0 = {
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
   }
   isDefault: boolean
   membershipMode: string
@@ -5864,6 +5881,11 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -5922,6 +5944,12 @@ type CreateWorkspaceInvitationsResponseRef0 = {
     membershipIntent: 'internal' | 'external'
     instantAdd?: boolean
     outcome?: 'added' | 'updated' | 'unchanged'
+  }>
+  requested: Array<{
+    email: string
+    workspaceId: string
+    requestId: string
+    alreadyPending: boolean
   }>
 }
 
@@ -8765,6 +8793,7 @@ type GetPermissionGroupResponseRef0 = {
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
   }
   isDefault: boolean
   membershipMode: string
@@ -11286,6 +11315,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12876,6 +12906,11 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
         kind: 'usage_limit'
         id: 'member'
       }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
+      }
   targetLabel: string
   reason: string
   status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -12995,6 +13030,11 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
       }
   targetLabel: string
   reason: string
@@ -13116,6 +13156,11 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
       }
   targetLabel: string
   reason: string
@@ -13520,6 +13565,7 @@ type ListPermissionGroupsResponseRef0 = {
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
   }
   isDefault: boolean
   membershipMode: string
@@ -15954,6 +16000,11 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
           kind: 'usage_limit'
           id: 'member'
         }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
     targetLabel: string
     reason: string
     status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -16126,6 +16177,11 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
           kind: 'usage_limit'
           id: 'member'
         }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
     targetLabel: string
     reason: string
     status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
@@ -16216,8 +16272,194 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
   currentLimitCredits: number | null
 }
 
+type PreviewOrganizationAccessRequestResponseRef2 = {
+  newLimitCredits: number | null
+  request: {
+    id: string
+    organizationId: string
+    workspaceId: string | null
+    target:
+      | {
+          kind: 'feature'
+          configKey:
+            | 'hideTraceSpans'
+            | 'hideKnowledgeBaseTab'
+            | 'hideTablesTab'
+            | 'hideCopilot'
+            | 'hideIntegrationsTab'
+            | 'hideSecretsTab'
+            | 'hideApiKeysTab'
+            | 'hideInboxTab'
+            | 'hideFilesTab'
+            | 'disableMcpTools'
+            | 'disableCustomTools'
+            | 'disableSkills'
+            | 'disableInvitations'
+            | 'disablePublicApi'
+            | 'disablePublicFileSharing'
+            | 'hideDeployApi'
+            | 'hideDeployMcp'
+            | 'hideDeployChatbot'
+            | 'disablePersonalApiKeys'
+            | 'disableLogExport'
+            | 'hideCostInfo'
+            | 'disableKnowledgeBaseCreation'
+            | 'disableKnowledgeBaseFileUpload'
+            | 'disableTableCreation'
+            | 'disableTableExport'
+            | 'disableBulkFileDownload'
+            | 'disablePersonalCredentials'
+            | 'disableWorkspaceCreation'
+            | 'hideOrgMemberDirectory'
+            | 'disableCliAccess'
+            | 'disableWebhookTriggers'
+            | 'disableToolAutoApproval'
+            | 'hideSandboxesTab'
+            | 'disableOAuthAppAccess'
+            | 'disableKnowledgeBaseExport'
+            | 'disableComputerUse'
+        }
+      | {
+          kind: 'integration'
+          id: string
+        }
+      | {
+          kind: 'provider'
+          id: string
+        }
+      | {
+          kind: 'model'
+          id: string
+        }
+      | {
+          kind: 'tool'
+          id: string
+        }
+      | {
+          kind: 'knowledge_connector'
+          id: string
+        }
+      | {
+          kind: 'file_share_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'chat_deploy_auth'
+          id: 'public' | 'password' | 'email' | 'sso'
+        }
+      | {
+          kind: 'usage_limit'
+          id: 'member'
+        }
+      | {
+          kind: 'workspace_membership'
+          id: 'member'
+          permission: 'admin' | 'write' | 'read'
+        }
+    targetLabel: string
+    reason: string
+    status: 'pending' | 'fulfilled' | 'declined' | 'cancelled' | 'closed'
+    decisionReason: string | null
+    createdAt: string
+    decidedAt: string | null
+    groupName: string | null
+    requester: {
+      id: string
+      name: string | null
+      email: string
+    }
+    filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    context: {
+      externalRef?: string
+      reason?: string
+      approvedBy?: string
+      evidence?: Array<string>
+    } | null
+  }
+  changes: Array<{
+    configKey:
+      | 'allowedIntegrations'
+      | 'allowedModelProviders'
+      | 'deniedModels'
+      | 'deniedTools'
+      | 'hideTraceSpans'
+      | 'hideKnowledgeBaseTab'
+      | 'hideTablesTab'
+      | 'hideCopilot'
+      | 'hideIntegrationsTab'
+      | 'hideSecretsTab'
+      | 'hideApiKeysTab'
+      | 'hideInboxTab'
+      | 'hideFilesTab'
+      | 'disableMcpTools'
+      | 'disableCustomTools'
+      | 'disableSkills'
+      | 'disableInvitations'
+      | 'disablePublicApi'
+      | 'disablePublicFileSharing'
+      | 'allowedFileShareAuthTypes'
+      | 'hideDeployApi'
+      | 'hideDeployMcp'
+      | 'hideDeployChatbot'
+      | 'allowedChatDeployAuthTypes'
+      | 'disablePersonalApiKeys'
+      | 'disableLogExport'
+      | 'hideCostInfo'
+      | 'disableKnowledgeBaseCreation'
+      | 'disableKnowledgeBaseFileUpload'
+      | 'allowedKnowledgeConnectors'
+      | 'disableTableCreation'
+      | 'disableTableExport'
+      | 'disableBulkFileDownload'
+      | 'disablePersonalCredentials'
+      | 'disableWorkspaceCreation'
+      | 'hideOrgMemberDirectory'
+      | 'disableCliAccess'
+      | 'disableWebhookTriggers'
+      | 'disableToolAutoApproval'
+      | 'hideSandboxesTab'
+      | 'disableOAuthAppAccess'
+      | 'disableKnowledgeBaseExport'
+      | 'deniedPartialAccessProjectIssues'
+      | 'disableComputerUse'
+      | 'allowedOAuthApps'
+      | 'deniedModelVendors'
+    label: string
+    before: boolean | Array<string> | null
+    after: boolean | Array<string> | null
+  }>
+  impact: {
+    memberCount: number
+    workspaceCount: number
+    workspaceNames: Array<string>
+    truncated: boolean
+  }
+  fingerprint: string
+  canApply: boolean
+  unavailableReason: string | null
+  resolutionKind: 'workspace_membership'
+  group: null
+  currentLimitCredits: null
+  membership: {
+    workspace: {
+      id: string
+      name: string
+    }
+    requestedPermission: 'admin' | 'write' | 'read'
+    currentPermission: 'admin' | 'write' | 'read' | null
+    appliedPermission: 'admin' | 'write' | 'read' | null
+  }
+}
+
 export type PreviewOrganizationAccessRequestResponse = {
-  data: PreviewOrganizationAccessRequestResponseRef0 | PreviewOrganizationAccessRequestResponseRef1
+  data:
+    | PreviewOrganizationAccessRequestResponseRef0
+    | PreviewOrganizationAccessRequestResponseRef1
+    | PreviewOrganizationAccessRequestResponseRef2
 }
 
 /** `POST /api/v2/workflows/import/preview` */
@@ -17875,6 +18117,7 @@ export type ResolveOrganizationAccessRequestBody =
       action: 'apply'
       expectedFingerprint: string
       newLimitCredits?: number
+      permission?: 'admin' | 'write' | 'read'
     }
   | {
       action: 'decline'
@@ -17957,6 +18200,11 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     | {
         kind: 'usage_limit'
         id: 'member'
+      }
+    | {
+        kind: 'workspace_membership'
+        id: 'member'
+        permission: 'admin' | 'write' | 'read'
       }
   targetLabel: string
   reason: string
@@ -19823,6 +20071,7 @@ export type UpdatePermissionGroupBody = {
       | string
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
+    invitationApproval?: 'none' | 'required'
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19901,6 +20150,7 @@ type UpdatePermissionGroupResponseRef0 = {
       | string
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
+    invitationApproval: 'none' | 'required'
   }
   isDefault: boolean
   membershipMode: string
@@ -29304,7 +29554,7 @@ export const V2_OPERATIONS = {
         required: true,
         values: ['apply', 'decline'] as const,
         describe:
-          'apply: Apply the reviewed change to the governing group or member credit cap. decline: Decline the request without changing permissions or credit limits.',
+          'apply: Apply the reviewed change to the governing group, member credit cap, or workspace membership. decline: Decline the request without changing permissions or credit limits.',
       },
       expectedFingerprint: {
         kind: 'string',
@@ -29316,6 +29566,12 @@ export const V2_OPERATIONS = {
         maximum: 9007199254740991,
         describe:
           'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests. Available when action is apply.',
+      },
+      permission: {
+        kind: 'enum',
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission. Available when action is apply.',
       },
       reason: {
         kind: 'string',
@@ -29330,7 +29586,8 @@ export const V2_OPERATIONS = {
           action: {
             kind: 'string',
             required: true,
-            describe: 'Apply the reviewed change to the governing group or member credit cap.',
+            describe:
+              'Apply the reviewed change to the governing group, member credit cap, or workspace membership.',
           },
           expectedFingerprint: {
             kind: 'string',
@@ -29343,6 +29600,12 @@ export const V2_OPERATIONS = {
             maximum: 9007199254740991,
             describe:
               'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.',
+          },
+          permission: {
+            kind: 'enum',
+            values: ['admin', 'write', 'read'] as const,
+            describe:
+              'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.',
           },
         },
         decline: {

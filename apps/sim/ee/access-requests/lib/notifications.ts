@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { member, outboxEvent, permissionAccessRequest, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
 import { z } from 'zod'
 import { renderPermissionAccessRequestEmail } from '@/components/emails/render'
@@ -22,6 +23,7 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
+import { WORKSPACE_MEMBERSHIP_TARGET_KEY } from '@/ee/access-requests/lib/targets'
 
 const logger = createLogger('PermissionAccessRequestNotifications')
 const ADMIN_RECIPIENT_PAGE_SIZE = 50
@@ -42,6 +44,7 @@ async function loadRequest(requestId: string) {
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
       membershipId: permissionAccessRequest.membershipId,
+      targetKey: permissionAccessRequest.targetKey,
       filedByUserId: permissionAccessRequest.filedByUserId,
       decidedBy: permissionAccessRequest.decidedBy,
     })
@@ -52,6 +55,14 @@ async function loadRequest(requestId: string) {
 }
 
 type NotificationRequest = NonNullable<Awaited<ReturnType<typeof loadRequest>>>
+
+/**
+ * A workspace admin's invitation filed it for someone not yet in the workspace: the inviter hears
+ * the decision, and the invitee learns of access as an invitation would tell them.
+ */
+function isMembershipRequest(request: NotificationRequest): boolean {
+  return request.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY
+}
 
 async function requesterHasCurrentAccess(request: NotificationRequest): Promise<boolean> {
   if (request.workspaceId) {
@@ -65,7 +76,7 @@ async function requesterHasCurrentAccess(request: NotificationRequest): Promise<
   const membership = await loadAccessRequestMembership(
     db,
     request.requesterId,
-    request.workspaceId
+    request.workspaceId && !isMembershipRequest(request)
       ? { kind: 'workspace', workspaceId: request.workspaceId }
       : { kind: 'organization', organizationId: request.organizationId },
     request.organizationId
@@ -74,12 +85,19 @@ async function requesterHasCurrentAccess(request: NotificationRequest): Promise<
 }
 
 /**
- * Who an email goes to: the requester, or a reviewer — an organization owner or admin, among them
- * the person who filed a request for the requester.
+ * Who an email goes to: the requester; a reviewer — an organization owner or admin, among them
+ * the person who filed a request for the requester; or the workspace admin whose invitation filed
+ * a membership request.
  */
-type NotificationRecipient = 'requester' | 'reviewer'
+type NotificationRecipient = 'requester' | 'reviewer' | 'inviter'
 
 function requestLink(request: NotificationRequest, recipient: NotificationRecipient): string {
+  if (recipient === 'inviter' && request.workspaceId) {
+    return new URL(
+      `/workspace/${encodeURIComponent(request.workspaceId)}/settings/teammates`,
+      getBaseUrl()
+    ).toString()
+  }
   if (recipient === 'requester') {
     return new URL(
       getMyAccessRequestHref(
@@ -135,6 +153,16 @@ async function deliverNotification(
       .limit(1)
     if (!membership) return
   }
+  if (
+    recipient === 'inviter' &&
+    (!request.workspaceId ||
+      !(await resolveEffectiveWorkspacePermission(
+        recipientUserId,
+        request.workspaceId,
+        request.organizationId
+      )))
+  )
+    return
   context.signal.throwIfAborted()
   const result = await sendEmail({
     to: recipientRow.email,
@@ -228,7 +256,7 @@ export const permissionAccessRequestOutboxHandlers = {
         })
         .onConflictDoNothing({ target: outboxEvent.id })
     }
-    if (!(await requesterHasCurrentAccess(request))) return
+    if (isMembershipRequest(request) || !(await requesterHasCurrentAccess(request))) return
     await deliverNotification(request, 'decided', request.requesterId, 'requester', context)
   },
   /** The person who filed a request for the requester hears it was decided while they still review. */
@@ -236,6 +264,12 @@ export const permissionAccessRequestOutboxHandlers = {
     const { requestId } = notificationPayloadSchema.parse(rawPayload)
     const request = await loadRequest(requestId)
     if (!request?.filedByUserId || request.status === 'pending' || !hasEmailService()) return
-    await deliverNotification(request, 'filed-decided', request.filedByUserId, 'reviewer', context)
+    await deliverNotification(
+      request,
+      'filed-decided',
+      request.filedByUserId,
+      isMembershipRequest(request) ? 'inviter' : 'reviewer',
+      context
+    )
   },
 } satisfies OutboxHandlerRegistry
