@@ -649,6 +649,14 @@ describe('documents', () => {
       item: { file: { fileName: 'a' } },
     })
 
+    glean.artifacts = [{ ...sheet, type: 'paper', text: '', files: [] }]
+    expect(await session.read(ref)).toMatchObject({ status: 'ok', item: { body: '' } })
+    glean.artifacts = [{ ...sheet, type: 'html_code', text: '', files: [{ ...file, id: 'f1' }] }]
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { file: { fileName: 'a' } },
+    })
+
     glean.artifacts = [{ ...sheet, text: 'Extracted words', files: [] }]
     expect(await session.read(ref)).toMatchObject({
       status: 'unreadable',
@@ -933,8 +941,8 @@ describe('pacing', () => {
 
   /**
    * How long it takes to admit one request more than a second allows. A slow machine can only make
-   * it longer. The bucket is left to fill until just before its next refill, the moment from which
-   * most requests fit in a second.
+   * it longer. It starts between two refills of a full bucket, when the next one comes early and
+   * more requests fit in a second than from a new bucket.
    */
   async function timeToAdmit(count: number, search: boolean, userIds: string[], refillMs: number) {
     const tenant = generateId()
@@ -944,7 +952,7 @@ describe('pacing', () => {
         { search, signal: new AbortController().signal, deadlineAt: Date.now() + 20_000 }
       )
     await admit(0)
-    await sleep(refillMs * 1.9)
+    await sleep(refillMs * 1.4)
     const startedAt = Date.now()
     await Promise.all(Array.from({ length: count }, (_, index) => admit(index)))
     return Date.now() - startedAt

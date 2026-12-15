@@ -210,7 +210,11 @@ export async function readGleanArtifact(
   const type =
     version &&
     (versionType ?? (await unlessWithheld(() => readDocument(mcp, location))).value?.docType)
-  if (version?.content && isTextType(type)) return { ...facts(type), body: version.content }
+  // Empty text beside a file says nothing; empty text alone is an empty document.
+  const isWhole = version?.content !== '' || version.uris.size === 0
+  if (version?.content !== undefined && isTextType(type) && isWhole) {
+    return { ...facts(type), body: version.content }
+  }
   if (version && version.uris.size > 0) {
     const [uri] = version.uris
     if (version.uris.size > 1) {
