@@ -72,10 +72,24 @@ jobs:
       - name: Install only the pinned task planner
         continue-on-error: true
         run: bun install --global "turbo@$(jq -r .devDependencies.turbo package.json)"
+      # A merge group compares with the target branch tip, not its `base_sha`: that is the previous
+      # queue entry's commit, and with HEADGREEN grouping only the group head's run must pass, so it
+      # has to cover every queued pull request not yet merged. The tip is always an ancestor of the
+      # queued commit; queue entries ahead of this one are the history fetched to reach it. If it
+      # cannot be resolved, no base is passed and the planner runs the full suite.
+      - name: Resolve the merge group's target branch tip
+        id: queue_base
+        if: github.event_name == 'merge_group'
+        continue-on-error: true
+        env:
+          BASE_REF: ${{ github.event.merge_group.base_ref }}
+        run: |
+          git fetch --quiet --depth=64 origin "+$BASE_REF:refs/remotes/origin/queue-base" "$GITHUB_SHA"
+          echo "sha=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
       - name: Attribute changes to CI tasks
         id: classify
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || inputs.base }}
+          BASE: ${{ github.event.pull_request.base.sha || steps.queue_base.outputs.sha || inputs.base }}
           CI_PLAN_PATH: ${{ runner.temp }}/ci-plan.json
         run: bash .github/scripts/ci-changes.sh "$BASE" >> "$GITHUB_OUTPUT"
       - name: Defer slow suites to the merge queue
@@ -832,8 +846,9 @@ jobs:
       # common ancestry. An all-zero `before` means the branch is new and has no
       # predecessor to diff, so `HEAD~1` remains the fallback there.
       #
-      # In the merge queue the base is the merge group's `base_sha`, the target branch tip the
-      # queued commit was built on, so the audits see every pull request in the group.
+      # In the merge queue the base is the target branch tip, so the audits see every queued pull
+      # request not yet merged. The group's `base_sha` is only the previous queue entry's commit,
+      # and with HEADGREEN grouping that entry's own run need not have passed.
       - &resolve-audit-base
         name: Resolve base ref for diff-based audits
         id: audit_base
@@ -842,8 +857,8 @@ jobs:
             git fetch --depth=1 origin "${{ github.base_ref }}"
             echo "ref=origin/${{ github.base_ref }}" >> "$GITHUB_OUTPUT"
           elif [ "${{ github.event_name }}" = "merge_group" ]; then
-            git fetch --depth=1 origin "${{ github.event.merge_group.base_sha }}"
-            echo "ref=${{ github.event.merge_group.base_sha }}" >> "$GITHUB_OUTPUT"
+            git fetch --depth=1 origin "+${{ github.event.merge_group.base_ref }}:refs/remotes/origin/queue-base"
+            echo "ref=$(git rev-parse refs/remotes/origin/queue-base)" >> "$GITHUB_OUTPUT"
           elif [ -n "${{ github.event.before }}" ] &&
                [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             git fetch --depth=1 origin "${{ github.event.before }}"
