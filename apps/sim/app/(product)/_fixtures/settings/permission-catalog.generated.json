@@ -754,7 +754,13 @@
         { "id": "airtable_update_multiple_records", "label": "Airtable Update Multiple Records" },
         { "id": "airtable_upsert_records", "label": "Airtable Upsert Records" },
         { "id": "airtable_delete_records", "label": "Airtable Delete Records" },
-        { "id": "airtable_get_base_schema", "label": "Airtable Get Base Schema" }
+        { "id": "airtable_get_base_schema", "label": "Airtable Get Base Schema" },
+        { "id": "airtable_list_comments", "label": "Airtable List Comments" },
+        { "id": "airtable_create_comment", "label": "Airtable Create Comment" },
+        { "id": "airtable_create_table", "label": "Airtable Create Table" },
+        { "id": "airtable_update_table", "label": "Airtable Update Table" },
+        { "id": "airtable_create_field", "label": "Airtable Create Field" },
+        { "id": "airtable_update_field", "label": "Airtable Update Field" }
       ]
     },
     {
