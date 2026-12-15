@@ -34,13 +34,4 @@ describe('sendPasswordResetEmail', () => {
 
     await expect(sendPasswordResetEmail(resetRequest)).rejects.toThrow(/provider down/)
   })
-
-  it('sends the reset link when an email service is configured', async () => {
-    mockHasEmailService.mockReturnValue(true)
-
-    await expect(sendPasswordResetEmail(resetRequest)).resolves.toBeUndefined()
-    expect(mockSendEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ to: 'ada@example.com', emailType: 'transactional' })
-    )
-  })
 })

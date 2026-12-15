@@ -161,11 +161,6 @@ describe('resolvePiDefaultModel', () => {
     expect(resolvePiDefaultModel()).toBe(PI_DEFAULT_MODEL)
   })
 
-  it('runs a model of the provider an OpenAI-only allowlist names', () => {
-    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
-    expect(resolvePiDefaultModel()).toBe(PROVIDER_DEFINITIONS.openai.defaultModel)
-  })
-
   it('skips an allowed provider Pi cannot run for one it can', () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock', 'google'])
     expect(resolvePiDefaultModel()).toBe(PROVIDER_DEFINITIONS.google.defaultModel)

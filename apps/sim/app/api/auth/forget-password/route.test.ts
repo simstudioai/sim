@@ -102,10 +102,6 @@ describe('Forget Password API Route', () => {
     expect(mockRequestPasswordReset).toHaveBeenCalledOnce()
   })
 
-  /**
-   * Without an email provider no reset link can be delivered. The refusal comes before Better Auth
-   * looks the address up, so every address gets the same answer and none is revealed as registered.
-   */
   it('refuses every address alike when the deployment cannot send email', async () => {
     emailMailerMockFns.mockHasEmailService.mockReturnValue(false)
 

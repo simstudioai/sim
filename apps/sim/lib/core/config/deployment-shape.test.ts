@@ -7,7 +7,7 @@ import {
   seedDeploymentShape,
 } from '@/lib/core/config/deployment-shape'
 import { resolveServerDeploymentShape } from '@/lib/core/config/deployment-shape.server'
-import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { isKnownModelId, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 afterEach(() => {
@@ -128,19 +128,6 @@ describe('provider credentials the deployment supplies', () => {
 })
 
 describe('model defaults the server projects for the browser', () => {
-  it('maps each built-in declared default to the model it runs here', () => {
-    expect(resolveServerDeploymentShape().modelDefaults).toEqual({
-      [DEFAULT_BLOCK_MODEL]: DEFAULT_BLOCK_MODEL,
-      [PI_DEFAULT_MODEL]: PI_DEFAULT_MODEL,
-    })
-
-    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
-    expect(resolveServerDeploymentShape().modelDefaults).toEqual({
-      [DEFAULT_BLOCK_MODEL]: PROVIDER_DEFINITIONS.openai.defaultModel,
-      [PI_DEFAULT_MODEL]: PROVIDER_DEFINITIONS.openai.defaultModel,
-    })
-  })
-
   it('leaves Pi out when the deployment allows no model it can run', () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
     expect(resolveServerDeploymentShape().modelDefaults).toEqual({

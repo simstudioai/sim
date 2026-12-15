@@ -171,10 +171,3 @@ export const DISPOSABLE_EMAIL_ERROR_CODE = 'DISPOSABLE_EMAIL'
 
 export const DISPOSABLE_EMAIL_MESSAGE =
   'Sign-ups from temporary email addresses aren’t supported. Use an account with a permanent email address.'
-
-/**
- * Why password reset is unavailable when the deployment has no email provider: the reset link
- * travels by email, so the person needs an administrator to set a new password instead.
- */
-export const PASSWORD_RESET_UNAVAILABLE_MESSAGE =
-  'Password reset by email isn’t available. Ask your administrator to reset your password.'

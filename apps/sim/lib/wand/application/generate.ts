@@ -50,8 +50,8 @@ import { getModelPricing, getProviderFromModel } from '@/providers/utils'
 const logger = createLogger('WandGenerate')
 
 /**
- * The model wand ran on before it used the shared provider layer, kept wherever OpenAI (or Sim's
- * Azure OpenAI deployment) serves it so Sim Cloud generates, and bills, exactly as before.
+ * The model wand prefers wherever OpenAI or Sim's Azure OpenAI deployment serves it, so Sim Cloud
+ * keeps generating and billing on it.
  */
 const LEGACY_WAND_MODEL = 'gpt-4o'
 const WAND_TEMPERATURE = 0.2
@@ -85,8 +85,8 @@ function runnableProvider(model: string): ProviderId | null {
 }
 
 /**
- * Sim's own Azure OpenAI deployment (`AZURE_OPENAI_*`), serving `WAND_OPENAI_MODEL_NAME`, as wand
- * has always preferred it when configured. Never a workspace key.
+ * Sim's own Azure OpenAI deployment (`AZURE_OPENAI_*`), serving `WAND_OPENAI_MODEL_NAME`,
+ * preferred whenever it is configured. Never a workspace key.
  */
 function sharedAzureWandTarget(): WandTarget | null {
   const apiKey = env.AZURE_OPENAI_API_KEY
@@ -97,7 +97,7 @@ function sharedAzureWandTarget(): WandTarget | null {
   return { model, providerId: 'azure-openai', apiKey, isBYOK: false, billingModel: deployment }
 }
 
-/** OpenAI on the workspace's BYOK key, else `OPENAI_API_KEY`, as wand ran before. */
+/** OpenAI on the workspace's BYOK key, else `OPENAI_API_KEY`. */
 async function openAIWandTarget(workspaceId: string): Promise<WandTarget | null> {
   if (runnableProvider(LEGACY_WAND_MODEL) !== 'openai') return null
   const target = {
@@ -206,8 +206,7 @@ const wandEnricherCapabilities: Partial<Record<string, StaticPermissionGroupCapa
 
 /**
  * Per-million-token rates for Sim's Azure OpenAI deployment when `WAND_OPENAI_MODEL_NAME` names no
- * catalog model: the fallback wand has always billed there, so a custom deployment name never
- * makes Sim's own Azure calls free.
+ * catalog model, so a custom deployment name never makes Sim's own Azure calls free.
  */
 const UNPRICED_AZURE_WAND_PRICING: ModelPricing = {
   input: 0.005,
@@ -239,7 +238,7 @@ function wandCost(target: WandTarget, { tokens, cost }: WandUsage): number {
     cacheWrites: [{ tokens: tokens?.cacheWrite ?? 0, inputRateMultiplier: 1 }],
   }
   if (!getModelPricing(target.billingModel)) {
-    // Every prompt token at one rate, cached or not, as wand always billed an unpriced model.
+    // Every prompt token at one rate, cached or not.
     const promptTokens = usage.input + usage.cacheRead + (tokens?.cacheWrite ?? 0)
     return priceTokenUsage(
       UNPRICED_AZURE_WAND_PRICING,
@@ -369,6 +368,7 @@ export class WandUpstreamError extends WandProviderError {
   }
 }
 
+/** The model provider failed to open a stream. */
 export class WandStreamStartError extends WandProviderError {
   constructor(cause: unknown, providerId: string, model: string) {
     super('Failed to create wand stream', providerId, model, { cause })

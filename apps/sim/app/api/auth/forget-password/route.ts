@@ -56,10 +56,7 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
 
     const { email, redirectTo } = parsed.data.body
 
-    /**
-     * No email provider means no reset link can be delivered. Refused before Better Auth looks the
-     * address up, so the answer is the same for every address and reveals none as registered.
-     */
+    // Refused before Better Auth looks the address up, so every address gets the same answer.
     if (!hasEmailService()) {
       return NextResponse.json({ message: NO_EMAIL_SERVICE_MESSAGE }, { status: 503 })
     }

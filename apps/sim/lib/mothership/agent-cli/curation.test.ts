@@ -6,6 +6,7 @@ import { mothershipBlockDetailSchema } from '@/lib/api/contracts/mothership-cata
 import { type V2BlockDetail, v2BlockDetailSchema } from '@/lib/api/contracts/v2/catalog'
 import { curateBlockDetail } from '@/lib/mothership/agent-cli/curation'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
+import { PI_DEFAULT_MODEL } from '@/providers/default-model'
 import { PROVIDER_DEFINITIONS } from '@/providers/models'
 
 permissionGroupsResolveMockFns.mockGetUserPermissionConfig.mockImplementation(
@@ -255,7 +256,7 @@ describe('curateBlockDetail', () => {
       try {
         const pi = agentWithAutoDefault()
         pi.id = 'pi'
-        pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
+        pi.inputSchema[0].defaultValue = PI_DEFAULT_MODEL
         const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
         expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
           PROVIDER_DEFINITIONS.openai.defaultModel

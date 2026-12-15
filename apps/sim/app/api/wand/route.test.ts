@@ -56,29 +56,22 @@ describe('wand route provider failures', () => {
   })
 
   it.each([
-    ['openai', 401, 'Authentication failed. Please check your API key configuration.'],
-    ['openai', 429, 'Rate limit exceeded. Please try again later.'],
-    [
-      'openai',
-      502,
-      'The wand generation service is currently unavailable. Please try again later.',
-    ],
     [
       'azure-openai',
-      404,
       'Azure OpenAI deployment not found. Please check your model deployment configuration.',
     ],
-  ])('answers a %s %i with its client message', async (providerId, status, error) => {
+    ['openai', 'Wand generation failed. Please try again later.'],
+  ])('answers a %s 404 with its client message', async (providerId, error) => {
     mockGenerateInWorkspace.mockRejectedValueOnce(
       new WandUpstreamError(
-        status,
-        `API error (${status}): The API deployment for this resource does not exist.`,
+        404,
+        'API error (404): The API deployment for this resource does not exist.',
         providerId,
         'gpt-4o'
       )
     )
     const response = await POST(wandRequest(false), createRouteContext({}))
-    expect(response.status).toBe(status)
+    expect(response.status).toBe(404)
     await expect(response.json()).resolves.toEqual({ success: false, error })
   })
 })

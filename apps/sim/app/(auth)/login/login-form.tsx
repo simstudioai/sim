@@ -10,7 +10,6 @@ import { buildTwoFactorPagePath, readTwoFactorChallenge } from '@/components/two
 import { requestJson } from '@/lib/api/client/request'
 import { forgetPasswordContract } from '@/lib/api/contracts'
 import { client } from '@/lib/auth/client'
-import { PASSWORD_RESET_UNAVAILABLE_MESSAGE } from '@/lib/auth/constants'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
@@ -391,7 +390,10 @@ export default function LoginPage({
   if (forgotPasswordOpen && !passwordResetAvailable)
     return (
       <AuthStack>
-        <AuthHeader title='Reset your password' description={PASSWORD_RESET_UNAVAILABLE_MESSAGE} />
+        <AuthHeader
+          title='Password reset is unavailable'
+          description='Ask your admin to reset your password.'
+        />
         <AuthTextLink onClick={() => setForgotPasswordOpen(false)}>Back to sign in</AuthTextLink>
       </AuthStack>
     )
