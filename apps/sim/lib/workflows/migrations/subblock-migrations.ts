@@ -151,6 +151,7 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
     { from: 'listHitsPerPage', to: 'hitsPerPage' },
   ],
   kalshi: [{ from: 'settlementStatus', to: '_removed_settlementStatus' }],
+  intune: [{ from: 'confirmAction', to: '_removed_confirmAction' }],
   dynamodb: [
     { from: 'key', to: 'getKey' },
     { from: 'filterExpression', to: 'queryFilterExpression' },
@@ -376,6 +377,9 @@ export const SUBBLOCK_ID_MIGRATIONS: Record<string, readonly SubblockIdMigration
    * stays put.
    */
   quickbooks: [
+    { from: 'confirmVoid', to: '_removed_confirmVoid' },
+    { from: 'confirmPosting', to: '_removed_confirmPosting' },
+    { from: 'confirmSend', to: '_removed_confirmSend' },
     {
       from: 'transactionId',
       to: 'readTransactionId',

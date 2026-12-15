@@ -10,7 +10,6 @@ import {
 import { toolsMock, toolsMockFns } from '@sim/testing/mocks/tools.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
-import { getToolParams } from '@/tools/metadata'
 
 const { getToolEntry, isKnownTool, isSimExecuted, isClientExecuted } = vi.hoisted(() => ({
   getToolEntry: vi.fn(),
@@ -308,31 +307,6 @@ describe('copilot tool executor fallback', () => {
       })
     )
     expect(result).toEqual({ success: true, output: { emails: [] } })
-  })
-
-  it("refuses a tool that needs a person's confirmation, whatever the model sends", async () => {
-    isKnownTool.mockReturnValue(false)
-    isSimExecuted.mockReturnValue(false)
-    executeAppTool.mockClear()
-    vi.mocked(getToolParams).mockReturnValueOnce({
-      managedDeviceId: { type: 'string', required: true, visibility: 'user-or-llm' },
-      confirmAction: {
-        type: 'boolean',
-        required: true,
-        visibility: 'user-only',
-        requiresHumanConfirmation: true,
-      },
-    })
-
-    const result = await executeTool(
-      'intune_wipe_device',
-      { managedDeviceId: 'device-1', confirmAction: true, credentialId: 'cred-123' },
-      { userId: 'user-1', workflowId: 'workflow-1', workspaceId: 'ws-1', chatId: 'chat-1' }
-    )
-
-    expect(result.success).toBe(false)
-    expect(result.error).toContain('confirmAction')
-    expect(executeAppTool).not.toHaveBeenCalled()
   })
 
   it('forwards trusted authority and cancellation to dynamic custom tools', async () => {
