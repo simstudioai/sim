@@ -1272,7 +1272,7 @@ Return ONLY the filter.`,
     accepted: {
       type: 'boolean',
       description:
-        'Whether Jamf Pro accepted the action. Device actions run when the device checks in',
+        'Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs',
       condition: {
         field: 'operation',
         value: [
