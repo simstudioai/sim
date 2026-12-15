@@ -15,7 +15,7 @@ async function stillOwed({ kind, ...person }: GleanImportNotice): Promise<boolea
   const settings = await readSettings(person.organizationId)
   if (!settings || settings.shutoffAt <= new Date()) return false
   if (kind === 'registration_rejected') return settings.pausedAt !== null
-  return (await readImport(person))?.firstImportedAt == null
+  return settings.pausedAt === null && (await readImport(person))?.firstImportedAt == null
 }
 
 export async function sendNotice(notice: GleanImportNotice): Promise<void> {

@@ -43,13 +43,12 @@ async function writeArtifact(
 
   const before = prior?.extraObjects.find(({ key }) => key === COMMENTS_KEY)
   const commentsDeleted = before !== undefined && before.object === null
-  let comments: FileOutcome | undefined
   let extraObjects: GleanImportExtraObject[] | undefined
   if (staged.files.comments && main.outcome !== 'deleted_in_sim' && !commentsDeleted) {
     const known = before?.object
       ? { object: before.object, conflictCopy: before.conflictCopy }
       : null
-    comments = await files.write(staged.files.comments, known, folderId)
+    const comments = await files.write(staged.files.comments, known, folderId)
     extraObjects = [asExtra(comments, before)]
   }
   await files.finish(contents)
@@ -62,8 +61,8 @@ async function writeArtifact(
     case 'deleted_in_sim':
       return main
     case 'unchanged':
-      /** The file is as it was, but its comments came: what was said to be missing no longer is. */
-      return prior && comments && ('object' in comments || 'copy' in comments)
+      /** `unchanged` cannot say that comments missing before have been read since; `updated` can. */
+      return prior && !staged.notes.includes('comments_missing')
         ? { outcome: 'updated', object: prior.object, extraObjects, notes: staged.notes }
         : { ...main, extraObjects }
     default:

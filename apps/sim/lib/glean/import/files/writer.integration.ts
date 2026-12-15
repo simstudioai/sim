@@ -265,10 +265,16 @@ describe('a document Glean gives as a file', () => {
     await importNow({ ...slides('v1'), versionKey: 'unread', comments: undefined })
     expect((await itemsOf(person)).deck.notes).toEqual(['comments_missing'])
 
-    const files = await importNow(slides('v1', [comment]))
-
-    expect(files.map(({ name }) => name)).toEqual(['Kickoff - comments.md', 'Kickoff.pptx'])
+    const [file] = await importNow(slides('v1'))
     expect((await itemsOf(person)).deck.notes).toEqual([])
+
+    await edit(file.id, 'my slides')
+    await importNow(slides('v1', [comment]))
+    const after = await importNow(slides('v2', [comment]))
+    expect(texts(after)).toMatchObject({
+      'Kickoff.pptx': 'my slides',
+      'Kickoff (from Glean).pptx': 'v2',
+    })
   })
 })
 

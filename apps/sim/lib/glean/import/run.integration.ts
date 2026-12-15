@@ -10,7 +10,9 @@ import {
   gleanImportSettings,
   member,
   outboxEvent,
+  user,
 } from '@sim/db/schema'
+import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,6 +37,7 @@ vi.mock('@/lib/permission-groups/capability-assertions', async (importOriginal) 
     ) => withheld.files || actual.isWorkspaceCapabilityWithheld(...args),
   }
 })
+vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 vi.mock('@/lib/glean/import/wiring', () => ({ gleanImportWiring: wiring }))
 vi.mock('@/lib/glean/import/dispatch', () => ({
   dispatchRun: async (runId: string) => {
@@ -1105,6 +1108,26 @@ describe('reminding people', () => {
     expect(await remindMembers(person.organizationId, everyone, later)).toMatchObject({
       reminded: 1,
     })
+  })
+
+  it('does not send one that was owed when the organization was paused', async () => {
+    emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+    emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'Sent' })
+    const [paused, going] = [await addPerson(), await addPerson()]
+    for (const { organizationId, userId } of [paused, going]) {
+      await remindMembers(organizationId, [userId])
+    }
+    await saveSettings(paused.organizationId, paused.userId, { paused: true })
+
+    for (const { organizationId } of [paused, going]) {
+      const [owed] = await outboxEvents(GLEAN_IMPORT_NOTICE_EVENT, 'organizationId', organizationId)
+      await deliver(owed.id, GLEAN_IMPORT_NOTICE_EVENT)
+    }
+
+    const [reached] = await db.select().from(user).where(eq(user.id, going.userId))
+    expect(emailMailerMockFns.mockSendEmail.mock.calls.map(([email]) => email.to)).toEqual([
+      reached.email,
+    ])
   })
 
   it('waits while the organization is paused, when they could not import', async () => {
