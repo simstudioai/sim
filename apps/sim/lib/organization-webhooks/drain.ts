@@ -3,15 +3,14 @@ import {
   organizationWebhookDelivery,
   organizationWebhookEndpoint,
   organizationWebhookEvent,
-  outboxEvent,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { truncate } from '@sim/utils/string'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import { enqueueOutboxEvent, hasOtherPendingOutboxEvent } from '@/lib/core/outbox/service'
 import { decryptSecret } from '@/lib/core/security/encryption'
 import {
   secureFetchWithPinnedIP,
@@ -465,23 +464,6 @@ async function drainLeased(
   }
 }
 
-/** Whether a drain row of the endpoint other than `drainEventId` is waiting to run. */
-async function hasOtherPendingDrain(endpointId: string, drainEventId: string): Promise<boolean> {
-  const [other] = await db
-    .select({ id: outboxEvent.id })
-    .from(outboxEvent)
-    .where(
-      and(
-        eq(outboxEvent.eventType, ORGANIZATION_WEBHOOK_DRAIN_EVENT),
-        eq(outboxEvent.status, 'pending'),
-        ne(outboxEvent.id, drainEventId),
-        sql`${outboxEvent.payload} ->> 'endpointId' = ${endpointId}`
-      )
-    )
-    .limit(1)
-  return Boolean(other)
-}
-
 /**
  * Sends one endpoint's pending deliveries in event order, one at a time, until one fails, none is
  * due, or the run's budget is spent. A failure stops the run: that delivery records the attempt
@@ -509,7 +491,15 @@ export async function drainOrganizationWebhookEndpoint(
       .limit(1)
     if (!current || current.status !== 'active') return { kind: 'done' }
     // Another pending drain of the endpoint will run anyway, so this one merges into it.
-    if (drainEventId && (await hasOtherPendingDrain(endpointId, drainEventId))) {
+    if (
+      drainEventId &&
+      (await hasOtherPendingOutboxEvent(
+        db,
+        ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+        { payloadKey: 'endpointId', payloadValue: endpointId },
+        drainEventId
+      ))
+    ) {
       return { kind: 'done' }
     }
     // The holder may finish before work queued behind its last read is visible to it, so this
