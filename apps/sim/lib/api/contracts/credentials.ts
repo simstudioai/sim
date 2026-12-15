@@ -286,8 +286,20 @@ export function refineCredentialCreate(
   }
 }
 
-export const createCredentialBodySchema =
-  createCredentialFieldsSchema.superRefine(refineCredentialCreate)
+export const createCredentialBodySchema = createCredentialFieldsSchema
+  .extend({
+    /** A new workspace secret's value, stored with its credential in one transaction. */
+    value: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    refineCredentialCreate(data, ctx)
+    if (data.value !== undefined && data.type !== 'env_workspace')
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'value is supported only for a workspace secret',
+        path: ['value'],
+      })
+  })
 
 export const updateCredentialByIdBodySchema = z
   .object({

@@ -3,6 +3,7 @@ import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { and, asc, count, eq, gt, inArray } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import {
   findAllMembersWorkspaceConflict,
   findScopeConflicts,
@@ -24,12 +25,7 @@ export async function addPermissionGroupMemberRecord(
 ) {
   return withPermissionGroupMutation(organizationId, async (tx) => {
     const group = await requirePermissionGroup(organizationId, groupId, tx)
-    const [organizationMember] = await tx
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-      .limit(1)
-    if (!organizationMember)
+    if (!(await getOrganizationMemberRole(organizationId, userId, tx)))
       throw new OrchestrationError('validation', 'User is not a member of this organization')
     const [existing] = await tx
       .select({ id: permissionGroupMember.id })

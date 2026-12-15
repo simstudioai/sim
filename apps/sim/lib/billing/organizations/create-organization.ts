@@ -41,7 +41,7 @@ export class OrganizationOwnerAlreadyInTeamError extends OrchestrationError {
 
 export class OrganizationSlugTakenError extends OrchestrationError {
   constructor() {
-    super('conflict', 'This slug is already taken')
+    super('validation', 'This slug is already taken')
   }
 }
 

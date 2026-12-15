@@ -37,8 +37,7 @@ export function WorkspaceSecretPage({
     (credential) => credential.id === credentialId && credential.type === 'env_workspace'
   )
   const secret =
-    listed &&
-    toWorkspaceIntegrationCredential(listed, { appId: '', workspace, canReconnect: false })
+    listed && toWorkspaceIntegrationCredential(listed, { workspace, canReconnect: false })
   return (
     <>
       {secret ? (

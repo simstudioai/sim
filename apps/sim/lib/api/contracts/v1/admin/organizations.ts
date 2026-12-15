@@ -92,7 +92,6 @@ const adminV1UpdateOrganizationBodySchema = z.object({
     .string({ error: 'name must be a non-empty string' })
     .trim()
     .min(1, { error: 'name must be a non-empty string' })
-    .max(120, { error: 'name must be at most 120 characters' })
     .optional(),
   slug: z
     .string({ error: 'slug must be a non-empty string' })

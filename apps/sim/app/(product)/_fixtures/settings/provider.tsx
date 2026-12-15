@@ -25,6 +25,7 @@ import {
 } from '@/app/(product)/_fixtures/settings/organization'
 import { permissionGroupsFixture } from '@/app/(product)/_fixtures/settings/permission-groups'
 import { requestsFixture } from '@/app/(product)/_fixtures/settings/requests'
+import { sourcesFixture } from '@/app/(product)/_fixtures/settings/sources'
 import { ssoFixture } from '@/app/(product)/_fixtures/settings/sso'
 import {
   createSettingsFixture,
@@ -58,6 +59,7 @@ async function respondToFixtureRequest(
     drainsFixture,
     governanceFixture,
     insightsFixture,
+    sourcesFixture,
   ]) {
     const result = await handle(request, path, state)
     if (result instanceof Response) return result

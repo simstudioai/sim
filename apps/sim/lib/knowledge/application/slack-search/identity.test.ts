@@ -19,7 +19,7 @@ describe('Slack email to Sim member resolution', () => {
   it('accepts a verified current member without personal Slack enrollment', async () => {
     limit
       .mockResolvedValueOnce([{ id: 'u1', emailVerified: true }])
-      .mockResolvedValueOnce([{ id: 'm1' }])
+      .mockResolvedValueOnce([{ role: 'member' }])
       .mockResolvedValueOnce([])
     await expect(resolveSlackSearchMember('org1', 'T1', 'U1', 'alice@example.com')).resolves.toBe(
       'u1'
@@ -50,7 +50,7 @@ describe('Slack email to Sim member resolution', () => {
   it('refuses a Slack identity already linked to another person', async () => {
     limit
       .mockResolvedValueOnce([{ id: 'u1', emailVerified: true }])
-      .mockResolvedValueOnce([{ id: 'm1' }])
+      .mockResolvedValueOnce([{ role: 'member' }])
       .mockResolvedValueOnce([{ subjectId: 'U1', userId: 'u2' }])
     await expect(resolveSlackSearchMember('org1', 'T1', 'U1', 'alice@example.com')).rejects.toThrow(
       'verified Sim account'

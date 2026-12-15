@@ -69,7 +69,7 @@ describe('updateDashboardExternalCollaboratorUsageLimit', () => {
   })
 
   it('rejects internal organization members', async () => {
-    queueTableRows(member, [{ id: 'member-1' }])
+    queueTableRows(member, [{ role: 'member' }])
 
     await expect(
       updateDashboardExternalCollaboratorUsageLimit('org-1', 'user-1', 100, actor)

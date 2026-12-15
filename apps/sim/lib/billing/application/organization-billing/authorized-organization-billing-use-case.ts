@@ -1,13 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
-import { and, eq } from 'drizzle-orm'
 import type {
   OrganizationBillingOperation,
   OrganizationBillingPrincipal,
 } from '@/lib/billing/application/organization-billing/operations'
 import { organizationBillingSettingsActor } from '@/lib/billing/application/organization-settings-actor'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 
 interface AuthorizedOrganizationBillingContext {
   organizationId: string
@@ -57,19 +55,14 @@ export function defineAuthorizedOrganizationBillingUseCase<
         definition.operation,
         organizationId
       )
-      const [membership] = await db
-        .select({ role: member.role })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, actorUserId)))
-        .limit(1)
-
-      if (!membership) {
+      const role = await getOrganizationMemberRole(organizationId, actorUserId)
+      if (!role) {
         throw new ForbiddenOperationError(
           'ORGANIZATION_MEMBERSHIP_REQUIRED',
           'Organization membership is required to read billing information'
         )
       }
-      if (membership.role !== 'admin' && membership.role !== 'owner') {
+      if (role !== 'admin' && role !== 'owner') {
         throw new ForbiddenOperationError(
           'ORGANIZATION_ADMIN_REQUIRED',
           'Organization admin or owner authority is required to read billing information'
@@ -82,7 +75,7 @@ export function defineAuthorizedOrganizationBillingUseCase<
         context: {
           organizationId,
           actorUserId,
-          userRole: membership.role,
+          userRole: role,
         },
       })
     },

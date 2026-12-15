@@ -332,7 +332,7 @@ describe('organization document ACL scope', () => {
     afterEach(() => networkConfigMockFns.mockIsOutboundRoutingEnabled.mockReturnValue(false))
 
     it("checks live sources from the knowledge base owner's route when the caller set none", async () => {
-      queueTableRows(schemaMock.member, [{ id: 'membership-1' }])
+      queueTableRows(schemaMock.member, [{ role: 'member' }])
       queueSubjects([
         {
           credentialId: 'personal-github',
@@ -365,7 +365,7 @@ describe('organization document ACL scope', () => {
     })
   })
   it('binds org indexing identities to the enrolled Sim user rather than a matching email', async () => {
-    queueTableRows(schemaMock.member, [{ id: 'membership-1' }])
+    queueTableRows(schemaMock.member, [{ role: 'member' }])
     queueSubjects([])
     await resolveKnowledgeAccessScope(SESSION, organization)
     expect(eq).toHaveBeenCalledWith(schemaMock.credentialGroupEnrollment.userId, schemaMock.user.id)
@@ -389,7 +389,7 @@ describe('organization document ACL scope', () => {
     expect(mockCheckWorkspaceAccess).not.toHaveBeenCalled()
   })
   it('grants no identity-derived documents to an unverified org account', async () => {
-    queueTableRows(schemaMock.member, [{ id: 'membership-1' }])
+    queueTableRows(schemaMock.member, [{ role: 'member' }])
     queueSubjects([])
     await expect(resolveKnowledgeAccessScope(SESSION, organization)).resolves.toEqual({
       kind: 'user',

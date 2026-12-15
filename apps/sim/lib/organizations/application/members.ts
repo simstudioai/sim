@@ -2,10 +2,8 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import {
   getOrganizationTransferCredentialDependencies,
-  type RemoveMemberResult,
-  removeUserFromOrganization,
-  type TransferOwnershipResult,
   transferOrganizationOwnership,
+  transferOwnershipAndLeave,
 } from '@/lib/billing/organizations/membership'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -16,10 +14,10 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import {
+  reconcileSeatsAfterMemberRemoval,
   removeOrganizationMemberRecord,
   updateOrganizationMemberRecord,
 } from '@/lib/organizations/member-manager'
-import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
 
 export const updateOrganizationMember = defineAuthorizedOrganizationUseCase({
@@ -115,20 +113,9 @@ export const previewOrganizationMemberRemoval = defineAuthorizedOrganizationUseC
   }),
 })
 
-interface TransferOrganizationOwnerResult {
-  transfer: TransferOwnershipResult
-  newOwner: { email: string; name: string }
-  /** Whether the previous owner left the organization after handing it over. */
-  left: boolean
-  /** Why leaving failed after the transfer committed, which then stands on its own. */
-  leaveError?: string
-  leaveBillingActions?: RemoveMemberResult['billingActions']
-}
-
 /**
- * The owner hands the organization to another member and, when asked, leaves it. The transfer
- * commits first and stands on its own: if leaving then fails (or policy keeps the previous owner,
- * now an admin), the result says so through `leaveError` rather than undoing the transfer.
+ * The owner hands the organization to another member and, when asked, leaves it in the same
+ * transaction: if leaving is refused, ownership stays where it was.
  */
 export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.transferOwnership,
@@ -144,7 +131,7 @@ export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
     organizationId: string
     newOwnerUserId: string
     alsoLeave: boolean
-  }>): Promise<TransferOrganizationOwnerResult> {
+  }>) {
     const { organizationId, newOwnerUserId } = input
     if (newOwnerUserId === context.userId)
       throw new OrchestrationError('validation', 'New owner must differ from current owner')
@@ -154,35 +141,22 @@ export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
         'validation',
         'Target user is not a member of this organization'
       )
-
-    const transfer = await transferOrganizationOwnership({
-      organizationId,
-      currentOwnerUserId: context.userId,
-      newOwnerUserId,
-    })
-    if (!transfer.success) throw new Error(transfer.error ?? 'Failed to transfer ownership')
     const newOwner = { email: target.userEmail, name: target.userName }
-    if (!input.alsoLeave) return { transfer, newOwner, left: false }
+    const params = { organizationId, currentOwnerUserId: context.userId, newOwnerUserId }
 
-    const self = await getUserTeamMembership(context.userId)
-    if (self?.organizationId !== organizationId) return { transfer, newOwner, left: true }
-    const removal = await removeUserFromOrganization({
-      userId: context.userId,
-      organizationId,
-      memberId: self.memberId,
-      actor: { type: 'user', userId: context.userId },
-      actorUserId: context.userId,
+    if (!input.alsoLeave) {
+      const transfer = await transferOrganizationOwnership(params)
+      if (!transfer.success) throw new Error(transfer.error ?? 'Failed to transfer ownership')
+      return { transfer, newOwner, left: false as const }
+    }
+
+    const { transfer, billingActions, stoppedRuns } = await transferOwnershipAndLeave({
+      ...params,
       ...(principal.kind === 'session' ? { spareSessionId: principal.sessionId } : {}),
     })
-    deliverRunStops(removal.stoppedRuns)
-    if (!removal.success)
-      return {
-        transfer,
-        newOwner,
-        left: false,
-        leaveError: removal.error ?? 'Failed to leave after transfer',
-      }
-    return { transfer, newOwner, left: true, leaveBillingActions: removal.billingActions }
+    deliverRunStops(stoppedRuns)
+    const seatReduction = await reconcileSeatsAfterMemberRemoval(organizationId, context.userId)
+    return { transfer, newOwner, left: true as const, billingActions, seatReduction }
   },
   projectAudit: ({ input, context, result }) => [
     {
@@ -200,7 +174,7 @@ export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
         billingBlockInherited: result.transfer.billingBlockInherited,
       },
     },
-    ...(result.left && result.leaveBillingActions
+    ...(result.left
       ? [
           {
             action: AuditAction.ORG_MEMBER_REMOVED,
@@ -211,6 +185,7 @@ export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
               targetUserId: context.userId,
               wasSelfRemoval: true,
               followedOwnershipTransfer: true,
+              seatReduction: result.seatReduction,
             },
           },
         ]

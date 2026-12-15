@@ -74,7 +74,6 @@ export function useWorkspaceAppCredentials(
     credentials: connected?.flatMap((credential) => {
       if (!scope) return []
       const projected = toWorkspaceIntegrationCredential(credential, {
-        appId: scope.app.id,
         workspace: scope.workspace,
         canReconnect: reconnectable(credential),
         instanceLabel: credential.providerId

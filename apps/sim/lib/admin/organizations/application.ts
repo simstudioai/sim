@@ -29,8 +29,6 @@ import {
   createOrganizationWithOwner,
   ensureOrganizationSlugAvailable,
   OrganizationOwnerAlreadyInTeamError,
-  OrganizationSlugInvalidError,
-  OrganizationSlugTakenError,
   validateOrganizationSlugOrThrow,
 } from '@/lib/billing/organizations/create-organization'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
@@ -41,27 +39,10 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE } from '@/lib/organizations/membership-read'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource-cleanup'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
-
-/** Classifies the slug and membership failures of the create and update paths. */
-function classifySlugError(error: unknown): unknown {
-  if (error instanceof OrganizationOwnerAlreadyInTeamError) {
-    return new OrchestrationError('conflict', ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE)
-  }
-  if (error instanceof OrganizationSlugInvalidError) {
-    return new OrchestrationError(
-      'validation',
-      'Organization slug can only contain lowercase letters, numbers, hyphens, and underscores.'
-    )
-  }
-  if (error instanceof OrganizationSlugTakenError) {
-    return new OrchestrationError('validation', 'This slug is already taken')
-  }
-  return error
-}
 
 export const listAdminOrganizations = defineAdminUseCase(
   adminOrganizationOperations.list,
@@ -121,7 +102,11 @@ export const createAdminOrganization = defineAdminUseCase(
       slug,
       actor: toMembershipActor(recordedBy),
     }).catch((error: unknown) => {
-      throw classifySlugError(error)
+      /** The Admin API has always answered this refusal with a 400. */
+      if (error instanceof OrganizationOwnerAlreadyInTeamError) {
+        throw new OrchestrationError('validation', error.message)
+      }
+      throw error
     })
 
     const [createdOrg] = await db
@@ -199,12 +184,8 @@ export const updateAdminOrganization = defineAdminUseCase(
       )
     }
     if (slug !== undefined) {
-      try {
-        validateOrganizationSlugOrThrow(slug)
-        await ensureOrganizationSlugAvailable({ slug, excludeOrganizationId: organizationId })
-      } catch (error) {
-        throw classifySlugError(error)
-      }
+      validateOrganizationSlugOrThrow(slug)
+      await ensureOrganizationSlugAvailable({ slug, excludeOrganizationId: organizationId })
     }
 
     const { previous, updated, changes } = await db.transaction(async (tx) => {
@@ -385,18 +366,16 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
     const currentOwnerUserId =
       input.currentOwnerUserId ?? (await getOrganizationOwnerId(organizationId))
     if (!currentOwnerUserId) {
-      throw new OrchestrationError('conflict', 'Organization has no owner')
+      throw new OrchestrationError(
+        'validation',
+        'Organization has no owner; provide currentOwnerUserId explicitly to seed ownership'
+      )
     }
     if (currentOwnerUserId === newOwnerUserId) {
       throw new OrchestrationError('validation', 'New owner must differ from current owner')
     }
 
-    const [newOwnerMember] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
-      .limit(1)
-    if (!newOwnerMember) {
+    if (!(await getOrganizationMemberRole(organizationId, newOwnerUserId))) {
       throw new OrchestrationError('validation', 'Target user is not a member of this organization')
     }
 

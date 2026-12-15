@@ -148,7 +148,6 @@ function credentialExamples(
     ? [
         {
           id: account.id,
-          appId,
           providerId:
             integrationCatalog
               .find((entry) => entry.id === appId)
@@ -169,7 +168,6 @@ function credentialExamples(
   if (['gmail', 'google_calendar', 'google_drive'].includes(appId)) {
     credentials.push({
       id: 'google-team-service',
-      appId: 'gmail',
       providerId: 'google-service-account',
       type: 'service_account',
       displayName: 'Customer operations service account',
@@ -189,7 +187,6 @@ function credentialExamples(
   if (scenario === 'stress' && appId === 'github') {
     credentials.push({
       id: 'github-engineering',
-      appId,
       providerId: 'github-repo',
       type: 'oauth',
       displayName: 'Engineering repositories',
@@ -215,7 +212,6 @@ function credentialExamples(
     credentials.push(
       {
         id: 'gitlab-personal',
-        appId,
         providerId: 'gitlab',
         type: 'personal_token',
         displayName: 'My GitLab account',
@@ -230,7 +226,6 @@ function credentialExamples(
       },
       {
         id: 'gitlab-organization',
-        appId,
         providerId: 'gitlab',
         type: 'oauth',
         displayName: 'Organization automations',
@@ -243,7 +238,6 @@ function credentialExamples(
       },
       {
         id: 'gitlab-managed',
-        appId,
         providerId: 'gitlab',
         type: 'oauth',
         displayName: 'Managed repositories',

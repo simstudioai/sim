@@ -129,6 +129,7 @@ import {
   prepareWorkspaceInvitationContext,
 } from '@/lib/invitations/workspace-invitations'
 import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
@@ -1263,12 +1264,7 @@ export async function startEnterpriseProvisioning(
     billingInterval,
     reportingPeriodAnchorDate,
   })
-  const [lockedOwner] = await tx
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, input.ownerUserId)))
-    .limit(1)
-  if (lockedOwner?.role !== 'owner') {
+  if ((await getOrganizationMemberRole(organizationId, input.ownerUserId, tx)) !== 'owner') {
     throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
   }
 

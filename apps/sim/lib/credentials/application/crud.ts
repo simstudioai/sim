@@ -221,6 +221,19 @@ export const createWorkspaceCredential = defineAuthorizedWorkspaceUseCase({
         context.workspaceOrganizationId
       )
     }
+    if (input.value !== undefined) {
+      /**
+       * permission-group-enforced: secrets.manage — a create that carries a workspace secret's
+       * value writes the same stored values the Secrets tab manages, so it takes that tab's
+       * capability on top of the operation's `integrations.manage`.
+       */
+      await assertWorkspaceCapability(
+        userId,
+        context.workspaceId,
+        'secrets.manage',
+        context.workspaceOrganizationId
+      )
+    }
     if (input.type === 'personal_token') {
       const [allowedIntegrations, blockVisibility] = await Promise.all([
         allowedIntegrationTypes(principal, context.workspaceId),

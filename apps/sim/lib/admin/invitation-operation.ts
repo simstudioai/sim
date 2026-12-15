@@ -1,15 +1,14 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, outboxEvent, user, workspace } from '@sim/db/schema'
+import { member, organization, outboxEvent, user, workspace } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
-import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
+import { PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL } from '@/lib/admin/organizations/personal'
 import { enterpriseInvitePeoplePayloadSchema } from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   deferOutboxHandler,
   enqueueOutboxEvent,
@@ -234,11 +233,9 @@ export async function createAdminInvitationOperation(input: {
 }): Promise<AdminInvitationOperationView> {
   const emails = input.emails.map(normalizeEmail).sort()
   if (new Set(emails).size !== emails.length) {
-    throw new OrchestrationError('validation', 'Each invitation email must be unique')
+    throw new Error('Each invitation email must be unique')
   }
   const workspaceIds = [...new Set(input.workspaceIds)].sort()
-  /** A personal organization takes no member but its owner: refused before the batch is queued. */
-  await requireAdminTeamOrganization(input.organizationId)
   const row = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, input.organizationId)
     const [existing] = await tx
@@ -250,7 +247,7 @@ export async function createAdminInvitationOperation(input: {
     if (existing) {
       const payload = parseAdminInvitationOperationPayload(existing.payload)
       if (!payload || existing.eventType !== ADMIN_INVITATION_OPERATION_EVENT_TYPE) {
-        throw new OrchestrationError('conflict', 'Operation ID is already used by another request')
+        throw new Error('Operation ID is already used by another request')
       }
       const requested = {
         ...payload.request,
@@ -262,10 +259,7 @@ export async function createAdminInvitationOperation(input: {
         actor: input.actor,
       }
       if (!sameRequest(payload.request, requested)) {
-        throw new OrchestrationError(
-          'conflict',
-          'Operation ID was already used with different invitation parameters'
-        )
+        throw new Error('Operation ID was already used with different invitation parameters')
       }
       if (existing.status === 'dead_letter') {
         const [requeued] = await tx
@@ -287,12 +281,17 @@ export async function createAdminInvitationOperation(input: {
     }
 
     const [owner] = await tx
-      .select({ id: user.id })
+      .select({ id: user.id, organizationKind: organization.kind })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
       .where(and(eq(member.organizationId, input.organizationId), eq(member.role, 'owner')))
       .limit(1)
-    if (!owner) throw new OrchestrationError('conflict', 'Organization owner not found')
+    if (!owner) throw new Error('Organization owner not found')
+    /** A personal organization takes no member but its owner: refused before the batch is queued. */
+    if (owner.organizationKind === 'personal') {
+      throw new Error(PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL)
+    }
     const selected = await tx
       .select({ id: workspace.id })
       .from(workspace)
@@ -300,10 +299,7 @@ export async function createAdminInvitationOperation(input: {
         and(eq(workspace.organizationId, input.organizationId), inArray(workspace.id, workspaceIds))
       )
     if (selected.length !== workspaceIds.length) {
-      throw new OrchestrationError(
-        'validation',
-        'Every selected workspace must belong to this organization'
-      )
+      throw new Error('Every selected workspace must belong to this organization')
     }
 
     const request: AdminInvitationOperationPayload['request'] = {
@@ -362,7 +358,7 @@ export async function getAdminInvitationOperation(
       )
     )
     .limit(1)
-  if (!row) throw new OrchestrationError('not_found', 'Invitation operation not found')
+  if (!row) throw new Error('Invitation operation not found')
   return buildAdminInvitationOperationView(row)
 }
 
@@ -385,7 +381,7 @@ export async function retryAdminInvitationOperationJob(
       .limit(1)
     const parent = parseAdminInvitationOperationPayload(operation?.payload)
     if (!parent || parent.request.organizationId !== organizationId) {
-      throw new OrchestrationError('not_found', 'Invitation operation not found')
+      throw new Error('Invitation operation not found')
     }
     const [job] = await tx
       .select({
@@ -408,7 +404,7 @@ export async function retryAdminInvitationOperationJob(
       ) ||
       operationKey !== operationId
     ) {
-      throw new OrchestrationError('not_found', 'Invitation operation job not found')
+      throw new Error('Invitation operation job not found')
     }
     if (job.status !== 'dead_letter') return
     await tx

@@ -58,9 +58,8 @@ function menuAction(action: SourceRowAction, index: number): MenuAction {
 }
 
 /**
- * The organization's Sim Search sources, rendered from props by both the live page and its
- * fixtures. Each row has one visible action and a menu for the rest, ending in Remove, which asks
- * first.
+ * The organization's Sim Search sources, rendered from the rows `LiveSources` builds. Each row has
+ * one visible action and a menu for the rest, ending in Remove, which asks first.
  */
 export function SourcesList({
   search,

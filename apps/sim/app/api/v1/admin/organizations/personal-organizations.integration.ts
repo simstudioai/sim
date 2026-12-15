@@ -312,7 +312,7 @@ describe('Admin API with personal organizations', () => {
       { params: Promise.resolve({ id: organizationId }) }
     )
 
-    expect(response.status).toBe(409)
+    expect(response.status).toBe(400)
     const queued = await db
       .select({ id: outboxEvent.id })
       .from(outboxEvent)

@@ -2,7 +2,6 @@
 
 import { isCredentialEnvKey, normalizeCredentialEnvKey } from '@/lib/api/contracts/credentials'
 import { useCreateWorkspaceCredential, useWorkspaceCredentials } from '@/hooks/queries/credentials'
-import { useUpsertWorkspaceEnvironment } from '@/hooks/queries/environment'
 
 interface WorkspaceSecretDraft {
   name: string
@@ -11,15 +10,12 @@ interface WorkspaceSecretDraft {
 }
 
 /**
- * Saves a new workspace secret from Connect. The value goes into the workspace's secrets, which
- * creates its `env_workspace` credential in the same transaction; the credential create that follows
- * finds that credential by name and records the description, so nothing can leave a credential
- * without a value behind it. A name is checked before anything is written: one no secret can carry
- * would be stored all the same, and one another secret holds would overwrite that secret's value.
+ * Saves a new workspace secret from Connect: one create stores the value and its `env_workspace`
+ * credential together, and the server refuses a name another secret holds. The workspace's secret
+ * names are read first so a taken or invalid name is flagged before anything is sent.
  */
 export function useCreateWorkspaceSecret(workspaceId: string) {
   const credentials = useWorkspaceCredentials({ workspaceId })
-  const upsert = useUpsertWorkspaceEnvironment()
   const create = useCreateWorkspaceCredential()
   const taken = new Set(
     credentials.data?.flatMap((credential) =>
@@ -39,13 +35,12 @@ export function useCreateWorkspaceSecret(workspaceId: string) {
       return undefined
     },
     async save({ name, value, description }: WorkspaceSecretDraft) {
-      const envKey = normalizeCredentialEnvKey(name)
       const note = description?.trim()
-      await upsert.mutateAsync({ workspaceId, variables: { [envKey]: value } })
       await create.mutateAsync({
         workspaceId,
         type: 'env_workspace',
-        envKey,
+        envKey: normalizeCredentialEnvKey(name),
+        value,
         ...(note ? { description: note } : {}),
       })
     },

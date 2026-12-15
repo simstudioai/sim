@@ -107,24 +107,24 @@ async function resolveAbortContext({
     }
     return chat
   }
-  if (Boolean(input.workspaceId) === Boolean(input.organizationId))
-    throw new OrchestrationError('not_found', 'Stream not found')
   if ((await getActivelyBannedUserIds([principal.userId])).length > 0) {
     throw new OrchestrationError('forbidden', 'User account is suspended')
   }
-  if (input.organizationId)
+  if (input.organizationId && !input.workspaceId)
     return {
       organizationId: input.organizationId,
       workspaceId: undefined,
       userId: principal.userId,
       chatId: undefined,
     }
-  return {
-    ...(await resolveActiveWorkspaceApplicationContext(input.workspaceId!)),
-    organizationId: undefined,
-    userId: principal.userId,
-    chatId: undefined,
-  }
+  if (input.workspaceId && !input.organizationId)
+    return {
+      ...(await resolveActiveWorkspaceApplicationContext(input.workspaceId)),
+      organizationId: undefined,
+      userId: principal.userId,
+      chatId: undefined,
+    }
+  throw new OrchestrationError('not_found', 'Stream not found')
 }
 
 export const abortRun = defineAuthorizedChatUseCase({

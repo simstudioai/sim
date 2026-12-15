@@ -27,8 +27,8 @@ export interface CredentialMember extends IntegrationPerson {
 /** UI metadata only: provider secrets and tokens never enter the product session. */
 export interface IntegrationCredential {
   id: string
-  appId: string
-  providerId: string
+  /** The provider the credential connects; absent for a secret, which belongs to none. */
+  providerId?: string
   type: 'oauth' | 'service_account' | 'personal_token' | 'mcp' | 'slack' | 'secret'
   displayName: string
   description: string

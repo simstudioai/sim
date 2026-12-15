@@ -134,8 +134,7 @@ async function enqueueEnterpriseMetadataIntent(
     params.appliedMetadata
   )
   if (intent.hasUnappliedIntent) {
-    throw new OrchestrationError(
-      'conflict',
+    throw new Error(
       intent.configurationUpdate?.providerAccepted
         ? 'Stripe accepted the previous Enterprise update, but Sim has not reconciled it. Retry that update before making another change.'
         : 'An Enterprise configuration update is already in progress. Wait for it to apply before making another change.'
@@ -925,7 +924,7 @@ export async function updateDashboardEnterpriseSeats(
       .for('update')
       .limit(1)
     if (!subscriptionRow) {
-      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+      throw new Error('Active Enterprise subscription not found')
     }
     const [memberCountRow] = await tx
       .select({ value: count() })
@@ -935,8 +934,7 @@ export async function updateDashboardEnterpriseSeats(
     const requiredSeats = (memberCountRow?.value ?? 0) + pendingSeats
     // A self-serve contract's seats are its committed baseline; members past it are trued up.
     if (seats < requiredSeats && !isEnterpriseSelfServe(subscriptionRow)) {
-      throw new OrchestrationError(
-        'validation',
+      throw new Error(
         `Seat capacity cannot be below ${requiredSeats} occupied or reserved seats (${memberCountRow?.value ?? 0} members and ${pendingSeats} pending invitations)`
       )
     }
@@ -972,10 +970,7 @@ function validateDashboardEnterpriseReportingPeriod(values: DashboardEnterpriseR
     values.reportingPeriodInterval
   )
   if (!reportingPeriod) {
-    throw new OrchestrationError(
-      'validation',
-      'Reporting-period anchor must be a valid UTC date that is not in the future'
-    )
+    throw new Error('Reporting-period anchor must be a valid UTC date that is not in the future')
   }
   return reportingPeriod
 }
@@ -1004,7 +999,7 @@ export async function previewDashboardEnterpriseReportingPeriod(
       .limit(1),
   ])
   if (!org || !subscriptionRow) {
-    throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+    throw new Error('Active Enterprise subscription not found')
   }
   const spend = await readDashboardLedgerSpend([
     organizationWindow(organizationId, reportingPeriod),
@@ -1051,14 +1046,10 @@ export async function updateDashboardEnterpriseReportingPeriod(
       .for('update')
       .limit(1)
     if (!subscriptionRow?.stripeSubscriptionId) {
-      throw new OrchestrationError(
-        'not_found',
-        'Active Stripe-backed Enterprise subscription not found'
-      )
+      throw new Error('Active Stripe-backed Enterprise subscription not found')
     }
     if (isEnterpriseSelfServe(subscriptionRow)) {
-      throw new OrchestrationError(
-        'conflict',
+      throw new Error(
         'Self-serve contracts measure usage on Stripe billing periods. Turn off self-serve to set a reporting period.'
       )
     }
@@ -1104,7 +1095,7 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
       .for('update')
       .limit(1)
     if (!subscriptionRow) {
-      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+      throw new Error('Active Enterprise subscription not found')
     }
     const [event] = await tx
       .select({ status: outboxEvent.status, payload: outboxEvent.payload })
@@ -1119,17 +1110,13 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
       .limit(1)
     const payload = enterpriseMetadataSyncPayloadSchema.safeParse(event?.payload)
     if (!event || !payload.success || payload.data.subscriptionId !== subscriptionRow.id) {
-      throw new OrchestrationError('not_found', 'Enterprise configuration update not found')
+      throw new Error('Enterprise configuration update not found')
     }
     if (event.status !== 'dead_letter') {
-      throw new OrchestrationError(
-        'conflict',
-        'Only a failed Enterprise configuration update can be retried'
-      )
+      throw new Error('Only a failed Enterprise configuration update can be retried')
     }
     if (payload.data.terms) {
-      throw new OrchestrationError(
-        'conflict',
+      throw new Error(
         'Legacy Enterprise commercial-term updates cannot be retried. Submit a new reporting-period change instead.'
       )
     }
@@ -1177,7 +1164,7 @@ export async function updateDashboardEnterpriseSelfServe(
       .where(eq(organization.id, organizationId))
       .for('update')
       .limit(1)
-    if (!org) throw new OrchestrationError('not_found', 'Organization not found')
+    if (!org) throw new Error('Organization not found')
     const [subscriptionRow] = await tx
       .select()
       .from(subscription)
@@ -1191,7 +1178,7 @@ export async function updateDashboardEnterpriseSelfServe(
       .for('update')
       .limit(1)
     if (!subscriptionRow) {
-      throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+      throw new Error('Active Enterprise subscription not found')
     }
     // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
     // it on would hand out unbilled seats and usage.
@@ -1199,7 +1186,7 @@ export async function updateDashboardEnterpriseSelfServe(
       values.enabled &&
       !(await getOrganizationBillingPolicy(tx, organizationId)).policy.changes.adminSelfServe
     ) {
-      throw new OrchestrationError('conflict', 'Sponsored pilots cannot use self-serve')
+      throw new Error('Sponsored pilots cannot use self-serve')
     }
 
     if (!values.enabled) {
@@ -1212,8 +1199,7 @@ export async function updateDashboardEnterpriseSelfServe(
         (memberCountRow?.value ?? 0) + (await countPendingSeatInvitations(organizationId, tx))
       const contractSeats = metadataNumber(toRecord(subscriptionRow.metadata), 'seats') ?? 0
       if (contractSeats < requiredSeats) {
-        throw new OrchestrationError(
-          'conflict',
+        throw new Error(
           `Raise contracted seats to at least ${requiredSeats} occupied or reserved seats before turning off self-serve`
         )
       }
@@ -1224,10 +1210,7 @@ export async function updateDashboardEnterpriseSelfServe(
       values.usageLimitDollars !== undefined &&
       values.usageLimitDollars < prepaidBalanceDollars
     ) {
-      throw new OrchestrationError(
-        'validation',
-        'Enterprise usage limit cannot be below its prepaid balance'
-      )
+      throw new Error('Enterprise usage limit cannot be below its prepaid balance')
     }
     await enqueueEnterpriseMetadataIntent(tx, {
       subscriptionId: subscriptionRow.id,
@@ -1235,10 +1218,7 @@ export async function updateDashboardEnterpriseSelfServe(
       buildDesiredMetadata: (current) => {
         if (!values.enabled) return { ...current, selfServe: null }
         if (values.seatPriceUsd === undefined) {
-          throw new OrchestrationError(
-            'validation',
-            'A seat price is required to enable self-serve'
-          )
+          throw new Error('A seat price is required to enable self-serve')
         }
         const reportingInterval = current.reportingPeriodInterval
         if (
@@ -1247,8 +1227,7 @@ export async function updateDashboardEnterpriseSelfServe(
           reportingInterval !== undefined &&
           reportingInterval !== subscriptionRow.billingInterval
         ) {
-          throw new OrchestrationError(
-            'conflict',
+          throw new Error(
             `Usage is reported each ${String(reportingInterval)} but billed each ${String(subscriptionRow.billingInterval)}. Restate the included usage per billing period to enable self-serve.`
           )
         }
@@ -1301,7 +1280,7 @@ export async function revertDashboardEnterpriseToInvoicing(
     )
     .limit(1)
   if (!subscriptionRow?.stripeSubscriptionId) {
-    throw new OrchestrationError('not_found', 'Active Enterprise subscription not found')
+    throw new Error('Active Enterprise subscription not found')
   }
   await requireStripeClient().subscriptions.update(subscriptionRow.stripeSubscriptionId, {
     collection_method: 'send_invoice',
@@ -1335,7 +1314,7 @@ export async function updateDashboardOrganizationLimits(
       .where(eq(organization.id, organizationId))
       .for('update')
       .limit(1)
-    if (!org) throw new OrchestrationError('not_found', 'Organization not found')
+    if (!org) throw new Error('Organization not found')
     if (org.kind === 'personal') {
       throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
     }
@@ -1352,27 +1331,18 @@ export async function updateDashboardOrganizationLimits(
       .limit(1)
     const metadata = toRecord(subscriptionRow?.metadata)
     if (values.concurrencyLimit !== undefined && subscriptionRow?.plan !== 'enterprise') {
-      throw new OrchestrationError(
-        'conflict',
-        'Concurrency is editable only for Enterprise organizations'
-      )
+      throw new Error('Concurrency is editable only for Enterprise organizations')
     }
     if (
       values.workflowExecutionTimeoutSeconds !== undefined &&
       subscriptionRow?.plan !== 'enterprise'
     ) {
-      throw new OrchestrationError(
-        'conflict',
-        'Workflow execution timeout is editable only for Enterprise organizations'
-      )
+      throw new Error('Workflow execution timeout is editable only for Enterprise organizations')
     }
 
     if (subscriptionRow?.plan === 'enterprise') {
       if (!hasPaidSubscriptionStatus(subscriptionRow.status)) {
-        throw new OrchestrationError(
-          'conflict',
-          'Enterprise limits can be changed only for an active subscription'
-        )
+        throw new Error('Enterprise limits can be changed only for an active subscription')
       }
       // A sponsored pilot's prepaid balance is frozen, so it neither raises nor floors the limit.
       const { policy } = await getOrganizationBillingPolicy(tx, organizationId)
@@ -1383,10 +1353,7 @@ export async function updateDashboardOrganizationLimits(
         values.usageLimitDollars !== undefined &&
         values.usageLimitDollars < prepaidBalanceDollars
       ) {
-        throw new OrchestrationError(
-          'validation',
-          'Enterprise usage limit cannot be below its prepaid balance'
-        )
+        throw new Error('Enterprise usage limit cannot be below its prepaid balance')
       }
       await enqueueEnterpriseMetadataIntent(tx, {
         subscriptionId: subscriptionRow.id,
@@ -1418,7 +1385,7 @@ export async function updateDashboardOrganizationLimits(
     const teamEconomics = getTeamOrganizationEconomics(subscriptionRow, memberCountRow?.value ?? 0)
     const planAllowance = teamEconomics?.planAllowanceDollars ?? 0
     if (!(await getOrganizationBillingPolicy(tx, organizationId)).policy.adminLimitEditable) {
-      throw new OrchestrationError('conflict', SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
+      throw new Error(SPONSORED_TEAM_LIMIT_EDIT_REFUSAL)
     }
     const prepaid = Number(org.creditBalance)
     const configuredUsageLimit =
@@ -1498,7 +1465,7 @@ export async function grantDashboardOrganizationBalance(
             .where(eq(organization.id, organizationId))
             .for('update')
             .limit(1)
-          if (!org) throw new OrchestrationError('not_found', 'Organization not found')
+          if (!org) throw new Error('Organization not found')
           if (org.kind === 'personal') {
             throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
           }
@@ -1639,7 +1606,7 @@ export async function grantDashboardUserBalance(
       .from(user)
       .where(eq(user.id, userId))
       .limit(1)
-    if (!account) throw new OrchestrationError('not_found', 'User not found')
+    if (!account) throw new Error('User not found')
 
     const initialSubscription = await getHighestPrioritySubscription(userId, {
       executor: tx,
@@ -1681,8 +1648,7 @@ export async function grantDashboardUserBalance(
       operation: async () => {
         const teamMembership = await getUserTeamMembership(userId, tx)
         if (teamMembership) {
-          throw new OrchestrationError(
-            'conflict',
+          throw new Error(
             `User belongs to organization ${teamMembership.organizationId}; grant prepaid balance from Organizations instead`
           )
         }
@@ -1691,8 +1657,7 @@ export async function grantDashboardUserBalance(
           onError: 'throw',
         })
         if (isOrgScopedSubscription(billingSubscription, userId)) {
-          throw new OrchestrationError(
-            'conflict',
+          throw new Error(
             'User is billed through an organization; grant prepaid balance from Organizations instead'
           )
         }
@@ -1797,7 +1762,7 @@ export async function getDashboardMemberTransferPreflight(
       .orderBy(workspace.id)
       .limit(MAX_ADMIN_MEMBER_WORKSPACE_SELECTION + 1),
   ])
-  if (!target) throw new OrchestrationError('not_found', 'User not found')
+  if (!target) throw new Error('User not found')
 
   /**
    * A personal organization is no team membership: the add retires it, and its owner role and

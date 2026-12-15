@@ -221,7 +221,6 @@ export function useOwnershipTransfer() {
         alsoLeave: true,
       })
       if (result.left) leave()
-      else if (result.warning) toast.warning(`Ownership transferred. ${result.warning}`)
     },
     openBillingPortal: () => {
       if (fixture || portal.isPending) return

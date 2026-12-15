@@ -26,30 +26,19 @@ export const POST = defineInternalJsonRoute({
     alsoLeave: body.alsoLeave,
   }),
   useCase: transferOrganizationOwner,
-  present: ({ transfer, left, leaveError, leaveBillingActions }) =>
-    leaveError
-      ? { success: true, transferred: true, left: false, warning: leaveError }
-      : {
-          success: true,
-          transferred: true,
-          left,
-          details: {
-            workspacesReassigned: transfer.workspacesReassigned,
-            billedAccountReassigned: transfer.billedAccountReassigned,
-            overageMigrated: transfer.overageMigrated,
-            billingBlockInherited: transfer.billingBlockInherited,
-            ...(leaveBillingActions ? { billingActions: leaveBillingActions } : {}),
-          },
-        },
-  statusForResult: ({ leaveError }) => (leaveError ? 207 : 200),
+  present: (result) => ({
+    success: true,
+    transferred: true,
+    left: result.left,
+    details: {
+      workspacesReassigned: result.transfer.workspacesReassigned,
+      billedAccountReassigned: result.transfer.billedAccountReassigned,
+      overageMigrated: result.transfer.overageMigrated,
+      billingBlockInherited: result.transfer.billingBlockInherited,
+      ...(result.left ? { billingActions: result.billingActions } : {}),
+    },
+  }),
   async onSuccess({ input, result }) {
-    if (result.leaveError) {
-      logger.warn('Ownership transferred, but the previous owner could not leave', {
-        organizationId: input.organizationId,
-        error: result.leaveError,
-      })
-      return
-    }
     if (!result.left) return
     try {
       await setActiveOrganizationForCurrentSession(null)

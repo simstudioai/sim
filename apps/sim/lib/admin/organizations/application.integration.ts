@@ -109,7 +109,7 @@ async function waitForBlockedSessions(blockerPid: number, count: number) {
 }
 
 describe('Admin organization races in PostgreSQL', () => {
-  it('answers a concurrent duplicate create with the same 409 as a sequential one', async () => {
+  it('answers a concurrent duplicate create with the same 400 as a sequential one', async () => {
     const ownerId = await createUser()
     const suffix = generateId().slice(0, 8)
     const holder = await holdLock((tx) => acquireUserBillingIdentityLock(tx, ownerId))
@@ -132,8 +132,8 @@ describe('Admin organization races in PostgreSQL', () => {
     const responses = await Promise.all(creates)
 
     const statuses = responses.map((response) => response.status).sort()
-    expect(statuses).toEqual([200, 409])
-    const refused = responses.find((response) => response.status === 409)
+    expect(statuses).toEqual([200, 400])
+    const refused = responses.find((response) => response.status === 400)
     expect(await refused?.json()).toMatchObject({
       error: { message: expect.stringContaining('already a member of another organization') },
     })

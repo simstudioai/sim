@@ -73,7 +73,6 @@ export function IntegrationDetails({
     ? viewer &&
       accounts.map((account) =>
         toMemberAccountCredential(account, {
-          appId: integration.id,
           providerId: integration.providerId,
           viewerId: viewer.id,
         })

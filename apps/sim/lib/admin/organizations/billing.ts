@@ -101,7 +101,7 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
     })
     if (outcome !== 'updated') {
       throw new OrchestrationError(
-        'conflict',
+        'validation',
         `${SPONSORED_TEAM_LIMIT_EDIT_REFUSAL} with POST /api/v1/admin/dashboard/organizations/${organizationId}/credits`
       )
     }

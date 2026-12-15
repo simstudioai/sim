@@ -116,10 +116,6 @@ export async function loadHomeRecentLinks(scenario: Scenario): Promise<RecentIte
   )
 }
 
-export async function loadSourceSettings(scenario: Scenario) {
-  return (await import('@/app/(product)/_fixtures/settings-sources-data')).sourceSettings(scenario)
-}
-
 export async function loadSlackSettings(scenario: Scenario) {
   return (await import('@/app/(product)/_fixtures/search-slack-data')).slackSettings(scenario)
 }

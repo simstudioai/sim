@@ -112,6 +112,7 @@ export function useCreateWorkspaceCredential() {
         queryClient.invalidateQueries({
           queryKey: OAUTH_CREDENTIALS_KEY,
         }),
+        queryClient.invalidateQueries({ queryKey: environmentKeys.all }),
         invalidateSelectorQueries(queryClient),
       ]),
   })

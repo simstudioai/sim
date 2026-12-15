@@ -8,12 +8,11 @@ import {
   removeUserFromOrganization,
 } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, throwOrchestrationFailure } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { requireMemberManagementAuthority } from '@/lib/organizations/members/authority'
 import { changeMemberRoleTx } from '@/lib/organizations/members/lifecycle'
 import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
-import { WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR } from '@/lib/workspaces/utils'
 import { assertMembershipNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
 const logger = createLogger('OrganizationMemberManager')
@@ -74,18 +73,8 @@ export async function removeOrganizationMemberRecord(input: {
     /** The stopped runs are delivered, never returned to the response or audit. */
     const { stoppedRuns, ...removal } = await removeExternalUserFromOrganizationWorkspaces(input)
     deliverRunStops(stoppedRuns)
-    if (!removal.success) {
-      const message = removal.error || 'External workspace member not found'
-      const code =
-        message === 'External workspace member not found'
-          ? 'not_found'
-          : message === 'User is an organization member'
-            ? 'conflict'
-            : message === WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR
-              ? 'validation'
-              : 'internal'
-      throw new OrchestrationError(code, message)
-    }
+    if (!removal.success)
+      throwOrchestrationFailure(removal, 'Failed to remove external workspace member')
     return {
       membershipType: 'external' as const,
       target: { userId: external.id, userName: external.name, userEmail: external.email },
@@ -100,30 +89,31 @@ export async function removeOrganizationMemberRecord(input: {
     onError: 'throw',
   })
   deliverRunStops(stoppedRuns)
-  if (!removal.success) {
-    const message = removal.error || 'Failed to remove user from organization'
-    const code =
-      message === 'Member not found'
-        ? 'not_found'
-        : message === 'Cannot remove organization owner' ||
-            message === WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR
-          ? 'validation'
-          : 'internal'
-    throw new OrchestrationError(code, message)
-  }
-  let seatReduction: Awaited<ReturnType<typeof reconcileOrganizationSeats>>
+  if (!removal.success)
+    throwOrchestrationFailure(removal, 'Failed to remove user from organization')
+  const seatReduction = await reconcileSeatsAfterMemberRemoval(
+    input.organizationId,
+    input.actorUserId
+  )
+  return { membershipType: 'internal' as const, target, removal, seatReduction }
+}
+
+/**
+ * Shrinks the organization's paid seats after a member left. The removal has committed, so a
+ * failure here is reported in the result rather than thrown.
+ */
+export async function reconcileSeatsAfterMemberRemoval(
+  organizationId: string,
+  actorUserId: string
+): Promise<Awaited<ReturnType<typeof reconcileOrganizationSeats>>> {
   try {
-    seatReduction = await reconcileOrganizationSeats({
-      organizationId: input.organizationId,
+    return await reconcileOrganizationSeats({
+      organizationId,
       reason: 'member-removed',
-      actorId: input.actorUserId,
+      actorId: actorUserId,
     })
   } catch (error) {
-    logger.error('Failed to reduce seats after member removal', {
-      organizationId: input.organizationId,
-      error,
-    })
-    seatReduction = { changed: false, reason: 'Failed to reduce seats after member removal' }
+    logger.error('Failed to reduce seats after member removal', { organizationId, error })
+    return { changed: false, reason: 'Failed to reduce seats after member removal' }
   }
-  return { membershipType: 'internal' as const, target, removal, seatReduction }
 }

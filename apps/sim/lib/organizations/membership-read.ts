@@ -26,7 +26,8 @@ export interface UserMembership {
 
 /** `member.role` is free text in the schema; every writer stores one of the three roles. */
 function toOrganizationRole(role: string): OrganizationRole {
-  return role === 'owner' || role === 'admin' ? role : 'member'
+  if (role === 'owner' || role === 'admin' || role === 'member') return role
+  throw new Error(`Organization membership has an unknown role: ${role}`)
 }
 
 async function readMembership(

@@ -37,8 +37,6 @@ export function platformHref(path: string, search: SearchValues) {
   if (plan !== 'enterprise') query.set('plan', plan)
   if (state === 'empty' || state === 'full' || state === 'stress') query.set('state', state)
   if (theme === 'system' || theme === 'light' || theme === 'dark') query.set('theme', theme)
-  if (state === 'stress' && search.get('secrets') === 'organization')
-    query.set('secrets', 'organization')
   return `${destination.pathname}${destination.search}${destination.hash}`
 }
 

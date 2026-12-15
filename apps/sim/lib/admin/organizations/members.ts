@@ -21,7 +21,7 @@ import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limit
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, throwOrchestrationFailure } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE } from '@/lib/organizations/membership-read'
 
@@ -107,7 +107,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
 
     if (existingMember) {
       if (existingMember.organizationId !== organizationId) {
-        throw new OrchestrationError('conflict', ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE)
+        throw new OrchestrationError('validation', ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE)
       }
       if (existingMember.role === 'owner') {
         throw new OrchestrationError(
@@ -158,7 +158,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
     }).catch((error: unknown) => {
       if (error instanceof WorkspaceSetChangedDuringAddError) {
         throw new OrchestrationError(
-          'conflict',
+          'validation',
           "The user's workspaces changed while adding them — retry the add."
         )
       }
@@ -296,10 +296,7 @@ export const updateAdminOrganizationMember = defineAdminUseCase(
         .limit(1)
       if (!current) throw new OrchestrationError('not_found', 'Member not found')
       if (role !== undefined && current.role === 'owner') {
-        throw new OrchestrationError(
-          'validation',
-          'Use ownership transfer to change the owner role'
-        )
+        throw new OrchestrationError('validation', 'Cannot change owner role')
       }
       const [row] =
         role !== undefined && role !== current.role
@@ -376,14 +373,11 @@ export const removeAdminOrganizationMember = defineAdminUseCase(
     const skipBillingLogic = !isBillingEnabled || (input.skipBillingLogic ?? false)
     await requireAdminTeamOrganization(organizationId)
     const [existing] = await db
-      .select({ userId: member.userId, role: member.role })
+      .select({ userId: member.userId })
       .from(member)
       .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
       .limit(1)
     if (!existing) throw new OrchestrationError('not_found', 'Member not found')
-    if (existing.role === 'owner') {
-      throw new OrchestrationError('validation', 'Transfer ownership before removing the owner')
-    }
     const { userId } = existing
     const recordedBy = await actor()
 
@@ -396,10 +390,7 @@ export const removeAdminOrganizationMember = defineAdminUseCase(
       onError: 'throw',
     })
     deliverRunStops(result.stoppedRuns)
-    /** What still refuses after the checks above is the member's state, e.g. a billed workspace. */
-    if (!result.success) {
-      throw new OrchestrationError('conflict', result.error ?? 'Failed to remove member')
-    }
+    if (!result.success) throwOrchestrationFailure(result, 'Failed to remove member')
 
     if (!skipBillingLogic) {
       try {

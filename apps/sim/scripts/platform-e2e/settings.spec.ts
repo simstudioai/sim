@@ -13,8 +13,11 @@ test('Back to app holds an unsaved Settings draft and restores the full entry UR
     .getByRole('link', { name: 'Sources', exact: true })
     .click()
   await page.getByRole('link', { name: 'Secrets', exact: true }).click()
-  const name = page.getByRole('textbox', { name: 'Name', exact: true }).first()
-  await name.fill('UNSAVED_KEY')
+  // The name field is read-only until focused, so no password manager fills it.
+  const blank = page.getByRole('textbox', { name: 'New secret name', exact: true })
+  await blank.click()
+  await blank.fill('UNSAVED_KEY')
+  const name = page.getByRole('textbox', { name: 'Name of UNSAVED_KEY', exact: true })
   const back = page.getByRole('button', { name: 'Back to app' })
   await back.click()
   const dialog = page.getByRole('dialog', { name: 'Unsaved changes' })

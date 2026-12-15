@@ -71,7 +71,7 @@ describe('toWorkspaceIntegrationCredential', () => {
     updatedAt: '2026-01-01T00:00:00.000Z',
   }
   const project = (credential: WorkspaceCredential) =>
-    toWorkspaceIntegrationCredential(credential, { appId: 'gmail', workspace, canReconnect: true })
+    toWorkspaceIntegrationCredential(credential, { workspace, canReconnect: true })
 
   it('opens a workspace secret as a secret, and keeps other provider-less credentials off', () => {
     const secret = project({

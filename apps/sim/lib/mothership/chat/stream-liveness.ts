@@ -54,7 +54,10 @@ export async function reconcileChatStreamMarkers(
     })
   }
 
-  const candidatesWithMarkers = candidates.filter((candidate) => candidate.streamId !== null)
+  const candidatesWithMarkers = candidates.filter(
+    (candidate): candidate is ChatStreamMarkerCandidate & { streamId: string } =>
+      candidate.streamId !== null
+  )
   if (candidatesWithMarkers.length === 0) {
     return results
   }
@@ -79,10 +82,7 @@ export async function reconcileChatStreamMarkers(
           .from(copilotRuns)
           .where(
             and(
-              inArray(
-                copilotRuns.streamId,
-                orphaned.map((candidate) => candidate.streamId!)
-              ),
+              inArray(copilotRuns.streamId, orphaned.map((candidate) => candidate.streamId)),
               notInArray(copilotRuns.status, ['complete', 'error', 'cancelled']),
               isDurableStreamRun(copilotRuns.requestContext)
             )

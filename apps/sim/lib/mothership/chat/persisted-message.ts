@@ -937,17 +937,15 @@ export function normalizeMessage(raw: Record<string, unknown>): PersistedMessage
 
   const rawBlocks = raw.contentBlocks as RawBlock[] | undefined
   const rawToolCalls = raw.toolCalls as LegacyToolCall[] | undefined
-  const hasBlocks = Array.isArray(rawBlocks) && rawBlocks.length > 0
-  const hasToolCalls = Array.isArray(rawToolCalls) && rawToolCalls.length > 0
+  const toolCalls = Array.isArray(rawToolCalls) && rawToolCalls.length > 0 ? rawToolCalls : null
 
-  if (hasBlocks) {
-    msg.contentBlocks = normalizeBlocks(rawBlocks!, msg.content)
-    const contentBlocksAlreadyContainTools = blocksContainTools(rawBlocks!)
-    if (hasToolCalls && !contentBlocksAlreadyContainTools) {
-      msg.contentBlocks.push(...rawToolCalls!.map(normalizeLegacyToolCall))
+  if (Array.isArray(rawBlocks) && rawBlocks.length > 0) {
+    msg.contentBlocks = normalizeBlocks(rawBlocks, msg.content)
+    if (toolCalls && !blocksContainTools(rawBlocks)) {
+      msg.contentBlocks.push(...toolCalls.map(normalizeLegacyToolCall))
     }
-  } else if (hasToolCalls) {
-    msg.contentBlocks = rawToolCalls!.map(normalizeLegacyToolCall)
+  } else if (toolCalls) {
+    msg.contentBlocks = toolCalls.map(normalizeLegacyToolCall)
     if (msg.content.trim()) {
       msg.contentBlocks.push({
         type: MothershipStreamV1EventType.text,

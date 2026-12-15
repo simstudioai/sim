@@ -1,43 +1,3 @@
-interface SourceField {
-  id: string
-  label: string
-  required: boolean
-  options?: readonly { value: string; label: string }[]
-  placeholder?: string
-  optional: boolean
-  mode?: 'basic' | 'advanced'
-}
-
-export interface SearchSource {
-  id: string
-  name: string
-  supportedModes: readonly ('member' | 'service_account')[]
-  fields: readonly SourceField[]
-  connectionLabels: { add: string; title: string; empty: string; searchPlaceholder: string }
-  docs?: string
-  approved: boolean
-  mode: 'member' | 'service_account'
-  connectionId?: string
-  setupRequired?: boolean
-}
-
-export interface SourceConnection {
-  id: string
-  provider: string
-  name: string
-  paused: boolean
-  fields: Record<string, string>
-}
-
-export interface SourceSettingsData {
-  assistantApps: { id: string; name: string; account: string | null; approved: boolean }[]
-  sources: SearchSource[]
-  connections: SourceConnection[]
-  secretMode: 'organization' | 'member' | null
-  secrets: string[]
-  slackApp: string | null
-}
-
 /** What a source type's rows and pages call its parts, so no view branches on a provider id. */
 export interface SourceTypeMeta {
   /** The admin-managed records behind a service-account source: Connections, Repositories. */
@@ -97,8 +57,4 @@ export function sourceScope(type: string, serviceAccount: boolean, connected: bo
   if (!serviceAccount && !meta.serviceAccountOnly) return 'Member accounts'
   if (meta.serviceScope !== DEFAULT_SOURCE_TYPE.serviceScope || connected) return meta.serviceScope
   return 'Service account · Add a connection'
-}
-
-export function sourceDescription(source: SearchSource) {
-  return sourceScope(source.id, source.mode === 'service_account', Boolean(source.connectionId))
 }

@@ -89,24 +89,21 @@ function ConnectContent({ data, section }: ConnectPageProps) {
     )
   }
 
-  const credentials: AppSummary[] = [
-    ...new Map(
-      data.apps.flatMap((entry) =>
-        entry.credentials
-          .filter((credential) => SECRET_CREDENTIAL_TYPES.has(credential.type))
-          .map((credential) => [credential.id, credential] as const)
-      )
-    ).values(),
-  ].map((credential) => ({
-    id: credential.id,
-    providerId: credential.appId,
-    name: credential.displayName,
-    description: credentialDescription(credential),
-    category: 'Credentials',
-    connected: true,
-    scope: credentialSharing(credential),
-    href: serializeCredential(appHref(credential.appId), { credential: credential.id }),
-  }))
+  // A credential several apps share opens under the first of them.
+  const credentials = new Map<string, AppSummary>()
+  for (const entry of data.apps)
+    for (const credential of entry.credentials)
+      if (SECRET_CREDENTIAL_TYPES.has(credential.type) && !credentials.has(credential.id))
+        credentials.set(credential.id, {
+          id: credential.id,
+          providerId: entry.providerId,
+          name: credential.displayName,
+          description: credentialDescription(credential),
+          category: 'Credentials',
+          connected: true,
+          scope: credentialSharing(credential),
+          href: serializeCredential(appHref(entry.providerId), { credential: credential.id }),
+        })
   return (
     <PageFrame>
       <ConnectDirectory
@@ -123,7 +120,7 @@ function ConnectContent({ data, section }: ConnectPageProps) {
             .map((credential) => `${credential.displayName} ${credential.accountLabel ?? ''}`)
             .join(' '),
         }))}
-        credentials={credentials}
+        credentials={[...credentials.values()]}
       />
     </PageFrame>
   )

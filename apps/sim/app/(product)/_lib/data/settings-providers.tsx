@@ -33,7 +33,7 @@ export function useFixtureSettings() {
 
 /** Saved examples belong to the active fixture client for its entire browser session. */
 export function useSettingsFixtureDraft<T>(
-  section: 'admin' | 'connected-accounts' | 'integrations' | 'search-slack',
+  section: 'admin' | 'connected-accounts' | 'search-slack',
   initial: T
 ) {
   const fixture = useFixtureSettings()

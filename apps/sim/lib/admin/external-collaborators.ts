@@ -1,12 +1,12 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, permissions, workspace } from '@sim/db/schema'
+import { permissions, workspace } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
 import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 
 export async function updateDashboardExternalCollaboratorUsageLimit(
   organizationId: string,
@@ -19,13 +19,8 @@ export async function updateDashboardExternalCollaboratorUsageLimit(
   await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
 
-    const [internalMember] = await tx
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-      .limit(1)
-    if (internalMember) {
-      throw new OrchestrationError('conflict', 'Target user is an internal organization member')
+    if (await getOrganizationMemberRole(organizationId, userId, tx)) {
+      throw new Error('Target user is an internal organization member')
     }
 
     const [externalPermission] = await tx
@@ -38,10 +33,7 @@ export async function updateDashboardExternalCollaboratorUsageLimit(
       .where(and(eq(permissions.userId, userId), eq(workspace.organizationId, organizationId)))
       .limit(1)
     if (!externalPermission) {
-      throw new OrchestrationError(
-        'not_found',
-        'User is not a current external collaborator for this organization'
-      )
+      throw new Error('User is not a current external collaborator for this organization')
     }
 
     await setOrgMemberUsageLimit(

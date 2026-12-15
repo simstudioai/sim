@@ -445,12 +445,9 @@ export const transferOwnershipContract = defineRouteContract({
         success: z.boolean(),
         transferred: z.boolean(),
         left: z.boolean(),
-        warning: z.string().optional(),
         details: z.record(z.string(), z.unknown()).optional(),
       })
       .passthrough(),
-    /** 207: ownership moved, but leaving afterwards did not. */
-    status: [200, 207],
   },
 })
 

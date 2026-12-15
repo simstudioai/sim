@@ -51,7 +51,7 @@ import {
 import { type ForbiddenDetailCode, ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, type OrchestrationErrorCode } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
@@ -69,6 +69,7 @@ import {
 } from '@/lib/organizations/members/revocation'
 import {
   ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE,
+  getOrganizationMemberRole,
   getUserOrganization,
   getUserTeamMembership,
 } from '@/lib/organizations/membership-read'
@@ -533,6 +534,8 @@ export interface RemoveMemberParams {
 export interface RemoveMemberResult {
   success: boolean
   error?: string
+  /** How a failure classifies, so callers never read `error` to decide a status. */
+  errorCode?: OrchestrationErrorCode
   /** Set when policy refused the removal, as opposed to it failing. */
   refusalCode?: ForbiddenDetailCode
   /**
@@ -558,6 +561,8 @@ export interface RemoveMemberResult {
 export interface RemoveExternalWorkspaceAccessResult {
   success: boolean
   error?: string
+  /** How a failure classifies, so callers never read `error` to decide a status. */
+  errorCode?: OrchestrationErrorCode
   workspaceAccessRevoked: number
   permissionGroupsRevoked: number
   credentialMembershipsRevoked: number
@@ -752,8 +757,9 @@ export async function ensureUserInOrganizationTx(
       }
     }
 
-    // Acceptance validates only committed members. Pending invitations never
-    // reserve Enterprise capacity; serialized acceptances consume seats one by one.
+    // The one seat rule for every join (invitation, SSO, admin add, transfer, sign-up): committed
+    // members against the cap, under the join locks. Pending invitations are counted when they are
+    // issued, never here, so a join is never refused by its own invitation and joins serialize.
     const [memberCountRow] = await tx
       .select({ value: count() })
       .from(member)
@@ -1315,6 +1321,245 @@ export async function transferUserBetweenOrganizations(
   }
 }
 
+const NO_BILLING_ACTIONS: RemoveMemberResult['billingActions'] = {
+  usageCaptured: 0,
+  proRestored: false,
+  usageRestored: false,
+  workspaceAccessRevoked: 0,
+  pendingInvitationsCancelled: 0,
+}
+
+/** What a member removal changed, for the steps that follow its commit. */
+type MemberRemovalTxResult = Awaited<ReturnType<typeof removeUserFromOrganizationTx>>
+
+/**
+ * Removes a member inside `tx`, which holds the locks that
+ * {@link withInvitationSafeOrganizationAccessMutation} takes: rechecks the actor's authority,
+ * deletes the (non-owner) membership, leaves the person in their own personal organization, and
+ * revokes everything the membership granted. The caller runs {@link finishMemberRemoval} once `tx`
+ * commits.
+ */
+async function removeUserFromOrganizationTx(
+  tx: DbTransaction,
+  params: Omit<RemoveMemberParams, 'memberId' | 'onError' | 'requireNoOrgWorkspaceAccess'> & {
+    personalOrganizationsPaused: boolean
+  },
+  { workspaceIds, invitationIds }: { workspaceIds: string[]; invitationIds: string[] }
+) {
+  const {
+    userId,
+    organizationId,
+    skipBillingLogic = false,
+    revokePersonalApiKeys = false,
+    spareSessionToken,
+    spareSessionId,
+    actorUserId,
+    personalOrganizationsPaused,
+  } = params
+  if (actorUserId) {
+    await requireMemberManagementAuthority(tx, organizationId, actorUserId, userId)
+    if (actorUserId === userId)
+      await assertSelfLeaveNotScimManaged({ organizationId, userId, executor: tx })
+  }
+  const deletedMember = await tx
+    .delete(member)
+    .where(
+      and(
+        eq(member.userId, userId),
+        eq(member.organizationId, organizationId),
+        ne(member.role, 'owner')
+      )
+    )
+    .returning({ id: member.id })
+
+  if (deletedMember.length === 0) {
+    throw new OrchestrationError(
+      'conflict',
+      'The membership changed before removal. Refresh and try again.'
+    )
+  }
+  await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
+  await removeMemberMeetings(tx, { organizationId, userId })
+  /** Nobody is left without an organization: the person leaves into their own. */
+  if (!personalOrganizationsPaused) {
+    await createPersonalOrganizationTx(tx, userId, params.actor)
+  }
+
+  if (!skipBillingLogic) {
+    await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
+      userId,
+      organizationId,
+    })
+  }
+
+  const cancelledInvitations = invitationIds.length
+    ? await tx
+        .update(invitation)
+        .set({ status: 'cancelled', updatedAt: new Date() })
+        .where(
+          and(
+            inArray(invitation.id, invitationIds),
+            eq(invitation.organizationId, organizationId),
+            eq(invitation.status, 'pending')
+          )
+        )
+        .returning({ id: invitation.id })
+    : []
+
+  // Permission groups are organization-scoped, so a departing member's group
+  // membership must be cleared whenever they leave the org — including the
+  // zero-workspace early return below (a group can exist with members but no
+  // workspaces).
+  await tx
+    .delete(permissionGroupMember)
+    .where(
+      and(
+        eq(permissionGroupMember.userId, userId),
+        eq(permissionGroupMember.organizationId, organizationId)
+      )
+    )
+
+  await reassignOwnedOrganizationResourcesTx({
+    tx,
+    userId,
+    organizationId,
+    workspaceIds,
+  })
+  /**
+   * Leaving ends live access at once: sessions go with the membership,
+   * and any directory
+   * row that described this membership is replaced by its tombstone in the
+   * same commit, so the directory and the organization can never disagree
+   * about who is a member.
+   */
+  if (revokePersonalApiKeys) await revokePersonalApiKeysTx(tx, { userId })
+  await endDirectoryMembershipTx(tx, { userId, organizationId })
+  /** The member's organization Assistant runs and their runs in its workspaces end with access. */
+  const stoppedRuns = [
+    ...(await stopLiveRunsTx(tx, { userId, organizationId })),
+    ...(await stopLiveRunsTx(tx, { userId, workspaceIds })),
+  ]
+
+  if (workspaceIds.length > 0) {
+    const resourceOwnershipReassignment =
+      await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
+        tx,
+        workspaceIds,
+        departingUserId: userId,
+      })
+    if (resourceOwnershipReassignment.unresolved.length > 0) {
+      throw new WorkspaceBillingAccountRemovalError()
+    }
+  }
+
+  await revokeUserSessionsTx(tx, {
+    userId,
+    ...(spareSessionToken ? { spareSessionToken } : {}),
+    ...(spareSessionId ? { spareSessionId } : {}),
+  })
+  if (revokePersonalApiKeys) await revokeUserOAuthGrants(userId, tx)
+
+  if (workspaceIds.length === 0) {
+    return {
+      workspaceIdsToRevoke: [] as string[],
+      // Nothing to capture: the member's ledger rows stay stamped to
+      // this org's period and are billed at its cycle close.
+      usageCaptured: 0,
+      credentialMembershipsRevoked: 0,
+      pendingInvitationsCancelled: cancelledInvitations.length,
+      stoppedRuns,
+    }
+  }
+
+  const deletedPerms = await tx
+    .delete(permissions)
+    .where(
+      and(
+        eq(permissions.userId, userId),
+        eq(permissions.entityType, 'workspace'),
+        inArray(permissions.entityId, workspaceIds)
+      )
+    )
+    .returning({ entityId: permissions.entityId })
+
+  const credentialMembershipsRevoked = await revokeWorkspaceCredentialMembershipsTx(
+    tx,
+    workspaceIds,
+    userId
+  )
+  await removeWorkspaceSkillMembershipsTx(tx, workspaceIds, userId)
+
+  return {
+    workspaceIdsToRevoke: deletedPerms.map((row) => row.entityId),
+    usageCaptured: 0,
+    credentialMembershipsRevoked,
+    pendingInvitationsCancelled: cancelledInvitations.length,
+    stoppedRuns,
+  }
+}
+
+/** The steps after a member removal commits: cache, log, and the departed member's own billing. */
+async function finishMemberRemoval(
+  params: { userId: string; organizationId: string; skipBillingLogic?: boolean },
+  result: MemberRemovalTxResult
+): Promise<RemoveMemberResult['billingActions']> {
+  const { userId, organizationId, skipBillingLogic = false } = params
+  const billingActions = {
+    ...NO_BILLING_ACTIONS,
+    usageCaptured: result.usageCaptured,
+    workspaceAccessRevoked: result.workspaceIdsToRevoke.length,
+    pendingInvitationsCancelled: result.pendingInvitationsCancelled,
+  }
+
+  // The departed member's session-policy fallbacks must stop resolving to
+  // this org immediately, not after the membership-cache TTL.
+  invalidateMembershipCache(userId)
+
+  logger.info('Removed member from organization', {
+    organizationId,
+    userId,
+    workspaceAccessRevoked: result.workspaceIdsToRevoke.length,
+    credentialMembershipsRevoked: result.credentialMembershipsRevoked,
+    pendingInvitationsCancelled: result.pendingInvitationsCancelled,
+  })
+
+  if (!skipBillingLogic) {
+    try {
+      const remainingTeam = await getUserTeamMembership(userId)
+      const remainingTeamSubscriptions = remainingTeam
+        ? await db
+            .select({ plan: subscriptionTable.plan })
+            .from(subscriptionTable)
+            .where(
+              and(
+                eq(subscriptionTable.referenceId, remainingTeam.organizationId),
+                inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+              )
+            )
+        : []
+
+      if (!remainingTeamSubscriptions.some((s) => isPaid(s.plan))) {
+        const restoreResult = await restoreUserProSubscription(userId)
+        billingActions.proRestored = restoreResult.restored
+        billingActions.usageRestored = restoreResult.usageRestored
+
+        await syncUsageLimitsFromSubscription(userId)
+      }
+    } catch (postRemoveError) {
+      logger.error(
+        'Immediate post-removal personal Pro restore failed; durable retry remains queued',
+        {
+          organizationId,
+          userId,
+          error: postRemoveError,
+        }
+      )
+    }
+  }
+
+  return billingActions
+}
+
 /**
  * Remove a user from an organization with full billing logic.
  *
@@ -1326,6 +1571,8 @@ export async function transferUserBetweenOrganizations(
  * No usage moves on departure: the member's ledger rows stay stamped to the
  * org's billing period and are billed at its cycle close.
  *
+ * A failure carries its `errorCode`, so callers classify it without reading the message.
+ *
  * Note: Users can only belong to one organization at a time.
  */
 export async function removeUserFromOrganization(
@@ -1335,56 +1582,40 @@ export async function removeUserFromOrganization(
     userId,
     organizationId,
     memberId,
-    skipBillingLogic = false,
     requireNoOrgWorkspaceAccess = false,
-    revokePersonalApiKeys = false,
-    spareSessionToken,
-    spareSessionId,
-    actorUserId,
     onError = 'return-failure',
   } = params
-
-  const billingActions = {
-    usageCaptured: 0,
-    proRestored: false,
-    usageRestored: false,
-    workspaceAccessRevoked: 0,
-    pendingInvitationsCancelled: 0,
-  }
+  const failure = (
+    errorCode: OrchestrationErrorCode,
+    error: string,
+    refusalCode?: ForbiddenDetailCode
+  ): RemoveMemberResult => ({
+    success: false,
+    error,
+    errorCode,
+    ...(refusalCode ? { refusalCode } : {}),
+    billingActions: { ...NO_BILLING_ACTIONS },
+    stoppedRuns: [],
+  })
 
   try {
     const [existingMember] = await db
-      .select({
-        id: member.id,
-        userId: member.userId,
-        role: member.role,
-      })
+      .select({ role: member.role })
       .from(member)
       .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
       .limit(1)
 
-    if (!existingMember) {
-      return { success: false, error: 'Member not found', billingActions, stoppedRuns: [] }
-    }
-
+    if (!existingMember) return failure('not_found', 'Member not found')
     if (existingMember.role === 'owner') {
-      return {
-        success: false,
-        error: 'Cannot remove organization owner',
-        billingActions,
-        stoppedRuns: [],
-      }
+      return failure('validation', 'Cannot remove organization owner')
     }
 
     const personalOrganizationsPaused = await isFeatureEnabled('pause-personal-organizations')
     const result = await withInvitationSafeOrganizationAccessMutation(
       { userId, organizationId, scope: 'all' },
-      async (tx, { workspaceIds, invitationIds }) => {
-        if (actorUserId) {
-          await requireMemberManagementAuthority(tx, organizationId, actorUserId, userId)
-          if (actorUserId === userId)
-            await assertSelfLeaveNotScimManaged({ organizationId, userId, executor: tx })
-        }
+      async (tx, locked) => {
+        const { workspaceIds } = locked
+        /** Checked under the membership lock, so a concurrent invite acceptance cannot race it. */
         if (requireNoOrgWorkspaceAccess && workspaceIds.length > 0) {
           const [remainingAccess] = await tx
             .select({ id: permissions.id })
@@ -1398,220 +1629,42 @@ export async function removeUserFromOrganization(
             )
             .limit(1)
 
-          if (remainingAccess) {
-            return { skipped: true as const }
-          }
+          if (remainingAccess) return null
         }
 
-        const deletedMember = await tx
-          .delete(member)
-          .where(and(eq(member.id, memberId), ne(member.role, 'owner')))
-          .returning({ id: member.id })
-
-        if (deletedMember.length === 0) {
-          throw new OrchestrationError(
-            'conflict',
-            'The membership changed before removal. Refresh and try again.'
-          )
-        }
-        await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
-        await removeMemberMeetings(tx, { organizationId, userId })
-        /** Nobody is left without an organization: the person leaves into their own. */
-        if (!personalOrganizationsPaused) {
-          await createPersonalOrganizationTx(tx, userId, params.actor)
-        }
-
-        if (!skipBillingLogic) {
-          await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
-            userId,
-            organizationId,
-          })
-        }
-
-        const cancelledInvitations = invitationIds.length
-          ? await tx
-              .update(invitation)
-              .set({ status: 'cancelled', updatedAt: new Date() })
-              .where(
-                and(
-                  inArray(invitation.id, invitationIds),
-                  eq(invitation.organizationId, organizationId),
-                  eq(invitation.status, 'pending')
-                )
-              )
-              .returning({ id: invitation.id })
-          : []
-
-        // Permission groups are organization-scoped, so a departing member's group
-        // membership must be cleared whenever they leave the org — including the
-        // zero-workspace early return below (a group can exist with members but no
-        // workspaces).
-        await tx
-          .delete(permissionGroupMember)
-          .where(
-            and(
-              eq(permissionGroupMember.userId, userId),
-              eq(permissionGroupMember.organizationId, organizationId)
-            )
-          )
-
-        await reassignOwnedOrganizationResourcesTx({
-          tx,
-          userId,
-          organizationId,
-          workspaceIds,
-        })
-        /**
-         * Leaving ends live access at once: sessions go with the membership,
-         * and any directory
-         * row that described this membership is replaced by its tombstone in the
-         * same commit, so the directory and the organization can never disagree
-         * about who is a member.
-         */
-        if (revokePersonalApiKeys) await revokePersonalApiKeysTx(tx, { userId })
-        await endDirectoryMembershipTx(tx, { userId, organizationId })
-        /** The member's organization Assistant runs and their runs in its workspaces end with access. */
-        const stoppedRuns = [
-          ...(await stopLiveRunsTx(tx, { userId, organizationId })),
-          ...(await stopLiveRunsTx(tx, { userId, workspaceIds })),
-        ]
-
-        if (workspaceIds.length > 0) {
-          const resourceOwnershipReassignment =
-            await reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx({
-              tx,
-              workspaceIds,
-              departingUserId: userId,
-            })
-          if (resourceOwnershipReassignment.unresolved.length > 0) {
-            throw new WorkspaceBillingAccountRemovalError()
-          }
-        }
-
-        await revokeUserSessionsTx(tx, {
-          userId,
-          ...(spareSessionToken ? { spareSessionToken } : {}),
-          ...(spareSessionId ? { spareSessionId } : {}),
-        })
-        if (revokePersonalApiKeys) await revokeUserOAuthGrants(userId, tx)
-
-        if (workspaceIds.length === 0) {
-          return {
-            skipped: false as const,
-            workspaceIdsToRevoke: [] as string[],
-            // Nothing to capture: the member's ledger rows stay stamped to
-            // this org's period and are billed at its cycle close.
-            usageCaptured: 0,
-            credentialMembershipsRevoked: 0,
-            pendingInvitationsCancelled: cancelledInvitations.length,
-            stoppedRuns,
-          }
-        }
-
-        const deletedPerms = await tx
-          .delete(permissions)
-          .where(
-            and(
-              eq(permissions.userId, userId),
-              eq(permissions.entityType, 'workspace'),
-              inArray(permissions.entityId, workspaceIds)
-            )
-          )
-          .returning({ entityId: permissions.entityId })
-
-        const credentialMembershipsRevoked = await revokeWorkspaceCredentialMembershipsTx(
-          tx,
-          workspaceIds,
-          userId
-        )
-        await removeWorkspaceSkillMembershipsTx(tx, workspaceIds, userId)
-
-        return {
-          skipped: false as const,
-          workspaceIdsToRevoke: deletedPerms.map((row) => row.entityId),
-          usageCaptured: 0,
-          credentialMembershipsRevoked,
-          pendingInvitationsCancelled: cancelledInvitations.length,
-          stoppedRuns,
-        }
+        return removeUserFromOrganizationTx(tx, { ...params, personalOrganizationsPaused }, locked)
       }
     )
 
-    if (result.skipped) {
+    if (!result) {
       logger.info('Skipped org removal: member still has workspace access', {
         organizationId,
         userId,
         memberId,
       })
-      return { success: true, removed: false, billingActions, stoppedRuns: [] }
-    }
-
-    billingActions.usageCaptured = result.usageCaptured
-    billingActions.workspaceAccessRevoked = result.workspaceIdsToRevoke.length
-    billingActions.pendingInvitationsCancelled = result.pendingInvitationsCancelled
-
-    // The departed member's session-policy fallbacks must stop resolving to
-    // this org immediately, not after the membership-cache TTL.
-    invalidateMembershipCache(userId)
-
-    logger.info('Removed member from organization', {
-      organizationId,
-      userId,
-      memberId,
-      workspaceAccessRevoked: result.workspaceIdsToRevoke.length,
-      credentialMembershipsRevoked: result.credentialMembershipsRevoked,
-      pendingInvitationsCancelled: result.pendingInvitationsCancelled,
-    })
-
-    if (!skipBillingLogic) {
-      try {
-        const remainingTeam = await getUserTeamMembership(userId)
-        const remainingTeamSubscriptions = remainingTeam
-          ? await db
-              .select({ plan: subscriptionTable.plan })
-              .from(subscriptionTable)
-              .where(
-                and(
-                  eq(subscriptionTable.referenceId, remainingTeam.organizationId),
-                  inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-                )
-              )
-          : []
-
-        if (!remainingTeamSubscriptions.some((s) => isPaid(s.plan))) {
-          const restoreResult = await restoreUserProSubscription(userId)
-          billingActions.proRestored = restoreResult.restored
-          billingActions.usageRestored = restoreResult.usageRestored
-
-          await syncUsageLimitsFromSubscription(userId)
-        }
-      } catch (postRemoveError) {
-        logger.error(
-          'Immediate post-removal personal Pro restore failed; durable retry remains queued',
-          {
-            organizationId,
-            userId,
-            error: postRemoveError,
-          }
-        )
-      }
-    }
-
-    return { success: true, removed: true, billingActions, stoppedRuns: result.stoppedRuns }
-  } catch (error) {
-    if (error instanceof WorkspaceBillingAccountRemovalError) {
-      return { success: false, error: error.message, billingActions, stoppedRuns: [] }
-    }
-    if (onError === 'throw') throw error
-    if (error instanceof ForbiddenOperationError) {
       return {
-        success: false,
-        error: error.message,
-        refusalCode: error.detailCode,
-        billingActions,
+        success: true,
+        removed: false,
+        billingActions: { ...NO_BILLING_ACTIONS },
         stoppedRuns: [],
       }
     }
+
+    return {
+      success: true,
+      removed: true,
+      billingActions: await finishMemberRemoval(params, result),
+      stoppedRuns: result.stoppedRuns,
+    }
+  } catch (error) {
+    if (error instanceof WorkspaceBillingAccountRemovalError) {
+      return failure('validation', error.message)
+    }
+    if (onError === 'throw') throw error
+    if (error instanceof ForbiddenOperationError) {
+      return failure(error.code, error.message, error.detailCode)
+    }
+    if (error instanceof OrchestrationError) return failure(error.code, error.message)
 
     logger.error('Failed to remove user from organization', {
       userId,
@@ -1619,12 +1672,53 @@ export async function removeUserFromOrganization(
       memberId,
       error,
     })
+    return failure('internal', 'Failed to remove user from organization')
+  }
+}
+
+/**
+ * The owner hands the organization to another member and leaves it, in one transaction: either
+ * both happen or neither does.
+ */
+export async function transferOwnershipAndLeave(
+  params: TransferOwnershipParams & { spareSessionId?: string }
+): Promise<{
+  transfer: TransferOwnershipCounts
+  billingActions: RemoveMemberResult['billingActions']
+  stoppedRuns: StoppedRun[]
+}> {
+  const { organizationId, currentOwnerUserId: userId, spareSessionId } = params
+  const personalOrganizationsPaused = await isFeatureEnabled('pause-personal-organizations')
+  try {
+    const { transfer, removal } = await withInvitationSafeOrganizationAccessMutation(
+      { userId, organizationId, scope: 'all' },
+      async (tx, locked) => ({
+        transfer: await transferOrganizationOwnershipTx(tx, params),
+        removal: await removeUserFromOrganizationTx(
+          tx,
+          {
+            userId,
+            organizationId,
+            actor: { type: 'user', userId },
+            actorUserId: userId,
+            personalOrganizationsPaused,
+            ...(spareSessionId ? { spareSessionId } : {}),
+          },
+          locked
+        ),
+      })
+    )
+    logger.info('Transferred organization ownership and left', { ...params, ...transfer })
     return {
-      success: false,
-      error: 'Failed to remove user from organization',
-      billingActions,
-      stoppedRuns: [],
+      transfer,
+      billingActions: await finishMemberRemoval({ userId, organizationId }, removal),
+      stoppedRuns: removal.stoppedRuns,
     }
+  } catch (error) {
+    if (error instanceof WorkspaceBillingAccountRemovalError) {
+      throw new OrchestrationError('validation', error.message)
+    }
+    throw error
   }
 }
 
@@ -1647,16 +1741,11 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
   }
 
   try {
-    const [existingMember] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-      .limit(1)
-
-    if (existingMember) {
+    if (await getOrganizationMemberRole(organizationId, userId)) {
       return {
         success: false,
         error: 'User is an organization member',
+        errorCode: 'conflict',
         ...nothingRemoved,
       }
     }
@@ -1776,6 +1865,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
       return {
         success: false,
         error: 'External workspace member not found',
+        errorCode: 'not_found',
         workspaceAccessRevoked,
         permissionGroupsRevoked,
         credentialMembershipsRevoked,
@@ -1807,6 +1897,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
       return {
         success: false,
         error: error.message,
+        errorCode: 'validation',
         ...nothingRemoved,
       }
     }
@@ -1819,6 +1910,7 @@ export async function removeExternalUserFromOrganizationWorkspaces(params: {
     return {
       success: false,
       error: 'Failed to remove external workspace member',
+      errorCode: 'internal',
       ...nothingRemoved,
     }
   }
@@ -1830,21 +1922,213 @@ export interface TransferOwnershipParams {
   newOwnerUserId: string
 }
 
-export interface TransferOwnershipResult {
-  success: boolean
-  error?: string
+interface TransferOwnershipCounts {
   workspacesReassigned: number
   billedAccountReassigned: number
   overageMigrated: string
   billingBlockInherited: boolean
 }
 
+interface TransferOwnershipResult extends TransferOwnershipCounts {
+  success: boolean
+  error?: string
+}
+
+/**
+ * Hands the organization from its owner to another member inside `tx`: roles, workspace ownership
+ * and billed accounts, projects, overage and billing blocks. Throws when the current owner or the
+ * target membership changed; the caller holds the organization mutation lock.
+ */
+async function transferOrganizationOwnershipTx(
+  tx: DbTransaction,
+  params: TransferOwnershipParams
+): Promise<TransferOwnershipCounts> {
+  const { organizationId, currentOwnerUserId, newOwnerUserId } = params
+  const result: TransferOwnershipCounts = {
+    workspacesReassigned: 0,
+    billedAccountReassigned: 0,
+    overageMigrated: '0',
+    billingBlockInherited: false,
+  }
+  await assertNoUnresolvedEnterpriseIssuance(tx, organizationId)
+  const [currentOwnerMember] = await tx
+    .select({ id: member.id, role: member.role })
+    .from(member)
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        eq(member.userId, currentOwnerUserId),
+        eq(member.role, 'owner')
+      )
+    )
+    .limit(1)
+
+  if (!currentOwnerMember) {
+    throw new OrchestrationError('conflict', 'Current user is not the owner of this organization')
+  }
+
+  const [newOwnerMember] = await tx
+    .select({ id: member.id, role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
+    .limit(1)
+
+  if (!newOwnerMember) {
+    throw new OrchestrationError('validation', 'Target user is not a member of this organization')
+  }
+
+  await tx.update(member).set({ role: 'admin' }).where(eq(member.id, currentOwnerMember.id))
+
+  await tx.update(member).set({ role: 'owner' }).where(eq(member.id, newOwnerMember.id))
+
+  const billedWorkspaceIds = await changeOrganizationWorkspaceBilledAccountsInTx(tx, {
+    organizationId,
+    expectedCurrentBilledAccountUserId: currentOwnerUserId,
+    billedAccountUserId: newOwnerUserId,
+  })
+
+  result.billedAccountReassigned = billedWorkspaceIds.length
+
+  const ownerUpdate = await tx
+    .update(workspace)
+    .set({ ownerId: newOwnerUserId })
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.ownerId, currentOwnerUserId)
+      )
+    )
+    .returning({ id: workspace.id })
+
+  result.workspacesReassigned = ownerUpdate.length
+  await reassignOrganizationProjects(tx, {
+    organizationId,
+    fromUserId: currentOwnerUserId,
+    toUserId: newOwnerUserId,
+    workspaceIds: ownerUpdate.map((workspaceRow) => workspaceRow.id),
+  })
+
+  const reassignedWorkspaceIds = Array.from(
+    new Set([...billedWorkspaceIds, ...ownerUpdate.map((workspaceRow) => workspaceRow.id)])
+  )
+
+  if (reassignedWorkspaceIds.length > 0) {
+    const now = new Date()
+    await tx
+      .insert(permissions)
+      .values(
+        reassignedWorkspaceIds.map((workspaceId) => ({
+          id: generateId(),
+          userId: newOwnerUserId,
+          entityType: 'workspace' as const,
+          entityId: workspaceId,
+          permissionType: 'admin' as const,
+          createdAt: now,
+          updatedAt: now,
+        }))
+      )
+      .onConflictDoUpdate({
+        target: [permissions.userId, permissions.entityType, permissions.entityId],
+        set: { permissionType: 'admin', updatedAt: now },
+      })
+  }
+
+  const [oldStats] = await tx
+    .select({
+      billedOverageThisPeriod: userStats.billedOverageThisPeriod,
+      billingBlocked: userStats.billingBlocked,
+      billingBlockedReason: userStats.billingBlockedReason,
+    })
+    .from(userStats)
+    .where(eq(userStats.userId, currentOwnerUserId))
+    .limit(1)
+
+  if (oldStats) {
+    await createUserStatsIfMissing(tx, newOwnerUserId)
+
+    const overage = oldStats.billedOverageThisPeriod || '0'
+    const overageNum = toNumber(toDecimal(overage))
+    if (overageNum > 0) {
+      await tx
+        .update(userStats)
+        .set({
+          billedOverageThisPeriod: sql`${userStats.billedOverageThisPeriod} + ${overage}`,
+        })
+        .where(eq(userStats.userId, newOwnerUserId))
+
+      await tx
+        .update(userStats)
+        .set({ billedOverageThisPeriod: '0' })
+        .where(eq(userStats.userId, currentOwnerUserId))
+
+      result.overageMigrated = overage
+    }
+
+    if (oldStats.billingBlocked) {
+      const [newOwnerStats] = await tx
+        .select({
+          billingBlocked: userStats.billingBlocked,
+          billingBlockedReason: userStats.billingBlockedReason,
+        })
+        .from(userStats)
+        .where(eq(userStats.userId, newOwnerUserId))
+        .limit(1)
+
+      const newOwnerAlreadyBlocked = !!newOwnerStats?.billingBlocked
+      const newOwnerReason = newOwnerStats?.billingBlockedReason ?? null
+      const inheritedReason = oldStats.billingBlockedReason
+
+      const shouldUpgradeReason =
+        !newOwnerAlreadyBlocked ||
+        (newOwnerReason === 'payment_failed' && inheritedReason === 'dispute')
+
+      if (!newOwnerAlreadyBlocked) {
+        await tx
+          .update(userStats)
+          .set({
+            billingBlocked: true,
+            billingBlockedReason: inheritedReason,
+          })
+          .where(eq(userStats.userId, newOwnerUserId))
+        result.billingBlockInherited = true
+      } else if (shouldUpgradeReason) {
+        await tx
+          .update(userStats)
+          .set({ billingBlockedReason: inheritedReason })
+          .where(eq(userStats.userId, newOwnerUserId))
+        result.billingBlockInherited = true
+      }
+    }
+  }
+
+  const [orgSub] = await tx
+    .select({
+      id: subscriptionTable.id,
+      stripeCustomerId: subscriptionTable.stripeCustomerId,
+    })
+    .from(subscriptionTable)
+    .where(
+      and(
+        eq(subscriptionTable.referenceId, organizationId),
+        inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
+      )
+    )
+    .limit(1)
+
+  if (orgSub?.stripeCustomerId) {
+    await enqueueOutboxEvent(tx, OUTBOX_EVENT_TYPES.STRIPE_SYNC_CUSTOMER_CONTACT, {
+      subscriptionId: orgSub.id,
+      reason: 'ownership-transfer',
+    })
+  }
+  return result
+}
+
 export async function transferOrganizationOwnership(
   params: TransferOwnershipParams
 ): Promise<TransferOwnershipResult> {
   const { organizationId, currentOwnerUserId, newOwnerUserId } = params
-
-  const result: TransferOwnershipResult = {
+  const failed: TransferOwnershipResult = {
     success: false,
     workspacesReassigned: 0,
     billedAccountReassigned: 0,
@@ -1853,209 +2137,19 @@ export async function transferOrganizationOwnership(
   }
 
   if (currentOwnerUserId === newOwnerUserId) {
-    return { ...result, success: false, error: 'New owner must differ from current owner' }
+    return { ...failed, error: 'New owner must differ from current owner' }
   }
 
   try {
-    await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, organizationId)
-      await assertNoUnresolvedEnterpriseIssuance(tx, organizationId)
-      const [currentOwnerMember] = await tx
-        .select({ id: member.id, role: member.role })
-        .from(member)
-        .where(
-          and(
-            eq(member.organizationId, organizationId),
-            eq(member.userId, currentOwnerUserId),
-            eq(member.role, 'owner')
-          )
-        )
-        .limit(1)
-
-      if (!currentOwnerMember) {
-        throw new Error('Current user is not the owner of this organization')
-      }
-
-      const [newOwnerMember] = await tx
-        .select({ id: member.id, role: member.role })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
-        .limit(1)
-
-      if (!newOwnerMember) {
-        throw new Error('Target user is not a member of this organization')
-      }
-
-      await tx.update(member).set({ role: 'admin' }).where(eq(member.id, currentOwnerMember.id))
-
-      await tx.update(member).set({ role: 'owner' }).where(eq(member.id, newOwnerMember.id))
-
-      const billedWorkspaceIds = await changeOrganizationWorkspaceBilledAccountsInTx(tx, {
-        organizationId,
-        expectedCurrentBilledAccountUserId: currentOwnerUserId,
-        billedAccountUserId: newOwnerUserId,
-      })
-
-      result.billedAccountReassigned = billedWorkspaceIds.length
-
-      const ownerUpdate = await tx
-        .update(workspace)
-        .set({ ownerId: newOwnerUserId })
-        .where(
-          and(
-            eq(workspace.organizationId, organizationId),
-            eq(workspace.ownerId, currentOwnerUserId)
-          )
-        )
-        .returning({ id: workspace.id })
-
-      result.workspacesReassigned = ownerUpdate.length
-      await reassignOrganizationProjects(tx, {
-        organizationId,
-        fromUserId: currentOwnerUserId,
-        toUserId: newOwnerUserId,
-        workspaceIds: ownerUpdate.map((workspaceRow) => workspaceRow.id),
-      })
-
-      const reassignedWorkspaceIds = Array.from(
-        new Set([...billedWorkspaceIds, ...ownerUpdate.map((workspaceRow) => workspaceRow.id)])
-      )
-
-      if (reassignedWorkspaceIds.length > 0) {
-        const now = new Date()
-        await tx
-          .insert(permissions)
-          .values(
-            reassignedWorkspaceIds.map((workspaceId) => ({
-              id: generateId(),
-              userId: newOwnerUserId,
-              entityType: 'workspace' as const,
-              entityId: workspaceId,
-              permissionType: 'admin' as const,
-              createdAt: now,
-              updatedAt: now,
-            }))
-          )
-          .onConflictDoUpdate({
-            target: [permissions.userId, permissions.entityType, permissions.entityId],
-            set: { permissionType: 'admin', updatedAt: now },
-          })
-      }
-
-      const [oldStats] = await tx
-        .select({
-          billedOverageThisPeriod: userStats.billedOverageThisPeriod,
-          billingBlocked: userStats.billingBlocked,
-          billingBlockedReason: userStats.billingBlockedReason,
-        })
-        .from(userStats)
-        .where(eq(userStats.userId, currentOwnerUserId))
-        .limit(1)
-
-      if (oldStats) {
-        await createUserStatsIfMissing(tx, newOwnerUserId)
-
-        const overage = oldStats.billedOverageThisPeriod || '0'
-        const overageNum = toNumber(toDecimal(overage))
-        if (overageNum > 0) {
-          await tx
-            .update(userStats)
-            .set({
-              billedOverageThisPeriod: sql`${userStats.billedOverageThisPeriod} + ${overage}`,
-            })
-            .where(eq(userStats.userId, newOwnerUserId))
-
-          await tx
-            .update(userStats)
-            .set({ billedOverageThisPeriod: '0' })
-            .where(eq(userStats.userId, currentOwnerUserId))
-
-          result.overageMigrated = overage
-        }
-
-        if (oldStats.billingBlocked) {
-          const [newOwnerStats] = await tx
-            .select({
-              billingBlocked: userStats.billingBlocked,
-              billingBlockedReason: userStats.billingBlockedReason,
-            })
-            .from(userStats)
-            .where(eq(userStats.userId, newOwnerUserId))
-            .limit(1)
-
-          const newOwnerAlreadyBlocked = !!newOwnerStats?.billingBlocked
-          const newOwnerReason = newOwnerStats?.billingBlockedReason ?? null
-          const inheritedReason = oldStats.billingBlockedReason
-
-          const shouldUpgradeReason =
-            !newOwnerAlreadyBlocked ||
-            (newOwnerReason === 'payment_failed' && inheritedReason === 'dispute')
-
-          if (!newOwnerAlreadyBlocked) {
-            await tx
-              .update(userStats)
-              .set({
-                billingBlocked: true,
-                billingBlockedReason: inheritedReason,
-              })
-              .where(eq(userStats.userId, newOwnerUserId))
-            result.billingBlockInherited = true
-          } else if (shouldUpgradeReason) {
-            await tx
-              .update(userStats)
-              .set({ billingBlockedReason: inheritedReason })
-              .where(eq(userStats.userId, newOwnerUserId))
-            result.billingBlockInherited = true
-          }
-        }
-      }
-
-      const [orgSub] = await tx
-        .select({
-          id: subscriptionTable.id,
-          stripeCustomerId: subscriptionTable.stripeCustomerId,
-        })
-        .from(subscriptionTable)
-        .where(
-          and(
-            eq(subscriptionTable.referenceId, organizationId),
-            inArray(subscriptionTable.status, ENTITLED_SUBSCRIPTION_STATUSES)
-          )
-        )
-        .limit(1)
-
-      if (orgSub?.stripeCustomerId) {
-        await enqueueOutboxEvent(tx, OUTBOX_EVENT_TYPES.STRIPE_SYNC_CUSTOMER_CONTACT, {
-          subscriptionId: orgSub.id,
-          reason: 'ownership-transfer',
-        })
-      }
+      return transferOrganizationOwnershipTx(tx, params)
     })
-
-    logger.info('Transferred organization ownership', {
-      organizationId,
-      currentOwnerUserId,
-      newOwnerUserId,
-      workspacesReassigned: result.workspacesReassigned,
-      billedAccountReassigned: result.billedAccountReassigned,
-      overageMigrated: result.overageMigrated,
-      billingBlockInherited: result.billingBlockInherited,
-    })
-
+    logger.info('Transferred organization ownership', { ...params, ...result })
     return { ...result, success: true }
   } catch (error) {
-    logger.error('Failed to transfer organization ownership', {
-      organizationId,
-      currentOwnerUserId,
-      newOwnerUserId,
-      error,
-    })
-
-    return {
-      ...result,
-      success: false,
-      error: getErrorMessage(error, 'Failed to transfer ownership'),
-    }
+    logger.error('Failed to transfer organization ownership', { ...params, error })
+    return { ...failed, error: getErrorMessage(error, 'Failed to transfer ownership') }
   }
 }
 

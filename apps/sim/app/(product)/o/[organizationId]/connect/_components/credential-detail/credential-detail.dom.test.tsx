@@ -30,7 +30,6 @@ const VIEWER = { id: 'viewer', name: 'Viewer', email: 'viewer@sim.test' }
 function credential(overrides: Partial<IntegrationCredential> = {}): IntegrationCredential {
   return {
     id: 'cred-1',
-    appId: 'jira',
     providerId: 'jira',
     type: 'oauth',
     displayName: 'Support inbox',

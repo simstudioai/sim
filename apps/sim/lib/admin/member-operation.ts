@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { toMembershipActor } from '@/lib/admin/actor'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
 import { ADMIN_MEMBER_OPERATION_EVENT_TYPE } from '@/lib/admin/member-operation-event'
-import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
+import { PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL } from '@/lib/admin/organizations/personal'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import {
   acquireOrganizationMutationLock,
@@ -21,7 +21,6 @@ import {
 } from '@/lib/billing/organizations/membership'
 import { resolveOrganizationSeatPolicyTx } from '@/lib/billing/organizations/seat-policy'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
 import {
   continueOutboxHandler,
   enqueueOutboxEvent,
@@ -261,11 +260,7 @@ export async function startAdminMemberOperation(
   actor: AdminMutationActor
 ): Promise<AdminMemberOperationView> {
   const workspaceIds = [...new Set(values.personalWorkspaceIds ?? [])].sort()
-  if (workspaceIds.length > 1_000) {
-    throw new OrchestrationError('validation', 'At most 1,000 workspaces can be moved')
-  }
-  /** A personal organization takes no member but its owner: refused before the job is queued. */
-  await requireAdminTeamOrganization(organizationId)
+  if (workspaceIds.length > 1_000) throw new Error('At most 1,000 workspaces can be moved')
 
   return db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
@@ -280,7 +275,7 @@ export async function startAdminMemberOperation(
 
     const [[destination], [target]] = await Promise.all([
       tx
-        .select({ id: organization.id })
+        .select({ kind: organization.kind })
         .from(organization)
         .where(eq(organization.id, organizationId))
         .limit(1),
@@ -298,10 +293,12 @@ export async function startAdminMemberOperation(
         .where(eq(user.id, values.userId))
         .limit(1),
     ])
-    if (!destination) {
-      throw new OrchestrationError('not_found', 'Destination organization not found')
+    if (!destination) throw new Error('Destination organization not found')
+    /** A personal organization takes no member but its owner: refused before the job is queued. */
+    if (destination.kind === 'personal') {
+      throw new Error(PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL)
     }
-    if (!target) throw new OrchestrationError('not_found', 'User not found')
+    if (!target) throw new Error('User not found')
     /** A personal organization is no team membership: the add retires it rather than transferring. */
     const teamMembership =
       target.organizationId && target.organizationKind === 'team'
@@ -329,17 +326,11 @@ export async function startAdminMemberOperation(
 
     if (existingOperation) {
       if (existingOperation.eventType !== ADMIN_MEMBER_OPERATION_EVENT_TYPE) {
-        throw new OrchestrationError(
-          'conflict',
-          'Operation ID is already used by another operation'
-        )
+        throw new Error('Operation ID is already used by another operation')
       }
       const existingPayload = parseMemberOperationPayload(existingOperation.payload)
       if (!sameMemberOperationRequest(existingPayload.request, request)) {
-        throw new OrchestrationError(
-          'conflict',
-          'Operation ID is already bound to different member-operation parameters'
-        )
+        throw new Error('Operation ID is already bound to different member-operation parameters')
       }
       if (existingOperation.status === 'dead_letter') {
         const [requeued] = await tx
@@ -360,13 +351,10 @@ export async function startAdminMemberOperation(
     }
 
     if (target.organizationId === organizationId) {
-      throw new OrchestrationError('conflict', 'User is already a member of this organization')
+      throw new Error('User is already a member of this organization')
     }
     if (teamMembership?.role === 'owner') {
-      throw new OrchestrationError(
-        'conflict',
-        'Transfer organization ownership before moving this user'
-      )
+      throw new Error('Transfer organization ownership before moving this user')
     }
     if (workspaceIds.length > 0) {
       const selectable = await tx
@@ -379,10 +367,7 @@ export async function startAdminMemberOperation(
           )
         )
       if (selectable.length !== workspaceIds.length) {
-        throw new OrchestrationError(
-          'conflict',
-          'One or more selected personal workspaces can no longer be moved'
-        )
+        throw new Error('One or more selected personal workspaces can no longer be moved')
       }
     }
 
@@ -399,10 +384,7 @@ export async function startAdminMemberOperation(
       )
       .limit(1)
     if (unfinishedOperation) {
-      throw new OrchestrationError(
-        'conflict',
-        'This member already has an unfinished add or transfer operation'
-      )
+      throw new Error('This member already has an unfinished add or transfer operation')
     }
 
     const payload: MemberOperationPayload = {

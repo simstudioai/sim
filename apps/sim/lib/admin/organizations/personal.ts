@@ -2,7 +2,8 @@ import { organization } from '@sim/db/schema'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
-const PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL =
+/** A personal organization takes no team configuration and no member besides its owner. */
+export const PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL =
   'The organization refuses this change: personal organizations hold no team configuration and no member besides their owner.'
 
 /** A personal organization follows its owner's account: it converts or retires, never by hand. */

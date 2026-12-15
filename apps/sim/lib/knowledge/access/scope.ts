@@ -10,7 +10,6 @@ import {
   knowledgeConnector,
   knowledgeExternalGroup,
   knowledgeExternalGroupMember,
-  member,
   user,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
@@ -65,6 +64,7 @@ import {
   WORKSPACE_ACCESS_TOKENS,
   type WorkspaceAccessScope,
 } from '@/lib/knowledge/access/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('KnowledgeAccessScope')
@@ -197,12 +197,7 @@ async function loadUserAccess(
    * a managed credential cannot learn which documents their old tokens match.
    */
   if (scope.kind === 'organization') {
-    const [membership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, scope.organizationId), eq(member.userId, userId)))
-      .limit(1)
-    if (!membership) return { tokens: [] }
+    if (!(await getOrganizationMemberRole(scope.organizationId, userId))) return { tokens: [] }
   } else {
     const workspaceAccess = await checkWorkspaceAccess(scope.workspaceId, userId)
     if (!workspaceAccess.hasAccess) return { tokens: [] }
