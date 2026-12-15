@@ -22,11 +22,16 @@
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import { formatAutodeskError, redactAutodeskData } from '@/tools/autodesk/shared'
+import { describeBambooHRError } from '@/tools/bamboohr/errors'
+import { describeDuoHttpFailure } from '@/tools/duo/failure'
+import { describeFreshserviceError } from '@/tools/freshservice/errors'
 import {
   explainGoogleCalendarDeleteError,
   explainGoogleCalendarError,
   explainGoogleCalendarOwnerError,
 } from '@/tools/google_calendar/errors'
+import { describeIruError } from '@/tools/iru/errors'
+import { describeJamfError } from '@/tools/jamf/errors'
 import { formatExcelGraphError, parseGraphErrorFromData } from '@/tools/microsoft_excel/utils'
 import { describeOneNoteError } from '@/tools/microsoft_onenote/utils'
 import { formatQuickBooksFaultDetail, sanitizeQuickBooksFaultData } from '@/tools/quickbooks/fault'
@@ -112,6 +117,17 @@ function extractNestedErrorObject(errorInfo?: ErrorInfo): string | undefined {
     return error.message || JSON.stringify(error)
   }
   return undefined
+}
+
+/** An `error` object's `message` joined with the `detail` that explains it. */
+function extractErrorMessageWithDetail(errorInfo?: ErrorInfo): string | undefined {
+  const error = errorInfo?.data?.error
+  if (!error || typeof error !== 'object') return undefined
+  const message = typeof error.message === 'string' ? error.message.trim() : ''
+  const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
+  if (!message) return detail || undefined
+  if (!detail || detail === message) return message
+  return `${message}: ${detail}`
 }
 
 const PITCHBOOK_UNAUTHORIZED_MESSAGE =
@@ -325,6 +341,15 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'jamf-errors',
+    description:
+      'Jamf Pro API errors ({ httpStatus, errors: [{ code, field, description }] }). The Classic API answers with HTML, which is replaced with what the status means.',
+    examples: ['Jamf Pro'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeJamfError(errorInfo?.status, errorInfo?.data),
+    redactData: (errorInfo) => (typeof errorInfo?.data === 'string' ? undefined : errorInfo?.data),
+  },
+  {
     id: 'telegram-description',
     description: 'Telegram Bot API description field',
     examples: ['Telegram Bot API'],
@@ -486,15 +511,16 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     description:
       'Bitbucket error envelope: {type:"error", error:{message, detail}}. `message` is the class of failure and `detail` names the offending branch, file, or property, which the bare message does not',
     examples: ['Bitbucket Cloud REST API v2'],
-    extract: (errorInfo) => {
-      const error = errorInfo?.data?.error
-      if (!error || typeof error !== 'object') return undefined
-      const message = typeof error.message === 'string' ? error.message.trim() : ''
-      const detail = typeof error.detail === 'string' ? error.detail.trim() : ''
-      if (!message) return detail || undefined
-      if (!detail || detail === message) return message
-      return `${message}: ${detail}`
-    },
+    extract: extractErrorMessageWithDetail,
+  },
+  {
+    id: 'servicenow-errors',
+    description:
+      'ServiceNow error envelope: {error: {message, detail}, status: "failure"}. `message` is often generic ("Operation Failed"); `detail` carries the reason',
+    examples: ['ServiceNow'],
+    explicitOnly: true,
+    extract: (errorInfo) =>
+      extractErrorMessageWithDetail(errorInfo) ?? extractErrorMessage(errorInfo),
   },
   {
     id: 'dynatrace-errors',
@@ -675,6 +701,22 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
     },
   },
   {
+    id: 'bamboohr-errors',
+    description:
+      'BambooHR errors: {error: {code, message}} from the employee endpoints, an RFC 9457 problem (title, detail, fields) from the newer ones, or plain text. Many refusals have no body and put the reason in a header, so 401, 403, 404 and 429 are explained by status',
+    examples: ['BambooHR API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeBambooHRError(errorInfo?.status, errorInfo?.data),
+  },
+  {
+    id: 'duo-errors',
+    description:
+      'Duo failure body: {stat: "FAIL", code, message, message_detail}, where message_detail names the rejected parameter. A 403 means the credential is for the other Duo API or lacks a permission',
+    examples: ['Duo Admin API', 'Duo Auth API'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeDuoHttpFailure(errorInfo?.status, errorInfo?.data),
+  },
+  {
     id: 'plain-text-data',
     description: 'Plain text error response',
     examples: ['APIs returning plain text errors like Apollo'],
@@ -757,6 +799,21 @@ const ERROR_EXTRACTORS: ErrorExtractorConfig[] = [
         typeof data.errorInstanceId === 'string' ? ` (error ${data.errorInstanceId})` : ''
       return `${data.errorName}${detail}${instance}`
     },
+  },
+  {
+    id: 'freshservice-errors',
+    description: 'Freshservice errors, naming the request field each one is about',
+    examples: ['Freshservice'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeFreshserviceError(errorInfo?.data) ?? errorInfo?.statusText,
+  },
+  {
+    id: 'iru-errors',
+    description:
+      'Iru (Kandji) errors: a bare JSON string, a list of strings, or { detail }. An unknown path answers with an HTML page, which is replaced with the status text.',
+    examples: ['Iru'],
+    explicitOnly: true,
+    extract: (errorInfo) => describeIruError(errorInfo?.data) ?? errorInfo?.statusText,
   },
   {
     id: 'google-calendar-errors',
@@ -868,6 +925,7 @@ export const ErrorExtractorId = {
   CODA_ERRORS: 'coda-errors',
   HELPSCOUT_ERRORS: 'helpscout-errors',
   AUTODESK_ERRORS: 'autodesk-errors',
+  JAMF_ERRORS: 'jamf-errors',
   SOAP_FAULT: 'soap-fault',
   OAUTH_ERROR_DESCRIPTION: 'oauth-error-description',
   NESTED_ERROR_OBJECT: 'nested-error-object',
@@ -880,9 +938,14 @@ export const ErrorExtractorId = {
   WIZA_ERRORS: 'wiza-errors',
   CRUNCHBASE_ERRORS: 'crunchbase-errors',
   PITCHBOOK_ERRORS: 'pitchbook-errors',
+  SERVICENOW_ERRORS: 'servicenow-errors',
   SPLUNK_ERRORS: 'splunk-errors',
   TAVILY_ERRORS: 'tavily-errors',
+  BAMBOOHR_ERRORS: 'bamboohr-errors',
+  DUO_ERRORS: 'duo-errors',
   PLAIN_TEXT_DATA: 'plain-text-data',
+  FRESHSERVICE_ERRORS: 'freshservice-errors',
+  IRU_ERRORS: 'iru-errors',
   GOOGLE_CALENDAR_ERRORS: 'google-calendar-errors',
   GOOGLE_CALENDAR_DELETE_CALENDAR_ERRORS: 'google-calendar-delete-calendar-errors',
   GOOGLE_CALENDAR_OWNER_ERRORS: 'google-calendar-owner-errors',

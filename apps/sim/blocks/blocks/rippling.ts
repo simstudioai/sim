@@ -2,6 +2,7 @@ import { RipplingIcon } from '@/components/icons'
 import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import {
+  blockFieldOrToolArg,
   isToolCall,
   mapperOperation,
   parseOptionalBooleanInput,
@@ -9,11 +10,21 @@ import {
 } from '@/blocks/utils'
 
 /** Operations that support the filter query parameter */
-const FILTER_OPS = ['list_workers', 'list_business_partners', 'list_supergroups'] as const
+const FILTER_OPS = [
+  'list_workers',
+  'list_business_partners',
+  'list_supergroups',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
+] as const
 
 /** Operations that support the expand query parameter */
 const EXPAND_OPS = [
   'list_workers',
+  'list_worker_changes',
+  'list_leave_requests',
+  'list_leave_balances',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -23,6 +34,8 @@ const EXPAND_OPS = [
   'list_supergroup_inclusion_members',
   'list_supergroup_exclusion_members',
   'get_worker',
+  'get_worker_change',
+  'get_leave_request',
   'get_business_partner',
   'get_business_partner_group',
   'get_current_user',
@@ -33,6 +46,9 @@ const EXPAND_OPS = [
 /** Operations that support the order_by query parameter */
 const ORDER_BY_OPS = [
   'list_workers',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -54,6 +70,11 @@ const ORDER_BY_OPS = [
 /** Operations that support cursor pagination */
 const CURSOR_OPS = [
   'list_workers',
+  'list_worker_changes',
+  'list_worker_change_fields',
+  'list_leave_requests',
+  'list_leave_balances',
+  'list_leave_types',
   'list_business_partners',
   'list_business_partner_groups',
   'list_companies',
@@ -88,9 +109,18 @@ const QUERY_PARAM_OPS = [
   ['cursor', CURSOR_OPS],
 ] as const satisfies ReadonlyArray<readonly [string, readonly string[]]>
 
+/** Leave request create and update, which share the leave request fields */
+const LEAVE_REQUEST_WRITE_OPS = ['create_leave_request', 'update_leave_request'] as const
+
+/** Leave list operations, which take a page size */
+const LEAVE_LIST_OPS = ['list_leave_requests', 'list_leave_balances', 'list_leave_types'] as const
+
 /** Operations that require a resource ID */
 const ID_OPS = [
   'get_worker',
+  'get_worker_change',
+  'get_leave_request',
+  'update_leave_request',
   'get_user',
   'get_department',
   'update_department',
@@ -248,7 +278,7 @@ export const RipplingBlock: BlockConfig = {
   name: 'Rippling',
   description: 'Manage workers, departments, custom objects, and company data in Rippling',
   longDescription:
-    'Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires.',
+    'Manage workers, users, departments, teams, titles, work locations, business partners, supergroups, custom objects, custom apps, custom pages, custom settings, object categories, reports, and draft hires. Read worker change events (hires, changes, offboardings) and leave requests, balances, and types.',
   docsLink: 'https://docs.sim.ai/integrations/rippling',
   category: 'tools',
   integrationType: IntegrationType.HR,
@@ -265,6 +295,31 @@ export const RipplingBlock: BlockConfig = {
           { text: ', sorted by', field: 'orderBy' },
         ],
         get_worker: [{ text: 'Fetch worker', field: 'id', core: true }],
+        list_worker_changes: [
+          'List worker changes',
+          { text: ', saved since', field: 'since' },
+          { text: ', of type', field: 'eventType' },
+          { text: ', for worker', field: 'workerId' },
+        ],
+        get_worker_change: [{ text: 'Fetch worker change event', field: 'id', core: true }],
+        list_worker_change_fields: ['List fields tracked by worker changes'],
+        list_leave_requests: [
+          'List leave requests',
+          { text: ', matching', field: 'filter' },
+          { text: ', sorted by', field: 'orderBy' },
+        ],
+        get_leave_request: [{ text: 'Fetch leave request', field: 'id', core: true }],
+        create_leave_request: [
+          { text: 'Request leave for worker', field: 'workerId', core: true },
+          { text: ' from', field: 'leaveStartDate', core: true },
+          { text: ' to', field: 'leaveEndDate', core: true },
+        ],
+        update_leave_request: [
+          { text: 'Update leave request', field: 'id', core: true },
+          { text: ', setting status to', field: 'leaveStatus' },
+        ],
+        list_leave_balances: ['List leave balances', { text: ', matching', field: 'filter' }],
+        list_leave_types: ['List leave types', { text: ', matching', field: 'filter' }],
         list_users: ['List users', { text: ', sorted by', field: 'orderBy' }],
         get_user: [{ text: 'Fetch user', field: 'id', core: true }],
         list_companies: ['List companies', { text: ', sorted by', field: 'orderBy' }],
@@ -487,6 +542,15 @@ export const RipplingBlock: BlockConfig = {
       options: [
         { label: 'List Workers', id: 'list_workers' },
         { label: 'Get Worker', id: 'get_worker' },
+        { label: 'List Worker Changes', id: 'list_worker_changes' },
+        { label: 'Get Worker Change', id: 'get_worker_change' },
+        { label: 'List Worker Change Fields', id: 'list_worker_change_fields' },
+        { label: 'List Leave Requests', id: 'list_leave_requests' },
+        { label: 'Get Leave Request', id: 'get_leave_request' },
+        { label: 'Create Leave Request', id: 'create_leave_request' },
+        { label: 'Update Leave Request', id: 'update_leave_request' },
+        { label: 'List Leave Balances', id: 'list_leave_balances' },
+        { label: 'List Leave Types', id: 'list_leave_types' },
         { label: 'List Users', id: 'list_users' },
         { label: 'Get User', id: 'get_user' },
         { label: 'List Companies', id: 'list_companies' },
@@ -695,8 +759,170 @@ export const RipplingBlock: BlockConfig = {
       title: 'Worker ID',
       type: 'short-input',
       placeholder: 'Enter the worker ID',
-      condition: { field: 'operation', value: 'create_business_partner' },
-      required: { field: 'operation', value: 'create_business_partner' },
+      condition: {
+        field: 'operation',
+        value: ['create_business_partner', 'list_worker_changes', ...LEAVE_REQUEST_WRITE_OPS],
+      },
+      required: { field: 'operation', value: ['create_business_partner', 'create_leave_request'] },
+    },
+    {
+      id: 'leaveStatus',
+      title: 'Status',
+      type: 'dropdown',
+      description:
+        "Approve, reject or cancel on its own, with Worker ID, Start Date and End Date set to the request's current values",
+      /** Create leads with Pending, the tool's default; an update leads with "No change". */
+      options: ({ values } = { values: {} }) =>
+        values?.operation === 'create_leave_request'
+          ? [
+              { label: 'Pending (default)', id: '' },
+              { label: 'Approved', id: 'APPROVED' },
+            ]
+          : [
+              { label: 'No change', id: '' },
+              { label: 'Pending', id: 'PENDING' },
+              { label: 'Approved', id: 'APPROVED' },
+              { label: 'Rejected', id: 'REJECTED' },
+              { label: 'Canceled', id: 'CANCELED' },
+            ],
+      value: () => '',
+      dependsOn: ['operation'],
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'leaveStartDate',
+      title: 'Start Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+      required: { field: 'operation', value: 'create_leave_request' },
+    },
+    {
+      id: 'leaveEndDate',
+      title: 'End Date',
+      type: 'short-input',
+      placeholder: 'YYYY-MM-DD',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+      required: { field: 'operation', value: 'create_leave_request' },
+    },
+    {
+      id: 'leaveTypeId',
+      title: 'Leave Type ID',
+      type: 'short-input',
+      placeholder: 'From List Leave Types; set this or Leave Policy ID',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'leavePolicyId',
+      title: 'Leave Policy ID',
+      type: 'short-input',
+      placeholder: 'Set this or Leave Type ID',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'comments',
+      title: 'Comments',
+      type: 'long-input',
+      placeholder: 'Comments on the request',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'requesterId',
+      title: 'Requester ID',
+      type: 'short-input',
+      placeholder: 'Worker submitting the request, if not the worker taking the leave',
+      mode: 'advanced',
+      condition: { field: 'operation', value: 'create_leave_request' },
+    },
+    {
+      id: 'startTime',
+      title: 'Start Time',
+      type: 'short-input',
+      placeholder: 'Start time on the start date, for a partial day',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'endTime',
+      title: 'End Time',
+      type: 'short-input',
+      placeholder: 'End time on the end date, for a partial day',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'startDateCustomHours',
+      title: 'Start Date Hours',
+      type: 'short-input',
+      placeholder: 'Hours off on the start date, for a partial day',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'endDateCustomHours',
+      title: 'End Date Hours',
+      type: 'short-input',
+      placeholder: 'Hours off on the end date, for a partial day',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'reasonForLeave',
+      title: 'Reason for Leave',
+      type: 'short-input',
+      placeholder: 'Reason for the leave',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'leaveEventId',
+      title: 'Leave Event ID',
+      type: 'short-input',
+      placeholder: 'Leave event the request belongs to, if any',
+      mode: 'advanced',
+      condition: { field: 'operation', value: [...LEAVE_REQUEST_WRITE_OPS] },
+    },
+    {
+      id: 'since',
+      title: 'Saved Since',
+      type: 'short-input',
+      placeholder: 'e.g., 2026-01-01T00:00:00Z',
+      description:
+        'Only changes Rippling saved or approved at or after this time (applied_on, UTC). Includes future-dated changes. Beta: needs the Worker Changes API entitlement from Rippling.',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+      wandConfig: {
+        enabled: true,
+        prompt:
+          'Generate an ISO 8601 date-time in UTC (YYYY-MM-DDTHH:MM:SSZ). Return ONLY the date-time string.',
+        generationType: 'timestamp',
+      },
+    },
+    {
+      id: 'eventType',
+      title: 'Event Type',
+      type: 'dropdown',
+      options: [
+        { label: 'All', id: '' },
+        { label: 'Hire', id: 'HIRE' },
+        { label: 'Change', id: 'CHANGE' },
+        { label: 'Scheduled Change', id: 'SCHEDULED_CHANGE' },
+        { label: 'Offboard', id: 'OFFBOARD' },
+        { label: 'Scheduled Offboard', id: 'SCHEDULED_OFFBOARD' },
+        { label: 'Import', id: 'IMPORT' },
+        { label: 'Undo', id: 'UNDO' },
+        { label: 'Effective Date Amendment', id: 'EFFECTIVE_DATE_AMENDMENT' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+    },
+    {
+      id: 'fieldKey',
+      title: 'Field Key',
+      type: 'short-input',
+      placeholder: 'e.g., title (from List Worker Change Fields)',
+      condition: { field: 'operation', value: 'list_worker_changes' },
+      mode: 'advanced',
     },
     {
       id: 'domain',
@@ -764,11 +990,20 @@ export const RipplingBlock: BlockConfig = {
       id: 'addressType',
       title: 'Address Type',
       type: 'dropdown',
-      options: [
+      /** Only create seeds Home; an update leads with "No change" so it does not resend a type. */
+      options: ({ values } = { values: {} }) => [
+        ...(values?.operation === 'create_work_location' ? [] : [{ label: 'No change', id: '' }]),
         { label: 'Home', id: 'HOME' },
         { label: 'Work', id: 'WORK' },
         { label: 'Other', id: 'OTHER' },
       ],
+      value: (p) =>
+        p?.operation === 'create_work_location'
+          ? 'HOME'
+          : p?.operation === 'update_work_location'
+            ? ''
+            : undefined,
+      dependsOn: ['operation'],
       mode: 'advanced',
       condition: { field: 'operation', value: [...WORK_LOCATION_WRITE_OPS] },
     },
@@ -1072,7 +1307,7 @@ Return ONLY the query expression - no explanations, no extra text.`,
       type: 'short-input',
       placeholder: 'Max results to return',
       mode: 'advanced',
-      condition: { field: 'operation', value: 'query_custom_object_records' },
+      condition: { field: 'operation', value: ['query_custom_object_records', ...LEAVE_LIST_OPS] },
     },
     {
       id: 'filter',
@@ -1167,6 +1402,15 @@ Return ONLY the sort expression - no explanations, no extra text.`,
     access: [
       'rippling_list_workers',
       'rippling_get_worker',
+      'rippling_list_worker_changes',
+      'rippling_get_worker_change',
+      'rippling_list_worker_change_fields',
+      'rippling_list_leave_requests',
+      'rippling_get_leave_request',
+      'rippling_create_leave_request',
+      'rippling_update_leave_request',
+      'rippling_list_leave_balances',
+      'rippling_list_leave_types',
       'rippling_list_users',
       'rippling_get_user',
       'rippling_list_companies',
@@ -1289,6 +1533,39 @@ Return ONLY the sort expression - no explanations, no extra text.`,
         if (params.businessPartnerGroupId != null && params.businessPartnerGroupId !== '')
           mapped.businessPartnerGroupId = params.businessPartnerGroupId
         if (params.workerId != null && params.workerId !== '') mapped.workerId = params.workerId
+        if (op === 'list_worker_changes') {
+          if (params.since != null && params.since !== '') mapped.since = params.since
+          if (params.eventType != null && params.eventType !== '')
+            mapped.eventType = params.eventType
+          if (params.fieldKey != null && params.fieldKey !== '') mapped.fieldKey = params.fieldKey
+        }
+        if ((LEAVE_REQUEST_WRITE_OPS as readonly string[]).includes(op)) {
+          if (params.leaveStatus != null && params.leaveStatus !== '')
+            mapped.status = params.leaveStatus
+          const leaveDates = {
+            startDate: blockFieldOrToolArg(context, params.leaveStartDate, params.startDate),
+            endDate: blockFieldOrToolArg(context, params.leaveEndDate, params.endDate),
+          }
+          for (const [key, value] of Object.entries(leaveDates)) {
+            if (value != null && value !== '') mapped[key] = value
+          }
+          for (const key of [
+            'leaveTypeId',
+            'leavePolicyId',
+            'comments',
+            'requesterId',
+            'startTime',
+            'endTime',
+            'reasonForLeave',
+            'leaveEventId',
+          ] as const) {
+            if (params[key] != null && params[key] !== '') mapped[key] = params[key]
+          }
+          /** Assigned even when blank: the executor merges the raw whitespace otherwise. */
+          for (const key of ['startDateCustomHours', 'endDateCustomHours'] as const) {
+            mapped[key] = String(params[key] ?? '').trim() === '' ? undefined : params[key]
+          }
+        }
 
         if (params.domain != null && params.domain !== '') mapped.domain = params.domain
         if (params.defaultBusinessPartnerId != null && params.defaultBusinessPartnerId !== '')
@@ -1302,8 +1579,8 @@ Return ONLY the sort expression - no explanations, no extra text.`,
           mapped.postalCode = params.postalCode
         if (params.addressCountry != null && params.addressCountry !== '')
           mapped.country = params.addressCountry
-        if (params.addressType != null && params.addressType !== '')
-          mapped.addressType = params.addressType
+        /** Assigned even when blank: the executor merges the raw `''` of "No change" otherwise. */
+        if (params.addressType != null) mapped.addressType = params.addressType || undefined
 
         if (params.category != null && params.category !== '') mapped.category = params.category
         if (params.pluralLabel != null && params.pluralLabel !== '')
@@ -1577,6 +1854,28 @@ Return ONLY the sort expression - no explanations, no extra text.`,
       description: 'Business partner group ID',
     },
     workerId: { type: 'string', description: 'Worker ID' },
+    since: {
+      type: 'string',
+      description: 'List worker changes saved at or after this ISO 8601 date-time',
+    },
+    eventType: { type: 'string', description: 'Worker change event type' },
+    fieldKey: { type: 'string', description: 'Worker change field key' },
+    leaveStatus: {
+      type: 'string',
+      description: 'Leave request status: PENDING, APPROVED, REJECTED, or CANCELED',
+    },
+    leaveStartDate: { type: 'string', description: 'First day of leave (YYYY-MM-DD)' },
+    leaveEndDate: { type: 'string', description: 'Last day of leave (YYYY-MM-DD)' },
+    leaveTypeId: { type: 'string', description: 'Leave type ID' },
+    leavePolicyId: { type: 'string', description: 'Leave policy ID' },
+    comments: { type: 'string', description: 'Comments on the leave request' },
+    requesterId: { type: 'string', description: 'Worker submitting the leave request' },
+    startTime: { type: 'string', description: 'Start time for a partial-day leave' },
+    endTime: { type: 'string', description: 'End time for a partial-day leave' },
+    startDateCustomHours: { type: 'number', description: 'Hours off on the start date' },
+    endDateCustomHours: { type: 'number', description: 'Hours off on the end date' },
+    reasonForLeave: { type: 'string', description: 'Reason for the leave' },
+    leaveEventId: { type: 'string', description: 'Leave event ID' },
     domain: { type: 'string', description: 'Business partner group domain' },
     defaultBusinessPartnerId: { type: 'string', description: 'Default business partner ID' },
     streetAddress: { type: 'string', description: 'Street address' },
@@ -1633,6 +1932,26 @@ Return ONLY the sort expression - no explanations, no extra text.`,
     created_at: { type: 'string', description: 'Creation timestamp' },
     updated_at: { type: 'string', description: 'Last update timestamp' },
     workers: { type: 'array', description: 'List of workers' },
+    workerChanges: { type: 'array', description: 'Worker change events' },
+    workerChangeFields: {
+      type: 'array',
+      description: 'Fields that can appear in worker change events',
+    },
+    leaveRequests: { type: 'array', description: 'Leave requests' },
+    worker_id: { type: 'string', description: 'Worker the leave request or change event is for' },
+    start_date: { type: 'string', description: 'First day of leave' },
+    end_date: { type: 'string', description: 'Last day of leave' },
+    leave_type_id: { type: 'string', description: 'Leave type ID' },
+    days_take_off: {
+      type: 'array',
+      description: 'Each date off and the minutes taken off that day',
+    },
+    event_type: { type: 'string', description: 'Worker change event type' },
+    applied_on: { type: 'string', description: 'When Rippling saved the worker change' },
+    effective_on: { type: 'string', description: 'When the worker change takes effect' },
+    changes: { type: 'array', description: 'Field-level changes in the worker change event' },
+    leaveBalances: { type: 'array', description: 'Leave balances' },
+    leaveTypes: { type: 'array', description: 'Leave types' },
     users: { type: 'array', description: 'List of users' },
     companies: { type: 'array', description: 'List of companies' },
     departments: { type: 'array', description: 'List of departments' },

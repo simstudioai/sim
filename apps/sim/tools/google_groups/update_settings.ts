@@ -1,6 +1,7 @@
 import {
   type GoogleGroupsUpdateSettingsParams,
   type GoogleGroupsUpdateSettingsResponse,
+  GROUPS_SETTINGS_OAUTH,
   mapGroupSettings,
   SETTINGS_OBJECT_OUTPUT,
 } from '@/tools/google_groups/types'
@@ -14,14 +15,11 @@ export const updateSettingsTool: ToolConfig<
   id: 'google_groups_update_settings',
   name: 'Google Groups Update Settings',
   description:
-    'Update the settings for a Google Group including access permissions, moderation, and posting options',
+    'Update the settings for a Google Group including access permissions, moderation, and posting options. Works only with a Google service account that has domain-wide delegation and the apps.groups.settings scope; a signed-in Google account cannot be granted that scope',
   version: '1.0.0',
   effect: 'write',
 
-  oauth: {
-    required: true,
-    provider: 'google-groups',
-  },
+  oauth: GROUPS_SETTINGS_OAUTH,
 
   params: {
     accessToken: {

@@ -24,10 +24,7 @@ export const jiraWorklogCreatedTrigger: TriggerConfig = {
     triggerId: 'jira_worklog_created',
     triggerOptions: jiraTriggerOptions,
     setupInstructions: jiraSetupInstructions('worklog_created'),
-    extraFields: buildJiraExtraFields(
-      'jira_worklog_created',
-      'Filter which worklog entries trigger this workflow using JQL'
-    ),
+    extraFields: buildJiraExtraFields('jira_worklog_created', true),
   }),
 
   outputs: buildWorklogOutputs(),

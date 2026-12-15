@@ -3596,6 +3596,20 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Provision IAM Principal\n\nStand up a new IAM user or role with the right permissions.\n\n## Steps\n1. Decide whether to create a user (for a person or app) or a role (for a service or cross-account access).\n2. For a user, create the user, then add them to the relevant groups or attach the needed managed policy ARNs. For a role, create the role with a trust policy that names the allowed principal, then attach the policy ARNs.\n3. Prefer attaching existing managed policies over broad wildcards; grant only the actions required.\n4. Confirm the result by listing the attached user or role policies.\n\n## Output\nReport the created principal name and ARN and the policies now attached. Do not print any generated secret values.',
     },
     {
+      name: 'remove-iam-user',
+      description:
+        'Strip an IAM user of every credential, policy, and group, then delete the user. Use for offboarding, since AWS refuses Delete User while anything is still attached.',
+      content:
+        '# Remove IAM User\n\nDelete an IAM user completely. AWS rejects Delete User with a DeleteConflict while the user still has any of the items below, so remove them first.\n\n## Steps\n1. Delete the login profile to remove the console password. AWS answers NoSuchEntity when the user has no console password (common for service users); after confirming the user exists, treat that as done.\n2. List access keys and delete each one.\n3. List signing certificates, SSH public keys, and service-specific credentials, and delete each one.\n4. List MFA devices and deactivate each. Then delete the virtual ones: devices whose serial number is an ARN containing :mfa/. Passkeys and security keys are not virtual devices and need no delete.\n5. List the user inline policies and delete each; list attached user policies and detach each.\n6. List groups for the user and remove the user from each group.\n7. Delete the user.\n\n## Output\nReport the user and everything removed at each step. If Delete User still fails, quote the conflict AWS names and remove that item.',
+    },
+    {
+      name: 'find-unused-access-keys',
+      description:
+        'Find IAM access keys that have not been used recently and deactivate them. Use for credential hygiene reviews.',
+      content:
+        '# Find Unused Access Keys\n\nLocate stale long-term credentials.\n\n## Steps\n1. List users, then list the access keys of each user.\n2. For each key, get access key last used. A key with no last-used date has not been used since IAM began tracking.\n3. Flag keys unused past your threshold, and deactivate them by updating their status to Inactive before any deletion.\n\n## Output\nA table of user, key ID, status, created date, and last used date and service, with the keys that were deactivated.',
+    },
+    {
       name: 'rotate-access-keys',
       description:
         'Create a fresh IAM access key for a user and delete the old one to complete a safe rotation. Use for scheduled key rotation and remediating aged keys.',
@@ -3617,6 +3631,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         'Remove a permission set assignment from a user or group in Identity Center and confirm deletion. Use to wind down temporary or expired access.',
       content:
         '# Revoke Access\n\nRemove an account assignment to revoke access.\n\n## Steps\n1. List account assignments for principal to confirm the principal currently holds the permission set on the account.\n2. Delete the account assignment for that principal, permission set, and account.\n3. Poll check assignment deletion status until it reports SUCCEEDED.\n4. Re-list assignments to verify the grant is gone.\n\n## Output\nConfirm what was revoked and the final deletion status. Note if the assignment did not exist.',
+    },
+    {
+      name: 'offboard-identity-center-user',
+      description:
+        'Remove a departing user from every Identity Center group and account assignment, then delete the user. Use for offboarding when Identity Center is the user directory.',
+      content:
+        '# Offboard Identity Center User\n\nRemove a user and all of their AWS access.\n\n## Steps\n1. Get the user by email to find the user ID.\n2. List group memberships for the user, and remove the user from each group by its membership ID.\n3. List account assignments for the user as principal, delete each, and poll check assignment deletion status until it reports SUCCEEDED.\n4. If access must end now, revoke the active sessions of the user in the Identity Center console before deleting; they cannot be revoked there afterwards.\n5. Delete the user.\n\n## Output\nReport the groups and assignments removed and confirm the user was deleted. Note that a session already open can keep working until it ends. If users are synced from an external identity provider, remove the user there too; a later SCIM sync may not correct the difference.',
     },
     {
       name: 'access-audit-report',
@@ -7139,13 +7160,13 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       description:
         'Raise a ServiceNow change request and drive it through its approval state machine.',
       content:
-        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
+        '# Manage a Change Request\n\nRaise a change and move it through its lifecycle.\n\n## Steps\n1. Use Create Change Request, choosing the type — normal, standard, or emergency — that matches the risk. Standard changes are pre-approved; emergency changes skip the usual review. To create through the change model instead, use Create Normal Change, Create Emergency Change, or Create Standard Change from a template.\n2. Use Update Change Request for field edits such as the plans, schedule, or assignment group.\n3. Do not write the state field directly. Call Get Change Next States first to learn which transitions the state machine currently permits, then Move Change State to take one — the machine rejects a transition whose conditions have not been met, and the error will not say which condition failed.\n4. Use List Change Tasks to see the work items under the change.\n5. To record your own approval, use Approve or Reject Change; a rejection needs comments.\n\n## Output\nReport the change number, its current state, and the transitions that are still available from here.',
     },
     {
       name: 'order-catalog-item',
       description: 'Order a ServiceNow catalog item and track the requested item it produces.',
       content:
-        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
+        '# Order a Catalog Item\n\nSubmit a service catalog request on behalf of a requester.\n\n## Steps\n1. Use List Catalog Items to find the item and its sys_id; ordering needs the sys_id, not the display name.\n2. Use Order Catalog Item with that sys_id, the quantity, and the item variables. Variables are item-specific — read them off the catalog item rather than assuming a shape.\n3. If ordered comes back false, no request came back; check List Requested Items before retrying so the item is not ordered twice.\n4. To order several items as one request, use Add to Cart for each, Update Cart Item or Remove Cart Item to adjust, then Check Out Cart. If checkout returns ordered false (two-step checkout), call Submit Cart to place the order.\n5. Track the result with List Requested Items or Get Requested Item, which is where the fulfillment state lives.\n\n## Output\nReturn the request number, the requested-item number, and the current fulfillment state.',
     },
     {
       name: 'handle-approvals',
