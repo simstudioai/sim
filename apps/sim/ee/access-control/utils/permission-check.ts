@@ -439,21 +439,16 @@ const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
 /**
  * Validates if the user is allowed to send invitations. Pass one of:
  *  - `workspaceId` — workspace-scoped invite: block when the user's governing group (explicit or
- *    org default) for the workspace's organization withholds `workspaceCapability`.
+ *    org default) for the workspace's organization has `disableInvitations`.
  *  - `organizationId` — organization-level invite (no specific workspace target): block when the
  *    user's group in that organization (explicit or the org default) has `disableInvitations`.
  *  - neither — only the global feature flag is checked.
- *
- * `workspaceCapability` is `invitations.workspace` for a sender who has already routed every
- * invitation needing approval into a request, so what remains is an organization admin's own.
  */
 /** permission-group-enforced: invitations.send — organization-scoped, so it resolves the default group rather than a workspace one */
-/** permission-group-enforced: invitations.workspace — the direct invitation path, after requests needing approval are split off */
 export async function validateInvitationsAllowed(
   userId: string | undefined,
   scope: string | { workspaceId?: string; organizationId?: string } = {},
-  executor?: DbOrTx,
-  workspaceCapability: 'invitations.send' | 'invitations.workspace' = 'invitations.send'
+  executor?: DbOrTx
 ): Promise<void> {
   if (isInvitationsDisabled) {
     logger.warn('Invitations blocked by feature flag')
@@ -471,7 +466,7 @@ export async function validateInvitationsAllowed(
     const config = executor
       ? await getUserPermissionConfig(userId, workspaceId, executor)
       : await resolvePermissionGroupConfig(userId, workspaceId, undefined)
-    if (config && CAPABILITY_RULES[workspaceCapability].deniedBy(config)) {
+    if (config && INVITATIONS_RULE.deniedBy(config)) {
       logger.warn('Invitations blocked by permission group', { userId, workspaceId })
       throw new InvitationsNotAllowedError()
     }

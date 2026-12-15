@@ -14,10 +14,12 @@ import {
   DIRECT_GRANT_EMAIL_EVENT_TYPE,
   type DirectGrantEmailPayload,
 } from '@/lib/invitations/direct-grant-event'
+import { boundWorkspacePermissionLockWaits } from '@/lib/workspaces/permissions/management-store'
 import {
   acquireWorkspaceMembershipLocks,
   type SetWorkspaceMembershipResult,
   setWorkspaceMembershipTx,
+  type WorkspaceMembershipLocks,
 } from '@/lib/workspaces/permissions/membership-store'
 import { WORKSPACE_RETIRED_MESSAGE } from '@/lib/workspaces/retirement/state'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
@@ -31,13 +33,29 @@ import { presentAccessRequest, type StoredAccessRequest } from '@/ee/access-requ
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { WorkspaceMembershipTarget } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestPreview } from '@/ee/access-requests/lib/types'
+import {
+  loadWorkspaceScope,
+  type WorkspaceScopeState,
+} from '@/ee/access-requests/lib/workspace-scope'
 
 type MembershipPreview = Extract<AccessRequestPreview, { resolutionKind: 'workspace_membership' }>
 
+/** What {@link lockMembershipRequest} took, for the apply in the same transaction. */
+export interface MembershipRequestLocks {
+  locks: WorkspaceMembershipLocks
+  target: WorkspaceMembershipTarget
+}
+
+const SCOPE_UNAVAILABLE: Record<Exclude<WorkspaceScopeState, 'live'>, string> = {
+  gone: 'The workspace was deleted.',
+  retired: WORKSPACE_RETIRED_MESSAGE,
+  member: 'A member workspace’s access belongs to its member.',
+}
+
 /**
  * Whether `actor` is party to the request: the person it is for, or the user or key that filed
- * it. Nobody resolves a membership request they are party to, so an invitation that needs an
- * organization admin's approval cannot be approved by its own inviter.
+ * it. An invitation that needs an organization admin's approval cannot be approved by its own
+ * inviter, nor by the person it adds.
  */
 function isPartyToRequest(row: StoredAccessRequest, actor: AccessRequestActor): boolean {
   return actor.kind === 'user'
@@ -54,10 +72,9 @@ export function assertNotPartyToRequest(row: StoredAccessRequest, actor: AccessR
 }
 
 /**
- * The request as it stands: whether the workspace is live in the request's organization, whether
- * the requester is still the organization member it was filed for, and their current permission
- * in the workspace. The membership locks a resolve takes serialize every writer of that access,
- * so these reads hold until the transaction ends.
+ * The request as it stands: the workspace, whether the requester is still the organization member
+ * it was filed for, and their current permission there. Inside a resolve these reads hold until
+ * commit, because {@link lockMembershipRequest} serializes every writer of that access.
  */
 export async function loadMembershipPreview(
   executor: DbOrTx,
@@ -68,26 +85,16 @@ export async function loadMembershipPreview(
   if (!row.workspaceId)
     throw new OrchestrationError('internal', 'Membership request has no workspace')
   const request = await presentAccessRequest(executor, row)
-  const [scope] = await executor
-    .select({
-      name: workspace.name,
-      organizationId: workspace.organizationId,
-      archivedAt: workspace.archivedAt,
-      retiredAt: workspace.retiredAt,
-      memberUserId: workspace.memberUserId,
-    })
-    .from(workspace)
-    .where(eq(workspace.id, row.workspaceId))
-    .limit(1)
-  const live = Boolean(scope && !scope.archivedAt && scope.organizationId === row.organizationId)
-  const membership = live
-    ? await loadAccessRequestMembership(
-        executor,
-        row.requesterId,
-        { kind: 'organization', organizationId: row.organizationId },
-        row.organizationId
-      )
-    : null
+  const scope = await loadWorkspaceScope(executor, row.workspaceId, row.organizationId)
+  const membership =
+    scope.state === 'live'
+      ? await loadAccessRequestMembership(
+          executor,
+          row.requesterId,
+          { kind: 'organization', organizationId: row.organizationId },
+          row.organizationId
+        )
+      : null
   const currentPermission = membership
     ? await resolveEffectiveWorkspacePermission(
         row.requesterId,
@@ -104,30 +111,24 @@ export async function loadMembershipPreview(
         ? 'Access requests are turned off for this organization.'
         : isAccessRequestExpired(row)
           ? 'This request expired. Invite them again to send a new one.'
-          : !live
-            ? 'The workspace was deleted.'
-            : scope?.retiredAt
-              ? WORKSPACE_RETIRED_MESSAGE
-              : scope?.memberUserId
-                ? 'A member workspace’s access belongs to its member.'
-                : !membership
-                  ? 'They are no longer a member of this organization.'
-                  : membership.membershipId !== row.membershipId
-                    ? 'Their organization membership changed. Invite them again to send a new request.'
-                    : permissionSatisfies(currentPermission, target.permission)
-                      ? 'They already have this access or more.'
-                      : isPartyToRequest(row, actor)
-                        ? 'Another organization admin must resolve a request you filed or that is for you.'
-                        : null
+          : scope.state !== 'live'
+            ? SCOPE_UNAVAILABLE[scope.state]
+            : !membership
+              ? 'They are no longer a member of this organization.'
+              : membership.membershipId !== row.membershipId
+                ? 'Their organization membership changed. Invite them again to send a new request.'
+                : permissionSatisfies(currentPermission, target.permission)
+                  ? 'They already have this access or more.'
+                  : isPartyToRequest(row, actor)
+                    ? 'Another organization admin must resolve a request you filed or that is for you.'
+                    : null
   const fingerprint = createHash('sha256')
     .update(
       JSON.stringify({
         requestId: row.id,
         status: row.status,
         target,
-        workspace: scope
-          ? { organizationId: scope.organizationId, live, retired: Boolean(scope.retiredAt) }
-          : null,
+        workspace: scope.state,
         membership: membership?.membershipId ?? null,
         currentPermission,
         enabled,
@@ -143,14 +144,14 @@ export async function loadMembershipPreview(
     impact: {
       memberCount: 1,
       workspaceCount: 1,
-      workspaceNames: scope ? [scope.name] : [],
+      workspaceNames: scope.name ? [scope.name] : [],
       truncated: false,
     },
     group: null,
     currentLimitCredits: null,
     newLimitCredits: null,
     membership: {
-      workspace: { id: row.workspaceId, name: scope?.name ?? request.targetLabel },
+      workspace: { id: row.workspaceId, name: scope.name ?? request.targetLabel },
       requestedPermission: target.permission,
       currentPermission,
       appliedPermission: null,
@@ -185,15 +186,14 @@ function chooseAppliedPermission(
 }
 
 /**
- * Adds the requester to the workspace at the chosen permission inside the resolve transaction,
- * which already holds {@link acquireWorkspaceMembershipLocks} for this workspace and person (the
- * call here re-enters them for the token). Tells the requester they were added, as an instant
- * invitation does.
+ * Adds the requester to the workspace at the chosen permission, inside the resolve transaction
+ * that took `locked`, and tells them they were added as an instant invitation does.
  */
 export async function applyMembershipRequest(
   executor: DbTransaction,
   row: StoredAccessRequest,
   preview: MembershipPreview,
+  locked: MembershipRequestLocks,
   chosen: PermissionType | undefined,
   source: {
     actor: AccessRequestActor
@@ -202,13 +202,9 @@ export async function applyMembershipRequest(
   }
 ): Promise<{ appliedPermission: PermissionType; result: SetWorkspaceMembershipResult }> {
   const appliedPermission = chooseAppliedPermission(preview, chosen)
-  const workspaceId = preview.membership.workspace.id
-  const locks = await acquireWorkspaceMembershipLocks(executor, {
-    workspaceId,
-    organizationId: row.organizationId,
-    userId: row.requesterId,
-  })
-  const result = await setWorkspaceMembershipTx(executor, locks, {
+  const { workspaceId } = locked.locks
+  await boundWorkspacePermissionLockWaits(executor)
+  const result = await setWorkspaceMembershipTx(executor, locked.locks, {
     workspaceId,
     organizationId: row.organizationId,
     userId: row.requesterId,
@@ -236,23 +232,28 @@ export async function applyMembershipRequest(
 }
 
 /**
- * Takes the locks a membership request's apply needs, before any other lock: the workspace
- * membership locks, then the workspace row. Archiving a workspace locks its row before it cancels
- * the workspace's requests, so the row is held here ahead of the request row the apply locks next.
+ * The locks an apply needs, taken first in the resolve transaction: the workspace membership
+ * advisory locks (invitation → organization mutation → billing identity → membership), then the
+ * workspace row. The resolve then takes the request row, and the apply the member, workspace and
+ * permission rows. Archiving a workspace locks its row before its requests, so holding the row
+ * ahead of the request row keeps the two from deadlocking.
  */
 export async function lockMembershipRequest(
   executor: DbTransaction,
-  row: StoredAccessRequest
-): Promise<void> {
-  if (!row.workspaceId) return
-  await acquireWorkspaceMembershipLocks(executor, {
+  row: StoredAccessRequest,
+  target: WorkspaceMembershipTarget
+): Promise<MembershipRequestLocks | undefined> {
+  if (!row.workspaceId) return undefined
+  const locks = await acquireWorkspaceMembershipLocks(executor, {
     workspaceId: row.workspaceId,
     organizationId: row.organizationId,
     userId: row.requesterId,
   })
+  await boundWorkspacePermissionLockWaits(executor)
   await executor
     .select({ id: workspace.id })
     .from(workspace)
     .where(eq(workspace.id, row.workspaceId))
     .for('update')
+  return { locks, target }
 }

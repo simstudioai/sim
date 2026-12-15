@@ -11,19 +11,18 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { permissionSatisfies } from '@sim/platform-authz/predicates'
+import {
+  isPermissionType,
+  type PermissionType,
+  permissionSatisfies,
+} from '@sim/platform-authz/predicates'
 import { PolicyChanges } from '@/ee/access-requests/components/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/ee/access-requests/components/status'
+import { PERMISSION_OPTIONS } from '@/ee/scim/components/options'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
 
-type WorkspacePermission = 'admin' | 'write' | 'read'
-
-const WORKSPACE_PERMISSIONS: readonly WorkspacePermission[] = ['admin', 'write', 'read']
-
-const WORKSPACE_PERMISSION_LABELS: Record<WorkspacePermission, string> = {
-  admin: 'Admin',
-  write: 'Write',
-  read: 'Read',
+function permissionLabel(permission: PermissionType): string {
+  return PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? permission
 }
 
 interface AccessRequestReviewProps {
@@ -42,7 +41,7 @@ export function AccessRequestReview({
   const [declining, setDeclining] = useState(false)
   const [decisionReason, setDecisionReason] = useState('')
   const [newLimit, setNewLimit] = useState('')
-  const [chosenPermission, setChosenPermission] = useState<WorkspacePermission | null>(null)
+  const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
   const data = preview.isSuccess ? preview.data : undefined
   const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
   const grantedPermission = chosenPermission ?? membership?.requestedPermission
@@ -205,7 +204,7 @@ export function AccessRequestReview({
                   <ChipModalField type='custom' title='Current permission'>
                     <p className='text-[var(--text-body)] text-sm'>
                       {membership.currentPermission
-                        ? WORKSPACE_PERMISSION_LABELS[membership.currentPermission]
+                        ? permissionLabel(membership.currentPermission)
                         : 'No access'}
                     </p>
                   </ChipModalField>
@@ -213,24 +212,21 @@ export function AccessRequestReview({
                     <ChipModalField
                       type='dropdown'
                       title='Permission'
-                      value={grantedPermission ?? membership.requestedPermission}
-                      onChange={(value) => setChosenPermission(value as WorkspacePermission)}
-                      options={WORKSPACE_PERMISSIONS.filter((permission) =>
-                        permissionSatisfies(membership.requestedPermission, permission)
-                      ).map((permission) => ({
-                        value: permission,
-                        label: WORKSPACE_PERMISSION_LABELS[permission],
-                      }))}
+                      value={grantedPermission}
+                      onChange={(value) => {
+                        if (isPermissionType(value)) setChosenPermission(value)
+                      }}
+                      options={PERMISSION_OPTIONS.filter(({ value }) =>
+                        permissionSatisfies(membership.requestedPermission, value)
+                      )}
                       align='start'
                     />
                   ) : (
                     <ChipModalField type='custom' title='Permission'>
                       <p className='text-[var(--text-body)] text-sm'>
-                        {
-                          WORKSPACE_PERMISSION_LABELS[
-                            membership.appliedPermission ?? membership.requestedPermission
-                          ]
-                        }
+                        {permissionLabel(
+                          membership.appliedPermission ?? membership.requestedPermission
+                        )}
                       </p>
                     </ChipModalField>
                   )}

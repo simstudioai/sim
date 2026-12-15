@@ -27,11 +27,19 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
-import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import {
+  removeUserFromOrganization,
+  transferUserBetweenOrganizations,
+} from '@/lib/billing/organizations/membership'
+import { resendInvitation } from '@/lib/invitations/application/manage-invitation'
 import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { POST as resolveRoute } from '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route'
 import { POST as inviteRoute } from '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import {
+  cancelAccessRequest,
+  listOrganizationAccessRequests,
+} from '@/ee/access-requests/lib/application/requests'
 import {
   previewAccessRequest,
   resolveAccessRequest,
@@ -401,12 +409,131 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
-  it('lets an organization admin invite directly, without a request', async () => {
+  it('lets an organization admin add an existing member directly, without a request', async () => {
     const result = await invite('orgAdmin', ['target'])
 
     expect(result).toMatchObject({ added: [emailOf('target')], requested: [], failed: [] })
     expect(await roleOf('target')).toBe('write')
     expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('still refuses an organization admin inviting someone outside the organization', async () => {
+    const result = await invite('orgAdmin', ['outsider'])
+
+    expect(result).toMatchObject({
+      requested: [],
+      added: [],
+      successful: [],
+      failed: [
+        {
+          email: emailOf('outsider'),
+          error: 'Invitations are not allowed based on your permission group settings',
+        },
+      ],
+    })
+    expect(
+      await db.select().from(invitation).where(eq(invitation.organizationId, f.orgId))
+    ).toHaveLength(0)
+  })
+
+  it('refuses resending an invitation sent before approval was required', async () => {
+    await setGroupConfig({})
+    const sent = await invite('wsAdmin', ['outsider'])
+    expect(sent.successful).toEqual([emailOf('outsider')])
+    await setGroupConfig({ invitationApproval: 'required' })
+
+    await expect(
+      resendInvitation.execute({
+        principal: session('wsAdmin'),
+        input: { invitationId: sent.invitations[0].id, workspaceId: f.workspaceIds.main },
+      })
+    ).rejects.toThrow('now need an organization admin’s approval')
+  })
+
+  it('lets the inviter withdraw their request while they are still a workspace admin', async () => {
+    const requestId = await fileForTarget()
+    const withdraw = (name: UserName) =>
+      cancelAccessRequest.execute({
+        principal: session(name),
+        input: { scope: { kind: 'workspace', workspaceId: f.workspaceIds.main }, requestId },
+      })
+    await db
+      .update(permissions)
+      .set({ permissionType: 'write' })
+      .where(
+        and(eq(permissions.userId, f.users.wsAdmin), eq(permissions.entityId, f.workspaceIds.main))
+      )
+
+    await expect(withdraw('wsAdmin')).rejects.toThrow('Only an admin of the workspace')
+    await db
+      .update(permissions)
+      .set({ permissionType: 'admin' })
+      .where(
+        and(eq(permissions.userId, f.users.wsAdmin), eq(permissions.entityId, f.workspaceIds.main))
+      )
+    const withdrawn = await withdraw('wsAdmin')
+
+    expect(withdrawn.request.status).toBe('cancelled')
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('closes an expired request as expired when an admin declines it', async () => {
+    const requestId = await fileForTarget()
+    await db
+      .update(permissionAccessRequest)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(permissionAccessRequest.id, requestId))
+
+    const declined = await resolve(requestId, { action: 'decline', reason: 'No' })
+
+    expect(declined.request).toMatchObject({
+      status: 'closed',
+      decisionReason: 'Expired after 30 days',
+    })
+  })
+
+  it('leaves expired requests out of the pending cap', async () => {
+    await db.insert(permissionAccessRequest).values(
+      Array.from({ length: 100 }, (_, index) => ({
+        id: generateId(),
+        organizationId: f.orgId,
+        requesterId: f.users.target,
+        workspaceId: f.workspaceIds.second,
+        scopeKey: `workspace:expired-${index}`,
+        targetKey: 'workspace_membership:member',
+        target: { kind: 'workspace_membership', id: 'member', permission: 'read' },
+        targetLabel: 'Join Second',
+        membershipId: 'stale',
+        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() - 60_000),
+      }))
+    )
+
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result.failed).toEqual([])
+    expect(result.requested).toHaveLength(1)
+  })
+
+  it('leaves a request this version cannot read out of the queue instead of failing it', async () => {
+    const requestId = await fileForTarget()
+    await db.insert(permissionAccessRequest).values({
+      id: generateId(),
+      organizationId: f.orgId,
+      requesterId: f.users.wsAdmin2,
+      scopeKey: `organization:${f.orgId}`,
+      targetKey: 'future_kind:x',
+      target: { kind: 'future_kind', id: 'x' },
+      targetLabel: 'From a newer version',
+      membershipId: 'future',
+    })
+
+    const queue = await listOrganizationAccessRequests.execute({
+      principal: session('orgAdmin'),
+      input: { organizationId: f.orgId, limit: 10, offset: 0 },
+    })
+
+    expect(queue.requests.map((request) => request.id)).toEqual([requestId])
   })
 
   it('returns the pending request to a second admin inviting the same person, and to a concurrent one', async () => {
@@ -517,6 +644,23 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
 
     expect(await requestsFor('target')).toMatchObject([
       { status: 'cancelled', decisionReason: 'The workspace was deleted.' },
+    ])
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('cancels the request when the invitee moves to another organization', async () => {
+    const requestId = await fileForTarget()
+
+    const transfer = await transferUserBetweenOrganizations({
+      userId: f.users.target,
+      sourceOrganizationId: f.orgId,
+      destinationOrganizationId: f.otherOrgId,
+      role: 'member',
+    })
+
+    expect(transfer).toMatchObject({ success: true })
+    expect(await requestsFor('target')).toMatchObject([
+      { status: 'cancelled', decisionReason: 'They left the organization.' },
     ])
     expect(await decidedEvents(requestId)).toHaveLength(1)
   })

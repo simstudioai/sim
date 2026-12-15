@@ -66,7 +66,8 @@ vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveM
 vi.mock('@/ee/access-requests/lib/impact', () => ({
   loadAccessRequestGroupImpact: hoistedMocks.impact,
 }))
-vi.mock('@/ee/access-requests/lib/repository', () => ({
+vi.mock('@/ee/access-requests/lib/repository', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/ee/access-requests/lib/repository')>()),
   presentAccessRequest: hoistedMocks.present,
   loadStoredAccessRequest: hoistedMocks.stored,
 }))
@@ -84,7 +85,7 @@ const mocks = {
   enterprise: billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan,
   group: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   audit: authorizedWorkspaceUseCaseMockFns.mockRecordProjectedUseCaseAuditEntries,
-  outbox: outboxServiceMockFns.mockEnqueueOutboxEvent,
+  outbox: outboxServiceMockFns.mockEnqueueOutboxEvents,
   setLimit: organizationMemberLimitsMockFns.mockSetOrgMemberUsageLimit,
 }
 
@@ -428,9 +429,9 @@ describe('member limit review', () => {
       expect.objectContaining({ action: AuditAction.ORG_MEMBER_USAGE_LIMIT_CHANGED }),
     ])
     expect(entries[1]).not.toHaveProperty('workspaceId')
-    expect(mocks.outbox).toHaveBeenCalledWith(db, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-      requestId: 'request',
-    })
+    expect(mocks.outbox).toHaveBeenCalledWith(db, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, [
+      { requestId: 'request' },
+    ])
   })
 
   it('requires another review if the current cap changes after preview', async () => {

@@ -7,8 +7,10 @@ import {
 import { db } from '@sim/db'
 import { user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { isOrgAdminRole } from '@sim/platform-authz/predicates'
 import { normalizeEmail } from '@sim/utils/string'
 import { eq } from 'drizzle-orm'
+import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import {
   type ApplicationOperation,
   assertOperationPrincipal,
@@ -32,6 +34,11 @@ import {
   invitationOperations,
   workspaceInvitationOperations,
 } from '@/lib/invitations/application/operations'
+import {
+  DirectGrantContextChangedError,
+  type GrantWorkspaceAccessDirectlyInput,
+  grantWorkspaceAccessDirectly,
+} from '@/lib/invitations/direct-grant'
 import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { prepareOrganizationInvitationContext } from '@/lib/invitations/organization-invitations'
 import {
@@ -43,12 +50,18 @@ import {
 } from '@/lib/invitations/workspace-invitations'
 import { createOrganizationInvitation } from '@/lib/organizations/application/invitations'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
+import {
+  type ActiveWorkspaceApplicationContext,
+  resolveActiveWorkspaceApplicationContext,
+} from '@/lib/workspaces/application/context'
+import { getWorkspaceWithOwner, hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
 import { InvitationsNotAllowedError } from '@/ee/access-control/utils/permission-check'
 import {
   fileWorkspaceMembershipRequest,
+  findInvitee,
+  groupRequiresInvitationApproval,
+  notInOrganizationRefusal,
   requiresInvitationApproval,
 } from '@/ee/access-requests/lib/application/membership-requests'
 
@@ -72,36 +85,40 @@ interface SendInvitationBatchResult {
   requested: { email: string; workspaceId: string; requestId: string; alreadyPending: boolean }[]
 }
 
-/** A workspace whose invitations from this inviter become requests an organization admin approves. */
+/**
+ * A workspace where the inviter's group requires invitation approval. An inviter who is not an
+ * organization owner or admin turns each invitation of a member into a request; one who is, the
+ * approver, adds members directly and invites anyone else under `invitations.send`.
+ */
 interface ApprovalWorkspace {
   workspaceId: string
   organizationId: string
+  workspaceName: string
 }
 
 /**
- * Splits off the workspaces where the inviter's group requires invitation approval, so each
- * invitation there becomes a membership request instead of an invitation. Checks the inviter is
- * an admin of each one before saying anything about it, as sending an invitation does.
+ * Splits off the workspaces where the inviter's group requires invitation approval. Checks the
+ * inviter is an admin of each one before saying anything about it, as sending an invitation does.
  */
 async function selectApprovalWorkspaces(
   inviterId: string,
-  workspaceIds: readonly string[]
+  contexts: ReadonlyMap<string, ActiveWorkspaceApplicationContext>
 ): Promise<ApprovalWorkspace[]> {
   const approval: ApprovalWorkspace[] = []
-  for (const workspaceId of new Set(workspaceIds)) {
-    const context = await resolveActiveWorkspaceApplicationContext(workspaceId)
+  for (const [workspaceId, context] of contexts) {
     const organizationId = context.workspaceOrganizationId
     if (
       !organizationId ||
-      !(await requiresInvitationApproval(inviterId, workspaceId, organizationId))
+      !(await groupRequiresInvitationApproval(inviterId, workspaceId, organizationId))
     )
       continue
-    if (!(await hasWorkspaceAdminAccess(inviterId, workspaceId)))
+    const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
+    if (!workspaceDetails || !(await hasWorkspaceAdminAccess(inviterId, workspaceId)))
       throw new WorkspaceInvitationError({
         message: 'You need admin permissions to invite users',
         status: 403,
       })
-    approval.push({ workspaceId, organizationId })
+    approval.push({ workspaceId, organizationId, workspaceName: workspaceDetails.name })
   }
   return approval
 }
@@ -146,6 +163,9 @@ async function executeInvitationBatch(
       status: 400,
     })
   }
+  const workspaceContexts = new Map<string, ActiveWorkspaceApplicationContext>()
+  for (const workspaceId of new Set(input.workspaceIds))
+    workspaceContexts.set(workspaceId, await resolveActiveWorkspaceApplicationContext(workspaceId))
   const authorizeCredential = async () => {
     if (!isUserCredentialPrincipal(principal)) return
     if (organizationOnly && input.organizationId) {
@@ -158,8 +178,7 @@ async function executeInvitationBatch(
         { executor: db }
       )
     }
-    for (const workspaceId of new Set(input.workspaceIds)) {
-      const context = await resolveActiveWorkspaceApplicationContext(workspaceId)
+    for (const [workspaceId, context] of workspaceContexts) {
       await authorizeWorkspaceOperation(
         principal,
         invitationAuthorityOperations.workspace,
@@ -176,13 +195,17 @@ async function executeInvitationBatch(
     }
   }
   await authorizeCredential()
-  const approvalWorkspaces = organizationOnly
-    ? []
-    : await selectApprovalWorkspaces(actorId, input.workspaceIds)
+  const approvalWorkspaces = await selectApprovalWorkspaces(actorId, workspaceContexts)
   if (approvalWorkspaces.length > 0 && isInvitationsDisabled) throw new InvitationsNotAllowedError()
-  const directWorkspaceIds = input.workspaceIds.filter(
-    (workspaceId) => !approvalWorkspaces.some((target) => target.workspaceId === workspaceId)
+  const approvalWorkspaceIds = new Set(approvalWorkspaces.map((target) => target.workspaceId))
+  const directWorkspaceIds = [...workspaceContexts.keys()].filter(
+    (workspaceId) => !approvalWorkspaceIds.has(workspaceId)
   )
+  const approvalOrganizationId = approvalWorkspaces[0]?.organizationId ?? null
+  const inviterMembership = approvalOrganizationId ? await getUserOrganization(actorId) : null
+  const inviterIsApprover =
+    inviterMembership?.organizationId === approvalOrganizationId &&
+    isOrgAdminRole(inviterMembership?.role)
   const [inviter] = await db
     .select({ name: user.name, email: user.email })
     .from(user)
@@ -208,6 +231,19 @@ async function executeInvitationBatch(
         }
       : {}),
   }
+  const prepareDirectContext = (workspaceIds: string[]) =>
+    prepareWorkspaceInvitationContext({ ...identity, workspaceIds }).catch((error: unknown) => {
+      if (isUserCredentialPrincipal(principal) && error instanceof WorkspaceInvitationError) {
+        if (error.status === 403) {
+          throw new ForbiddenOperationError(
+            error.upgradeRequired ? 'ORGANIZATION_PLAN_REQUIRED' : 'INSUFFICIENT_WORKSPACE_ROLE',
+            error.message
+          )
+        }
+        if (error.status === 404) throw new OrchestrationError('not_found', 'Workspace not found')
+      }
+      throw error
+    })
   const organizationContext =
     organizationOnly && input.organizationId
       ? await prepareOrganizationInvitationContext({
@@ -216,27 +252,12 @@ async function executeInvitationBatch(
         })
       : null
   const workspaceContext =
-    organizationOnly || directWorkspaceIds.length === 0
-      ? null
-      : await prepareWorkspaceInvitationContext({
-          ...identity,
-          workspaceIds: directWorkspaceIds,
-          invitationCapability: 'invitations.workspace',
-        }).catch((error: unknown) => {
-          if (isUserCredentialPrincipal(principal) && error instanceof WorkspaceInvitationError) {
-            if (error.status === 403) {
-              throw new ForbiddenOperationError(
-                error.upgradeRequired
-                  ? 'ORGANIZATION_PLAN_REQUIRED'
-                  : 'INSUFFICIENT_WORKSPACE_ROLE',
-                error.message
-              )
-            }
-            if (error.status === 404)
-              throw new OrchestrationError('not_found', 'Workspace not found')
-          }
-          throw error
-        })
+    directWorkspaceIds.length === 0 ? null : await prepareDirectContext(directWorkspaceIds)
+  /**
+   * An approver inviting someone outside the organization to an approval workspace sends an
+   * ordinary invitation, under `invitations.send`; prepared on first need, refusal included.
+   */
+  let approverInvitationContext: ReturnType<typeof prepareDirectContext> | undefined
   const organizationIds = new Set([
     ...(workspaceContext ? [workspaceContext.organizationId] : []),
     ...approvalWorkspaces.map((target) => target.organizationId),
@@ -251,6 +272,67 @@ async function executeInvitationBatch(
       status: 400,
     })
   }
+  /**
+   * Rechecks admission in each write transaction: the inviter's authority for a credential
+   * caller, the send capability on the invitation path, an approver's organization role on
+   * theirs, and the workspace's invite policy.
+   */
+  const lockedWorkspaceCheck =
+    (
+      organizationId: string | null,
+      admission: 'send' | 'approver'
+    ): GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace'] =>
+    async (tx, workspace) => {
+      if (workspace.organizationId !== organizationId) {
+        throw new WorkspaceInvitationError({
+          message:
+            'A selected workspace changed organizations. Review the selection and try again.',
+          status: 409,
+        })
+      }
+      if (isUserCredentialPrincipal(principal))
+        await authorizeWorkspaceOperation(
+          principal,
+          invitationAuthorityOperations.workspace,
+          {
+            workspaceId: workspace.id,
+            workspaceOrganizationId: workspace.organizationId,
+            allowPersonalApiKeys: workspace.allowPersonalApiKeys,
+          },
+          { executor: tx, forUpdate: true }
+        )
+      if (admission === 'send') {
+        await assertWorkspaceCapability(
+          actorId,
+          workspace.id,
+          'invitations.send',
+          workspace.organizationId,
+          tx
+        )
+        if (await requiresInvitationApproval(actorId, workspace.id, workspace.organizationId, tx))
+          throw new WorkspaceInvitationError({
+            message:
+              'Your organization now requires approval for invitations. Send the invitation again.',
+            status: 409,
+          })
+      } else {
+        const membership = await getUserOrganization(actorId, tx)
+        if (membership?.organizationId !== organizationId || !isOrgAdminRole(membership.role))
+          throw new WorkspaceInvitationError({
+            message: 'Your organization role changed. Review the invitation and try again.',
+            status: 409,
+          })
+      }
+      const policy = await getWorkspaceInvitePolicy(workspace, tx)
+      if (!policy.allowed) {
+        throw new WorkspaceInvitationError({
+          message: policy.reason ?? 'Invites are disabled for this workspace.',
+          status: 403,
+          upgradeRequired: policy.upgradeRequired,
+        })
+      }
+      return policy
+    }
   const result: SendInvitationBatchResult = {
     success: true,
     successful: [],
@@ -259,6 +341,51 @@ async function executeInvitationBatch(
     invitations: [],
     requested: [],
   }
+  const recordFailure = (error: unknown, normalizedEmail: string) => {
+    if (
+      error instanceof WorkspaceInvitationError ||
+      error instanceof InvitationsNotAllowedError ||
+      error instanceof ForbiddenOperationError ||
+      (error instanceof OrchestrationError && error.code !== 'internal')
+    ) {
+      result.failed.push({
+        email:
+          error instanceof WorkspaceInvitationError
+            ? (error.email ?? normalizedEmail)
+            : normalizedEmail,
+        error:
+          isUserCredentialPrincipal(principal) &&
+          error instanceof WorkspaceInvitationError &&
+          error.status >= 500
+            ? 'Unable to confirm invitation delivery. Check workspace members and invitations before retrying.'
+            : error.message,
+      })
+      return
+    }
+    if (error instanceof DirectGrantContextChangedError) {
+      result.failed.push({
+        email: normalizedEmail,
+        error: 'Workspace access or organization membership changed. Refresh and try again.',
+      })
+      return
+    }
+    logger.error('Invitation batch item failed', { email: normalizedEmail, error })
+    result.failed.push({
+      email: normalizedEmail,
+      error: isUserCredentialPrincipal(principal)
+        ? 'Unable to confirm the invitation outcome. Check workspace members and invitations before retrying.'
+        : 'Failed to create invitation. Please try again.',
+    })
+  }
+  const recordInvitation = (invitation: WorkspaceInvitationResult) => {
+    if (invitation.instantAdd) {
+      if (invitation.outcome === 'added') result.added.push(invitation.email)
+    } else {
+      result.successful.push(invitation.email)
+    }
+    result.invitations.push(invitation)
+  }
+  const permission = input.permission ?? 'read'
   const seenEmails = new Set<string>()
   for (const email of input.emails) {
     const normalizedEmail = normalizeEmail(email)
@@ -270,46 +397,86 @@ async function executeInvitationBatch(
       continue
     }
     seenEmails.add(normalizedEmail)
-    for (const target of approvalWorkspaces) {
-      try {
-        await authorizeCredential()
-        const filed = await fileWorkspaceMembershipRequest({
-          inviterId: actorId,
-          inviterName: identity.inviterName,
-          workspaceId: target.workspaceId,
-          organizationId: target.organizationId,
-          email,
-          permission: input.permission ?? 'read',
-          audit: { operation, principal, request },
-        })
-        if (filed.outcome === 'refused') {
-          result.failed.push({ email: normalizedEmail, error: filed.error })
-        } else {
-          result.requested.push({
-            email: normalizedEmail,
-            workspaceId: target.workspaceId,
-            requestId: filed.requestId,
-            alreadyPending: filed.alreadyPending,
-          })
-        }
-      } catch (error) {
-        if (
-          error instanceof ForbiddenOperationError ||
-          (error instanceof OrchestrationError && error.code !== 'internal')
-        ) {
-          result.failed.push({ email: normalizedEmail, error: error.message })
-        } else {
-          logger.error('Invitation approval request failed', { email: normalizedEmail, error })
+    try {
+      await authorizeCredential()
+    } catch (error) {
+      recordFailure(error, normalizedEmail)
+      continue
+    }
+    if (approvalOrganizationId) {
+      const invitee = await findInvitee(normalizedEmail, approvalOrganizationId)
+      if (!invitee?.organizationRole) {
+        if (!inviterIsApprover) {
           result.failed.push({
             email: normalizedEmail,
-            error: 'Unable to send this invitation for approval. Try again.',
+            error: notInOrganizationRefusal(normalizedEmail),
           })
+        } else {
+          try {
+            approverInvitationContext ??= prepareDirectContext([...approvalWorkspaceIds])
+            recordInvitation(
+              await createWorkspaceInvitation({
+                context: await approverInvitationContext,
+                email,
+                permission: input.permission,
+                membership: input.membership,
+                request,
+                validateLockedWorkspace: lockedWorkspaceCheck(approvalOrganizationId, 'send'),
+              })
+            )
+          } catch (error) {
+            recordFailure(error, normalizedEmail)
+          }
+        }
+      } else {
+        for (const target of approvalWorkspaces) {
+          try {
+            if (inviterIsApprover) {
+              const granted = await grantWorkspaceAccessDirectly({
+                userId: invitee.id,
+                email: normalizedEmail,
+                workspaceId: target.workspaceId,
+                workspaceName: target.workspaceName,
+                permission,
+                organizationId: target.organizationId,
+                actorId,
+                actorName: identity.inviterName,
+                actorEmail: identity.inviterEmail,
+                ...(identity.auditActor ? { auditActor: identity.auditActor } : {}),
+                request,
+                validateLockedWorkspace: lockedWorkspaceCheck(target.organizationId, 'approver'),
+              })
+              if (granted.outcome === 'added' && !result.added.includes(normalizedEmail))
+                result.added.push(normalizedEmail)
+              continue
+            }
+            const filed = await fileWorkspaceMembershipRequest({
+              inviterId: actorId,
+              inviterName: identity.inviterName,
+              workspaceId: target.workspaceId,
+              organizationId: target.organizationId,
+              invitee: { id: invitee.id, email: normalizedEmail },
+              permission,
+              audit: { operation, principal, request },
+            })
+            if (filed.outcome === 'refused') {
+              result.failed.push({ email: normalizedEmail, error: filed.error })
+            } else {
+              result.requested.push({
+                email: normalizedEmail,
+                workspaceId: target.workspaceId,
+                requestId: filed.requestId,
+                alreadyPending: filed.alreadyPending,
+              })
+            }
+          } catch (error) {
+            recordFailure(error, normalizedEmail)
+          }
         }
       }
     }
     if (!organizationContext && !workspaceContext) continue
     try {
-      await authorizeCredential()
       const invitation = organizationContext
         ? await createOrganizationInvitation.execute({
             principal,
@@ -328,92 +495,14 @@ async function executeInvitationBatch(
               membership: input.membership,
               request,
               validateLockedWorkspace: isUserCredentialPrincipal(principal)
-                ? async (tx, workspace) => {
-                    if (workspace.organizationId !== workspaceContext.organizationId) {
-                      throw new WorkspaceInvitationError({
-                        message:
-                          'A selected workspace changed organizations. Review the selection and try again.',
-                        status: 409,
-                      })
-                    }
-                    await authorizeWorkspaceOperation(
-                      principal,
-                      invitationAuthorityOperations.workspace,
-                      {
-                        workspaceId: workspace.id,
-                        workspaceOrganizationId: workspace.organizationId,
-                        allowPersonalApiKeys: workspace.allowPersonalApiKeys,
-                      },
-                      { executor: tx, forUpdate: true }
-                    )
-                    await assertWorkspaceCapability(
-                      actorId,
-                      workspace.id,
-                      'invitations.workspace',
-                      workspace.organizationId,
-                      tx
-                    )
-                    if (
-                      await requiresInvitationApproval(
-                        actorId,
-                        workspace.id,
-                        workspace.organizationId,
-                        tx
-                      )
-                    ) {
-                      throw new WorkspaceInvitationError({
-                        message:
-                          'Your organization now requires approval for invitations. Send the invitation again.',
-                        status: 409,
-                      })
-                    }
-                    const policy = await getWorkspaceInvitePolicy(workspace, tx)
-                    if (!policy.allowed) {
-                      throw new WorkspaceInvitationError({
-                        message: policy.reason ?? 'Invites are disabled for this workspace.',
-                        status: 403,
-                        upgradeRequired: policy.upgradeRequired,
-                      })
-                    }
-                    return policy
-                  }
+                ? lockedWorkspaceCheck(workspaceContext.organizationId, 'send')
                 : undefined,
             })
           : null
       if (!invitation) throw new Error('Invitation batch has no authorized context')
-      if (invitation.instantAdd) {
-        if (invitation.outcome === 'added') result.added.push(invitation.email)
-      } else {
-        result.successful.push(invitation.email)
-      }
-      result.invitations.push(invitation)
+      recordInvitation(invitation)
     } catch (error) {
-      if (
-        error instanceof WorkspaceInvitationError ||
-        error instanceof InvitationsNotAllowedError ||
-        error instanceof ForbiddenOperationError
-      ) {
-        result.failed.push({
-          email:
-            error instanceof WorkspaceInvitationError
-              ? (error.email ?? normalizedEmail)
-              : normalizedEmail,
-          error:
-            isUserCredentialPrincipal(principal) &&
-            error instanceof WorkspaceInvitationError &&
-            error.status >= 500
-              ? 'Unable to confirm invitation delivery. Check workspace members and invitations before retrying.'
-              : error.message,
-        })
-      } else {
-        logger.error('Invitation batch item failed', { email: normalizedEmail, error })
-        result.failed.push({
-          email: normalizedEmail,
-          error: isUserCredentialPrincipal(principal)
-            ? 'Unable to confirm the invitation outcome. Check workspace members and invitations before retrying.'
-            : 'Failed to create invitation. Please try again.',
-        })
-      }
+      recordFailure(error, normalizedEmail)
     }
   }
   result.success = result.failed.length === 0

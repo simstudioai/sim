@@ -5,13 +5,13 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
+import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, isNull, or } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   type AccessRequestContext,
   loadAccessRequestMembership,
@@ -39,10 +39,10 @@ import {
   accessRequestFilingColumns,
   beginAccessRequestFiling,
   closeAccessRequest,
+  decideAccessRequestsTx,
   findPendingAccessRequest,
   insertAccessRequest,
 } from '@/ee/access-requests/lib/filing'
-import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
 import {
   evaluateAccessRequestTarget,
   loadAccessRequestPolicy,
@@ -56,11 +56,12 @@ import {
   isAccessRequestEnabled,
   readAccessRequestSettings,
 } from '@/ee/access-requests/lib/settings'
-import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import {
+  type AccessRequestScope,
   describeAccessRequestTarget,
   getAccessRequestTargetKey,
   validateAccessRequestTarget,
+  WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type {
   AccessRequestDiscovery,
@@ -473,6 +474,27 @@ interface CancelInput {
   scope: AccessRequestScope
   requestId: string
 }
+/** Refuses a caller who is no longer an admin of the workspace, read under their row locks. */
+async function assertWorkspaceAdmin(
+  executor: DbTransaction,
+  userId: string,
+  workspaceId: string,
+  organizationId: string
+): Promise<void> {
+  const role = await resolveEffectiveWorkspacePermission(
+    userId,
+    workspaceId,
+    organizationId,
+    executor,
+    { forUpdate: true }
+  )
+  if (role !== 'admin')
+    throw new OrchestrationError(
+      'forbidden',
+      'Only an admin of the workspace can withdraw this invitation request'
+    )
+}
+
 export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.cancel,
   scope: (input: CancelInput) => input.scope,
@@ -495,8 +517,14 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
         row.scopeKey !== memberLimitScopeKey(row.organizationId))
     )
       throw new OrchestrationError('not_found', 'Access request not found')
-    // A filer cancels with the organization's authority, which they may since have lost.
-    if (filedForAnother)
+    /**
+     * A filer cancels with the authority they filed with, which they may since have lost: an
+     * inviter withdraws a membership request as an admin of its workspace, and anyone else with
+     * the organization's.
+     */
+    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
+      await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
+    else if (filedForAnother)
       await authorizeOrganizationAuthority(
         principal,
         fileForMemberOperation,
@@ -505,19 +533,11 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }
-    const [updated] = await executor
-      .update(permissionAccessRequest)
-      .set({
-        status: 'cancelled',
-        decidedBy: callerUserId,
-        decidedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(permissionAccessRequest.id, row.id))
-      .returning()
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-      requestId: row.id,
-    })
+    const [updated] = await decideAccessRequestsTx(
+      executor,
+      eq(permissionAccessRequest.id, row.id),
+      { status: 'cancelled', decidedBy: callerUserId }
+    )
     return { request: await presentAccessRequest(executor, updated), changed: true }
   },
   projectAudit: ({ result }) =>

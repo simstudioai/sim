@@ -15,6 +15,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
+  Label,
   OverflowText,
   Skeleton,
   Switch,
@@ -729,9 +730,9 @@ export function GroupDetail({
     ),
     'disable-invitations': (
       <div className='flex items-center justify-between gap-3'>
-        <span className='text-[var(--text-body)] text-small'>Invites need approval</span>
+        <Label htmlFor='invitation-approval'>Invites need approval</Label>
         <Switch
-          aria-label='Invites need approval'
+          id='invitation-approval'
           checked={editingConfig.invitationApproval === 'required'}
           onCheckedChange={(checked) =>
             setEditingConfig((previous) => ({

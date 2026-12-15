@@ -1288,6 +1288,11 @@ export async function transferUserBetweenOrganizations(
               .returning({ id: invitation.id })
           : []
 
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId: params.sourceOrganizationId,
+          requesterId: params.userId,
+          reason: 'They left the organization.',
+        })
         await tx
           .delete(permissionGroupMember)
           .where(

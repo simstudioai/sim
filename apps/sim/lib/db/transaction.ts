@@ -44,20 +44,24 @@ export function isRetryableTransactionError(error: unknown): boolean {
  * callers that answer HTTP should map it with {@link isRetryableTransactionError}
  * rather than let it become a generic 500.
  *
+ * `retryable` widens what is retried, for a caller whose own fence throws a
+ * typed "try again" error; it replaces the default rather than adding to it.
+ *
  * `fn` must be free of side effects outside the transaction: it can run more
  * than once, and only the committing attempt is durable.
  */
 export async function withTransactionRetry<T>(
   fn: (tx: DbTransaction) => Promise<T>,
-  options: { attempts?: number; label?: string } = {}
+  options: { attempts?: number; label?: string; retryable?: (error: unknown) => boolean } = {}
 ): Promise<T> {
   const attempts = options.attempts ?? DEFAULT_ATTEMPTS
+  const retryable = options.retryable ?? isRetryableTransactionError
 
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await db.transaction(fn)
     } catch (error) {
-      if (attempt >= attempts || !isRetryableTransactionError(error)) throw error
+      if (attempt >= attempts || !retryable(error)) throw error
       logger.warn('Retrying transaction aborted by the database', {
         label: options.label,
         attempt,

@@ -1,9 +1,14 @@
 import { permissionAccessRequest } from '@sim/db/schema'
+import { chunkArray } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
-import { and, count, eq, gte, inArray, isNotNull, lte, type SQL } from 'drizzle-orm'
+import { and, count, eq, gt, gte, inArray, isNotNull, isNull, lte, or, type SQL } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
+import {
+  enqueueOutboxEvent,
+  enqueueOutboxEvents,
+  MAX_BULK_ENQUEUE_EVENTS,
+} from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
@@ -19,11 +24,9 @@ import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { AccessRequestFiler } from '@/ee/access-requests/lib/types'
 
-/**
- * The steps every way of filing a request shares: the organization's preference and the filing
- * lock, the requester's pending request for the target, closing one that no longer stands, the
- * submission caps, and the insert with its notification.
- */
+// The steps every way of filing a request shares: the organization's preference and the filing
+// lock, the requester's pending request, closing one that no longer stands, the submission caps,
+// the insert, and how every request ends.
 
 /**
  * Refuses filing while the organization has requests turned off, then serializes filing in the
@@ -71,28 +74,50 @@ export function isAccessRequestExpired(
   return row.expiresAt !== null && row.expiresAt <= now
 }
 
+type AccessRequestDecision = Pick<
+  typeof permissionAccessRequest.$inferInsert,
+  'status' | 'decisionReason' | 'decidedBy' | 'decision'
+>
+
+/**
+ * Records a decision on the requests `where` selects and announces each one. Every way a request
+ * ends goes through here, so none is decided without its DECIDED notification.
+ */
+export async function decideAccessRequestsTx(
+  executor: DbTransaction,
+  where: SQL,
+  decision: AccessRequestDecision,
+  now: Date = new Date()
+): Promise<StoredAccessRequest[]> {
+  const decided = await executor
+    .update(permissionAccessRequest)
+    .set({ ...decision, decidedAt: now, updatedAt: now })
+    .where(where)
+    .returning()
+  for (const batch of chunkArray(decided, MAX_BULK_ENQUEUE_EVENTS))
+    await enqueueOutboxEvents(
+      executor,
+      PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
+      batch.map(({ id }) => ({ requestId: id }))
+    )
+  return decided
+}
+
 /**
  * Ends a pending request nobody decided: `closed` when it no longer stands, `cancelled` when what
- * it asked about is gone. Announces the decision with it.
+ * it asked about is gone.
  */
 export async function closeAccessRequest(
   executor: DbTransaction,
   requestId: string,
   outcome: { status: 'closed' | 'cancelled'; reason: string }
 ): Promise<StoredAccessRequest> {
-  const now = new Date()
-  const [closed] = await executor
-    .update(permissionAccessRequest)
-    .set({
-      status: outcome.status,
-      decisionReason: outcome.reason,
-      decidedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(permissionAccessRequest.id, requestId))
-    .returning()
+  const [closed] = await decideAccessRequestsTx(
+    executor,
+    eq(permissionAccessRequest.id, requestId),
+    { status: outcome.status, decisionReason: outcome.reason }
+  )
   if (!closed) throw new OrchestrationError('not_found', 'Access request not found')
-  await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, { requestId })
   return closed
 }
 
@@ -109,16 +134,18 @@ export async function cancelPendingAccessRequestsTx(
     conditions.push(eq(permissionAccessRequest.organizationId, scope.organizationId))
   if (scope.workspaceId) conditions.push(eq(permissionAccessRequest.workspaceId, scope.workspaceId))
   if (scope.requesterId) conditions.push(eq(permissionAccessRequest.requesterId, scope.requesterId))
-  if (conditions.length === 1) throw new Error('Cancelling access requests needs a scope')
-  const now = new Date()
-  const cancelled = await executor
-    .update(permissionAccessRequest)
-    .set({ status: 'cancelled', decisionReason: scope.reason, decidedAt: now, updatedAt: now })
-    .where(and(...conditions))
-    .returning({ id: permissionAccessRequest.id })
-  for (const { id } of cancelled)
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, { requestId: id })
+  const where = conditions.length > 1 ? and(...conditions) : undefined
+  if (!where) throw new Error('Cancelling access requests needs a scope')
+  const cancelled = await decideAccessRequestsTx(executor, where, {
+    status: 'cancelled',
+    decisionReason: scope.reason,
+  })
   return cancelled.length
+}
+
+/** Pending requests that have not reached their expiry, the only ones still awaiting review. */
+function unexpiredAccessRequests(now: Date = new Date()): SQL | undefined {
+  return or(isNull(permissionAccessRequest.expiresAt), gt(permissionAccessRequest.expiresAt, now))
 }
 
 /**
@@ -145,18 +172,16 @@ export async function closeExpiredAccessRequestsTx(
     .limit(limit)
     .for('update', { skipLocked: true })
   if (expired.length === 0) return 0
-  await executor
-    .update(permissionAccessRequest)
-    .set({ status: 'closed', decisionReason: reason, decidedAt: now, updatedAt: now })
-    .where(
-      inArray(
-        permissionAccessRequest.id,
-        expired.map(({ id }) => id)
-      )
-    )
-  for (const { id } of expired)
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, { requestId: id })
-  return expired.length
+  const closed = await decideAccessRequestsTx(
+    executor,
+    inArray(
+      permissionAccessRequest.id,
+      expired.map(({ id }) => id)
+    ),
+    { status: 'closed', decisionReason: reason },
+    now
+  )
+  return closed.length
 }
 
 export type NewAccessRequest = Omit<typeof permissionAccessRequest.$inferInsert, 'id'>
@@ -188,7 +213,13 @@ export async function insertAccessRequest(
   const [outstanding] = await executor
     .select({ total: count() })
     .from(permissionAccessRequest)
-    .where(and(requesterRequests, eq(permissionAccessRequest.status, 'pending')))
+    .where(
+      and(
+        requesterRequests,
+        eq(permissionAccessRequest.status, 'pending'),
+        unexpiredAccessRequests()
+      )
+    )
   if ((outstanding?.total ?? 0) >= ACCESS_REQUEST_MAX_PENDING)
     throw new OrchestrationError(
       'conflict',

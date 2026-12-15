@@ -264,18 +264,12 @@ export async function prepareWorkspaceInvitationContext({
   inviterName,
   inviterEmail,
   auditActor,
-  invitationCapability = 'invitations.send',
 }: {
   workspaceIds: string[]
   inviterId: string
   inviterName: string
   inviterEmail?: string | null
   auditActor?: WorkspaceInvitationContext['auditActor']
-  /**
-   * `invitations.workspace` once the caller has turned every invitation that needs approval into
-   * a request, so a group requiring approval no longer refuses an organization admin's own.
-   */
-  invitationCapability?: 'invitations.send' | 'invitations.workspace'
 }): Promise<WorkspaceInvitationContext> {
   const uniqueWorkspaceIds = [...new Set(workspaceIds)]
   if (uniqueWorkspaceIds.length === 0) {
@@ -300,7 +294,7 @@ export async function prepareWorkspaceInvitationContext({
      * role check is also the cheaper of the two and names the remedy the caller
      * can actually act on.
      */
-    await validateInvitationsAllowed(inviterId, workspaceId, undefined, invitationCapability)
+    await validateInvitationsAllowed(inviterId, workspaceId)
 
     const workspaceDetails = await getWorkspaceWithOwner(workspaceId)
     if (!workspaceDetails) {

@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, member, permissions, user, workspace } from '@sim/db/schema'
+import { foldedEmail, member, permissions, user } from '@sim/db/schema'
 import {
   isOrgAdminRole,
   type PermissionType,
@@ -15,7 +15,7 @@ import {
   type UseCaseAuditSource,
 } from '@/lib/core/application/authorized-workspace-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/resolve.server'
 import {
   hasActiveAccount,
@@ -38,6 +38,7 @@ import {
   WORKSPACE_MEMBERSHIP_TARGET_KEY,
   type WorkspaceMembershipTarget,
 } from '@/ee/access-requests/lib/targets'
+import { loadWorkspaceScope } from '@/ee/access-requests/lib/workspace-scope'
 
 export interface FileWorkspaceMembershipRequestInput {
   /** The workspace admin inviting, already authorized for the workspace by the invitation. */
@@ -45,7 +46,8 @@ export interface FileWorkspaceMembershipRequestInput {
   inviterName: string
   workspaceId: string
   organizationId: string
-  email: string
+  /** The person invited, as the invitation found them by email. */
+  invitee: { id: string; email: string }
   permission: PermissionType
   /** The invitation operation and caller, which the request's audit record names. */
   audit: Omit<UseCaseAuditSource, 'workspaceId' | 'organizationId'>
@@ -55,24 +57,34 @@ export type FileWorkspaceMembershipRequestResult =
   | { outcome: 'requested'; requestId: string; alreadyPending: boolean }
   | { outcome: 'refused'; error: string }
 
-/**
- * Whether invitations `inviterId` sends to `workspaceId` need an organization admin's approval:
- * their group there requires it and they are not an owner or admin of the organization, who
- * approve such requests and may set workspace access directly.
- */
-export async function requiresInvitationApproval(
+/** The refusal for someone an invitation needing approval cannot reach. */
+export function notInOrganizationRefusal(email: string): string {
+  return `${email} isn't in your organization yet. Ask an organization admin to invite them.`
+}
+
+/** The account an invitation names, and their role in `organizationId` if they belong to it. */
+export async function findInvitee(
+  email: string,
+  organizationId: string
+): Promise<{ id: string; email: string; organizationRole: string | null } | null> {
+  const [invitee] = await db
+    .select({ id: user.id, role: member.role })
+    .from(user)
+    .leftJoin(member, and(eq(member.userId, user.id), eq(member.organizationId, organizationId)))
+    .where(eq(foldedEmail(user.email), normalizeEmail(email)))
+    .limit(1)
+  return invitee
+    ? { id: invitee.id, email: normalizeEmail(email), organizationRole: invitee.role }
+    : null
+}
+
+/** Whether the inviter's group in `workspaceId` turns their invitations into requests. */
+export async function groupRequiresInvitationApproval(
   inviterId: string,
   workspaceId: string,
-  organizationId: string | null,
-  executor: DbTransaction | typeof db = db
+  organizationId: string,
+  executor: DbOrTx = db
 ): Promise<boolean> {
-  if (!organizationId) return false
-  const [inviterMembership] = await executor
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.userId, inviterId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  if (isOrgAdminRole(inviterMembership?.role)) return false
   const { config } = await resolveVerifiedUserAccessControlContext(
     inviterId,
     workspaceId,
@@ -82,39 +94,46 @@ export async function requiresInvitationApproval(
   return config?.invitationApproval === 'required'
 }
 
-/** What the request asks for, read back as a stored target. */
-function membershipTarget(permission: PermissionType): WorkspaceMembershipTarget {
-  return { kind: 'workspace_membership', id: 'member', permission }
+/**
+ * Whether invitations `inviterId` sends to `workspaceId` need an organization admin's approval:
+ * their group there requires it and they are not an owner or admin of the organization, who
+ * approve such requests. Pass `inviterRole` when the caller has already read it.
+ */
+export async function requiresInvitationApproval(
+  inviterId: string,
+  workspaceId: string,
+  organizationId: string | null,
+  executor: DbOrTx = db,
+  inviterRole?: string | null
+): Promise<boolean> {
+  if (!organizationId) return false
+  const role =
+    inviterRole !== undefined
+      ? inviterRole
+      : ((
+          await executor
+            .select({ role: member.role })
+            .from(member)
+            .where(and(eq(member.userId, inviterId), eq(member.organizationId, organizationId)))
+            .limit(1)
+        )[0]?.role ?? null)
+  if (isOrgAdminRole(role)) return false
+  return groupRequiresInvitationApproval(inviterId, workspaceId, organizationId, executor)
 }
 
 /**
- * Turns one invitation into a request that an organization admin adds `email` to the workspace
- * at `permission`. Only a member of the workspace's organization can be requested; anyone else
- * is refused for this address, with no invitation and no request. A second invitation while one
- * is pending returns that request. The decisions the invitation made before this transaction —
- * the inviter is a workspace admin whose group requires approval — are taken again under the
- * organization's locks.
+ * Turns one invitation into a request for an organization admin to add the invitee to the
+ * workspace. The invitation's earlier decisions are taken again under the organization's locks,
+ * since any of them may have changed since.
  */
 export async function fileWorkspaceMembershipRequest(
   input: FileWorkspaceMembershipRequestInput
 ): Promise<FileWorkspaceMembershipRequestResult> {
-  const email = normalizeEmail(input.email)
-  const notInOrganization: FileWorkspaceMembershipRequestResult = {
-    outcome: 'refused',
-    error: `${email} isn't in your organization yet. Ask an organization admin to invite them.`,
-  }
-  const [invitee] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(foldedEmail(user.email), email))
-    .limit(1)
-  if (!invitee) return notInOrganization
-
+  const { organizationId, workspaceId, inviterId, invitee } = input
   return db.transaction(async (tx) => {
-    const { organizationId, workspaceId, inviterId } = input
     await acquireOrganizationMutationLock(tx, organizationId)
     await beginAccessRequestFiling(tx, organizationId)
-    await assertInviterMayRequest(tx, input)
+    const workspaceName = await assertInviterMayRequest(tx, input)
 
     const membership = await loadAccessRequestMembership(
       tx,
@@ -123,7 +142,8 @@ export async function fileWorkspaceMembershipRequest(
       organizationId,
       true
     )
-    if (!membership?.organizationMemberId) return notInOrganization
+    if (!membership?.organizationMemberId)
+      return { outcome: 'refused', error: notInOrganizationRefusal(invitee.email) }
     const current = await resolveEffectiveWorkspacePermission(
       invitee.id,
       workspaceId,
@@ -132,7 +152,10 @@ export async function fileWorkspaceMembershipRequest(
       { forUpdate: true }
     )
     if (permissionSatisfies(current, input.permission))
-      return { outcome: 'refused', error: `${email} already has this access to the workspace.` }
+      return {
+        outcome: 'refused',
+        error: `${invitee.email} already has this access to the workspace.`,
+      }
 
     const scopeKey = `workspace:${workspaceId}`
     const pending = await findPendingAccessRequest(tx, {
@@ -153,12 +176,11 @@ export async function fileWorkspaceMembershipRequest(
       })
     }
 
-    const [scope] = await tx
-      .select({ name: workspace.name })
-      .from(workspace)
-      .where(eq(workspace.id, workspaceId))
-      .limit(1)
-    const target = membershipTarget(input.permission)
+    const target: WorkspaceMembershipTarget = {
+      kind: 'workspace_membership',
+      id: 'member',
+      permission: input.permission,
+    }
     const row = await insertAccessRequest(
       tx,
       {
@@ -168,7 +190,7 @@ export async function fileWorkspaceMembershipRequest(
         scopeKey,
         targetKey: WORKSPACE_MEMBERSHIP_TARGET_KEY,
         target,
-        targetLabel: `Join ${scope?.name ?? 'workspace'}`,
+        targetLabel: `Join ${workspaceName}`,
         membershipId: membership.membershipId,
         groupId: null,
         groupName: null,
@@ -199,39 +221,29 @@ export async function fileWorkspaceMembershipRequest(
 }
 
 /**
- * The inviter is still an admin of a live workspace in the organization, and their group there
- * still turns invitations into requests. Locks the rows their standing rests on, as sending an
- * invitation does.
+ * The inviter is still an active admin of a live workspace in the organization, and their group
+ * there still turns invitations into requests. Locks the rows their standing rests on, as sending
+ * an invitation does. Returns the workspace's name.
  */
 async function assertInviterMayRequest(
   tx: DbTransaction,
   input: FileWorkspaceMembershipRequestInput
-): Promise<void> {
+): Promise<string> {
   const { organizationId, workspaceId, inviterId } = input
   if (!(await hasActiveAccount(tx, inviterId, true)))
     throw new OrchestrationError('not_found', 'Workspace not found')
-  await tx
-    .select({ id: member.id })
+  const [inviterMembership] = await tx
+    .select({ role: member.role })
     .from(member)
     .where(and(eq(member.userId, inviterId), eq(member.organizationId, organizationId)))
     .for('update')
-  const [scope] = await tx
-    .select({
-      organizationId: workspace.organizationId,
-      archivedAt: workspace.archivedAt,
-      retiredAt: workspace.retiredAt,
-      memberUserId: workspace.memberUserId,
-    })
-    .from(workspace)
-    .where(eq(workspace.id, workspaceId))
-    .for('share')
-    .limit(1)
-  if (!scope || scope.archivedAt || scope.organizationId !== organizationId)
+  const scope = await loadWorkspaceScope(tx, workspaceId, organizationId, { lock: 'share' })
+  if (scope.state === 'gone' || !scope.name)
     throw new OrchestrationError(
       'conflict',
       'A selected workspace changed organizations. Review the selection and try again.'
     )
-  if (scope.retiredAt || scope.memberUserId)
+  if (scope.state !== 'live')
     throw new OrchestrationError('conflict', 'People cannot be added to this workspace.')
   await tx
     .select({ id: permissions.id })
@@ -250,9 +262,18 @@ async function assertInviterMayRequest(
       'conflict',
       'Your workspace permissions changed. Review the selection and try again.'
     )
-  if (!(await requiresInvitationApproval(inviterId, workspaceId, organizationId, tx)))
+  if (
+    !(await requiresInvitationApproval(
+      inviterId,
+      workspaceId,
+      organizationId,
+      tx,
+      inviterMembership?.role ?? null
+    ))
+  )
     throw new OrchestrationError(
       'conflict',
       'Your organization changed how invitations work. Send the invitation again.'
     )
+  return scope.name
 }
