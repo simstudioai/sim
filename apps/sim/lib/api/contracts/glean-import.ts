@@ -244,8 +244,9 @@ const reportSectionSchema = sectionCountsSchema.extend({
   destination: z
     .object({
       type: objectType,
+      /** The folder; null when it is gone, cannot be opened, or the items are not in one. */
       id: z.string().nullable(),
-      /** The workspace a folder is in; null when it is not a folder, is gone, or cannot be opened. */
+      /** The workspace the folder is in. Null exactly when `id` is. */
       workspaceId: z.string().nullable(),
     })
     .nullable(),

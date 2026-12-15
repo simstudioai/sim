@@ -122,8 +122,10 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     const left = notImportable(section)
     if (!found && left === 0) return []
     const { type, folder } = GLEAN_LANDINGS[section]
-    const id = folder ? (row.destinations[folder] ?? null) : null
-    const workspaceId = id === null ? null : (workspaceOf.get(id) ?? null)
+    const folderId = folder && row.destinations[folder]
+    const workspaceId = (folderId && workspaceOf.get(folderId)) || null
+    /** Named only where it can be opened, so a page never links to a folder that is gone. */
+    const id = (workspaceId && folderId) || null
     return [
       {
         section,

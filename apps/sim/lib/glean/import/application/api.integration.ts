@@ -319,13 +319,13 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({ mode: 'only_selected' })
   })
 
-  it('names the folder’s workspace only while the folder is there and the person can open it', async () => {
+  it('names the folder and its workspace only while the folder is there and the person can open it', async () => {
     glean.items = [document('a')]
     await importAll()
     const destination = (await section('artifact'))?.destination
     if (!destination?.id || !person.workspaceId) throw new Error('It landed nowhere')
     expect(destination.workspaceId).toBe(person.workspaceId)
-    const noLink = { destination: { ...destination, workspaceId: null } }
+    const noLink = { destination: { type: 'workspace_folder', id: null, workspaceId: null } }
 
     await db.update(folder).set({ deletedAt: new Date() }).where(eq(folder.id, destination.id))
     expect(await section('artifact'), 'deleted').toMatchObject(noLink)
