@@ -6,6 +6,8 @@ import {
 const SCOPE_LABELS: Record<OrganizationApiKeyScopeValue, string> = {
   'org-members:read': 'Read organization members',
   'workspaces:create': 'Create workspaces',
+  'workspace-members:write': 'Manage workspace members',
+  'usage:read': 'Read usage',
 }
 
 /** Every grant an organization API key may hold, in the order the create dialog offers them. */

@@ -537,6 +537,179 @@
       }
     },
     "/api/v2/workspaces/{workspaceId}/members/{userId}": {
+      "put": {
+        "operationId": "setWorkspaceMember",
+        "summary": "Set workspace member",
+        "description": "Give a member of the workspace’s organization exactly this workspace role, without an invitation or email. Answers `201` when it adds them and `200` when they already had access, changing the role if it differs; repeating the call changes nothing and records no audit entry. Requires organization Owner or Admin access, or an organization API key with `workspace-members:write`; a workspace Admin who is not an organization Admin is refused. The person must already belong to the organization; anyone else is Not found. Organization Admins already hold Admin through their organization role, so setting them to Admin changes nothing and a lower role is refused. The workspace owner and billing account keep Admin, and the last explicit Admin cannot be lowered. Access managed by an identity provider’s group mapping cannot be changed here. Member workspaces return `409`, and retired workspaces are read-only. When access is added or changed, the person’s pending invitations stop granting this workspace. `context` is stored with the audit record. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "x-sim-operation": "workspaces.members.set",
+        "x-oauth-scope": "api:write",
+        "tags": ["Workspaces"],
+        "security": [
+          {
+            "apiKey": []
+          },
+          {
+            "oauthBearer": ["api:write"]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "in": "path",
+            "required": true,
+            "description": "Workspace to grant access to.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "Workspace to grant access to."
+            }
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "description": "User identifier of a member of the workspace's organization, as returned by List organization members.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "description": "User identifier of a member of the workspace's organization, as returned by List organization members."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "The workspace role to grant and the request it fulfils.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetWorkspaceMemberBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "role": "write",
+                    "context": {
+                      "externalRef": "REQ-4821",
+                      "reason": "Joining the finance analytics project",
+                      "approvedBy": "jane.doe@example.com",
+                      "evidence": ["https://example.com/requests/4821"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The member with their workspace role: `201` when access was added, `200` when they already had access.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWorkspaceMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "userId": "user-123",
+                        "email": "jane@example.com",
+                        "name": "Jane Smith",
+                        "image": null,
+                        "role": "write",
+                        "isExternal": false,
+                        "joinedAt": "2026-01-15T10:30:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "The member with their workspace role: `201` when access was added, `200` when they already had access.",
+            "headers": {
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetWorkspaceMemberResponse"
+                },
+                "examples": {
+                  "example1": {
+                    "summary": "Response example 1",
+                    "value": {
+                      "data": {
+                        "userId": "user-123",
+                        "email": "jane@example.com",
+                        "name": "Jane Smith",
+                        "image": null,
+                        "role": "write",
+                        "isExternal": false,
+                        "joinedAt": "2026-01-15T10:30:00.000Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      },
       "patch": {
         "operationId": "updateWorkspaceMember",
         "summary": "Update workspace member",
@@ -670,7 +843,7 @@
       "delete": {
         "operationId": "removeWorkspaceMember",
         "summary": "Remove workspace member",
-        "description": "Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access; any member may leave. The last Admin cannot leave, organization Admins hold access through their organization role and cannot be removed here, and the workspace billing account cannot be removed until billing is reassigned. Removing the workspace owner transfers ownership to the billing account. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+        "description": "Remove a member’s workspace access, or leave the workspace by naming yourself. Removing someone else requires workspace Admin access, or an organization API key with `workspace-members:write` for the organization’s workspaces; any member may leave. The last explicit Admin cannot leave or be removed, organization Admins hold access through their organization role and cannot be removed here, the workspace billing account cannot be removed until billing is reassigned, and a member workspace’s member cannot be removed from it (`409`). Removing the workspace owner transfers ownership to the billing account. `context` is stored with the audit record. When this was the member’s last workspace in its organization, their organization membership and seat are removed too and all of their sessions end, since this endpoint is called with an API key or OAuth token rather than from a signed-in browser session. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
         "x-sim-operation": "workspaces.members.remove",
         "x-oauth-scope": "api:write",
         "tags": ["Workspaces"],
@@ -708,6 +881,28 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "description": "Optional: the request this removal fulfils. The body may be omitted.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveWorkspaceMemberBody"
+              },
+              "examples": {
+                "example1": {
+                  "summary": "Request example 1",
+                  "value": {
+                    "context": {
+                      "externalRef": "REQ-4822",
+                      "reason": "Left the project"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Acknowledgement that workspace access was removed.",
@@ -756,6 +951,12 @@
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/PayloadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -13384,7 +13585,7 @@
       "get": {
         "operationId": "getOrganizationMemberUsageLimit",
         "summary": "Get organization member credit limit",
-        "description": "Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The `userId` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with `usage:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_member_usage_limits.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13607,7 +13808,7 @@
       "get": {
         "operationId": "getOrganizationUsageSummary",
         "summary": "Get organization usage summary",
-        "description": "Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read pooled credits, a usage series, and an exact previous-period comparison when available. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring: Enterprise when billing is enabled, or deployment enablement when billing is disabled. Defaults to 30 days. Custom dates include both dates in the selected timezone and cannot exceed 92 days. Billing windows exceeding 366 days are rejected. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.summary.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13768,7 +13969,7 @@
       "get": {
         "operationId": "getOrganizationUsageBreakdown",
         "summary": "Get organization usage breakdown",
-        "description": "Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "Read ranked usage by member, workspace, workflow, model, BYOK provider, or source. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. `other` summarizes groups omitted by the limit. BYOK ranks tokens; other dimensions rank cost. More than 10,000 underlying groups returns `413`; narrow the window or workspace. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.breakdown.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13956,7 +14157,7 @@
       "get": {
         "operationId": "listOrganizationUsageEvents",
         "summary": "List organization usage events",
-        "description": "List usage events, including zero-cost activity. Requires organization Admin access and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. `sim-chat` covers both chat surfaces. Per-event rounding can yield `credits: 0` with `hasCost: true`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List usage events, including zero-cost activity. Requires organization Admin access, or an organization API key with `usage:read`, and Usage Monitoring. Defaults to 30 days. Cursors retain the initial reporting window; keep filters and sort unchanged while paging. `sim-chat` covers both chat surfaces. Per-event rounding can yield `credits: 0` with `hasCost: true`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization_usage.events.list",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -16868,6 +17069,90 @@
           }
         ]
       },
+      "SetWorkspaceMemberResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Response data.",
+            "$ref": "#/components/schemas/V2WorkspaceMember"
+          }
+        },
+        "required": ["data"],
+        "additionalProperties": false,
+        "title": "Set workspace member response",
+        "description": "The member with their workspace role.",
+        "examples": [
+          {
+            "data": {
+              "userId": "user-123",
+              "email": "jane@example.com",
+              "name": "Jane Smith",
+              "image": null,
+              "role": "write",
+              "isExternal": false,
+              "joinedAt": "2026-01-15T10:30:00.000Z"
+            }
+          }
+        ]
+      },
+      "SetWorkspaceMemberBody": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": ["admin", "write", "read"],
+            "description": "Workspace role to grant. The workspace owner and the workspace billing account keep Admin."
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why the access is changing. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request this change fulfils, stored with the audit record. Every field is optional."
+          }
+        },
+        "required": ["role"],
+        "additionalProperties": false,
+        "title": "Set workspace member body",
+        "description": "The workspace role to grant and the request it fulfils.",
+        "examples": [
+          {
+            "role": "write",
+            "context": {
+              "externalRef": "REQ-4821",
+              "reason": "Joining the finance analytics project",
+              "approvedBy": "jane.doe@example.com",
+              "evidence": ["https://example.com/requests/4821"]
+            }
+          }
+        ]
+      },
       "UpdateWorkspaceMemberResponse": {
         "type": "object",
         "properties": {
@@ -16956,6 +17241,56 @@
             }
           }
         ]
+      },
+      "RemoveWorkspaceMemberBody": {
+        "default": {},
+        "title": "Remove workspace member body",
+        "description": "Optional: the request this removal fulfils. The body may be omitted.",
+        "examples": [
+          {
+            "context": {
+              "externalRef": "REQ-4822",
+              "reason": "Left the project"
+            }
+          }
+        ],
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "object",
+            "properties": {
+              "externalRef": {
+                "description": "Your reference for the request this fulfils, such as an approval or ticket identifier. Stored with the audit record.",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "reason": {
+                "description": "Why the access is changing. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 2000
+              },
+              "approvedBy": {
+                "description": "Who approved the request, as your system names them. Stored with the audit record.",
+                "type": "string",
+                "maxLength": 320
+              },
+              "evidence": {
+                "description": "Links or notes supporting the request. Stored with the audit record.",
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "The request this change fulfils, stored with the audit record. Every field is optional."
+          }
+        },
+        "additionalProperties": false
       },
       "V2McpServer": {
         "type": "object",

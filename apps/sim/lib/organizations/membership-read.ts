@@ -104,16 +104,20 @@ export function getPersonalOrganizationMembership(
   return readMembership(userId, executor, 'personal')
 }
 
-/** The user's role in one organization, or null when they are not its member. */
+/**
+ * The user's role in one organization, or null when they are not its member. `lock` holds the
+ * membership row until commit, so a concurrent role change or removal waits.
+ */
 export async function getOrganizationMemberRole(
   organizationId: string,
   userId: string,
-  executor: DbOrTx = db
+  executor: DbOrTx = db,
+  lock?: 'update' | 'share'
 ): Promise<OrganizationRole | null> {
-  const [row] = await executor
+  const query = executor
     .select({ role: member.role })
     .from(member)
     .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-    .limit(1)
+  const [row] = lock ? await query.for(lock).limit(1) : await query.limit(1)
   return row ? toOrganizationRole(row.role) : null
 }

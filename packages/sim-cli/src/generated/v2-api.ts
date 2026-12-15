@@ -17340,6 +17340,15 @@ export type RemoveWorkspaceMemberParams = {
 
 export type RemoveWorkspaceMemberQuery = Record<string, never>
 
+export type RemoveWorkspaceMemberBody = {
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
 type RemoveWorkspaceMemberResponseRef0 = {
   userId: string
   deleted: true
@@ -18847,6 +18856,38 @@ type SetSecretResponseRef0 = {
 
 export type SetSecretResponse = {
   data: SetSecretResponseRef0
+}
+
+/** `PUT /api/v2/workspaces/[workspaceId]/members/[userId]` */
+export type SetWorkspaceMemberParams = {
+  workspaceId: string
+  userId: string
+}
+
+export type SetWorkspaceMemberQuery = Record<string, never>
+
+export type SetWorkspaceMemberBody = {
+  role: 'admin' | 'write' | 'read'
+  context?: {
+    externalRef?: string
+    reason?: string
+    approvedBy?: string
+    evidence?: Array<string>
+  }
+}
+
+type SetWorkspaceMemberResponseRef0 = {
+  userId: string
+  email: string
+  name: string
+  image: string | null
+  role: 'admin' | 'write' | 'read'
+  isExternal: boolean
+  joinedAt: string
+}
+
+export type SetWorkspaceMemberResponse = {
+  data: SetWorkspaceMemberResponseRef0
 }
 
 /** `POST /api/v2/workspaces/[workspaceId]/source/blobs` */
@@ -28914,6 +28955,13 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Remove workspace member',
     workspaceKeyUnsupported: true,
+    body: {
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
+      },
+    },
   },
   renameFile: {
     method: 'PATCH',
@@ -29936,6 +29984,33 @@ export const V2_OPERATIONS = {
         kind: 'boolean',
         describe:
           'Opt the workspace secret out of redaction: its value then appears in plaintext in run logs, model-visible content, and files, including publicly shared log links. Workspace scope only — sending it for a personal secret is rejected. Omit it to leave the current setting untouched.',
+      },
+    },
+  },
+  setWorkspaceMember: {
+    method: 'PUT',
+    path: '/api/v2/workspaces/[workspaceId]/members/[userId]',
+    pathParams: ['workspaceId', 'userId'] as const,
+    pathParamDocs: {
+      workspaceId: 'Workspace to grant access to.',
+      userId:
+        "User identifier of a member of the workspace's organization, as returned by List organization members.",
+    },
+    responseMode: 'json',
+    summary: 'Set workspace member',
+    workspaceKeyUnsupported: true,
+    body: {
+      role: {
+        kind: 'enum',
+        required: true,
+        values: ['admin', 'write', 'read'] as const,
+        describe:
+          'Workspace role to grant. The workspace owner and the workspace billing account keep Admin.',
+      },
+      context: {
+        kind: 'object',
+        describe:
+          'The request this change fulfils, stored with the audit record. Every field is optional.',
       },
     },
   },

@@ -1721,7 +1721,11 @@ export const apiKey = pgTable(
 )
 
 /** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
 
 /**
  * An API key the organization owns, for its own automation.

@@ -6,14 +6,9 @@ import {
   type PersonalApiKeyPrincipal,
   type Principal,
 } from '@sim/auth/principal'
-import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq } from 'drizzle-orm'
 import type { OrganizationRole } from '@/lib/api/contracts/primitives'
-import { organizationRoleSchema } from '@/lib/api/contracts/primitives'
 import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
-import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import type { OperationDeclarableCapability } from '@/lib/core/application/operation'
 import {
@@ -21,9 +16,11 @@ import {
   requireOrganizationApiKeyScope,
 } from '@/lib/core/application/organization-api-key-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
+import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
@@ -98,23 +95,14 @@ export async function requireOrganizationSubjectMembership(
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
-  const query = (options.executor ?? db)
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-  const [membership] = options.forUpdate
-    ? await query.for('update').limit(1)
-    : options.forShare
-      ? await query.for('share').limit(1)
-      : await query.limit(1)
-  const parsedRole = organizationRoleSchema.safeParse(membership?.role)
-  if (!parsedRole.success) throw new OrganizationMembershipNotFoundError()
-  if (minimumRole === 'admin' && !isOrgAdminRole(parsedRole.data)) {
-    throw new ForbiddenOperationError(
-      'ORGANIZATION_ADMIN_REQUIRED',
-      'Organization administrator access is required'
-    )
-  }
+  const role = await getOrganizationMemberRole(
+    organizationId,
+    userId,
+    options.executor,
+    options.forUpdate ? 'update' : options.forShare ? 'share' : undefined
+  )
+  if (!role) throw new OrganizationMembershipNotFoundError()
+  if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
   const config =
     capability === 'none' && !userCredential
       ? null
@@ -135,7 +123,7 @@ export async function requireOrganizationSubjectMembership(
     await assertOAuthClientAllowed(config, userCredential.clientId, options.executor)
   }
   if (capability !== 'none' && capabilityDeniedBy(capability, config)) refuseCapability(capability)
-  return { organizationId, userId, role: parsedRole.data }
+  return { organizationId, userId, role }
 }
 
 /** Refuses a principal kind or OAuth grant the operation does not admit, before any lookup. */

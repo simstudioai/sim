@@ -509,7 +509,9 @@ export async function hasWorkspaceAdminAccess(
  */
 export async function isOrganizationAdminOrOwner(
   userId: string,
-  organizationId: string
+  organizationId: string,
+  executor?: DbOrTx,
+  lock?: 'update' | 'share'
 ): Promise<boolean> {
-  return isOrgAdminRole(await getOrganizationMemberRole(organizationId, userId))
+  return isOrgAdminRole(await getOrganizationMemberRole(organizationId, userId, executor, lock))
 }

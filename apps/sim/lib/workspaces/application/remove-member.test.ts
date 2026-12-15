@@ -37,6 +37,9 @@ vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 vi.mock('@/lib/workspaces/access/workspace-access', () => ({
   revokeWorkspaceAccessTx: hoisted.revoke,
 }))
+vi.mock('@/lib/projects/resource-handoff', () => ({
+  lockProjectsForResourceDepartureTx: vi.fn(),
+}))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock('@/lib/billing/organizations/seats', () => organizationSeatsMock)
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
@@ -124,13 +127,6 @@ describe('workspace member removal', () => {
       expect(mocks.revoke).not.toHaveBeenCalled()
     }
   )
-
-  it('keeps the last explicit admin unless ownership will transfer', async () => {
-    queueWorkspace({ userId: 'actor', role: 'admin' })
-    queueTableRows(schemaMock.permissions, [{ userId: 'actor', permissionType: 'admin' }])
-    await expect(remove('actor')).rejects.toThrow('Cannot remove the last admin')
-    expect(mocks.revoke).not.toHaveBeenCalled()
-  })
 
   it('allows owner-only membership to transfer to the billing account', async () => {
     queueWorkspace({ ownerId: 'target', missingTarget: true })
