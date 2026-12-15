@@ -16,6 +16,10 @@ import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import type { OperationDeclarableCapability } from '@/lib/core/application/operation'
+import {
+  OrganizationApiKeyNotPermittedError,
+  requireOrganizationApiKeyScope,
+} from '@/lib/core/application/organization-api-key-authorization'
 import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -46,6 +50,16 @@ export interface OrganizationMembershipContext extends OrganizationAuthorization
   userId: string
   role: OrganizationRole
 }
+
+/**
+ * What an organization operation is authorized as: a member's id and role, or,
+ * for an operation that admits organization API keys, just the organization the
+ * key acts for. Every other use case keeps reading a member.
+ */
+export type OrganizationContextFor<O extends OrganizationOperation> =
+  'organization_api_key' extends O['principalKinds'][number]
+    ? OrganizationMembershipContext | OrganizationAuthorizationContext
+    : OrganizationMembershipContext
 
 export interface OrganizationAuthorizationOptions {
   executor?: DbOrTx
@@ -130,7 +144,12 @@ export function requireAllowedOrganizationPrincipal(
   operation: OrganizationOperation
 ): void {
   if (!operation.principalKinds.some((kind) => kind === principal.kind)) {
+    if (principal.kind === 'organization_api_key') throw new OrganizationApiKeyNotPermittedError()
     throw new PrincipalKindAuthorizationError(principal.kind, operation.id)
+  }
+  if (principal.kind === 'organization_api_key') {
+    requireOrganizationApiKeyScope(principal, operation)
+    return
   }
   requireOAuthOperationScope(principal, operation)
 }
@@ -156,11 +175,44 @@ function isOrganizationDelegationScopeValid(principal: OrganizationDelegatedPrin
   }
 }
 
+/**
+ * Authorizes a member, or an organization delegation acting for one. An
+ * organization API key is refused here: an operation that admits keys is
+ * authorized through {@link authorizeOrganizationAuthority}, whose result says
+ * whether a member or the key is acting.
+ */
 export async function authorizeOrganizationOperation(
   principal: Principal,
   operation: OrganizationOperation,
   context: OrganizationAuthorizationContext,
   options: OrganizationAuthorizationOptions = {}
+): Promise<OrganizationMembershipContext> {
+  if (principal.kind === 'organization_api_key') throw new OrganizationApiKeyNotPermittedError()
+  return authorizeOrganizationMember(principal, operation, context, options)
+}
+
+/** Authorizes a member or, for an operation that admits it, an organization API key. */
+export async function authorizeOrganizationAuthority(
+  principal: Principal,
+  operation: OrganizationOperation,
+  context: OrganizationAuthorizationContext,
+  options: OrganizationAuthorizationOptions = {}
+): Promise<OrganizationMembershipContext | OrganizationAuthorizationContext> {
+  if (principal.kind === 'organization_api_key') {
+    requireAllowedOrganizationPrincipal(principal, operation)
+    if (principal.organizationId !== context.organizationId) {
+      throw new OrganizationApiKeyNotPermittedError()
+    }
+    return { organizationId: context.organizationId }
+  }
+  return authorizeOrganizationMember(principal, operation, context, options)
+}
+
+async function authorizeOrganizationMember(
+  principal: Principal,
+  operation: OrganizationOperation,
+  context: OrganizationAuthorizationContext,
+  options: OrganizationAuthorizationOptions
 ): Promise<OrganizationMembershipContext> {
   requireAllowedOrganizationPrincipal(principal, operation)
   if (principal.kind === 'organization_delegated') {

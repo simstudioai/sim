@@ -15,6 +15,7 @@ import {
   type PermissionGroupConfig,
 } from '@/lib/permission-groups/fields'
 import { createModelAccessGate } from '@/lib/permission-groups/model-access'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import {
@@ -37,6 +38,7 @@ export interface PermissionConfigResult {
    * loads, like the other predicates here.
    */
   isCapabilityAllowed: IsCapabilityAllowed
+  /** Whether the group allows a chat model provider or a vendor of other models, such as Cohere. */
   isModelProviderAllowed: (providerId: string) => boolean
   /**
    * Whether a block's integration access is `available`. Fails open while the
@@ -143,8 +145,13 @@ export function usePermissionConfig(): PermissionConfigResult {
   const isCapabilityAllowed = useMemo(() => createCapabilityGate(config), [config])
 
   const isModelProviderAllowed = useMemo(
-    () => (providerId: string) => !allowlistDenies(config.allowedModelProviders, providerId),
-    [config.allowedModelProviders]
+    () => (providerId: string) => {
+      const vendor = asModelVendorId(providerId)
+      return vendor
+        ? !config.deniedModelVendors.includes(vendor)
+        : !allowlistDenies(config.allowedModelProviders, providerId)
+    },
+    [config.allowedModelProviders, config.deniedModelVendors]
   )
 
   const isInvitationsDisabled =

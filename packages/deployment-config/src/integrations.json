@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "integrations": [
     {
       "type": "onepassword",
@@ -18710,19 +18710,19 @@
         },
         {
           "name": "Reboot Device",
-          "description": "Request a device restart after explicit confirmation; may interrupt the signed-in user"
+          "description": "Request a device restart; may interrupt the signed-in user"
         },
         {
           "name": "Remote Lock Device",
-          "description": "Request a remote device lock after explicit confirmation on supported platforms"
+          "description": "Request a remote device lock on supported platforms"
         },
         {
           "name": "Retire Device",
-          "description": "Retire a device after explicit confirmation, removing company data and management"
+          "description": "Retire a device, removing company data and management"
         },
         {
           "name": "Wipe Device",
-          "description": "Factory reset a device after explicit confirmation, erasing its data and settings. This cannot be undone"
+          "description": "Factory reset a device, erasing its data and settings. This cannot be undone"
         }
       ],
       "operationCount": 16,
@@ -18733,7 +18733,7 @@
       "category": "tools",
       "integrationType": "security",
       "tags": ["microsoft-365", "monitoring", "automation"],
-      "updatedAt": "2026-12-10"
+      "updatedAt": "2026-12-15"
     },
     {
       "type": "microsoft_onenote",
@@ -23537,7 +23537,7 @@
         },
         {
           "name": "Void Invoice",
-          "description": "Void an invoice after explicit confirmation"
+          "description": "Void an invoice"
         },
         {
           "name": "Create Sales Receipt",
@@ -23549,7 +23549,7 @@
         },
         {
           "name": "Void Sales Receipt",
-          "description": "Void a sales receipt after explicit confirmation"
+          "description": "Void a sales receipt"
         },
         {
           "name": "Create Customer Payment",
@@ -23561,7 +23561,7 @@
         },
         {
           "name": "Void Customer Payment",
-          "description": "Void a customer payment after explicit confirmation"
+          "description": "Void a customer payment"
         },
         {
           "name": "Create Credit Memo",
@@ -23609,7 +23609,7 @@
         },
         {
           "name": "Void Bill Payment",
-          "description": "Void a bill payment after explicit confirmation"
+          "description": "Void a bill payment"
         },
         {
           "name": "Create Vendor Credit",
@@ -23633,11 +23633,11 @@
         },
         {
           "name": "Create Journal Entry",
-          "description": "Post a balanced journal entry after explicit confirmation"
+          "description": "Post a balanced journal entry"
         },
         {
           "name": "Update Journal Entry",
-          "description": "Sparse-update journal-entry header fields after explicit confirmation"
+          "description": "Sparse-update journal-entry header fields"
         },
         {
           "name": "Create Deposit",
@@ -23826,7 +23826,7 @@
       "category": "tools",
       "integrationType": "commerce",
       "tags": ["payments", "automation", "data-analytics"],
-      "updatedAt": "2026-09-06"
+      "updatedAt": "2026-12-15"
     },
     {
       "type": "quiver_v3",

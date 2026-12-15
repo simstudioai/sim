@@ -3,12 +3,17 @@ import { setTimeout } from 'node:timers/promises'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { type Command, Option } from 'commander'
 import { printProtocolResult } from '#sim-cli/commands/protocol/result'
+import { isMachineFormat } from '#sim-cli/config/index'
 import type {
   CompleteSourcePermissionImportResponse,
   CreateSourcePermissionImportResponse,
+  GetSearchSourceDiscoveryResponse,
   PutSourcePermissionImportPartResponse,
+  StartSearchSourceDiscoveryResponse,
 } from '#sim-cli/generated/v2-api'
 import { SimApiError } from '#sim-cli/http/client'
+import { writeStderr } from '#sim-cli/output/io'
+import { hasProgressTerminal } from '#sim-cli/output/presentation'
 import { apiCommand } from '#sim-cli/runtime/called-operations'
 import { type PermissionCsvProvider, stagePermissionCsvs } from '#sim-cli/transfer/permission-csv'
 
@@ -21,6 +26,8 @@ export function attachSourcePermissionCommands(program: Command): void {
     parent = child
   }
   const [command, connect] = apiCommand(parent, 'upload', [
+    'startSearchSourceDiscovery',
+    'getSearchSourceDiscovery',
     'createSourcePermissionImport',
     'putSourcePermissionImportPart',
     'completeSourcePermissionImport',
@@ -90,12 +97,60 @@ export function attachSourcePermissionCommands(program: Command): void {
             }
           }
         }
+        const discover = async (importId?: string) => {
+          const organizationId = options.organization
+          let { data } = await client.request<StartSearchSourceDiscoveryResponse>(
+            'startSearchSourceDiscovery',
+            {
+              params: { organizationId },
+              body: { sourceId, expectedRevision, importId },
+              retryRateLimited: true,
+            }
+          )
+          const { discoveryId } = data
+          if (!discoveryId && data.status === 'ready') return {}
+          if (!discoveryId) throw new SimApiError('Missing source discovery identifier.', 0)
+          const deadline = Date.now() + 7200_000
+          const reportProgress = hasProgressTerminal() || !isMachineFormat(profile.output)
+          let previous = -1
+          while (data.status === 'pending') {
+            if (Date.now() >= deadline) throw new SimApiError('Source discovery timed out.', 0)
+            if (reportProgress && data.projects !== previous) {
+              writeStderr(
+                data.projects
+                  ? `Source discovery — ${data.projects} projects listed\n`
+                  : 'Discovering GitLab projects…\n'
+              )
+              previous = data.projects
+            }
+            await setTimeout(5000, undefined, { signal })
+            const status = await retry(() =>
+              client.request<GetSearchSourceDiscoveryResponse>('getSearchSourceDiscovery', {
+                params: { organizationId, discoveryId },
+                retryRateLimited: false,
+              })
+            )
+            data = status.data
+            if (data.discoveryId !== discoveryId)
+              throw new SimApiError('Source discovery identifier changed.', 0)
+          }
+          if (data.status !== 'ready')
+            throw new SimApiError(data.error ?? 'Source discovery failed.', 0)
+          if (reportProgress)
+            writeStderr(`Source discovery complete — ${data.projects} projects listed\n`)
+          return { discoveryId }
+        }
         try {
           const started = await client.request<CreateSourcePermissionImportResponse>(
             'createSourcePermissionImport',
             {
               params,
-              body: { provider: options.provider, expectedRevision, ...staged.manifest },
+              body: {
+                provider: options.provider,
+                expectedRevision,
+                ...staged.manifest,
+                ...(await discover()),
+              },
             }
           )
           const importParams = { ...params, importId: started.data.id }
@@ -116,10 +171,11 @@ export function attachSourcePermissionCommands(program: Command): void {
                 0
               )
           }
+          const completion = await discover(started.data.id)
           const result = await retry(() =>
             client.request<CompleteSourcePermissionImportResponse>(
               'completeSourcePermissionImport',
-              { params: importParams, body: {} }
+              { params: importParams, body: completion }
             )
           )
           printProtocolResult(profile.output, { sourceId, revision: result.data.revision })

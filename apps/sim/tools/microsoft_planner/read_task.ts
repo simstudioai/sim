@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { toBooleanOrNull, toNumberOrNull, toStringOrNull } from '@sim/utils/coerce'
 import { toRecord } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerReadResponse,
@@ -109,15 +110,21 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
   request: {
     url: (params) => {
       if (params.taskId) {
-        return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(params.taskId, 'taskId')}`
+        return microsoftGraphUrl(
+          `/v1.0/planner/tasks/${safeUrlPathSegment(params.taskId, 'taskId')}`
+        )
       }
       if (params.bucketId?.trim()) {
-        return `https://graph.microsoft.com/v1.0/planner/buckets/${safeUrlPathSegment(params.bucketId.trim(), 'bucketId')}/tasks`
+        return microsoftGraphUrl(
+          `/v1.0/planner/buckets/${safeUrlPathSegment(params.bucketId.trim(), 'bucketId')}/tasks`
+        )
       }
       if (params.planId) {
-        return `https://graph.microsoft.com/v1.0/planner/plans/${safeUrlPathSegment(params.planId, 'planId')}/tasks`
+        return microsoftGraphUrl(
+          `/v1.0/planner/plans/${safeUrlPathSegment(params.planId, 'planId')}/tasks`
+        )
       }
-      return 'https://graph.microsoft.com/v1.0/me/planner/tasks'
+      return microsoftGraphUrl('/v1.0/me/planner/tasks')
     },
     method: 'GET',
     headers: (params) => {
@@ -149,9 +156,7 @@ export const readTaskTool: ToolConfig<MicrosoftPlannerToolParams, MicrosoftPlann
           planId: tasks.length > 0 ? tasks[0].planId : null,
           userId: isCollection ? null : 'me',
           planUrl:
-            tasks.length > 0
-              ? `https://graph.microsoft.com/v1.0/planner/plans/${tasks[0].planId}`
-              : null,
+            tasks.length > 0 ? microsoftGraphUrl(`/v1.0/planner/plans/${tasks[0].planId}`) : null,
           ...(bucketId ? { bucketId } : {}),
           hasMore,
         },

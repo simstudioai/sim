@@ -17,7 +17,10 @@ vi.mock('@/lib/mothership/application/execute-project-file-use-case', () => ({
   ) => useCase.execute(input),
 }))
 
-import { MAX_GREP_FILES } from '@/lib/mothership/agent-cli/engines/universal-grep'
+import {
+  MAX_GREP_FILES,
+  MAX_GREP_LIST_PAGES,
+} from '@/lib/mothership/agent-cli/engines/universal-grep'
 import { grepProjectFiles } from '@/lib/mothership/agent-cli/project-file-grep'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -103,7 +106,23 @@ describe('Project grep corpus', () => {
     }))
     const result = await grepProjectFiles(invocation, context(), 'project')
     expect(list).toHaveBeenCalledTimes(1)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('needle')
     expect(result.stderr).toContain(`searched the first ${MAX_GREP_FILES} selected files`)
+  })
+  it('keeps the matches it read when the inventory reaches the page cap', async () => {
+    list.mockImplementation(async ({ after }: { after?: { value: string }[] }) => {
+      const page = Number(after?.[0]?.value ?? 0)
+      return {
+        files: [{ id: `file-${page}`, name: `notes-${page}.txt`, folderPath: '/' }],
+        nextKeys: [{ value: String(page + 1), direction: 'asc' }],
+      }
+    })
+    const result = await grepProjectFiles(invocation, context(), 'project')
+    expect(list).toHaveBeenCalledTimes(MAX_GREP_LIST_PAGES)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toContain('needle')
+    expect(result.stderr).toContain(`listing stopped after ${MAX_GREP_LIST_PAGES} pages`)
   })
   it('skips a file with no text extractor without reading it or failing the search', async () => {
     list.mockResolvedValue({

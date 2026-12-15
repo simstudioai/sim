@@ -73,3 +73,43 @@ tests:
       - equal: { path: apiVersion, value: autoscaling/v2 }
       - equal: { path: spec.minReplicas, value: 2 }
       - equal: { path: spec.maxReplicas, value: 10 }
+
+  - it: realtime PDB ignores the app HPA floor when realtime is not autoscaled
+    template: poddisruptionbudget.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 1
+      realtime.replicaCount: 1
+      autoscaling.enabled: true
+      autoscaling.minReplicas: 2
+      autoscaling.realtime.enabled: false
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: metadata.name, value: t-sim-app-pdb }
+
+  - it: app HPA does not render when the app is disabled, and the realtime HPA still does
+    template: hpa.yaml
+    set:
+      <<: *defaults
+      app.enabled: false
+      autoscaling.enabled: true
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: metadata.name, value: t-sim-realtime }
+
+  - it: copilot PDB enabled with defaults lets a single replica drain
+    template: poddisruptionbudget.yaml
+    set:
+      <<: *defaults
+      app.replicaCount: 1
+      realtime.replicaCount: 1
+      copilot.enabled: true
+      copilot.server.image.tag: main-test
+      copilot.server.env.LICENSE_KEY: license
+      copilot.server.env.COPILOT_INBOUND_API_KEY: inbound
+      copilot.postgresql.auth.password: xxxxxxxx
+      copilot.server.podDisruptionBudget.enabled: true
+    asserts:
+      - hasDocuments: { count: 1 }
+      - equal: { path: spec.maxUnavailable, value: 1 }
+      - notExists: { path: spec.minAvailable }

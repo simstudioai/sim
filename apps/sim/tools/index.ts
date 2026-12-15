@@ -83,6 +83,7 @@ import {
   RESOLVED_SECRET_PROVENANCE_METADATA_V1,
 } from '@/lib/execution/private-tool-metadata'
 import { executeFunctionTool } from '@/lib/internal/function/execute'
+import { DEFAULT_GEMINI_STT_MODEL } from '@/lib/internal/stt/schema'
 import { createInternalToolFileResult } from '@/lib/internal/tool-operations/file-result'
 import {
   presentInternalToolOperationResult,
@@ -94,6 +95,7 @@ import type {
   AuthorizedServiceAccountCredential,
   InternalToolOperationContext,
 } from '@/lib/internal/tool-operations/types'
+import { DEFAULT_VISION_MODEL } from '@/lib/internal/vision/schema'
 import { hostedKeyMetrics } from '@/lib/monitoring/metrics'
 import {
   assistantConnectedAccountTokenParam,
@@ -110,6 +112,8 @@ import {
 } from '@/lib/mothership/secret-mount-policy'
 import { CredentialRevokedError } from '@/lib/oauth/credential-revoked'
 import type { CredentialTokenPayload } from '@/lib/oauth/token-resolution'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { type FalAICostMetadata, isFalAICostSource } from '@/lib/tools/falai-pricing'
 import { billUndeliveredFalAICost, scheduleFalAICostSettlement } from '@/lib/tools/falai-settlement'
 import { resolveWorkspaceFileReference } from '@/lib/uploads/contexts/workspace/file-manager'
@@ -253,6 +257,7 @@ function createInternalToolOperationContext(
     workspaceId: context.workspaceId,
     executionId: context.executionId,
     userId: context.userId,
+    governedUserId: governedSubjectUserId(context.userId, context) ?? null,
     executorDelegationOrigin: context.executorDelegationOrigin,
     mcpBlockId: context.mcpBlockId,
     copilotToolExecution: context.copilotToolExecution,
@@ -1756,6 +1761,26 @@ function getPrivateToolMetadataPolicy(toolId: string): PrivateToolMetadataPolicy
  * marks the parent unknown without replacing the tool's functional result; malformed metadata is
  * rejected inside the transport consumer and never committed to the parent.
  */
+/**
+ * Tools that send their input straight to a catalog model, each with the model it runs when the
+ * call names none. The Agent, Router, Evaluator, Translate and guardrail paths check their model
+ * where they call the provider; these call it themselves, so `executeTool` checks the model they
+ * will run, after references resolve and the default applies. A retired model is judged by the
+ * successor it now runs on.
+ */
+const DIRECT_MODEL_TOOL_DEFAULTS: Readonly<Record<string, string>> = {
+  vision_tool: DEFAULT_VISION_MODEL,
+  vision_tool_v2: DEFAULT_VISION_MODEL,
+  stt_gemini: DEFAULT_GEMINI_STT_MODEL,
+  stt_gemini_v2: DEFAULT_GEMINI_STT_MODEL,
+}
+
+function getDirectToolModel(toolId: string, params: Record<string, unknown>): string | undefined {
+  const fallback = DIRECT_MODEL_TOOL_DEFAULTS[toolId]
+  if (!fallback) return undefined
+  return typeof params.model === 'string' && params.model ? params.model : fallback
+}
+
 export async function executeTool(
   toolId: string,
   params: Record<string, any>,
@@ -2029,6 +2054,25 @@ async function executeToolImplementation(
     normalizeCopilotCredentialParams(contextParams)
     enforceCopilotCredentialSelection(toolId, tool, contextParams, scope)
     await resolveToolEnvReferences(tool, contextParams, scope, resolvedSecretTraceRegistry)
+
+    const directModel = getDirectToolModel(normalizedToolId, contextParams)
+    /** Judged after references resolve, since one can name the provider. */
+    const modelVendor = asModelVendorId(
+      !tool.hosting?.enabled || tool.hosting.enabled(contextParams)
+        ? tool.hosting?.byokProviderId
+        : undefined
+    )
+    if ((directModel || modelVendor) && scope.userId && scope.workspaceId) {
+      effectiveSignal?.throwIfAborted()
+      await assertPermissionsAllowed({
+        userId: scope.userId,
+        workspaceId: scope.workspaceId,
+        model: directModel,
+        modelVendor,
+        ctx: executionContext,
+        signal: effectiveSignal,
+      })
+    }
 
     /**
      * Decided before a hosted key is drawn, so a call the run's side-effect policy will not send

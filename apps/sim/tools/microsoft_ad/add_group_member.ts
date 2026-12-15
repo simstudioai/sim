@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdAddGroupMemberParams,
   MicrosoftAdAddGroupMemberResponse,
@@ -44,7 +45,9 @@ export const addGroupMemberTool: ToolConfig<
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/$ref`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/members/$ref`
+      )
     },
     method: 'POST',
     headers: (params) => ({

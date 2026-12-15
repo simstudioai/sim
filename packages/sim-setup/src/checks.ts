@@ -34,15 +34,17 @@ import {
   type EnvTarget,
   envValueRefusal,
   generateSecret,
+  HEX_SECRET_KEYS,
   holdsReference,
   isPlaceholder,
+  isSecretKey,
+  isShortSecret,
   isUsableSecret,
   ROOT,
   readEnvFile,
-  SECRET_KEYS,
   SHARED_KEYS,
   secretRequirement,
-  URL_KEYS,
+  settingValueProblem,
   writeEnvValues,
 } from './env-files'
 import { httpHealth, pgProbe, redisPing, selfCheckReport } from './probes'
@@ -177,8 +179,6 @@ function missingKeyFollowUp(ctx: CheckContext, key: string): string | undefined 
   return `doctor --fix generates it; then run npx sim-setup start to recreate ${containers}`
 }
 
-const GENERATED_KEYS = new Set<string>(SECRET_KEYS)
-
 function rel(file: EnvFile): string {
   return `${file.target === 'root' ? '' : file.target === 'db' ? 'packages/db/' : `apps/${file.target}/`}.env`
 }
@@ -249,10 +249,54 @@ function autofixForMissing(
     if (mirrorBlocker(ctx.env.sim, key, simValue)) return undefined
     return () => writeEnvValues(target, { [key]: simValue })
   }
-  if (GENERATED_KEYS.has(key)) {
+  if (isSecretKey(key)) {
     return () => writeEnvValues(target, { [key]: generateSecret() })
   }
   return undefined
+}
+
+/** Whether a database URL still carries the `.env.example` placeholder password. */
+function hasPlaceholderPassword(dsn: string): boolean {
+  try {
+    return isPlaceholder(new URL(dsn).password)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * An optional encryption key such as `API_ENCRYPTION_KEY` is still rejected by the app when it is
+ * set but malformed, so a set value gets the same check as a required one. It may be a damaged
+ * copy of the key existing data was encrypted with, so doctor reports it rather than replacing it.
+ */
+function checkOptionalHexKeys(
+  file: EnvFile,
+  required: readonly string[],
+  production: boolean
+): Finding[] {
+  const findings: Finding[] = []
+  for (const key of HEX_SECRET_KEYS) {
+    const value = file.vars.get(key)
+    if (required.includes(key) || !value || holdsReference(file, key)) continue
+    if (isUsableSecret(key, value)) continue
+    if (isPlaceholder(value)) {
+      findings.push({
+        group: 'schema',
+        status: production ? 'fail' : 'warn',
+        message: `${rel(file)}: ${key} still has the .env.example placeholder`,
+        fix: 'doctor --fix sets a real value',
+        autofix: () => writeEnvValues(file.target, { [key]: generateSecret() }),
+      })
+      continue
+    }
+    findings.push({
+      group: 'schema',
+      status: 'fail',
+      message: `${rel(file)}: ${key} ${secretRequirement(key)}`,
+      fix: `restore the key existing data was encrypted with, or, if there is none, set it to the output of \`openssl rand -hex 32\``,
+    })
+  }
+  return findings
 }
 
 function checkSchema(ctx: CheckContext): Finding[] {
@@ -272,14 +316,23 @@ function checkSchema(ctx: CheckContext): Finding[] {
           message: `${rel(file)}: ${key} is missing or empty`,
           fix:
             missingKeyFollowUp(ctx, key) ??
-            (GENERATED_KEYS.has(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
+            (isSecretKey(key) ? 'doctor --fix generates it' : `set ${key} in ${rel(file)}`),
           autofix: autofixForMissing(ctx, target, key),
         })
         continue
       }
-      if (isPlaceholder(value)) {
+      if (holdsReference(file, key)) {
+        findings.push({
+          group: 'schema',
+          status: 'skip',
+          message: `${rel(file)}: ${key} is written as a reference; not checked`,
+        })
+        continue
+      }
+      const problem = settingValueProblem(key, value, file.vars)
+      if (problem?.reason === 'placeholder') {
         // Same fix as a missing key: a shared secret is mirrored from the app, never regenerated.
-        const autofix = GENERATED_KEYS.has(key) ? autofixForMissing(ctx, target, key) : undefined
+        const autofix = isSecretKey(key) ? autofixForMissing(ctx, target, key) : undefined
         findings.push({
           group: 'schema',
           status: production ? 'fail' : 'warn',
@@ -289,40 +342,38 @@ function checkSchema(ctx: CheckContext): Finding[] {
             : `replace the placeholder in ${rel(file)}`,
           autofix,
         })
-        continue
-      }
-      if (GENERATED_KEYS.has(key) && !isUsableSecret(key, value)) {
+      } else if (problem?.reason === 'invalid secret') {
         findings.push({
           group: 'schema',
           status: 'fail',
           message: `${rel(file)}: ${key} ${secretRequirement(key)}`,
           fix: 'generate a new one with `openssl rand -hex 32` (rotating it invalidates existing sessions/encrypted data)',
         })
-        continue
+      } else if (problem?.reason === 'invalid URL') {
+        findings.push({
+          group: 'schema',
+          status: 'fail',
+          message: `${rel(file)}: ${key} is not a valid URL (${value})`,
+          fix: `correct ${key} in ${rel(file)}`,
+        })
+      } else if (problem?.reason === 'invalid Redis configuration') {
+        findings.push({
+          group: 'schema',
+          status: 'fail',
+          message: `${rel(file)}: ${problem.detail}`,
+          fix: `correct the Redis settings in ${rel(file)}`,
+        })
+      } else if (isShortSecret(key, value)) {
+        findings.push({
+          group: 'schema',
+          status: 'warn',
+          message: `${rel(file)}: ${key} is shorter than 32 characters; the app accepts it, but it is easier to guess`,
+          fix: 'replace it with the output of `openssl rand -hex 32`',
+        })
       }
-      if (URL_KEYS.has(key)) {
-        try {
-          new URL(value)
-        } catch {
-          findings.push({
-            group: 'schema',
-            status: 'fail',
-            message: `${rel(file)}: ${key} is not a valid URL (${value})`,
-            fix: `correct ${key} in ${rel(file)}`,
-          })
-        }
-      }
-      if (key === 'REDIS_URL') {
-        const redisError = getRedisConfigurationError(file.vars)
-        if (redisError) {
-          findings.push({
-            group: 'schema',
-            status: 'fail',
-            message: `${rel(file)}: ${redisError}`,
-            fix: `correct the Redis settings in ${rel(file)}`,
-          })
-        }
-      }
+    }
+    if (target === 'sim' || target === 'root') {
+      findings.push(...checkOptionalHexKeys(file, requiredKeys(ctx, target), production))
     }
     if (target === 'root') findings.push(...checkPostgresPassword(ctx))
     if (missing.length === 0 && findings.every((f) => !f.message.startsWith(rel(file)))) {
@@ -376,7 +427,7 @@ function checkSocketUrl(vars: ReadonlyMap<string, string>): Finding[] {
       group: 'coherence',
       status: 'warn',
       message:
-        'NEXT_PUBLIC_APP_URL serves the app directly on :3000 but NEXT_PUBLIC_SOCKET_URL is unset — the browser looks for the realtime server on :3000 instead of :3002',
+        'NEXT_PUBLIC_APP_URL serves the app directly on :3000 but NEXT_PUBLIC_SOCKET_URL is unset — the browser looks for realtime on :3000 instead of :3002',
       fix: `set NEXT_PUBLIC_SOCKET_URL=${origin.protocol}//${origin.hostname}:3002, or serve Sim behind a reverse proxy that routes /socket.io to realtime :3002`,
     },
   ]
@@ -402,7 +453,8 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     for (const key of SHARED_KEYS) {
       const simValue = sim.vars.get(key)
       const realtimeValue = realtime.vars.get(key)
-      if (!simValue || !realtimeValue) continue
+      // The app's own placeholder is fixed by the schema check; mirroring it would copy it.
+      if (!simValue || !realtimeValue || isPlaceholder(simValue)) continue
       if (!sameEnvValue(sim, realtime, key)) {
         const blocker = mirrorBlocker(sim, key, simValue)
         findings.push({
@@ -421,7 +473,9 @@ function checkConsistency(ctx: CheckContext): Finding[] {
     const simDsn = sim.vars.get('DATABASE_URL')
     const dbDsn = db.vars.get('DATABASE_URL')
     if (simDsn && dbDsn && !sameEnvValue(sim, db, 'DATABASE_URL')) {
-      const blocker = mirrorBlocker(sim, 'DATABASE_URL', simDsn)
+      const blocker = hasPlaceholderPassword(simDsn)
+        ? 'its password is still the .env.example placeholder, so set the real one first'
+        : mirrorBlocker(sim, 'DATABASE_URL', simDsn)
       findings.push({
         group: 'consistency',
         status: 'fail',
@@ -540,7 +594,7 @@ function checkCoherence(ctx: CheckContext): Finding[] {
       group: 'coherence',
       status: 'fail',
       message:
-        'DISABLE_AUTH is on in apps/sim/.env but not apps/realtime/.env — the socket server still enforces auth, so the canvas breaks silently',
+        'DISABLE_AUTH is on in apps/sim/.env but not apps/realtime/.env — realtime still enforces auth, so the canvas breaks silently',
       fix: 'doctor --fix mirrors it into apps/realtime/.env',
       autofix: () => writeEnvValues('realtime', { DISABLE_AUTH: disableAuth as string }),
     })
@@ -693,6 +747,19 @@ async function checkDatabase(
 ): Promise<Finding[]> {
   const findings: Finding[] = []
   const dsn = sim.vars.get('DATABASE_URL')
+  // A Compose install's DATABASE_URL comes from the service definition, not the root .env.
+  if (!dsn && sim.target === 'root') {
+    return [{ group: 'live', status: 'skip', message: 'database: DATABASE_URL is set by Compose' }]
+  }
+  if (holdsReference(sim, 'DATABASE_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'database: DATABASE_URL is written as a reference; not probed',
+      },
+    ]
+  }
   const dsnPassword = (() => {
     try {
       return dsn ? new URL(dsn).password : null
@@ -774,6 +841,15 @@ async function checkRedis(sim: EnvFile): Promise<Finding[]> {
   // A Compose install's REDIS_URL comes from the service definition, not the root .env.
   if (!redisUrl && sim.target === 'root') {
     return [{ group: 'live', status: 'skip', message: 'redis: REDIS_URL is set by Compose' }]
+  }
+  if (holdsReference(sim, 'REDIS_URL')) {
+    return [
+      {
+        group: 'live',
+        status: 'skip',
+        message: 'redis: REDIS_URL is written as a reference; not probed',
+      },
+    ]
   }
   if (!redisUrl || getRedisConfigurationError(sim.vars)) {
     return [
@@ -955,6 +1031,13 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
       message: 'self-check: CRON_SECRET is not set',
     })
   }
+  if (holdsReference(ctx.primary, 'CRON_SECRET')) {
+    return selfCheckUnavailable({
+      group: 'live',
+      status: 'skip',
+      message: 'self-check: CRON_SECRET is written as a reference, so doctor cannot send it',
+    })
+  }
   if (!(await portOpen(3000))) {
     return selfCheckUnavailable({
       group: 'live',
@@ -1021,11 +1104,13 @@ async function checkSelfCheck(ctx: CheckContext): Promise<SelfCheckOutcome> {
 /**
  * The app's self-check is the authority on migrations and Redis when it passes
  * them, so the host probe skips what it passed; a failing check keeps its host
- * probe for the fix. The database is always probed from the host for pgvector,
- * which the self-check does not test, and realtime on its host port, which
- * browsers use while the app reaches it internally. Independent probes
- * run concurrently, and results are concatenated in a fixed order so the report
- * stays deterministic regardless of which probe settles first.
+ * probe for the fix. A database URL in the env file is always probed from the
+ * host for pgvector, which the self-check does not test; Compose sets its own
+ * and keeps the database off the host. The app and realtime are always probed
+ * on their host ports, which browsers use while the app reaches realtime
+ * internally. Independent probes run concurrently, and results are concatenated
+ * in a fixed order so the report stays deterministic regardless of which probe
+ * settles first.
  */
 async function checkLive(ctx: CheckContext): Promise<Finding[]> {
   const sim = ctx.primary

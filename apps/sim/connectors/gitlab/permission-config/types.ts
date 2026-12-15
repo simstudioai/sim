@@ -16,6 +16,7 @@ export interface GitLabPermissionInput {
   mode: GitLabPermissionMode
   /** Required on replacement; zero identifies a legacy administrator connection. */
   expectedRevision?: number
+  discoveryId?: string
   userMapping?: GitLabCsvUpload
   projectPermissions?: GitLabCsvUpload
 }

@@ -223,6 +223,7 @@ export async function renderDeprecatedModelEmail(params: {
   recipientName?: string
   workflowName: string
   model: string
+  successor?: string
   workflowLink?: string
 }): Promise<string> {
   return await render(DeprecatedModelEmail(params))

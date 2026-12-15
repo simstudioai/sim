@@ -1,4 +1,4 @@
-import { isRecordLike, sortObjectKeysDeep, toRecord } from '@sim/utils/object'
+import { isRecordLike, toRecord } from '@sim/utils/object'
 import {
   generateLoopBlocks,
   generateParallelBlocks,
@@ -294,7 +294,7 @@ function sanitizeSubBlocks(
       return
     }
 
-    // Normalize responseFormat for consistent key ordering (important for training data)
+    // Parsed so the agent reads an object, in stored key order: the model writes fields in that order.
     if (key === 'responseFormat') {
       try {
         let obj = subBlock.value
@@ -308,9 +308,8 @@ function sanitizeSubBlocks(
           obj = JSON.parse(trimmed)
         }
 
-        // Sort keys for consistent comparison
         if (obj && typeof obj === 'object') {
-          sanitized[key] = sortObjectKeysDeep(obj) as Record<string, unknown>
+          sanitized[key] = obj
           return
         }
       } catch {

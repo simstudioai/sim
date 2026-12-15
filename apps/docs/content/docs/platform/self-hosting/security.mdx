@@ -16,10 +16,10 @@ import { Callout } from '@/components/ui/callout'
 - Signup restricted (`REGISTRATION_MODE=closed` or `ALLOWED_LOGIN_DOMAINS`)
 - `DISABLE_AUTH` **not** set
 - NetworkPolicy enabled and `ingressFrom` scoped to the ingress controller
-- Namespace labelled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
+- Namespace labeled `pod-security.kubernetes.io/enforce=restricted`, with the GPU device-plugin exception reviewed if GPU Ollama is enabled
 - With Kubernetes sandboxes, an isolating RuntimeClass configured (not `allowUnisolated`) and a CNI that enforces NetworkPolicy
 - Object storage buckets private, with CORS limited to your Sim origin
-- Database reachable only from the deployment, with a generated `POSTGRES_PASSWORD`; on Compose, see [Postgres on Compose](/platform/self-hosting/docker#postgres-on-compose)
+- Database reachable only from the deployment, with a generated `POSTGRES_PASSWORD`; on Compose, see [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose)
 - TLS enforced (`sslMode: require`) on an externally managed database, or on the bundled one once you have configured it for TLS; the shipped Compose database does not enable it
 - Backups configured **and a restore rehearsed**
 - A remote sandbox with immutable images for untrusted workflow authors
@@ -27,7 +27,7 @@ import { Callout } from '@/components/ui/callout'
 
 ## Access and client IPs
 
-Restrict sign-up before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
+Restrict signup before exposing the instance, and never set `DISABLE_AUTH=true` behind a public ingress; see [Authentication](/platform/self-hosting/authentication). Behind a load balancer, set `AUTH_TRUSTED_PROXIES` so a client cannot forge its IP through `X-Forwarded-For`; see [Behind a load balancer](/platform/self-hosting/authentication#behind-a-load-balancer).
 
 ## Secrets
 
@@ -56,9 +56,7 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
 - **Tokens stored earlier** are sealed by the migrations container during `migrate`, in small batches, using the app's `ENCRYPTION_KEY` (the Helm chart and Compose files pass it). Until the key is usable, or while rows are busy, the step stays pending for a later `migrate` rather than failing the upgrade.
 - **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text; sealed tokens stay readable.
 
-<Callout type="error">
-  Once tokens are sealed, do not roll back to a release older than v0.9.33: it cannot read them, so every connected account would have to be reconnected. Once v0.9.81 or later has sealed tokens, do not roll back to a release older than v0.9.80: it cannot save refreshed tokens, so some connected accounts would have to be reconnected. Opting out does not unseal stored tokens.
-</Callout>
+Sealing limits which releases you can roll back to, and opting out does not unseal stored tokens; see [v0.9.81](/platform/self-hosting/upgrades#v0981) and [v0.9.33](/platform/self-hosting/upgrades#v0933) in Upgrades.
 
 ## Verify the chart [#verify-the-chart]
 
@@ -113,7 +111,7 @@ networkPolicy:
         - protocol: TCP
           port: 6379           # managed Redis
         - protocol: TCP
-          port: 5432           # managed Postgres
+          port: 5432           # managed PostgreSQL
 ```
 
 Or drop the port restriction with `networkPolicy.allowExternalEgress: true` (default `false`), which keeps the metadata exclusions.
@@ -248,9 +246,9 @@ networkPolicy:
 
 The service bundles about 2.2 GB of spaCy models. The chart requests 4 GiB and limits it to 8 GiB; each PII worker loads its own models, so allow for a slow cold start.
 
-## Postgres on Compose
+## PostgreSQL on Compose [#postgres-on-compose]
 
-See [Postgres on Compose](/platform/self-hosting/docker#postgres-on-compose) for host access and the password rotation for installs created from an earlier Compose file.
+See [PostgreSQL on Compose](/platform/self-hosting/docker#postgres-on-compose) for host access and the password rotation for installs created from an earlier Compose file.
 
 ## Related docs
 

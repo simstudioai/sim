@@ -347,6 +347,7 @@ export const setSecretUseCase = defineAuthorizedWorkspaceUseCase({
         const metadata = await updateWorkspaceSecretMetadata({
           workspaceId: context.workspaceId,
           name: input.name,
+          userId,
           description: input.description,
           unredacted: input.unredacted,
         })

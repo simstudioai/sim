@@ -299,6 +299,8 @@ async function principalUserId(principal: Principal, workspaceId?: string): Prom
         'forbidden',
         'Directory provisioning credentials cannot create uploads'
       )
+    case 'organization_api_key':
+      throw new UploadSessionError('forbidden', 'Organization API keys cannot create uploads')
   }
 }
 

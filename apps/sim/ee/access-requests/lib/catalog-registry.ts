@@ -1,7 +1,10 @@
 import { getBlockVisibility } from '@/lib/core/config/block-visibility'
 import { env } from '@/lib/core/config/env'
 import { getAllowedIntegrationsFromEnv } from '@/lib/core/config/env-flags'
-import { isModelProviderHidden } from '@/lib/core/config/model-providers'
+import {
+  isModelProviderAllowlisted,
+  isModelProviderHidden,
+} from '@/lib/core/config/model-providers'
 import { isOllamaReachable } from '@/lib/core/utils/urls'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import {
@@ -13,6 +16,7 @@ import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import { getBlockRegistry } from '@/blocks/registry'
 import { isHiddenUnder } from '@/blocks/visibility/context'
 import { CONNECTOR_META_REGISTRY } from '@/connectors/registry'
@@ -125,6 +129,15 @@ export async function loadAccessRequestRegistryCatalog(
         .map((model) => model.id)
     )
     for (const id of availableModelIds) models.push({ id, label: id, providerId: provider.id })
+  }
+
+  if (!targetKind || targetKind === 'provider') {
+    providers.push(
+      ...MODEL_VENDORS.filter(({ id }) => isModelProviderAllowlisted(id)).map(({ id, name }) => ({
+        id,
+        label: name,
+      }))
+    )
   }
 
   const knowledgeConnectors = (

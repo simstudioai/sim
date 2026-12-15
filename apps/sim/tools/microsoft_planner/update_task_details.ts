@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerToolParams,
@@ -167,7 +168,9 @@ export const updateTaskDetailsTool: ToolConfig<
       if (!taskId) {
         throw new Error('Task ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}/details`
+      return microsoftGraphUrl(
+        `/v1.0/planner/tasks/${safeUrlPathSegment(taskId, 'taskId')}/details`
+      )
     },
     method: 'PATCH',
     headers: (params) => {

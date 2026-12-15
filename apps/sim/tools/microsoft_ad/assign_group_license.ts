@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdAssignGroupLicenseParams,
   MicrosoftAdAssignGroupLicenseResponse,
@@ -60,7 +61,9 @@ export const assignGroupLicenseTool: ToolConfig<
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/assignLicense`
+      return microsoftGraphUrl(
+        `/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/assignLicense`
+      )
     },
     method: 'POST',
     headers: (params) => ({

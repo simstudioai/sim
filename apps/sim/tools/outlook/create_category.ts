@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   CleanedOutlookCategory,
@@ -50,7 +51,7 @@ export const outlookCreateCategoryTool: ToolConfig<
   },
 
   request: {
-    url: () => 'https://graph.microsoft.com/v1.0/me/outlook/masterCategories',
+    url: () => microsoftGraphUrl('/v1.0/me/outlook/masterCategories'),
     method: 'POST',
     headers: (params) => outlookGraphHeaders(params.accessToken, true),
     body: (params) => {

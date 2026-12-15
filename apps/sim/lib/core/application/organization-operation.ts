@@ -1,4 +1,8 @@
-import type { OrganizationDelegatedPrincipal, Principal } from '@sim/auth/principal'
+import type {
+  OrganizationApiKeyScope,
+  OrganizationDelegatedPrincipal,
+  Principal,
+} from '@sim/auth/principal'
 import type { ApplicationOperation } from '@/lib/core/application/operation'
 import {
   assertContentDeliveryDeclaration,
@@ -8,7 +12,14 @@ import {
 
 type OrganizationPrincipal = Extract<
   Principal,
-  { kind: 'session' | 'personal_api_key' | 'oauth_access_token' | 'organization_delegated' }
+  {
+    kind:
+      | 'session'
+      | 'personal_api_key'
+      | 'oauth_access_token'
+      | 'organization_delegated'
+      | 'organization_api_key'
+  }
 >
 
 export interface OrganizationOperation extends ApplicationOperation {
@@ -16,6 +27,12 @@ export interface OrganizationOperation extends ApplicationOperation {
   readonly principalKinds: readonly OrganizationPrincipal['kind'][]
   readonly delegationAudience?: string
   readonly delegatedServices?: readonly OrganizationDelegatedPrincipal['serviceId'][]
+  /**
+   * The scope an organization API key needs for this operation. Required exactly
+   * when `principalKinds` admits `organization_api_key`, the way `oauthScope` is
+   * for OAuth: an operation opts in to organization keys one at a time.
+   */
+  readonly organizationApiKeyScope?: OrganizationApiKeyScope
 }
 
 /** Organization authority never borrows a workspace grant or a workspace API key. */
@@ -44,6 +61,14 @@ export function defineOrganizationOperation<const O extends OrganizationOperatio
     throw new Error(`Operation ${operation.id} requires distinct organization delegated services`)
   }
   if (operation.delegatedServices) Object.freeze(operation.delegatedServices)
+  if (
+    operation.principalKinds.includes('organization_api_key') !==
+    Boolean(operation.organizationApiKeyScope)
+  ) {
+    throw new Error(
+      `Operation ${operation.id} must declare an organization API key scope exactly when it admits organization API keys`
+    )
+  }
   assertOperationOAuthPolicy(operation)
   assertContentDeliveryDeclaration(operation, operation.delegatedServices ?? [])
   Object.freeze(operation.principalKinds)

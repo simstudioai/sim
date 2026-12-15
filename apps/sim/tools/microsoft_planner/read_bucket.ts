@@ -1,4 +1,5 @@
 import { createLogger } from '@sim/logger'
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   MicrosoftPlannerReadBucketResponse,
@@ -46,7 +47,7 @@ export const readBucketTool: ToolConfig<
       if (!bucketId) {
         throw new Error('Bucket ID is required')
       }
-      return `https://graph.microsoft.com/v1.0/planner/buckets/${safeUrlPathSegment(bucketId, 'bucketId')}`
+      return microsoftGraphUrl(`/v1.0/planner/buckets/${safeUrlPathSegment(bucketId, 'bucketId')}`)
     },
     method: 'GET',
     headers: (params) => {

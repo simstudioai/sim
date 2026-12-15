@@ -11,7 +11,7 @@ import {
   user,
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { PEOPLE_IMPORT_MAX_ROWS, type Person, type PersonSummary } from '@/lib/api/contracts/people'
 import {
   type CursorKey,
@@ -43,15 +43,15 @@ const FIELD_COLUMNS = [
   ['title', sql`p.title`],
   ['department', sql`p.department`],
   ['location', sql`p.location`],
+  ['costCenter', sql`p.cost_center`],
+  ['division', sql`p.division`],
+  ['employeeType', sql`p.employee_type`],
 ] as const
 
-export interface PeopleFieldFilters {
-  name?: string
-  email?: string
-  title?: string
-  department?: string
-  location?: string
-}
+/** One filter per searched field, plus `email`, which matches the whole address. */
+export type PeopleFieldFilters = Partial<
+  Record<(typeof FIELD_COLUMNS)[number][0] | 'email', string>
+>
 const MAX_CHAIN_DEPTH = 25
 const PROFILE_LOCK_TIMEOUT_MS = 5_000
 /** Eight bound parameters a row keeps a chunk far below Postgres's 65,535-parameter limit. */
@@ -78,7 +78,11 @@ function visibleDirectoryEntry(organizationId: string) {
   ))`
 }
 
-/** Compact identity/manager edges. Names, avatars, and other profile data are joined only when needed. */
+/**
+ * Compact identity/manager edges. Names, avatars, and other profile data are joined only when
+ * needed. A source that names someone their own manager, as Okta does for the head of its chart,
+ * gives them no manager here, so every reader sees them as a leader and never as their own report.
+ */
 function identityRelations(organizationId: string) {
   return sql`
     identities AS (
@@ -108,7 +112,8 @@ function identityRelations(organizationId: string) {
       FROM directory d CROSS JOIN LATERAL (VALUES (d.external_id,false), (d.manager_external_id,true)) ref(key,child)
     ),
     links AS (
-      SELECT coalesce(d.member_id,d.id) AS id, d.member_id, d.id AS directory_id, d.manager_id, d.sort_name
+      SELECT coalesce(d.member_id,d.id) AS id, d.member_id, d.id AS directory_id,
+        nullif(d.manager_id, coalesce(d.member_id,d.id)) AS manager_id, d.sort_name
       FROM directory_links d WHERE d.child
       UNION ALL
       SELECT a.member_id, a.member_id, NULL, mp.manager_member_id, a.sort_name
@@ -130,6 +135,28 @@ const ROOT_LINKS = sql`
   ),
 `
 
+/** Whether the `links` row `l` is the person an account or directory ID names. */
+function isPerson(personId: string) {
+  return sql`(l.id = ${personId} OR l.directory_id = ${personId})`
+}
+
+/**
+ * `descendants`: everyone under the person `root` selects (an `id` column), at any depth, once
+ * each. The walk stops where it reaches someone already found, so a reporting loop ends, and the
+ * person is never under themselves.
+ */
+function descendantRelations(root: SQL) {
+  return sql`
+    under_root AS (${root}),
+    reach(id) AS (
+      SELECT l.id FROM links l JOIN under_root r ON l.manager_id = r.id
+      UNION
+      SELECT l.id FROM reach d JOIN links l ON l.manager_id = d.id
+    ),
+    descendants AS (SELECT id FROM reach WHERE id NOT IN (SELECT id FROM under_root))
+  `
+}
+
 function profileRelations(source = sql`links`) {
   return sql`
     people AS (
@@ -139,7 +166,7 @@ function profileRelations(source = sql`links`) {
         CASE WHEN d.source = 'scim' THEN coalesce(d.location, mp.location)
           WHEN d.id IS NULL THEN mp.location ELSE d.location END AS location,
         coalesce(d.start_date, mp.start_date) AS start_date, m.created_at AS joined_at,
-        d.timezone
+        d.timezone, d.cost_center, d.division, d.employee_type
       FROM ${source} l
       LEFT JOIN LATERAL (SELECT user_id, created_at FROM ${member} WHERE id = l.member_id LIMIT 1) m ON true
       LEFT JOIN LATERAL (SELECT name, email, image FROM ${user} WHERE id = m.user_id LIMIT 1) u ON true
@@ -158,23 +185,19 @@ function profileRelations(source = sql`links`) {
 const PERSON_FIELDS = sql`${SUMMARY_FIELDS}, lower(p.name) AS "sortName",
   p.department, p.location, p.start_date::text AS "startDate",
   coalesce(p.timezone, slack.timezone) AS timezone,
+  p.cost_center AS "costCenter", p.division, p.employee_type AS "employeeType",
   slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
   p.source AS "directorySource",
   p.manager_id AS "managerMemberId", to_jsonb(manager) AS manager,
   (extract(epoch from p.joined_at) * 1000)::float8 AS "joinedMs"`
 
 /**
- * The joins {@link PERSON_FIELDS} reads, applied only to the rows a query returns. A person in
- * several Slack workspaces shows one of them, the same one each time.
+ * The person's shown manager (`manager`) and Slack identity (`slack`), joined only to the rows a
+ * query returns. A person in several Slack workspaces shows one of them, the same one each time.
  */
 function personJoins(organizationId: string) {
   return sql`LEFT JOIN summaries manager ON manager."memberId" = p.manager_id
-    ${slackJoin(organizationId)}`
-}
-
-/** The person's Slack identity, the same one each time when they are in several workspaces. */
-function slackJoin(organizationId: string) {
-  return sql`LEFT JOIN LATERAL (
+    LEFT JOIN LATERAL (
       SELECT s.slack_team_id, s.slack_user_id, s.timezone FROM ${peopleSlackIdentity} s
       WHERE s.organization_id = ${organizationId} AND s.email = ${foldedEmail(sql`p.email`)}
       ORDER BY s.slack_team_id LIMIT 1
@@ -200,6 +223,7 @@ export async function listPeople(
     cursorKeys,
     fields,
     managerId,
+    underId,
   }: {
     search?: string
     department?: string
@@ -208,8 +232,10 @@ export async function listPeople(
     cursorKeys?: CursorKey[]
     /** Each set field narrows to people whose field holds it; `email` matches the whole address. */
     fields?: PeopleFieldFilters
-    /** Only the direct reports of this person. */
+    /** Only the direct reports of this person, by account or directory ID. */
     managerId?: string
+    /** Only the people under this person at any depth, by account or directory ID. */
+    underId?: string
   }
 ): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
   if (departmentKey && department)
@@ -236,14 +262,26 @@ export async function listPeople(
     departmentFilter,
     ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
     fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
-    managerId ? eq(sql`p.manager_id`, managerId) : undefined,
+    managerId
+      ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`
+      : undefined,
+    underId ? sql`p.id IN (SELECT id FROM descendants)` : undefined,
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
   const roots = scope === 'roots'
   const rows = await db.execute<PersonRow>(sql`
-    WITH ${identityRelations(organizationId)}, ${roots ? ROOT_LINKS : sql``}
-      ${profileRelations(roots ? sql`root_links` : sql`links`)},
+    WITH RECURSIVE ${identityRelations(organizationId)}, ${roots ? ROOT_LINKS : sql``}
+      ${
+        underId
+          ? sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},
+            under_links AS (
+              SELECT l.* FROM links l
+              WHERE l.id IN (SELECT id FROM descendants) OR l.id IN (SELECT id FROM under_root)
+            ),`
+          : sql``
+      }
+      ${profileRelations(roots ? sql`root_links` : underId ? sql`under_links` : sql`links`)},
     page AS MATERIALIZED (
       SELECT p.* FROM people p ${where ? sql`WHERE ${where}` : sql``}
       ORDER BY ${sql.join(keysetOrderBy(PEOPLE_KEYS, 'asc'), sql`, `)} LIMIT ${PAGE_SIZE + 1}
@@ -305,9 +343,13 @@ export type DirectoryIdentity = Pick<
   | 'email'
   | 'title'
   | 'department'
+  | 'costCenter'
+  | 'division'
+  | 'employeeType'
   | 'location'
   | 'slackUserId'
   | 'slackTeamId'
+  | 'manager'
 >
 
 /**
@@ -351,9 +393,10 @@ export async function resolveDirectoryIdentities(
     ? await db.execute<DirectoryIdentity & { foldedEmail: string }>(sql`
         WITH ${identityRelations(organizationId)}, ${profileRelations()}
         SELECT p.id AS "memberId", p.name, p.email, p.title, p.department, p.location,
+          p.cost_center AS "costCenter", p.division, p.employee_type AS "employeeType",
           slack.slack_user_id AS "slackUserId", slack.slack_team_id AS "slackTeamId",
-          ${foldedEmail(sql`p.email`)} AS "foldedEmail"
-        FROM people p ${slackJoin(organizationId)}
+          to_jsonb(manager) AS manager, ${foldedEmail(sql`p.email`)} AS "foldedEmail"
+        FROM people p ${personJoins(organizationId)}
         WHERE ${inArray(foldedEmail(sql`p.email`), wantedEmails)}
       `)
     : []
@@ -383,28 +426,36 @@ export async function getPerson(
   return row ? toPerson(row) : null
 }
 
-/** Resolves an account or directory ID once, then pages and traverses only that canonical person's neighborhood. */
+/**
+ * Resolves an account or directory ID once, then pages and traverses only that canonical person's
+ * neighborhood. With `withOrgSize`, also counts everyone under the person at any depth, which walks
+ * their whole org, so only callers that show the count ask for it.
+ */
 export async function getChartBranch(
   tx: DbTransaction,
   organizationId: string,
   focus: { memberId: string } | { userId: string },
   requestedPage: number,
-  size: number
+  size: number,
+  { withOrgSize = false }: { withOrgSize?: boolean } = {}
 ) {
   type BranchRow = {
     person: PersonRow
     chain: PersonSummary[]
     reports: (PersonSummary & { department: string | null; reportCount: number })[]
     totalReports: number
+    /** Null unless `withOrgSize` was asked for. */
+    orgSize: number | null
     page: number
   }
   const predicate =
     'memberId' in focus
-      ? sql`l.member_id = ${focus.memberId} OR l.directory_id = ${focus.memberId}`
+      ? isPerson(focus.memberId)
       : sql`l.member_id = (SELECT m.id FROM ${member} m WHERE m.organization_id = ${organizationId} AND m.user_id = ${focus.userId} LIMIT 1)`
   const [row] = await tx.execute<BranchRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)},
     focus AS (SELECT l.* FROM links l WHERE ${predicate} LIMIT 1),
+    ${withOrgSize ? sql`${descendantRelations(sql`SELECT id FROM focus`)},` : sql``}
     native_ancestors(id, depth) AS (
       SELECT member_id, 0 FROM focus WHERE member_id IS NOT NULL
       UNION ALL
@@ -428,7 +479,7 @@ export async function getChartBranch(
     ),
     chain(id, depth, path) AS (
       SELECT f.manager_id, 1, ARRAY[f.id, f.manager_id] FROM focus f
-      WHERE f.manager_id IS NOT NULL AND f.manager_id <> f.id
+      WHERE f.manager_id IS NOT NULL
       UNION ALL
       SELECT l.manager_id, c.depth + 1, c.path || l.manager_id FROM chain c JOIN ancestor_links l ON l.id = c.id
       WHERE l.manager_id IS NOT NULL AND NOT l.manager_id = ANY(c.path) AND c.depth < ${MAX_CHAIN_DEPTH}
@@ -456,6 +507,7 @@ export async function getChartBranch(
       SELECT ${SUMMARY_FIELDS}, p.department, c.total AS "reportCount" FROM people p JOIN counts c ON c.id = p.id
     )
     SELECT to_jsonb(person) AS person, pg.page, pg.total AS "totalReports",
+      ${withOrgSize ? sql`(SELECT count(*)::int FROM descendants)` : sql`NULL::int`} AS "orgSize",
       coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY c.depth) FROM chain c JOIN summaries s ON s."memberId" = c.id), '[]') AS chain,
       coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY lower(r.name), r."memberId") FROM reports r), '[]') AS reports
     FROM person CROSS JOIN pagination pg

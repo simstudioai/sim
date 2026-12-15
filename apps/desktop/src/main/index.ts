@@ -121,7 +121,7 @@ import {
   createSessionLifecycleCoordinator,
   decideStartRoute,
   handleConnectIntercept,
-  isSessionCookieName,
+  onSessionTokenChanged,
   readSessionOrganizationId,
   readSessionUserId,
   resolveStartRoute,
@@ -1385,8 +1385,7 @@ function main(): void {
     })
     if (accountDataAvailable()) {
       // A sign-in, or a session rotation, binds the device to the new session.
-      ensureAppSession().cookies.on('changed', (_event, cookie, _cause, removed) => {
-        if (removed || !isSessionCookieName(cookie.name)) return
+      onSessionTokenChanged(ensureAppSession(), () => {
         desktopExecutor.refreshRegistration()
         void meetings?.refreshAccount()
       })

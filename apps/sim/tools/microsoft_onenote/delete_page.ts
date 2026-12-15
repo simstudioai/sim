@@ -3,7 +3,7 @@ import type {
   OneNoteDeletePageParams,
   OneNoteDeletePageResponse,
 } from '@/tools/microsoft_onenote/types'
-import { ONENOTE_BASE_URL, oneNoteHeaders, oneNoteIdSegment } from '@/tools/microsoft_onenote/utils'
+import { oneNoteBaseUrl, oneNoteHeaders, oneNoteIdSegment } from '@/tools/microsoft_onenote/utils'
 import type { ToolConfig } from '@/tools/types'
 
 export const deletePageTool: ToolConfig<OneNoteDeletePageParams, OneNoteDeletePageResponse> = {
@@ -35,7 +35,7 @@ export const deletePageTool: ToolConfig<OneNoteDeletePageParams, OneNoteDeletePa
   },
 
   request: {
-    url: (params) => `${ONENOTE_BASE_URL}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}`,
+    url: (params) => `${oneNoteBaseUrl()}/pages/${oneNoteIdSegment(params.pageId, 'pageId')}`,
     method: 'DELETE',
     headers: (params) => oneNoteHeaders(params.accessToken),
   },

@@ -19,10 +19,12 @@ import {
 } from '@/lib/permission-groups/capabilities'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
+import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
 import {
   resolveAccessControlBlockType,
   toAccessControlAllowlist,
 } from '@/lib/permission-groups/integration-allowlist'
+import { MODEL_VENDORS, type ModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { createToolAccessGate } from '@/lib/permission-groups/operation-access'
 import {
   getUserPermissionConfig,
@@ -30,7 +32,7 @@ import {
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
 import type { ExecutionContext } from '@/executor/types'
-import { isAutoModel } from '@/providers/models'
+import { getModelSuccessor, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**
@@ -56,9 +58,23 @@ export class ProviderNotAllowedError extends Error {
   }
 }
 
+/** A vendor of non-chat models the group blocks. */
+export class ModelVendorNotAllowedError extends Error {
+  constructor(vendor: ModelVendorId) {
+    const name = MODEL_VENDORS.find(({ id }) => id === vendor)?.name ?? vendor
+    super(`${name} is not allowed based on your permission group settings`)
+    this.name = 'ModelVendorNotAllowedError'
+  }
+}
+
 export class ModelNotAllowedError extends Error {
-  constructor(model: string) {
-    super(`Model "${model}" is not allowed based on your permission group settings`)
+  /** `retiredModel` is the model the block names, when it now runs on `model` as its successor. */
+  constructor(model: string, retiredModel?: string) {
+    super(
+      retiredModel
+        ? `Model "${retiredModel}" was retired by its provider and now runs on "${model}", which is not allowed based on your permission group settings`
+        : `Model "${model}" is not allowed based on your permission group settings`
+    )
     this.name = 'ModelNotAllowedError'
   }
 }
@@ -179,29 +195,6 @@ export async function validateChatDeployAuth(
   }
 }
 
-/**
- * The person a run's group gates are decided about.
- *
- * A run's actor and its gate subject are not the same id. `userId` is the
- * billing/rate actor and the credential subject, and for a trigger with no
- * acting person — a table cell dispatched by a workspace API key — it names the
- * workspace's billing owner. Gating on that bystander denies tools nobody meant
- * to deny and skips the denylist of whoever actually asked, so a trigger that
- * knows its acting person declares it on the run's metadata instead.
- *
- * `undefined` there means "not declared": the surface has always had exactly
- * one person, and the actor stays the subject. A declared `null` is the
- * actorless run — no group, hence no group gate.
- */
-function governedSubjectUserId(
-  actorUserId: string | undefined,
-  ctx: ExecutionContext | undefined
-): string | undefined {
-  const declared = ctx?.metadata?.capabilityGovernedUserId
-  if (declared === undefined) return actorUserId
-  return declared ?? undefined
-}
-
 const PERMISSION_CONFIG_LOAD_MAX_ATTEMPTS = 3
 const PERMISSION_CONFIG_LOAD_RETRY_BACKOFF = { baseMs: 25, maxMs: 100 } as const
 
@@ -304,7 +297,8 @@ interface PermissionSubject {
 function assertModelAllowed(
   config: PermissionGroupConfig,
   model: string,
-  subject: PermissionSubject
+  subject: PermissionSubject,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): void {
   /**
    * sim-auto has no provider to allowlist: the model router gates every pool candidate
@@ -322,6 +316,19 @@ function assertModelAllowed(
   if (isModelDenied(config, model)) {
     logger.warn('Model blocked by permission group', { ...subject, model })
     throw new ModelNotAllowedError(model)
+  }
+
+  /**
+   * A retired model runs on its successor, so the successor is what the policy has to
+   * allow. It shares the retired model's provider, so the provider check above covers it.
+   */
+  if (runsOn && isModelDenied(config, runsOn)) {
+    logger.warn('Successor of a retired model blocked by permission group', {
+      ...subject,
+      model: runsOn,
+      retiredModel: model,
+    })
+    throw new ModelNotAllowedError(runsOn, model)
   }
 }
 
@@ -373,11 +380,17 @@ function assertBlockTypeAllowed(
   }
 }
 
+/**
+ * `runsOn` is the model the call runs in place of a retired `model`, judged as well; it defaults
+ * to the catalog successor. A caller that keeps the retired model (Pi, when its catalog lacks the
+ * successor) passes null, so an unused successor cannot block it.
+ */
 export async function validateModelProvider(
   userId: string | undefined,
   workspaceId: string | undefined,
   model: string,
-  ctx?: ExecutionContext
+  ctx?: ExecutionContext,
+  runsOn: string | null = getModelSuccessor(model) ?? null
 ): Promise<void> {
   if (!userId || !workspaceId) {
     return
@@ -388,7 +401,12 @@ export async function validateModelProvider(
     return
   }
 
-  assertModelAllowed(config, model, { userId: governedSubjectUserId(userId, ctx), workspaceId })
+  assertModelAllowed(
+    config,
+    model,
+    { userId: governedSubjectUserId(userId, ctx), workspaceId },
+    runsOn
+  )
 }
 
 export async function validateBlockType(
@@ -545,6 +563,8 @@ interface PermissionAssertion {
    */
   toolId?: string
   toolKind?: ToolKind
+  /** The non-chat model vendor the call sends data to. */
+  modelVendor?: ModelVendorId
   ctx?: ExecutionContext
   /** Caller cancellation, observed while loading a config that is not shared through a run cache. */
   signal?: AbortSignal
@@ -565,12 +585,12 @@ interface PermissionAssertion {
 /** permission-group-enforced: custom_tools.use — gates tool invocation during a run, not an operation */
 /** permission-group-enforced: skills.use — gates skill loading during a run, not an operation */
 export async function assertPermissionsAllowed(req: PermissionAssertion): Promise<void> {
-  const { workspaceId, model, blockType, toolId, toolKind, ctx, signal } = req
+  const { workspaceId, model, blockType, toolId, toolKind, modelVendor, ctx, signal } = req
   const userId = governedSubjectUserId(req.userId, ctx)
 
   const blockTypeExempt = blockType ? isBlockTypeAccessControlExempt(blockType) : false
 
-  if (blockTypeExempt && !model && !toolKind && !toolId) {
+  if (blockTypeExempt && !model && !toolKind && !toolId && !modelVendor) {
     return
   }
 
@@ -583,6 +603,11 @@ export async function assertPermissionsAllowed(req: PermissionAssertion): Promis
 
   if (model && config) {
     assertModelAllowed(config, model, subject)
+  }
+
+  if (modelVendor && config?.deniedModelVendors.includes(modelVendor)) {
+    logger.warn('Model vendor blocked by permission group', { ...subject, modelVendor })
+    throw new ModelVendorNotAllowedError(modelVendor)
   }
 
   if (blockType && !blockTypeExempt && config) {

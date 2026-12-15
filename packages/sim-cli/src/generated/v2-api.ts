@@ -2941,7 +2941,9 @@ export type CompleteSourcePermissionImportParams = {
 
 export type CompleteSourcePermissionImportQuery = Record<string, never>
 
-export type CompleteSourcePermissionImportBody = Record<string, never>
+export type CompleteSourcePermissionImportBody = {
+  discoveryId?: string
+}
 
 export type CompleteSourcePermissionImportResponse = {
   data: {
@@ -3148,6 +3150,7 @@ export type CreateCredentialConnectionBody =
         | 'pipedrive'
         | 'ramp'
         | 'helpscout'
+        | 'autodesk'
         | 'hubspot'
         | 'apollo'
         | 'linkedin'
@@ -4164,6 +4167,7 @@ export type CreatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4241,6 +4245,7 @@ type CreatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -4498,6 +4503,7 @@ export type CreateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -4614,6 +4620,7 @@ export type CreateSourcePermissionImportBody = {
     parts: number
     rowCount: number
   }
+  discoveryId?: string
 }
 
 export type CreateSourcePermissionImportResponse = {
@@ -8663,6 +8670,7 @@ type GetPermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -8991,6 +8999,24 @@ export type GetSearchSourceResponse = {
   }
 }
 
+/** `GET /api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]` */
+export type GetSearchSourceDiscoveryParams = {
+  organizationId: string
+  discoveryId: string
+}
+
+export type GetSearchSourceDiscoveryQuery = Record<string, never>
+
+export type GetSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
+  }
+}
+
 /** `GET /api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions` */
 export type GetSearchSourcePermissionsParams = {
   organizationId: string
@@ -9018,6 +9044,10 @@ export type GetSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -11160,6 +11190,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   } | null
   entitled: boolean
   organizationId: string | null
@@ -13360,6 +13391,7 @@ type ListPermissionGroupsResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -13628,6 +13660,10 @@ export type ListSelectorBody = {
     | 'asana.workspaces'
     | 'attio.lists'
     | 'attio.objects'
+    | 'autodesk.folders'
+    | 'autodesk.hubs'
+    | 'autodesk.issueTypes'
+    | 'autodesk.projects'
     | 'bigquery.datasets'
     | 'bigquery.tables'
     | 'bitbucket.workspaces'
@@ -15849,6 +15885,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16009,6 +16046,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'deniedPartialAccessProjectIssues'
       | 'disableComputerUse'
       | 'allowedOAuthApps'
+      | 'deniedModelVendors'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17349,6 +17387,7 @@ export type ReplaceSearchSourcePermissionsParams = {
 export type ReplaceSearchSourcePermissionsQuery = Record<string, never>
 
 export type ReplaceSearchSourcePermissionsBody = {
+  discoveryId?: string
   expectedRevision: number
   permissions: {
     provider: 'gitlab'
@@ -18791,6 +18830,38 @@ export type StageWorkspaceSourceBlobsResponse = {
   }
 }
 
+/** `POST /api/v2/organizations/[organizationId]/search/sources/discoveries` */
+export type StartSearchSourceDiscoveryParams = {
+  organizationId: string
+}
+
+export type StartSearchSourceDiscoveryQuery = Record<string, never>
+
+export type StartSearchSourceDiscoveryBody = {
+  sourceId?: string
+  expectedRevision?: number
+  importId?: string
+  setup?: {
+    mode: 'administrator' | 'csv'
+    apiKey?: string
+    sourceConfig: {
+      host: string
+      group: string
+      includeSubgroups?: 'true' | 'false'
+    }
+  }
+}
+
+export type StartSearchSourceDiscoveryResponse = {
+  data: {
+    discoveryId?: string
+    status: 'pending' | 'ready' | 'failed'
+    projects: number
+    total?: number
+    error?: string
+  }
+}
+
 /** `POST /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/sync` */
 export type SyncKnowledgeConnectorParams = {
   connectorId: string
@@ -19548,6 +19619,7 @@ export type UpdatePermissionGroupBody = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors?: Array<'cohere' | 'falai'>
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -19625,6 +19697,7 @@ type UpdatePermissionGroupResponseRef0 = {
       | 'grok'
       | string
     > | null
+    deniedModelVendors: Array<'cohere' | 'falai'>
   }
   isDefault: boolean
   membershipMode: string
@@ -19949,6 +20022,7 @@ export type UpdateSearchSourceBody = {
   permissionConfig?: {
     provider: 'gitlab'
     mode: 'administrator' | 'csv'
+    discoveryId?: string
     expectedRevision?: number
     userMapping?: {
       filename: string
@@ -21649,7 +21723,12 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'json',
     summary: 'Complete source permission import',
-    body: {},
+    body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Fresh discovery started after the final part for this import.',
+      },
+    },
   },
   completeTableImport: {
     method: 'POST',
@@ -22541,6 +22620,10 @@ export const V2_OPERATIONS = {
         kind: 'object',
         required: true,
         describe: 'Complete project membership snapshot.',
+      },
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
       },
     },
   },
@@ -24516,6 +24599,17 @@ export const V2_OPERATIONS = {
     responseMode: 'json',
     summary: 'Get Search source',
   },
+  getSearchSourceDiscovery: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries/[discoveryId]',
+    pathParams: ['organizationId', 'discoveryId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      discoveryId: 'Identifier returned when starting discovery.',
+    },
+    responseMode: 'json',
+    summary: 'Get Search source discovery',
+  },
   getSearchSourcePermissions: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/search/sources/[sourceId]/permissions',
@@ -24550,6 +24644,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -27099,6 +27197,10 @@ export const V2_OPERATIONS = {
           'asana.workspaces',
           'attio.lists',
           'attio.objects',
+          'autodesk.folders',
+          'autodesk.hubs',
+          'autodesk.issueTypes',
+          'autodesk.projects',
           'bigquery.datasets',
           'bigquery.tables',
           'bitbucket.workspaces',
@@ -28790,6 +28892,10 @@ export const V2_OPERATIONS = {
     summary: 'Replace Search source permissions',
     workspaceKeyUnsupported: true,
     body: {
+      discoveryId: {
+        kind: 'string',
+        describe: 'Completed permission discovery for this source and revision.',
+      },
       expectedRevision: {
         kind: 'integer',
         required: true,
@@ -29775,6 +29881,31 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to read or apply.' },
     responseMode: 'json',
     summary: 'Stage workspace source blobs',
+  },
+  startSearchSourceDiscovery: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/search/sources/discoveries',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Start Search source discovery',
+    body: {
+      sourceId: { kind: 'string', describe: 'Existing source ID. Omit only for new group setup.' },
+      expectedRevision: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe: 'Current permission revision obtained before generating this snapshot.',
+      },
+      importId: {
+        kind: 'string',
+        describe: 'Set only after uploading all parts, to discover again for import completion.',
+      },
+      setup: {
+        kind: 'object',
+        describe:
+          'Supply only for a new or edited group connection. Omit for a permission refresh.',
+      },
+    },
   },
   syncKnowledgeConnector: {
     method: 'POST',

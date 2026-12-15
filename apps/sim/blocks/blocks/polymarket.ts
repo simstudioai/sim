@@ -867,7 +867,9 @@ Return ONLY the Unix timestamp as a number - no explanations, no quotes, no extr
           rest.endTs = undefined
         }
 
+        // A key mapped from a block field above wins over the same-named value in `rest`.
         Object.entries(rest).forEach(([key, value]) => {
+          if (key in cleanParams) return
           if (value !== undefined && value !== null && value !== '') {
             cleanParams[key] = value
           }

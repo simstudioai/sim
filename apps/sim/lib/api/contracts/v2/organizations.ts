@@ -321,6 +321,10 @@ export const v2ReplaceSearchSourcePermissionsContract = defineRouteContract({
   params: searchSourceParamsSchema,
   query: noInputSchema,
   body: z.strictObject({
+    discoveryId: z
+      .uuid()
+      .optional()
+      .describe('Completed permission discovery for this source and revision.'),
     expectedRevision: z
       .number()
       .int()

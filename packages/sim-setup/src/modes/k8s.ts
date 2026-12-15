@@ -10,7 +10,7 @@ import { KNOWLEDGE_EMBEDDINGS_SETUP } from '../capability-config'
 import { getCapabilitySetupFields, stageCapabilitySetupTransition } from '../capability-setup'
 import type { Detection } from '../detect'
 import { ensureDocker } from '../docker'
-import { generateSecret, ROOT } from '../env-files'
+import { generateSecret, HEX_SECRET_KEYS, ROOT } from '../env-files'
 import { SetupError } from '../errors'
 import { waitFor } from '../probes'
 import * as p from '../prompter'
@@ -23,8 +23,8 @@ import {
 import { glyph, theme } from '../theme'
 import { APP_URL, signupUrl } from '../urls'
 
-const RELEASE = 'sim-dev'
-const NAMESPACE = 'sim-dev'
+export const RELEASE = 'sim-dev'
+export const NAMESPACE = 'sim-dev'
 const LOCAL_CONTEXT_PREFIXES = ['kind-', 'docker-desktop', 'minikube', 'orbstack']
 
 /**
@@ -102,7 +102,7 @@ function contextServerHost(context: string): string | null {
  * would break the `--context` argument (or run embedded syntax) when copied.
  * Ordinary context names stay bare; only unsafe ones get single-quoted.
  */
-function shq(value: string): string {
+export function shq(value: string): string {
   if (/^[A-Za-z0-9._/-]+$/.test(value)) return value
   return `'${value.replace(/'/g, `'\\''`)}'`
 }
@@ -311,7 +311,7 @@ interface ReleaseValues {
  */
 export function imageTagArgs(values: ReleaseValues | null): string[] {
   const appTag = values?.app?.image?.tag
-  const releaseTag = appTag && appTag !== 'latest' ? appTag : 'latest'
+  const releaseTag = appTag || 'latest'
   return (['app', 'realtime', 'migrations'] as const).flatMap((component) => {
     const image = values?.[component]?.image
     if (image?.digest) {
@@ -351,8 +351,6 @@ const OPTIONAL_SECRET_KEYS = deploymentSettingKeys(
   (setting) => generatedAppSetting(setting) && !setting.required
 )
 
-const HEX_KEY_KEYS = new Set<string>(deploymentSettingKeys((setting) => setting.kind === 'hexKey'))
-
 /**
  * The secrets the release is installed with: the existing release's where it has them, generated
  * otherwise. Throws when a kept encryption key is not the 64 hex characters the chart accepts,
@@ -373,7 +371,7 @@ export function releaseSecrets(values: ReleaseValues | null): {
   secrets.POSTGRES_PASSWORD = reused && password ? password : generateSecret().slice(0, 24)
 
   for (const [key, value] of Object.entries(secrets)) {
-    if (!HEX_KEY_KEYS.has(key) || value !== env[key] || isHexEncryptionKey(value)) continue
+    if (!HEX_SECRET_KEYS.has(key) || value !== env[key] || isHexEncryptionKey(value)) continue
     throw new SetupError(
       `The existing ${RELEASE} release's ${key} is not 64 hex characters, so the chart would reject it.`,
       [
@@ -429,10 +427,9 @@ export async function runK8sMode(detection: Detection): Promise<void> {
     const existing = stagedVars.get(key)
     if (existing) appEnv[key] = existing
   }
-  const remove = new Set<string>()
   const embeddings = await promptKnowledgeEmbeddings(stagedVars, { deployment: 'kubernetes' })
   if (embeddings) {
-    stageCapabilitySetupTransition(stagedVars, appEnv, remove, embeddings)
+    stageCapabilitySetupTransition(stagedVars, appEnv, new Set(), embeddings)
   }
 
   const spin = p.spinner()

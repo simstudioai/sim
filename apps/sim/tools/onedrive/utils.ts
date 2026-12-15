@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftGraphDriveItem,
   MicrosoftGraphIdentitySet,
@@ -9,8 +10,6 @@ import type {
 } from '@/tools/onedrive/types'
 import type { OutputProperty, ParameterVisibility } from '@/tools/types'
 import { safeUrlPathSegment } from '@/tools/url-path'
-
-const GRAPH_V1 = 'https://graph.microsoft.com/v1.0'
 
 /**
  * Base URL of the drive a tool acts on: `/drives/{driveId}` when the caller names a drive (a
@@ -25,8 +24,8 @@ const GRAPH_V1 = 'https://graph.microsoft.com/v1.0'
 export function driveBaseUrl(driveId: string | undefined): string {
   const trimmed = driveId?.trim()
   return trimmed
-    ? `${GRAPH_V1}/drives/${safeUrlPathSegment(trimmed, 'driveId')}`
-    : `${GRAPH_V1}/me/drive`
+    ? microsoftGraphUrl(`/v1.0/drives/${safeUrlPathSegment(trimmed, 'driveId')}`)
+    : microsoftGraphUrl('/v1.0/me/drive')
 }
 
 /** URL of one driveItem, or of the drive root when `itemId` is empty. */

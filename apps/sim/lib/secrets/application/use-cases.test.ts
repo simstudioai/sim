@@ -285,6 +285,7 @@ describe('secret application use cases', () => {
     expect(mocks.updateWorkspaceMetadata).toHaveBeenCalledWith({
       workspaceId: workspace.workspaceId,
       name: secret.envKey,
+      userId: session.userId,
       description: undefined,
       unredacted: false,
     })

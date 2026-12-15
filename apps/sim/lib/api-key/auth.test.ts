@@ -47,6 +47,12 @@ describe('createApiKey', () => {
     expect(key.startsWith('sim_')).toBe(true)
   })
 
+  it('issues a plain-format key when API_ENCRYPTION_KEY is only whitespace', async () => {
+    setEnv({ API_ENCRYPTION_KEY: '  ' })
+    const { key } = await createApiKey(false)
+    expect(key.startsWith('sim_')).toBe(true)
+  })
+
   it('issues an encrypted-format key when API_ENCRYPTION_KEY is set', async () => {
     setEnv({ API_ENCRYPTION_KEY: 'a'.repeat(64) })
     const { key } = await createApiKey(false)

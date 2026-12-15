@@ -13,6 +13,7 @@ type Job =
   | 'e2e-production'
   | 'desktop-live'
   | 'lint'
+  | 'type-check'
   | 'test'
   | 'test-types'
   | 'build'
@@ -44,7 +45,7 @@ const ALL_FALSE = {
  * with `results` overriding individual jobs.
  */
 function needs(outputs: unknown, results: Results = {}) {
-  const jobs: Job[] = ['changes', ...GATED, 'lint']
+  const jobs: Job[] = ['changes', ...GATED, 'lint', 'type-check']
   return Object.fromEntries(
     jobs.map((job) => [
       job,
@@ -217,9 +218,17 @@ describe('CI gate', () => {
     expect(result.reported).toEqual(reported)
   })
 
-  it('fails if an expected dependency is missing from the aggregate gate', () => {
-    const { integration: _integration, ...context } = needs(ALL_FALSE)
-    expect(gate(JSON.stringify(context)).status).toBe(1)
+  it.each(['integration', 'lint', 'type-check'])(
+    'fails if %s is missing from the aggregate gate',
+    (job) => {
+      const { [job]: _dropped, ...context } = needs(ALL_FALSE)
+      const result = gate(JSON.stringify(context))
+      expect(result.status).toBe(1)
+      expect(result.stdout).toContain(`${job}: missing`)
+    }
+  )
+
+  it('fails on an empty needs context', () => {
     expect(gate('{}').status).toBe(1)
   })
 

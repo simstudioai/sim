@@ -6,6 +6,7 @@ import { env, envNumber } from '@/lib/core/config/env'
 import type { ConversationUsageTotal } from '@/lib/memory/conversation-types'
 import { filterModelSafeWorkspaceFileAttachments } from '@/lib/uploads/contexts/workspace/file-secret-provenance'
 import { appendUnavailableAttachmentNotice } from '@/lib/uploads/utils/model-input'
+import { resolveFallbackTuning } from '@/lib/workflows/blocks/fallback-models'
 import type { StreamingExecution } from '@/executor/types'
 import {
   continuePendingConversationCalls,
@@ -37,7 +38,12 @@ import {
   type ProviderFileRemoval,
   uploadLargeFilesToProvider,
 } from '@/providers/file-attachments.server'
-import { isEvaluationModel, isKnownModelId, supportsTemperature } from '@/providers/models'
+import {
+  getModelSuccessor,
+  isEvaluationModel,
+  isKnownModelId,
+  supportsTemperature,
+} from '@/providers/models'
 import { getProviderExecutor } from '@/providers/registry'
 import {
   addSettledCost,
@@ -204,6 +210,36 @@ function sanitizeRequest(request: ProviderRequest): ProviderRequest {
   return sanitizedRequest
 }
 
+/**
+ * Points a request for a retired model at the successor its catalog entry names, so a
+ * workflow pinned to it keeps running. The request's tuning carries over the way it does
+ * to a fallback model: kept where the successor accepts it, left to the provider default
+ * where it does not, and temperature and max tokens clamped to the successor's caps.
+ * Everything after this — key resolution, pricing, the response's `model` — sees the
+ * successor.
+ */
+function retargetRetiredModel(request: ProviderRequest): ProviderRequest {
+  const successor = getModelSuccessor(request.model)
+  if (!successor) return request
+  const { adjustments, ...tuning } = resolveFallbackTuning(
+    { model: successor },
+    request.model,
+    request
+  )
+  logger.info('Retired model runs on its successor', {
+    retiredModel: request.model,
+    model: successor,
+    adjustments,
+  })
+  return {
+    ...request,
+    ...tuning,
+    temperature: tuning.temperature === undefined ? undefined : Number(tuning.temperature),
+    maxTokens: tuning.maxTokens === undefined ? undefined : Number(tuning.maxTokens),
+    model: successor,
+  }
+}
+
 function isStreamingExecution(response: any): response is StreamingExecution {
   return response && typeof response === 'object' && 'stream' in response && 'execution' in response
 }
@@ -241,9 +277,10 @@ function applyStreamingCostPolicy(
 
 export async function executeProviderRequest(
   providerId: string,
-  request: ProviderRequest,
+  requested: ProviderRequest,
   runtimeContext?: ProviderRuntimeContext
 ): Promise<ProviderResponse | ReadableStream | StreamingExecution> {
+  const request = retargetRetiredModel(requested)
   const provider = await getProviderExecutor(providerId as ProviderId)
   if (!provider) {
     throw new Error(`Provider not found: ${providerId}`)

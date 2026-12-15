@@ -225,13 +225,41 @@ async function run() {
             .locator('span[data-overflow-text]')
             .filter({ hasText: new RegExp(`^${escapeRegExp(name)}$`) })
         await expect(provider('Anthropic')).toBeVisible({ timeout: 180_000 })
-        for (const name of ['OpenAI', 'Mistral', 'Cohere', 'Fal.ai']) {
+        /** The open member blocks Fal.ai for the group below, before the restricted one arrives. */
+        for (const name of ['OpenAI', 'Mistral', 'Fal.ai']) {
           await expect(provider(name)).toHaveCount(offered)
         }
+        await expect(provider('Cohere')).toBeVisible()
         await expect(provider('Firecrawl')).toBeVisible()
         await expect(page.getByRole('link', { name: 'Request access' })).toHaveCount(1 - offered)
         await capture(page, `${viewer}-byok`)
       })
+
+      if (viewer === 'open') {
+        await check('open: an admin can block Fal.ai', async () => {
+          await page.goto(
+            new URL(
+              `/o/${organizationId}/settings/access-control?group-id=${organizationId}&group-tab=providers`,
+              baseUrl
+            ).href,
+            { waitUntil: 'domcontentloaded', timeout: 240_000 }
+          )
+          const access = page.getByLabel(/^Fal\.ai: /)
+          await access.scrollIntoViewIfNeeded({ timeout: 180_000 })
+          await expect(access).toHaveAccessibleName('Fal.ai: Allowed')
+          await access.click()
+          await page.getByRole('menuitem', { name: 'Unavailable' }).click()
+          await capture(page, 'admin-providers')
+          await page.getByRole('button', { name: 'Save' }).click()
+          await expect
+            .poll(async () => {
+              const [group] =
+                await sql`select config from permission_group where id = ${organizationId}`
+              return group.config.deniedModelVendors
+            })
+            .toEqual(['falai'])
+        })
+      }
 
       await check(`${viewer}: table creation`, async () => {
         await visit(page, '/tables')

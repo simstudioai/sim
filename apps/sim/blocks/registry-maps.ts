@@ -18,6 +18,9 @@ import { AsanaBlock, AsanaBlockMeta } from '@/blocks/blocks/asana'
 import { AshbyBlock, AshbyBlockMeta, AshbyV2Block } from '@/blocks/blocks/ashby'
 import { AthenaBlock, AthenaBlockMeta, AthenaV2Block } from '@/blocks/blocks/athena'
 import { AttioBlock, AttioBlockMeta } from '@/blocks/blocks/attio'
+import { AutodeskDataModelBlock } from '@/blocks/blocks/autodesk_data_model'
+import { AutodeskFormaBlock } from '@/blocks/blocks/autodesk_forma'
+import { AutodeskPlatformServicesBlock } from '@/blocks/blocks/autodesk_platform_services'
 import {
   AzureDataExplorerBlock,
   AzureDataExplorerBlockMeta,
@@ -521,6 +524,9 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   athena: AthenaBlock,
   athena_v2: AthenaV2Block,
   attio: AttioBlock,
+  autodesk_data_model: AutodeskDataModelBlock,
+  autodesk_forma: AutodeskFormaBlock,
+  autodesk_platform_services: AutodeskPlatformServicesBlock,
   azure_data_explorer: AzureDataExplorerBlock,
   azure_data_explorer_v2: AzureDataExplorerV2Block,
   azure_devops: AzureDevOpsBlock,

@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftTeamsDeleteMessageParams,
   MicrosoftTeamsDeleteResponse,
@@ -63,7 +64,9 @@ export const deleteChannelMessageTool: ToolConfig<
       if (!teamId || !channelId || !messageId) {
         throw new Error('Team ID, Channel ID, and Message ID are required')
       }
-      return `https://graph.microsoft.com/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/softDelete`
+      return microsoftGraphUrl(
+        `/v1.0/teams/${safeUrlPathSegment(teamId, 'Team ID')}/channels/${safeUrlPathSegment(channelId, 'Channel ID')}/messages/${safeUrlPathSegment(messageId, 'Message ID')}/softDelete`
+      )
     },
     method: 'POST',
     headers: (params) => {

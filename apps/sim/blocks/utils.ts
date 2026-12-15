@@ -36,7 +36,10 @@ import {
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'
-import { ToolCallParamsError } from '@/providers/tool-params-error'
+import {
+  TOOL_CALL_PARAMS_REJECTED_MESSAGE,
+  ToolCallParamsError,
+} from '@/providers/tool-params-error'
 import type { ProviderId } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import { useProvidersStore } from '@/stores/providers/store'
@@ -1232,19 +1235,11 @@ export function blockFieldOrToolArg(
 }
 
 /**
- * What the model is told when a block rejects a tool call's params. Deliberately static: a
- * mapper's own message can quote the value it rejected (`Invalid Limit "…"`, a JSON parse
- * snippet), and by then a model-written `{{SECRET}}` placeholder has been resolved to plaintext.
- */
-const TOOL_CALL_PARAMS_REJECTED_MESSAGE =
-  'The tool was not run: its arguments could not be mapped to the tool inputs. Check the argument values (filters, sort, row data, limit) and try again.'
-
-/**
- * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} so
- * the call fails instead of running on the raw merged params. Use it where those raw params are
- * unsafe: a pinned value under a block-only key (a filter builder) drops out of them, leaving the
- * model's own argument for the same tool param in its place. The original error stays on `cause`
- * for server logs; the canvas rethrows it unchanged.
+ * Runs a mapper body, and on a tool call turns any failure into a {@link ToolCallParamsError} with
+ * the generic message. Agent tool calls fail on any mapper error already; this also stops paths
+ * that otherwise run the raw params (a Human-in-the-loop notification tool), for mappers whose raw
+ * params would be unsafe to run. The original error stays on `cause` for server logs; the canvas
+ * rethrows it unchanged.
  */
 export function failToolCallOnError<T>(
   context: BlockToolParamsContext | undefined,

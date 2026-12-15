@@ -12,10 +12,12 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import { ChevronDown, Search } from '@sim/emcn/icons'
+import { CohereIcon, FalIcon } from '@/components/icons'
 import {
   ORGANIZATION_SCOPED_FEATURE_NOTE,
   type PermissionGroupPlatformFeature,
 } from '@/lib/permission-groups/features'
+import type { MODEL_VENDORS } from '@/lib/permission-groups/model-vendors'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -357,6 +359,26 @@ export function ProviderRow({ providerId, workspaceId, ...controls }: ProviderRo
         />
       )}
     </PermissionRow>
+  )
+}
+
+const VENDOR_ICONS = { cohere: CohereIcon, falai: FalIcon } as const
+
+interface ModelVendorRowProps extends PermissionEditorControls {
+  vendor: (typeof MODEL_VENDORS)[number]
+}
+
+/** Edits a vendor of non-chat models, which has no model choices of its own. */
+export function ModelVendorRow({ vendor, ...controls }: ModelVendorRowProps) {
+  const VendorIcon = VENDOR_ICONS[vendor.id]
+  return (
+    <PermissionRow
+      target={{ kind: 'provider', id: vendor.id }}
+      label={vendor.name}
+      description={vendor.description}
+      icon={<VendorIcon className='size-4 shrink-0' />}
+      {...controls}
+    />
   )
 }
 

@@ -23,6 +23,7 @@ export const WORKSPACE_USER_FK_CONSTRAINTS = new Set([
   'project_owner_id_user_id_fk',
   'workspace_owner_id_user_id_fk',
   'workspace_billed_account_user_id_user_id_fk',
+  'workspace_member_user_id_user_id_fk',
 ])
 
 const logger = createLogger('WorkspaceCreate')
@@ -80,6 +81,12 @@ export interface TransactionalCreateWorkspaceParams extends CreateWorkspaceParam
    * a silently-omitted value would skip the gate rather than fail to compile.
    */
   governingPermissionGroupOrganizationId: string | null
+  /**
+   * Creates `userId`'s member workspace: the organization's setting authorizes it in place of
+   * their role, and the organization owner gets no explicit grant because their role already
+   * makes them an admin of every organization workspace.
+   */
+  memberWorkspace?: boolean
 }
 
 /**
@@ -104,6 +111,7 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId,
     governingPermissionGroupOrganizationId,
+    memberWorkspace = false,
   }: TransactionalCreateWorkspaceParams & { projectName?: string }
 ): Promise<{ projectId: string; workspace: CreatedWorkspace }> {
   const workspaceId = generateId()
@@ -116,6 +124,7 @@ export async function createWorkspaceWithProjectInTransaction(
     organizationId,
     observedOrganizationId,
     governingPermissionGroupOrganizationId,
+    memberWorkspace,
   })
   const committedBilledAccountUserId =
     workspaceMode === WORKSPACE_MODE.ORGANIZATION
@@ -138,6 +147,7 @@ export async function createWorkspaceWithProjectInTransaction(
     workspaceMode,
     billedAccountUserId: committedBilledAccountUserId,
     allowPersonalApiKeys: true,
+    memberUserId: memberWorkspace ? userId : null,
     createdAt: now,
     updatedAt: now,
   })
@@ -153,7 +163,11 @@ export async function createWorkspaceWithProjectInTransaction(
       updatedAt: now,
     },
   ]
-  if (workspaceMode === WORKSPACE_MODE.ORGANIZATION && committedBilledAccountUserId !== userId) {
+  if (
+    workspaceMode === WORKSPACE_MODE.ORGANIZATION &&
+    committedBilledAccountUserId !== userId &&
+    !memberWorkspace
+  ) {
     permissionRows.push({
       id: generateId(),
       entityType: 'workspace' as const,
@@ -272,6 +286,12 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
   }
 }
 
+/** Initial name of a workspace Sim creates on a person's behalf. */
+export function defaultWorkspaceName(userName: string | null | undefined): string {
+  const firstName = userName?.split(' ')[0] || null
+  return firstName ? `${firstName}'s Workspace` : 'My Workspace'
+}
+
 /**
  * The same default personal workspace a first visit would create.
  *
@@ -285,11 +305,10 @@ export async function createDefaultPersonalWorkspaceInTransaction(
   tx: DbTransaction,
   params: { userId: string; userName: string | null | undefined }
 ): Promise<CreatedWorkspace> {
-  const firstName = params.userName?.split(' ')[0] || null
   return createWorkspaceInTransaction(tx, {
     userId: params.userId,
     observedOrganizationId: null,
-    name: firstName ? `${firstName}'s Workspace` : 'My Workspace',
+    name: defaultWorkspaceName(params.userName),
     organizationId: null,
     workspaceMode: WORKSPACE_MODE.PERSONAL,
     billedAccountUserId: params.userId,

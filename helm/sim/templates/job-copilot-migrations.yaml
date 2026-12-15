@@ -15,9 +15,7 @@ spec:
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "sim.name" . }}
-        app.kubernetes.io/instance: {{ .Release.Name }}
-        app.kubernetes.io/component: copilot-migrations
+        {{- include "sim.componentSelectorLabels" (dict "ctx" . "component" "copilot-migrations") | nindent 8 }}
     spec:
       {{- with concat (.Values.global.imagePullSecrets | default list) (.Values.copilot.server.imagePullSecrets | default list) }}
       imagePullSecrets:
@@ -31,6 +29,8 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- include "sim.tolerations" .Values | nindent 6 }}
+      {{- include "sim.affinity" .Values | nindent 6 }}
       {{- if .Values.copilot.postgresql.enabled }}
       initContainers:
         - name: wait-for-postgres
@@ -74,9 +74,15 @@ spec:
             {{- with .Values.copilot.server.extraEnvFrom }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- with .Values.copilot.server.extraEnv }}
+          {{- $databaseUrlEnv := include "sim.copilot.databaseUrlEnv" . }}
+          {{- if or $databaseUrlEnv .Values.copilot.server.extraEnv }}
           env:
+            {{- with $databaseUrlEnv }}
+            {{- . | trim | nindent 12 }}
+            {{- end }}
+            {{- with .Values.copilot.server.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           {{- with .Values.copilot.migrations.resources }}
           resources:

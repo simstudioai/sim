@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdAddGroupOwnerResponse,
   MicrosoftAdGroupOwnerParams,
@@ -45,7 +46,7 @@ export const addGroupOwnerTool: ToolConfig<
     url: (params) => {
       const groupId = params.groupId?.trim()
       if (!groupId) throw new Error('Group ID is required')
-      return `https://graph.microsoft.com/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/owners/$ref`
+      return microsoftGraphUrl(`/v1.0/groups/${safeUrlPathSegment(groupId, 'groupId')}/owners/$ref`)
     },
     method: 'POST',
     headers: (params) => ({

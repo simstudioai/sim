@@ -1,3 +1,4 @@
+import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   MicrosoftAdRestoreDeletedItemParams,
   MicrosoftAdRestoreDeletedItemResponse,
@@ -38,7 +39,9 @@ export const restoreDeletedItemTool: ToolConfig<
     url: (params) => {
       const deletedItemId = params.deletedItemId?.trim()
       if (!deletedItemId) throw new Error('Deleted item ID is required')
-      return `https://graph.microsoft.com/v1.0/directory/deletedItems/${safeUrlPathSegment(deletedItemId, 'deletedItemId')}/restore`
+      return microsoftGraphUrl(
+        `/v1.0/directory/deletedItems/${safeUrlPathSegment(deletedItemId, 'deletedItemId')}/restore`
+      )
     },
     method: 'POST',
     headers: (params) => ({
