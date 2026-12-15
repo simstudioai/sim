@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { member, organization, type WorkspaceMode, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
@@ -47,16 +47,6 @@ export function canCreateOrganizationWorkspace(
   return (
     organizationWorkspaceCreationRoleAllowed(role) &&
     !capabilityDeniedBy('workspace.create', config)
-  )
-}
-
-/** Whether a billed organization's plan lets it hold organization workspaces (a usable Team or Enterprise subscription). */
-export async function organizationPlanAllowsWorkspaces(organizationId: string): Promise<boolean> {
-  const organizationSubscription = await getOrganizationSubscription(organizationId)
-  return Boolean(
-    organizationSubscription &&
-      hasUsableSubscriptionStatus(organizationSubscription.status) &&
-      (isTeam(organizationSubscription.plan) || isEnterprise(organizationSubscription.plan))
   )
 }
 
@@ -291,6 +281,15 @@ export async function lockWorkspaceCreationContext(
       ) {
         throw new WorkspaceCreationContextChangedError()
       }
+    }
+
+    if (memberWorkspace) {
+      const [settings] = await tx
+        .select({ enabled: organization.memberWorkspacesEnabled })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1)
+      if (!settings?.enabled) throw new WorkspaceCreationContextChangedError()
     }
 
     const currentOwnerId = await getOrganizationOwnerId(organizationId, tx)
@@ -666,7 +665,13 @@ export async function getWorkspaceCreationPolicy({
   }
 
   if (organizationId && orgRole) {
-    if (await organizationPlanAllowsWorkspaces(organizationId)) {
+    const organizationSubscription = await getOrganizationSubscription(organizationId)
+
+    if (
+      organizationSubscription &&
+      hasUsableSubscriptionStatus(organizationSubscription.status) &&
+      (isTeam(organizationSubscription.plan) || isEnterprise(organizationSubscription.plan))
+    ) {
       const billedAccountUserId = await requireOrganizationOwnerId(organizationId)
 
       if (!organizationWorkspaceCreationRoleAllowed(orgRole)) {

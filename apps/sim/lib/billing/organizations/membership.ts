@@ -630,6 +630,21 @@ async function reassignOwnedOrganizationResourcesTx({
 
   if (workspaceIds.length === 0) return 0
 
+  /**
+   * A departed member's member workspace stays in the organization as an ordinary workspace: admins
+   * list it again, and a member who rejoins gets a new one.
+   */
+  await tx
+    .update(workspace)
+    .set({ memberUserId: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(workspace.organizationId, organizationId),
+        eq(workspace.memberUserId, userId),
+        inArray(workspace.id, workspaceIds)
+      )
+    )
+
   const reassignedWorkspaces = await tx
     .update(workspace)
     .set({ ownerId, updatedAt: new Date() })

@@ -3,18 +3,14 @@ import { member, organization, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, isNull, notExists } from 'drizzle-orm'
-import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import {
   createWorkspaceInTransaction,
   defaultWorkspaceName,
   emitWorkspaceCreatedPlatformEvent,
   WORKSPACE_USER_FK_CONSTRAINTS,
 } from '@/lib/workspaces/create'
-import {
-  organizationPlanAllowsWorkspaces,
-  WORKSPACE_MODE,
-  WorkspaceCreationContextChangedError,
-} from '@/lib/workspaces/policy'
+import { WORKSPACE_MODE, WorkspaceCreationContextChangedError } from '@/lib/workspaces/policy'
 
 const logger = createLogger('MemberWorkspaces')
 
@@ -27,8 +23,7 @@ interface MemberWorkspaceSubject {
 
 /**
  * `created` made it now; `exists` found one already; `not-applicable` means the person is not a
- * member, the organization has member workspaces off, or its plan no longer allows organization
- * workspaces.
+ * member, or the organization has member workspaces off or is no longer on Enterprise.
  */
 type MemberWorkspaceOutcome = 'created' | 'exists' | 'not-applicable'
 
@@ -57,10 +52,11 @@ async function createMemberWorkspace(
   userName: string
 ): Promise<MemberWorkspaceOutcome> {
   /**
-   * Checked before the creation transaction, whose locks every invitation and join of the
-   * organization waits on, so a lapsed plan never takes them only to roll back.
+   * Enterprise only, as turning the setting on is. Checked before the creation transaction,
+   * whose locks every invitation and join of the organization waits on, so a lapsed or downgraded
+   * plan never takes them only to roll back.
    */
-  if (isBillingEnabled && !(await organizationPlanAllowsWorkspaces(organizationId))) {
+  if (!(await isOrganizationFeatureEntitled(organizationId, true))) {
     return 'not-applicable'
   }
   const name = defaultWorkspaceName(userName)

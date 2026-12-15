@@ -1,3 +1,4 @@
+import type { AdminPrincipal } from '@sim/auth/principal'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
@@ -29,7 +30,8 @@ async function loadRuntime() {
     events,
     { processOutboxEventById },
     { listWorkspacesForViewer },
-    { transferOrganizationOwnership },
+    { transferOrganizationOwnership, removeUserFromOrganization },
+    { updateAdminOrganizationMemberWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -41,6 +43,7 @@ async function loadRuntime() {
     import('@/lib/core/outbox/service'),
     import('@/lib/workspaces/list'),
     import('@/lib/billing/organizations/membership'),
+    import('@/lib/admin/organizations/settings'),
   ])
   return {
     db,
@@ -57,7 +60,15 @@ async function loadRuntime() {
     processOutboxEventById,
     listWorkspacesForViewer,
     transferOrganizationOwnership,
+    removeUserFromOrganization,
+    updateAdminOrganizationMemberWorkspaces,
   }
+}
+
+const platformAdmin: AdminPrincipal = {
+  kind: 'admin',
+  access: 'write',
+  credential: { kind: 'environment', humanEmail: 'operator@sim.test' },
 }
 
 describe('member workspaces in PostgreSQL', () => {
@@ -125,6 +136,17 @@ describe('member workspaces in PostgreSQL', () => {
       (row) =>
         (row.payload as { userId?: string; organizationId?: string }).userId === userId &&
         (row.payload as { organizationId?: string }).organizationId === organizationId
+    )
+  }
+
+  async function backfillEvents() {
+    const { db, schema, eq } = runtime
+    const rows = await db
+      .select({ payload: schema.outboxEvent.payload })
+      .from(schema.outboxEvent)
+      .where(eq(schema.outboxEvent.eventType, runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT))
+    return rows.filter(
+      (row) => (row.payload as { organizationId?: string }).organizationId === organizationId
     )
   }
 
@@ -265,7 +287,7 @@ describe('member workspaces in PostgreSQL', () => {
     expect(await memberWorkspaces(userId)).toHaveLength(1)
   })
 
-  it('creates on first load when the queued creation has not run, and skips people who left', async () => {
+  it('creates on first load when the queued creation has not run, and never for a non-member', async () => {
     await setEnabled(true)
     const [stayingId, leavingId] = await insertUsers(2)
     await addMembers([stayingId])
@@ -401,12 +423,12 @@ describe('member workspaces in PostgreSQL', () => {
     }
   })
 
-  it('stops a backfill once member workspaces are turned off', async () => {
-    const memberIds = await insertUsers(2)
+  it('stops a backfill at once when member workspaces are off', async () => {
+    const memberIds = await insertUsers(30)
     await addMembers(memberIds)
     await setEnabled(false)
 
-    await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
+    const result = await runtime.handlers[runtime.events.MEMBER_WORKSPACE_BACKFILL_EVENT](
       { organizationId },
       {
         eventId: generateId(),
@@ -417,8 +439,89 @@ describe('member workspaces in PostgreSQL', () => {
         checkpointPayload: async () => {},
       }
     )
+    /** A walk over every member would have asked to continue past the first batch. */
+    expect(result).toBeUndefined()
     for (const userId of memberIds) {
       expect(await memberWorkspaces(userId)).toHaveLength(0)
     }
+  })
+
+  it('hands a departed member’s workspace back to the organization and gives a rejoin a new one', async () => {
+    await setEnabled(true)
+    const [userId] = await insertUsers(1)
+    await addMembers([userId])
+    await runtime.ensureMemberWorkspace({ organizationId, userId })
+    const [departed] = await memberWorkspaces(userId)
+    const { db, schema, and, eq } = runtime
+    const [membership] = await db
+      .select({ id: schema.member.id })
+      .from(schema.member)
+      .where(
+        and(eq(schema.member.userId, userId), eq(schema.member.organizationId, organizationId))
+      )
+
+    const removed = await runtime.removeUserFromOrganization({
+      userId,
+      organizationId,
+      memberId: membership.id,
+      skipBillingLogic: true,
+    })
+    expect(removed.success).toBe(true)
+    const [handedBack] = await db
+      .select({ memberUserId: schema.workspace.memberUserId })
+      .from(schema.workspace)
+      .where(eq(schema.workspace.id, departed.id))
+    expect(handedBack.memberUserId).toBeNull()
+    const ownerList = await runtime.listWorkspacesForViewer({
+      userId: ownerId,
+      activeOrganizationId: organizationId,
+    })
+    expect(ownerList.workspaces.map((ws) => ws.id)).toContain(departed.id)
+
+    const rejoined = await runtime.ensureUserInOrganization({
+      userId,
+      organizationId,
+      role: 'member',
+    })
+    expect(rejoined.success).toBe(true)
+    expect(await runtime.ensureMemberWorkspace({ organizationId, userId })).toBe('created')
+    const [fresh] = await memberWorkspaces(userId)
+    expect(fresh.id).not.toBe(departed.id)
+  })
+
+  it('turns member workspaces on only for Enterprise, queueing the backfill with the setting', async () => {
+    const { db, schema, eq } = runtime
+    await db
+      .update(schema.subscription)
+      .set({ plan: 'team' })
+      .where(eq(schema.subscription.referenceId, organizationId))
+    await expect(
+      runtime.updateAdminOrganizationMemberWorkspaces.execute({
+        principal: platformAdmin,
+        input: { organizationId, enabled: true },
+      })
+    ).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await backfillEvents()).toHaveLength(0)
+
+    await db
+      .update(schema.subscription)
+      .set({ plan: 'enterprise' })
+      .where(eq(schema.subscription.referenceId, organizationId))
+    await runtime.updateAdminOrganizationMemberWorkspaces.execute({
+      principal: platformAdmin,
+      input: { organizationId, enabled: true },
+    })
+    const [stored] = await db
+      .select({ enabled: schema.organization.memberWorkspacesEnabled })
+      .from(schema.organization)
+      .where(eq(schema.organization.id, organizationId))
+    expect(stored.enabled).toBe(true)
+    expect(await backfillEvents()).toHaveLength(1)
+
+    await runtime.updateAdminOrganizationMemberWorkspaces.execute({
+      principal: platformAdmin,
+      input: { organizationId, enabled: false },
+    })
+    expect(await backfillEvents()).toHaveLength(1)
   })
 })

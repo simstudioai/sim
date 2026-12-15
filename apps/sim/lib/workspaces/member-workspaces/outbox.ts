@@ -81,6 +81,8 @@ const backfillMemberWorkspacesHandler: OutboxHandler<unknown> = async (rawPayloa
     lastHandledUserId = userId
   }
   logger.info('Member workspace backfill batch done', { organizationId, created })
+  /** The lease is gone, so progress cannot be saved; a rerun finds this batch's workspaces made. */
+  if (context.signal.aborted) return continueOutboxHandler('Member workspace backfill timed out')
 
   const finished = rows.length <= BACKFILL_BATCH_SIZE && lastHandledUserId === batch.at(-1)?.userId
   if (finished) return
