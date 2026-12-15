@@ -2,8 +2,10 @@ import type { ComponentType, ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 
 const TONES = {
-  warning: 'bg-[var(--badge-amber-bg)] text-[var(--badge-amber-text)]',
-  error: 'bg-[var(--badge-error-bg)] text-[var(--badge-error-text)]',
+  warning:
+    'bg-[color-mix(in_srgb,var(--badge-amber-bg)_45%,transparent)] text-[var(--badge-amber-text)]',
+  error:
+    'bg-[color-mix(in_srgb,var(--badge-error-bg)_45%,transparent)] text-[var(--badge-error-text)]',
   neutral: 'bg-[var(--surface-active)] text-[var(--text-body)]',
 } as const
 

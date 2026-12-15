@@ -37,7 +37,7 @@ function ProgressRows({ rows }: { rows: ProgressRow[] }) {
             />
           )}
           <span className='min-w-0 flex-1'>{label}</span>
-          <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>{value}</span>
+          <span className='shrink-0 text-[var(--text-muted)]'>{value}</span>
         </li>
       ))}
     </ul>
@@ -96,7 +96,7 @@ export function ImportingView({ run, report }: ImportingViewProps) {
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3'>
           <p className='text-pretty text-[var(--text-body)] text-sm'>
-            <span className='tabular-nums'>
+            <span>
               {done.toLocaleString()} of {countItems(total)}.
             </span>{' '}
             You can leave this page. Sim keeps going and shows the result here.

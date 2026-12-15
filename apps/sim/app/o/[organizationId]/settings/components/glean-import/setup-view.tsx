@@ -10,6 +10,7 @@ import type { GleanImportSettings } from '@/lib/api/contracts/glean-import'
 import {
   formatDay,
   formatDaysLeft,
+  formatMoment,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
 import {
@@ -140,7 +141,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
             />
             <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-muted)] text-caption'>
               {settings.shutoffAt && !isDirty
-                ? `${formatDay(settings.shutoffAt)} is ${formatDaysLeft(settings.shutoffAt)}. The last daily import starts 4 hours before this time.`
+                ? `${formatMoment(settings.shutoffAt)} your time, ${formatDaysLeft(settings.shutoffAt)}. The last daily import starts 4 hours before this time.`
                 : 'In your time zone. The last daily import starts 4 hours before this time.'}
             </p>
           </div>
@@ -150,7 +151,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>
                 {settings.paused
-                  ? `Paused for everyone${settings.pausedAt ? ` since ${formatDay(settings.pausedAt)}` : ''}. If Sim paused it, Glean rejected the registration: fix that first.`
+                  ? `Paused for everyone${settings.pausedAt ? ` since ${formatDay(settings.pausedAt)}` : ''}. If no admin paused it, Glean rejected the registration: register it again, then resume.`
                   : 'On for everyone.'}
               </p>
               {settings.paused ? (

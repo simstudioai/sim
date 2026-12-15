@@ -77,7 +77,7 @@ function SectionRow({
             </span>
             <span
               className={cn(
-                'shrink-0 text-right tabular-nums sm:w-[96px]',
+                'shrink-0 text-right sm:w-[96px]',
                 canChoose ? 'text-[var(--text-body)]' : 'text-[var(--text-muted)]'
               )}
             >
@@ -119,7 +119,7 @@ interface ChooseViewProps {
   state: GleanImport
   report: GleanImportReport
   asOf: string
-  /** Who is signed in, and the way out, beside the list's heading. */
+  /** The way out of Glean, beside the list's heading. */
   account: React.ReactNode
   isStarting: boolean
   onImport: () => void
@@ -155,6 +155,7 @@ export function ChooseView({
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't save your choice")),
     })
 
+  const hasImported = state.firstImportedAt !== null
   const total = IMPORTED_SECTIONS.reduce(
     (sum, section) =>
       blockedReason(section) === null ? sum + (countsOf(section)?.selected ?? 0) : sum,
@@ -165,7 +166,10 @@ export function ChooseView({
 
   return (
     <>
-      <SettingsSection label='What to import' action={account}>
+      <SettingsSection
+        label={hasImported ? 'In your Glean' : 'Choose what to import'}
+        action={account}
+      >
         <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
           {IMPORTED_SECTIONS.map((section) => (
             <SectionRow
@@ -199,7 +203,11 @@ export function ChooseView({
           Everything you import is private to you. Nothing in Glean changes.
         </p>
         <Chip variant='primary' disabled={!canImport} onClick={onImport}>
-          {isStarting ? 'Starting' : total > 0 ? `Import ${countItems(total)}` : 'Import'}
+          {isStarting
+            ? 'Starting'
+            : hasImported || total === 0
+              ? 'Import now'
+              : `Import ${countItems(total)}`}
         </Chip>
       </div>
     </>

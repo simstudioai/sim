@@ -112,7 +112,6 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
   const { latestRun: run } = state
   const asOf = itemsAsOf(run)
-  const reportQuery = useGleanImportReport(organizationId, asOf)
   const accounts = useOrganizationAccounts(organizationId)
   const refresh = useRefreshGleanImport(organizationId)
   const connect = useConnectOrganizationAccount()
@@ -124,6 +123,9 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
 
   const now = new Date()
   const screen = gleanImportScreen(state, now)
+  const reportQuery = useGleanImportReport(organizationId, asOf, {
+    enabled: screen === 'choose' || screen === 'importing' || screen === 'report',
+  })
   const isOver = hasShutOff(state, now)
   const isGoing = isRunGoing(run)
   /** What needs Glean works only for someone signed in to a Glean that is on and not paused. */
@@ -172,19 +174,14 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
     })
 
   const account = own && !isOver && (
-    <div className='flex min-w-0 items-center gap-2'>
-      <span className='truncate text-[var(--text-muted)] text-caption max-sm:hidden'>
-        {own.displayName}
-      </span>
-      <Chip
-        onClick={() => {
-          disconnect.reset()
-          setIsDisconnectOpen(true)
-        }}
-      >
-        Disconnect
-      </Chip>
-    </div>
+    <Chip
+      onClick={() => {
+        disconnect.reset()
+        setIsDisconnectOpen(true)
+      }}
+    >
+      Disconnect Glean
+    </Chip>
   )
 
   const isChoosing = screen === 'choose' || (screen === 'report' && view === 'choose' && !isOver)

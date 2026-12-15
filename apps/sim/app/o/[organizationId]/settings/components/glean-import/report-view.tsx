@@ -21,6 +21,10 @@ import {
   ITEM_REASONS,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   isRunGoing,
@@ -47,7 +51,24 @@ interface ProblemItemsProps {
 function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
   const filter: GleanImportItemsQuery['filter'] = problem.filter
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
-  const items = list.data?.pages.flatMap((page) => page.items) ?? []
+  const items = list.data?.pages.flatMap((page) => page.items)
+  if (!items) {
+    return (
+      <li>
+        {list.isError ? (
+          <SettingsQueryErrorState
+            variant='inline'
+            error={list.error}
+            fallback="Couldn't load these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        ) : (
+          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+        )}
+      </li>
+    )
+  }
   return (
     <>
       {items.map((item) => (
@@ -68,7 +89,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
                 Open in Glean
               </ChipLink>
             )}
-            {problem.filter === 'failed' && onRetry && (
+            {problem.filter === 'failed' && item.reason !== 'too_large' && onRetry && (
               <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
             )}
           </div>
@@ -146,40 +167,46 @@ export function ReportView({
 
   return (
     <>
-      <div className='flex flex-col gap-1.5 text-sm'>
-        <p className='text-[var(--text-body)] tabular-nums'>
-          {totals.imported.toLocaleString()} imported
-          {totals.skipped > 0 && `, ${totals.skipped.toLocaleString()} skipped`}
-          {totals.waiting > 0 && `, ${totals.waiting.toLocaleString()} waiting`}
-          {totals.failed > 0 && (
-            <>
-              {', '}
-              <span className='text-[var(--text-error)]'>
-                {totals.failed.toLocaleString()} failed
-              </span>
-            </>
-          )}
-        </p>
-        <p className='flex items-center gap-2 text-[var(--text-muted)] text-caption' role='status'>
-          {activity ? (
-            <>
-              <Loader animate className='size-[12px]' />
-              {activity}
-            </>
-          ) : (
-            report.lastRunCompletedAt && `Last checked ${formatMoment(report.lastRunCompletedAt)}`
-          )}
-        </p>
+      <div className='flex items-start justify-between gap-3'>
+        <div className='flex flex-col gap-1.5 text-sm'>
+          <p className='text-[var(--text-body)]'>
+            {totals.imported.toLocaleString()} imported
+            {totals.skipped > 0 && `, ${totals.skipped.toLocaleString()} skipped`}
+            {totals.waiting > 0 && `, ${totals.waiting.toLocaleString()} waiting`}
+            {totals.failed > 0 && (
+              <>
+                {', '}
+                <span className='text-[var(--text-error)]'>
+                  {totals.failed.toLocaleString()} failed
+                </span>
+              </>
+            )}
+          </p>
+          <p
+            className='flex items-center gap-2 text-[var(--text-muted)] text-caption'
+            role='status'
+          >
+            {activity ? (
+              <>
+                <Loader animate className='size-[12px]' />
+                {activity}
+              </>
+            ) : (
+              report.lastRunCompletedAt && `Last checked ${formatMoment(report.lastRunCompletedAt)}`
+            )}
+          </p>
+        </div>
+        {account}
       </div>
 
-      <SettingsSection label='Imported' action={account}>
+      <SettingsSection label='Imported'>
         <ul className='flex flex-col gap-1'>
           {sections.map(({ section, counts }) => (
             <li key={section} className='flex min-h-[30px] items-center gap-3 text-sm'>
               <span className='min-w-0 flex-1 text-[var(--text-body)]'>
                 {SECTION_COPY[section].label}
               </span>
-              <span className='shrink-0 text-[var(--text-muted)] tabular-nums'>
+              <span className='shrink-0 text-[var(--text-muted)]'>
                 {counts.imported.toLocaleString()} of{' '}
                 {Math.max(counts.selected, counts.imported).toLocaleString()}
               </span>

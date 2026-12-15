@@ -104,7 +104,11 @@ export function useGleanImport(organizationId: string) {
 }
 
 /** The person's items counted by type, as they are now. */
-export function useGleanImportReport(organizationId: string, asOf: string) {
+export function useGleanImportReport(
+  organizationId: string,
+  asOf: string,
+  { enabled }: { enabled: boolean }
+) {
   return useQuery({
     queryKey: gleanImportKeys.report(organizationId, asOf),
     queryFn: async ({ signal }) => {
@@ -114,6 +118,7 @@ export function useGleanImportReport(organizationId: string, asOf: string) {
       })
       return report
     },
+    enabled,
     staleTime: GLEAN_IMPORT_STALE_TIME,
     placeholderData: keepPreviousData,
   })

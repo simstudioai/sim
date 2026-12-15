@@ -106,7 +106,7 @@ export function SectionItems({
                     />
                   )}
                   {date && (
-                    <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption tabular-nums'>
+                    <span className='w-[84px] shrink-0 text-right text-[var(--text-muted)] text-caption'>
                       {formatDay(date)}
                     </span>
                   )}
