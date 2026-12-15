@@ -392,9 +392,13 @@ export class WandUpstreamError extends WandProviderError {
 
 /** The model provider failed to open a stream. */
 export class WandStreamStartError extends WandProviderError {
+  /** The provider's HTTP status, when its error carried one. */
+  readonly status: number | undefined
+
   constructor(cause: unknown, providerId: string, model: string) {
     super('Failed to create wand stream', providerId, model, { cause })
     this.name = 'WandStreamStartError'
+    this.status = upstreamStatus(cause)
   }
 }
 
