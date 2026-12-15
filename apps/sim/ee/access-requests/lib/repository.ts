@@ -47,9 +47,12 @@ export async function loadStoredAccessRequest(
 }
 
 /** A stored request's target; one this version cannot read is treated as not found. */
-export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'target'>) {
+export function readAccessRequestTarget(row: Pick<StoredAccessRequest, 'id' | 'target'>) {
   const target = storedAccessRequestTargetSchema.safeParse(row.target)
-  if (!target.success) throw new OrchestrationError('not_found', 'Access request not found')
+  if (!target.success) {
+    logger.warn('Refused an access request with an unreadable target', { requestId: row.id })
+    throw new OrchestrationError('not_found', 'Access request not found')
+  }
   return target.data
 }
 

@@ -83,7 +83,7 @@ type AccessRequestDecision = Pick<
  * Records a decision on the requests `where` selects and announces each one. Every way a request
  * ends goes through here, so none is decided without its DECIDED notification.
  */
-export async function decideAccessRequestsTx(
+async function decideAccessRequestsTx(
   executor: DbTransaction,
   where: SQL,
   decision: AccessRequestDecision,
@@ -103,22 +103,21 @@ export async function decideAccessRequestsTx(
   return decided
 }
 
-/**
- * Ends a pending request nobody decided: `closed` when it no longer stands, `cancelled` when what
- * it asked about is gone.
- */
-export async function closeAccessRequest(
+/** {@link decideAccessRequestsTx} for one request, which must exist. */
+export async function decideAccessRequest(
   executor: DbTransaction,
   requestId: string,
-  outcome: { status: 'closed' | 'cancelled'; reason: string }
+  decision: AccessRequestDecision,
+  now: Date = new Date()
 ): Promise<StoredAccessRequest> {
-  const [closed] = await decideAccessRequestsTx(
+  const [decided] = await decideAccessRequestsTx(
     executor,
     eq(permissionAccessRequest.id, requestId),
-    { status: outcome.status, decisionReason: outcome.reason }
+    decision,
+    now
   )
-  if (!closed) throw new OrchestrationError('not_found', 'Access request not found')
-  return closed
+  if (!decided) throw new OrchestrationError('not_found', 'Access request not found')
+  return decided
 }
 
 /**

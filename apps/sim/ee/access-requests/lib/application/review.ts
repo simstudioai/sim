@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { permissionAccessRequest, permissionGroup, workspace } from '@sim/db/schema'
+import { permissionGroup, workspace } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { and, eq, isNull } from 'drizzle-orm'
 import { creditsToDollars } from '@/lib/billing/credits/conversion'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
@@ -27,7 +28,7 @@ import {
 } from '@/ee/access-requests/lib/application/prepare'
 import { actingUserId } from '@/ee/access-requests/lib/application/principal'
 import { WORKSPACE_MEMBERSHIP_REQUEST_EXPIRED_REASON } from '@/ee/access-requests/lib/constants'
-import { decideAccessRequestsTx, isAccessRequestExpired } from '@/ee/access-requests/lib/filing'
+import { decideAccessRequest, isAccessRequestExpired } from '@/ee/access-requests/lib/filing'
 import { loadAccessRequestGroupImpact } from '@/ee/access-requests/lib/impact'
 import {
   evaluateAccessRequestTarget,
@@ -57,6 +58,8 @@ import type {
   ResolveAccessRequestDecision,
 } from '@/ee/access-requests/lib/types'
 
+const logger = createLogger('AccessRequestReview')
+
 interface ReviewInput {
   organizationId: string
   requestId: string
@@ -83,7 +86,10 @@ async function loadReviewPreview(
   const request = await presentAccessRequest(executor, row)
   if (row.status === 'fulfilled' && row.decision) {
     const parsed = storedAccessRequestDecisionSchema.safeParse(row.decision)
-    if (!parsed.success) throw new OrchestrationError('not_found', 'Access request not found')
+    if (!parsed.success) {
+      logger.warn('Refused an access request with an unreadable decision', { requestId: row.id })
+      throw new OrchestrationError('not_found', 'Access request not found')
+    }
     const snapshot = parsed.data
     const common = {
       request,
@@ -294,21 +300,6 @@ function assertCurrentPreview(preview: AccessRequestPreview, expectedFingerprint
       'conflict',
       'The policy or affected scope changed. Review the updated preview before applying.'
     )
-}
-
-async function decideAccessRequest(
-  executor: DbTransaction,
-  requestId: string,
-  decision: Parameters<typeof decideAccessRequestsTx>[2],
-  now: Date
-): Promise<StoredAccessRequest> {
-  const [updated] = await decideAccessRequestsTx(
-    executor,
-    eq(permissionAccessRequest.id, requestId),
-    decision,
-    now
-  )
-  return updated
 }
 
 interface ResolveOutcome {

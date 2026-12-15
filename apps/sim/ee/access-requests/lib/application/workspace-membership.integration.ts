@@ -5,6 +5,7 @@ import {
   apiKey,
   auditLog,
   invitation,
+  invitationWorkspaceGrant,
   member,
   organization,
   organizationAccessRequestSettings,
@@ -12,6 +13,7 @@ import {
   outboxEvent,
   permissionAccessRequest,
   permissionGroup,
+  permissionGroupWorkspace,
   permissions,
   scimConnection,
   scimGroupMapping,
@@ -48,6 +50,15 @@ import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
 import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
 import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
 
+const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }))
+
+/** Counts the invitation emails each test sends, delivering them as usual. */
+vi.mock('@/lib/messaging/email/mailer', async (importOriginal) => {
+  const mailer = await importOriginal<typeof import('@/lib/messaging/email/mailer')>()
+  sendEmail.mockImplementation(mailer.sendEmail)
+  return { ...mailer, sendEmail }
+})
+
 /** Self-hosted with Access Control on, so groups govern without a subscription. */
 vi.mock('@/lib/core/config/env-flags', () => ({
   ...envFlagsMock,
@@ -77,6 +88,7 @@ function newFixture() {
     orgId: generateId(),
     otherOrgId: generateId(),
     groupId: generateId(),
+    openGroupId: generateId(),
     scimConnectionId: generateId(),
     workspaceIds: { main: generateId(), second: generateId() },
     users: Object.fromEntries(USER_NAMES.map((name) => [name, generateId()])) as Record<
@@ -434,6 +446,49 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(
       await db.select().from(invitation).where(eq(invitation.organizationId, f.orgId))
     ).toHaveLength(0)
+  })
+
+  it('sends an organization admin one invitation for an outsider across approval and other workspaces', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    await db.insert(permissionGroup).values({
+      id: f.openGroupId,
+      organizationId: f.orgId,
+      name: 'Open',
+      config: {},
+      createdBy: f.users.orgOwner,
+    })
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: f.openGroupId,
+      workspaceId: f.workspaceIds.second,
+      organizationId: f.orgId,
+    })
+    sendEmail.mockClear()
+
+    const result = await invite('orgAdmin', ['outsider'], {
+      workspaceIds: [f.workspaceIds.main, f.workspaceIds.second],
+    })
+
+    expect(result).toMatchObject({
+      successful: [emailOf('outsider')],
+      added: [],
+      failed: [],
+      requested: [],
+    })
+    expect(result.invitations).toHaveLength(1)
+    const sent = await db
+      .select({ id: invitation.id })
+      .from(invitation)
+      .where(eq(invitation.organizationId, f.orgId))
+    expect(sent).toHaveLength(1)
+    const grants = await db
+      .select({ workspaceId: invitationWorkspaceGrant.workspaceId })
+      .from(invitationWorkspaceGrant)
+      .where(eq(invitationWorkspaceGrant.invitationId, sent[0].id))
+    expect(grants.map((grant) => grant.workspaceId).sort()).toEqual(
+      [f.workspaceIds.main, f.workspaceIds.second].sort()
+    )
+    expect(sendEmail).toHaveBeenCalledOnce()
   })
 
   it('refuses resending an invitation sent before approval was required', async () => {

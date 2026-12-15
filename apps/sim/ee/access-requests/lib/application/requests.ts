@@ -38,8 +38,7 @@ import { ACCESS_REQUEST_MAX_PENDING } from '@/ee/access-requests/lib/constants'
 import {
   accessRequestFilingColumns,
   beginAccessRequestFiling,
-  closeAccessRequest,
-  decideAccessRequestsTx,
+  decideAccessRequest,
   findPendingAccessRequest,
   insertAccessRequest,
 } from '@/ee/access-requests/lib/filing'
@@ -360,9 +359,9 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       return { request: await presentAccessRequest(executor, pending), changed: false }
     let closedRequest: AccessRequestRecord | undefined
     if (pending) {
-      const closed = await closeAccessRequest(executor, pending.id, {
+      const closed = await decideAccessRequest(executor, pending.id, {
         status: 'closed',
-        reason:
+        decisionReason:
           policy.state === 'allowed'
             ? 'Access is already available.'
             : 'Membership or the governing policy changed after this request was created.',
@@ -533,11 +532,10 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }
-    const [updated] = await decideAccessRequestsTx(
-      executor,
-      eq(permissionAccessRequest.id, row.id),
-      { status: 'cancelled', decidedBy: callerUserId }
-    )
+    const updated = await decideAccessRequest(executor, row.id, {
+      status: 'cancelled',
+      decidedBy: callerUserId,
+    })
     return { request: await presentAccessRequest(executor, updated), changed: true }
   },
   projectAudit: ({ result }) =>

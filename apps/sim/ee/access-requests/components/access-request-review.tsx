@@ -216,8 +216,10 @@ export function AccessRequestReview({
                       onChange={(value) => {
                         if (isPermissionType(value)) setChosenPermission(value)
                       }}
-                      options={PERMISSION_OPTIONS.filter(({ value }) =>
-                        permissionSatisfies(membership.requestedPermission, value)
+                      options={PERMISSION_OPTIONS.filter(
+                        ({ value }) =>
+                          permissionSatisfies(membership.requestedPermission, value) &&
+                          !permissionSatisfies(membership.currentPermission, value)
                       )}
                       align='start'
                     />

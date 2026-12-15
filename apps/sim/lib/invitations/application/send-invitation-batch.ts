@@ -254,8 +254,8 @@ async function executeInvitationBatch(
   const workspaceContext =
     directWorkspaceIds.length === 0 ? null : await prepareDirectContext(directWorkspaceIds)
   /**
-   * An approver inviting someone outside the organization to an approval workspace sends an
-   * ordinary invitation, under `invitations.send`; prepared on first need, refusal included.
+   * An approver inviting someone outside the organization sends one ordinary invitation over every
+   * selected workspace, under `invitations.send`; prepared on first need, refusal included.
    */
   let approverInvitationContext: ReturnType<typeof prepareDirectContext> | undefined
   const organizationIds = new Set([
@@ -379,7 +379,8 @@ async function executeInvitationBatch(
   }
   const recordInvitation = (invitation: WorkspaceInvitationResult) => {
     if (invitation.instantAdd) {
-      if (invitation.outcome === 'added') result.added.push(invitation.email)
+      if (invitation.outcome === 'added' && !result.added.includes(invitation.email))
+        result.added.push(invitation.email)
     } else {
       result.successful.push(invitation.email)
     }
@@ -413,7 +414,7 @@ async function executeInvitationBatch(
           })
         } else {
           try {
-            approverInvitationContext ??= prepareDirectContext([...approvalWorkspaceIds])
+            approverInvitationContext ??= prepareDirectContext([...workspaceContexts.keys()])
             recordInvitation(
               await createWorkspaceInvitation({
                 context: await approverInvitationContext,
@@ -427,6 +428,7 @@ async function executeInvitationBatch(
           } catch (error) {
             recordFailure(error, normalizedEmail)
           }
+          continue
         }
       } else {
         for (const target of approvalWorkspaces) {

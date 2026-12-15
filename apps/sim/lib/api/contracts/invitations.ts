@@ -138,7 +138,9 @@ export const batchInvitationResultSchema = z.object({
         requestId: z.string().describe('Access request an organization admin reviews.'),
         alreadyPending: z
           .boolean()
-          .describe('Whether an earlier invitation had already sent the same request.'),
+          .describe(
+            'Whether an earlier invitation had already sent this request. The pending request keeps the permission it was sent with, even if this invitation asked for another.'
+          ),
       })
     )
     .describe(
