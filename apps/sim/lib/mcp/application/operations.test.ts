@@ -27,13 +27,14 @@ describe('MCP server operation registry', () => {
     })
   })
 
-  it('admits executor and Copilot delegations for tool execution', () => {
+  it('runs tools as a person, executor or Copilot, never as a workspace key', () => {
     expect(mcpServerOperations.executeTool).toMatchObject({
       id: 'mcp_servers.tools.execute',
+      oauthScope: 'api:write',
       minimumRole: 'read',
       workspaceApiKey: 'deny',
-      principalKinds: ['delegated'],
-      delegatedServices: ['executor', 'copilot'],
+      principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],
+      delegatedServices: ['copilot', 'executor'],
     })
   })
 
