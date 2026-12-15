@@ -15,7 +15,12 @@ import { validateModelProvider } from '@/ee/access-control/utils/permission-chec
 import type { ExecutionContext } from '@/executor/types'
 import type { ModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { PROVIDER_DEFINITIONS, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import {
+  getModelInputs,
+  type ModelInput,
+  PROVIDER_DEFINITIONS,
+  SIM_AUTO_MODEL_ID,
+} from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('ModelRouter')
@@ -48,7 +53,7 @@ type AutoTierId = AutoTier['id']
  * can serve a tier at all, so it is resolved on Sim's side and never asked of
  * the classifier.
  */
-export type AutoMediaKind = 'none' | 'image' | 'file'
+export type AutoMediaKind = 'none' | 'image' | 'file' | 'media'
 
 /**
  * The sim-auto pool: media kind → tier → candidate models, ordered by
@@ -61,9 +66,10 @@ export type AutoMediaKind = 'none' | 'image' | 'file'
  * platform key: GLM-5.3 does the everyday work, and Kimi K3.1 Pro, natively
  * multimodal (text + `image_url` parts only; the Fireworks chat API models no
  * other content part, and GLM-5.3 rejects images outright), takes the hardest
- * text and every image task above the cheapest tier. Anything else attached —
- * PDFs, audio, video, text documents — must ride the native providers, which
- * are the only ones that accept those parts.
+ * text and every image task above the cheapest tier. Documents — PDFs and text
+ * files — must ride the native providers, which are the only ones that accept
+ * those parts, and audio or video rides Gemini, the only one of them that can
+ * hear or watch it.
  */
 const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
   none: {
@@ -81,6 +87,23 @@ const POOL: Record<AutoMediaKind, Record<AutoTierId, readonly string[]>> = {
     '2': ['claude-sonnet-5-5'],
     '3': ['gpt-6.2-sol'],
   },
+  media: {
+    '1': ['gemini-3.8-flash'],
+    '2': ['gemini-4-hydrogen'],
+    '3': ['gemini-4-carbon'],
+  },
+}
+
+/**
+ * What a model must read to serve a column. Every candidate — pool, fallback chain and
+ * backup — is held to it, so a column edit or a fallback default that cannot read the
+ * attachment is skipped here instead of failing at the provider.
+ */
+const COLUMN_INPUTS: Record<AutoMediaKind, readonly ModelInput[]> = {
+  none: [],
+  image: ['image'],
+  file: ['image', 'document'],
+  media: ['image', 'document', 'audio', 'video'],
 }
 
 /**
@@ -229,13 +252,23 @@ async function canServeModel(model: string, ctx: ExecutionContext): Promise<bool
   }
 }
 
-/** {@link canServeModel} memoized for one resolution, which asks about each model at most once. */
-function createServeCheck(ctx: ExecutionContext): (model: string) => Promise<boolean> {
+/**
+ * {@link canServeModel} memoized for one resolution, which asks about each model at most once,
+ * for models that read everything {@link COLUMN_INPUTS} requires of the task's media kind.
+ */
+function createServeCheck(
+  ctx: ExecutionContext,
+  mediaKind: AutoMediaKind
+): (model: string) => Promise<boolean> {
+  const required = COLUMN_INPUTS[mediaKind]
   const verdicts = new Map<string, Promise<boolean>>()
   return (model) => {
     let verdict = verdicts.get(model)
     if (!verdict) {
-      verdict = canServeModel(model, ctx)
+      const inputs = getModelInputs(model)
+      verdict = required.every((input) => inputs.includes(input))
+        ? canServeModel(model, ctx)
+        : Promise.resolve(false)
       verdicts.set(model, verdict)
     }
     return verdict
@@ -377,7 +410,7 @@ export async function resolveAutoModel(args: {
   const { ctx, blockId, signals, fallbackModel } = args
   // Before any fallback: a denied sim-auto must not run as whichever model is allowed.
   await validateModelProvider(ctx.userId, ctx.workspaceId ?? undefined, SIM_AUTO_MODEL_ID, ctx)
-  const canServe = createServeCheck(ctx)
+  const canServe = createServeCheck(ctx, signals.mediaKind)
 
   const routed = async (
     model: string,
@@ -464,4 +497,45 @@ export async function resolveAutoModel(args: {
 
   const model = (await pickModelForTier(signals.mediaKind, decision.tier, canServe)) ?? anyServable
   return routed(model, decision.tier, decision.decidedBy, decision.cost, decision.usage)
+}
+
+/**
+ * Re-picks an Auto choice for a request whose files need more than the kind it was routed for,
+ * which happens when conversation memory replays an earlier turn's audio, video or document after
+ * routing ran on the new turn alone. Keeps the router's tier and picks from the wider kind's column
+ * as {@link resolveAutoModel} would have, without asking the router again; returns `routing`
+ * itself when its column already reads everything `mediaKind` needs.
+ */
+export async function widenAutoRouting(args: {
+  ctx: ExecutionContext
+  routing: AutoRoutingResult
+  /** The kind `routing` was resolved for. */
+  routedKind: AutoMediaKind
+  /** The kind of every file the request now carries. */
+  mediaKind: AutoMediaKind
+  fallbackModel: string
+}): Promise<AutoRoutingResult> {
+  const { ctx, routing, routedKind, mediaKind, fallbackModel } = args
+  const routedInputs = COLUMN_INPUTS[routedKind]
+  if (!isHosted || COLUMN_INPUTS[mediaKind].every((input) => routedInputs.includes(input))) {
+    return routing
+  }
+
+  const canServe = createServeCheck(ctx, mediaKind)
+  const tierModel = routing.tier ? await pickModelForTier(mediaKind, routing.tier, canServe) : null
+  if (tierModel) {
+    return {
+      ...routing,
+      model: tierModel,
+      backups: await pickBackupModel(tierModel, mediaKind, routing.tier, canServe),
+    }
+  }
+  const model = await pickFallbackModel(fallbackModel, canServe)
+  return {
+    ...routing,
+    model,
+    tier: null,
+    decidedBy: 'fallback',
+    backups: await pickBackupModel(model, mediaKind, null, canServe),
+  }
 }

@@ -374,6 +374,119 @@ it('keeps Okta identity through an email change and a missing email, and removes
   expect(await publishedDirectory()).toEqual([])
 })
 
+it('syncs cost center, division and employee type from Okta, keeping them with an account’s last published version', async () => {
+  const okta = { source: 'okta', domain: 'fixture.okta.com', token: 'test-api-token' } as const
+  const users = (contractorEmail: string, fields: Record<string, string>) =>
+    jsonResponse([
+      {
+        id: '00u-contractor',
+        status: 'ACTIVE',
+        profile: { email: contractorEmail, firstName: 'Ana', lastName: 'Ruiz', ...fields },
+      },
+      {
+        id: '00u-unrecorded',
+        status: 'ACTIVE',
+        profile: { email: 'unrecorded@example.test', firstName: 'Bo', lastName: 'Lin' },
+      },
+    ])
+  const first = { costCenter: 'CC-100', division: 'Platform Group', userType: 'Contractor' }
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', first))
+  expect((await configureDirectorySync(organizationId, okta, actorId)).state).toBe('scheduled')
+  const published = new Map((await publishedDirectory()).map((entry) => [entry.externalId, entry]))
+  const contractor = published.get('00u-contractor')
+  if (!contractor) throw new Error('Missing Okta contractor')
+  const recorded = { costCenter: 'CC-100', division: 'Platform Group', employeeType: 'Contractor' }
+  const unrecorded = { costCenter: null, division: null, employeeType: null }
+  expect(contractor).toMatchObject(recorded)
+  expect(published.get('00u-unrecorded')).toMatchObject(unrecorded)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject(recorded)
+
+  // An account read without its email keeps its last published version, these fields included.
+  const changed = { costCenter: 'CC-999', division: 'Devices', userType: 'Employee' }
+  fetchPage.mockResolvedValueOnce(users('', changed))
+  expect(await requestDirectorySync(organizationId)).toMatchObject({ issueCounts: { kept: 1 } })
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    email: 'ana@example.test',
+    ...recorded,
+  })
+
+  // A readable account takes each changed value, one alone or all at once, and a value the
+  // source drops clears.
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', { ...first, userType: 'Intern' }))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    ...recorded,
+    employeeType: 'Intern',
+  })
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', changed))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject({
+    costCenter: 'CC-999',
+    division: 'Devices',
+    employeeType: 'Employee',
+  })
+  fetchPage.mockResolvedValueOnce(users('ana@example.test', {}))
+  await requestDirectorySync(organizationId)
+  expect(await getPerson(db, organizationId, contractor.id)).toMatchObject(unrecorded)
+})
+
+it('syncs cost center and division from Entra employeeOrgData and its employeeType', async () => {
+  const recorded = generateId()
+  const unrecorded = generateId()
+  const request: { select?: string | null } = {}
+  fetchPage.mockImplementation(async (url, options) => {
+    if (url.startsWith('https://login.microsoftonline.com/'))
+      return jsonResponse({ access_token: 'app-access-token', token_type: 'Bearer' })
+    const target = new URL(url)
+    if (target.pathname.endsWith('/users')) {
+      request.select = target.searchParams.get('$select')
+      return jsonResponse({
+        value: [
+          {
+            id: recorded,
+            displayName: 'Recorded',
+            accountEnabled: true,
+            mail: 'recorded@example.test',
+            employeeOrgData: { costCenter: 'CC-300', division: 'Devices' },
+            employeeType: 'Employee',
+          },
+          {
+            id: unrecorded,
+            displayName: 'Unrecorded',
+            accountEnabled: true,
+            mail: 'unrecorded@example.test',
+            employeeOrgData: null,
+            employeeType: null,
+          },
+        ],
+      })
+    }
+    const batch = JSON.parse(String(options?.body)) as { requests: { id: string }[] }
+    return jsonResponse({
+      responses: batch.requests.map((request) => ({
+        id: request.id,
+        status: 200,
+        body: { value: [] },
+      })),
+    })
+  })
+  expect((await configureDirectorySync(organizationId, config, actorId)).state).toBe('scheduled')
+  expect(request.select?.split(',')).toEqual(
+    expect.arrayContaining(['employeeOrgData', 'employeeType'])
+  )
+  const published = new Map((await publishedDirectory()).map((entry) => [entry.externalId, entry]))
+  expect(published.get(recorded)).toMatchObject({
+    costCenter: 'CC-300',
+    division: 'Devices',
+    employeeType: 'Employee',
+  })
+  expect(published.get(unrecorded)).toMatchObject({
+    costCenter: null,
+    division: null,
+    employeeType: null,
+  })
+})
+
 it('ignores a completed provider read after its source has been disconnected', async () => {
   const fetching = createDeferred<void>()
   const response = createDeferred<ReturnType<typeof jsonResponse>>()
@@ -435,9 +548,14 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
         ...(person.label === 'manager' ? { displayNameSource: 'provider' as const } : {}),
         ...(person.label === 'manager'
           ? {
-              enterprise: { department: 'd'.repeat(2100) },
+              enterprise: {
+                department: 'd'.repeat(2100),
+                costCenter: ' CC-200 ',
+                division: 'Research',
+              },
               extra: {
                 title: 't'.repeat(2100),
+                userType: 'Contractor',
                 addresses: [{ type: 'home', formatted: 'Private address' }],
                 timezone: 'Mars/Olympus_Mons',
               },
@@ -469,6 +587,12 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
   expect(lead.department).toBe('d'.repeat(2048))
   // A time zone Postgres does not know is dropped as it is staged; a known one is kept in its own spelling.
   expect(lead.timezone).toBeNull()
+  // Enterprise extension values are trimmed like department.
+  expect(lead).toMatchObject({
+    costCenter: 'CC-200',
+    division: 'Research',
+    employeeType: 'Contractor',
+  })
   expect(report).toMatchObject({
     managerExternalId: manager.id,
     name: 'SCIM formatted report',
@@ -476,6 +600,9 @@ it('projects SCIM resource IDs, preferred names and employee-number managers eve
     department: 'Platform',
     location: 'Berlin, Germany',
     timezone: 'Europe/Berlin',
+    costCenter: null,
+    division: null,
+    employeeType: null,
   })
   expect(await getPerson(db, organizationId, report.id)).toMatchObject({
     userId: null,

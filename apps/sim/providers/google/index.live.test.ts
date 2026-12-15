@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { getErrorMessage } from '@sim/utils/errors'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { StreamingExecution } from '@/executor/types'
@@ -33,6 +33,37 @@ async function check(name: string, run: () => Promise<void>) {
     })
     throw error
   }
+}
+
+/** A 16 kHz mono PCM WAV: three 440 Hz beeps of 0.25 s, each followed by 0.5 s of silence. */
+function threeBeepWav(): Buffer {
+  const sampleRate = 16_000
+  const beep = Math.round(sampleRate * 0.25)
+  const gap = Math.round(sampleRate * 0.5)
+  const samples = new Int16Array(3 * (beep + gap))
+  for (let n = 0; n < 3; n++) {
+    for (let i = 0; i < beep; i++) {
+      samples[n * (beep + gap) + i] = Math.round(
+        12_000 * Math.sin((2 * Math.PI * 440 * i) / sampleRate)
+      )
+    }
+  }
+  const data = Buffer.from(samples.buffer)
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVE', 8)
+  header.write('fmt ', 12)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(sampleRate, 24)
+  header.writeUInt32LE(sampleRate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  return Buffer.concat([header, data])
 }
 
 async function execute(request: Partial<ProviderRequest> = {}) {
@@ -118,6 +149,60 @@ describe('Google Gemini live acceptance', () => {
       })) as ProviderResponse
       expect(result.content.toLowerCase()).toContain('red')
       expect(result.tokens?.total).toBeGreaterThan(0)
+    })
+  }, 120_000)
+
+  it('watches an MP4 through the attachment pipeline', async () => {
+    await check('video', async () => {
+      const bytes = await readFile(
+        new URL('../../public/tooltips/canvas-error-notification.mp4', import.meta.url)
+      )
+      const result = (await execute({
+        messages: [
+          {
+            role: 'user',
+            content: 'Does this video show a software interface? Reply with only yes or no.',
+            files: [
+              {
+                id: 'video-fixture',
+                name: 'canvas-error-notification.mp4',
+                url: '',
+                key: '',
+                type: 'video/mp4',
+                size: bytes.length,
+                base64: bytes.toString('base64'),
+              },
+            ],
+          },
+        ],
+      })) as ProviderResponse
+      expect(result.content.toLowerCase()).toContain('yes')
+    })
+  }, 120_000)
+
+  it('hears audio typed with codec parameters through the attachment pipeline', async () => {
+    await check('audio', async () => {
+      const wav = threeBeepWav()
+      const result = (await execute({
+        messages: [
+          {
+            role: 'user',
+            content: 'How many separate beeps are in this audio? Reply with only the number.',
+            files: [
+              {
+                id: 'audio-fixture',
+                name: 'beeps.wav',
+                url: '',
+                key: '',
+                type: 'audio/wav; codecs=1',
+                size: wav.length,
+                base64: wav.toString('base64'),
+              },
+            ],
+          },
+        ],
+      })) as ProviderResponse
+      expect(result.content).toMatch(/\b(3|three)\b/i)
     })
   }, 120_000)
 

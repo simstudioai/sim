@@ -93,17 +93,11 @@ export function buildIntuneResourceUrl(path: string): string {
   return new URL(path, microsoftGraphUrl('/v1.0/')).toString()
 }
 
-/** Requires user-owned confirmation before an action that interrupts, retires, or erases a device. */
+/** Builds the Graph v1.0 URL for an action on one managed device. */
 export function buildIntuneActionUrl(
   managedDeviceId: string,
-  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire' | 'wipe',
-  confirmAction?: unknown
+  action: 'syncDevice' | 'rebootNow' | 'remoteLock' | 'retire' | 'wipe'
 ): string {
-  if (action !== 'syncDevice' && confirmAction !== true) {
-    throw new Error(
-      'Confirm the device action before rebooting, locking, retiring, or wiping a device'
-    )
-  }
   return buildIntuneResourceUrl(
     buildIntuneResourcePath('deviceManagement/managedDevices', managedDeviceId, action)
   )

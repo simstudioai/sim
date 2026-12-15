@@ -676,6 +676,22 @@ Copilot database secret key
 {{- end }}
 
 {{/*
+The Mothership reads DATABASE_URL, and its database Secret is loaded whole through envFrom, so a
+copilot.database.secretKey other than DATABASE_URL needs this explicit mapping. The bundled
+PostgreSQL's Secret always uses DATABASE_URL.
+*/}}
+{{- define "sim.copilot.databaseUrlEnv" -}}
+{{- $key := include "sim.copilot.databaseSecretKey" . -}}
+{{- if and (not .Values.copilot.postgresql.enabled) (ne $key "DATABASE_URL") }}
+- name: DATABASE_URL
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "sim.copilot.databaseSecretName" . }}
+      key: {{ $key }}
+{{- end }}
+{{- end }}
+
+{{/*
 Validate Copilot configuration
 */}}
 {{- define "sim.copilot.validate" -}}

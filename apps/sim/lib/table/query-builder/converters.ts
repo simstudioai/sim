@@ -24,13 +24,16 @@ import type {
   TablePredicate,
 } from '@/lib/table/types'
 
+function keepsTextOperand(columns: ColumnDefinition[], ref: string): boolean {
+  const type = columns.find((column) => columnMatchesRef(column, ref))?.type
+  return type === 'string' || type === 'select'
+}
+
 /**
  * Converts UI filter rules to a Filter object for API queries.
  *
- * Pass `columns` whenever they are known. A `select` value is an opaque option
- * id, and ids are caller-supplied strings — an id of `"1"`, `"true"` or
- * `"null"` would otherwise be coerced to a number/boolean/null and then compared
- * against the stored JSON string by containment, matching nothing.
+ * Pass `columns` whenever they are known. Text values and select option ids
+ * like "001" and "null" must stay strings to match their stored JSON values.
  */
 export function filterRulesToFilter(
   rules: FilterRule[],
@@ -55,8 +58,8 @@ export function filterRulesToFilter(
     // applied; the row just contributes no condition.
     if (!rule.column) continue
 
-    const isSelect = columns.find((c) => columnMatchesRef(c, rule.column))?.type === 'select'
-    const ruleValue = toRuleValue(rule.operator, rule.value, isSelect)
+    const keepAsText = keepsTextOperand(columns, rule.column)
+    const ruleValue = toRuleValue(rule.operator, rule.value, keepAsText)
     const existing = currentGroup[rule.column]
     currentGroup[rule.column] =
       existing === undefined
@@ -229,8 +232,6 @@ function parseValue(value: string, operator: string, keepAsText = false): JsonVa
       .map((part) => (keepAsText ? part : parseScalar(part)))
   }
 
-  // An opaque identifier (a select option id) must never be coerced — see
-  // `filterRulesToFilter`.
   if (keepAsText) return value
 
   // Substring/prefix/suffix matches are textual — keep the raw string so a value
@@ -361,11 +362,7 @@ export function filterRulesToPredicate(
       // A genuinely blank builder row (no column picked yet) contributes nothing.
       continue
     }
-    // A select value is an opaque option id — never scalar-coerce it (an id
-    // that happens to look numeric would silently become a number and match
-    // nothing). Same rule as filterRulesToFilter.
-    const isSelect = columns.find((c) => columnMatchesRef(c, rule.column))?.type === 'select'
-    current.push(ruleToPredicate(rule, isSelect))
+    current.push(ruleToPredicate(rule, keepsTextOperand(columns, rule.column)))
   }
   if (current.length > 0) groups.push(current)
 

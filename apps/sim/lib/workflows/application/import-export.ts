@@ -104,7 +104,6 @@ export const importWorkflow = defineAuthorizedWorkflowUseCase({
       workflow: input.workflow,
       userId: attribution.attributedUserId,
       capabilityUserId: capabilityGovernedPrincipalUserId(principal),
-      refuseHumanConfirmations: principal.kind === 'delegated' && principal.serviceId === 'copilot',
       requestId: generateRequestId(),
     })
     if (!result.success) {

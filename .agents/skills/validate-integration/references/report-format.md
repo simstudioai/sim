@@ -30,9 +30,9 @@ What belongs in each severity tier of the validation report (Step 10).
 - Optional, rarely-used field not set to `mode: 'advanced'`
 - Missing `wandConfig` on timestamp/complex fields
 - Wrong `visibility` on params (e.g., `'hidden'` instead of `'user-or-llm'`)
-- Missing `optional: true` on nullable outputs
+- Missing `nullable: true` on `T | null` outputs (`optional: true` only for fields the response may omit)
 - Opaque `type: 'json'` without property descriptions
-- Missing `.trim()` on ID fields in request URLs
+- An ID path segment in a request URL not passed through `safeUrlPathSegment` (Step 3)
 - Missing `?? null` on nullable response fields
 - Block condition array missing an operation that uses that field
 - Hardcoded scope arrays instead of using `getScopesForService()` / `getCanonicalScopesForProvider()`

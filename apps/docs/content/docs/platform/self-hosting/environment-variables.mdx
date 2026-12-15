@@ -176,7 +176,7 @@ Leave both unset for a multi-tenant app in Microsoft's global cloud.
 
 | Variable | Description |
 | --- | --- |
-| `MICROSOFT_TENANT_ID` | Tenant ID (a GUID) or verified domain of a single-tenant Entra app. Microsoft connections and Microsoft login sign in at that tenant instead of `/common`. See [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). |
+| `MICROSOFT_TENANT_ID` | Tenant ID (a GUID) or verified domain of a single-tenant Entra app. Microsoft connections and Microsoft login sign in at that tenant instead of `/common` (or `/organizations`). See [single-tenant apps](/platform/self-hosting/integrations-oauth#microsoft-single-tenant). |
 | `MICROSOFT_CLOUD` | The Microsoft cloud the tenant lives in: `global` (default, including GCC), `usgov` (GCC High), `usgov_dod` (DoD), or `china`. Any other value turns Microsoft connections and Microsoft login off, with an error in the logs, until it is corrected; other sign-in methods keep working. Microsoft login is off outside `global`. See [GCC High, DoD, and China](/platform/self-hosting/integrations-oauth#microsoft-national-clouds). |
 
 ### Keyless cloud credentials [#workload-identity]

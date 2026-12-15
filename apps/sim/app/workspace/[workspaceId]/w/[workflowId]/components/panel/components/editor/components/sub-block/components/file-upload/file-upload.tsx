@@ -42,7 +42,7 @@ import {
   useWorkspaceFileSelectionCandidates,
 } from '@/hooks/queries/workspace-files'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
-import { getProviderAttachmentMaxBytes } from '@/providers/attachments'
+import { findUnreadableAttachment, getProviderAttachmentMaxBytes } from '@/providers/attachments'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import { useWorkflowStore } from '@/stores/workflows/workflow/store'
@@ -125,8 +125,12 @@ interface FileUploadProps {
    * (providers that need a public HTTPS URL Meta can fetch, e.g. Instagram).
    */
   requiresCloudStorage?: boolean
+  /** Warn while a file is attached that the block's selected model cannot read. */
+  checksModelInputs?: boolean
   isPreview?: boolean
   previewValue?: any | null
+  /** The block's `model` in the previewed version, read in place of the live store's. */
+  previewModel?: unknown
   disabled?: boolean
   /**
    * A sibling folder field that narrows what this picker offers, and the switch
@@ -342,8 +346,10 @@ export function FileUpload({
   acceptedTypes = '*',
   multiple = false, // Default to single file for backward compatibility
   requiresCloudStorage = false,
+  checksModelInputs = false,
   isPreview = false,
   previewValue,
+  previewModel,
   disabled = false,
   folderScope,
   value: controlledValue,
@@ -385,7 +391,8 @@ export function FileUpload({
     },
     [activeWorkflowId, blockId, isControlled, onValueChange, setStoreValue, subBlockId]
   )
-  const [modelValue] = useSubBlockValue(blockId, 'model')
+  const [storeModelValue] = useSubBlockValue(blockId, 'model')
+  const modelValue = isPreview ? previewModel : storeModelValue
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([])
   const [uploadProgress, setUploadProgress] = useState(0)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -408,13 +415,24 @@ export function FileUpload({
   const value = isControlled ? controlledValue : isPreview ? previewValue : storeValue
   const filesArray = useMemo<UploadedFile[]>(() => toFileArray(value), [value])
 
-  const maxSizeInBytes = useMemo(() => {
-    const fallback = maxSize * BYTES_PER_MB
-    if (typeof modelValue !== 'string' || !modelValue) return fallback
-    // sim-auto has no provider until routed, and may route images to an inline-only model.
-    const provider = findConfiguredModelProvider(modelValue)
-    return provider ? Math.max(fallback, getProviderAttachmentMaxBytes(provider)) : fallback
-  }, [modelValue, maxSize])
+  // sim-auto has no provider until routed: it may route images to an inline-only model, and
+  // routes only to models that read what is attached.
+  const modelId = typeof modelValue === 'string' ? modelValue : ''
+  const modelProvider = useMemo(
+    () => (modelId ? findConfiguredModelProvider(modelId) : null),
+    [modelId]
+  )
+  const maxSizeInBytes = modelProvider
+    ? Math.max(maxSize * BYTES_PER_MB, getProviderAttachmentMaxBytes(modelProvider))
+    : maxSize * BYTES_PER_MB
+  // A model given by reference is only known at run time, which checks it then.
+  const unreadableFileWarning = useMemo(
+    () =>
+      checksModelInputs && modelProvider && filesArray.length > 0 && !containsReference(modelId)
+        ? findUnreadableAttachment(modelId, filesArray)
+        : null,
+    [checksModelInputs, modelProvider, modelId, filesArray]
+  )
   const sizeBudget = {
     maxFileBytes: maxSizeInBytes,
     maxTotalBytes: maxTotalSize === undefined ? undefined : maxTotalSize * BYTES_PER_MB,
@@ -979,6 +997,10 @@ export function FileUpload({
 
       {/* Error message */}
       {uploadError && <div className='mb-2 text-red-600 text-sm'>{uploadError}</div>}
+
+      {unreadableFileWarning && (
+        <p className='mb-2 text-[var(--text-error)] text-caption'>{unreadableFileWarning}</p>
+      )}
 
       {/* File list with consistent spacing - only show for multiple mode or when uploading */}
       {((hasFiles && multiple) || isUploading) && (
