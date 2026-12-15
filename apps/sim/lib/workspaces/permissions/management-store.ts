@@ -109,7 +109,7 @@ class DirectoryManagedMemberError extends HttpError {
  * is released between attempts, so three bounded waits contend better than one
  * long one and never pin a pool slot for more than this.
  */
-const PERMISSIONS_LOCK_TIMEOUT_MS = 3000
+export const PERMISSIONS_LOCK_TIMEOUT_MS = 3000
 
 /** Organization owners/admins among `userIds`, empty for a personal workspace. */
 async function loadOrgAdminTargets(
@@ -139,7 +139,7 @@ async function loadOrgAdminTargets(
  * specific reason, and once inside the transaction against the locked row. One
  * function so the two evaluations cannot drift.
  */
-function findInheritedRoleViolation(
+export function findInheritedRoleViolation(
   updates: readonly { userId: string; permissions: WorkspacePermission }[],
   state: {
     ownerId: string
@@ -488,7 +488,7 @@ export async function updateWorkspacePermissionRecords(
 /** Reconciles credential memberships after the audited permission commit. */
 export async function reconcileWorkspacePermissionCredentials(
   workspaceId: string,
-  actorId: string
+  actingUserId: string
 ) {
   /**
    * Credential membership follows workspace access, but it cannot join the
@@ -509,7 +509,7 @@ export async function reconcileWorkspacePermissionCredentials(
       await syncWorkspaceEnvCredentials({
         workspaceId,
         envKeys: wsEnvKeys,
-        actingUserId: actorId,
+        actingUserId,
       })
     }
   } catch (error) {

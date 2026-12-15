@@ -65,7 +65,23 @@ export const workspacePermissionOperations = {
 } as const
 
 export const workspaceMemberOperations = {
-  /** permission-group-exempt: members may leave; workspace administrators may remove existing collaborators. */
+  /**
+   * Sets an organization member's access to one of its workspaces, granting it
+   * without an invitation: the organization's authority over its workspaces, so
+   * only its owners and admins, or its key, may exercise it.
+   */
+  // permission-group-exempt: organization administration of workspace access; the organization admin role is the gate, as for the organization's other member administration
+  set: defineWorkspaceOperation({
+    id: 'workspaces.members.set',
+    minimumRole: 'admin',
+    minimumOrganizationRole: 'admin',
+    workspaceApiKey: 'deny',
+    capability: 'none',
+    oauthScope: 'api:write',
+    organizationApiKeyScope: 'workspace-members:write',
+    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'organization_api_key'],
+  }),
+  /** permission-group-exempt: members may leave; workspace administrators and the organization's key may remove existing collaborators. */
   remove: defineWorkspaceOperation({
     id: 'workspaces.members.remove',
     minimumRole: 'read',
@@ -73,7 +89,14 @@ export const workspaceMemberOperations = {
     capability: 'none',
     contentDelivery: 'none',
     oauthScope: 'api:write',
-    principalKinds: ['session', 'personal_api_key', 'oauth_access_token', 'delegated'],
+    organizationApiKeyScope: 'workspace-members:write',
+    principalKinds: [
+      'session',
+      'personal_api_key',
+      'oauth_access_token',
+      'organization_api_key',
+      'delegated',
+    ],
     delegatedServices: ['copilot'],
   }),
 } as const

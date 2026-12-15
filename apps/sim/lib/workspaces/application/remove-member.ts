@@ -1,5 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase, requireCurrentHumanRole } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
@@ -9,6 +10,8 @@ import { removeWorkspaceMemberRecord } from '@/lib/workspaces/permissions/member
 export interface RemoveWorkspaceMemberInput {
   workspaceId: string
   userId: string
+  /** The caller's account of the removal, recorded with the audit. */
+  context?: V2RequestContext
 }
 
 export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
@@ -21,9 +24,15 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
     allowRetired: true,
   },
   async execute({ principal, input, context }) {
-    const actorId = requirePrincipalSubjectUserId(principal)
     if (!input.userId) throw new OrchestrationError('validation', 'User ID is required')
-    if (input.userId !== actorId) {
+    /**
+     * An organization key was authorized as the organization's own authority over
+     * the workspace, which already covers removing anyone; it is no person, so it
+     * never leaves on its own.
+     */
+    const actorId =
+      principal.kind === 'organization_api_key' ? null : requirePrincipalSubjectUserId(principal)
+    if (actorId !== null && input.userId !== actorId) {
       await requireCurrentHumanRole(actorId, context, 'admin', { allowRetired: true })
     }
     return removeWorkspaceMemberRecord(
@@ -33,7 +42,7 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
       principal.kind === 'session' && input.userId === actorId ? principal.sessionId : undefined
     )
   },
-  projectAudit: ({ context, result }) => ({
+  projectAudit: ({ input, context, result }) => ({
     action: AuditAction.MEMBER_REMOVED,
     resourceType: AuditResourceType.WORKSPACE,
     resourceId: context.workspaceId,
@@ -44,6 +53,6 @@ export const removeWorkspaceMember = defineAuthorizedWorkspaceUseCase({
       : result.organizationRemoval
         ? `Removed member ${result.removedUserId} from the organization`
         : `Removed member ${result.removedUserId} from the workspace`,
-    metadata: result,
+    metadata: { ...result, requestContext: input.context ?? null },
   }),
 })

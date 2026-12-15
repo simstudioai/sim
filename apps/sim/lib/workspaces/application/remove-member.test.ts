@@ -124,7 +124,8 @@ describe('workspace member removal', () => {
 
   it('keeps the last explicit admin unless ownership will transfer', async () => {
     queueWorkspace({ userId: 'actor', role: 'admin' })
-    queueTableRows(schemaMock.permissions, [{ userId: 'actor', permissionType: 'admin' }])
+    /** No other explicit admin row. */
+    queueTableRows(schemaMock.permissions, [])
     await expect(remove('actor')).rejects.toThrow('Cannot remove the last admin')
     expect(mocks.revoke).not.toHaveBeenCalled()
   })

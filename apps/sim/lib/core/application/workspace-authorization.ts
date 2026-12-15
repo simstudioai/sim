@@ -14,7 +14,6 @@ import { SIM_CLI_CLIENT_ID } from '@/lib/auth/oauth-provider'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOAuthOperationScope } from '@/lib/core/application/oauth-authorization'
 import {
-  OrganizationApiKeyNotPermittedError,
   refuseOrganizationApiKey,
   requireOrganizationApiKeyScope,
 } from '@/lib/core/application/organization-api-key-authorization'
@@ -547,14 +546,15 @@ export async function authorizeWorkspaceOperation<C extends WorkspaceAuthorizati
      * An organization key acts with the organization's own authority over its
      * workspaces — what its owners and admins hold as derived workspace admin —
      * so it meets any `minimumRole` and `minimumOrganizationRole`, but only in a
-     * workspace its organization owns; anywhere else reads as missing. Like a
+     * workspace its organization owns. Anywhere else it has no reach at all, which
+     * every surface conceals exactly as it does a workspace that does not exist. Like a
      * workspace key it stands for no person, so no permission group applies and
      * the operation's `capability` does not either; minting the key is itself an
      * organization-admin act.
      */
     case 'organization_api_key':
       if (context.workspaceOrganizationId !== principal.organizationId) {
-        throw new OrganizationApiKeyNotPermittedError()
+        throw new NoWorkspaceAccessError()
       }
       await refuseRetiredWorkspaceWrite(context.workspaceId, operation, options)
       return

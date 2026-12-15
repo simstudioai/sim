@@ -38,7 +38,7 @@ import {
 const mocks = {
   ...hoisted,
   subscription: billingCoreMockFns.mockGetOrganizationSubscription,
-  authority: organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
+  authority: organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
   entitlement: billingSubscriptionMockFns.mockIsOrganizationFeatureEntitled,
 }
 

@@ -16,7 +16,11 @@ import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import {
+  authorizeOrganizationOperation,
+  type OrganizationContextFor,
+} from '@/lib/core/application/organization-authorization'
+import type { OrganizationOperation } from '@/lib/core/application/organization-operation'
 import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 
@@ -38,7 +42,10 @@ export function requireHostedMemberUsageLimits() {
 
 async function requireMemberUsageLimitTarget({
   input,
-}: OrganizationUseCaseContext<OrganizationMemberUsageLimitInput>) {
+}: OrganizationUseCaseContext<
+  OrganizationMemberUsageLimitInput,
+  OrganizationContextFor<OrganizationOperation>
+>) {
   requireHostedMemberUsageLimits()
   if (!(await isOrgMemberUsageLimitTarget(input.organizationId, input.userId))) {
     throw new OrchestrationError('not_found', 'Member not found')
@@ -48,7 +55,12 @@ async function requireMemberUsageLimitTarget({
 export const getOrganizationMemberUsageLimit = defineAuthorizedOrganizationUseCase({
   operation: memberUsageLimitOperations.read,
   authorizeResource: requireMemberUsageLimitTarget,
-  async execute({ input }: OrganizationUseCaseContext<OrganizationMemberUsageLimitInput>) {
+  async execute({
+    input,
+  }: OrganizationUseCaseContext<
+    OrganizationMemberUsageLimitInput,
+    OrganizationContextFor<typeof memberUsageLimitOperations.read>
+  >) {
     const [limitDollars, subscription] = await Promise.all([
       getOrgMemberUsageLimit(input.organizationId, input.userId),
       getOrganizationSubscription(input.organizationId),

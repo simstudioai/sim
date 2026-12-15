@@ -30,7 +30,7 @@ class MockOrganizationDelegationAuthorizationError extends Error {
 
 /**
  * Controllable mock functions for `@/lib/core/application/organization-authorization`.
- * Both are bare `vi.fn()`s (resolve `undefined`); set the membership context per test.
+ * All are bare `vi.fn()`s (resolve `undefined`); set the membership context per test.
  *
  * @example
  * ```ts
@@ -44,6 +44,7 @@ class MockOrganizationDelegationAuthorizationError extends Error {
 export const organizationAuthorizationMockFns = {
   mockRequireOrganizationMembership: vi.fn(),
   mockAuthorizeOrganizationOperation: vi.fn(),
+  mockAuthorizeOrganizationAuthority: vi.fn(),
 }
 
 /**
@@ -60,4 +61,6 @@ export const organizationAuthorizationMock = {
   requireOrganizationMembership: organizationAuthorizationMockFns.mockRequireOrganizationMembership,
   authorizeOrganizationOperation:
     organizationAuthorizationMockFns.mockAuthorizeOrganizationOperation,
+  authorizeOrganizationAuthority:
+    organizationAuthorizationMockFns.mockAuthorizeOrganizationAuthority,
 }

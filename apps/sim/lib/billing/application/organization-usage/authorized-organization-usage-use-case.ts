@@ -11,13 +11,13 @@ import {
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
 import type { BillingEntity } from '@/lib/billing/core/usage-log'
 import { ForbiddenOperationError, type OperationUseCase } from '@/lib/core/application'
-import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
+import { refuseOrganizationApiKey } from '@/lib/core/application/organization-api-key-authorization'
+import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { isUsageMonitoringEnabled } from '@/lib/core/config/env-flags'
 
 export interface AuthorizedOrganizationUsageContext {
   organizationId: string
   billingEntity: BillingEntity
-  actorUserId: string
   /**
    * Resolved once per request and shared by every query in the use case. Re-resolving
    * per query is how the tiles, the chart, and the event log would come to describe
@@ -43,6 +43,7 @@ function requireOrganizationUsagePrincipal(
   operation: OrganizationUsageOperation
 ): asserts principal is OrganizationUsagePrincipal {
   if (!operation.principalKinds.some((kind) => kind === principal.kind)) {
+    refuseOrganizationApiKey(principal)
     throw new ForbiddenOperationError(
       'PRINCIPAL_KIND_NOT_PERMITTED',
       `Principal kind ${principal.kind} cannot perform operation ${operation.id}`
@@ -52,7 +53,8 @@ function requireOrganizationUsagePrincipal(
 
 /**
  * Organization-wide usage requires admin or owner authority, current credential policy,
- * and usage-monitoring entitlement. Workspace admin authority alone is insufficient.
+ * and usage-monitoring entitlement. Workspace admin authority alone is insufficient. An
+ * organization API key stands in for that authority on the operations that admit it.
  */
 export function defineAuthorizedOrganizationUsageUseCase<
   const O extends OrganizationUsageOperation,
@@ -66,11 +68,8 @@ export function defineAuthorizedOrganizationUsageUseCase<
       const organizationId = definition.organizationId(input)
       const billingEntity: BillingEntity = { type: 'organization', id: organizationId }
 
-      const { userId: actorUserId } = await authorizeOrganizationOperation(
-        principal,
-        definition.operation,
-        { organizationId }
-      )
+      /** A member with admin authority, or an organization key the operation admits. */
+      await authorizeOrganizationAuthority(principal, definition.operation, { organizationId })
 
       /**
        * One call covers both the plan and the deployment: with billing on it checks
@@ -99,7 +98,7 @@ export function defineAuthorizedOrganizationUsageUseCase<
       return definition.execute({
         principal,
         input,
-        context: { organizationId, billingEntity, actorUserId, period, subscription },
+        context: { organizationId, billingEntity, period, subscription },
       })
     },
   }

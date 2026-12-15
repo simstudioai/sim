@@ -7,6 +7,7 @@ import {
   organizationRoleSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -175,41 +176,12 @@ const v2CreateOrganizationInvitationBodySchema = z
   })
   .strict()
 
-const v2OrganizationWorkspaceRequestContextSchema = z
-  .object({
-    externalRef: z
-      .string()
-      .trim()
-      .min(1, 'context.externalRef cannot be empty')
-      .max(200, 'context.externalRef cannot exceed 200 characters')
-      .optional()
-      .describe(
-        'Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference and the same body returns the workspace it created; a different body, or a reference whose workspace was deleted, returns 409.'
-      ),
-    reason: z
-      .string()
-      .trim()
-      .max(2000, 'context.reason cannot exceed 2000 characters')
-      .optional()
-      .describe('Why the workspace is being created. Stored with the audit record.'),
-    approvedBy: z
-      .string()
-      .trim()
-      .max(320, 'context.approvedBy cannot exceed 320 characters')
-      .optional()
-      .describe(
-        'Who approved the request, as your system names them. Stored with the audit record.'
-      ),
-    evidence: z
-      .array(
-        z.string().trim().min(1).max(2048, 'Each evidence entry cannot exceed 2048 characters')
-      )
-      .max(20, 'context.evidence cannot have more than 20 entries')
-      .optional()
-      .describe('Links or notes supporting the request. Stored with the audit record.'),
-  })
-  .strict()
-  .describe('The request this workspace fulfils. Every field is optional.')
+const v2OrganizationWorkspaceRequestContextSchema = v2RequestContextSchema({
+  externalRef:
+    'Your reference for the request this fulfils, such as an approval or ticket identifier. Unique within the organization: repeating a call with the same reference and the same body returns the workspace it created; a different body, or a reference whose workspace was deleted, returns 409.',
+  reason: 'Why the workspace is being created. Stored with the audit record.',
+  context: 'The request this workspace fulfils. Every field is optional.',
+})
 
 const v2CreateOrganizationWorkspaceBodySchema = z
   .object({
