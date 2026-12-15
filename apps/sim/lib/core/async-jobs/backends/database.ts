@@ -4,7 +4,7 @@ import { toError } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
 import { omit } from '@sim/utils/object'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
-import { getRecordedJobFailureError } from '@/lib/core/async-jobs/recorded-failure'
+import { getRecordedJobFailure } from '@/lib/core/async-jobs/recorded-failure'
 import {
   AsyncJobEnqueueError,
   type EnqueueOptions,
@@ -32,9 +32,7 @@ type Runner = NonNullable<EnqueueOptions['runner']>
 
 function rowToJob(row: AsyncJobRow): Job {
   const recordedFailure =
-    row.status === JOB_STATUS.COMPLETED
-      ? getRecordedJobFailureError(row.type, row.output)
-      : undefined
+    row.status === JOB_STATUS.COMPLETED ? getRecordedJobFailure(row.type, row.output) : undefined
   return {
     id: row.id,
     type: row.type as JobType,
@@ -45,7 +43,8 @@ function rowToJob(row: AsyncJobRow): Job {
     completedAt: row.completedAt ?? undefined,
     attempts: row.attempts,
     maxAttempts: row.maxAttempts,
-    error: recordedFailure ?? row.error ?? undefined,
+    error: recordedFailure?.error ?? row.error ?? undefined,
+    errorWrittenBySim: recordedFailure?.writtenBySim,
     // markJobFailed never writes an output, so a failed row reads back null.
     output: recordedFailure === undefined ? (row.output as unknown) : null,
     metadata: (row.metadata ?? {}) as JobMetadata,

@@ -7,7 +7,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { taskContext } from '@trigger.dev/core/v3'
 import { ApiError, runs, tasks, type TriggerOptions } from '@trigger.dev/sdk'
 import { eq } from 'drizzle-orm'
-import { getRecordedJobFailureError } from '@/lib/core/async-jobs/recorded-failure'
+import { getRecordedJobFailure } from '@/lib/core/async-jobs/recorded-failure'
 import { resolveTriggerRegion } from '@/lib/core/async-jobs/region'
 import { measureTriggerAcceptance } from '@/lib/core/async-jobs/trigger-acceptance'
 import {
@@ -543,7 +543,7 @@ export class TriggerDevJobQueue implements JobQueueBackend {
       const runStatus = mapTriggerDevStatus(run.status)
       const recordedFailure =
         runStatus === JOB_STATUS.COMPLETED
-          ? getRecordedJobFailureError(run.taskIdentifier, run.output)
+          ? getRecordedJobFailure(run.taskIdentifier, run.output)
           : undefined
       const status = recordedFailure === undefined ? runStatus : JOB_STATUS.FAILED
 
@@ -557,7 +557,8 @@ export class TriggerDevJobQueue implements JobQueueBackend {
         completedAt: resolveRunCompletedAt(run.finishedAt, run.updatedAt, status),
         attempts: run.attemptCount ?? 1,
         maxAttempts: 3,
-        error: recordedFailure ?? run.error?.message,
+        error: recordedFailure?.error ?? run.error?.message,
+        errorWrittenBySim: recordedFailure?.writtenBySim,
         output: recordedFailure === undefined ? (run.output as unknown) : undefined,
         metadata,
       }

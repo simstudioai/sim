@@ -100,6 +100,8 @@ const jobStatusResponseSchema = z
     taskId: z.string(),
     status: jobStatusSchema,
     metadata: z.record(z.string(), z.unknown()).nullable().optional(),
+    /** The run a workflow job executes, whose log holds what a fixed `error` leaves out. */
+    executionId: z.string().optional(),
     output: z.unknown().optional(),
     error: z.string().optional(),
   })

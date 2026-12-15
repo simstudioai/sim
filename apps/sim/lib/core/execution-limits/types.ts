@@ -195,6 +195,16 @@ export function getTimeoutErrorMessage(timeoutMs?: number): string {
   return 'Execution timed out'
 }
 
+const TIMEOUT_ERROR_MESSAGE = /^Execution timed out(?: after \d+ (?:minutes?|seconds))?$/
+
+/**
+ * Whether `text` is exactly a message {@link getTimeoutErrorMessage} writes, which holds no value
+ * a run resolved.
+ */
+export function isTimeoutErrorMessage(text: string): boolean {
+  return TIMEOUT_ERROR_MESSAGE.test(text)
+}
+
 /**
  * Helper to create an AbortController with timeout handling.
  * Centralizes the timeout abort pattern used across execution paths.

@@ -1,5 +1,4 @@
 import { createLogger } from '@sim/logger'
-import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { task, timeout } from '@trigger.dev/sdk'
 import {
@@ -7,6 +6,7 @@ import {
   billingAttributionsEqual,
   type BillingAttributionSnapshot,
 } from '@/lib/billing/core/attribution'
+import { RESUME_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
 import { logFailureOnce } from '@/lib/core/errors/failure-log'
 import {
   capExecutionTimeoutMs,
@@ -276,7 +276,9 @@ type CellWriters = {
   cellOnBlockComplete: WorkflowCellProgressWriter['onBlockComplete']
   writeCellTerminal: (
     status: 'completed' | 'error' | 'cancelled' | 'paused',
-    error: string | null
+    error: string | null,
+    /** Stands in for the error text of every block that failed. */
+    blockErrorReason?: string
   ) => Promise<void>
 }
 
@@ -342,12 +344,16 @@ async function buildResumeCellWriters(
 
   const cellOnBlockComplete = progressWriter.onBlockComplete
 
-  const writeCellTerminal = async (
-    status: 'completed' | 'error' | 'cancelled' | 'paused',
-    error: string | null
+  const writeCellTerminal: CellWriters['writeCellTerminal'] = async (
+    status,
+    error,
+    blockErrorReason
   ) => {
     await progressWriter.finish()
-    const blockErrors = progressWriter.getBlockErrors()
+    const recordedBlockErrors = progressWriter.getBlockErrors()
+    const blockErrors = blockErrorReason
+      ? Object.fromEntries(Object.keys(recordedBlockErrors).map((id) => [id, blockErrorReason]))
+      : recordedBlockErrors
     const terminal: RowExecutionMetadata =
       status === 'paused'
         ? {
@@ -390,12 +396,14 @@ async function buildResumeCellWriters(
  * partial `running` state. Mirror what the failed attempt left the execution
  * as: a pause that stayed resumable goes back to paused, a failed execution
  * fails the cell, and a run that completed before a later step threw
- * completes it.
+ * completes it. A failed cell shows a fixed reason in place of its error and
+ * every block's error, whose text can repeat a value the run resolved; its
+ * execution id leads to the run log. Errors the cell writer saved while blocks
+ * ran are replaced only here, at the end.
  */
 async function writeFailedResumeCellTerminal(
   writers: CellWriters,
-  outcome: FailedResumeOutcome,
-  error: unknown
+  outcome: FailedResumeOutcome
 ): Promise<void> {
   switch (outcome) {
     case 'pause_retained':
@@ -405,7 +413,7 @@ async function writeFailedResumeCellTerminal(
       await writers.writeCellTerminal('completed', null)
       return
     case 'execution_failed':
-      await writers.writeCellTerminal('error', getErrorMessage(error, 'Resume execution failed'))
+      await writers.writeCellTerminal('error', RESUME_FAILED_REASON, RESUME_FAILED_REASON)
       return
   }
 }
@@ -427,8 +435,8 @@ async function runResumeAndCellTerminal(
     resumeInput: payload.resumeInput,
     userId: payload.userId,
     onBlockComplete: writers.cellOnBlockComplete,
-    onAttemptFailed: async (outcome, error) => {
-      await writeFailedResumeCellTerminal(writers, outcome, error)
+    onAttemptFailed: async (outcome) => {
+      await writeFailedResumeCellTerminal(writers, outcome)
       /** Only a cell saved as completed may start its downstream groups. */
       if (outcome === 'execution_completed') onCompletedBeforeFailure?.()
     },

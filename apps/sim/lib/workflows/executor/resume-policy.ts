@@ -7,7 +7,7 @@ import {
   type AdmissionFailureLike,
   isReservationHeadroomDenial,
 } from '@/lib/core/admission/transient-failure'
-import type { Job } from '@/lib/core/async-jobs/types'
+import { RESUME_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
 import type { ExecutionMetadata } from '@/executor/execution/types'
 import type { ExecutionResumer } from '@/executor/types'
 
@@ -29,8 +29,6 @@ export const AUTOMATIC_RESUME_INTERVENTION_PREFIX =
   'Automatic resume requires manual intervention: '
 /** Recorded in the run log when a resume failed before the run recorded an error of its own. */
 export const RESUME_UNRECORDED_FAILURE = 'Sim could not finish resuming this run.'
-/** Stands in for an error Sim did not write, which can repeat a value the run resolved. */
-export const RESUME_FAILED_REASON = 'The resume failed. Open the run log for details.'
 
 /**
  * Why an automatic resume was not admitted, which decides how long Sim keeps retrying it:
@@ -140,16 +138,6 @@ export function readableResumeReason(
   return reason.startsWith(AUTOMATIC_RESUME_INTERVENTION_PREFIX)
     ? `${AUTOMATIC_RESUME_INTERVENTION_PREFIX}${RESUME_FAILED_REASON}`
     : RESUME_FAILED_REASON
-}
-
-/**
- * A background job's error as a reader may see it. A resume job rejects with whatever its run
- * threw, so its stored text is never returned, whatever status the job has.
- */
-export function readableJobError(job: Pick<Job, 'type' | 'status' | 'error'>): string | undefined {
-  if (job.type !== 'resume-execution') return job.error
-  if (job.status === 'cancelled') return 'Cancelled'
-  return job.status === 'failed' || job.error ? RESUME_FAILED_REASON : undefined
 }
 
 export function normalizeAutomaticResumeWaitingReason(reason: string): string {

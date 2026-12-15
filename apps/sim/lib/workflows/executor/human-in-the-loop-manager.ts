@@ -8,6 +8,7 @@ import type { Edge } from '@xyflow/react'
 import { and, asc, desc, eq, inArray, lt, type SQL, sql } from 'drizzle-orm'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { assertBillingAttributionSnapshot } from '@/lib/billing/core/attribution'
+import { RESUME_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
 import { logFailureOnce, markFailureKind } from '@/lib/core/errors/failure-log'
 import {
   createTimeoutAbortController,
@@ -66,7 +67,6 @@ import {
   normalizeAutomaticResumeWaitingReason,
   readableResumeReason,
   resolveAutomaticResumeAdmissionFailure,
-  RESUME_FAILED_REASON,
   RESUME_UNRECORDED_FAILURE,
   resumerOf,
 } from '@/lib/workflows/executor/resume-policy'

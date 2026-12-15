@@ -20,6 +20,7 @@ import {
   JOB_STATUS,
   MAX_JOB_DURATION_SECONDS,
   MIN_JOB_DURATION_SECONDS,
+  STALE_PENDING_JOB_ERROR,
   TERMINAL_JOB_STATUSES,
 } from '@/lib/core/async-jobs'
 import {
@@ -602,7 +603,7 @@ export async function runCleanupStaleExecutions() {
           .set({
             status: JOB_STATUS.FAILED,
             completedAt: new Date(),
-            error: `Job terminated: stuck in pending state for more than ${JOB_PENDING_RETENTION_HOURS} hours (never started)`,
+            error: STALE_PENDING_JOB_ERROR,
             updatedAt: new Date(),
           })
           .where(and(stalePendingPredicate, inArray(asyncJobs.id, candidateIds)))

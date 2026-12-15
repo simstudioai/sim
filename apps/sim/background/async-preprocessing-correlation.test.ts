@@ -705,11 +705,13 @@ describe('async preprocessing correlation threading', () => {
     ])('completes the job for a $statusCode $message that never started a log', async (error) => {
       loggingSessionMockFns.mockHasCompleted.mockReturnValueOnce(false)
 
+      /** Sim's copy lets job readers see the refusal, which has no run log to point to. */
       await expect(runRejected(error)).resolves.toMatchObject({
         success: false,
         workflowId: 'workflow-1',
         executionId: 'execution-rejected',
         error: error.message,
+        writtenBySim: true,
       })
     })
 
@@ -741,6 +743,7 @@ describe('async preprocessing correlation threading', () => {
         workflowId: 'workflow-1',
         executionId: 'execution-rejected',
         error: error.message,
+        writtenBySim: true,
       })
       expect(loggingSessionMockFns.mockSafeCompleteWithError).toHaveBeenCalledWith(
         expect.objectContaining({ error: expect.objectContaining({ message: error.message }) })
