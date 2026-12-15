@@ -71,5 +71,6 @@ export function processCodeFailure(result: SandboxCommandResult): SandboxCodeRes
     stdout: result.stdout,
     stderr: result.stderr,
     error: { name, value, traceback },
+    exitCode: result.exitCode,
   }
 }
