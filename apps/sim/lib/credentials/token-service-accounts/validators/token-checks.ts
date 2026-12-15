@@ -927,15 +927,16 @@ export const validateGranolaServiceAccount = tokenCheckValidator({
 })
 
 /**
- * Hex's list-projects endpoint (the one the Hex tools call) answers 200 for a valid token and 401
- * otherwise, on the hex.tech host of the token's workspace.
+ * Hex's Me endpoint needs no scope, so it answers 200 for any valid personal or workspace token
+ * (including one scoped only to users, groups, or data connections) and 401 otherwise, on the
+ * hex.tech host of the token's workspace.
  */
 export const validateHexServiceAccount = tokenCheckValidator({
   serviceLabel: 'Hex',
   domain: ({ domain }) => normalizeHexHost(domain),
   defaultDomain: DEFAULT_HEX_HOST,
   request: ({ apiToken, domain }) => ({
-    url: `${hexApiBase(domain)}/projects?limit=1`,
+    url: `${hexApiBase(domain)}/users/me`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
 })

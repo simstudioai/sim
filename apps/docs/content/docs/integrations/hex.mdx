@@ -226,7 +226,7 @@ Get metadata and details for a specific Hex project by its ID.
 | `title` | string | Project title |
 | `description` | string | Project description |
 | `status` | object | Project status |
-|   ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|   ↳ `name` | string | Workspace status name |
 | `type` | string | Project type \(PROJECT or COMPONENT\) |
 | `creator` | object | Project creator |
 |   ↳ `email` | string | Creator email |
@@ -449,7 +449,7 @@ List all projects in your Hex workspace with optional filtering by status.
 | --------- | ---- | -------- | ----------- |
 | `limit` | number | No | Maximum number of projects to return \(1-100, default: 25\) |
 | `includeArchived` | boolean | No | Include archived projects in results |
-| `statusFilter` | string | No | Filter by status: PUBLISHED, DRAFT, or ALL |
+| `statusFilter` | string | No | Only return projects with this workspace status name |
 | `includeComponents` | boolean | No | Include components in results |
 | `includeTrashed` | boolean | No | Include trashed projects in results |
 | `creatorEmail` | string | No | Filter by creator email |
@@ -470,7 +470,7 @@ List all projects in your Hex workspace with optional filtering by status.
 |   ↳ `title` | string | Project title |
 |   ↳ `description` | string | Project description |
 |   ↳ `status` | object | Project status |
-|     ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|     ↳ `name` | string | Workspace status name |
 |   ↳ `type` | string | Project type \(PROJECT or COMPONENT\) |
 |   ↳ `creator` | object | Project creator |
 |     ↳ `email` | string | Creator email |
@@ -629,7 +629,7 @@ Update a Hex project status label (e.g., endorsement or custom workspace statuse
 | `title` | string | Project title |
 | `description` | string | Project description |
 | `status` | object | Updated project status |
-|   ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|   ↳ `name` | string | Workspace status name |
 | `type` | string | Project type \(PROJECT or COMPONENT\) |
 | `creator` | object | Project creator |
 |   ↳ `email` | string | Creator email |
