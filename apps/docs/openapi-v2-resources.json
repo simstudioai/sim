@@ -27288,6 +27288,11 @@
                 "minimum": 1,
                 "maximum": 5000000,
                 "description": "Physical data records, excluding headers and empty lines. Must be between parts and parts × 5,000."
+              },
+              "format": {
+                "description": "For group sources, send project_path,user_ids in every part with space-separated reader IDs. Omit for project_path,user_id.",
+                "type": "string",
+                "const": "project-readers"
               }
             },
             "required": ["filename", "parts", "rowCount"],
@@ -27340,7 +27345,7 @@
           "content": {
             "type": "string",
             "minLength": 1,
-            "description": "Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part."
+            "description": "Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional."
           }
         },
         "required": ["field", "content"],

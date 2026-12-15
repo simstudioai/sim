@@ -93,37 +93,45 @@ describe('Search permission CSV upload', () => {
     expect(result.stderr).not.toContain('quoting')
   })
 
-  it('splits multibyte records by bytes before the row limit without corrupting quoted fields', async () => {
-    const content = `${'項'.repeat(500)},"quoted"\nline`
-    const row = `"${content.replaceAll('"', '""')}",42\n`
-    const parts: string[] = []
-    const result = await runEmbeddedCli(
-      args,
-      {
-        ...identity,
-        transport: async (url, init) => {
-          const path = String(url)
-          if (path.endsWith('/discoveries'))
-            return Response.json({ data: { status: 'ready', projects: 0 } })
-          const body = JSON.parse(String(init?.body ?? '{}'))
-          if (path.endsWith('/imports')) return Response.json({ data: { id: 'import-1' } })
-          if (path.endsWith('/complete')) return Response.json({ data: { revision: 8 } })
-          if (body.field === 'projectPermissions') parts.push(body.content)
-          return Response.json({ data: { nextPart: Number(path.split('/').at(-1)) + 1 } })
+  it.each([false, true])(
+    'preserves complete records across byte splits (compact: %s)',
+    async (compact) => {
+      const content = `${'項'.repeat(500)},"quoted"\nline`
+      const header = compact ? 'project_path,user_ids\n' : 'project_path,user_id\n'
+      const row = compact
+        ? `team/repo,${Array.from({ length: 4000 }, (_, i) => i + 1).join(' ')}\n`
+        : `"${content.replaceAll('"', '""')}",42\n`
+      const data = row.repeat(compact ? 70 : 800)
+      const parts: string[] = []
+      const result = await runEmbeddedCli(
+        args,
+        {
+          ...identity,
+          transport: async (url, init) => {
+            const path = String(url)
+            if (path.endsWith('/discoveries'))
+              return Response.json({ data: { status: 'ready', projects: 0 } })
+            const body = JSON.parse(String(init?.body ?? '{}'))
+            if (path.endsWith('/imports')) {
+              expect(body.projectPermissions.format).toBe(compact ? 'project-readers' : undefined)
+              return Response.json({ data: { id: 'import-1' } })
+            }
+            if (path.endsWith('/complete')) return Response.json({ data: { revision: 8 } })
+            if (body.field === 'projectPermissions') parts.push(body.content)
+            return Response.json({ data: { nextPart: Number(path.split('/').at(-1)) + 1 } })
+          },
         },
-      },
-      {
-        openFile: async (path) =>
-          snapshot(path === 'users.csv' ? '42,p@example.com\n' : row.repeat(800), async () => {}),
-      }
-    )
-    expect(result.exitCode, result.stderr).toBe(0)
-    expect(parts).toHaveLength(2)
-    expect(parts.every((part) => Buffer.byteLength(part) <= 1024 * 1024)).toBe(true)
-    expect(parts.map((part) => part.slice('project_path,user_id\n'.length)).join('')).toBe(
-      row.repeat(800)
-    )
-  })
+        {
+          openFile: async (path) =>
+            snapshot(path === 'users.csv' ? '42,p@example.com\n' : header + data, async () => {}),
+        }
+      )
+      expect(result.exitCode, result.stderr).toBe(0)
+      expect(parts).toHaveLength(2)
+      expect(parts.every((part) => Buffer.byteLength(part) <= 1024 * 1024)).toBe(true)
+      expect(parts.map((part) => part.slice(header.length)).join('')).toBe(data)
+    }
+  )
 
   it('retries identical committed parts and a lost completion response without opening another import', async () => {
     const calls: { path: string; body: string }[] = []

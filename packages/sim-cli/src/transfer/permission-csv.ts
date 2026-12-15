@@ -28,6 +28,7 @@ interface CsvManifest {
   filename: string
   rowCount: number
   parts: number
+  format?: 'project-readers'
 }
 
 async function* snapshotChunks(stream: ReadableStream<Uint8Array>, signal?: AbortSignal) {
@@ -131,7 +132,8 @@ export async function stagePermissionCsvs(
           yield decodeText()
         }
         const definition = CSV_PROVIDERS[provider][field]
-        const header = `${definition.header.join(',')}\n`
+        let compact = false
+        let header = `${definition.header.join(',')}\n`
         let content = header
         let partBytes = Buffer.byteLength(header)
         let partRows = 0
@@ -149,7 +151,7 @@ export async function stagePermissionCsvs(
           bom: true,
           trim: true,
           skip_empty_lines: true,
-          max_record_size: 8192,
+          max_record_size: field === 'projectPermissions' ? PART_BYTES : 8192,
         })
         const decoded = Readable.from(decode())
         decoded.on('error', (error) => parser.destroy(error))
@@ -158,7 +160,21 @@ export async function stagePermissionCsvs(
         try {
           const records: AsyncIterable<string[]> = parser
           for await (const row of records) {
-            if (row.length !== 2 || row.some((cell) => cell.length > 4096))
+            if (
+              first &&
+              field === 'projectPermissions' &&
+              row.length === 2 &&
+              row[0].trim() === 'project_path' &&
+              row[1].trim() === 'user_ids'
+            ) {
+              compact = true
+              first = false
+              header = 'project_path,user_ids\n'
+              content = header
+              partBytes = Buffer.byteLength(header)
+              continue
+            }
+            if (row.length !== 2 || row[0].length > 4096 || (!compact && row[1].length > 4096))
               throw new SimApiError(
                 `${field}: expected two CSV columns of at most 4,096 characters.`,
                 0
@@ -169,10 +185,13 @@ export async function stagePermissionCsvs(
             }
             first = false
             rowCount++
-            if (rowCount > definition.maxRows)
-              throw new SimApiError(`${field}: exceeds ${definition.maxRows} data records.`, 0)
+            const maxRows = compact ? 50_000 : definition.maxRows
+            if (rowCount > maxRows)
+              throw new SimApiError(`${field}: exceeds ${maxRows} data records.`, 0)
             const record = `${row.map((cell) => (/[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell)).join(',')}\n`
             const bytes = Buffer.byteLength(record)
+            if (bytes + Buffer.byteLength(header) > PART_BYTES)
+              throw new SimApiError(`${field}: a CSV record exceeds the part size limit.`, 0)
             if (partRows === PART_ROWS || partBytes + bytes > PART_BYTES) {
               await save()
               content = header
@@ -192,7 +211,12 @@ export async function stagePermissionCsvs(
           throw new SimApiError(`${field}: input changed during staging. Rerun the export.`, 0)
         if (!rowCount) throw new SimApiError(`${field}: at least one data record is required.`, 0)
         await save()
-        manifest[field] = { filename, rowCount, parts: parts.length - startPart }
+        manifest[field] = {
+          filename,
+          rowCount,
+          parts: parts.length - startPart,
+          ...(compact ? { format: 'project-readers' as const } : {}),
+        }
       } catch (error) {
         if (signal?.aborted || snapshot?.signal?.aborted)
           throw new SimApiError('Permission CSV upload cancelled.', 0)

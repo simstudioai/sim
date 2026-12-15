@@ -3,6 +3,7 @@ import { knowledgeBase, knowledgeConnector } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import type { ResourceScope } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
+import { connectorIndexingCondition } from '@/lib/knowledge/connectors/indexing-policy'
 import { activeConnectorPermissionGrants } from '@/lib/knowledge/connectors/permission-store'
 import { connectorPermissionGroupToken } from '@/lib/knowledge/connectors/permission-tokens'
 
@@ -20,6 +21,8 @@ export async function loadConnectorPermissionGroupTokens(
     .where(
       and(
         eq(grant.subjectToken, subjectToken),
+        // Live Search checks grants directly. Expanding them here adds every project to indexed ACL queries.
+        connectorIndexingCondition(),
         eq(knowledgeConnector.accessMode, 'admin'),
         eq(knowledgeConnector.accessRewritePending, false),
         resourceScopeCondition(knowledgeBase, scope),

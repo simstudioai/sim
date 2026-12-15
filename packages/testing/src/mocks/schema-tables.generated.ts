@@ -2162,11 +2162,13 @@ export const GENERATED_SCHEMA_TABLES = {
     'partDigests',
     'userRows',
     'projectRows',
+    'readerCount',
     'bytes',
     'completedRevision',
     'expiresAt',
   ],
   knowledgeConnectorPermissionImportIdentity: ['importId', 'userId', 'subjectToken'],
+  knowledgeConnectorPermissionImportReaders: ['importId', 'projectPath', 'groupKey', 'userIds'],
   knowledgeConnectorPermissionImportGrant: ['importId', 'projectPath', 'userId', 'groupKey'],
   knowledgeConnectorMember: [
     'id',

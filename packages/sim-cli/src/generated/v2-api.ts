@@ -4710,6 +4710,7 @@ export type CreateSourcePermissionImportBody = {
     filename: string
     parts: number
     rowCount: number
+    format?: 'project-readers'
   }
   discoveryId?: string
 }
@@ -29089,7 +29090,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part.',
+          'Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional.',
       },
     },
   },
