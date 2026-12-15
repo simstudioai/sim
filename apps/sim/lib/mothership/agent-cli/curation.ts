@@ -23,7 +23,10 @@ import { getBlockOutputs } from '@/lib/workflows/blocks/outputs'
 import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import {
+  resolveDeploymentDefaultModel,
+  resolvePiDefaultModel,
+} from '@/providers/deployment-default-model'
 import { isAutoModel } from '@/providers/models'
 
 export interface CurationViewer {
@@ -78,12 +81,33 @@ async function curatePermittedBlockDetail(
   }
 }
 
+/** {@link withViewerModelDefault} for a block whose model field draws on the full catalog. */
+function viewerCatalogModelDefault(
+  blockId: string,
+  declaredDefault: string,
+  config: PermissionGroupConfig | null
+): string {
+  const groupDefault = blockId === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
+  const startsOnBuiltInDefault =
+    declaredDefault === DEFAULT_BLOCK_MODEL || isAutoModel(declaredDefault)
+  const fallbackDefault = startsOnBuiltInDefault
+    ? resolveDeploymentDefaultModel()
+    : DEFAULT_BLOCK_MODEL
+  const publishedDefault =
+    declaredDefault === DEFAULT_BLOCK_MODEL ? fallbackDefault : declaredDefault
+  return (
+    groupDefault ??
+    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : fallbackDefault)
+  )
+}
+
 /**
  * The model a new block of this viewer's actually starts on, as block creation decides it
  * (`createBlockFromParams`): the group's Agent default, then the published default unless
  * the group denies it. A field that starts on the built-in default (or on Auto, which only those
- * fields offer) takes the deployment's default for both; a block with its own default, such as
- * Pi, falls back to the built-in one, which its narrower model list supports.
+ * fields offer) takes the deployment's default for both. Pi, whose narrower model list has its
+ * own default, takes the first Pi model the deployment and the group both allow
+ * (`resolvePiDefaultModel`), keeping its declared default when there is none.
  */
 function withViewerModelDefault(
   detail: V2BlockDetail,
@@ -91,17 +115,10 @@ function withViewerModelDefault(
 ): V2BlockDetail {
   const field = detail.inputSchema.find((candidate) => candidate.id === 'model')
   if (typeof field?.defaultValue !== 'string') return detail
-  const groupDefault = detail.id === 'agent' ? resolveAvailableAgentDefaultModel(config) : null
-  const startsOnBuiltInDefault =
-    field.defaultValue === DEFAULT_BLOCK_MODEL || isAutoModel(field.defaultValue)
-  const fallbackDefault = startsOnBuiltInDefault
-    ? resolveDeploymentDefaultModel()
-    : DEFAULT_BLOCK_MODEL
-  const publishedDefault =
-    field.defaultValue === DEFAULT_BLOCK_MODEL ? fallbackDefault : field.defaultValue
   const viewerDefault =
-    groupDefault ??
-    (createModelAccessGate(config)(publishedDefault) ? publishedDefault : fallbackDefault)
+    detail.id === 'pi'
+      ? (resolvePiDefaultModel(createModelAccessGate(config)) ?? field.defaultValue)
+      : viewerCatalogModelDefault(detail.id, field.defaultValue, config)
   if (viewerDefault === field.defaultValue) return detail
   return {
     ...detail,

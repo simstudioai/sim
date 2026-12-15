@@ -2,9 +2,10 @@ import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { workflow } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { findCause, toError } from '@sim/utils/errors'
+import { isRecordLike } from '@sim/utils/object'
 import { eq } from 'drizzle-orm'
-import type OpenAI from 'openai'
-import { getBYOKKey } from '@/lib/api-key/byok'
+import { getApiKeyWithBYOK, getBYOKKey } from '@/lib/api-key/byok'
 import {
   type BillingAttributionSnapshot,
   checkAttributedBillingBlocks,
@@ -12,13 +13,14 @@ import {
   resolveBillingAttribution,
   toBillingContext,
 } from '@/lib/billing/core/attribution'
+import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
+import { getRotatingApiKey, hasRotatingApiKey } from '@/lib/core/config/api-keys'
 import { env } from '@/lib/core/config/env'
-import { getCostMultiplier, isBillingEnabled } from '@/lib/core/config/env-flags'
-import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
-import { scopedOutboundFetch } from '@/lib/core/network/outbound-fetch.server'
+import { getCostMultiplier, isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enrichSandboxCapabilities } from '@/lib/execution/remote-sandbox/wand-enricher'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
@@ -29,49 +31,127 @@ import {
   type ActiveWorkspaceApplicationContext,
   resolveActiveWorkspaceApplicationContext,
 } from '@/lib/workspaces/application/context'
-import { extractResponseText, parseResponsesUsage } from '@/providers/openai/utils'
-import { getModelPricing } from '@/providers/utils'
+import type { StreamingExecution } from '@/executor/types'
+import { executeProviderRequest } from '@/providers'
+import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { projectStreamingExecutionToByteStream } from '@/providers/stream-pump'
+import type { Message, ProviderId, ProviderResponse } from '@/providers/types'
+import { getModelPricing, getProviderFromModel } from '@/providers/utils'
 
 const logger = createLogger('WandGenerate')
 
-const azureApiKey = env.AZURE_OPENAI_API_KEY
-const azureEndpoint = env.AZURE_OPENAI_ENDPOINT
-const azureApiVersion = env.AZURE_OPENAI_API_VERSION
-const wandModelName = env.WAND_OPENAI_MODEL_NAME || 'gpt-4o'
-const openaiApiKey = env.OPENAI_API_KEY
+/**
+ * The model wand ran on before it used the shared provider layer, kept wherever OpenAI (or Sim's
+ * Azure OpenAI deployment) serves it so Sim Cloud generates, and bills, exactly as before.
+ */
+const LEGACY_WAND_MODEL = 'gpt-4o'
+const WAND_TEMPERATURE = 0.2
+const WAND_MAX_OUTPUT_TOKENS = 10_000
 
-const useWandAzure = Boolean(azureApiKey && azureEndpoint && azureApiVersion)
-
-if (!useWandAzure && !openaiApiKey) {
-  logger.warn(
-    'Neither Azure OpenAI nor OpenAI API key found. Wand generation API will not function.'
-  )
-} else {
-  logger.info(`Using ${useWandAzure ? 'Azure OpenAI' : 'OpenAI'} for wand generation`)
+/** The model wand calls, with the key it calls it on. */
+interface WandTarget {
+  model: string
+  providerId: ProviderId
+  /** Absent where the provider signs or authenticates itself (Bedrock, a self-hosted server). */
+  apiKey?: string
+  /** The key is the workspace's own, so the call is not billed. */
+  isBYOK: boolean
+  /** The model name usage is priced and recorded under. */
+  billingModel: string
+  /**
+   * Set only when the key is a workspace BYOK entry with its own endpoint (LiteLLM): the provider
+   * layer then resolves that entry's base URL for the workspace, as it does for the Agent block.
+   */
+  workspaceId?: string
 }
 
-const wandApiUrl = useWandAzure
-  ? `${azureEndpoint?.replace(/\/$/, '')}/openai/v1/responses?api-version=${azureApiVersion}`
-  : 'https://api.openai.com/v1/responses'
-
-const requestModel = useWandAzure ? wandModelName : 'gpt-4o'
-
-/** Which deployment serves wand requests, for the surface's error logging and messages. */
-export const WAND_DEPLOYMENT = {
-  useWandAzure,
-  model: requestModel,
-  endpoint: useWandAzure ? azureEndpoint : 'api.openai.com',
-  apiVersion: useWandAzure ? azureApiVersion : 'N/A',
-} as const
+/** The provider the deployment lets `model` run on, or `null` when it hides or blacklists it. */
+function runnableProvider(model: string): ProviderId | null {
+  try {
+    return getProviderFromModel(model)
+  } catch {
+    return null
+  }
+}
 
 /**
- * Sends a wand completion request. Sim's own Azure OpenAI deployment stays direct; OpenAI calls
- * (BYOK or Sim's key) are made for the workspace, so they leave through its egress route.
+ * Sim's own Azure OpenAI deployment (`AZURE_OPENAI_*`), serving `WAND_OPENAI_MODEL_NAME`, as wand
+ * has always preferred it when configured. Never a workspace key.
  */
-function postWandRequest(init: RequestInit): Promise<Response> {
-  // egress-direct: Sim's env-configured Azure OpenAI deployment, not a workspace credential
-  if (useWandAzure) return fetch(wandApiUrl, init)
-  return scopedOutboundFetch(wandApiUrl, init)
+function sharedAzureWandTarget(): WandTarget | null {
+  const apiKey = env.AZURE_OPENAI_API_KEY
+  if (!apiKey || !env.AZURE_OPENAI_ENDPOINT || !env.AZURE_OPENAI_API_VERSION) return null
+  const deployment = env.WAND_OPENAI_MODEL_NAME || LEGACY_WAND_MODEL
+  const model = `azure/${deployment}`
+  if (runnableProvider(model) !== 'azure-openai') return null
+  return { model, providerId: 'azure-openai', apiKey, isBYOK: false, billingModel: deployment }
+}
+
+/** OpenAI on the workspace's BYOK key, else `OPENAI_API_KEY`, as wand ran before. */
+async function openAIWandTarget(workspaceId: string): Promise<WandTarget | null> {
+  if (runnableProvider(LEGACY_WAND_MODEL) !== 'openai') return null
+  const target = {
+    model: LEGACY_WAND_MODEL,
+    providerId: 'openai',
+    billingModel: LEGACY_WAND_MODEL,
+  } as const
+  const byok = await getBYOKKey(workspaceId, 'openai')
+  if (byok) {
+    logger.info('Using BYOK OpenAI key for wand generation')
+    return { ...target, apiKey: byok.apiKey, isBYOK: true }
+  }
+  return env.OPENAI_API_KEY ? { ...target, apiKey: env.OPENAI_API_KEY, isBYOK: false } : null
+}
+
+/**
+ * The key for the deployment's default model, from the shared resolver the Agent block uses
+ * (`getApiKeyWithBYOK`): the workspace's BYOK key, Sim's hosted key, a provider's env key, or the
+ * Bedrock and self-hosted-server placeholders. Self-hosted, the provider's platform key pool is
+ * offered as the caller's key, since the resolver serves pools only on hosted Sim. A resolver
+ * refusal (no key, a free payer on a hosted key) becomes a {@link WandNotConfiguredError}.
+ */
+async function defaultModelKey(
+  providerId: ProviderId,
+  model: string,
+  workspaceId: string
+): Promise<Pick<WandTarget, 'apiKey' | 'isBYOK' | 'workspaceId'>> {
+  const pool = providerId === 'google' ? 'gemini' : providerId
+  const platformKey = !isHosted && hasRotatingApiKey(pool) ? getRotatingApiKey(pool) : undefined
+  try {
+    const key = await getApiKeyWithBYOK(providerId, model, workspaceId, platformKey)
+    return {
+      apiKey: key.apiKey,
+      isBYOK: key.isBYOK,
+      ...(key.baseUrl ? { workspaceId } : {}),
+    }
+  } catch (error) {
+    if (error instanceof UserFailure || error instanceof HostedKeyRequiresPaidPlanError) {
+      throw new WandNotConfiguredError(`AI generation runs on ${model}: ${error.message}`)
+    }
+    throw error
+  }
+}
+
+/**
+ * The model wand calls and its key: Sim's Azure OpenAI deployment when configured, then OpenAI
+ * when the deployment allows it and has a key for it (the workspace's or `OPENAI_API_KEY`), then
+ * the deployment's default model (`DEFAULT_MODEL`, or the default of the first provider
+ * `ALLOWED_MODEL_PROVIDERS` names). Every choice honors `ALLOWED_MODEL_PROVIDERS`,
+ * `BLACKLISTED_PROVIDERS` and `BLACKLISTED_MODELS`.
+ */
+async function resolveWandTarget(workspaceId: string): Promise<WandTarget> {
+  const legacy = sharedAzureWandTarget() ?? (await openAIWandTarget(workspaceId))
+  if (legacy) return legacy
+
+  const model = resolveDeploymentDefaultModel()
+  const providerId = runnableProvider(model)
+  if (!providerId) {
+    throw new WandNotConfiguredError(
+      "AI generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS, BLACKLISTED_PROVIDERS or BLACKLISTED_MODELS leave it no model to run."
+    )
+  }
+  const key = await defaultModelKey(providerId, model, workspaceId)
+  return { model, providerId, ...key, billingModel: model }
 }
 
 interface WandChatMessage {
@@ -114,47 +194,38 @@ const wandEnricherCapabilities: Partial<Record<string, StaticPermissionGroupCapa
   'table-schema': 'tables.use',
 }
 
-interface WandUsage {
-  prompt_tokens?: number
-  completion_tokens?: number
-  total_tokens?: number
-}
-
+/**
+ * Records a wand call's usage against the workspace, priced as wand always has: the billing
+ * model's list price times the cost multiplier, every prompt token (cached ones included) at the
+ * input rate, and nothing for a call on the workspace's own key.
+ */
 async function updateUserStatsForWand(
   billingAttribution: BillingAttributionSnapshot,
-  usage: WandUsage,
-  requestId: string,
-  isBYOK = false
+  target: WandTarget,
+  tokens: ProviderResponse['tokens'],
+  requestId: string
 ): Promise<void> {
-  if (!isBillingEnabled) {
+  if (!isBillingEnabled || !tokens) {
     return
   }
 
-  if (!usage.total_tokens || usage.total_tokens <= 0) {
+  const promptTokens = (tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0)
+  const completionTokens = tokens.output ?? 0
+  if (promptTokens + completionTokens <= 0) {
     return
   }
 
   try {
-    const promptTokens = usage.prompt_tokens || 0
-    const completionTokens = usage.completion_tokens || 0
-
-    const modelName = requestModel
+    const modelName = target.billingModel
     let costToStore = 0
 
-    if (!isBYOK) {
+    if (!target.isBYOK) {
       const pricing = getModelPricing(modelName)
-      const costMultiplier = getCostMultiplier()
-      let modelCost = 0
+      const modelCost = pricing
+        ? (promptTokens / 1000000) * pricing.input + (completionTokens / 1000000) * pricing.output
+        : (promptTokens / 1000000) * 0.005 + (completionTokens / 1000000) * 0.015
 
-      if (pricing) {
-        const inputCost = (promptTokens / 1000000) * pricing.input
-        const outputCost = (completionTokens / 1000000) * pricing.output
-        modelCost = inputCost + outputCost
-      } else {
-        modelCost = (promptTokens / 1000000) * 0.005 + (completionTokens / 1000000) * 0.015
-      }
-
-      costToStore = modelCost * costMultiplier
+      costToStore = modelCost * getCostMultiplier()
     }
 
     await recordUsage({
@@ -198,8 +269,8 @@ export class WandWorkflowDetachedError extends OrchestrationError {
 }
 
 /**
- * Neither Sim's Azure deployment nor an OpenAI key (Sim's or the workspace's) is available, or
- * `ALLOWED_MODEL_PROVIDERS` leaves out the provider wand would call.
+ * Wand has no model to call: the deployment's model settings leave none it may run, or it has no
+ * credentials for the one it would run.
  */
 export class WandNotConfiguredError extends Error {
   constructor(message = 'Wand generation service is not configured.') {
@@ -226,22 +297,67 @@ export class WandEmptyResponseError extends Error {
   }
 }
 
-/** The model's endpoint answered a non-streaming request with an error status. */
-class WandUpstreamError extends Error {
+/** The model provider failed a non-streaming request; `status` is its HTTP status, if it sent one. */
+export class WandUpstreamError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
+    readonly providerId: string,
+    readonly model: string,
+    options?: ErrorOptions
   ) {
-    super(message)
+    super(message, options)
     this.name = 'WandUpstreamError'
   }
 }
 
 export class WandStreamStartError extends Error {
-  constructor(cause: unknown) {
+  constructor(
+    cause: unknown,
+    readonly providerId: string,
+    readonly model: string
+  ) {
     super('Failed to create wand stream', { cause })
     this.name = 'WandStreamStartError'
   }
+}
+
+/** The status in the shared provider layer's `<Provider> API error (<status>): …` messages. */
+const PROVIDER_API_ERROR_STATUS = /\bAPI error \((\d{3})\)/
+
+/**
+ * The HTTP status a provider failure carries: an SDK error's `status`, an AWS error's
+ * `$metadata.httpStatusCode`, or the status the provider layer wrote into its message.
+ */
+function upstreamStatus(error: unknown): number | undefined {
+  let status: number | undefined
+  findCause(error, (value): value is Error => {
+    if (!(value instanceof Error)) return false
+    if ('status' in value && typeof value.status === 'number') {
+      status = value.status
+    } else if (
+      '$metadata' in value &&
+      isRecordLike(value.$metadata) &&
+      typeof value.$metadata.httpStatusCode === 'number'
+    ) {
+      status = value.$metadata.httpStatusCode
+    } else {
+      const match = PROVIDER_API_ERROR_STATUS.exec(value.message)
+      if (match) status = Number(match[1])
+    }
+    return status !== undefined
+  })
+  return status
+}
+
+/**
+ * Surfaces a failure the provider attributes to configuration rather than the vendor, such as
+ * Bedrock without credentials it may sign with, as the clear refusal it is.
+ */
+function throwIfUserFailure(error: unknown, target: WandTarget): void {
+  const failure = findCause(error, (value): value is UserFailure => value instanceof UserFailure)
+  if (failure)
+    throw new WandNotConfiguredError(`AI generation runs on ${target.model}: ${failure.message}`)
 }
 
 interface GenerateWandInput {
@@ -257,21 +373,6 @@ interface GenerateWandInput {
 type GenerateWandResult =
   | { kind: 'stream'; body: ReadableStream<Uint8Array> }
   | { kind: 'content'; content: string }
-
-interface ResponsesStreamEvent {
-  type?: string
-  delta?: unknown
-  json?: unknown
-  text?: unknown
-  error?: { message?: string }
-  response?: { usage?: OpenAI.Responses.ResponseUsage }
-  usage?: OpenAI.Responses.ResponseUsage
-}
-
-interface ResponsesCompletion {
-  output: OpenAI.Responses.ResponseOutputItem[]
-  usage?: OpenAI.Responses.ResponseUsage
-}
 
 /**
  * Kept apart from `resolveActiveWorkflowApplicationContext`: wand has always accepted archived
@@ -295,171 +396,93 @@ async function resolveWorkflowWorkspaceId(workflowId: string): Promise<string> {
 }
 
 /**
- * Streams the Responses API SSE body as `data: {chunk}` events, closing with `data: {done}` and
- * recording usage once the completion reports it.
+ * Relays a provider stream's answer text as `data: {chunk}` events, closing with `data: {done}`
+ * and recording usage once the provider has settled it. A failure mid-stream closes with
+ * `data: {error, done}` after recording whatever usage the provider reported.
  */
-function relayResponsesStream(
-  response: Response,
-  recordUsageOnce: (usage: WandUsage) => Promise<void>
+function relayProviderStream(
+  streaming: StreamingExecution,
+  recordUsageOnce: (tokens: ProviderResponse['tokens']) => Promise<void>
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
+  const answer = projectStreamingExecutionToByteStream(streaming)
+  const reader = answer.getReader()
+  const event = (payload: Record<string, unknown>) =>
+    encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)
+
+  let cancelled = false
 
   return new ReadableStream({
     async start(controller) {
-      const reader = response.body?.getReader()
-      if (!reader) {
-        controller.close()
-        return
-      }
-
-      let finalUsage: WandUsage | null = null
-      let usageRecorded = false
-
-      const flushUsage = async () => {
-        if (usageRecorded || !finalUsage) {
-          return
-        }
-
-        usageRecorded = true
-        await recordUsageOnce(finalUsage)
-      }
-
+      let chunkCount = 0
       try {
-        let buffer = ''
-        let chunkCount = 0
-        let activeEventType: string | undefined
-
         while (true) {
           const { done, value } = await reader.read()
-
-          if (done) {
-            logger.info(`Stream completed. Total chunks: ${chunkCount}`)
-            await flushUsage()
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
-            controller.close()
-            break
-          }
-
-          buffer += decoder.decode(value, { stream: true })
-
-          const lines = buffer.split('\n')
-          buffer = lines.pop() || ''
-
-          for (const line of lines) {
-            const trimmed = line.trim()
-            if (!trimmed) {
-              continue
-            }
-
-            if (trimmed.startsWith('event:')) {
-              activeEventType = trimmed.slice(6).trim()
-              continue
-            }
-
-            if (!trimmed.startsWith('data:')) {
-              continue
-            }
-
-            const data = trimmed.slice(5).trim()
-            if (data === '[DONE]') {
-              logger.info('Received [DONE] signal')
-
-              await flushUsage()
-
-              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
-              controller.close()
-              return
-            }
-
-            let parsed: ResponsesStreamEvent | null
-            try {
-              parsed = JSON.parse(data)
-            } catch {
-              continue
-            }
-
-            const eventType = parsed?.type ?? activeEventType
-
-            if (
-              eventType === 'response.error' ||
-              eventType === 'error' ||
-              eventType === 'response.failed'
-            ) {
-              throw new Error(parsed?.error?.message || 'Responses stream error')
-            }
-
-            if (
-              parsed &&
-              (eventType === 'response.output_text.delta' ||
-                eventType === 'response.output_json.delta')
-            ) {
-              const content = deltaContent(parsed)
-
-              if (content) {
-                chunkCount++
-                if (chunkCount === 1) {
-                  logger.info('Received first content chunk')
-                }
-
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ chunk: content })}\n\n`)
-                )
-              }
-            }
-
-            if (eventType === 'response.completed') {
-              const usage = parseResponsesUsage(parsed?.response?.usage ?? parsed?.usage)
-              if (usage) {
-                finalUsage = {
-                  prompt_tokens: usage.promptTokens,
-                  completion_tokens: usage.completionTokens,
-                  total_tokens: usage.totalTokens,
-                }
-                logger.info(`Received usage data: ${JSON.stringify(finalUsage)}`)
-              }
-            }
-          }
+          if (done) break
+          const chunk = decoder.decode(value, { stream: true })
+          if (!chunk) continue
+          chunkCount++
+          if (chunkCount === 1) logger.info('Received first content chunk')
+          controller.enqueue(event({ chunk }))
         }
+        if (cancelled) return
+        const tail = decoder.decode()
+        if (tail) controller.enqueue(event({ chunk: tail }))
+        logger.info('Stream completed', { chunkCount })
+        await recordUsageOnce(streaming.execution.output.tokens)
+        controller.enqueue(event({ done: true }))
+        controller.close()
       } catch (streamError) {
+        if (cancelled) return
         logger.error('Streaming error', {
           name: streamError instanceof Error ? streamError.name : undefined,
-          message: (streamError instanceof Error && streamError.message) || 'Unknown error',
+          message: toError(streamError).message || 'Unknown error',
           stack: streamError instanceof Error ? streamError.stack : undefined,
         })
 
         try {
-          await flushUsage()
+          await recordUsageOnce(streaming.execution.output.tokens)
         } catch (usageError) {
           logger.warn('Failed to record usage after stream error', usageError)
         }
 
-        const errorData = `data: ${JSON.stringify({ error: 'Streaming failed', done: true })}\n\n`
-        controller.enqueue(encoder.encode(errorData))
+        controller.enqueue(event({ error: 'Streaming failed', done: true }))
         controller.close()
       } finally {
         reader.releaseLock()
       }
     },
-    cancel() {},
+    cancel(reason) {
+      cancelled = true
+      void reader.cancel(reason).catch(() => {})
+    },
   })
 }
 
-function deltaContent(event: ResponsesStreamEvent): string {
-  const { delta } = event
-  if (typeof delta === 'string') return delta
-  if (delta && typeof delta === 'object') {
-    if ('text' in delta && typeof delta.text === 'string') return delta.text
-    if ('json' in delta && delta.json !== undefined) return JSON.stringify(delta.json)
-  }
-  if (event.json !== undefined) return JSON.stringify(event.json)
-  if (typeof event.text === 'string') return event.text
-  return ''
+/** A settled answer streamed as one chunk, for a provider that answered a stream request whole. */
+function settledAnswerStream(content: string): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder()
+  return new ReadableStream({
+    start(controller) {
+      if (content)
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ chunk: content })}\n\n`))
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ done: true })}\n\n`))
+      controller.close()
+    },
+  })
+}
+
+function isStreamingExecution(
+  result: ProviderResponse | ReadableStream | StreamingExecution
+): result is StreamingExecution {
+  return 'stream' in result && 'execution' in result
 }
 
 /**
- * Generates wand content for a workspace member, billed to that workspace. OpenAI requests leave
- * through the workspace organization's outbound route.
+ * Generates wand content for a workspace member, billed to that workspace, through the shared
+ * provider layer on the model {@link resolveWandTarget} picks. Calls to a vendor leave through the
+ * workspace organization's outbound route.
  */
 async function executeWandGeneration<I extends GenerateWandInput>({
   principal,
@@ -473,27 +496,12 @@ async function executeWandGeneration<I extends GenerateWandInput>({
   const { workspaceId } = context
   const { prompt, history, generationType, wandContext, requestId } = input
 
-  const wandProvider = useWandAzure ? 'azure-openai' : 'openai'
-  if (!isModelProviderAllowlisted(wandProvider)) {
-    throw new WandNotConfiguredError(
-      `AI generation is unavailable because this deployment's ALLOWED_MODEL_PROVIDERS does not include ${wandProvider}.`
-    )
-  }
-
-  const [billingAttribution, byokResult] = await Promise.all([
+  const [billingAttribution, target] = await Promise.all([
     // Wand is an interactive action attributed to the authenticated human.
     resolveBillingAttribution({ actorUserId: principal.userId, workspaceId }),
-    useWandAzure ? null : getBYOKKey(workspaceId, 'openai'),
+    resolveWandTarget(workspaceId),
   ])
-
-  const isBYOK = Boolean(byokResult)
-  const activeOpenAIKey = byokResult?.apiKey ?? openaiApiKey
-  if (byokResult) logger.info('Using BYOK OpenAI key for wand generation')
-
-  if (!useWandAzure && !activeOpenAIKey) {
-    logger.error('AI client not initialized. Missing API key.')
-    throw new WandNotConfiguredError()
-  }
+  const { isBYOK } = target
 
   // BYOK skips metered caps but still checks the actor and exact workspace
   // payer; non-BYOK applies the complete attributed gate.
@@ -561,93 +569,76 @@ async function executeWandGeneration<I extends GenerateWandInput>({
       '\n\nIMPORTANT: Return ONLY the raw JSON array. Do NOT wrap it in markdown code blocks (no ```json or ```). Do NOT include any explanation or text before or after the JSON. The response must start with [ and end with ].'
   }
 
-  const messages: WandChatMessage[] = [
-    { role: 'system', content: finalSystemPrompt },
+  const messages: Message[] = [
     ...history.filter((msg) => msg.role !== 'system'),
     { role: 'user', content: prompt },
   ]
 
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    'OpenAI-Beta': 'responses=v1',
+  const request = {
+    model: target.model,
+    apiKey: target.apiKey,
+    workspaceId: target.workspaceId,
+    systemPrompt: finalSystemPrompt,
+    messages,
+    temperature: WAND_TEMPERATURE,
+    maxTokens: WAND_MAX_OUTPUT_TOKENS,
   }
 
-  if (useWandAzure && azureApiKey) {
-    headers['api-key'] = azureApiKey
-  } else {
-    headers.Authorization = `Bearer ${activeOpenAIKey}`
-  }
-
-  const requestBody = {
-    model: requestModel,
-    input: messages,
-    temperature: 0.2,
-    max_output_tokens: 10000,
-  }
-
-  const recordWandUsage = (usage: WandUsage) =>
-    updateUserStatsForWand(billingAttribution, usage, requestId, isBYOK)
+  const recordWandUsage = (tokens: ProviderResponse['tokens']) =>
+    updateUserStatsForWand(billingAttribution, target, tokens, requestId)
 
   if (input.stream) {
-    let response: Response
+    let result: ProviderResponse | ReadableStream | StreamingExecution
     try {
-      logger.info(`About to create stream with model: ${requestModel}`)
-
-      response = await postWandRequest({
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ ...requestBody, stream: true }),
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        logger.error('API request failed', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorText,
-        })
-        throw new Error(`API request failed: ${response.status} ${response.statusText}`)
-      }
+      logger.info('Starting wand stream', { provider: target.providerId, model: target.model })
+      result = await executeProviderRequest(target.providerId, { ...request, stream: true })
     } catch (error) {
-      throw new WandStreamStartError(error)
+      throwIfUserFailure(error, target)
+      throw new WandStreamStartError(error, target.providerId, target.model)
     }
 
-    logger.info('Stream response received, starting processing')
-    return { kind: 'stream', body: relayResponsesStream(response, recordWandUsage) }
+    if (result instanceof ReadableStream) {
+      throw new WandStreamStartError(
+        new Error('The provider returned an untyped stream'),
+        target.providerId,
+        target.model
+      )
+    }
+    if (isStreamingExecution(result)) {
+      return { kind: 'stream', body: relayProviderStream(result, recordWandUsage) }
+    }
+    await recordWandUsage(result.tokens)
+    return { kind: 'stream', body: settledAnswerStream(result.content) }
   }
 
-  const response = await postWandRequest({
-    method: 'POST',
-    headers,
-    body: JSON.stringify(requestBody),
-  })
-
-  if (!response.ok) {
-    const errorText = await response.text()
+  let result: ProviderResponse | ReadableStream | StreamingExecution
+  try {
+    result = await executeProviderRequest(target.providerId, request)
+  } catch (error) {
+    throwIfUserFailure(error, target)
     throw new WandUpstreamError(
-      response.status,
-      `API request failed: ${response.status} ${response.statusText} - ${errorText}`
+      upstreamStatus(error) ?? 500,
+      toError(error).message,
+      target.providerId,
+      target.model,
+      { cause: error }
     )
   }
+  if (result instanceof ReadableStream || isStreamingExecution(result)) {
+    throw new WandEmptyResponseError()
+  }
 
-  const completion: ResponsesCompletion = await response.json()
-  const generatedContent = extractResponseText(completion.output)?.trim()
-
+  const generatedContent = result.content?.trim()
   if (!generatedContent) {
-    logger.error(`${useWandAzure ? 'Azure OpenAI' : 'OpenAI'} response was empty or invalid.`)
+    logger.error('Wand response was empty or invalid', {
+      provider: target.providerId,
+      model: target.model,
+    })
     throw new WandEmptyResponseError()
   }
 
   logger.info('Wand generation successful')
-
-  const usage = parseResponsesUsage(completion.usage)
-  if (usage) {
-    await recordWandUsage({
-      prompt_tokens: usage.promptTokens,
-      completion_tokens: usage.completionTokens,
-      total_tokens: usage.totalTokens,
-    })
-  }
+  await recordWandUsage(result.tokens)
 
   return { kind: 'content', content: generatedContent }
 }

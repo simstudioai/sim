@@ -20,7 +20,7 @@ const ENUM_FIELDS: Record<string, readonly string[]> = {
 }
 
 /** Fields that may carry a catalog model id, which every visitor may see in the pickers anyway. */
-const MODEL_ID_FIELDS = new Set(['defaultModel'])
+const MODEL_ID_FIELDS = new Set(['defaultModel', 'piDefaultModel'])
 
 /** The only nested objects the shape may carry; every value inside one must be a boolean. */
 const BOOLEAN_MAP_FIELDS = new Set(['features'])

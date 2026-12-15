@@ -18,8 +18,11 @@ import type {
   SubBlockConfig,
 } from '@/blocks/types'
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
-import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
+import { DEFAULT_BLOCK_MODEL, PI_DEFAULT_MODEL } from '@/providers/default-model'
+import {
+  resolveDeploymentDefaultModel,
+  resolvePiDefaultModel,
+} from '@/providers/deployment-default-model'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -323,6 +326,22 @@ export function offersAutoModel(subBlock: Pick<SubBlockConfig, 'id' | 'options'>
 function getDeploymentDefaultModel(): string {
   if (typeof window === 'undefined') return resolveDeploymentDefaultModel()
   return getDeploymentShape().defaultModel ?? DEFAULT_BLOCK_MODEL
+}
+
+/** Whether a sub-block is the Pi Coding Agent's model field, which offers only models Pi runs. */
+export function isPiModelField(subBlock: { id: string; options?: unknown }): boolean {
+  return subBlock.id === 'model' && subBlock.options === getPiModelOptions
+}
+
+/**
+ * The model a Pi model field left empty runs and a new Pi block starts on: the deployment's Pi
+ * default (`resolvePiDefaultModel`), resolved on the server and read off the server-projected
+ * deployment shape in the browser. {@link PI_DEFAULT_MODEL} when the deployment allows no model
+ * Pi can run, so the field still names one and the run explains the refusal.
+ */
+export function getPiModelFieldDefault(): string {
+  if (typeof window === 'undefined') return resolvePiDefaultModel() ?? PI_DEFAULT_MODEL
+  return getDeploymentShape().piDefaultModel ?? PI_DEFAULT_MODEL
 }
 
 /**

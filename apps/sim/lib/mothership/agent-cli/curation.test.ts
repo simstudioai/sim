@@ -1,4 +1,4 @@
-import { resetEnvMock, setEnv } from '@sim/testing'
+import { envFlagsMockFns, resetEnvFlagsMock, resetEnvMock, setEnv } from '@sim/testing'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { permissionGroupsResolveMockFns } from '@sim/testing/mocks/permission-groups-resolve.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -247,6 +247,21 @@ describe('curateBlockDetail', () => {
         expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe('claude-sonnet-5-5')
       } finally {
         resetEnvMock()
+      }
+    })
+
+    it("publishes a Pi model of an allowed provider when the deployment hides Pi's own default", async () => {
+      envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['openai'])
+      try {
+        const pi = agentWithAutoDefault()
+        pi.id = 'pi'
+        pi.inputSchema[0].defaultValue = 'claude-sonnet-4-6'
+        const result = await curateBlockDetail(ok(JSON.stringify(pi)), viewer)
+        expect(JSON.parse(result.stdout).inputSchema[0].defaultValue).toBe(
+          PROVIDER_DEFINITIONS.openai.defaultModel
+        )
+      } finally {
+        resetEnvFlagsMock()
       }
     })
   })

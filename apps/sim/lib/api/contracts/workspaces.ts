@@ -295,6 +295,12 @@ export const deploymentShapeSchema = z.object({
    * Optional for rolling compatibility; readers treat absent as the built-in default.
    */
   defaultModel: z.string().min(1).optional(),
+  /**
+   * The model a new Pi Coding Agent block starts on (`resolvePiDefaultModel`), projected like
+   * {@link defaultModel}. Absent when the deployment allows no model Pi can run, and on app
+   * versions that predate it; readers then treat it as the built-in Pi default.
+   */
+  piDefaultModel: z.string().min(1).optional(),
 })
 
 export type DeploymentShape = z.output<typeof deploymentShapeSchema>

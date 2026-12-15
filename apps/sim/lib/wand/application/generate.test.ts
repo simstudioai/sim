@@ -6,6 +6,9 @@ import {
   permissionGroupScopeMock,
   permissionGroupScopeMockFns,
   resetEnvFlagsMock,
+  resetEnvMock,
+  setEnv,
+  setEnvFlags,
 } from '@sim/testing'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { apiKeyByokMock, apiKeyByokMockFns } from '@sim/testing/mocks/api-key-byok.mock'
@@ -13,37 +16,52 @@ import {
   billingAttributionMock,
   billingAttributionMockFns,
 } from '@sim/testing/mocks/billing-attribution.mock'
+import {
+  billingUsageLogMock,
+  billingUsageLogMockFns,
+} from '@sim/testing/mocks/billing-usage-log.mock'
+import { providersMock, providersMockFns } from '@sim/testing/mocks/providers.mock'
 import { workspaceAuthzMock, workspaceAuthzMockFns } from '@sim/testing/mocks/workspace-authz.mock'
 import { workspaceContextMock } from '@sim/testing/mocks/workspace-context.mock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockScopedOutboundFetch, mockEnrichTableSchema } = vi.hoisted(() => ({
-  mockScopedOutboundFetch: vi.fn(),
-  mockEnrichTableSchema: vi.fn(),
-}))
+const { mockEnrichTableSchema } = vi.hoisted(() => ({ mockEnrichTableSchema: vi.fn() }))
 
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/config-scope.server', () => permissionGroupScopeMock)
 vi.mock('@/lib/workspaces/application/context', () => workspaceContextMock)
 vi.mock('@/lib/billing/core/attribution', () => billingAttributionMock)
-vi.mock('@/lib/api-key/byok', () => apiKeyByokMock)
-vi.mock('@/lib/core/network/outbound-fetch.server', () => ({
-  scopedOutboundFetch: mockScopedOutboundFetch,
+vi.mock('@/lib/billing/core/usage-log', () => billingUsageLogMock)
+vi.mock('@/lib/billing/threshold-billing', () => ({
+  checkAndBillPayerOverageThreshold: vi.fn(),
 }))
+// The shared key resolver runs for real (its BYOK lookups read the mocked database, which holds
+// no keys); only the direct workspace-key lookup wand makes for OpenAI is controlled here.
+vi.mock('@/lib/api-key/byok', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-key/byok')>()),
+  getBYOKKey: apiKeyByokMock.getBYOKKey,
+}))
+vi.mock('@/providers', () => providersMock)
 vi.mock('@/lib/table/llm/wand', () => ({ enrichTableSchema: mockEnrichTableSchema }))
 
+import { UserFailure } from '@/lib/core/errors/user-failure'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import { generateWandInWorkspace, WandNotConfiguredError } from '@/lib/wand/application/generate'
+import type { StreamingExecution } from '@/executor/types'
+import type { AgentStreamEvent } from '@/providers/stream-events'
+import { PROVIDER_PLACEHOLDER_KEY } from '@/providers/utils'
 
 const TABLE_SCHEMA = 'Table schema for orders:\n- secret_margin (number)'
+const BEDROCK_SONNET = 'bedrock/anthropic.claude-sonnet-5-5'
+const executeProvider = providersMockFns.mockExecuteProviderRequest
 
-function generate() {
+function generate(overrides: { stream?: boolean } = {}) {
   return generateWandInWorkspace.execute({
     principal: createSessionPrincipal(),
     input: {
       workspaceId: 'workspace-1',
       prompt: 'Filter to big orders',
-      stream: false,
+      stream: overrides.stream ?? false,
       history: [],
       generationType: 'table-schema',
       wandContext: { tableId: 'table-1' },
@@ -52,31 +70,77 @@ function generate() {
   })
 }
 
-function systemPromptSent(): string {
-  const [, init] = mockScopedOutboundFetch.mock.calls[0]
-  return JSON.parse(String(init.body)).input[0].content
+/** The provider, model and key wand handed the shared provider layer. */
+function providerCall() {
+  const [providerId, request] = executeProvider.mock.calls[0]
+  return {
+    providerId,
+    model: request.model,
+    apiKey: request.apiKey,
+    stream: request.stream ?? false,
+  }
 }
+
+/**
+ * A provider stream that answers `texts` as agent events, settling its token usage when it
+ * finishes, as the shared provider layer's streaming providers do.
+ */
+function streamingAnswer(texts: string[]): StreamingExecution {
+  const execution: StreamingExecution['execution'] = {
+    success: true,
+    output: { tokens: { input: 0, output: 0, total: 0 } },
+    logs: [],
+  }
+  const stream = new ReadableStream<AgentStreamEvent>({
+    start(controller) {
+      for (const text of texts) controller.enqueue({ type: 'text_delta', text })
+      execution.output.tokens = { input: 1_000, output: 2_000, total: 3_000 }
+      controller.close()
+    },
+  })
+  return { stream, streamFormat: 'agent-events-v1', execution }
+}
+
+/** The SSE events a streamed wand response carries, parsed. */
+async function sseEvents(result: Awaited<ReturnType<typeof generate>>): Promise<unknown[]> {
+  if (result.kind !== 'stream') throw new Error('Expected a stream')
+  const text = await new Response(result.body).text()
+  return text
+    .split('\n\n')
+    .filter(Boolean)
+    .map((event) => JSON.parse(event.replace(/^data: /, '')))
+}
+
+beforeEach(() => {
+  workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
+  apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue(null)
+  billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({
+    actorUserId: 'user-1',
+    workspaceId: 'workspace-1',
+    billingEntity: { type: 'user', id: 'user-1' },
+    billingPeriod: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
+  })
+  billingAttributionMockFns.mockCheckAttributedBillingBlocks.mockResolvedValue({ blocked: false })
+  billingAttributionMockFns.mockCheckAttributedUsageLimits.mockResolvedValue({ isExceeded: false })
+  permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
+  mockEnrichTableSchema.mockResolvedValue(TABLE_SCHEMA)
+  executeProvider.mockResolvedValue({ content: 'amount > 100', model: 'gpt-4o' })
+})
+
+afterEach(() => {
+  resetEnvMock()
+  resetEnvFlagsMock()
+})
 
 describe('generateWandInWorkspace table-schema context', () => {
   beforeEach(() => {
-    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
     apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue({ apiKey: 'sk-byok' })
-    billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({})
-    billingAttributionMockFns.mockCheckAttributedBillingBlocks.mockResolvedValue({ blocked: false })
-    mockEnrichTableSchema.mockResolvedValue(TABLE_SCHEMA)
-    mockScopedOutboundFetch.mockResolvedValue(
-      Response.json({
-        output: [{ type: 'message', content: [{ type: 'output_text', text: 'amount > 100' }] }],
-      })
-    )
   })
 
   it('includes the table schema for a member whose group allows tables', async () => {
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
-
     await generate()
 
-    expect(systemPromptSent()).toContain('secret_margin')
+    expect(executeProvider.mock.calls[0][1].systemPrompt).toContain('secret_margin')
   })
 
   it('omits the table schema for a member whose group withholds tables', async () => {
@@ -87,30 +151,164 @@ describe('generateWandInWorkspace table-schema context', () => {
 
     await generate()
 
-    expect(systemPromptSent()).not.toContain('secret_margin')
+    expect(executeProvider.mock.calls[0][1].systemPrompt).not.toContain('secret_margin')
   })
 })
 
-describe('generateWandInWorkspace provider allowlist', () => {
-  beforeEach(() => {
-    workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission.mockResolvedValue('read')
+describe('generateWandInWorkspace model selection', () => {
+  it('streams from OpenAI gpt-4o on OPENAI_API_KEY, billed at its price, by default', async () => {
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    setEnvFlags({ isBillingEnabled: true })
+    executeProvider.mockResolvedValue(streamingAnswer(['0 9 ', '* * 1-5']))
+
+    const events = await sseEvents(await generate({ stream: true }))
+
+    expect(providerCall()).toEqual({
+      providerId: 'openai',
+      model: 'gpt-4o',
+      apiKey: 'sk-platform',
+      stream: true,
+    })
+    expect(events).toEqual([{ chunk: '0 9 ' }, { chunk: '* * 1-5' }, { done: true }])
+    const [usage] = billingUsageLogMockFns.mockRecordUsage.mock.calls[0]
+    expect(usage.entries).toEqual([
+      expect.objectContaining({
+        source: 'wand',
+        description: 'gpt-4o',
+        // gpt-4o lists at $2.50 input and $10 output per million tokens.
+        cost: (1_000 / 1e6) * 2.5 + (2_000 / 1e6) * 10,
+        metadata: { inputTokens: 1_000, outputTokens: 2_000 },
+      }),
+    ])
+  })
+
+  it("runs on the workspace's OpenAI key, unbilled, when it has one", async () => {
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    setEnvFlags({ isBillingEnabled: true })
     apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue({ apiKey: 'sk-byok' })
-    billingAttributionMockFns.mockResolveBillingAttribution.mockResolvedValue({})
-    billingAttributionMockFns.mockCheckAttributedBillingBlocks.mockResolvedValue({ blocked: false })
-    permissionGroupScopeMockFns.mockResolvePermissionGroupConfig.mockResolvedValue(null)
+    executeProvider.mockResolvedValue({
+      content: 'amount > 100',
+      model: 'gpt-4o',
+      tokens: { input: 10, output: 5, total: 15 },
+    })
+
+    const result = await generate()
+
+    expect(result).toEqual({ kind: 'content', content: 'amount > 100' })
+    expect(providerCall()).toMatchObject({ providerId: 'openai', apiKey: 'sk-byok' })
+    expect(billingUsageLogMockFns.mockRecordUsage.mock.calls[0][0].entries[0].cost).toBe(0)
   })
 
-  afterEach(() => {
-    resetEnvFlagsMock()
+  it("runs Sim's Azure OpenAI deployment on WAND_OPENAI_MODEL_NAME when configured", async () => {
+    setEnv({
+      OPENAI_API_KEY: 'sk-platform',
+      AZURE_OPENAI_API_KEY: 'azure-key',
+      AZURE_OPENAI_ENDPOINT: 'https://sim.openai.azure.com',
+      AZURE_OPENAI_API_VERSION: '2024-07-01-preview',
+      WAND_OPENAI_MODEL_NAME: 'wand-gpt-4o',
+    })
+
+    await generate()
+
+    expect(providerCall()).toEqual({
+      providerId: 'azure-openai',
+      model: 'azure/wand-gpt-4o',
+      apiKey: 'azure-key',
+      stream: false,
+    })
   })
 
-  it('refuses before calling OpenAI when ALLOWED_MODEL_PROVIDERS leaves it out, a workspace key included', async () => {
+  it("streams from the allowlisted provider's default on a Bedrock-only deployment", async () => {
     envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    executeProvider.mockResolvedValue(streamingAnswer(['amount ', '> 100']))
+
+    const events = await sseEvents(await generate({ stream: true }))
+
+    expect(providerCall()).toEqual({
+      providerId: 'bedrock',
+      model: BEDROCK_SONNET,
+      apiKey: PROVIDER_PLACEHOLDER_KEY,
+      stream: true,
+    })
+    expect(events).toEqual([{ chunk: 'amount ' }, { chunk: '> 100' }, { done: true }])
+  })
+
+  it('closes a stream that fails midway with the error event the editor reads', async () => {
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    const streaming = streamingAnswer([])
+    streaming.stream = new ReadableStream<AgentStreamEvent>({
+      start(controller) {
+        controller.enqueue({ type: 'text_delta', text: 'amount' })
+        controller.error(new Error('upstream reset'))
+      },
+    })
+    executeProvider.mockResolvedValue(streaming)
+
+    const events = await sseEvents(await generate({ stream: true }))
+
+    expect(events.at(-1)).toEqual({ error: 'Streaming failed', done: true })
+    expect(events).not.toContainEqual({ done: true })
+  })
+
+  it('maps a provider failure to its HTTP status for the route', async () => {
+    setEnv({ OPENAI_API_KEY: 'sk-platform' })
+    executeProvider.mockRejectedValue(
+      new Error('Provider failed', { cause: new Error('OpenAI API error (429): slow down') })
+    )
+
+    const error = await generate().catch((e) => e)
+
+    expect(error).toMatchObject({ status: 429, providerId: 'openai', model: 'gpt-4o' })
+  })
+
+  it('runs DEFAULT_MODEL on its platform key when OpenAI has no key', async () => {
+    setEnv({ DEFAULT_MODEL: 'claude-sonnet-5-5', ANTHROPIC_API_KEY_1: 'sk-ant' })
+
+    await generate()
+
+    expect(providerCall()).toMatchObject({
+      providerId: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      apiKey: 'sk-ant',
+    })
+  })
+
+  it("runs DEFAULT_MODEL on its provider's env key, which only the shared resolver knows", async () => {
+    setEnv({ DEFAULT_MODEL: 'together/moonshotai/Kimi-K3.1-Pro', TOGETHER_API_KEY: 'tg-env' })
+
+    await generate()
+
+    expect(providerCall()).toMatchObject({
+      providerId: 'together',
+      model: 'together/moonshotai/Kimi-K3.1-Pro',
+      apiKey: 'tg-env',
+    })
+  })
+
+  it("refuses with the provider's reason when it cannot sign for the default model", async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['bedrock'])
+    executeProvider.mockRejectedValue(
+      new Error('Provider failed', {
+        cause: new UserFailure(
+          'This deployment does not lend its AWS credentials to Bedrock calls.'
+        ),
+      })
+    )
 
     const error = await generate().catch((e) => e)
 
     expect(error).toBeInstanceOf(WandNotConfiguredError)
-    expect(error.message).toContain('ALLOWED_MODEL_PROVIDERS does not include openai')
-    expect(mockScopedOutboundFetch).not.toHaveBeenCalled()
+    expect(error.message).toContain('does not lend its AWS credentials')
+  })
+
+  it('refuses before calling any model when the deployment allows none, a workspace key included', async () => {
+    envFlagsMockFns.getAllowedModelProvidersFromEnv.mockReturnValue(['cohere'])
+    apiKeyByokMockFns.mockGetBYOKKey.mockResolvedValue({ apiKey: 'sk-byok' })
+
+    const error = await generate().catch((e) => e)
+
+    expect(error).toBeInstanceOf(WandNotConfiguredError)
+    expect(error.message).toContain('ALLOWED_MODEL_PROVIDERS')
+    expect(executeProvider).not.toHaveBeenCalled()
   })
 })
