@@ -112,7 +112,10 @@ describe('Workspace member removal in a personal organization in PostgreSQL', ()
   it('removes the personal organization owner like any collaborator', async () => {
     const workspaceId = await seedFork()
 
-    const result = await removeWorkspaceMemberRecord(workspaceId, personalOwnerId, forkOwnerId)
+    const result = await removeWorkspaceMemberRecord(workspaceId, personalOwnerId, {
+      kind: 'user',
+      userId: forkOwnerId,
+    })
 
     expect(result).toMatchObject({ organizationRemoval: false, reconciliationPending: false })
     expect(await grantOf(workspaceId)).toBeNull()
@@ -122,7 +125,10 @@ describe('Workspace member removal in a personal organization in PostgreSQL', ()
   it('lets the personal organization owner leave', async () => {
     const workspaceId = await seedFork()
 
-    const result = await removeWorkspaceMemberRecord(workspaceId, personalOwnerId, personalOwnerId)
+    const result = await removeWorkspaceMemberRecord(workspaceId, personalOwnerId, {
+      kind: 'user',
+      userId: personalOwnerId,
+    })
 
     expect(result).toMatchObject({ selfRemoval: true, reconciliationPending: false })
     expect(await grantOf(workspaceId)).toBeNull()

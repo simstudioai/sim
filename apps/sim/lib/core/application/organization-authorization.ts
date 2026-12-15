@@ -20,7 +20,10 @@ import { OrganizationAdminRequiredError } from '@/lib/core/application/organizat
 import { PrincipalKindAuthorizationError } from '@/lib/core/application/workspace-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
+import {
+  getOrganizationMemberRole,
+  UnknownOrganizationRoleError,
+} from '@/lib/organizations/membership-read'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { assertOAuthClientAllowed } from '@/lib/permission-groups/oauth-client-access'
@@ -95,12 +98,16 @@ export async function requireOrganizationSubjectMembership(
   userCredential?: PersonalApiKeyPrincipal | OAuthAccessTokenPrincipal,
   options: OrganizationAuthorizationOptions = {}
 ): Promise<OrganizationMembershipContext> {
+  /** A role no writer stores admits nothing: the caller is treated as no member. */
   const role = await getOrganizationMemberRole(
     organizationId,
     userId,
     options.executor,
     options.forUpdate ? 'update' : options.forShare ? 'share' : undefined
-  )
+  ).catch((error: unknown) => {
+    if (error instanceof UnknownOrganizationRoleError) return null
+    throw error
+  })
   if (!role) throw new OrganizationMembershipNotFoundError()
   if (minimumRole === 'admin' && !isOrgAdminRole(role)) throw new OrganizationAdminRequiredError()
   const config =
