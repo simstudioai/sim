@@ -1,5 +1,7 @@
 import type { OAuthClientProvider } from '@modelcontextprotocol/sdk/client/auth.js'
+import { OAUTH_ERRORS } from '@modelcontextprotocol/sdk/server/auth/errors.js'
 import type { FetchLike } from '@modelcontextprotocol/sdk/shared/transport.js'
+import { isPlainRecord } from '@sim/utils/object'
 
 /** A pinned registration was about to present its credentials or its user to another origin. */
 export class McpOauthOriginPinError extends Error {
@@ -53,17 +55,40 @@ export class McpOauthTokenEndpointUnavailableError extends Error {
   }
 }
 
+/** The response's OAuth error code, or `server_error` for anything that does not carry a known one. */
+async function oauthErrorCode(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json()
+    if (
+      isPlainRecord(body) &&
+      typeof body.error === 'string' &&
+      Object.hasOwn(OAUTH_ERRORS, body.error)
+    )
+      return body.error
+  } catch {
+    // An unreadable body has no code to keep.
+  }
+  return 'server_error'
+}
+
 /**
- * A 5xx from a token endpoint is an outage whatever its body says. The SDK picks its error class
- * from the body alone, so a 503 carrying `invalid_grant` would otherwise discard a working grant.
+ * Wraps the fetch a pinned registration's token requests go through. Every other request passes
+ * untouched: the SDK sends only token requests as a form.
+ *
+ * A 5xx is an outage whatever its body says. The SDK picks its error class from the body alone, so
+ * a 503 carrying `invalid_grant` would otherwise discard a working grant.
+ *
+ * A refusal is reduced to its error code. The SDK puts the rest of the body in the error's message,
+ * which callers log, and a server can echo the client secret, the code or the refresh token in it.
  */
-export function failOnTokenEndpointOutage(fetchFn: FetchLike): FetchLike {
+export function guardPinnedTokenResponses(fetchFn: FetchLike): FetchLike {
   return async (url, init) => {
     const response = await fetchFn(url, init)
-    if (init?.method?.toUpperCase() === 'POST' && response.status >= 500) {
+    if (!(init?.body instanceof URLSearchParams) || response.ok) return response
+    if (response.status >= 500) {
       await response.body?.cancel()
       throw new McpOauthTokenEndpointUnavailableError(response.status)
     }
-    return response
+    return Response.json({ error: await oauthErrorCode(response) }, { status: 400 })
   }
 }

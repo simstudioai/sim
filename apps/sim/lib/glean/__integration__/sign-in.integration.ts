@@ -3,6 +3,7 @@
  * Redis and the MCP SDK. Only the tenant's HTTP is a fixture.
  */
 
+import { inspect } from 'node:util'
 import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { db } from '@sim/db'
 import {
@@ -42,6 +43,7 @@ import {
   GleanTokenRefreshConflictError,
   loadOwnGleanGrant,
 } from '@/lib/glean/token-source'
+import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import * as domainCheck from '@/lib/mcp/domain-check'
 import { McpOauthTokenEndpointUnavailableError } from '@/lib/mcp/oauth/origin-pin'
 import { loadPreregisteredClient } from '@/lib/mcp/oauth/provider'
@@ -72,6 +74,9 @@ describe('signing in to Glean', () => {
   let group: string
   let tokenEndpoint: string
   let answerToken: TokenAnswer
+  /** Well-known documents the tenant is failing to serve. */
+  let unavailable: string[]
+  let advertisedServers: string[]
   let tokenPosts: { url: string; body: URLSearchParams; authorization: string | null }[]
 
   /**
@@ -82,6 +87,7 @@ describe('signing in to Glean', () => {
     const url = new URL(
       typeof request === 'string' ? request : request instanceof URL ? request : request.url
     )
+    if (url.href === MCP_URL) return new Response(null, { status: 401 })
     if (init?.method === 'POST') {
       const body = new URLSearchParams(String(init.body))
       tokenPosts.push({
@@ -94,10 +100,12 @@ describe('signing in to Glean', () => {
       return answerToken(body)
     }
     if (url.origin !== TENANT) throw new Error(`Unexpected fixture request: ${url.origin}`)
+    if (unavailable.some((document) => url.pathname.includes(document)))
+      return new Response(null, { status: 404 })
     if (url.pathname.includes('oauth-protected-resource'))
       return Response.json({
         resource: MCP_URL,
-        authorization_servers: [`${TENANT}/oauth`],
+        authorization_servers: advertisedServers,
         scopes_supported: ['mcp'],
       })
     if (url.pathname.includes('/.well-known/'))
@@ -217,6 +225,8 @@ describe('signing in to Glean', () => {
     Object.assign(env, { REDIS_URL: readTestRedisUrl() })
     tokenEndpoint = `${TENANT}/oauth/token`
     tokenPosts = []
+    unavailable = []
+    advertisedServers = [`${TENANT}/oauth`]
     answerToken = () => {
       throw new Error('No token request was expected')
     }
@@ -672,6 +682,86 @@ describe('signing in to Glean', () => {
       })
       expect(tokenPosts).toEqual([])
       expect((await stored(id)).managedOauthStatus).toBe('active')
+    })
+
+    it('refreshes while the resource metadata is down, and keeps the recorded issuer', async () => {
+      await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+      unavailable = ['oauth-protected-resource']
+      answerToken = () =>
+        tokens({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
+      expect((await source().getToken('rest')).accessToken).toBe('refreshed-access')
+
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      expect(grant.tokens.issuer).toBe(`${TENANT}/oauth`)
+    })
+
+    it('keeps the recorded issuer when the resource metadata names no authorization server', async () => {
+      await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+      advertisedServers = []
+      answerToken = () =>
+        tokens({ access_token: 'refreshed-access', token_type: 'Bearer', expires_in: 3600 })
+      expect((await source().getToken('rest')).accessToken).toBe('refreshed-access')
+      const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'rest')
+      expect(grant.tokens.issuer).toBe(`${TENANT}/oauth`)
+    })
+
+    it('posts nothing and leaves the sign-in alone while no OAuth metadata is served', async () => {
+      const id = await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+      const before = await stored(id)
+      unavailable = ['/.well-known/']
+      const failure = await source()
+        .getToken('rest')
+        .catch((error: unknown) => error)
+      expect(failure).toBeInstanceOf(Error)
+      expect(failure).not.toBeInstanceOf(GleanRegistrationRejectedError)
+      expect(failure).not.toBeInstanceOf(GleanSignInRequiredError)
+      expect(tokenPosts).toEqual([])
+      expect(await stored(id)).toEqual(before)
+    })
+
+    /** The SDK quotes a refusal's body in its error, and every caller up the stack logs that error. */
+    describe('a refusal that echoes the request', () => {
+      const echo = (error?: string) => () =>
+        error
+          ? tokens({ error, error_description: `client_secret=${SECRET}` }, 400)
+          : new Response(`client_secret=${SECRET}`, { status: 400 })
+      const failureOf = async (attempt: Promise<unknown>) => {
+        const error = await attempt.then(
+          () => undefined,
+          (reason: unknown) => reason
+        )
+        if (!error) throw new Error('The fixture refusal was accepted')
+        return inspect(error, { depth: 10 })
+      }
+
+      it.each([['invalid_client'], ['invalid_request'], [undefined]])(
+        'never reaches the error of a token refresh (%s)',
+        async (code) => {
+          await signedIn(admin, serverId, { tokens: held(), expiresInMs: -MINUTE })
+          answerToken = echo(code)
+          expect(await failureOf(source().getToken('rest'))).not.toContain(SECRET)
+          expect(tokenPosts).toHaveLength(1)
+        }
+      )
+
+      it('never reaches the error of an MCP session opened on the grant', async () => {
+        vi.spyOn(pinnedFetch, 'createPinnedPrivateMcpFetch').mockReturnValue({
+          fetch: tenantFetch,
+          close: async () => {},
+        })
+        await signedIn(admin, serverId, { tokens: held(), expiresInMs: 60 * MINUTE })
+        answerToken = echo('invalid_client')
+        const grant = await loadOwnGleanGrant({ organizationId: org, userId: admin }, 'mcp')
+        const failure = await failureOf(
+          mcpService.discoverManagedMcpTools(
+            serverId,
+            { kind: 'organization', organizationId: org },
+            await createManagedMcpAuthProvider(grant)
+          )
+        )
+        expect(tokenPosts).not.toEqual([])
+        expect(failure).not.toContain(SECRET)
+      })
     })
 
     it('does not present a sign-in to a different authorization server', async () => {

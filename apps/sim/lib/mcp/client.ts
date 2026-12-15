@@ -15,10 +15,12 @@ import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import { captureOutboundScopeFallback } from '@/lib/core/network/context.server'
 import { getMcpSafeErrorDiagnostics } from '@/lib/mcp/error-diagnostics'
 import { McpOauthRedirectRequired } from '@/lib/mcp/oauth'
+import { isPinnedOauthProvider } from '@/lib/mcp/oauth/auth'
 import {
   createCoordinatedMcpOauthFetch,
   createMcpEndpointFetch,
 } from '@/lib/mcp/oauth/coordinated-fetch'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { createGuardedMcpFetch, createPinnedPrivateMcpFetch } from '@/lib/mcp/pinned-fetch'
 import {
@@ -150,13 +152,16 @@ export class McpClient {
           headers: this.config.headers,
         })
       : undefined
+    const uncoordinatedFetch = oauthFetch ?? guarded.fetch
     const transportFetch =
       options.oauthCredentials && oauthFetch
         ? createCoordinatedMcpOauthFetch(options.oauthCredentials, {
             serverUrl: this.config.url,
             fetch: oauthFetch,
           })
-        : (oauthFetch ?? guarded.fetch)
+        : this.authProvider && isPinnedOauthProvider(this.authProvider)
+          ? guardPinnedTokenResponses(uncoordinatedFetch)
+          : uncoordinatedFetch
     // The SDK sends some requests (e.g. `notifications/cancelled` from an abort listener)
     // from whatever context fired the callback, which may carry no outbound scope.
     const runInOutboundScope = captureOutboundScopeFallback()

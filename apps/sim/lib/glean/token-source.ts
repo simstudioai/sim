@@ -22,7 +22,7 @@ import {
 } from '@/lib/credentials/managed-mcp'
 import { createManagedMcpAuthProvider } from '@/lib/mcp/application/managed-auth-provider'
 import { withMcpOauthRefreshLock } from '@/lib/mcp/oauth'
-import { failOnTokenEndpointOutage, McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
+import { guardPinnedTokenResponses, McpOauthOriginPinError } from '@/lib/mcp/oauth/origin-pin'
 import { createSsrfGuardedMcpFetch } from '@/lib/mcp/pinned-fetch'
 
 const logger = createLogger('GleanTokenSource')
@@ -199,11 +199,6 @@ function isFresh(grant: OwnGleanGrant, now: number): boolean {
   )
 }
 
-function sameAuthorizationServer(stamped: string, discovered: string): boolean {
-  const normalize = (value: string) => new URL(value).href.replace(/\/$/, '')
-  return normalize(stamped) === normalize(discovered)
-}
-
 function isGrantChanged(error: unknown): boolean {
   return error instanceof ManagedMcpCredentialError && error.statusCode === 401
 }
@@ -283,10 +278,18 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
         const discovered = await discoverOAuthServerInfo(current.mcpServerUrl, {
           fetchFn: guardedFetch,
         })
-        const issuer = String(discovered.authorizationServerUrl)
-        if (tokens.issuer && !sameAuthorizationServer(tokens.issuer, issuer)) {
+        const discoveredIssuer = String(discovered.authorizationServerUrl)
+        // Compared by origin, which is what the registration is held to. While a tenant fails to
+        // serve its resource metadata, discovery names the bare origin instead of the issuer.
+        if (tokens.issuer && new URL(tokens.issuer).origin !== new URL(discoveredIssuer).origin) {
           throw new GleanRegistrationRejectedError('authorization_server_changed')
         }
+        // The SDK would guess a token endpoint; this is an outage, so nothing is sent.
+        if (!discovered.authorizationServerMetadata)
+          throw new Error('Glean OAuth metadata is unavailable')
+        const issuer = discovered.resourceMetadata?.authorization_servers?.length
+          ? discoveredIssuer
+          : (tokens.issuer ?? discoveredIssuer)
         const clientInformation = await provider.clientInformation()
         if (!clientInformation) throw new GleanSignInRequiredError('not_registered')
         const selectedResource = await selectResourceURL(
@@ -308,7 +311,7 @@ export function createGleanTokenSource(owner: GleanTokenOwner): GleanTokenSource
             refreshToken: tokens.refresh_token,
             resource,
             addClientAuthentication,
-            fetchFn: failOnTokenEndpointOutage((url, init) =>
+            fetchFn: guardPinnedTokenResponses((url, init) =>
               guardedFetch(url, { ...init, ...(signal ? { signal } : {}) })
             ),
           })
