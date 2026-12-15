@@ -57,8 +57,9 @@ const status = z.object({
   /** People the chart shows from this directory. */
   peopleCount: z.number().int().nonnegative(),
   /**
-   * People the chart shows from this directory with no manager: leaders at the top, and anyone
-   * whose manager the source names but publication couldn't match (see `unmatchedManagers`).
+   * People in this directory with no manager who also manage no one, so leaders at the top are
+   * left out. Someone whose manager couldn't be matched counts only if they have no reports; the
+   * references themselves count toward `unmatchedManagers`.
    */
   peopleWithoutManager: z.number().int().nonnegative(),
   /** Distinct manager references the last publish matched to nobody, such as departed managers. */

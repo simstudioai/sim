@@ -45,12 +45,14 @@ const FIELD_COLUMNS = [
   ['location', sql`p.location`],
   ['costCenter', sql`p.cost_center`],
   ['division', sql`p.division`],
-  ['employeeType', sql`p.employee_type`],
 ] as const
 
-/** One filter per searched field, plus `email`, which matches the whole address. */
+/**
+ * One filter per searched field, plus `email`, which matches the whole address, and
+ * `employeeType`, a category matched whole so "Employee" never matches "Non-Employee".
+ */
 export type PeopleFieldFilters = Partial<
-  Record<(typeof FIELD_COLUMNS)[number][0] | 'email', string>
+  Record<(typeof FIELD_COLUMNS)[number][0] | 'email' | 'employeeType', string>
 >
 const MAX_CHAIN_DEPTH = 25
 const PROFILE_LOCK_TIMEOUT_MS = 5_000
@@ -80,8 +82,8 @@ function visibleDirectoryEntry(organizationId: string) {
 
 /**
  * Compact identity/manager edges. Names, avatars, and other profile data are joined only when
- * needed. A source that names someone their own manager, as Okta does for the head of its chart,
- * gives them no manager here, so every reader sees them as a leader and never as their own report.
+ * needed. Publication already clears a source's self-references; an entry an older publication
+ * left naming its own manager gets no manager here, so it reads as a leader, never its own report.
  */
 function identityRelations(organizationId: string) {
   return sql`
@@ -262,6 +264,7 @@ export async function listPeople(
     departmentFilter,
     ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
     fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
+    fields?.employeeType ? sql`lower(p.employee_type) = lower(${fields.employeeType})` : undefined,
     managerId
       ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`
       : undefined,

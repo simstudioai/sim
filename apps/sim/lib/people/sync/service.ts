@@ -75,8 +75,11 @@ async function issueSummary(organizationId: string) {
     PeopleSyncStatus['issueCounts'] & { peopleCount: number; peopleWithoutManager: number }
   >(sql`
     SELECT (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}) AS "peopleCount",
-      (SELECT count(*)::int FROM ${entry} WHERE organization_id = ${organizationId}
-        AND manager_external_id IS NULL) AS "peopleWithoutManager",
+      (SELECT count(*)::int FROM ${entry} e WHERE e.organization_id = ${organizationId}
+        AND e.manager_external_id IS NULL AND NOT EXISTS (
+          SELECT 1 FROM ${entry} r WHERE r.organization_id = e.organization_id
+            AND r.manager_external_id = e.external_id
+        )) AS "peopleWithoutManager",
       count(DISTINCT email) FILTER (WHERE category = 'resolved')::int AS resolved,
       count(*) FILTER (WHERE category = 'kept')::int AS kept,
       count(*) FILTER (WHERE category = 'skipped')::int AS skipped,

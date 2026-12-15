@@ -196,8 +196,9 @@ it('pages through a large org once each, and rejects a cursor minted for another
   )
 })
 
-it('reports how many synced people have no manager in the directory', async () => {
+it('reports how many synced people have no manager and lead no one', async () => {
   const { sync } = await getPeopleSync.execute({ principal, input: { organizationId } })
-  // The chief, the depth chain's head, the wide org's root, and a report whose manager left.
-  expect(sync?.peopleWithoutManager).toBe(4)
+  // A report whose manager left; the chief, the depth chain's head and the wide org's root lead
+  // someone, so they are not counted.
+  expect(sync?.peopleWithoutManager).toBe(1)
 })
