@@ -260,10 +260,10 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
      * Fireworks serverless rate, which differs from the vendor's native rate.
      * User-configured `fireworks/<anything-else>` ids stay dynamic and BYOK.
      *
-     * Image input is decided per provider, not per model: Sim sends image
-     * attachments to every Fireworks model as `image_url` parts. Fireworks
-     * serves images on all of these except GLM-5.3 and GLM-5.2, which are
-     * text-only and reject an image request.
+     * Sim sends image attachments to every Fireworks model as `image_url`
+     * parts, and Fireworks serves images on all of these except GLM-5.3 and
+     * GLM-5.2. Those two are text-only, so they declare `inputs: []` and Sim
+     * refuses an attachment before the call.
      *
      * The sim-auto routing pool is a separate, explicit subset (`POOL` in
      * `lib/model-router/resolve.ts`), so adding an entry here never changes
@@ -281,6 +281,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-10-07',
         },
         capabilities: {
+          inputs: [],
           toolUsageControl: true,
           maxOutputTokens: 1040000,
         },
@@ -367,6 +368,7 @@ const PROVIDER_DECLARATIONS: Record<string, ProviderDeclaration> = {
           updatedAt: '2026-07-29',
         },
         capabilities: {
+          inputs: [],
           toolUsageControl: true,
           maxOutputTokens: 131072,
         },
