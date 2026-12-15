@@ -2,9 +2,13 @@ import { db } from '@sim/db'
 import {
   peopleDirectoryScimChange as change,
   peopleDirectoryEntry as entry,
+  foldedEmail,
   peopleDirectoryIssue as issue,
+  member,
+  memberProfile,
   scimConnection,
   peopleDirectorySync as sync,
+  user,
 } from '@sim/db/schema'
 import { omit } from '@sim/utils/object'
 import { and, eq, sql } from 'drizzle-orm'
@@ -79,6 +83,11 @@ async function issueSummary(organizationId: string) {
         AND e.manager_external_id IS NULL AND NOT EXISTS (
           SELECT 1 FROM ${entry} r WHERE r.organization_id = e.organization_id
             AND r.manager_external_id = e.external_id
+        ) AND NOT EXISTS (
+          SELECT 1 FROM ${memberProfile} mp
+          JOIN ${member} m ON m.id = mp.manager_member_id AND m.organization_id = e.organization_id
+          JOIN ${user} u ON u.id = m.user_id
+          WHERE ${foldedEmail(sql`u.email`)} = ${foldedEmail(sql`e.email`)}
         )) AS "peopleWithoutManager",
       count(DISTINCT email) FILTER (WHERE category = 'resolved')::int AS resolved,
       count(*) FILTER (WHERE category = 'kept')::int AS kept,

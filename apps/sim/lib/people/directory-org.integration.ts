@@ -197,8 +197,41 @@ it('pages through a large org once each, and rejects a cursor minted for another
 })
 
 it('reports how many synced people have no manager and lead no one', async () => {
+  // A synced leader whose only report is a native member, matched to their account by email.
+  const [soloEntry, soloUser, soloMember, soloReportUser, soloReport] = Array.from(
+    { length: 5 },
+    () => generateId()
+  )
+  users.push(soloUser, soloReportUser)
+  const now = new Date()
+  await db.insert(user).values(
+    [
+      [soloUser, email(soloEntry)],
+      [soloReportUser, email(soloReportUser)],
+    ].map(([id, address]) => ({
+      id,
+      name: 'Solo fixture',
+      email: address,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(member).values([
+    { id: soloMember, organizationId, userId: soloUser, role: 'member' },
+    { id: soloReport, organizationId, userId: soloReportUser, role: 'member' },
+  ])
+  await db.insert(memberProfile).values({ memberId: soloReport, managerMemberId: soloMember })
+  await db.insert(peopleDirectoryEntry).values({
+    id: soloEntry,
+    organizationId,
+    source: 'okta',
+    externalId: soloEntry,
+    email: email(soloEntry),
+    name: 'Solo Lead',
+  })
   const { sync } = await getPeopleSync.execute({ principal, input: { organizationId } })
-  // A report whose manager left; the chief, the depth chain's head and the wide org's root lead
-  // someone, so they are not counted.
+  // Only the report whose manager left. The chief, the depth chain's head, the wide org's root and
+  // the solo leader lead someone, so they are not counted.
   expect(sync?.peopleWithoutManager).toBe(1)
 })
