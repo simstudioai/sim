@@ -254,6 +254,7 @@ Some providers need more setup than a client ID, secret, and redirect URI:
 
 | Service | Extra setup |
 |---|---|
+| Airtable | Enable every scope on the [Airtable page](/integrations/airtable#oauth-scopes) in the OAuth integration's settings. An existing app must also enable `data.recordComments:read`, `data.recordComments:write`, and `schema.bases:write`, or connecting Airtable fails with `invalid_scope`. |
 | Bitbucket | Permissions are fixed on the OAuth consumer. Enable Account read, Repositories, Pull requests, Pipelines, and Webhooks read/write; webhooks let triggers manage their subscriptions. |
 | Help Scout | Create the app under **Your Profile → My Apps**; its App ID and App Secret are the client ID and secret. Help Scout has no scopes. |
 | Instagram | Use the Instagram App ID and secret from the Meta App Dashboard (Instagram API setup with Instagram login). Publishing needs [object storage](/platform/self-hosting/object-storage): Meta fetches media from a public HTTPS URL. |
