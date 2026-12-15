@@ -20,6 +20,43 @@ export function safeContent(content: string, registry?: ResolvedSecretTraceRegis
   return projected.value
 }
 
+/**
+ * Reads a search page's candidates, keeping the reads finished before the search deadline or a
+ * transport failure cut the rest short; no new read starts after such a failure. `read` returns
+ * `undefined` to exclude a candidate, and `excludes` names the errors that exclude only their own
+ * candidate. Any other {@link NativeSearchError} (rate limit, read budget, reconnect) is rethrown,
+ * as is any failure when nothing was read.
+ */
+export async function readSearchCandidates<T, R>(
+  candidates: readonly T[],
+  concurrency: number,
+  read: (candidate: T) => Promise<R | undefined>,
+  excludes: (error: unknown) => boolean = () => false
+): Promise<{ results: R[]; dropped: boolean; interrupted: boolean }> {
+  let failure: { error: unknown } | undefined
+  let providerError: NativeSearchError | undefined
+  let dropped = false
+  const outcomes = await mapWithConcurrency(candidates, concurrency, async (candidate) => {
+    if (failure) return undefined
+    try {
+      const result = await read(candidate)
+      if (result === undefined) dropped = true
+      return result
+    } catch (error) {
+      if (excludes(error)) dropped = true
+      else {
+        failure ??= { error }
+        if (error instanceof NativeSearchError) providerError ??= error
+      }
+      return undefined
+    }
+  })
+  if (providerError) throw providerError
+  const results = outcomes.filter((result) => result !== undefined)
+  if (failure && !results.length) throw failure.error
+  return { results, dropped, interrupted: Boolean(failure) }
+}
+
 /** A provider result with the ID that locates it within its account. */
 export interface LiveCandidate {
   document: NativeDocument

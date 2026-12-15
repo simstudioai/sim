@@ -1,8 +1,9 @@
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
+import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { NativeSearchError, object } from '@/lib/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
+import { isMcpToolError } from '@/lib/sim-search/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/sim-search/live/types'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
@@ -97,29 +98,27 @@ export async function searchHexMcp(
     ids.add(row.projectId)
   }
   const limit = Math.max(1, Math.min(MAX_CANDIDATES, input.limit))
-  const documents = await mapWithConcurrency([...ids].slice(0, limit), 3, async (id) => {
-    try {
-      const document = await project(client, id, workspaceId)
-      if (!document) dropped = true
-      return document
-    } catch (error) {
-      if (!(error instanceof NativeSearchError) || error.diagnosticCode !== 'mcp_tool_error')
-        throw error
-      dropped = true
-      return undefined
-    }
-  })
+  const read = await readSearchCandidates(
+    [...ids].slice(0, limit),
+    3,
+    (id) => project(client, id, workspaceId),
+    isMcpToolError
+  )
+  dropped ||= read.dropped
   const capped = ids.size > limit
   const localDates = hasDateBounds(input.filters) || Boolean(dateSortDirection(input.filters))
   return {
-    documents: documents.filter((document) => document !== undefined),
+    documents: read.results,
     hasMore: capped,
-    partial: dropped || capped || localDates,
+    partial: dropped || capped || localDates || read.interrupted,
     message:
       'Hex searches published and unpublished projects. Previews contain project metadata, not notebook evidence. Read a result for its available draft source cells. Search is bounded and has no continuation.' +
       (localDates ? ' Dates and date sorting cover only the retrieved candidates.' : '') +
       (capped ? ' The candidate limit was reached; narrow the query.' : '') +
-      (dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : ''),
+      (dropped ? ' Unsupported or no-longer-readable project metadata was excluded.' : '') +
+      (read.interrupted
+        ? ' Hex stopped answering before every project was checked, so only the projects read in time are listed. Search again for the rest.'
+        : ''),
   }
 }
 

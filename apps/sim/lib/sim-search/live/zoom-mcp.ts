@@ -1,9 +1,10 @@
 import { sha256Hex } from '@sim/security/hash'
-import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isRecordLike } from '@sim/utils/object'
+import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import { dateSortDirection, nativeText } from '@/lib/sim-search/live/dates'
 import { NativeSearchError, object } from '@/lib/sim-search/live/http'
 import type { ManagedSearchMcpClient } from '@/lib/sim-search/live/managed-mcp'
+import { isMcpToolError } from '@/lib/sim-search/live/managed-mcp-payload'
 import type { NativeDocument, NativePage, NativeSearchInput } from '@/lib/sim-search/live/types'
 
 const MAX_CANDIDATES = 10
@@ -129,25 +130,28 @@ export async function searchZoomMcp(
     candidates.add(row.meeting_uuid)
   }
   const capped = candidates.size > limit
-  const documents = await mapWithConcurrency([...candidates].slice(0, limit), 3, async (id) => {
-    const row = await assets(client, id)
-    const document = metadata(row, id)
-    if (!document) {
-      dropped = true
-      return undefined
-    }
-    return { ...document, revision: sha256Hex(assetContent(row)) }
-  })
+  const read = await readSearchCandidates(
+    [...candidates].slice(0, limit),
+    3,
+    async (id) => {
+      const row = await assets(client, id)
+      const document = metadata(row, id)
+      return document && { ...document, ...assetRevision(row) }
+    },
+    isMcpToolError
+  )
+  dropped ||= read.dropped
+  // A cursor past an interrupted page would skip the meetings it could not read.
   const nextCursor =
-    !capped && typeof result.next_page_token === 'string'
+    !capped && !read.interrupted && typeof result.next_page_token === 'string'
       ? result.next_page_token || undefined
       : undefined
   const localSort = Boolean(dateSortDirection(filters))
   return {
-    documents: documents.filter((document) => document !== undefined),
+    documents: read.results,
     ...(nextCursor ? { nextCursor } : {}),
-    hasMore: capped,
-    partial: dropped || capped || localSort,
+    hasMore: capped || read.interrupted,
+    partial: dropped || capped || localSort || read.interrupted,
     message:
       'Zoom searches provider-indexed meeting keywords and returns historical occurrences only. Previews are meeting metadata, not transcript evidence. Read an occurrence for the assets your account can access. Dates use actual meeting start time.' +
       (nextCursor
@@ -157,7 +161,24 @@ export async function searchZoomMcp(
         ? ' Date sorting covers this retrieved page; continue all pages before making account-wide ordering claims.'
         : '') +
       (capped ? ' The candidate limit was reached; narrow the query.' : '') +
-      (dropped ? ' Unsupported or no-longer-readable meeting metadata was excluded.' : ''),
+      (dropped ? ' Unsupported or no-longer-readable meetings were excluded.' : '') +
+      (read.interrupted
+        ? ' Zoom stopped answering before every meeting was checked, so only the meetings read in time are listed. Search again for the rest.'
+        : ''),
+  }
+}
+
+/**
+ * The revision a read checks the meeting against. Assets the read would refuse (over the size or
+ * structure limits, or malformed) get none: the meeting is still listed, and its read reports why
+ * its content is unavailable.
+ */
+function assetRevision(row: Record<string, unknown>): { revision?: string } {
+  try {
+    return { revision: sha256Hex(assetContent(row)) }
+  } catch (error) {
+    if (!(error instanceof NativeSearchError)) throw error
+    return {}
   }
 }
 

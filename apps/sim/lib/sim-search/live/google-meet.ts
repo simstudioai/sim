@@ -1,3 +1,4 @@
+import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { isRecordLike } from '@sim/utils/object'
 import { nativeDateBounds, nativeText } from '@/lib/sim-search/live/dates'
@@ -18,6 +19,13 @@ const MAX_CONTENT_BYTES = 512 * 1024
 const MAX_SEARCH_CONFERENCES = 3
 const MAX_SEARCH_ARTIFACTS = 5
 const MAX_WORK = 24
+
+const MALFORMED_ENTRY =
+  'Google Meet returned malformed, duplicated, or misattributed transcript entries.'
+
+const AMBIGUOUS_PARTICIPANT = 'Google Meet returned an ambiguous participant identity.'
+
+const logger = createLogger('GoogleMeetSearch')
 
 interface Work {
   remaining: number
@@ -42,8 +50,19 @@ class MeetLimitError extends NativeSearchError {
     super('unavailable', message)
   }
 }
+/** Google returned data that fails a check: a search skips the item, a read refuses it. */
+class MeetValidationError extends NativeSearchError {
+  constructor(message: string) {
+    super('unavailable', message)
+  }
+}
 function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
+}
+/** `reason` names the failed check, so logs show which one Google's data fails. */
+function rejected(reason: string, message: string): never {
+  logger.info('Google Meet data failed validation', { reason })
+  throw new MeetValidationError(message)
 }
 function instant(value: unknown): value is string {
   return (
@@ -54,18 +73,19 @@ function instant(value: unknown): value is string {
 }
 function record(value: unknown): Record<string, unknown> {
   if (!isRecordLike(value) || 'error' in value)
-    invalid('Google Meet returned an unsupported response.')
+    rejected('unsupported_response', 'Google Meet returned an unsupported response.')
   return value
 }
 function list(value: Record<string, unknown>, key: string): unknown[] {
   if (!(key in value)) return []
-  if (!Array.isArray(value[key])) invalid('Google Meet returned an unsupported result list.')
+  if (!Array.isArray(value[key]))
+    rejected('unsupported_list', 'Google Meet returned an unsupported result list.')
   return value[key]
 }
 function continuation(value: Record<string, unknown>): string | undefined {
   if (value.nextPageToken === undefined || value.nextPageToken === '') return undefined
   if (typeof value.nextPageToken !== 'string' || value.nextPageToken.length > 2000)
-    invalid('Google Meet returned an invalid continuation.')
+    rejected('invalid_continuation', 'Google Meet returned an invalid continuation.')
   return value.nextPageToken
 }
 async function get(client: NativeClient, work: Work, path: string, query?: Record<string, string>) {
@@ -87,7 +107,8 @@ function conference(value: unknown, expected?: string): Conference {
     !instant(row.endTime) ||
     Date.parse(row.endTime) < Date.parse(row.startTime)
   )
-    invalid(
+    rejected(
+      'conference_incomplete',
       'Google Meet conference identity or dates are incomplete. Only ended conferences can be read.'
     )
   return { name: row.name, space: row.space, start: row.startTime, end: row.endTime }
@@ -103,17 +124,20 @@ function artifact(value: unknown, expected: string): Artifact {
     !instant(row.endTime) ||
     Date.parse(row.endTime) < Date.parse(row.startTime)
   )
-    invalid('Google Meet artifact is incomplete, changed, or not yet generated.')
+    rejected(
+      'artifact_incomplete',
+      'Google Meet artifact is incomplete, changed, or not yet generated.'
+    )
   const destination = record(row.docsDestination)
   if (typeof destination.document !== 'string' || !DOCUMENT.test(destination.document))
-    invalid('Google Meet omitted a valid source document citation.')
+    rejected('artifact_document', 'Google Meet omitted a valid source document citation.')
   const url = `https://docs.google.com/document/d/${destination.document}/view`
   if (destination.exportUri !== undefined) {
     let source: URL
     try {
       source = new URL(String(destination.exportUri))
     } catch {
-      invalid('Google Meet returned an invalid source citation.')
+      rejected('artifact_export_uri', 'Google Meet returned an invalid source citation.')
     }
     if (
       source.origin !== 'https://docs.google.com' ||
@@ -124,7 +148,10 @@ function artifact(value: unknown, expected: string): Artifact {
         `/document/d/${destination.document}/view`,
       ].includes(source.pathname.replace(/\/$/, ''))
     )
-      invalid('Google Meet source citation does not match the transcript document.')
+      rejected(
+        'artifact_export_path',
+        'Google Meet source citation does not match the transcript document.'
+      )
   }
   return {
     name: expected,
@@ -158,7 +185,10 @@ async function pages(
     token = continuation(result)
     if (!token) return
     if (seen.has(token))
-      invalid('Google Meet repeated a continuation; complete coverage could not be verified.')
+      rejected(
+        'repeated_continuation',
+        'Google Meet repeated a continuation; complete coverage could not be verified.'
+      )
     seen.add(token)
   }
   throw new MeetLimitError(
@@ -177,8 +207,10 @@ async function readArtifact(
   const parent = match[1]!
   const beforeConference = existingConference ?? conference(await get(client, work, parent), parent)
   if (beforeConference.name !== parent)
-    invalid('Google Meet conference does not match its artifact.')
+    rejected('artifact_conference', 'Google Meet conference does not match its artifact.')
   const before = existingArtifact ?? artifact(await get(client, work, reference.id), reference.id)
+  const participantName = new RegExp(`^${parent}/participants/${PART}$`)
+  const entryName = new RegExp(`^${before.name}/entries/${PART}$`)
   if (reference.kind && reference.kind !== before.kind)
     invalid('Google Meet artifact type changed.')
   const title = `Google Meet ${before.kind === 'transcript' ? 'transcript' : 'smart notes'} — ${beforeConference.start}`
@@ -194,20 +226,18 @@ async function readArtifact(
     const speakers = new Map<string, string>()
     await pages(client, work, `${parent}/participants`, 'participants', 250, 2, (value) => {
       const row = record(value)
-      if (
-        typeof row.name !== 'string' ||
-        !new RegExp(`^${parent}/participants/${PART}$`).test(row.name) ||
-        speakers.has(row.name)
-      )
-        invalid('Google Meet returned an ambiguous participant identity.')
+      if (typeof row.name !== 'string' || !participantName.test(row.name))
+        rejected('participant_name', AMBIGUOUS_PARTICIPANT)
+      if (speakers.has(row.name)) rejected('participant_duplicate', AMBIGUOUS_PARTICIPANT)
       const identities = [row.signedinUser, row.anonymousUser, row.phoneUser].filter(
         (value) => value !== undefined
       )
-      if (identities.length > 1) invalid('Google Meet returned conflicting speaker identities.')
+      if (identities.length > 1)
+        rejected('participant_identities', 'Google Meet returned conflicting speaker identities.')
       const identity = identities.length ? record(identities[0]) : undefined
       const name = identity?.displayName
       if (name !== undefined && typeof name !== 'string')
-        invalid('Google Meet returned an invalid speaker name.')
+        rejected('participant_display_name', 'Google Meet returned an invalid speaker name.')
       speakers.set(
         row.name,
         typeof name === 'string' && name.trim() ? name : `Unresolved participant ${row.name}`
@@ -217,20 +247,21 @@ async function readArtifact(
     let previousStart = Number.NEGATIVE_INFINITY
     await pages(client, work, `${before.name}/entries`, 'transcriptEntries', 100, 10, (value) => {
       const row = record(value)
+      if (typeof row.name !== 'string' || !entryName.test(row.name))
+        rejected('entry_name', MALFORMED_ENTRY)
+      if (names.has(row.name)) rejected('entry_duplicate', MALFORMED_ENTRY)
+      if (typeof row.participant !== 'string' || !participantName.test(row.participant))
+        rejected('entry_participant', MALFORMED_ENTRY)
+      if (typeof row.text !== 'string') rejected('entry_text', MALFORMED_ENTRY)
       if (
-        typeof row.name !== 'string' ||
-        !new RegExp(`^${before.name}/entries/${PART}$`).test(row.name) ||
-        names.has(row.name) ||
-        typeof row.participant !== 'string' ||
-        !new RegExp(`^${parent}/participants/${PART}$`).test(row.participant) ||
-        typeof row.text !== 'string' ||
         !instant(row.startTime) ||
         !instant(row.endTime) ||
-        Date.parse(row.endTime) < Date.parse(row.startTime) ||
-        Date.parse(row.startTime) < previousStart ||
-        (row.languageCode !== undefined && typeof row.languageCode !== 'string')
+        Date.parse(row.endTime) < Date.parse(row.startTime)
       )
-        invalid('Google Meet returned malformed, duplicated, or misattributed transcript entries.')
+        rejected('entry_times', MALFORMED_ENTRY)
+      if (Date.parse(row.startTime) < previousStart) rejected('entry_order', MALFORMED_ENTRY)
+      if (row.languageCode !== undefined && typeof row.languageCode !== 'string')
+        rejected('entry_language', MALFORMED_ENTRY)
       names.add(row.name)
       previousStart = Date.parse(row.startTime)
       const speaker = speakers.get(row.participant) ?? `Unresolved participant ${row.participant}`
@@ -244,7 +275,8 @@ async function readArtifact(
       searchTerms.push(speaker, row.text)
     })
     if (!names.size)
-      invalid(
+      rejected(
+        'no_entries',
         'Google Meet returned no transcript entries. They may have expired; open the Google Docs source.'
       )
   }
@@ -254,7 +286,10 @@ async function readArtifact(
     JSON.stringify(afterConference) !== JSON.stringify(beforeConference) ||
     JSON.stringify(after) !== JSON.stringify(before)
   )
-    invalid('Google Meet source changed while reading. Search again before reading.')
+    rejected(
+      'changed_while_reading',
+      'Google Meet source changed while reading. Search again before reading.'
+    )
   const content = sections.join('\n\n')
   if (Buffer.byteLength(content, 'utf8') > MAX_CONTENT_BYTES)
     throw new MeetLimitError('Google Meet content exceeds the 512 KiB complete-read limit.')
@@ -334,7 +369,14 @@ export async function searchGoogleMeet(
       partial = true
       continue
     }
-    const meeting = conference(value)
+    let meeting: Conference
+    try {
+      meeting = conference(value)
+    } catch (error) {
+      if (!(error instanceof MeetValidationError)) throw error
+      partial = true
+      continue
+    }
     for (const collection of kind === 'transcript'
       ? ['transcripts']
       : kind === 'smart_notes'
@@ -345,33 +387,42 @@ export async function searchGoogleMeet(
         const artifacts = list(page, collection)
         if (continuation(page) || artifacts.length > 10) partial = true
         for (const row of artifacts.slice(0, 10)) {
-          if (
-            !isRecordLike(row) ||
-            typeof row.name !== 'string' ||
-            !row.name.startsWith(`${meeting.name}/${collection}/`)
-          )
-            invalid('Google Meet returned an artifact from another conference.')
-          if (row.state !== 'FILE_GENERATED') {
+          try {
+            if (
+              !isRecordLike(row) ||
+              typeof row.name !== 'string' ||
+              !row.name.startsWith(`${meeting.name}/${collection}/`)
+            )
+              rejected(
+                'artifact_foreign',
+                'Google Meet returned an artifact from another conference.'
+              )
+            if (row.state !== 'FILE_GENERATED') {
+              partial = true
+              continue
+            }
+            if (seen.has(row.name)) {
+              partial = true
+              continue
+            }
+            seen.add(row.name)
+            if (hydrated >= MAX_SEARCH_ARTIFACTS) {
+              partial = true
+              break outer
+            }
+            hydrated++
+            const source = artifact(row, row.name)
+            const loaded = await readArtifact(client, { id: source.name }, work, meeting, source)
+            if (!query || loaded.searchable.toLowerCase().includes(query.toLowerCase()))
+              documents.push(loaded.document)
+          } catch (error) {
+            if (!(error instanceof MeetValidationError)) throw error
             partial = true
-            continue
           }
-          if (seen.has(row.name)) {
-            partial = true
-            continue
-          }
-          seen.add(row.name)
-          if (hydrated >= MAX_SEARCH_ARTIFACTS) {
-            partial = true
-            break outer
-          }
-          hydrated++
-          const source = artifact(row, row.name)
-          const loaded = await readArtifact(client, { id: source.name }, work, meeting, source)
-          if (!query || loaded.searchable.toLowerCase().includes(query.toLowerCase()))
-            documents.push(loaded.document)
         }
       } catch (error) {
-        if (!(error instanceof MeetLimitError)) throw error
+        if (!(error instanceof MeetLimitError) && !(error instanceof MeetValidationError))
+          throw error
         partial = true
         if (work.remaining <= 0) break outer
       }
