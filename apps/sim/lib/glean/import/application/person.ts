@@ -21,7 +21,7 @@ import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { GLEAN_ITEM_KINDS, type GleanCapabilities, type GleanItemKind } from '@/lib/glean/types'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
-const NOT_HERE = 'Your organization cannot import this'
+const NOT_HERE = 'Not available to import'
 
 /** Which kinds would come over with the sign-in as last seen, and why the others would not. */
 async function readableKinds(organizationId: string, capabilities: GleanCapabilities | null) {
