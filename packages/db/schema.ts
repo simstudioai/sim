@@ -2945,6 +2945,8 @@ export const permissionAccessRequest = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
+    /** When a pending request lapses unresolved; null for kinds that never expire. */
+    expiresAt: timestamp('expires_at'),
   },
   (table) => ({
     pendingUnique: uniqueIndex('permission_access_request_pending_unique')
@@ -2963,6 +2965,9 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    pendingExpiry: index('permission_access_request_pending_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
