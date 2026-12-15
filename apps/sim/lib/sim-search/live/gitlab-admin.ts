@@ -688,7 +688,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       cursor = {
         revision: stored.revision,
         pageSize: search.limit,
-        collectionPageSize: Math.ceil(search.limit / kinds.length),
+        collectionPageSize: Math.max(1, Math.floor(search.limit / kinds.length)),
         kinds,
         nextKind: 0,
         capped: false,
@@ -706,6 +706,8 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
     let firstError: unknown
     let stopped: unknown
     const documents: NativeDocument[] = []
+    /** Each collection's page size; cursors from before shares read full pages. */
+    const share = cursor.collectionPageSize ?? search.limit
     /** Searches one collection's next page and advances its position past what it read. */
     const step = async (index: number): Promise<NativeDocument[]> => {
       const position = cursor.positions[index]
@@ -713,7 +715,7 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
       if (!position || !kind) return []
       const query: NativeSearchInput = {
         ...search,
-        limit: cursor.collectionPageSize ?? search.limit,
+        limit: share,
         native: {
           provider: 'gitlab',
           query: search.query,
@@ -803,14 +805,14 @@ async function createGroupSession(input: GitLabSessionInput, own: string) {
         return []
       }
     }
-    // Each round searches every remaining collection at once, starting after the last one searched,
-    // within a page's budget of four searches.
+    // Each round searches the remaining collections at once, starting after the last one searched,
+    // within a page's budget of four searches and as many collections as the page has shares for.
     while (attempts < 4 && documents.length === 0 && stopped === undefined) {
       input.signal.throwIfAborted()
       const batch = kinds
         .map((_, offset) => (cursor.nextKind + offset) % kinds.length)
         .filter((index) => cursor.positions[index])
-        .slice(0, 4 - attempts)
+        .slice(0, Math.min(4 - attempts, Math.max(1, Math.floor(search.limit / share))))
       const last = batch.at(-1)
       if (last === undefined) break
       attempts += batch.length
