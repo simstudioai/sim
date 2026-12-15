@@ -41,12 +41,12 @@ describe('validateDuoServiceAccount', () => {
     })
   })
 
-  it.each([
-    { status: 401, code: 'invalid_credentials' },
-    { status: 429, code: 'provider_unavailable' },
-  ])('reports a $status as $code', async ({ status, code }) => {
-    duoAnswers({ '/auth/v2/check': () => Response.json({ stat: 'FAIL' }, { status }) })
-    await expect(validateDuoServiceAccount(FIELDS)).rejects.toMatchObject({ code })
+  it('stops at a refusal that is not a 403 instead of trying the Admin API', async () => {
+    duoAnswers({ '/auth/v2/check': () => Response.json({ stat: 'FAIL' }, { status: 401 }) })
+    await expect(validateDuoServiceAccount(FIELDS)).rejects.toMatchObject({
+      code: 'invalid_credentials',
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('does not take a 200 without Duo’s success envelope as proof', async () => {

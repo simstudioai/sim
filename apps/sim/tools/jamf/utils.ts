@@ -397,7 +397,7 @@ export function jamfGroupMembersXml(
   return `<${device}_group><${list}>${members}</${list}></${device}_group>`
 }
 
-/** A queued MDM command for one device. */
+/** The `POST /v2/mdm/commands` body that queues one command on one device. */
 export function jamfMdmCommand(
   managementId: unknown,
   commandType: string,

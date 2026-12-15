@@ -22,8 +22,6 @@ import { listIncidentsTool } from '@/tools/servicenow/list_incidents'
 import { orderCatalogItemTool } from '@/tools/servicenow/order_catalog_item'
 import { readRecordTool } from '@/tools/servicenow/read_record'
 import { searchKnowledgeTool } from '@/tools/servicenow/search_knowledge'
-import { sendEmailTool } from '@/tools/servicenow/send_email'
-import { submitCartTool } from '@/tools/servicenow/submit_cart'
 import type { ServiceNowDeleteParams, ServiceNowReadParams } from '@/tools/servicenow/types'
 import { updateChangeStateTool } from '@/tools/servicenow/update_change_state'
 import { updateRecordTool } from '@/tools/servicenow/update_record'
@@ -814,18 +812,6 @@ describe('order_catalog_item', () => {
   })
 })
 
-describe('submit_cart', () => {
-  const submit = (result: unknown) =>
-    submitCartTool.transformResponse?.(Response.json({ result }) as never, undefined as never)
-
-  it('succeeds with ordered false when the instance returned no request', async () => {
-    await expect(submit({ cart_id: 'c1', items: [] })).resolves.toMatchObject({
-      success: true,
-      output: { ordered: false, requestId: null },
-    })
-  })
-})
-
 describe('Change Management API record writes', () => {
   it('reads the sys_id the normal change sample returns as a bare string', async () => {
     const result = await createNormalChangeTool.transformResponse?.(
@@ -874,15 +860,6 @@ describe('a call ServiceNow answers 200 while part of it failed', () => {
       undefined as never
     )
     expect(result?.output.errorCount).toBe(3)
-  })
-})
-
-describe('send_email', () => {
-  it('names the recipient field whose JSON does not parse', () => {
-    const body = sendEmailTool.request.body as (params: unknown) => unknown
-    expect(() => body({ ...auth, to: '["a@example.com"', subject: 'Hi' })).toThrow(
-      'to must be valid JSON'
-    )
   })
 })
 

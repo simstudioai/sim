@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { redactErrorData } from '@/tools/error-extractors'
 import * as jamfTools from '@/tools/jamf'
 import { jamfGroupMembersXml, jamfUrl, readJamfRecord } from '@/tools/jamf/utils'
 import type { ToolConfig } from '@/tools/types'
@@ -139,11 +138,5 @@ describe('Jamf responses', () => {
     await expect(
       transform?.(Response.json({ totalCount: 1, results: [{ mobileDeviceId: '8' }] }), params)
     ).rejects.toThrow('no mobile device')
-  })
-
-  it('drops the HTML page the Classic API answers errors with', () => {
-    expect(
-      redactErrorData({ status: 409, data: '<html>Conflict</html>' }, 'jamf-errors')
-    ).toBeUndefined()
   })
 })

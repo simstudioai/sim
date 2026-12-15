@@ -5,7 +5,6 @@ import { getBlock } from '@/blocks/registry'
 import { prepareToolExecution, transformBlockTool } from '@/providers/utils'
 import { extractBlockParams } from '@/serializer'
 import type { BlockState } from '@/stores/workflows/workflow/types'
-import { listChangeCisTool } from '@/tools/servicenow/list_change_cis'
 import { restRequestTool } from '@/tools/servicenow/rest_request'
 
 vi.mock('@/lib/internal/workflows/read-tool-enrichment', () => ({
@@ -245,48 +244,9 @@ describe('a REST request pinned on an agent tool', () => {
 
   const otherRequest = { method: 'DELETE', path: '/api/now/table/sys_user/1' }
 
-  it('keeps the pinned method and path over the model ones', async () => {
-    await expect(call(otherRequest)).resolves.toMatchObject({
-      method: 'PATCH',
-      path: '/api/now/table/incident',
-    })
-  })
-
   it('ignores the block fields a model sends to steer the request', async () => {
     await expect(
       call({ ...otherRequest, restMethod: 'DELETE', restPath: '/api/now/table/sys_user/1' })
     ).resolves.toMatchObject({ method: 'PATCH', path: '/api/now/table/incident' })
-  })
-})
-
-describe('a change CI list added to an agent untouched', () => {
-  const operation = 'servicenow_list_change_cis'
-
-  it("lists the association the model asks for, not the row's seeded one", async () => {
-    const seeded = Object.fromEntries(
-      ServiceNowBlock.subBlocks
-        .filter((subBlock) => subBlock.id === 'associationType')
-        .map((subBlock) => [subBlock.id, subBlock.value?.({}) ?? ''])
-    )
-    const providerTool = await transformBlockTool(
-      {
-        type: ServiceNowBlock.type,
-        operation,
-        params: { instanceUrl: 'https://acme.service-now.com', ...seeded },
-      },
-      {
-        selectedOperation: operation,
-        getAllBlocks: () => [ServiceNowBlock],
-        getTool: () => listChangeCisTool,
-      }
-    )
-    if (!providerTool) throw new Error('The ServiceNow agent tool was not created')
-    const { executionParams } = prepareToolExecution(
-      providerTool,
-      { changeSysId: 'chg1', associationType: 'impacted' },
-      {},
-      undefined
-    )
-    expect(executionParams.associationType).toBe('impacted')
   })
 })

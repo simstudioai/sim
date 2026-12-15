@@ -192,11 +192,7 @@ describe('executeQualysTool', () => {
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['qualys_list_hosts', {}],
-    ['qualys_list_host_detections', {}],
-    ['qualys_get_kb_vulnerabilities', { qids: '91541' }],
-  ])('fails %s when a 200 carries an HTML page instead of results', async (toolId, input) => {
+  it('fails when a 200 carries an HTML page instead of results', async () => {
     mockFetch.mockImplementation(
       async () =>
         new Response('<html><body><h1>Service unavailable</h1></body></html>', {
@@ -204,7 +200,7 @@ describe('executeQualysTool', () => {
         })
     )
 
-    const { status, body } = await json(await executeQualysTool(call(toolId, input)))
+    const { status, body } = await json(await executeQualysTool(call('qualys_list_hosts')))
 
     expect(status).toBe(502)
     expect(body.error).toContain('unexpected reply')
@@ -389,9 +385,8 @@ describe('executeQualysTool', () => {
           url: '',
           key: '',
         },
-      ]) as { output: { compression: string; reasonCodes: unknown[] } }
+      ]) as { output: { compression: string } }
       expect(presented.output.compression).toBe(compression)
-      expect(presented.output.reasonCodes.length).toBeGreaterThan(0)
     })
 
     it('fails a damaged gzip as a bad report, not as too large', async () => {

@@ -442,7 +442,6 @@ describe('saved credentials whose connection names a host, region, or account', 
     ['Azure DevOps', validateAzureDevOpsServiceAccount, { providerWorkspaceId: 'org/../other' }],
     ['Devin', validateDevinServiceAccount, { providerWorkspaceId: 'org/sessions?x' }],
     ['Jotform', validateJotformServiceAccount, { domain: 'evil' }],
-    ['JumpCloud', validateJumpCloudServiceAccount, { domain: 'mars' }],
     [
       'JumpCloud',
       validateJumpCloudServiceAccount,

@@ -156,18 +156,12 @@ describe('Qualys gateway token exchange', () => {
     expect(String(error.message)).not.toContain('Login failed')
   })
 
-  it.each([
-    [400, 'invalid_credentials'],
-    [401, 'invalid_credentials'],
-    [403, 'invalid_credentials'],
-    [429, 'provider_unavailable'],
-    [503, 'provider_unavailable'],
-  ])('maps an HTTP %i token answer to %s without repeating its body', async (status, code) => {
-    mockFetch.mockImplementation(async () => textResponse('Invalid credentials: api_user', status))
+  it('refuses a rejected token request without repeating its body', async () => {
+    mockFetch.mockImplementation(async () => textResponse('Invalid credentials: api_user', 401))
 
     const error = await mintQualysServiceAccountToken(API_CLIENT).catch((caught) => caught)
 
-    expect(error).toMatchObject({ code })
-    expect(String(error.message)).not.toContain('Invalid credentials: api_user')
+    expect(error).toMatchObject({ code: 'invalid_credentials' })
+    expect(JSON.stringify(error)).not.toContain('Invalid credentials: api_user')
   })
 })

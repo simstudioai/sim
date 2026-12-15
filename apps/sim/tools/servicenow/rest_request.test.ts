@@ -57,13 +57,13 @@ describe('a REST request can only reach the connected instance under /api/', () 
   )
 
   it('lets a header replace the default whatever its case', () => {
-    expect(
-      restRequestTool.request.headers({
-        ...auth,
-        path: '/api/now',
-        headers: { accept: 'text/csv' },
-      } as never)
-    ).not.toHaveProperty('Accept')
+    const headers = restRequestTool.request.headers({
+      ...auth,
+      path: '/api/now',
+      headers: { accept: 'text/csv' },
+    } as never)
+    expect(headers).not.toHaveProperty('Accept')
+    expect(headers).toHaveProperty('accept', 'text/csv')
   })
 
   it('counts only a plain GET as a read', () => {

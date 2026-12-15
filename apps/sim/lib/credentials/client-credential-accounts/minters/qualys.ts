@@ -140,9 +140,7 @@ async function exchangeToken(
  * the fixed list of public platforms, and the request never follows a redirect, so the secret
  * reaches no other host. Qualys does not say whether a new token revokes the last one, so every
  * saved credential for one user on one platform shares one coordinated token, refreshed shortly
- * before its four hours run out. Patch Management and CSAM document both tokens; Qualys documents
- * Bearer access to the `/api/` (VMDR) endpoints only for API-client tokens, so a VMDR refusal
- * explains that (see the Qualys client).
+ * before its four hours run out.
  */
 export async function mintQualysServiceAccountToken(
   fields: ClientCredentialAccountFields,

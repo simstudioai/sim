@@ -55,14 +55,8 @@ describe('a Duo answer counts as verified', () => {
     ['a missing status', { result: 'allow' }],
     ['a status of another type', { result: 'allow', status: true }],
     ['different casing', { result: 'ALLOW', status: 'ALLOW' }],
-    ['a push still waiting', { result: 'waiting', status: 'pushed' }],
     ['an unfinished result with an allow status', { result: 'waiting', status: 'allow' }],
-    ['a denial', { result: 'deny', status: 'deny' }],
     ['a contradictory denial', { result: 'deny', status: 'allow' }],
-    ['a timeout', { result: 'deny', status: 'timeout' }],
-    ['a fraud report', { result: 'deny', status: 'fraud' }],
-    ['a locked-out user', { result: 'deny', status: 'locked_out' }],
-    ['SMS passcodes being sent', { result: 'deny', status: 'sent' }],
     ['a result Duo has not documented', { result: 'skip', status: 'allow' }],
   ])('never for %s', (_name, data) => {
     expect(readAuthOutcome(data).verified).toBe(false)

@@ -399,12 +399,9 @@ describe('Okta event hook registration', () => {
 
   it('refuses clearly, without creating a hook, when the org already has 25 active hooks', async () => {
     seedHooks(25)
-    await expect(createSubscription(subscriptionContext())).rejects.toThrow(
-      WebhookDeploymentConfigurationError
-    )
-    await expect(createSubscription(subscriptionContext())).rejects.toThrow(
-      /at most 25 active event hooks/
-    )
+    const error = await createSubscription(subscriptionContext()).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(WebhookDeploymentConfigurationError)
+    expect(String(error)).toMatch(/at most 25 active event hooks/)
     expect(hooks).toHaveLength(25)
   })
 

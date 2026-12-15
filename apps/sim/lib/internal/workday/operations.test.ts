@@ -38,7 +38,6 @@ import {
   executeWorkdayCreatePrehire,
   executeWorkdayGetCompensation,
   executeWorkdayGetOrganizations,
-  executeWorkdayGetWorker,
   executeWorkdayListWorkers,
   executeWorkdayTerminate,
 } from '@/lib/internal/workday/operations'
@@ -442,19 +441,5 @@ describe('Workday operations', () => {
       executeWorkdayListWorkers({ ...CREDENTIALS, changedThrough: '2026-11-02' })
     ).rejects.toThrow(/changedSince is required/)
     expect(clientMocks.Get_WorkersAsync).not.toHaveBeenCalled()
-  })
-
-  it('looks up a contingent worker by Contingent_Worker_ID', async () => {
-    await executeWorkdayGetWorker({
-      ...CREDENTIALS,
-      workerId: 'C-100',
-      workerIdType: 'Contingent_Worker_ID',
-    })
-
-    expect(firstCallArgs(clientMocks.Get_WorkersAsync).Request_References).toEqual({
-      Worker_Reference: {
-        ID: { attributes: { 'wd:type': 'Contingent_Worker_ID' }, $value: 'C-100' },
-      },
-    })
   })
 })

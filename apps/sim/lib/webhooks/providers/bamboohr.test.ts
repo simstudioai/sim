@@ -256,7 +256,8 @@ describe('BambooHR webhook registration', () => {
 
   it("never sends another provider's token", async () => {
     dbChainMockFns.limit.mockResolvedValue([{ userId: 'user-1', providerAccountId: 'acme' }])
-    await expect(create()).rejects.toThrow()
+    await expect(create()).rejects.toThrow('Reconnect the BambooHR credential')
+    expect(authOAuthUtilsMockFns.mockRefreshAccessTokenIfNeeded).not.toHaveBeenCalled()
     expect(mockFetch).not.toHaveBeenCalled()
   })
 })

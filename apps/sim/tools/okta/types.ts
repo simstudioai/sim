@@ -18,8 +18,6 @@ interface OktaBaseParams {
 }
 
 /**
- * Okta User profile object from the API.
- *
  * The user profile is extensible: orgs add custom attributes through the
  * Schemas API, and those come back alongside the base attributes.
  */

@@ -382,8 +382,8 @@ export async function redactSideEffectPayload(input: {
  * masked ({@link maskRequestParams}). Both are redacted again in one {@link redactSideEffectPayload}
  * call, so a workspace that redacts PII makes one call per write; the price is that when that
  * pass cannot vouch for the pair, both are null, except the echo's booleans. Each is also null
- * when it cannot be built from the masked params. The write is answered either way, its
- * placeholder the sample alone without an echo.
+ * when it cannot be built from the masked params. The write is answered either way:
+ * without an echo, its placeholder is the sample alone.
  */
 export async function answerUnsentCall(
   write: UnsentCall,

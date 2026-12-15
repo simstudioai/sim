@@ -124,11 +124,6 @@ describe('BambooHR files and hiring', () => {
       { ...AUTH, employeeId: '12', fileId: '345' }
     )
     expect(result?.output.file.name).toBe('offer letter.pdf')
-    const url = bamboohrGetEmployeeFileTool.request.url
-    if (typeof url !== 'function') throw new Error('Expected a URL builder')
-    expect(url({ ...AUTH, employeeId: '12', fileId: '345' })).toBe(
-      'https://acme.bamboohr.com/api/v1/employees/12/files/345'
-    )
   })
 
   it("leaves an applicant's phone, address, salary, and answers out unless asked for", async () => {

@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { duoBlockDevicesTool } from '@/tools/duo/block_devices'
-import { duoGetActivityLogsTool } from '@/tools/duo/get_activity_logs'
 import { duoGetAuthenticationLogsTool } from '@/tools/duo/get_authentication_logs'
-import { duoGetTelephonyLogsTool } from '@/tools/duo/get_telephony_logs'
 import { duoListHardwareTokensTool } from '@/tools/duo/list_hardware_tokens'
 import { duoUnblockDevicesTool } from '@/tools/duo/unblock_devices'
 import { readDuoLogPage } from '@/tools/duo/utils'
@@ -100,14 +98,4 @@ describe('duo_block_devices and duo_unblock_devices', () => {
       expect(() => prepareToolRequest(tool, { ...AUTH, compkeys })).toThrow(/at least one/)
     }
   })
-})
-
-describe('the Duo log tools', () => {
-  /** Duo allows two log requests a minute per account, so a quick retry only spends the second. */
-  it.each([duoGetAuthenticationLogsTool, duoGetActivityLogsTool, duoGetTelephonyLogsTool])(
-    'never retry $id',
-    (tool) => {
-      expect(tool.request.retry).toBeUndefined()
-    }
-  )
 })

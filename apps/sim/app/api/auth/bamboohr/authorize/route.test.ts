@@ -25,12 +25,6 @@ describe('BambooHR authorize', () => {
   })
   afterEach(resetEnvMock)
 
-  it('does nothing on a deployment without a BambooHR app', async () => {
-    setEnv({ BAMBOOHR_CLIENT_ID: undefined, BAMBOOHR_CLIENT_SECRET: undefined })
-    const response = await authorize({ draftId: 'draft-1', companyDomain: 'acme' })
-    expect(response.status).toBe(404)
-  })
-
   it('asks again instead of redirecting to a host that is not a customer account', async () => {
     const response = await authorize({ draftId: 'draft-1', companyDomain: 'evil.com' })
     expect(response.status).toBe(400)

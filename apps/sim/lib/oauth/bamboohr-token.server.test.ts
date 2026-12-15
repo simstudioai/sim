@@ -49,7 +49,7 @@ describe('BambooHR code exchange', () => {
   it('never sends the client secret to a host other than the company account', async () => {
     await expect(
       exchangeBambooHRAuthorizationCode({ code: 'code', companyDomain: 'evil.com/' })
-    ).rejects.toThrow()
+    ).rejects.toThrow('Invalid BambooHR company domain')
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
