@@ -1088,11 +1088,6 @@ jobs:
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.changes.outputs.test_shards }}
-          RECORD_TEST_SELECTION: 'true'
-          # Pull requests run only the app test files whose recorded dependencies changed; the merge
-          # queue and pushes run and record every test, so a missed dependency fails the queue,
-          # never staging.
-          TEST_SELECTION: ${{ github.event_name == 'pull_request' && 'affected' || 'all' }}
         run: |
           if [ "$SHARD" = 0 ]; then
             bun run test:scripts
