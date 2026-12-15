@@ -1,9 +1,66 @@
 import { toStringOrNull } from '@sim/utils/coerce'
 import { filterUndefined, isRecordLike, toArray, toRecord } from '@sim/utils/object'
-import { normalizeDomain, splitName } from '@/enrichments/providers'
+import { emailDomain } from '@/lib/messaging/email/disposable'
+import { normalizeDomain } from '@/enrichments/providers'
 import { firecrawlHosting } from '@/tools/firecrawl/hosting'
 import type { FirecrawlEnrichParams, FirecrawlEnrichResponse } from '@/tools/firecrawl/types'
 import type { ToolConfig } from '@/tools/types'
+
+/** Firecrawl's own cap on one enrichment lookup. */
+const ENRICH_TIMEOUT_MS = 120_000
+
+/** Firecrawl's multi-provider contact lookup field for each contact enrichment. */
+const CONTACT_FIELD = { work_email: 'work_email', phone: 'mobile' } as const
+
+/** Provider-record keys that hold a mobile number, most specific first. Never a company line. */
+const MOBILE_KEYS = ['mobile_phone', 'mobile', 'mobile_number'] as const
+
+/**
+ * Finds the mobile number in a provider's own record, which `enrich/auto`
+ * returns unchanged (Data Legion `matches[].person.mobile_phone`, GetLeads
+ * `results[].data.mobile_phone`, FullEnrich `contact_info.most_probable_phone`).
+ * Firecrawl picks the provider, so this walks the record instead of hard-coding
+ * paths. Records are ranked best first, so the first number found wins.
+ */
+function findMobile(record: unknown, depth = 0): string | null {
+  if (depth > 6) return null
+  if (Array.isArray(record)) {
+    for (const item of record) {
+      const found = findMobile(item, depth + 1)
+      if (found) return found
+    }
+    return null
+  }
+  if (!isRecordLike(record)) return null
+  for (const key of MOBILE_KEYS) {
+    const value = toStringOrNull(record[key])?.trim()
+    if (value) return value
+  }
+  const probable = toStringOrNull(toRecord(record.most_probable_phone).number)?.trim()
+  if (probable) return probable
+  for (const value of Object.values(record)) {
+    if (typeof value !== 'object' || value === null) continue
+    const found = findMobile(value, depth + 1)
+    if (found) return found
+  }
+  return null
+}
+
+/** True when the address is on the company's domain or one of its subdomains. */
+function isOnDomain(email: string, domain: string): boolean {
+  const addressDomain = emailDomain(email)
+  return addressDomain === domain || addressDomain.endsWith(`.${domain}`)
+}
+
+/** Adds reported credit counts, or `null` when any is not a usable count. */
+function sumCredits(...values: unknown[]): number | null {
+  let total = 0
+  for (const value of values) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null
+    total += value
+  }
+  return total
+}
 
 function enrichmentCall(params: FirecrawlEnrichParams) {
   const fullName = params.fullName?.trim()
@@ -15,36 +72,24 @@ function enrichmentCall(params: FirecrawlEnrichParams) {
   switch (params.enrichmentType) {
     case 'work_email':
     case 'phone': {
-      const name = splitName(fullName)
-      const company = companyDomain || companyName
-      if (!linkedinUrl && !(fullName && company)) {
+      if (!linkedinUrl && !(fullName && (companyDomain || companyName))) {
         throw new Error('Provide a LinkedIn URL or a full name and company for contact enrichment')
       }
-      if (!linkedinUrl && !name) {
-        const fields =
-          params.enrichmentType === 'phone' ? ['mobile_phone', 'phone_numbers'] : ['work_email']
-        return {
-          provider: 'people-data-labs',
-          capability: 'person/enrich',
-          options: {
-            name: fullName,
-            company,
-            min_likelihood: 6,
-            required: fields.join(' OR '),
-            data_include: fields.join(','),
-          },
-        }
-      }
       return {
-        provider: 'fullenrich',
-        capability: params.enrichmentType === 'phone' ? 'contacts/mobile' : 'contacts/work-email',
-        options: filterUndefined({
-          linkedin_url: linkedinUrl || undefined,
-          first_name: name?.firstName,
-          last_name: name?.lastName,
-          domain: companyDomain || undefined,
-          company_name: companyName || undefined,
-        }),
+        provider: 'firecrawl',
+        capability: 'enrich/auto',
+        options: {
+          contact_fields: [CONTACT_FIELD[params.enrichmentType]],
+          profile: false,
+          people: [
+            filterUndefined({
+              name: fullName || undefined,
+              domain: companyDomain || undefined,
+              company: companyDomain ? undefined : companyName || undefined,
+              linkedin_url: linkedinUrl || undefined,
+            }),
+          ],
+        },
       }
     }
     case 'linkedin':
@@ -93,12 +138,16 @@ function enrichmentCall(params: FirecrawlEnrichParams) {
   }
 }
 
-/** Single-record Alexandria lookups, billed from Firecrawl's reported creditsCost. */
+/**
+ * Single-record Alexandria lookups. Contact lookups run Firecrawl's
+ * multi-provider waterfall (`enrich/auto`) and are billed from the providers'
+ * `credits_used`; the rest call one provider and are billed from `creditsCost`.
+ */
 export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnrichResponse> = {
   id: 'firecrawl_enrich',
   name: 'Firecrawl Enrich',
   description:
-    'Find work emails, phone numbers, LinkedIn profiles, company domains, and company information through Firecrawl Alexandria. Uses FullEnrich for contact lookups and People Data Labs for company, name-based profile, and single-part-name contact lookups. Provider terms must be enabled in Firecrawl. People Data Labs has a 50,000-record annual team limit.',
+    'Find work emails, phone numbers, LinkedIn profiles, company domains, and company information through Firecrawl Alexandria. Work email and phone lookups try several data providers in turn and stop at the first that finds one. LinkedIn lookups use FullEnrich or People Data Labs, and company lookups use People Data Labs. Provider terms must be enabled in Firecrawl. People Data Labs has a 50,000-record annual team limit.',
   version: '1.0.0',
   effect: 'write',
   hosting: firecrawlHosting<FirecrawlEnrichParams>(),
@@ -153,9 +202,9 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
       Authorization: `Bearer ${params.apiKey}`,
       'Content-Type': 'application/json',
     }),
-    body: (params) => ({ alexandria: enrichmentCall(params) }),
+    body: (params) => ({ alexandria: enrichmentCall(params), timeout: ENRICH_TIMEOUT_MS }),
   },
-  transformResponse: async (response) => {
+  transformResponse: async (response, params) => {
     const envelope = toRecord(await response.json())
     const data = toRecord(envelope.data)
     const results = toArray(data.alexandria)
@@ -164,6 +213,7 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
     const output: FirecrawlEnrichResponse['output'] = {
       email: null,
       emailVerified: false,
+      emailDomainMatch: null,
       phone: null,
       linkedinUrl: null,
       domain: null,
@@ -185,36 +235,43 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
     if (results.length !== 1 || !isRecordLike(result.data)) {
       throw new Error('Firecrawl enrichment response missing its single provider result')
     }
-    if (
-      typeof data.creditsCost !== 'number' ||
-      !Number.isFinite(data.creditsCost) ||
-      data.creditsCost < 0
-    ) {
-      throw new Error('Firecrawl enrichment response missing valid creditsCost')
-    }
-    output.creditsUsed = data.creditsCost
     const record = result.data
-    if (result.provider === 'fullenrich') {
-      const contact = toRecord(toArray(record.results)[0])
-      const contactInfo = toRecord(contact.contact_info)
-      const workEmail = toRecord(contactInfo.most_probable_work_email)
-      const phone = toRecord(contactInfo.most_probable_phone)
-      const profile = toRecord(contact.profile)
+    const isWaterfall = result.provider === 'firecrawl' && result.capability === 'enrich/auto'
+    const credits = isWaterfall
+      ? sumCredits(record.credits_used, record.credits_pending ?? 0)
+      : sumCredits(data.creditsCost)
+    if (credits === null) {
+      throw new Error('Firecrawl enrichment response missing valid credits usage')
+    }
+    output.creditsUsed = credits
+    if (isWaterfall) {
+      const person = toRecord(toArray(record.people)[0])
+      const fields = toRecord(person.fields)
+      const workEmail = toRecord(fields.work_email)
+      const email = toStringOrNull(workEmail.value)
+      const companyDomain = normalizeDomain(params?.companyDomain)
+      output.emailDomainMatch =
+        typeof workEmail.domain_match === 'boolean'
+          ? workEmail.domain_match
+          : email && companyDomain
+            ? isOnDomain(email, companyDomain)
+            : null
+      // An address at another company is the person's old or other job, not the one asked for.
+      if (output.emailDomainMatch !== false) {
+        output.email = email
+        output.emailVerified = workEmail.verified === true
+      }
+      const mobileProvider = toStringOrNull(toRecord(fields.mobile).provider)
+      const mobileRecord = toArray(person.results)
+        .map(toRecord)
+        .find((entry) => entry.provider === mobileProvider)
+      output.phone = findMobile(mobileRecord?.data)
+    } else if (result.provider === 'fullenrich') {
+      const profile = toRecord(toRecord(toArray(record.results)[0]).profile)
       const social = toRecord(toRecord(profile.social_profiles).professional_network)
-      output.email = toStringOrNull(workEmail.email)
-      output.emailVerified = workEmail.status === 'DELIVERABLE'
-      output.phone = toStringOrNull(phone.number)
       output.linkedinUrl = toStringOrNull(social.url)
     } else if (result.provider === 'people-data-labs') {
-      const person = toRecord(record.data)
-      output.email = toStringOrNull(person.work_email)
-      output.phone =
-        toStringOrNull(person.mobile_phone) ||
-        toArray(person.phone_numbers)
-          .map(toStringOrNull)
-          .find((phone) => phone?.trim()) ||
-        null
-      output.linkedinUrl = toStringOrNull(person.linkedin_url)
+      output.linkedinUrl = toStringOrNull(toRecord(record.data).linkedin_url)
       output.domain = toStringOrNull(record.website)
       output.employeeCount =
         typeof record.employee_count === 'number'
@@ -231,7 +288,13 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
     emailVerified: {
       type: 'boolean',
       description:
-        'True only when FullEnrich reports DELIVERABLE; catch-all and high-probability addresses remain unverified',
+        'True only when the provider confirmed the mailbox is deliverable; catch-all and high-probability addresses remain unverified',
+    },
+    emailDomainMatch: {
+      type: 'boolean',
+      description:
+        'For a work email lookup, whether the address found is on the requested company domain; when false, email is withheld. Null when unknown',
+      optional: true,
     },
     phone: {
       type: 'string',
@@ -250,7 +313,11 @@ export const firecrawlEnrichTool: ToolConfig<FirecrawlEnrichParams, FirecrawlEnr
       optional: true,
     },
     description: { type: 'string', description: 'Company description', optional: true },
-    creditsUsed: { type: 'number', description: 'Firecrawl credits charged for this lookup' },
+    creditsUsed: {
+      type: 'number',
+      description:
+        'Firecrawl credits charged for this lookup, including provider charges not yet confirmed',
+    },
     statusCode: { type: 'number', description: 'Provider or HTTP response status code' },
   },
 }
