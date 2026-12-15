@@ -55,15 +55,19 @@ interface UsageData {
 }
 
 /**
- * The organization's pooled usage for an admission check. An enterprise reporting window is
- * served through {@link readSoftGateUsageCost}; its weekly refresh is zero, so it always takes
- * a plain-sum branch below.
+ * The organization's pooled usage less its weekly refresh: what an admission check holds against
+ * the pool's limit, and what the organization billing summary shows. An enterprise reporting
+ * window is served through {@link readSoftGateUsageCost}; its weekly refresh is zero, so it
+ * always takes the plain-sum branch below. `budgetMs` bounds every other sum more tightly than
+ * the ledger's default, for a reader that can do without the figure.
  */
-async function computePooledOrgUsage(
+export async function computePooledOrgUsage(
   organizationId: string,
   sub: UsageLimitSubscription,
-  preloadedBillingPeriod?: UsageQueryPeriod
+  preloadedBillingPeriod?: UsageQueryPeriod,
+  budgetMs?: number
 ): Promise<number> {
+  const billingEntity: BillingEntity = { type: 'organization', id: organizationId }
   const billingPeriod = preloadedBillingPeriod ??
     resolveSubscriptionUsagePeriod(sub) ?? {
       ...defaultBillingPeriod(),
@@ -72,23 +76,25 @@ async function computePooledOrgUsage(
       interval: null,
     }
 
-  if (!isPaid(sub.plan) || !sub.periodStart) {
-    return readSoftGateUsageCost({ type: 'organization', id: organizationId }, billingPeriod)
-  }
-
   const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(sub)
-  if (weeklyRefreshDollars <= 0) {
-    return readSoftGateUsageCost({ type: 'organization', id: organizationId }, billingPeriod)
+  if (!isPaid(sub.plan) || !sub.periodStart || weeklyRefreshDollars <= 0) {
+    return billingPeriod.source === 'reporting'
+      ? readSoftGateUsageCost(billingEntity, billingPeriod)
+      : getBillingPeriodUsageCost(billingEntity, billingPeriod, undefined, db, budgetMs)
   }
 
-  const { ledgerUsage, refreshConsumed } = await computeBillingPeriodUsageWithWeeklyRefresh({
-    billingEntity: { type: 'organization', id: organizationId },
-    billingPeriod,
-    refreshPeriodStart: sub.periodStart,
-    refreshPeriodEnd: sub.periodEnd ?? null,
-    weeklyRefreshDollars,
-    seats: sub.seats || 1,
-  })
+  const { ledgerUsage, refreshConsumed } = await computeBillingPeriodUsageWithWeeklyRefresh(
+    {
+      billingEntity,
+      billingPeriod,
+      refreshPeriodStart: sub.periodStart,
+      refreshPeriodEnd: sub.periodEnd ?? null,
+      weeklyRefreshDollars,
+      seats: sub.seats || 1,
+    },
+    db,
+    budgetMs
+  )
 
   return Math.max(0, ledgerUsage - refreshConsumed)
 }
