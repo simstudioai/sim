@@ -1,0 +1,742 @@
+import { generateId } from '@sim/utils/id'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { FakeGlean } from '@/lib/glean/__integration__/fake-glean'
+import { waitForGleanCapacity } from '@/lib/glean/pacing'
+import { createGleanSession } from '@/lib/glean/session'
+import type { GleanTokens } from '@/lib/glean/token'
+import type {
+  GleanDiscoverResult,
+  GleanItemKind,
+  GleanItemRef,
+  GleanMeetingRef,
+} from '@/lib/glean/types'
+import { getRetryAfterMs } from '@/lib/knowledge/documents/utils'
+
+/**
+ * The connector end to end: the real session, the real MCP client and real Redis, against a local
+ * server that answers in Glean's formats.
+ */
+
+const glean = new FakeGlean()
+const open: { close(): Promise<void> }[] = []
+
+beforeAll(() => glean.start())
+afterAll(() => glean.stop())
+beforeEach(() => glean.reset())
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((session) => session.close()))
+})
+
+function tokensFrom(overrides: Partial<GleanTokens> = {}): GleanTokens {
+  const token = (accessToken: string) => ({
+    accessToken,
+    grantedScopes: ['MCP'],
+    backendOrigin: glean.origin,
+    mcpServerUrl: `${glean.origin}/mcp/default`,
+  })
+  return {
+    getToken: async () => token('token-1'),
+    refreshToken: async () => token('token-2'),
+    ...overrides,
+  }
+}
+
+function openSession(tokens = tokensFrom(), userId = generateId()) {
+  const session = createGleanSession({ tokens, userId, signal: new AbortController().signal })
+  open.push(session)
+  return session
+}
+
+type Session = ReturnType<typeof openSession>
+
+async function listAll(session: Session, kind: GleanItemKind, since?: Date) {
+  const pages: GleanDiscoverResult[] = []
+  let cursor: string | undefined
+  do {
+    const page = await session.discover(kind, { cursor, since })
+    pages.push(page)
+    cursor = page.nextCursor
+  } while (cursor)
+  return pages
+}
+
+const id = (digit: string) => digit.repeat(32)
+const SUMMARY = id('a')
+const NOTES = id('b')
+const TRANSCRIPT = id('c')
+const SPOKEN = 'self:\nThe secret launch word is marmalade.'
+const SUMMARY_TEXT = 'We chose the blue boat.\n\n### Meeting Flow\n\n* Boats were compared.'
+
+function scribe(artifactId: string, created: string, text: string, title = 'Harbour review') {
+  return {
+    id: artifactId,
+    title,
+    type: 'scribe',
+    owner: 'Robin Vale',
+    created,
+    updated: created,
+    text,
+  }
+}
+
+const summaryPart = () => scribe(SUMMARY, '2026-03-02T10:30:10Z', SUMMARY_TEXT)
+const notesPart = () => scribe(NOTES, '2026-03-02T10:00:00Z', 'Ask Kim about paint')
+
+function transcript(attachments: string[]) {
+  return {
+    id: TRANSCRIPT,
+    title: 'Harbour review',
+    created: '2026-03-02T10:00:00Z',
+    updated: '2026-03-02T10:30:09Z',
+    text: SPOKEN,
+    attachments: [...attachments.map((part) => `ARTIFACTS_scribe_${part}`), 'ASSISTANT_chat_ff'],
+  }
+}
+
+function paper(digit: string, owner = 'Robin Vale', updated = '2026-03-02T10:00:00Z') {
+  return {
+    id: id(digit),
+    title: `Paper ${digit}`,
+    type: 'paper',
+    owner,
+    created: '2026-03-01T09:00:00Z',
+    updated,
+    text: `# Paper ${digit}`,
+  }
+}
+
+const asMeeting = (ref: GleanItemRef | undefined) => ref as GleanMeetingRef
+
+describe('probe', () => {
+  it('names the caller and says which kinds can be read, and why the rest cannot', async () => {
+    const capabilities = await openSession().probe()
+
+    expect(capabilities.person).toEqual({
+      gleanPersonId: 'robin@acme.example',
+      email: 'Robin@acme.example',
+      name: 'Robin Vale',
+    })
+    expect(capabilities.readable.meeting).toEqual({ ok: true })
+    expect(capabilities.readable.artifact).toEqual({ ok: true })
+    expect(capabilities.readable.chat.ok).toBe(false)
+
+    glean.tools = ['search', 'memory_schema']
+    const limited = await openSession().probe()
+    expect(limited.readable.meeting).toEqual({
+      ok: false,
+      why: expect.stringContaining('read_document'),
+    })
+  })
+
+  it('reports a sign-in without the MCP scope', async () => {
+    const tokens = tokensFrom()
+    const { readable } = await openSession({
+      ...tokens,
+      getToken: async () => ({ ...(await tokens.getToken('mcp')), grantedScopes: ['SEARCH'] }),
+    }).probe()
+
+    expect(readable.artifact).toEqual({ ok: false, why: expect.stringContaining('MCP scope') })
+  })
+})
+
+describe('meetings', () => {
+  it('joins a summary and its notes through their transcript and returns none of its text', async () => {
+    glean.artifacts = [summaryPart(), notesPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.events = [
+      'events[2]:',
+      '  - attendeeDetails[2]{email,name,responseStatus}:',
+      '    kim@acme.example,Kim Dahl,accepted',
+      '    lee@acme.example,lee@acme.example,needsAction',
+      '    endTime: "2026-03-02T11:30:00+01:00"',
+      '    startTime: "2026-03-02T11:00:00+01:00"',
+      '    title: Harbour review',
+      '  - endTime: "2026-03-03T11:30:00+01:00"',
+      '    startTime: "2026-03-03T11:00:00+01:00"',
+      '    title: Harbour review',
+      'has_more_results: false',
+    ].join('\n')
+    const session = openSession()
+
+    const listing = await session.discover('meeting', {})
+    expect(listing).toMatchObject({ hasMore: false, coverage: 'full', notImportable: 0 })
+    expect(listing.refs).toHaveLength(1)
+    expect(listing.refs[0]).toMatchObject({
+      externalId: SUMMARY,
+      title: 'Harbour review',
+      ownedByCaller: true,
+      parts: { summary: { externalId: SUMMARY }, notes: { externalId: NOTES } },
+    })
+
+    const result = await session.read(listing.refs[0])
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: {
+        versionKey: listing.refs[0].versionKey,
+        parts: {
+          summary: { markdown: SUMMARY_TEXT },
+          notes: { markdown: 'Ask Kim about paint' },
+        },
+        createdAt: new Date('2026-03-02T10:00:00Z'),
+        startedAt: new Date('2026-03-02T10:00:00Z'),
+        endedAt: new Date('2026-03-02T10:30:00Z'),
+        owner: { gleanPersonId: 'robin@acme.example' },
+        attendees: [
+          { email: 'kim@acme.example', name: 'Kim Dahl' },
+          { email: 'lee@acme.example', name: undefined },
+        ],
+      },
+    })
+    expect(JSON.stringify([listing, result])).not.toContain('marmalade')
+  })
+
+  it('lists the same meeting under the same ID and version once its transcript is gone', async () => {
+    glean.artifacts = [summaryPart(), notesPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const before = await openSession().discover('meeting', {})
+    glean.transcripts = []
+    const after = await openSession().discover('meeting', {})
+
+    expect(after.refs).toEqual(before.refs)
+  })
+
+  it('changes the version when only the notes change', async () => {
+    glean.artifacts = [summaryPart(), notesPart()]
+    const before = await openSession().discover('meeting', {})
+    glean.artifacts = [summaryPart(), { ...notesPart(), updated: '2026-03-05T08:00:00Z' }]
+    const after = await openSession().discover('meeting', {})
+
+    expect(after.refs).toHaveLength(1)
+    expect(after.refs[0].versionKey).not.toBe(before.refs[0].versionKey)
+  })
+
+  it('counts a transcript with neither part and does not list it', async () => {
+    glean.transcripts = [transcript([])]
+
+    expect(await openSession().discover('meeting', {})).toMatchObject({
+      refs: [],
+      notImportable: 1,
+    })
+  })
+
+  it('keeps meetings that share a title on one day apart', async () => {
+    glean.artifacts = [
+      scribe(id('1'), '2026-03-02T09:00:00Z', 'morning'),
+      scribe(id('2'), '2026-03-02T09:30:00Z', SUMMARY_TEXT),
+      scribe(id('3'), '2026-03-02T11:00:00Z', 'noon'),
+      scribe(id('4'), '2026-03-02T11:30:00Z', SUMMARY_TEXT),
+    ]
+    const { refs } = await openSession().discover('meeting', {})
+
+    const joined = refs.map(asMeeting).filter(({ parts }) => parts.summary && parts.notes)
+    for (const { parts } of joined) {
+      expect([
+        [id('2'), id('1')],
+        [id('4'), id('3')],
+      ]).toContainEqual([parts.summary?.externalId, parts.notes?.externalId])
+    }
+    const listed = refs.flatMap((ref) => Object.values(asMeeting(ref).parts))
+    expect(
+      listed
+        .map((part) => part?.externalId)
+        .filter(Boolean)
+        .sort()
+    ).toEqual([1, 2, 3, 4].map((digit) => id(String(digit))))
+  })
+
+  it('leaves a summary apart when either of two notes could be its own', async () => {
+    glean.artifacts = [
+      scribe(id('1'), '2026-03-02T09:00:00Z', 'first'),
+      scribe(id('2'), '2026-03-02T09:20:00Z', 'second'),
+      scribe(id('3'), '2026-03-02T09:50:00Z', SUMMARY_TEXT),
+    ]
+
+    expect((await openSession().discover('meeting', {})).refs).toHaveLength(3)
+  })
+
+  it('calls a lone part the notes unless it is Glean’s summary, whatever headings it has', async () => {
+    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:00Z', '# Action items\nPrivate thought')]
+    const [notes] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(notes).parts).toEqual({
+      notes: expect.objectContaining({ externalId: NOTES }),
+    })
+
+    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
+    glean.transcripts = [transcript([NOTES])]
+    const [opened] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(opened).parts.summary).toBeUndefined()
+
+    glean.artifacts = [summaryPart()]
+    glean.transcripts = []
+    const [summary] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(summary).parts.summary?.externalId).toBe(SUMMARY)
+  })
+
+  it('joins parts that are on different pages', async () => {
+    glean.pageSize = 1
+    glean.artifacts = [
+      summaryPart(),
+      scribe(id('1'), '2026-03-02T10:20:00Z', 'other', 'Another meeting'),
+      notesPart(),
+    ]
+    const { refs } = await openSession().discover('meeting', {})
+
+    expect(refs.map(({ externalId }) => externalId).sort()).toEqual([id('1'), SUMMARY])
+  })
+
+  it('reads the part that is left, and reports the meeting gone when neither is', async () => {
+    glean.artifacts = [summaryPart(), notesPart()]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    glean.artifacts = [{ ...summaryPart(), deleted: true }, notesPart()]
+    const partial = await session.read(ref)
+    expect(partial).toMatchObject({
+      status: 'ok',
+      item: { parts: { notes: { externalId: NOTES } } },
+    })
+
+    glean.artifacts = []
+    expect(await session.read(ref)).toEqual({ status: 'gone' })
+  })
+})
+
+describe('documents', () => {
+  it('lists the person’s own first, then everyone else’s, without overlap or other kinds', async () => {
+    glean.pageSize = 2
+    glean.artifacts = [
+      paper('1'),
+      paper('2'),
+      paper('3'),
+      paper('4', 'Kim Dahl'),
+      { ...paper('5'), mine: false },
+      summaryPart(),
+      { ...paper('6'), type: 'skill' },
+    ]
+    const refs = (await listAll(openSession(), 'artifact')).flatMap((page) => page.refs)
+
+    expect(refs.map((ref) => ref.ownedByCaller)).toEqual([true, true, true, false, false])
+    expect(
+      refs
+        .slice(0, 3)
+        .map((ref) => ref.externalId)
+        .sort()
+    ).toEqual([1, 2, 3].map((digit) => id(String(digit))))
+    // The last one's owner only has the same name as the caller.
+    expect(
+      refs
+        .slice(3)
+        .map((ref) => ref.externalId)
+        .sort()
+    ).toEqual([4, 5].map((digit) => id(String(digit))))
+    expect(refs.find((ref) => ref.externalId === id('4'))?.previewNotes).toEqual([
+      'Owned by Kim Dahl',
+    ])
+  })
+
+  it('tells own from shared in a session that resumes in the middle', async () => {
+    glean.pageSize = 1
+    glean.artifacts = [paper('1'), paper('2', 'Kim Dahl'), paper('3')]
+    const pages = await listAll(openSession(), 'artifact')
+    const resumeAt = pages[1].nextCursor
+    const resumed = await openSession().discover('artifact', { cursor: resumeAt })
+
+    expect(resumeAt).toContain('"all"')
+    expect(resumed.refs.every((ref) => !ref.ownedByCaller && ref.externalId === id('2'))).toBe(true)
+  })
+
+  it('does not take the person’s newest document for someone else’s', async () => {
+    glean.pageSize = 1
+    glean.artifacts = [paper('1', 'Kim Dahl'), paper('2', 'Kim Dahl')]
+    const session = openSession()
+    const first = await session.discover('artifact', {})
+    await session.discover('artifact', { cursor: first.nextCursor })
+    glean.artifacts.push(paper('3', 'Robin Vale', new Date(Date.now() + 1000).toISOString()))
+    const again = await session.discover('artifact', { cursor: first.nextCursor })
+
+    expect(again.refs).toEqual([])
+  })
+
+  it('keeps the first page’s date filter on every page, and says the listing is filtered', async () => {
+    glean.pageSize = 1
+    glean.artifacts = [
+      paper('1', 'Robin Vale', '2026-03-10T10:00:00Z'),
+      paper('2', 'Robin Vale', '2026-03-09T10:00:00Z'),
+      paper('3', 'Robin Vale', '2026-01-01T10:00:00Z'),
+    ]
+    const session = openSession()
+    const first = await session.discover('artifact', { since: new Date('2026-03-09T23:00:00Z') })
+    const second = await session.discover('artifact', {
+      cursor: first.nextCursor,
+      since: new Date('2026-03-11T00:00:00Z'),
+    })
+
+    expect(second.refs.map((ref) => ref.externalId)).toEqual([id('2')])
+    const others = await session.discover('artifact', { cursor: second.nextCursor })
+    expect([first, second, others].map(({ coverage }) => coverage)).toEqual(Array(3).fill('since'))
+    expect(new Set(glean.callsTo('search').map((call) => call.args.after))).toEqual(
+      new Set(['2026-03-07'])
+    )
+  })
+
+  it('reads text with its comments in thread order', async () => {
+    glean.artifacts = [
+      {
+        ...paper('1', 'Kim Dahl'),
+        threads: [
+          'revision: 00ff',
+          'threads[1]:',
+          '  - comments[2]:',
+          '    - author:',
+          '        name: Kim Dahl',
+          '      content: "Too long, no?"',
+          '      createdAt: "2026-03-02T09:00:00Z"',
+          '    - author: Robin Vale',
+          '      content: Shortened',
+          '    id: t1',
+        ].join('\n'),
+      },
+    ]
+    const session = openSession()
+    const refs = (await listAll(session, 'artifact')).flatMap((page) => page.refs)
+
+    expect(await session.read(refs[0])).toMatchObject({
+      status: 'ok',
+      item: {
+        body: '# Paper 1',
+        artifactType: 'paper',
+        owner: { gleanPersonId: 'kim@acme.example', name: 'Kim Dahl' },
+        comments: [
+          {
+            author: 'Kim Dahl',
+            text: 'Too long, no?',
+            threadId: 't1',
+            createdAt: new Date('2026-03-02T09:00:00Z'),
+          },
+          { author: 'Robin Vale', text: 'Shortened', threadId: 't1', replyTo: 't1' },
+        ],
+      },
+    })
+  })
+
+  it('still reads a document whose comments Glean withholds, but not one it is throttling', async () => {
+    glean.artifacts = [paper('1')]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+
+    glean.overrides.set('read_artifact_comments', () => ({
+      content: [{ type: 'text', text: 'revision: 00ff\nthreads[1]:\n  - id: t1' }],
+    }))
+    const result = await session.read(ref)
+    expect(result).toMatchObject({ status: 'ok', item: { body: '# Paper 1' } })
+    expect(result.status === 'ok' && 'comments' in result.item && result.item.comments).toBe(
+      undefined
+    )
+
+    glean.overrides.set('read_artifact_comments', () => ({
+      content: [{ type: 'text', text: 'Rate limit exceeded' }],
+      isError: true,
+    }))
+    await expect(session.read(ref)).rejects.toMatchObject({ category: 'rate_limit' })
+  })
+
+  it('returns a file as its bytes', async () => {
+    const bytes = Buffer.from([0, 255, 17, 10, 13])
+    glean.artifacts = [
+      {
+        ...paper('1'),
+        type: 'spreadsheet',
+        text: undefined,
+        files: [{ id: 'f1', name: 'Costs.xlsx', mimeType: 'application/x-sheet', bytes }],
+      },
+    ]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+    const result = await session.read(ref)
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: {
+        artifactType: 'spreadsheet',
+        file: { fileName: 'Costs.xlsx', mimeType: 'application/x-sheet' },
+      },
+    })
+    const item = result.status === 'ok' && result.item.kind === 'artifact' ? result.item : undefined
+    expect(Buffer.from(item?.file?.bytes ?? []).equals(bytes)).toBe(true)
+  })
+
+  it('never passes off a file’s extracted words as the document', async () => {
+    const file = { name: 'a', mimeType: 'x/y', bytes: Buffer.from('a') }
+    const sheet = { ...paper('1'), type: 'spreadsheet', text: undefined }
+    glean.artifacts = [{ ...sheet, files: [] }]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'toolset_disabled',
+      detail: expect.stringContaining('spreadsheet'),
+    })
+
+    glean.overrides.set('get_artifact_version', () => ({
+      content: [{ type: 'text', text: 'Internal error' }],
+      isError: true,
+    }))
+    await expect(session.read(ref)).rejects.toMatchObject({ category: 'provider_unavailable' })
+    glean.overrides.clear()
+
+    glean.artifacts = [
+      {
+        ...sheet,
+        files: [
+          { ...file, id: 'f1' },
+          { ...file, id: 'f2' },
+        ],
+      },
+    ]
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'unexpected_shape',
+      detail: expect.stringContaining('2 files'),
+    })
+
+    glean.artifacts = [{ ...sheet, files: [{ ...file, id: 'f1', size: 60 * 1024 * 1024 }] }]
+    expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'too_large' })
+  })
+
+  it('reads text from a server without the artifact tools', async () => {
+    glean.artifacts = [paper('1')]
+    glean.tools = ['search', 'read_document', 'memory_schema']
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { body: '# Paper 1', comments: undefined, createdAt: undefined },
+    })
+  })
+
+  it('reports a deleted document gone, but not one whose page fails to load', async () => {
+    glean.artifacts = [paper('1')]
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+    glean.artifacts = []
+    expect(await session.read(ref)).toEqual({ status: 'gone' })
+
+    glean.tools = ['search', 'read_document', 'memory_schema']
+    await expect(openSession().read(ref)).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+  })
+})
+
+describe('a listing that is not whole', () => {
+  const search = (answer: string) =>
+    glean.overrides.set('search', () => ({ content: [{ type: 'text', text: answer }] }))
+
+  it('is refused when a source failed', async () => {
+    search(
+      '## Search Notices\n\nNo results found.\n\n---\nfederatedSearchErrors[1]{datasource,statusCode}:\n  artifacts,500'
+    )
+
+    await expect(openSession().discover('artifact', {})).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+    await expect(openSession().discover('meeting', {})).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+  })
+
+  it('is refused when Glean keeps handing back the same cursor', async () => {
+    glean.artifacts = [paper('1'), paper('2')]
+    glean.pageSize = 1
+    const session = openSession()
+    const first = await session.discover('artifact', {})
+    glean.overrides.set('search', () => ({
+      content: [
+        {
+          type: 'text',
+          text: `# Search Results (1 found, more available)\n\n_More results available. Call again with cursor="c1" to fetch the next page._\n\n---\n\n## 1. Paper\n**Source:** artifacts • **Updated:** 2026-03-02T10:00:00Z\n**Link:** ${glean.link(id('1'))}`,
+        },
+      ],
+    }))
+
+    await expect(session.discover('artifact', { cursor: first.nextCursor })).rejects.toMatchObject({
+      reason: 'unexpected_shape',
+      detail: 'search: cursor',
+    })
+  })
+})
+
+describe('failures on the way to Glean', () => {
+  const once = (status: number, headers?: Record<string, string>) => (label: string) =>
+    label === 'POST tools/call' ? { status, headers } : undefined
+
+  it('waits as long as a 429 says, and holds back the person’s other sessions too', async () => {
+    glean.artifacts = [paper('1')]
+    const userId = generateId()
+    const [session, other] = [openSession(undefined, userId), openSession(undefined, userId)]
+    await Promise.all([session.probe(), other.probe()])
+    glean.requests = []
+    glean.scripted = [once(429, { 'retry-after': '1' })]
+
+    const listing = session.discover('artifact', {})
+    await expect.poll(() => glean.requests.length).toBe(1)
+    const refusedAt = glean.requests[0].at
+    const [{ refs }] = await Promise.all([listing, other.discover('artifact', {})])
+
+    expect(refs).toHaveLength(1)
+    const later = glean.requests.slice(1)
+    expect(later.length).toBeGreaterThanOrEqual(2)
+    expect(Math.min(...later.map(({ at }) => at)) - refusedAt).toBeGreaterThan(900)
+  })
+
+  it('gives up on a 429 that asks for longer than a request may take, and says for how long', async () => {
+    const session = openSession()
+    await session.probe()
+    glean.scripted = [once(429, { 'retry-after': '600' })]
+
+    const error = await session.discover('artifact', {}).catch((thrown: unknown) => thrown)
+    expect(error).toMatchObject({ category: 'rate_limit', status: 429 })
+    expect(getRetryAfterMs(error)).toBe(600_000)
+  })
+
+  it('tries again after a 500 and after a reply that breaks off', async () => {
+    glean.artifacts = [paper('1')]
+    const session = openSession()
+    await session.probe()
+    glean.scripted = [
+      once(500),
+      (label) => (label === 'POST tools/call' ? 'drop' : undefined),
+      once(200, { 'content-type': 'text/event-stream' }),
+    ]
+
+    expect((await session.discover('artifact', {})).refs).toHaveLength(1)
+  })
+
+  it('refreshes once when the token is refused', async () => {
+    glean.token = 'token-2'
+    let refreshed = 0
+    const tokens = tokensFrom()
+    const session = openSession({
+      getToken: async () => (refreshed ? tokens.refreshToken('mcp', '') : tokens.getToken('mcp')),
+      refreshToken: async (audience, rejected) => {
+        refreshed++
+        expect(rejected).toBe('token-1')
+        return tokens.refreshToken(audience, rejected)
+      },
+    })
+
+    await session.probe()
+    expect(refreshed).toBe(1)
+  })
+
+  it('reports a refused new token as a sign-in problem, without trying on', async () => {
+    glean.token = 'another'
+
+    await expect(openSession().probe()).rejects.toMatchObject({
+      category: 'authorization',
+      status: 401,
+    })
+    expect(glean.requests.map(({ token }) => token)).toEqual(['token-1', 'token-2'])
+  })
+
+  it('passes on what the token source throws, unchanged', async () => {
+    class SignInLost extends Error {}
+    const outage = Object.assign(new Error('fetch failed'), { code: 'ECONNREFUSED' })
+    const failing = (error: Error) => async () => {
+      throw error
+    }
+
+    const lost = new SignInLost()
+    await expect(openSession(tokensFrom({ getToken: failing(lost) })).probe()).rejects.toBe(lost)
+
+    glean.token = 'another'
+    for (const error of [lost, outage]) {
+      const session = openSession(tokensFrom({ refreshToken: failing(error) }))
+      await expect(session.probe()).rejects.toBe(error)
+    }
+  })
+
+  it('calls a 403 a missing scope', async () => {
+    const session = openSession()
+    await session.probe()
+    glean.scripted = [once(403)]
+
+    await expect(session.discover('artifact', {})).rejects.toMatchObject({
+      reason: 'missing_scope',
+    })
+  })
+
+  it('sends the token to no other origin', async () => {
+    const tokens = tokensFrom()
+    const session = openSession({
+      ...tokens,
+      getToken: async () => ({
+        ...(await tokens.getToken('mcp')),
+        backendOrigin: 'https://acme-be.glean.com',
+      }),
+    })
+
+    await expect(session.probe()).rejects.toMatchObject({ category: 'source_unavailable' })
+    expect(glean.requests).toEqual([])
+  })
+
+  it('opens another MCP session when Glean ends the first', async () => {
+    glean.artifacts = [paper('1')]
+    const session = openSession()
+    await session.probe()
+    glean.endSessions()
+
+    expect((await session.discover('artifact', {})).refs).toHaveLength(1)
+  })
+
+  it('reads a plain JSON reply as well as a stream', async () => {
+    glean.eventStream = false
+    glean.artifacts = [paper('1')]
+
+    expect((await openSession().discover('artifact', {})).refs).toHaveLength(1)
+  })
+})
+
+describe('pacing', () => {
+  const busiestSecond = (times: number[]) =>
+    Math.max(...times.map((start) => times.filter((at) => at >= start && at < start + 1000).length))
+
+  async function admit(count: number, search: boolean, userIds: string[], tenant: string) {
+    const times: number[] = []
+    const signal = new AbortController().signal
+    await Promise.all(
+      Array.from({ length: count }, async (_, index) => {
+        const requester = { tenant, userId: userIds[index % userIds.length] }
+        await waitForGleanCapacity(requester, { search, signal, deadlineAt: Date.now() + 20_000 })
+        times.push(Date.now())
+      })
+    )
+    return times
+  }
+
+  it('keeps one person under 25 requests and 4 searches a second', async () => {
+    const requests = await admit(60, false, [generateId()], generateId())
+    expect(busiestSecond(requests)).toBeLessThanOrEqual(25)
+
+    const searches = await admit(8, true, [generateId()], generateId())
+    expect(busiestSecond(searches)).toBeLessThanOrEqual(4)
+  })
+
+  it('keeps a whole tenant under 100 requests a second, which is under 6,000 a minute', async () => {
+    const people = Array.from({ length: 40 }, () => generateId())
+
+    expect(busiestSecond(await admit(250, false, people, generateId()))).toBeLessThanOrEqual(100)
+  })
+
+  it('fails as throttled when the wait is longer than the request may take', async () => {
+    const requester = { tenant: generateId(), userId: generateId() }
+    const signal = new AbortController().signal
+    const search = () =>
+      waitForGleanCapacity(requester, { search: true, signal, deadlineAt: Date.now() + 100 })
+
+    await search()
+    await expect(search()).rejects.toMatchObject({ category: 'rate_limit' })
+  })
+})

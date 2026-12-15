@@ -1,0 +1,95 @@
+import { GleanUnreadableError } from '@/lib/glean/errors'
+
+export interface GleanSearchResult {
+  title: string
+  link: string
+  /** Glean's own type, such as `scribe` or `paper`. */
+  type?: string
+  /** A display name, so never proof of who owns the item. */
+  owner?: string
+  createdAt?: Date
+  updatedAt: Date
+  /** The start of the item's text. */
+  snippet: string
+}
+
+export interface GleanSearchPage {
+  results: GleanSearchResult[]
+  hasMore: boolean
+  cursor?: string
+  /** Sources Glean could not search, so their items are missing from the results. */
+  failedSources: string[]
+}
+
+const HEADER = /^# Search Results \((\d+) found(, more available)?\)$/m
+const NEXT_CURSOR = /^_More results available\. Call again with cursor="([^"]+)"/m
+const RESULT_HEADING = /^## (\d+)\.(?: (.*))?$/
+const FAILED_SOURCES = /^federatedSearchErrors\[(\d+)\]/
+
+function refuse(field: string): never {
+  throw new GleanUnreadableError('unexpected_shape', `search: ${field}`)
+}
+
+function dateIn(line: string, label: string): Date | undefined {
+  const value = new RegExp(`\\*\\*${label}:\\*\\* (\\S+)`).exec(line)?.[1]
+  const date = value === undefined ? undefined : new Date(value)
+  return date && !Number.isNaN(date.getTime()) ? date : undefined
+}
+
+function parseResult(title: string, lines: string[]): GleanSearchResult {
+  const snippetStart = lines.findIndex((line) => line.startsWith('>'))
+  const fields = snippetStart === -1 ? lines : lines.slice(0, snippetStart)
+  const facts = fields.find((line) => line.startsWith('**Source:**')) ?? ''
+  const link = fields.find((line) => line.startsWith('**Link:** '))?.slice('**Link:** '.length)
+  const createdAt = dateIn(facts, 'Created')
+  return {
+    title: title.trim() || 'Untitled',
+    link: link?.trim() || refuse('link'),
+    type: fields.find((line) => line.startsWith('- type:'))?.slice('- type:'.length),
+    owner: /\*\*Owner:\*\* (.+?)(?: • \*\*|$)/.exec(facts)?.[1],
+    createdAt,
+    updatedAt: dateIn(facts, 'Updated') ?? createdAt ?? refuse('updated'),
+    snippet: lines
+      .filter((line) => line.startsWith('>'))
+      .map((line) => line.replace(/^> ?/, ''))
+      .join('\n'),
+  }
+}
+
+/**
+ * Parses the Markdown Glean's `search` tool answers with. The answer has to add up: a listing that
+ * lost a result, or the cursor to the rest, is refused, because the import would take the items it
+ * does not name as gone from Glean.
+ *
+ * Snippet lines are quoted with `>`, so nothing written in a document can pass for a result, a
+ * field or a cursor.
+ */
+export function parseGleanSearchResults(text: string): GleanSearchPage {
+  const [preamble, ...blocks] = text.replaceAll('\r\n', '\n').split(/^---$/m)
+  const footer = blocks.at(-1)?.trim().split('\n') ?? []
+  const failedAt = footer.findIndex((line) => FAILED_SOURCES.test(line))
+  const failedCount = failedAt === -1 ? 0 : Number(FAILED_SOURCES.exec(footer[failedAt])?.[1])
+  const failedSources = footer
+    .slice(failedAt + 1, failedAt + 1 + failedCount)
+    .map((line) => line.trim().split(',')[0])
+
+  const header = HEADER.exec(preamble)
+  if (!header) {
+    if (!/^No results found\b/m.test(preamble)) refuse('header')
+    return { results: [], hasMore: false, cursor: undefined, failedSources }
+  }
+
+  const results: GleanSearchResult[] = []
+  for (const block of blocks) {
+    const [heading, ...lines] = block.trim().split('\n')
+    const match = RESULT_HEADING.exec(heading)
+    if (!match) continue
+    if (Number(match[1]) !== results.length + 1) refuse('result number')
+    results.push(parseResult(match[2] ?? '', lines))
+  }
+  if (results.length !== Number(header[1])) refuse('result count')
+
+  const hasMore = header[2] !== undefined
+  const cursor = hasMore ? (NEXT_CURSOR.exec(preamble)?.[1] ?? refuse('cursor')) : undefined
+  return { results, hasMore, cursor, failedSources }
+}

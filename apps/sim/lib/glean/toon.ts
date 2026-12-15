@@ -1,0 +1,198 @@
+/**
+ * Decodes TOON, the indented text format Glean's MCP tools answer in. It covers what Glean sends:
+ * objects, `key[N]: a,b` arrays, `key[N]{a,b}:` tables and `key[N]:` lists. Every array states its
+ * length, so an answer that was cut short is refused instead of read as a shorter one.
+ */
+
+export class ToonDecodeError extends Error {
+  constructor(message: string, line: number) {
+    super(`${message} (line ${line})`)
+    this.name = 'ToonDecodeError'
+  }
+}
+
+interface ToonLine {
+  indent: number
+  text: string
+  number: number
+}
+
+const INDENT = 2
+const QUOTED = '"(?:[^"\\\\]|\\\\.)*"'
+/** `key:`, `key[2]:` or `key[2]{a,b}:`, with the value that follows on the line. */
+const FIELD = new RegExp(
+  `^(${QUOTED}|[^\\s:"[{-][^:"[{]*)(?:\\[(\\d+)([|\\t])?\\](?:\\{(.*?)\\})?)?:(?: (.*))?$`
+)
+const LIST_ITEM = /^-(?: (.*))?$/
+const NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
+const ESCAPES: Readonly<Record<string, string>> = { n: '\n', r: '\r', t: '\t' }
+
+function unquote(token: string): string {
+  return token
+    .slice(1, -1)
+    .replace(/\\(u[0-9a-fA-F]{4}|.)/g, (_match, escaped: string) =>
+      escaped.length > 1
+        ? String.fromCharCode(Number.parseInt(escaped.slice(1), 16))
+        : (ESCAPES[escaped] ?? escaped)
+    )
+}
+
+const WHOLE_QUOTED = new RegExp(`^${QUOTED}$`)
+
+function decodeScalar(token: string, line: number): string | number | boolean | null {
+  if (token.startsWith('"')) {
+    if (!WHOLE_QUOTED.test(token)) throw new ToonDecodeError('A quoted value does not end', line)
+    return unquote(token)
+  }
+  if (token === 'null') return null
+  if (token === 'true') return true
+  if (token === 'false') return false
+  if (NUMBER.test(token)) {
+    const value = Number(token)
+    // An identifier made only of digits would lose its last ones as a number.
+    if (Math.abs(value) <= Number.MAX_SAFE_INTEGER) return value
+  }
+  return token
+}
+
+/** Splits on the delimiter, except inside quotes. */
+function splitCells(text: string, delimiter: string): string[] {
+  const cells: string[] = []
+  let start = 0
+  let quoted = false
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index]
+    if (quoted && character === '\\') index++
+    else if (character === '"') quoted = !quoted
+    else if (character === delimiter && !quoted) {
+      cells.push(text.slice(start, index).trim())
+      start = index + 1
+    }
+  }
+  cells.push(text.slice(start).trim())
+  return cells
+}
+
+class ToonReader {
+  private position = 0
+
+  constructor(private readonly lines: readonly ToonLine[]) {}
+
+  get done(): boolean {
+    return this.position >= this.lines.length
+  }
+
+  private get next(): ToonLine | undefined {
+    return this.lines[this.position]
+  }
+
+  /** Reads fields at exactly `indent`, adding to `target`, until the text steps back out. */
+  fields(indent: number, target: Record<string, unknown>): Record<string, unknown> {
+    for (let line = this.next; line && line.indent >= indent; line = this.next) {
+      if (line.indent > indent) throw new ToonDecodeError('Unexpected indentation', line.number)
+      this.position++
+      this.field(line.text, line.number, { fieldIndent: indent, parentIndent: indent }, target)
+    }
+    return target
+  }
+
+  /**
+   * One field whose line is already taken. `parentIndent` is how far in its children must at least
+   * be: for the field that opens a list item that is the hyphen, because Glean puts the rows of
+   * such a field level with the item's other fields.
+   */
+  private field(
+    text: string,
+    number: number,
+    at: { fieldIndent: number; parentIndent: number },
+    target: Record<string, unknown>
+  ): void {
+    const match = FIELD.exec(text)
+    if (!match) throw new ToonDecodeError('Expected a field', number)
+    const [, rawKey, length, delimiter = ',', columns, rest = ''] = match
+    const key = rawKey.startsWith('"') ? unquote(rawKey) : rawKey.trim()
+    const value =
+      length === undefined
+        ? this.valueOrObject(rest, number, at.fieldIndent)
+        : this.array(Number(length), delimiter, columns, rest, number, at.parentIndent)
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    })
+  }
+
+  private valueOrObject(rest: string, number: number, fieldIndent: number): unknown {
+    if (rest !== '') return decodeScalar(rest.trim(), number)
+    const child = this.next
+    return child && child.indent > fieldIndent ? this.fields(child.indent, {}) : {}
+  }
+
+  private array(
+    length: number,
+    delimiter: string,
+    columns: string | undefined,
+    rest: string,
+    number: number,
+    parentIndent: number
+  ): unknown[] {
+    if (rest !== '') {
+      const cells = splitCells(rest, delimiter)
+      if (cells.length !== length) throw new ToonDecodeError('Wrong number of values', number)
+      return cells.map((cell) => decodeScalar(cell, number))
+    }
+    if (length === 0) return []
+    const names = columns === undefined ? undefined : splitCells(columns, delimiter)
+    const childIndent = this.next?.indent ?? 0
+    const entries: unknown[] = []
+    while (entries.length < length) {
+      const line = this.next
+      if (!line || line.indent !== childIndent || line.indent <= parentIndent) {
+        throw new ToonDecodeError('Fewer entries than stated', number)
+      }
+      this.position++
+      entries.push(names ? this.row(line, names, delimiter) : this.item(line))
+    }
+    return entries
+  }
+
+  private row(line: ToonLine, names: string[], delimiter: string): Record<string, unknown> {
+    const cells = splitCells(line.text, delimiter)
+    if (cells.length !== names.length) {
+      throw new ToonDecodeError('Wrong number of values', line.number)
+    }
+    return Object.fromEntries(
+      names.map((name, index) => [
+        name.startsWith('"') ? unquote(name) : name,
+        decodeScalar(cells[index], line.number),
+      ])
+    )
+  }
+
+  private item(line: ToonLine): unknown {
+    const match = LIST_ITEM.exec(line.text)
+    if (!match) throw new ToonDecodeError('Expected a list item', line.number)
+    const [, text = ''] = match
+    if (text === '') return {}
+    if (!FIELD.test(text)) return decodeScalar(text, line.number)
+    const fieldIndent = line.indent + INDENT
+    const item: Record<string, unknown> = {}
+    this.field(text, line.number, { fieldIndent, parentIndent: line.indent }, item)
+    return this.fields(fieldIndent, item)
+  }
+}
+
+/** @throws {ToonDecodeError} If the text is not TOON, or ends before everything it announces. */
+export function decodeToon(text: string): Record<string, unknown> {
+  const lines = text.split('\n').flatMap((raw, index): ToonLine[] => {
+    const line = raw.trimEnd()
+    if (line === '') return []
+    const trimmed = line.trimStart()
+    return [{ indent: line.length - trimmed.length, text: trimmed, number: index + 1 }]
+  })
+  const reader = new ToonReader(lines)
+  const decoded = reader.fields(0, {})
+  if (!reader.done) throw new ToonDecodeError('Unexpected text', lines.length)
+  return decoded
+}
