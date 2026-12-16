@@ -19,7 +19,7 @@ Connection guides: [API tokens](/integrations/clickup-service-account).
 
 ## OAuth scopes [#oauth-scopes]
 
-Sim requests no OAuth scopes for ClickUp. For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
+For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth) for setup.
 
 | Setting | Value |
 | ------- | ----- |
@@ -974,14 +974,14 @@ Trigger workflow when a folder is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1002,14 +1002,14 @@ Trigger workflow when a folder is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1030,14 +1030,14 @@ Trigger workflow when a folder is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1058,14 +1058,14 @@ Trigger workflow when a goal is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1085,14 +1085,14 @@ Trigger workflow when a goal is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1112,14 +1112,14 @@ Trigger workflow when a goal is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1139,14 +1139,14 @@ Trigger workflow when a key result is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1166,14 +1166,14 @@ Trigger workflow when a key result is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1193,14 +1193,14 @@ Trigger workflow when a key result is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1220,14 +1220,14 @@ Trigger workflow when a list is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1248,14 +1248,14 @@ Trigger workflow when a list is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1276,14 +1276,14 @@ Trigger workflow when a list is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1304,14 +1304,14 @@ Trigger workflow when a space is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1332,14 +1332,14 @@ Trigger workflow when a space is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1360,14 +1360,14 @@ Trigger workflow when a space is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1388,14 +1388,14 @@ Trigger workflow when the assignees of a task change in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1416,14 +1416,14 @@ Trigger workflow when a comment is posted on a task in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1444,14 +1444,14 @@ Trigger workflow when a task comment is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1472,14 +1472,14 @@ Trigger workflow when a task is created in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1500,14 +1500,14 @@ Trigger workflow when a task is deleted in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1528,14 +1528,14 @@ Trigger workflow when the due date of a task changes in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1556,14 +1556,14 @@ Trigger workflow when a task is moved to a different list in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1584,14 +1584,14 @@ Trigger workflow when the priority of a task changes in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1612,14 +1612,14 @@ Trigger workflow when the status of a task changes in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1640,14 +1640,14 @@ Trigger workflow when the tags of a task change in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1668,14 +1668,14 @@ Trigger workflow when the time estimate of a task changes in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1696,14 +1696,14 @@ Trigger workflow when the tracked time of a task changes in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1724,14 +1724,14 @@ Trigger workflow when a task is updated in ClickUp
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 
@@ -1752,14 +1752,14 @@ Trigger workflow on any ClickUp event (subscribes to all events)
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | ClickUp Account |
-| `triggerWorkspaceId` | string | Yes | The ClickUp Workspace the webhook is registered in |
-| `triggerSpaceId` | string | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
-| `triggerFolderId` | string | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
-| `triggerListId` | string | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
-| `triggerTaskId` | string | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| ClickUp Account | Credential | Yes |  |
+| Workspace | Dropdown | Yes | The ClickUp Workspace the webhook is registered in |
+| Space ID \(Optional\) | Text | No | Only receive events from this space. ClickUp applies the most specific location when several are set |
+| Folder ID \(Optional\) | Text | No | Only receive events from this folder. ClickUp applies the most specific location when several are set |
+| List ID \(Optional\) | Text | No | Only receive events from this list. ClickUp applies the most specific location when several are set |
+| Task ID \(Optional\) | Text | No | Only receive events for this task. ClickUp applies the most specific location when several are set |
 
 #### Output
 

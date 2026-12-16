@@ -3,9 +3,9 @@ title: Audit logs
 description: Investigate configuration and security events across your organization
 ---
 
-Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and admins can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
+Audit logs record the actor, time, and affected resource for configuration and security events. Organization owners and **Admins** can investigate changes across the organization's workspaces, export CSV, or send events to a [data drain](/platform/enterprise/data-drains).
 
-Billing-enabled deployments require Enterprise. Billing-disabled deployments use audit-log feature configuration and still need an organization for the organization viewer and API. Workspace admin access alone does not grant organization audit access.
+Billing-enabled deployments require Enterprise. Billing-disabled deployments use audit-log feature configuration and still need an organization for the organization viewer and API. Workspace **Admin** access alone does not grant organization audit access.
 
 ## Find events
 
@@ -37,7 +37,7 @@ GET /api/v1/audit-logs
 X-API-Key: <personal-api-key>
 ```
 
-The key's owner must be an organization owner or admin. Workspace API keys are refused. Rate limits apply, and `X-RateLimit-*` headers report the current quota.
+The key's owner must be an organization owner or **Admin**. Workspace API keys are refused. Rate limits apply, and `X-RateLimit-*` headers report the current quota.
 
 | v1 query parameter | Behavior |
 | --- | --- |
@@ -112,7 +112,7 @@ Authentication failures and password-reset requests use an anonymous actor and r
 
 When a workflow run makes the same kind of change to a table many times in quick succession, such as inserting rows in a loop, the repeats are merged into one `table.updated` entry. The merged entry keeps every row ID in `metadata.rowIds`, sums the counts, and records in `metadata.rollup` how many changes it covers and when the first and last happened. The actor of any workflow-made entry names the workflow (`metadata.actor.workflowId`) and the run (`metadata.actor.executionId`). Credential use by a workflow run is merged the same way: one `credential.accessed` entry per credential, counting the repeats, that names the workflow (`metadata.workflowId`) and the run (`metadata.executionId`).
 
-Most audit writes are best effort: an outage or process loss can prevent persistence after an action succeeds. Deployment activation uses an awaited, idempotent insert before its outbox checkpoint. The feed is not a complete tool-call stream or a guaranteed transactional ledger for every operation.
+Most audit writes are best effort: an outage can prevent an entry from being saved after the action succeeds. Some operations, such as deployment activation, always record exactly one entry before they finish. The feed is not a complete record of every tool call or operation.
 
 The interface and API provide no audit-entry editing or deletion. Database administrators can alter stored records, and entries are not cryptographically sealed. Use a drain to retain your own archive.
 

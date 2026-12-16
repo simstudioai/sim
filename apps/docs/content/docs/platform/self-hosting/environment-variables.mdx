@@ -5,7 +5,7 @@ description: Deployment configuration, feature prerequisites, and limits
 
 import { Callout } from '@/components/ui/callout'
 
-Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset: Trigger.dev is a hosted-only job backend.
+Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
 
 ## Required
 
@@ -26,7 +26,7 @@ The app stops at boot on an invalid `REDIS_URL` (including a `rediss://` IPv4 ad
 
 | Variable | Description |
 |----------|-------------|
-| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text; the key getter logs a warning when called |
+| `API_ENCRYPTION_KEY` | Encrypts stored Sim API-key material; exactly 64 hex characters. When unset, legacy API keys can be stored in plain text, and the app logs a warning |
 | `CRON_SECRET` | Bearer token the scheduler sends to the job endpoints. Required for [background jobs](/platform/self-hosting/background-jobs) |
 | `REDIS_TLS_SERVERNAME` | TLS server name for a `rediss://` `REDIS_URL` with an IPv4 address. Required then, on the app and realtime. See [TLS to an IP address](/platform/self-hosting/redis#tls-to-an-ip-address) |
 | `NEXT_PUBLIC_SOCKET_URL` | Public WebSocket URL. Proxied deployments default to the page origin; a localhost page uses port 3002. Set it for a separate realtime host |
@@ -66,7 +66,13 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 
 | Variable | Description |
 |----------|-------------|
-| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Also used for workflow test checks, for AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it, and for meeting summaries when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or the deployment holds a platform key for its provider (otherwise summaries use `claude-sonnet-5-5`, or fail when the deployment does not allow `anthropic`). Defaults to `claude-sonnet-5-5`, or, when `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, to the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`). Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock. A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to that default with a warning in the app log. Blocks that already name a model keep it |
+| `DEFAULT_MODEL` | Model that new Agent, Router and Evaluator blocks start on, and that a block with no model runs. Defaults to `claude-sonnet-5-5` |
+
+- `DEFAULT_MODEL` also runs workflow test checks, and AI field generation when the deployment has no OpenAI (or Azure OpenAI) key or does not allow it.
+- Meeting summaries use it when it is a Bedrock model and `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` is on, or when the deployment holds a platform key for its provider. Otherwise summaries use `claude-sonnet-5-5`, or fail when the deployment does not allow `anthropic`.
+- When `ALLOWED_MODEL_PROVIDERS` is set and Anthropic is not usable, the default is the default model of the first listed provider the deployment can run (`bedrock/anthropic.claude-sonnet-5-5` for `bedrock`).
+- Set it when the deployment cannot reach Anthropic directly, for example to `bedrock/anthropic.claude-sonnet-5-5` on Bedrock.
+- A value that is not a model id Sim knows, names a retired or evaluation-only model, or that `BLACKLISTED_PROVIDERS`, `BLACKLISTED_MODELS` or `ALLOWED_MODEL_PROVIDERS` hides, falls back to the default with a warning in the app log. Blocks that already name a model keep it.
 
 ### Catalog visibility
 
@@ -74,14 +80,31 @@ To rotate OpenAI, Gemini, or Cohere keys, set numbered keys such as `OPENAI_API_
 |----------|-------------|
 | `BLACKLISTED_PROVIDERS` | Comma-separated provider IDs to hide from the model pickers, such as `openai,anthropic` |
 | `BLACKLISTED_MODELS` | Comma-separated model names or prefixes to hide, such as `gpt-4,claude-*` |
-| `ALLOWED_MODEL_PROVIDERS` | Comma-separated provider IDs to allow, such as `bedrock`. Sim sends model data only to the listed providers, and a provider added in a later release stays off until you list it. Every other provider's models are hidden from the model pickers and the block catalog, refused at run time, and refused when Chat or the API writes them into a workflow (a saved workflow keeps a model it already has, and fails when run). Knowledge-base embeddings and the Embeddings block refuse an unlisted provider, and creating a knowledge base fails when no listed provider serves `KB_EMBEDDING_MODEL`. Without `google`, Sim sends no knowledge-base images, Chat audio and video, or Chat image generation to Gemini. Without `mistral` or `azure-mistral`, PDFs are parsed locally and image files fail. Without `cohere`, knowledge search skips reranking; list `cohere` to allow Cohere embeddings and reranking. Without `falai`, Chat refuses audio and video generation. AI field generation runs on OpenAI (or `azure-openai` when Azure OpenAI serves it) when the list includes it, otherwise on `DEFAULT_MODEL`, and is refused when no listed provider has a model it can run. `BLACKLISTED_PROVIDERS` still hides providers on top of it in the model pickers and at run time. Not covered: the Mothership that Chat talks to (`SIM_AGENT_API_URL`), whose models are configured on the Mothership itself; integration blocks that call a vendor with their own credentials, governed by `ALLOWED_INTEGRATIONS`; and speech-to-text from ElevenLabs or Amazon Transcribe, which `SPEECH_TO_TEXT_PROVIDER` chooses (OpenAI speech-to-text follows this list). Unknown IDs are ignored with a warning in the app log; a list that leaves no model provider usable hides every model, with an error in the app log. Empty or unset allows every provider |
+| `ALLOWED_MODEL_PROVIDERS` | Comma-separated provider IDs to allow, such as `bedrock`; Sim sends model data only to the listed providers. Empty or unset allows every provider. See [Allowed model providers](#allowed-model-providers) |
 | `PREVIEW_BLOCKS` | Comma-separated preview block types to reveal, such as `gmail_v2`. Empty or unset hides every preview block |
+
+#### Allowed model providers
+
+With `ALLOWED_MODEL_PROVIDERS` set:
+
+- Every other provider's models are hidden from the model pickers and the block catalog, refused at run time, and refused when Chat or the API writes them into a workflow. A saved workflow keeps a model it already has, and fails when run.
+- A provider added in a later release stays off until you list it.
+- Knowledge base embeddings and the Embeddings block refuse an unlisted provider, and creating a knowledge base fails when no listed provider serves `KB_EMBEDDING_MODEL`.
+- Without `google`, Sim sends no knowledge base images, Chat audio and video, or Chat image generation to Gemini.
+- Without `mistral` or `azure-mistral`, PDFs are parsed locally and image files fail.
+- Without `cohere`, knowledge search skips reranking; list `cohere` to allow Cohere embeddings and reranking.
+- Without `falai`, Chat refuses audio and video generation.
+- AI field generation runs on OpenAI (or `azure-openai` when Azure OpenAI serves it) when the list includes it, otherwise on `DEFAULT_MODEL`, and is refused when no listed provider has a model it can run.
+- `BLACKLISTED_PROVIDERS` still hides providers on top of it in the model pickers and at run time.
+- Unknown IDs are ignored with a warning in the app log. A list that leaves no model provider usable hides every model, with an error in the app log.
+
+It does not cover the Mothership that Chat talks to (`SIM_AGENT_API_URL`), whose models are configured on the Mothership itself; integration blocks that call a vendor with their own credentials, governed by `ALLOWED_INTEGRATIONS`; or speech-to-text from ElevenLabs or Amazon Transcribe, which `SPEECH_TO_TEXT_PROVIDER` chooses (OpenAI speech-to-text follows this list).
 
 ### AWS Bedrock
 
 | Variable | Description |
 |----------|-------------|
-| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Mothership and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. Blocks that hold their own access keys or a saved AWS credential keep signing as themselves; the editor hides the AWS access key fields only while they are empty. Unset, such calls are refused and the key fields stay required. Always off on Sim Cloud |
+| `BEDROCK_USE_DEPLOYMENT_CREDENTIALS` | Set `true` to let Bedrock calls that bring no AWS access keys or saved AWS credential sign with the deployment's own AWS credentials (IAM role, IRSA, ECS task role, or environment keys). Covers every block, model fallback, Mothership and API call, the Embeddings block, and knowledge-base embeddings on Bedrock. Blocks that hold their own access keys or a saved AWS credential keep signing as themselves; the editor hides the AWS access key fields only while they are empty. Unset, such calls are refused and the key fields stay required |
 | `NEXT_PUBLIC_BEDROCK_DEFAULT_CREDENTIALS` | Deprecated: use `BEDROCK_USE_DEPLOYMENT_CREDENTIALS`. Still turns it on, with a warning in the app log, and will be removed in a later release |
 | `AWS_BEDROCK_REGION` | Region for Bedrock calls that name none: blocks that leave **AWS Region** empty, and knowledge-base embeddings on Bedrock. Defaults to `AWS_REGION` when that is a GovCloud Region, otherwise `us-east-1` |
 
@@ -138,11 +161,11 @@ Voice input and meeting notes transcribe speech live. The browser or the desktop
 | `EMBEDDING_OUTPUT_DIMS` | Stored vector width: `384`, `768`, `1024`, `1536`, or `3072`. Hosted models default to `1536` when supported, otherwise their largest storable width, and fall back with a warning on an invalid width. Leave it unset for Ollama to infer the model's width; creation fails if Sim cannot establish a supported one, and an explicit mismatch can fail document processing |
 | `OPENROUTER_API_KEY` | Fallback route for the OpenAI embedding models, used when it is set and `OPENAI_API_KEY` is not the chosen path |
 | `COHERE_API_KEY` | Enables the Knowledge block reranker and hides its Cohere API Key field (so do `COHERE_API_KEY_1/2/3`). `NEXT_PUBLIC_COHERE_CONFIGURED` is deprecated and no longer needed |
-| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads images from Confluence pages and ServiceNow articles into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, image attachments are left out of syncs |
+| `KB_IMAGE_EXTRACTION_MODEL` | Gemini model that reads images from Confluence pages and ServiceNow articles into searchable text. Defaults to `gemini-3.8-flash`; a value that is not a Gemini 3 or later model in the catalog falls back to the default. Needs `GEMINI_API_KEY` (or a workspace Gemini key); without one, syncs skip image attachments without failing |
 | `KB_IMAGE_EXTRACTIONS_PER_SYNC` | New or changed images one connector sync run sends for reading, at least `1`. Defaults to `500`; the rest wait for the next sync, which reports as partial. With member accounts, each continuation run can read up to this many |
 | `KB_CONFIG_VISION_REQUESTS_PER_MINUTE` | Image reads per minute per Gemini key, shared by every sync on the deployment. Defaults to `300` |
-| `KB_CONFIG_OCR_REQUESTS_PER_MINUTE` | PDF OCR requests per minute per credential, shared by every worker on the deployment. Defaults to `60` |
-| `KB_CONFIG_RERANK_REQUESTS_PER_MINUTE` | Knowledge search reranking requests per minute per credential, shared by every worker on the deployment. Defaults to `60` |
+| `KB_CONFIG_OCR_REQUESTS_PER_MINUTE` | PDF OCR requests per minute per credential, shared across the deployment. Defaults to `60` |
+| `KB_CONFIG_RERANK_REQUESTS_PER_MINUTE` | Knowledge search reranking requests per minute per credential, shared across the deployment. Defaults to `60` |
 
 The model and width apply to new knowledge bases. Existing bases keep their recorded model and width, and bases with different settings cannot be searched together.
 
@@ -156,9 +179,9 @@ The model and width apply to new knowledge bases. Existing bases keep their reco
 
 On Compose, `npx sim-setup add knowledge-embeddings` chooses a provider and writes its configuration. The Embeddings block lists the embedding models on `OLLAMA_URL`; Ollama servers older than 0.5 report no capabilities, so their list also includes chat models.
 
-### Embedding admission
+### Embedding rate limits [#embedding-admission]
 
-Before each embedding request, Sim reserves capacity from a per-minute budget kept in Redis for that provider credential. Knowledge-base indexing, the Embeddings block, and search share it across every worker on the deployment. Indexing may use up to 90% of it, so a search still gets through during a large sync. When a provider throttles a request or reports exhausted credit, Sim pauses that credential for every caller.
+Sim paces embedding requests against a per-minute budget for each provider credential, kept in Redis. Knowledge base indexing, the Embeddings block, and search share it across every app replica. Indexing may use up to 90% of it, so a search still gets through during a large sync. When a provider throttles a request or reports exhausted credit, Sim pauses that credential for every caller.
 
 | Variable | Description |
 |----------|-------------|
@@ -217,10 +240,11 @@ The allowlists, blocklists, `REGISTRATION_MODE`, `DISABLE_INVITATIONS`, `DISABLE
 | `SANDBOX_PROVIDER` | Remote sandbox provider: `e2b` (default), `daytona`, or `kubernetes` |
 | `SANDBOXES_ENABLED` | Grants the custom sandbox entitlement on a billing-disabled deployment; see [Enable sandbox access](/platform/self-hosting/sandboxes#enable-sandbox-access-and-controls) |
 | `IVM_POOL_SIZE` | Isolated-vm worker processes in the app container (default `4`) |
-| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker is recycled |
-| `IVM_MAX_BROKERS_PER_EXECUTION` | Host-call brokers per execution |
-| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Max argument payload size |
-| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Max result payload size |
+| `IVM_MAX_STDOUT_CHARS` | Characters of console output kept from one Function execution that runs inside Sim (default `200000`) |
+| `IVM_MAX_EXECUTIONS_PER_WORKER` | Executions before an isolated-vm worker process is replaced (default `200`) |
+| `IVM_MAX_BROKERS_PER_EXECUTION` | Calls the code can make back to the app during one execution (default `1000`) |
+| `IVM_MAX_BROKER_ARGS_JSON_CHARS` | Largest argument payload of one such call, in JSON characters (default `262144`) |
+| `IVM_MAX_BROKER_RESULT_JSON_CHARS` | Largest result payload of one such call, in JSON characters (default `16777216`) |
 
 Plain JavaScript without imports runs in isolated-vm workers in the app container. Everything else needs a remote provider; its `E2B_*`, `DAYTONA_*`, and `SANDBOX_K8S_*` variables are in [Sandboxes](/platform/self-hosting/sandboxes).
 
@@ -270,11 +294,11 @@ The body-size caps (`API_MAX_JSON_BODY_BYTES`, `CHAT_MAX_REQUEST_BYTES`, `WEBHOO
 
 ## Outbound request limits
 
-`OUTBOUND_REQUEST_LIMITS` paces guarded HTTP requests per organization and HTTPS origin, with a budget shared in Redis across every app and worker process. Set the same value on all of them, for example `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
+`OUTBOUND_REQUEST_LIMITS` paces guarded HTTP requests per organization and HTTPS origin, with a budget shared in Redis across every app replica. Set the same value on all of them, for example `OUTBOUND_REQUEST_LIMITS='[{"organizationId":"org_example","origin":"https://gitlab.example.com","requestsPerMinute":480}]'`.
 
 - The origin has no path, trailing slash, query, or credentials. Up to 100 organization/origin pairs, each 1 to 60,000 requests per minute.
-- Requests are paced without a startup burst; a wait is bounded by the operation's cancellation and a one-minute admission timeout. If Redis is unavailable, requests to a configured origin are refused, and so is a request to one without an established organization.
-- It covers Sim's guarded HTTP transport, including GitLab Search, discovery, and retries. External CI jobs, direct SDK transports, and personal or platform operations are outside it. It is an operating budget, not a provider quota or a firewall rule.
+- Requests are paced without a startup burst; a request waits at most one minute for its turn, less if the operation is canceled. If Redis is unavailable, requests to a configured origin are refused, and so is a request to one without an established organization.
+- It covers requests that pass through the [SSRF guard](/platform/self-hosting/security#the-ssrf-boundary), including GitLab Search, discovery, and retries. External CI jobs, requests made through provider SDKs, and personal or platform operations are outside it. It is an operating budget, not a provider quota or a firewall rule.
 
 ## Limits
 

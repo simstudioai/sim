@@ -81,7 +81,7 @@ export const createTool: ToolConfig<GoogleDocsToolParams, GoogleDocsCreateRespon
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to create the document in (internal use)',
+      description: 'ID of the folder to create the document in. Used when no folder is selected.',
     },
     markdown: {
       type: 'boolean',

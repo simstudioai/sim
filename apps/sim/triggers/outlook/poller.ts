@@ -16,7 +16,7 @@ export const outlookPollingTrigger: TriggerConfig = {
       title: 'Credentials',
       type: 'oauth-input',
       canonicalParamId: 'oauthCredential',
-      description: 'This trigger requires outlook credentials to access your account.',
+      description: 'The Outlook account to check for new email.',
       serviceId: 'outlook',
       requiredScopes: [],
       required: true,

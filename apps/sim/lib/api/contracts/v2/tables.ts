@@ -255,7 +255,9 @@ const v2RowRunStateSchema = z
     executionId: z
       .string()
       .nullable()
-      .describe('Workflow execution identifier, or null before a worker claimed the cell.'),
+      .describe(
+        "Workflow execution identifier of the cell's latest run, or null when it has not run."
+      ),
     workflowId: z.string().describe('Workflow the group runs for this cell.'),
     error: z.string().nullable().describe('Failure reason, or null when the run did not fail.'),
     runningBlockIds: z.array(z.string()).describe('Block identifiers currently mid-execution.'),

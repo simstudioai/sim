@@ -205,7 +205,7 @@ const KNOWLEDGE_CODES = [
   'W_KB_DOC_FAILED',
   /** How many documents the apply indexes (embeds) after it writes them. */
   'I_KB_REEMBED',
-  /** Changed chunking applies to documents indexed from now on; stored ones keep their chunks. */
+  /** Changed chunking applies to documents indexed after the apply; stored ones keep their chunks. */
   'I_KB_CHUNKING',
   /** Documents still waiting to be indexed or being indexed: search finds them once that ends. */
   'I_KB_PROCESSING',

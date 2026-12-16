@@ -31,7 +31,8 @@ export const listTool: ToolConfig<GoogleDriveToolParams, GoogleDriveListResponse
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to list files from (internal use)',
+      description:
+        'ID of the folder to list files from. Takes precedence over the selected folder.',
     },
     query: {
       type: 'string',

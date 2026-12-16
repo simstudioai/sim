@@ -44,6 +44,6 @@ Their context windows are about the same size: 1M versus 1.05M tokens. Claude Op
 
 Claude Opus 5.5 and Gemini 4 Carbon cost about the same: 1,000 agent calls with 10k input and 1k output tokens each cost $60 and $60 at standard rates. Claude Opus 5.5 charges $4 input and $20 output per 1M tokens; Gemini 4 Carbon charges $4 and $20. Their context windows are about the same size: 1M versus 1.05M tokens. Claude Opus 5.5 can generate up to 128k output tokens per response, versus 66k. Only Claude Opus 5.5 supports native structured outputs in Sim.
 
-### Can I use Claude Opus 5.5 and Gemini 4 Carbon in the same Sim agent?
+### Can I use Claude Opus 5.5 and Gemini 4 Carbon in the same Sim workflow?
 
-Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One agent can run Claude Opus 5.5 on high-volume steps and Gemini 4 Carbon on the steps that need it, and switching a block's model does not change the rest of the agent.
+Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One workflow can run Claude Opus 5.5 on high-volume steps and Gemini 4 Carbon on the steps that need it, and switching a block's model does not change the rest of the workflow.

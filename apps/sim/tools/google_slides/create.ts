@@ -48,7 +48,8 @@ export const createTool: ToolConfig<GoogleSlidesToolParams, GoogleSlidesCreateRe
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the folder to create the presentation in (internal use)',
+      description:
+        'ID of the folder to create the presentation in. Used when no folder is selected.',
     },
   },
 
