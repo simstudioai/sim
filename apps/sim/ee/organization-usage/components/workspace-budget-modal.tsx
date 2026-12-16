@@ -38,25 +38,41 @@ export function WorkspaceBudgetModal({
   workspaceId,
   teamWorkspace,
 }: WorkspaceBudgetModalProps) {
+  /** Owned here so an in-flight save locks every exit, not only Cancel. */
+  const updateBudget = useUpdateWorkspaceBudget()
+  const close = () => {
+    onOpenChange(false)
+    updateBudget.reset()
+  }
+
   return (
-    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Monthly budget'>
-      <ChipModalHeader onClose={() => onOpenChange(false)}>Monthly budget</ChipModalHeader>
+    <ChipModal
+      open={open}
+      onOpenChange={(next) => (next ? onOpenChange(true) : close())}
+      dismissDisabled={updateBudget.isPending}
+      srTitle='Monthly budget'
+    >
+      <ChipModalHeader onClose={close}>Monthly budget</ChipModalHeader>
       {open && (
         <WorkspaceBudgetContent
           organizationId={organizationId}
           workspaceId={workspaceId}
           teamWorkspace={teamWorkspace}
-          onClose={() => onOpenChange(false)}
+          updateBudget={updateBudget}
+          onClose={close}
         />
       )}
     </ChipModal>
   )
 }
 
+type UpdateWorkspaceBudget = ReturnType<typeof useUpdateWorkspaceBudget>
+
 interface WorkspaceBudgetContentProps {
   organizationId: string
   workspaceId: string
   teamWorkspace: boolean
+  updateBudget: UpdateWorkspaceBudget
   onClose: () => void
 }
 
@@ -71,6 +87,7 @@ function WorkspaceBudgetContent({
   organizationId,
   workspaceId,
   teamWorkspace,
+  updateBudget,
   onClose,
 }: WorkspaceBudgetContentProps) {
   const [openedAt] = useState(Date.now)
@@ -85,6 +102,7 @@ function WorkspaceBudgetContent({
       organizationId={organizationId}
       workspaceId={workspaceId}
       teamWorkspace={teamWorkspace}
+      updateBudget={updateBudget}
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         !seeded && isError && !isFetching
@@ -101,6 +119,7 @@ interface WorkspaceBudgetFormProps {
   organizationId: string
   workspaceId: string
   teamWorkspace: boolean
+  updateBudget: UpdateWorkspaceBudget
   /** Undefined while loading; null when the workspace has no budget. */
   savedLimit: number | null | undefined
   loadError: string | null
@@ -112,12 +131,12 @@ function WorkspaceBudgetForm({
   organizationId,
   workspaceId,
   teamWorkspace,
+  updateBudget,
   savedLimit,
   loadError,
   onRetry,
   onClose,
 }: WorkspaceBudgetFormProps) {
-  const updateBudget = useUpdateWorkspaceBudget()
   const [seededLimit] = useState(savedLimit ?? null)
   const [draft, setDraft] = useState(seededLimit === null ? '' : String(seededLimit))
   /** Only an edited draft can save: a poll that changes the live budget never turns Save on. */
