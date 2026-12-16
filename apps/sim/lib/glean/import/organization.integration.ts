@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun, user } from '@sim/db/schema'
+import { sleep } from '@sim/utils/helpers'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -442,9 +443,9 @@ describe('who may run it', () => {
           )
         await held
       })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await sleep(100)
       const asked = when === 'it is taken up' ? claimRun(waiting.id) : startRun(second, 'preview')
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await sleep(300)
       release()
       await Promise.all([giving, asked])
 
@@ -473,7 +474,7 @@ describe('who may run it', () => {
     })
     beforeWrite = async () => {
       writing()
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await sleep(200)
       goneDuring.push(gone)
     }
     /** Started out here, since a transaction may not wait for another. */
