@@ -397,6 +397,23 @@ describe('a call that was never answered', () => {
     expect(memory.memories.size).toBe(1)
   })
 
+  it('is settled also when the text goes back to what was saved before it', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Tea')]
+    await run(person)
+    glean.items = [topic('Likes', 'Coffee')]
+    await runAndDie(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
+
+    glean.items = [topic('Likes', 'Tea')]
+    await age(11)
+    await run(person)
+    expect(memory.of(person)).toEqual(['Tea'])
+    expect(await item(person, 'Likes')).toMatchObject({ status: 'imported', extraObjects: [] })
+    await run(person)
+    expect(calls()).toHaveLength(3)
+  })
+
   it('goes by the text that is sent, which can be newer than what was listed', async () => {
     const person = await addPerson({ withWorkspace: false })
     glean.items = [topic('Likes', 'Tea')]
