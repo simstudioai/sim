@@ -54,12 +54,13 @@ if (
   )
 }
 /**
- * The pass reads and writes unqualified tables, so the path is pinned, and `options` is dropped
- * because `-c search_path=...` in it would override the pin.
+ * The pass reads and writes unqualified tables. `options` is dropped so `-c search_path=...` cannot
+ * redirect them, and no `search_path` startup parameter is sent, which PgBouncer rejects; the
+ * `current_schema()` check below refuses any other path.
  */
 const databaseUrl = new URL(url)
 databaseUrl.searchParams.delete('options')
-databaseUrl.searchParams.set('search_path', 'public, pg_temp')
+databaseUrl.searchParams.delete('search_path')
 
 const sql = postgres(databaseUrl.toString(), {
   max: 1,

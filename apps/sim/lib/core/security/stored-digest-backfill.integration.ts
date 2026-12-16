@@ -285,7 +285,15 @@ describe('rewriting snapshot hashes', () => {
     await insertSnapshot(twinDigest.value, twin)
     const twinLegacyId = await insertSnapshot(twinDigest.alternate, twin)
 
+    expect(await convertSnapshotStateHashes({ dryRun: true, pauseMs: 0 })).toMatchObject({
+      pending: 1,
+      duplicate: 1,
+    })
     await convertSnapshotStateHashes({ pauseMs: 0 })
+    expect(await convertSnapshotStateHashes({ dryRun: true, pauseMs: 0 })).toMatchObject({
+      pending: 0,
+      duplicate: 1,
+    })
 
     const rows = await db
       .select({ id: workflowExecutionSnapshots.id, hash: workflowExecutionSnapshots.stateHash })

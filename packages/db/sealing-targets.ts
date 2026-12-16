@@ -202,6 +202,7 @@ export async function runSealingTarget(
         expectedKeyId,
         dryRun,
         batchSize: options.batchSize,
+        pauseMs: options.pauseMs,
         deadline: options.deadline,
       })
       counts[`${column.table}.${column.column}`] = columnResult

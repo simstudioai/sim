@@ -92,7 +92,7 @@ function isDigestTarget(target: string): target is DigestTarget {
  */
 export async function runSealWorkflowSecrets(
   payload: SealWorkflowSecretsPayload
-): Promise<SealingTargetResult | StoredDigestBackfillResult> {
+): Promise<SealingTargetResult | (StoredDigestBackfillResult & { keyId: string })> {
   const {
     target,
     mode,
@@ -144,8 +144,8 @@ export async function runSealWorkflowSecrets(
       deadline,
       maxBatchBytes,
     })
-    logger.info('Stored digest rewrite finished', { target, ...result })
-    return result
+    logger.info('Stored digest rewrite finished', { target, keyId, ...result })
+    return { ...result, keyId }
   }
 
   if (!isSealingTarget(target)) throw new Error(`Unknown target ${String(target)}`)

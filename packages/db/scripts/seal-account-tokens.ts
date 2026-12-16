@@ -3,7 +3,7 @@ import {
   sealAccountTokens,
   sealAccountTokensMigration,
 } from '@sim/db/script-migrations/0037_seal_account_tokens'
-import { readEncryptionKey } from '@sim/db/sealed-text'
+import { accountTokenSealingDisabledReason, readEncryptionKey } from '@sim/db/sealed-text'
 import { clearScriptMigration } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
@@ -50,6 +50,12 @@ const sql = postgres(databaseUrl.toString(), {
   max_lifetime: null,
   connection: { application_name: 'sim-account-token-sealing' },
 })
+
+if (values.unseal && !accountTokenSealingDisabledReason()) {
+  throw new Error(
+    'Refusing to unseal while account-token sealing is on: set ENCRYPT_ACCOUNT_TOKENS=false on every app, worker, and background task first'
+  )
+}
 
 try {
   /** Unsealing first forgets 0037, so `migrate` seals the tokens again once sealing is back on. */
