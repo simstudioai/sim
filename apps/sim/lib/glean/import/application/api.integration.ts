@@ -313,7 +313,15 @@ describe('the report', () => {
       .update(sourceImportItem)
       .set({ status: 'deleted_in_sim', reason: null })
       .where(eq(sourceImportItem.id, items[0].id))
+    const setDeleted = (deletedAt: Date | null) =>
+      db
+        .update(workspaceFiles)
+        .set({ deletedAt })
+        .where(eq(workspaceFiles.id, items[0].simObject?.id ?? ''))
+    await setDeleted(new Date())
     expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
+    await setDeleted(null)
+    expect(await section('artifact'), 'restored').toMatchObject({ keptSimEdit: 1 })
   })
 
   it('counts what was picked and has yet to come over, whatever else already has', async () => {

@@ -128,8 +128,7 @@ export const itemHasObject = isNotNull(sourceImportItem.simObjectId)
  * that fails or waits takes the reason's place, but a copy beside it still tells.
  */
 export const itemKeptSimEdit = sql<boolean>`(${and(
-  eq(sourceImportItem.status, 'imported'),
-  itemInSim,
+  eq(itemStatusNow, 'imported'),
   or(
     eq(sourceImportItem.reason, GLEAN_EDITED_IN_SIM_REASON),
     isNotNull(sourceImportItem.conflictObjectId)
