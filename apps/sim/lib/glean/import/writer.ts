@@ -22,7 +22,7 @@ export interface GleanPriorWrite {
   extraObjects: SourceImportExtraObject[]
 }
 
-/** The person an import writes for. Nothing is ever written for anyone else. */
+/** The person whose own import it is. Such an import never writes for anyone else. */
 export interface GleanImportPerson {
   organizationId: string
   userId: string
