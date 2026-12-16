@@ -1,3 +1,4 @@
+import { createDeferred, flushMacrotask } from '@sim/testing'
 import { describe, expect, it } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readDrive } from '@/lib/sim-search/live/google'
@@ -250,6 +251,63 @@ describe('Drive discussion reads', () => {
       expect(content).toContain(evidence)
     expect(content).not.toContain('Deleted reply text')
     expect(content).not.toContain('Deleted comment text')
+  })
+
+  it('requests comments while the document content is still loading', async () => {
+    const exported = createDeferred<string>()
+    const paths: string[] = []
+    const api: NativeClient = {
+      bytes,
+      text: () => exported.promise,
+      async json(path) {
+        paths.push(path)
+        if (!path.endsWith('/comments')) return DRIVE_FILE
+        return { comments: [{ id: 'c1', content: 'Early comment' }] }
+      },
+    }
+    const read = readDrive(api, 'doc')
+    await flushMacrotask()
+    expect(paths).toEqual(['/drive/v3/files/doc', '/drive/v3/files/doc/comments'])
+    exported.resolve('Original document text')
+    const { content } = await read
+    expect(content).toContain('Original document text')
+    expect(content).toContain('Early comment')
+  })
+
+  it('stops reading comments once the document content fails', async () => {
+    let commentsSignal: AbortSignal | undefined
+    const api: NativeClient = {
+      bytes,
+      async text() {
+        throw new NativeSearchError('unavailable', 'Export failed')
+      },
+      async json(path, options) {
+        if (!path.endsWith('/comments')) return DRIVE_FILE
+        commentsSignal = options?.signal
+        return { comments: [] }
+      },
+    }
+    await expect(readDrive(api, 'doc')).rejects.toThrow('Export failed')
+    expect(commentsSignal?.aborted).toBe(true)
+  })
+
+  it('requests no comments for a file Drive will not let this read download', async () => {
+    const paths: string[] = []
+    const api: NativeClient = {
+      text,
+      bytes,
+      async json(path) {
+        paths.push(path)
+        return {
+          id: 'doc',
+          name: 'Contract.pdf',
+          mimeType: 'application/pdf',
+          capabilities: { canDownload: false },
+        }
+      },
+    }
+    await expect(readDrive(api, 'doc')).rejects.toThrow(/does not allow downloading/)
+    expect(paths).toEqual(['/drive/v3/files/doc'])
   })
 
   it('reports comments unavailable while preserving readable document content', async () => {
