@@ -96,6 +96,7 @@ interface WorkspaceBudgetChange extends WorkspaceBudget {
  * changes also take, so a demotion cannot land mid-write), then the actor's authority is rechecked
  * under its member row lock, then the workspace row is locked FOR SHARE (a move or archive waits)
  * and the budget row FOR UPDATE to read the previous budget. An unchanged budget writes nothing.
+ * Usage is read first, so nothing that can fail runs after the write commits and loses its audit.
  */
 async function writeWorkspaceBudget(
   principal: Principal,
@@ -104,6 +105,7 @@ async function writeWorkspaceBudget(
   setBy: string | null
 ): Promise<WorkspaceBudgetChange> {
   const { organizationId, workspaceId } = input
+  const before = await readWorkspaceBudget(organizationId, workspaceId)
   const previousCreditLimit = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     await authorizeOrganizationAuthority(principal, workspaceBudgetOperations.update, input, {
@@ -136,7 +138,7 @@ async function writeWorkspaceBudget(
     }
     return previous
   })
-  return { ...(await readWorkspaceBudget(organizationId, workspaceId)), previousCreditLimit }
+  return { ...before, creditLimit, previousCreditLimit }
 }
 
 type WorkspaceBudgetWriteContext<I> = OrganizationUseCaseContext<

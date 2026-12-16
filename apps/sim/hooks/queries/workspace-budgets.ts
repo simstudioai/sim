@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
   clearOrganizationWorkspaceBudgetContract,
@@ -12,16 +13,22 @@ import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys
 
 const WORKSPACE_BUDGET_STALE_TIME = 30 * 1000
 
+/** Null for a workspace that cannot have a budget: deleted, or no longer the organization's. */
 async function fetchOrganizationWorkspaceBudget(
   organizationId: string,
   workspaceId: string,
   signal?: AbortSignal
-): Promise<WorkspaceBudgetData> {
-  const response = await requestJson(getOrganizationWorkspaceBudgetContract, {
-    params: { id: organizationId, workspaceId },
-    signal,
-  })
-  return response.data
+): Promise<WorkspaceBudgetData | null> {
+  try {
+    const response = await requestJson(getOrganizationWorkspaceBudgetContract, {
+      params: { id: organizationId, workspaceId },
+      signal,
+    })
+    return response.data
+  } catch (error) {
+    if (isApiClientError(error) && error.status === 404) return null
+    throw error
+  }
 }
 
 async function fetchWorkspaceBudget(

@@ -24,12 +24,15 @@ export function WorkspaceBudgetSection({
     workspaceId
   )
 
+  /** A deleted workspace, still listed for its past usage, has no budget to manage. */
+  if (data === null) return null
+
   return (
     <SettingsSection
       label='Monthly budget'
       action={
         <Chip onClick={() => setModalOpen(true)} disabled={!data}>
-          {data?.creditLimit === null ? 'Set budget' : 'Edit budget'}
+          {typeof data?.creditLimit === 'number' ? 'Edit budget' : 'Set budget'}
         </Chip>
       }
     >

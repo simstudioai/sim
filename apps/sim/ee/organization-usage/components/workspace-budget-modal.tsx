@@ -75,7 +75,7 @@ function WorkspaceBudgetContent({
       key={seeded ? 'ready' : 'loading'}
       organizationId={organizationId}
       workspaceId={workspaceId}
-      savedLimit={seeded ? data.creditLimit : undefined}
+      savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         isError && !isFetching ? getErrorMessage(error, 'Failed to load the budget') : null
       }
