@@ -7104,6 +7104,36 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Track Release and Deploy\n\nRegister a new version in Sentry so errors can be attributed to the release that introduced them.\n\n## Steps\n1. Run Create Release with the version string and the comma-separated project slugs. Add the git ref, release URL, and commits JSON if available so Sentry can associate suspect commits.\n2. Run Create Deploy with the same version and the target environment (for example production), including start and finish times.\n3. Optionally run List Releases afterward to confirm the version is registered.\n\n## Output\nReport the created release version, the deploy environment, and confirm both were recorded for regression monitoring.',
     },
   ],
+  sequenzy: [
+    {
+      name: 'send-sequenzy-transactional-email',
+      description:
+        'Send a transactional email through Sequenzy using either a saved template slug or direct HTML content.',
+      content:
+        '# Send Sequenzy Transactional Email\n\nDeliver a reliable transactional email via Sequenzy.\n\n## Steps\n1. Choose whether to send a saved template (`slug` plus optional `variables`) or direct content (`subject` and `body`, optionally grouped with `trackAs`).\n2. Provide an `idempotencyKey` when the workflow may retry so duplicate emails are never sent.\n3. Run `sequenzy_send_email` and confirm `success` is true and an `emailSendId` was returned.\n\n## Output\nReturn the `emailSendId`, `emailType`, and accepted recipients (`to`).',
+    },
+    {
+      name: 'onboard-sequenzy-subscriber',
+      description:
+        'Create or merge a subscriber in Sequenzy with custom attributes, tags, and list memberships.',
+      content:
+        '# Onboard Sequenzy Subscriber\n\nAdd a new user to Sequenzy with structured profile attributes for segmentation and sequences.\n\n## Steps\n1. Run `sequenzy_get_subscriber` if you need to inspect existing tags or status first.\n2. Run `sequenzy_create_subscriber` with the email address, optional name, `tags`, `lists`, and `customAttributes`.\n3. Use `duplicateStrategy: "merge"` when enriching existing contacts without overwriting prior attributes.\n\n## Output\nReturn the subscriber ID, current tags, and any `sequencesStarted`.',
+    },
+    {
+      name: 'trigger-sequenzy-lifecycle-event',
+      description:
+        'Record a product lifecycle event in Sequenzy to start event-triggered email sequences.',
+      content:
+        '# Trigger Sequenzy Lifecycle Event\n\nEmit a product or billing event for a subscriber in Sequenzy.\n\n## Steps\n1. Identify the subscriber by `email` or `externalId`.\n2. Pass the `event` name, structured `properties`, and a stable `eventId` for idempotency.\n3. Run `sequenzy_trigger_event` and check whether `duplicate` is false.\n\n## Output\nReturn the event ID, subscriber ID, and whether the event was newly recorded or deduplicated.',
+    },
+    {
+      name: 'manage-sequenzy-subscriber-tags',
+      description:
+        'Add or remove subscriber tags in Sequenzy to move contacts between lifecycle segments and tag-triggered sequences.',
+      content:
+        '# Manage Sequenzy Subscriber Tags\n\nTransition a subscriber between tag-based segments.\n\n## Steps\n1. Run `sequenzy_add_tag` with `email` and `tag` to apply a new lifecycle tag.\n2. Run `sequenzy_remove_tag` with `email` and the obsolete `tag` when a user changes state (for example, trial to paid).\n3. Confirm the updated `subscriber.tags` array.\n\n## Output\nReturn the subscriber ID, updated tags list, and whether the tag was created or removed.',
+    },
+  ],
   serper: [
     {
       name: 'research-web-topic',

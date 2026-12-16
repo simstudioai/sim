@@ -272,6 +272,7 @@ export const BLOCK_NAMES: Readonly<Record<string, string>> = {
   sendblue: 'Sendblue',
   sendgrid_v2: 'SendGrid',
   sentry_v2: 'Sentry',
+  sequenzy: 'Sequenzy',
   serper: 'Serper',
   servicenow_v3: 'ServiceNow',
   ses_v2: 'AWS SES',

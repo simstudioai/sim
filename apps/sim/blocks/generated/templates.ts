@@ -249,6 +249,7 @@ import {
   SendblueIcon,
   SendgridIcon,
   SentryIcon,
+  SequenzyIcon,
   SerperIcon,
   ServiceNowIcon,
   ShopifyIcon,
@@ -16527,6 +16528,74 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       category: 'engineering',
       tags: ['devops', 'ci-cd', 'automation'],
       alsoIntegrations: ['github', 'slack'],
+    },
+  ],
+  sequenzy: [
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy SaaS signup onboarding',
+      prompt:
+        'Build a workflow that receives new user signup webhooks, creates the subscriber in Sequenzy with their name, plan custom attributes, and trial tag, and sends a personalized welcome email using a Sequenzy template slug.',
+      modules: ['agent', 'workflows'],
+      category: 'marketing',
+      tags: ['onboarding', 'automation', 'email'],
+      featured: true,
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy Stripe upgrade lifecycle',
+      prompt:
+        'Create a workflow that listens for Stripe subscription upgrades, removes the trial tag and adds the paid tag on the subscriber in Sequenzy, and triggers a subscription.upgraded event with the new plan properties so upgrade sequences run automatically.',
+      modules: ['workflows'],
+      category: 'sales',
+      tags: ['billing', 'lifecycle', 'automation'],
+      alsoIntegrations: ['stripe'],
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy transactional receipt sender',
+      prompt:
+        'Build a workflow that takes order confirmation details, renders an HTML receipt or passes merge variables to a Sequenzy transactional template with an idempotency key, and records the returned emailSendId in a Sim table for audit tracking.',
+      modules: ['tables', 'workflows'],
+      category: 'operations',
+      tags: ['transactional', 'audit', 'automation'],
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy churn risk re-engagement',
+      prompt:
+        'Create a scheduled workflow that reads inactive accounts from a Sim table, looks up each subscriber in Sequenzy to verify they are still active, tags them as at-risk, and triggers an inactivity.detected event to start a win-back sequence.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'marketing',
+      tags: ['retention', 'lifecycle', 'automation'],
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy lead enrichment sync',
+      prompt:
+        'Build a workflow that takes new leads from a form submission, enriches their company details with an agent, creates or merges the subscriber in Sequenzy with custom attributes and segment tags, and posts a summary to Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'sales',
+      tags: ['leads', 'crm', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy support ticket follow-up',
+      prompt:
+        'Create a workflow that triggers when a support ticket is resolved, looks up the customer in Sequenzy by email, records a support.ticket_resolved event with the ticket topic, and sends a follow-up transactional email with a feedback link.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'feedback', 'communication'],
+    },
+    {
+      icon: SequenzyIcon,
+      title: 'Sequenzy event-driven product digest',
+      prompt:
+        'Build a scheduled workflow that compiles each user’s weekly activity from a Sim table, drafts a concise summary with an agent, and sends a direct-content transactional email through Sequenzy tracked under a weekly-digest trackAs slug.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['digest', 'reporting', 'email'],
     },
   ],
   serper: [

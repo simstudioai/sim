@@ -396,6 +396,7 @@ import { SemrushBlock, SemrushBlockMeta } from '@/blocks/blocks/semrush'
 import { SendblueBlock, SendblueBlockMeta } from '@/blocks/blocks/sendblue'
 import { SendGridBlock, SendGridBlockMeta, SendGridV2Block } from '@/blocks/blocks/sendgrid'
 import { SentryBlock, SentryBlockMeta, SentryV2Block } from '@/blocks/blocks/sentry'
+import { SequenzyBlock, SequenzyBlockMeta } from '@/blocks/blocks/sequenzy'
 import { SerperBlock, SerperBlockMeta } from '@/blocks/blocks/serper'
 import {
   ServiceNowBlock,
@@ -910,6 +911,7 @@ export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
   sendgrid_v2: SendGridV2Block,
   sentry: SentryBlock,
   sentry_v2: SentryV2Block,
+  sequenzy: SequenzyBlock,
   serper: SerperBlock,
   servicenow: ServiceNowBlock,
   servicenow_v2: ServiceNowV2Block,
@@ -1287,6 +1289,7 @@ export const BLOCK_META_REGISTRY: Record<string, BlockMeta> = {
   sendblue: SendblueBlockMeta,
   sendgrid: SendGridBlockMeta,
   sentry: SentryBlockMeta,
+  sequenzy: SequenzyBlockMeta,
   serper: SerperBlockMeta,
   servicenow: ServiceNowBlockMeta,
   ses: SESBlockMeta,

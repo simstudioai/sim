@@ -1,0 +1,16 @@
+{
+  "namespace": "sequenzy",
+  "methods": {
+    "sequenzy_add_tag": "addTag",
+    "sequenzy_create_subscriber": "createSubscriber",
+    "sequenzy_get_subscriber": "getSubscriber",
+    "sequenzy_remove_tag": "removeTag",
+    "sequenzy_send_email": "sendEmail",
+    "sequenzy_trigger_event": "triggerEvent"
+  },
+  "paramAliases": {
+    "action": {
+      "oauthCredential": "credential"
+    }
+  }
+}

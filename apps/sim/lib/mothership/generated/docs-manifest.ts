@@ -325,6 +325,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'integrations/sendblue.mdx',
   'integrations/sendgrid.mdx',
   'integrations/sentry.mdx',
+  'integrations/sequenzy.mdx',
   'integrations/serper.mdx',
   'integrations/servicenow.mdx',
   'integrations/ses.mdx',

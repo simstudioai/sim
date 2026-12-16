@@ -164,6 +164,7 @@ import {
   SalesforceIcon,
   SendgridIcon,
   SentryIcon,
+  SequenzyIcon,
   ServiceNowIcon,
   ShopifyIcon,
   SimilarwebIcon,
@@ -3666,6 +3667,24 @@ export const OAUTH_PROVIDERS: Record<string, OAuthProviderConfig> = {
       },
     },
     defaultService: 'sentry',
+  },
+  sequenzy: {
+    name: 'Sequenzy',
+    icon: SequenzyIcon,
+    services: {
+      sequenzy: {
+        name: 'Sequenzy',
+        description:
+          'Send transactional emails and manage subscribers, tags, and events in Sequenzy.',
+        providerId: 'sequenzy',
+        serviceAccountProviderId: 'sequenzy-service-account',
+        icon: SequenzyIcon,
+        baseProviderIcon: SequenzyIcon,
+        scopes: [],
+        authType: 'service_account',
+      },
+    },
+    defaultService: 'sequenzy',
   },
   stripe: {
     name: 'Stripe',

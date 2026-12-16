@@ -239,6 +239,7 @@ export const TYPEFORM_SERVICE_ACCOUNT_PROVIDER_ID = 'typeform-service-account' a
 export const TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID = 'telegram-service-account' as const
 export const STRIPE_SERVICE_ACCOUNT_PROVIDER_ID = 'stripe-service-account' as const
 export const SENTRY_SERVICE_ACCOUNT_PROVIDER_ID = 'sentry-service-account' as const
+export const SEQUENZY_SERVICE_ACCOUNT_PROVIDER_ID = 'sequenzy-service-account' as const
 export const ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID = 'rootly-service-account' as const
 export const RESEND_SERVICE_ACCOUNT_PROVIDER_ID = 'resend-service-account' as const
 export const PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID = 'pagerduty-service-account' as const
@@ -381,6 +382,7 @@ export type TokenServiceAccountProviderId =
   | typeof TELEGRAM_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof STRIPE_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof SENTRY_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof SEQUENZY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof ROOTLY_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof RESEND_SERVICE_ACCOUNT_PROVIDER_ID
   | typeof PAGERDUTY_SERVICE_ACCOUNT_PROVIDER_ID
@@ -1987,6 +1989,27 @@ export const TOKEN_SERVICE_ACCOUNT_DESCRIPTORS: Record<
       'Use a Global or Team API key. A Personal key stops working if the person who created it leaves the organization.',
     invalidCredentialsHelp:
       'Rootly rejected this key. Check that it was copied in full and has not been revoked.',
+  },
+  [SEQUENZY_SERVICE_ACCOUNT_PROVIDER_ID]: {
+    providerId: SEQUENZY_SERVICE_ACCOUNT_PROVIDER_ID,
+    serviceLabel: 'Sequenzy',
+    tokenNoun: 'API key',
+    connectNoun: 'API key',
+    fields: [
+      {
+        id: 'apiToken',
+        label: 'API key',
+        placeholder: 'seq_live_...',
+        secret: true,
+        hintPattern: /^seq_/,
+        hintMessage: 'Sequenzy API keys usually start with seq_live_ or seq_user_.',
+      },
+    ],
+    docsUrl: 'https://docs.sim.ai/integrations/sequenzy',
+    helpText:
+      'Create an API key in Sequenzy under Settings > API Keys with the scopes needed for transactional emails, subscribers, tags, and events.',
+    invalidCredentialsHelp:
+      'Sequenzy rejected this API key. Check that it was copied in full and has not been revoked in Settings > API Keys.',
   },
   [SENTRY_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: SENTRY_SERVICE_ACCOUNT_PROVIDER_ID,
