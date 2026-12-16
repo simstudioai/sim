@@ -41,6 +41,8 @@ export interface ReadWorkspaceFileTextInput {
   /** Internal Mothership upload namespace, absent from public request contracts. */
   chatId?: string
   maxBytes?: number
+  /** False for a read that only searches the text (a grep scan), which is not a use of the file. */
+  recordUse?: boolean
   /** First line to return, 1-based. Absent starts at the first line. */
   offset?: number
   /** How many lines to return from `offset`. Absent reads to the end. */
@@ -295,5 +297,7 @@ export const readWorkspaceFileText = defineAuthorizedWorkspaceFileUseCase({
       includeOwnedFiles: true,
     }),
   execute: executeReadWorkspaceFileText,
-  afterSuccess: ({ context }) => recordContentUse({ fileIds: [context.file.id] }),
+  afterSuccess: ({ input, context }) => {
+    if (input.recordUse !== false) recordContentUse({ fileIds: [context.file.id] })
+  },
 })

@@ -6,7 +6,8 @@
  * declares `contentUse: 'records' | 'none'` (`apps/sim/lib/content-use/declaration.ts`). This audit
  * fails when a registered `knowledge_*` or `file_*` tool declares neither.
  *
- * Chat server tools and agent commands declare the same field, which their types require.
+ * Other tools need no declaration: a tool that reads a stored workspace file or knowledge base
+ * original records it implicitly through `downloadFileFromStorage` and the presigned-URL helpers.
  *
  * Usage: bun run check:content-use
  */

@@ -15,7 +15,6 @@ const logger = createLogger('SearchPeopleTool')
  */
 export const searchPeopleServerTool: BaseServerTool = {
   name: 'search_people',
-  contentUse: 'none',
   inputSchema: searchPeopleInputSchema,
   async execute(raw, context?: ServerToolContext) {
     if (!context?.organizationId)

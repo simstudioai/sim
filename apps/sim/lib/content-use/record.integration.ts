@@ -1,23 +1,26 @@
 /**
- * Content-use stamps against real PostgreSQL: each target is stamped by id or storage key, at most
- * once a day, without waiting on a row another transaction holds, without failing the caller when
- * the write fails, and with the tracking start written once.
+ * Content-use stamps against real PostgreSQL: each target is stamped in its side table by id or
+ * storage key, at most once a day, routed by storage context, without waiting on an update to the
+ * parent row, without failing the caller when the write fails, and with the tracking start written
+ * once.
  */
 import { db } from '@sim/db'
 import {
   contentUseTracking,
   document,
+  documentLastUsed,
   knowledgeBase,
   organization,
   user,
   workspace,
+  workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray, sql } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { flushContentUse, recordContentUse } from '@/lib/content-use/record'
+import { flushContentUse, recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -27,7 +30,7 @@ const ids = createKnowledgeAclFixtureIds()
 const seeded = seedKnowledgeAclFixture(ids)
 const DAY_MS = 24 * 60 * 60 * 1000
 
-async function seedDocument(lastUsedAt: Date | null = null) {
+async function seedDocument(lastUsedAt?: Date) {
   await seeded
   const id = generateId()
   const storageKey = `kb/${id}.txt`
@@ -39,20 +42,23 @@ async function seedDocument(lastUsedAt: Date | null = null) {
     storageKey,
     fileSize: 1,
     mimeType: 'text/plain',
-    lastUsedAt,
   })
+  if (lastUsedAt)
+    await db
+      .insert(documentLastUsed)
+      .values({ documentId: id, knowledgeBaseId: ids.knowledgeBaseId, lastUsedAt })
   return { id, storageKey }
 }
 
-async function seedFile() {
+async function seedFile(context: 'workspace' | 'execution' = 'workspace') {
   await seeded
   const id = generateId()
-  const key = `workspace/${ids.workspaceId}/${id}/notes.txt`
+  const key = `${context}/${ids.workspaceId}/${id}/notes.txt`
   await db.insert(workspaceFiles).values({
     id,
     userId: ids.aliceId,
     workspaceId: ids.workspaceId,
-    context: 'workspace',
+    context,
     key,
     originalName: `${id}.txt`,
     contentType: 'text/plain',
@@ -63,17 +69,17 @@ async function seedFile() {
 
 async function documentLastUsedAt(id: string) {
   const [row] = await db
-    .select({ lastUsedAt: document.lastUsedAt })
-    .from(document)
-    .where(eq(document.id, id))
+    .select({ lastUsedAt: documentLastUsed.lastUsedAt })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, id))
   return row?.lastUsedAt ?? null
 }
 
 async function fileLastUsedAt(id: string) {
   const [row] = await db
-    .select({ lastUsedAt: workspaceFiles.lastUsedAt })
-    .from(workspaceFiles)
-    .where(eq(workspaceFiles.id, id))
+    .select({ lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(eq(workspaceFileLastUsed.fileId, id))
   return row?.lastUsedAt ?? null
 }
 
@@ -102,6 +108,16 @@ describe('recordContentUse', () => {
     expect(await fileLastUsedAt(fileByKey.id)).toBeInstanceOf(Date)
   })
 
+  it('routes a storage key by its context and ignores any other context', async () => {
+    const workspaceFile = await seedFile()
+    const executionFile = await seedFile('execution')
+    recordStorageKeyUse('workspace', workspaceFile.key)
+    recordStorageKeyUse('execution', executionFile.key)
+    await flushContentUse()
+    expect(await fileLastUsedAt(workspaceFile.id)).toBeInstanceOf(Date)
+    expect(await fileLastUsedAt(executionFile.id)).toBeNull()
+  })
+
   it('leaves a stamp under a day old alone, and renews an older one', async () => {
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000)
     const twoDaysAgo = new Date(Date.now() - 2 * DAY_MS)
@@ -113,44 +129,51 @@ describe('recordContentUse', () => {
     expect((await documentLastUsedAt(stale.id))?.getTime()).toBeGreaterThan(Date.now() - 60 * 1000)
   })
 
-  it('writes an item once a day from one process, even when its stamp is cleared', async () => {
+  it('writes an item once a day from one process, even when its stamp is removed', async () => {
     const doc = await seedDocument()
     recordContentUse({ documentIds: [doc.id] })
     await flushContentUse()
     expect(await documentLastUsedAt(doc.id)).toBeInstanceOf(Date)
-    await db.update(document).set({ lastUsedAt: null }).where(eq(document.id, doc.id))
+    await db.delete(documentLastUsed).where(eq(documentLastUsed.documentId, doc.id))
     recordContentUse({ documentIds: [doc.id] })
     await flushContentUse()
     expect(await documentLastUsedAt(doc.id)).toBeNull()
   })
 
-  it('skips a row another transaction holds without waiting, and stamps it on its next use', async () => {
+  it('does not look up an id that names nothing again', async () => {
+    const missing = generateId()
+    recordContentUse({ fileIds: [missing] })
+    await flushContentUse()
+    const writes = vi.spyOn(db, 'transaction')
+    recordContentUse({ fileIds: [missing] })
+    await flushContentUse()
+    expect(writes).not.toHaveBeenCalled()
+    writes.mockRestore()
+  })
+
+  it('stamps a document while another transaction is updating it', async () => {
     const doc = await seedDocument()
     let release = () => {}
     const released = new Promise<void>((resolve) => {
       release = resolve
     })
-    let locked = () => {}
-    const isLocked = new Promise<void>((resolve) => {
-      locked = resolve
+    let updating = () => {}
+    const isUpdating = new Promise<void>((resolve) => {
+      updating = resolve
     })
     const holder = db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT 1 FROM ${document} WHERE ${document.id} = ${doc.id} FOR UPDATE`)
-      locked()
+      await tx.update(document).set({ chunkCount: 2 }).where(eq(document.id, doc.id))
+      updating()
       await released
     })
-    await isLocked
+    await isUpdating
     const startedAt = Date.now()
     recordContentUse({ documentIds: [doc.id] })
     await flushContentUse()
     expect(Date.now() - startedAt).toBeLessThan(2_000)
+    expect(await documentLastUsedAt(doc.id)).toBeInstanceOf(Date)
     release()
     await holder
-    expect(await documentLastUsedAt(doc.id)).toBeNull()
-
-    recordContentUse({ documentIds: [doc.id] })
-    await flushContentUse()
-    expect(await documentLastUsedAt(doc.id)).toBeInstanceOf(Date)
   })
 
   it('never throws into the caller when the write fails, and retries on the next use', async () => {
@@ -166,16 +189,27 @@ describe('recordContentUse', () => {
     expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
   })
 
+  it('removes the stamp with the document or file it belongs to', async () => {
+    const doc = await seedDocument()
+    const file = await seedFile()
+    recordContentUse({ documentIds: [doc.id], fileIds: [file.id] })
+    await flushContentUse()
+    await db.delete(document).where(eq(document.id, doc.id))
+    await db.delete(workspaceFiles).where(eq(workspaceFiles.id, file.id))
+    expect(await documentLastUsedAt(doc.id)).toBeNull()
+    expect(await fileLastUsedAt(file.id)).toBeNull()
+  })
+
   it('stores when tracking started once, whichever process writes first', async () => {
     recordContentUse({ fileIds: [(await seedFile()).id] })
     await flushContentUse()
     const [first] = await db.select().from(contentUseTracking)
     expect(first?.trackingStartedAt).toBeInstanceOf(Date)
 
-    vi.resetModules()
-    const fresh = await import('@/lib/content-use/record')
-    fresh.recordContentUse({ fileIds: [(await seedFile()).id] })
-    await fresh.flushContentUse()
+    // A new process starts with no recorder state of its own.
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('sim.content-use')]
+    recordContentUse({ fileIds: [(await seedFile()).id] })
+    await flushContentUse()
     const rows = await db.select().from(contentUseTracking)
     expect(rows).toEqual([first])
   })

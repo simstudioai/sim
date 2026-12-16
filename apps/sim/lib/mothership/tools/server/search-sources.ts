@@ -31,7 +31,6 @@ export const organizationSearchSourcesServerTool: BaseServerTool<
   OrganizationSearchSourcesOutput
 > = {
   name: 'search_sources',
-  contentUse: 'none',
   inputSchema: organizationSearchSourcesInputSchema,
   outputSchema: organizationSearchSourcesOutputSchema,
   writes: (args) => args.action === 'approve',

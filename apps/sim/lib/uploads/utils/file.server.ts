@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { recordContentUse } from '@/lib/content-use/record'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
   secureFetchWithPinnedIP,
@@ -140,7 +140,7 @@ export async function resolveFileInputToUrl(
         context,
         presignExpirySeconds
       )
-      recordContentUse({ fileKeys: [userFile.key] })
+      recordStorageKeyUse(context, userFile.key)
       return { fileUrl }
     }
 
@@ -346,7 +346,7 @@ export async function resolveInternalFileUrl(
       context,
       presignExpirySeconds
     )
-    recordContentUse({ fileKeys: [storageKey] })
+    recordStorageKeyUse(context, storageKey)
     logger.info(`Generated presigned URL for ${context} file`, { requestId })
     return { fileUrl }
   } catch (error) {
@@ -366,6 +366,10 @@ export async function resolveInternalFileUrl(
  * twice: against the declared size before any bytes move, and against the delivered
  * buffer, because the declared size comes from the caller and may be a lie.
  *
+ * A workspace file or knowledge base original read this way is recorded as used
+ * (`recordStorageKeyUse`), since these reads feed a workflow or an agent; a caller that only copies
+ * or re-renders the bytes passes `recordUse: false`.
+ *
  * @param userFile - UserFile object
  * @param requestId - Request ID for logging
  * @param logger - Logger instance
@@ -376,11 +380,12 @@ export async function downloadFileFromStorage(
   userFile: UserFile,
   requestId: string,
   logger: Logger,
-  options: { maxBytes: number; signal?: AbortSignal }
+  options: { maxBytes: number; signal?: AbortSignal; recordUse?: boolean }
 ): Promise<Buffer> {
   const { maxBytes, signal } = options
   signal?.throwIfAborted()
   let buffer: Buffer
+  let storageContext: string | undefined
   assertKnownSizeWithinLimit(userFile.size, maxBytes, 'storage file download')
 
   if (isExecutionFile(userFile)) {
@@ -389,6 +394,7 @@ export async function downloadFileFromStorage(
     buffer = await downloadExecutionFile(userFile, { maxBytes, signal })
   } else if (userFile.key) {
     const context = resolveTrustedFileContext(userFile.key, userFile.context)
+    storageContext = context
     logger.info(`Downloading from ${context} storage: ${userFile.key}`, { requestId })
 
     const { downloadFile } = await import('@/lib/uploads/core/storage-service')
@@ -404,7 +410,7 @@ export async function downloadFileFromStorage(
 
   assertKnownSizeWithinLimit(buffer.length, maxBytes, 'storage file download')
   signal?.throwIfAborted()
-  if (userFile.key) recordContentUse({ fileKeys: [userFile.key] })
+  if (userFile.key && options.recordUse !== false) recordStorageKeyUse(storageContext, userFile.key)
 
   return buffer
 }
@@ -450,11 +456,13 @@ export async function downloadServableFileFromStorage(
     signal?: AbortSignal
     ownerKey?: string
     filePrincipal?: Principal
+    recordUse?: boolean
   }
 ): Promise<ServableFile> {
   const buffer = await downloadFileFromStorage(userFile, requestId, logger, {
     maxBytes: options.maxBytes,
     signal: options.signal,
+    recordUse: options.recordUse,
   })
 
   // The pdf model for pages: a page file stores its source and downloads

@@ -1,10 +1,18 @@
 /**
  * Content use during shutdown against real PostgreSQL: stamps still pending when the process is
- * told to stop are written then, and a use recorded while draining is written at once. The flush
+ * told to stop are written then, including stamps recorded through a second copy of the module
+ * (as a separate bundle loads it), and a use recorded while draining is written at once. The flush
  * interval is faked so only the shutdown rule can write them.
  */
 import { db } from '@sim/db'
-import { document, knowledgeBase, organization, user, workspace } from '@sim/db/schema'
+import {
+  document,
+  documentLastUsed,
+  knowledgeBase,
+  organization,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -33,10 +41,10 @@ async function seedDocument() {
 
 async function isStamped(id: string) {
   const [row] = await db
-    .select({ lastUsedAt: document.lastUsedAt })
-    .from(document)
-    .where(eq(document.id, id))
-  return row?.lastUsedAt != null
+    .select({ id: documentLastUsed.documentId })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, id))
+  return row !== undefined
 }
 
 async function eventually(id: string) {
@@ -58,16 +66,22 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, [ids.aliceId, ids.bobId]))
 })
 
-it('writes pending stamps on shutdown, then any use recorded while draining', async () => {
+it('writes pending stamps from every copy of the module on shutdown, then uses while draining', async () => {
   const pending = await seedDocument()
   recordContentUse({ documentIds: [pending] })
+  vi.resetModules()
+  const otherCopy = await import('@/lib/content-use/record')
+  const fromOtherCopy = await seedDocument()
+  otherCopy.recordContentUse({ documentIds: [fromOtherCopy] })
   await sleep(100)
   expect(await isStamped(pending)).toBe(false)
+  expect(await isStamped(fromOtherCopy)).toBe(false)
 
   process.emit('beforeExit', 0)
   expect(await eventually(pending)).toBe(true)
+  expect(await eventually(fromOtherCopy)).toBe(true)
 
   const draining = await seedDocument()
-  recordContentUse({ documentIds: [draining] })
+  otherCopy.recordContentUse({ documentIds: [draining] })
   expect(await eventually(draining)).toBe(true)
 })

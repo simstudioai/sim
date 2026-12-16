@@ -50,6 +50,7 @@ import {
   createSingleDocument,
   deleteDocument,
   deleteKnowledgeDocumentInKnowledgeBase,
+  getDocumentLastUsedAt,
   getDocuments,
   getDocumentsAfter,
   getProcessingConfig,
@@ -416,9 +417,13 @@ export const readKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       throw new OrchestrationError('not_found', 'Document not found')
     }
     await requireAdmittedDocument(principal, context.document)
+    const [tagDefinitions, lastUsedAt] = await Promise.all([
+      getDocumentTagDefinitions(context.knowledgeBaseId),
+      getDocumentLastUsedAt(context.document.id),
+    ])
     return {
-      document: context.document,
-      tagDefinitions: await getDocumentTagDefinitions(context.knowledgeBaseId),
+      document: { ...context.document, lastUsedAt },
+      tagDefinitions,
       workspaceId: context.workspaceId,
     }
   },

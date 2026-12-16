@@ -1,10 +1,15 @@
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { db } from '@sim/db'
-import { contentUseTracking, document, workspaceFiles } from '@sim/db/schema'
+import {
+  contentUseTracking,
+  document,
+  documentLastUsed,
+  workspaceFileLastUsed,
+  workspaceFiles,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
-import { inArray, type SQL, sql } from 'drizzle-orm'
+import { inArray, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 
 const logger = createLogger('ContentUse')
@@ -20,43 +25,58 @@ export interface ContentUse {
   fileKeys?: readonly string[]
 }
 
-const TARGETS = {
-  documentIds: { table: document, column: document.id, live: undefined },
-  documentKeys: { table: document, column: document.storageKey, live: document.deletedAt },
-  fileIds: { table: workspaceFiles, column: workspaceFiles.id, live: undefined },
-  fileKeys: { table: workspaceFiles, column: workspaceFiles.key, live: workspaceFiles.deletedAt },
-} as const
+type Target = keyof ContentUse
 
-type Target = keyof typeof TARGETS
-
-const TARGET_NAMES = Object.keys(TARGETS) as Target[]
+const TARGET_NAMES: readonly Target[] = ['documentIds', 'documentKeys', 'fileIds', 'fileKeys']
 
 const FLUSH_INTERVAL_MS = 30_000
-/** Ids held before a flush is forced, and ids per UPDATE. */
+/** Ids held before a flush is forced, and ids per statement. */
 const FLUSH_THRESHOLD = 500
 /** Ids held while writes are failing or slow; a new id past this is dropped. */
 const MAX_PENDING = 10_000
 const DAY_MS = 24 * 60 * 60 * 1000
+/** How long an id or key that names no live document or workspace file is not looked up again. */
+const MISS_TTL_MS = 60 * 60 * 1000
 const TRACKER_ID = 'content-use'
 
+interface ContentUseState {
+  pending: Record<Target, Set<string>>
+  pendingCount: number
+  /** Items whose stamp is under a day old, each kept until its stamp turns a day old. */
+  stamped: LRUCache<string, true>
+  /** Ids and keys that named no live document or workspace file. */
+  misses: LRUCache<string, true>
+  timer?: ReturnType<typeof setInterval>
+  handlersRegistered: boolean
+  inFlight: Promise<void>
+  flushQueued?: Promise<void>
+  droppedIds: number
+  draining: boolean
+  trackingStarted: boolean
+}
+
 /**
- * Items whose stamp is known to be under a day old, so a repeat use writes nothing. An item enters
- * only once the database confirms its stamp, so one skipped while locked is tried on its next use.
+ * One buffer per process, parked on `globalThis` rather than in module scope: the Trigger.dev build
+ * and the Next.js bundles can each load their own copy of this module, and a stamp recorded through
+ * one copy must still be written by the shutdown drain another copy registered.
  */
-const stamped = new LRUCache<string, true>({ max: 50_000, ttl: DAY_MS })
+const STATE_KEY = Symbol.for('sim.content-use')
 
-/** Set while a caller reads content it does not return, such as a grep scanning files. */
-const suppressed = new AsyncLocalStorage<true>()
-
-let pending = emptyPending()
-let pendingCount = 0
-let timer: ReturnType<typeof setInterval> | undefined
-let handlersRegistered = false
-let inFlight: Promise<void> = Promise.resolve()
-let flushQueued: Promise<void> | undefined
-let droppedIds = 0
-let draining = false
-let trackingStarted = false
+function state(): ContentUseState {
+  const carrier = globalThis as { [STATE_KEY]?: ContentUseState }
+  carrier[STATE_KEY] ??= {
+    pending: emptyPending(),
+    pendingCount: 0,
+    stamped: new LRUCache({ max: 50_000, ttl: DAY_MS }),
+    misses: new LRUCache({ max: 10_000, ttl: MISS_TTL_MS }),
+    handlersRegistered: false,
+    inFlight: Promise.resolve(),
+    droppedIds: 0,
+    draining: false,
+    trackingStarted: false,
+  }
+  return carrier[STATE_KEY]
+}
 
 function emptyPending(): Record<Target, Set<string>> {
   return {
@@ -67,23 +87,26 @@ function emptyPending(): Record<Target, Set<string>> {
   }
 }
 
-function scheduleFlush(): void {
-  if (draining || pendingCount >= FLUSH_THRESHOLD) void flushContentUse()
-  else if (!timer) {
-    timer = setInterval(() => void flushContentUse(), FLUSH_INTERVAL_MS)
-    timer.unref?.()
+function scheduleFlush(current: ContentUseState): void {
+  startContentUseRecorder()
+  if (current.draining || current.pendingCount >= FLUSH_THRESHOLD) void flushContentUse()
+  else if (!current.timer) {
+    current.timer = setInterval(() => void flushContentUse(), FLUSH_INTERVAL_MS)
+    current.timer.unref?.()
   }
 }
 
 /**
- * Called when a process starts (server boot, each Trigger.dev attempt). Only the first call
- * registers handlers, so stamps still pending at shutdown are written before the process exits.
+ * Registers the shutdown drain, once per process. Called when a process starts (server boot, each
+ * Trigger.dev attempt), so a use recorded while a request drains after the signal is written at
+ * once, and again on the first recorded use in case a process skipped startup.
  */
 export function startContentUseRecorder(): void {
-  if (handlersRegistered) return
-  handlersRegistered = true
+  const current = state()
+  if (current.handlersRegistered) return
+  current.handlersRegistered = true
   const onExit = async () => {
-    draining = true
+    current.draining = true
     await flushContentUse()
   }
   process.once('SIGTERM', onExit)
@@ -97,39 +120,39 @@ export function startContentUseRecorder(): void {
  * at 500 ids, and on shutdown, so the caller never waits on the database. Never throws.
  */
 export function recordContentUse(use: ContentUse): void {
-  if (suppressed.getStore()) return
   try {
+    const current = state()
     for (const target of TARGET_NAMES) {
       for (const value of use[target] ?? []) {
-        if (!value || pending[target].has(value) || stamped.has(`${target}:${value}`)) continue
-        if (pendingCount >= MAX_PENDING) {
-          droppedIds += 1
+        const key = `${target}:${value}`
+        if (
+          !value ||
+          current.pending[target].has(value) ||
+          current.stamped.has(key) ||
+          current.misses.has(key)
+        )
+          continue
+        if (current.pendingCount >= MAX_PENDING) {
+          current.droppedIds += 1
           continue
         }
-        pending[target].add(value)
-        pendingCount += 1
+        current.pending[target].add(value)
+        current.pendingCount += 1
       }
     }
-    if (pendingCount) scheduleFlush()
+    if (current.pendingCount) scheduleFlush(current)
   } catch (error) {
     logger.warn('Failed to record content use', { error: getErrorMessage(error) })
   }
 }
 
 /**
- * Records a use of the stored object at `key`: a knowledge base document's original when the key
- * is in knowledge base storage, otherwise a workspace file.
+ * Records a use of the stored object at `key` by its storage context: workspace storage stamps a
+ * workspace file, knowledge base storage a document's original, and every other context nothing.
  */
-export function recordStorageKeyUse(context: string, key: string): void {
-  recordContentUse(context === 'knowledge-base' ? { documentKeys: [key] } : { fileKeys: [key] })
-}
-
-/**
- * Runs `read` without recording the content it reads as used, for a caller that returns only part
- * of what it reads (a grep returns matching files) and records that part itself afterwards.
- */
-export function withoutContentUse<T>(read: () => Promise<T>): Promise<T> {
-  return suppressed.run(true, read)
+export function recordStorageKeyUse(context: string | null | undefined, key: string): void {
+  if (context === 'workspace') recordContentUse({ fileKeys: [key] })
+  else if (context === 'knowledge-base') recordContentUse({ documentKeys: [key] })
 }
 
 /**
@@ -137,80 +160,118 @@ export function withoutContentUse<T>(read: () => Promise<T>): Promise<T> {
  * calls share it. A failed write is logged and its ids dropped, to be stamped on their next use.
  */
 export function flushContentUse(): Promise<void> {
-  if (flushQueued) return flushQueued
-  const queued = inFlight
+  const current = state()
+  if (current.flushQueued) return current.flushQueued
+  const queued = current.inFlight
     .then(() => {
-      flushQueued = undefined
-      return writePending()
+      current.flushQueued = undefined
+      return writePending(current)
     })
     .catch((error: unknown) => {
-      flushQueued = undefined
+      current.flushQueued = undefined
       logger.warn('Content use flush failed', { error: getErrorMessage(error) })
     })
-  flushQueued = queued
-  inFlight = queued
+  current.flushQueued = queued
+  current.inFlight = queued
   return queued
 }
 
-async function writePending(): Promise<void> {
-  if (droppedIds) {
-    logger.warn('Dropped content use stamps while writes were behind', { droppedIds })
-    droppedIds = 0
+async function writePending(current: ContentUseState): Promise<void> {
+  if (current.droppedIds) {
+    logger.warn('Dropped content use stamps while writes were behind', {
+      droppedIds: current.droppedIds,
+    })
+    current.droppedIds = 0
   }
-  const batch = pending
-  pending = emptyPending()
-  if (!pendingCount) return
-  pendingCount = 0
-  await startTracking()
+  const batch = current.pending
+  current.pending = emptyPending()
+  if (!current.pendingCount) return
+  current.pendingCount = 0
+  await startTracking(current)
   for (const target of TARGET_NAMES) {
     for (const values of chunkArray([...batch[target]], FLUSH_THRESHOLD))
-      await writeBatch(target, values)
+      await writeBatch(current, target, values)
   }
 }
 
 /** Stores when recording began, once: the first flush in any process wins. */
-async function startTracking(): Promise<void> {
-  if (trackingStarted) return
+async function startTracking(current: ContentUseState): Promise<void> {
+  if (current.trackingStarted) return
   try {
     await db
       .insert(contentUseTracking)
       .values({ id: TRACKER_ID, trackingStartedAt: sql`now()` })
       .onConflictDoNothing()
-    trackingStarted = true
+    current.trackingStarted = true
   } catch (error) {
     logger.warn('Failed to store content use tracking start', { error: getErrorMessage(error) })
   }
 }
 
 /**
- * One UPDATE per batch. Rows stamped within the day are left alone, and a row another transaction
- * holds is skipped rather than waited on. Caches every item whose stamp is now under a day old:
- * those it stamped, and those already fresh.
+ * Each target's side table and the live parent rows it resolves from: `match` is the column the
+ * recorded value names, `scope` the parent's owner. Only workspace-owned files are stamped.
  */
-async function writeBatch(target: Target, values: string[]): Promise<void> {
-  const { table, column, live } = TARGETS[target]
-  const match: SQL = live
-    ? sql`${inArray(column, values)} AND ${live} IS NULL`
-    : inArray(column, values)
+const DOCUMENT_STAMP = {
+  side: documentLastUsed,
+  sideId: documentLastUsed.documentId,
+  sideScope: documentLastUsed.knowledgeBaseId,
+  parent: document,
+  scope: document.knowledgeBaseId,
+  live: sql`${document.deletedAt} IS NULL`,
+}
+const FILE_STAMP = {
+  side: workspaceFileLastUsed,
+  sideId: workspaceFileLastUsed.fileId,
+  sideScope: workspaceFileLastUsed.workspaceId,
+  parent: workspaceFiles,
+  scope: workspaceFiles.workspaceId,
+  live: sql`${workspaceFiles.deletedAt} IS NULL AND ${workspaceFiles.workspaceId} IS NOT NULL`,
+}
+const TARGETS = {
+  documentIds: { ...DOCUMENT_STAMP, match: document.id },
+  documentKeys: { ...DOCUMENT_STAMP, match: document.storageKey },
+  fileIds: { ...FILE_STAMP, match: workspaceFiles.id },
+  fileKeys: { ...FILE_STAMP, match: workspaceFiles.key },
+} satisfies Record<Target, unknown>
+
+async function writeBatch(
+  current: ContentUseState,
+  target: Target,
+  values: string[]
+): Promise<void> {
+  const { side, sideId, sideScope, parent, scope, live, match } = TARGETS[target]
+  const id = sql.identifier(sideId.name)
   try {
     const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '5s'`)
-      return tx.execute<{ value: string }>(sql`
-        WITH due AS (
-          SELECT ${table.id} AS id FROM ${table}
-          WHERE ${match}
-            AND (${table.lastUsedAt} IS NULL OR ${table.lastUsedAt} < now() - interval '1 day')
-          FOR UPDATE SKIP LOCKED
-        ), touched AS (
-          UPDATE ${table} SET last_used_at = now() FROM due WHERE ${table.id} = due.id
-          RETURNING ${column} AS value
+      return tx.execute<{ value: string; last_used_at: Date | string }>(sql`
+        WITH resolved AS (
+          SELECT ${parent.id} AS id, ${scope} AS scope, ${match} AS value FROM ${parent}
+          WHERE ${inArray(match, values)} AND ${live}
+        ),
+        upserted AS (
+          INSERT INTO ${side} (${id}, ${sql.identifier(sideScope.name)}, last_used_at)
+          SELECT id, scope, now() FROM resolved
+          ON CONFLICT (${id}) DO UPDATE SET last_used_at = excluded.last_used_at
+          WHERE ${side}.last_used_at < now() - interval '1 day'
+          RETURNING ${id} AS id, last_used_at
         )
-        SELECT value FROM touched
-        UNION
-        SELECT ${column} AS value FROM ${table}
-        WHERE ${match} AND ${table.lastUsedAt} >= now() - interval '1 day'`)
+        SELECT resolved.value, COALESCE(upserted.last_used_at, existing.last_used_at) AS last_used_at
+        FROM resolved
+        LEFT JOIN upserted ON upserted.id = resolved.id
+        LEFT JOIN ${side} existing ON existing.${id} = resolved.id`)
     })
-    for (const row of rows) stamped.set(`${target}:${row.value}`, true)
+    const resolved = new Set<string>()
+    for (const row of rows) {
+      resolved.add(row.value)
+      const age = Date.now() - new Date(row.last_used_at).getTime()
+      current.stamped.set(`${target}:${row.value}`, true, {
+        ttl: Math.max(1, Math.min(DAY_MS, DAY_MS - age)),
+      })
+    }
+    for (const value of values)
+      if (!resolved.has(value)) current.misses.set(`${target}:${value}`, true)
   } catch (error) {
     logger.warn('Failed to record content use', {
       target,

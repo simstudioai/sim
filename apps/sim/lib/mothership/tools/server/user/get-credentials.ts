@@ -28,7 +28,6 @@ interface GetCredentialsParams {
 
 export const getCredentialsServerTool: BaseServerTool<GetCredentialsParams, any> = {
   name: 'get_credentials',
-  contentUse: 'none',
   async execute(params, context): Promise<any> {
     const logger = createLogger('GetCredentialsServerTool')
 

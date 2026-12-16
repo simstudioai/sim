@@ -1,6 +1,5 @@
 import type { z } from 'zod'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
-import type { ContentUseDeclaration } from '@/lib/content-use/declaration'
 import type { WorkspaceSearchFilters } from '@/lib/knowledge/search/filters'
 import type { CopilotResourceAdmission } from '@/lib/mothership/auth/application-delegation'
 import type { MemberActivitySurface } from '@/lib/organizations/member-activity/record'
@@ -67,8 +66,6 @@ export function assertServerToolNotAborted(
  */
 export interface BaseServerTool<TArgs = unknown, TResult = unknown> {
   name: string
-  /** Whether it returns knowledge document or workspace file content and records it as used. */
-  contentUse: ContentUseDeclaration
   execute(args: TArgs, context?: ServerToolContext): Promise<TResult>
   /** Optional Zod schema for input validation */
   inputSchema?: z.ZodType<TArgs>

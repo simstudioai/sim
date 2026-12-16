@@ -4,9 +4,10 @@ import { escapeRegExp } from '@sim/utils/string'
 import type { ReadFileTextResponse } from 'sim/embed'
 import { listCatalogTools } from '@/lib/catalog/application/list-tools'
 import { readBlockCatalog } from '@/lib/catalog/application/read-block-catalog'
-import { recordContentUse, withoutContentUse } from '@/lib/content-use/record'
+import { recordContentUse } from '@/lib/content-use/record'
 import { compileLinearRegex, isPlainText, literalRegex } from '@/lib/core/security/linear-regex'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
+import { CONTENT_SCAN_QUERY_PARAM } from '@/lib/mothership/agent-cli/file-read-transport'
 import {
   type AgentCliEngine,
   type AgentCliFlags,
@@ -349,7 +350,13 @@ const FETCHERS: Record<
     try {
       const response = await runtime.client.request<ReadFileTextResponse>(
         `/api/v2/files/${encodeURIComponent(item.id)}/text`,
-        { query: { workspaceId: runtime.workspaceId, maxBytes: String(MAX_GREP_BYTES_PER_FILE) } }
+        {
+          query: {
+            workspaceId: runtime.workspaceId,
+            maxBytes: String(MAX_GREP_BYTES_PER_FILE),
+            [CONTENT_SCAN_QUERY_PARAM]: 'scan',
+          },
+        }
       )
       if (response.data.degraded || response.data.truncated) {
         runtime.reportIncomplete(
@@ -662,10 +669,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     if (!options?.bounded) failedReads = true
     if (issues.length < 10) issues.push(clip(message))
   }
-  // Every file is read to search it; only those whose matching lines are returned are used.
-  const candidates = await withoutContentUse(() =>
-    source.materialize(searched, nameFilter, reportIncomplete)
-  )
+  const candidates = await source.materialize(searched, nameFilter, reportIncomplete)
   source.signal?.throwIfAborted()
   const nonTextCount = candidates.filter((candidate) => candidate.nonText).length
   /**
@@ -752,6 +756,7 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     }
     if (resource.scope === 'files') matchedFileIds.push(resource.id)
   }
+  // Files are read as scans; only those whose matching lines are returned are used.
   recordContentUse({ fileIds: matchedFileIds })
   checkScan()
 
@@ -773,7 +778,6 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
 }
 
 export const universalGrepCommand: AgentCliEngine = {
-  contentUse: 'records',
   execute: (positionals, runtime, flags) =>
     executeGrep(positionals, flags, {
       signal: runtime.signal,

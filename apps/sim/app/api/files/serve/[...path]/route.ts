@@ -10,7 +10,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { AuthType, checkSessionOrInternalAuth } from '@/lib/auth/hybrid'
-import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { asOrchestrationError, statusForOrchestrationError } from '@/lib/core/orchestration/types'
 import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -585,11 +585,7 @@ async function handleWorkspaceFile(
           file.size,
           (file.contentUpdatedAt ?? file.updatedAt).getTime(),
         ]),
-        open: async (range) => {
-          const stream = await streamAuthorizedWorkspaceFile({ file, principal, authorize, range })
-          recordContentUse({ fileIds: [file.id] })
-          return stream
-        },
+        open: (range) => streamAuthorizedWorkspaceFile({ file, principal, authorize, range }),
       },
       request.headers
     )
@@ -611,7 +607,6 @@ async function handleWorkspaceFile(
     'served file response'
   )
   await finishFileDelivery({ principal, authorize, receipt: rendered.receipt })
-  recordContentUse({ fileIds: [file.id] })
 
   logger.info('Workspace file served', {
     fileId: file.id,

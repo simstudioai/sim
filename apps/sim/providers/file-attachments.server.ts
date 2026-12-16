@@ -2,7 +2,7 @@ import { FileState, GoogleGenAI } from '@google/genai'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
-import { recordContentUse } from '@/lib/content-use/record'
+import { recordStorageKeyUse } from '@/lib/content-use/record'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
 import { assertUserFileContentAccess } from '@/lib/execution/payloads/materialization.server'
 import { resolveExecutorFileMaterializationContext } from '@/lib/internal/file/materialization-context'
@@ -130,7 +130,7 @@ export async function attachLargeFileRemoteUrls(
       context,
       PRESIGNED_URL_EXPIRY_SECONDS
     )
-    recordContentUse({ fileKeys: [file.key] })
+    recordStorageKeyUse(context, file.key)
   }
 }
 

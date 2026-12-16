@@ -83,7 +83,6 @@ interface FfmpegResult {
 
 export const ffmpegServerTool: BaseServerTool<FfmpegArgs, FfmpegResult> = {
   name: Ffmpeg.id,
-  contentUse: 'records',
 
   async execute(params: FfmpegArgs, context?: ServerToolContext): Promise<FfmpegResult> {
     if (!context?.userId) {

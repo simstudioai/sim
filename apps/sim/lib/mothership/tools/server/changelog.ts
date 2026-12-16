@@ -24,7 +24,6 @@ const CHANGELOG_READ_ACTIONS = new Set(['list', 'get'])
 
 export const changelogServerTool: BaseServerTool = {
   name: 'changelog',
-  contentUse: 'none',
   inputSchema: mothershipChangelogInputSchema,
   writes: (args) => !CHANGELOG_READ_ACTIONS.has(mothershipChangelogInputSchema.parse(args).action),
   async execute(raw, context) {

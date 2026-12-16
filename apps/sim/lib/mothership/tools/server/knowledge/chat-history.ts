@@ -11,7 +11,6 @@ const logger = createLogger('ListMyChatHistoryTool')
 /** `list_my_chat_history` for the organization Assistant: the Search MCP tool of that name. */
 export const listMyChatHistoryServerTool: BaseServerTool = {
   name: 'list_my_chat_history',
-  contentUse: 'none',
   inputSchema: listMyChatHistoryInputSchema,
   async execute(raw, context?: ServerToolContext) {
     if (!context?.organizationId)

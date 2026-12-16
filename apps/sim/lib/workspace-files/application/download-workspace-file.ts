@@ -1,6 +1,5 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import type { Principal } from '@sim/auth/principal'
-import { recordContentUse } from '@/lib/content-use/record'
 import type { AuthorizedWorkspaceUseCaseContext } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
@@ -123,7 +122,6 @@ async function executeDownloadWorkspaceFileStream({
   })
   try {
     await requireAdmittedWorkspaceFile(principal, context.workspaceId, file, 'opaque', provenance)
-    recordContentUse({ fileIds: [file.id] })
     return result
   } catch (error) {
     await result.stream.cancel(error).catch(() => undefined)

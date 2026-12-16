@@ -1,7 +1,6 @@
 import { type Principal, resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { withoutContentUse } from '@/lib/content-use/record'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { generateRequestId } from '@/lib/core/utils/request'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
@@ -23,25 +22,24 @@ export async function fetchAuthorizedServableWorkspaceFileBuffer(
 ): Promise<ServableFile & { receipt: FileReadReceipt; dependsOnReferencedFiles: boolean }> {
   const subjectUserId = resolvePrincipalSubjectUserId(filePrincipal)
   // Callers that return these bytes record the use by file id; contributors are never used.
-  const result = await withoutContentUse(() =>
-    downloadServableFileFromStorage(
-      {
-        id: fileRecord.id,
-        name: fileRecord.name,
-        url: fileRecord.url ?? fileRecord.path,
-        size: fileRecord.size,
-        type: fileRecord.type,
-        key: fileRecord.key,
-        context: fileRecord.storageContext ?? 'workspace',
-      },
-      options.requestId ?? generateRequestId(),
-      logger,
-      {
-        ...options,
-        filePrincipal,
-        ownerKey: subjectUserId ? `user:${subjectUserId}` : `workspace:${fileRecord.workspaceId}`,
-      }
-    )
+  const result = await downloadServableFileFromStorage(
+    {
+      id: fileRecord.id,
+      name: fileRecord.name,
+      url: fileRecord.url ?? fileRecord.path,
+      size: fileRecord.size,
+      type: fileRecord.type,
+      key: fileRecord.key,
+      context: fileRecord.storageContext ?? 'workspace',
+    },
+    options.requestId ?? generateRequestId(),
+    logger,
+    {
+      ...options,
+      filePrincipal,
+      ownerKey: subjectUserId ? `user:${subjectUserId}` : `workspace:${fileRecord.workspaceId}`,
+      recordUse: false,
+    }
   )
   const artifactKey = result.artifactKey
   if (

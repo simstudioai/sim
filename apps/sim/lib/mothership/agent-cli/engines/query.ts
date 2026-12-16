@@ -181,7 +181,6 @@ function stringFlag(flags: AgentCliFlags, name: string): string | undefined {
 }
 
 export const logsQueryCommand: AgentCliEngine = {
-  contentUse: 'none',
   async execute(rest: string[], runtime: AgentCliRuntime, flags: AgentCliFlags) {
     const workflowId = rest[0]
     const blockName = stringFlag(flags, 'block') ?? ''

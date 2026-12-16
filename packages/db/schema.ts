@@ -910,9 +910,9 @@ export const activityRollupState = pgTable('activity_rollup_state', {
 })
 
 /**
- * When content-use recording (`document.last_used_at`, `workspace_files.last_used_at`) began, one
- * row per tracker (`'content-use'`), written once by the first recorded use. A NULL `last_used_at`
- * means unused only for an item that existed before this time; no row means not started yet.
+ * When content-use recording (`document_last_used`, `workspace_file_last_used`) began, one row per
+ * tracker (`'content-use'`), written once by the first recorded use. An item with no use row is
+ * unused only if it existed before this time; no tracker row means recording has not started.
  */
 export const contentUseTracking = pgTable('content_use_tracking', {
   id: text('id').primaryKey(),
@@ -4226,12 +4226,6 @@ export const workspaceFiles = pgTable(
      * closed.
      */
     secretProvenanceVersion: integer('secret_provenance_version'),
-    /**
-     * When the file's content was last returned to a person or an agent, at most once a day
-     * (`lib/content-use`). Listings, metadata and filename matches never set it; NULL means no use
-     * since tracking started (`content_use_tracking`).
-     */
-    lastUsedAt: timestamp('last_used_at'),
   },
   (table) => ({
     ownerCheck: check(
@@ -5369,13 +5363,6 @@ export const document = pgTable(
     sourceModifiedAt: timestamp('source_modified_at'),
     /** Start of the durable source-listing cycle that last observed this document. */
     sourceSeenAt: timestamp('source_seen_at'),
-    /**
-     * When the document's content (a search hit, a chunk, its original file) was last returned to a
-     * person or an agent, at most once a day (`lib/content-use`). Listings, metadata, title matches
-     * and re-indexing never set it; NULL means no use since tracking started
-     * (`content_use_tracking`). Kept out of every index so the stamp stays a HOT update.
-     */
-    lastUsedAt: timestamp('last_used_at'),
 
     uploadedAt: timestamp('uploaded_at').notNull().defaultNow(),
   },
@@ -10873,3 +10860,30 @@ export const meetingChat = pgTable(
     index('meeting_chat_user_idx').on(table.userId),
   ]
 )
+
+/**
+ * When a knowledge base document's content (a search hit, a chunk, its original) was last returned
+ * to a person or an agent, at most once a day (`lib/content-use`). A narrow side table, so a stamp
+ * never rewrites or locks the wide, heavily indexed `document` row; `fillfactor = 70` (set in the
+ * migration) keeps the daily update HOT. No row means no use since `content_use_tracking` began.
+ */
+export const documentLastUsed = pgTable('document_last_used', {
+  documentId: text('document_id')
+    .primaryKey()
+    .references(() => document.id, { onDelete: 'cascade' }),
+  knowledgeBaseId: text('knowledge_base_id').notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})
+
+/**
+ * When a workspace file's content (an open, a download, a read, a search or grep match) was last
+ * returned to a person or an agent, at most once a day (`lib/content-use`). A side table for the
+ * same reason as {@link documentLastUsed}; only workspace-owned files are stamped.
+ */
+export const workspaceFileLastUsed = pgTable('workspace_file_last_used', {
+  fileId: text('file_id')
+    .primaryKey()
+    .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
+  workspaceId: text('workspace_id').notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})

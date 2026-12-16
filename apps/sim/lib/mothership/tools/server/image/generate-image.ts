@@ -110,7 +110,6 @@ async function loadReferenceImage(
 
 export const generateImageServerTool: BaseServerTool<GenerateImageArgs, GenerateImageResult> = {
   name: GenerateImage.id,
-  contentUse: 'records',
 
   async execute(
     params: GenerateImageArgs,

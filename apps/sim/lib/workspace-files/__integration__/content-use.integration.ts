@@ -1,14 +1,14 @@
 /**
  * Workspace file use against real PostgreSQL and local storage: a download, a text read, a grep
- * match and an execution read by storage key stamp `workspace_files.last_used_at`; a grep that
- * reads a file without matching it, a listing, a filename search and a metadata read do not.
+ * match and an execution read by storage key stamp `workspace_file_last_used`; a grep that reads a
+ * file without matching it, a listing, a filename search and a metadata read do not.
  */
 import { mkdtempSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { db } from '@sim/db'
-import { permissions, user, userStats, workspace, workspaceFiles } from '@sim/db/schema'
+import { permissions, user, userStats, workspace, workspaceFileLastUsed } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
@@ -20,7 +20,11 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 
 import { flushContentUse } from '@/lib/content-use/record'
-import { executeGrep } from '@/lib/mothership/agent-cli/engines/universal-grep'
+import { observeContentDelivery } from '@/lib/core/application'
+import { universalGrepCommand } from '@/lib/mothership/agent-cli/engines/universal-grep'
+import { createFileReadTransport } from '@/lib/mothership/agent-cli/file-read-transport'
+import type { AgentCliRuntime } from '@/lib/mothership/agent-cli/types'
+import { createRegistryContentGate } from '@/lib/mothership/content-delivery/registry-gate'
 import { uploadWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { downloadWorkspaceFileStream } from '@/lib/workspace-files/application/download-workspace-file'
@@ -30,6 +34,8 @@ import {
 } from '@/lib/workspace-files/application/list-workspace-files'
 import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
+import { readWorkspaceInlineFile } from '@/lib/workspace-files/application/read-workspace-inline-file'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const uploadRoot = mkdtempSync(join(tmpdir(), 'sim-content-use-test-'))
 setUploadDirServer(uploadRoot)
@@ -79,9 +85,9 @@ async function seedFile(text = 'plain notes') {
 async function lastUsedAt(fileId: string) {
   await flushContentUse()
   const [row] = await db
-    .select({ lastUsedAt: workspaceFiles.lastUsedAt })
-    .from(workspaceFiles)
-    .where(eq(workspaceFiles.id, fileId))
+    .select({ lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(eq(workspaceFileLastUsed.fileId, fileId))
   return row?.lastUsedAt ?? null
 }
 
@@ -102,6 +108,16 @@ describe('workspace file use', () => {
     expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
   })
 
+  it('stamps an image a document embeds when it is shown', async () => {
+    const image = await seedFile()
+    const result = await readWorkspaceInlineFile.execute({
+      principal,
+      input: { workspaceId, fileId: image.id },
+    })
+    await result.stream.cancel()
+    expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+  })
+
   it('stamps a file when its text is read', async () => {
     const file = await seedFile()
     const result = await readWorkspaceFileText.execute({
@@ -112,25 +128,45 @@ describe('workspace file use', () => {
     expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
   })
 
-  it('stamps only the files a grep returns matching lines from', async () => {
+  it('stamps only the files a Chat grep returns matching lines from', async () => {
     const matched = await seedFile('needle in here')
     const scanned = await seedFile('nothing to see')
-    const result = await executeGrep(
-      ['needle'],
-      {},
-      {
-        materialize: async () =>
-          Promise.all(
-            [matched, scanned].map(async (file) => {
-              const read = await readWorkspaceFileText.execute({
-                principal,
-                input: { workspaceId, reference: file.id },
-              })
-              return { scope: 'files' as const, id: file.id, label: file.name, text: read.text }
-            })
-          ),
-      }
-    )
+    const listing = [matched, scanned].map((file) => ({
+      id: file.id,
+      name: file.name,
+      type: file.type,
+      folderPath: '/',
+    }))
+    // The listing comes from a stub; each file's text is read in process by the real transport.
+    const transport = createFileReadTransport({
+      endpoint: 'https://sim.test',
+      transport: async () => Response.json({ data: listing, nextCursor: null }),
+      invocation: { userId: ownerId, workspaceId },
+    })
+    const runtime = {
+      workspaceId,
+      userId: ownerId,
+      client: {
+        async request<T>(requestPath: string, options?: { query?: Record<string, string> }) {
+          const url = new URL(`https://sim.test${requestPath}`)
+          for (const [key, value] of Object.entries(options?.query ?? {}))
+            url.searchParams.set(key, value)
+          // Chat reads run under the registry gate the agent CLI transport installs.
+          const response = await observeContentDelivery(
+            createRegistryContentGate({
+              registry: new ResolvedSecretTraceRegistry([], { userId: ownerId, workspaceId }),
+              actorUserId: ownerId,
+              workspaceId,
+            }),
+            () => transport(url.toString())
+          )
+          if (!response.ok) throw new Error(await response.text())
+          return (await response.json()) as T
+        },
+      },
+    } satisfies AgentCliRuntime
+    const result = await universalGrepCommand.execute(['needle'], runtime, { scope: 'files' })
+    expect(result.stderr).toBe('')
     expect(result.stdout).toContain('needle in here')
     expect(await lastUsedAt(matched.id)).toBeInstanceOf(Date)
     expect(await lastUsedAt(scanned.id)).toBeNull()

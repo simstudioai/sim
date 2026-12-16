@@ -1,6 +1,5 @@
 import type { Principal } from '@sim/auth/principal'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
-import type { ContentUseDeclaration } from '@/lib/content-use/declaration'
 import type { CopilotChatDelegationContext } from '@/lib/mothership/auth/application-delegation'
 import type { AgentCliRawResult } from '@/lib/mothership/generated/agent-cli'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
@@ -57,8 +56,6 @@ export type AgentCliFlags = Readonly<Record<string, string | true>>
 
 /** One augmentation's execution, keyed in engines/index.ts by the worker's canonical name. */
 export interface AgentCliEngine {
-  /** Whether it returns knowledge document or workspace file content and records it as used. */
-  contentUse: ContentUseDeclaration
   /** Singular-resource engines may open their authorized reads; collection discovery never does. */
   openReadResources?: boolean
   execute(

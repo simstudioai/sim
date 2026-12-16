@@ -16,7 +16,6 @@ const PROJECT_CAPABILITY_CONCURRENCY = 4
 
 export const listProjectsServerTool: BaseServerTool<ListUserProjectsInput> = {
   name: 'list_user_projects',
-  contentUse: 'none',
   inputSchema: listUserProjectsInputSchema,
   async execute(raw, context) {
     try {

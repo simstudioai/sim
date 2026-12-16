@@ -377,7 +377,6 @@ function settingsRefresh(context: SettingsContext, section: string): ResourceCha
 
 export const settingsServerTool: BaseServerTool<MothershipSettingsInput> = {
   name: 'settings',
-  contentUse: 'none',
   inputSchema: mothershipSettingsInputSchema,
   writes: (input) =>
     input.action === 'update' ||

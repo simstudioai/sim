@@ -1038,7 +1038,6 @@ export const GENERATED_SCHEMA_TABLES = {
     'updatedAt',
     'contentUpdatedAt',
     'secretProvenanceVersion',
-    'lastUsedAt',
   ],
   fileSearchDispatchQueue: [
     'entityType',
@@ -1318,7 +1317,6 @@ export const GENERATED_SCHEMA_TABLES = {
     'aclVerifiedAt',
     'sourceModifiedAt',
     'sourceSeenAt',
-    'lastUsedAt',
     'uploadedAt',
   ],
   documentSecretProvenance: ['documentId', 'sourceHash', 'status', 'entries', 'updatedAt'],
@@ -2669,6 +2667,8 @@ export const GENERATED_SCHEMA_TABLES = {
   ],
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
+  documentLastUsed: ['documentId', 'knowledgeBaseId', 'lastUsedAt'],
+  workspaceFileLastUsed: ['fileId', 'workspaceId', 'lastUsedAt'],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */

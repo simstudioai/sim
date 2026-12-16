@@ -24,7 +24,6 @@ const logger = createLogger('SearchExpertsTool')
  */
 export const searchExpertsServerTool: BaseServerTool = {
   name: 'search_experts',
-  contentUse: 'none',
   inputSchema: searchExpertsInputSchema,
   async execute(raw, context?: ServerToolContext) {
     if (!context?.organizationId)

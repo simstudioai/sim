@@ -4851,7 +4851,7 @@
                 "type": "null"
               }
             ],
-            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began.",
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
             "format": "date-time",
             "examples": ["2026-01-20T14:05:00Z"]
           },
@@ -5003,7 +5003,7 @@
                 "type": "null"
               }
             ],
-            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began.",
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
             "format": "date-time",
             "examples": ["2026-01-20T14:05:00Z"]
           },
@@ -6357,7 +6357,7 @@
                 "type": "null"
               }
             ],
-            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began.",
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
             "format": "date-time",
             "examples": ["2026-01-20T14:05:00Z"]
           },
@@ -7277,7 +7277,7 @@
                 "type": "null"
               }
             ],
-            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began.",
+            "description": "ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.",
             "format": "date-time",
             "examples": ["2026-01-20T14:05:00Z"]
           },

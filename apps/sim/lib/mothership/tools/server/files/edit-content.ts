@@ -41,7 +41,6 @@ type EditContentResult = {
 
 export const editContentServerTool: BaseServerTool<EditContentArgs, EditContentResult> = {
   name: 'apply_file_edit',
-  contentUse: 'none',
   async execute(params: EditContentArgs, context?: ServerToolContext): Promise<EditContentResult> {
     if (!context?.userId) {
       logger.error('Unauthorized attempt to use apply_file_edit')

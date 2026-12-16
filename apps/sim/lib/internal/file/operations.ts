@@ -8,7 +8,6 @@ import JSZip from 'jszip'
 import type { ContractBody } from '@/lib/api/contracts'
 import type { fileManageContract } from '@/lib/api/contracts/tools/file'
 import { DEFAULT_FILE_LIST_LIMIT } from '@/lib/api/contracts/tools/file'
-import { withoutContentUse } from '@/lib/content-use/record'
 import { acquireLock, releaseLock } from '@/lib/core/config/redis'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
@@ -1356,17 +1355,16 @@ export async function executeFileManageOperation(
 
           const source = await bindSelectedContentFile(context, sourceFile)
 
-          // Writing a file from another copies it; the copy is not a use of the source.
-          const downloaded = await withoutContentUse(() =>
-            downloadServableFileFromStorage(sourceFile, requestId, logger, {
-              maxBytes: MAX_WRITE_FILE_INPUT_BYTES,
-              signal,
-              // A generated document that references other files needs a principal
-              // to resolve them; without one the resolver can only serve an
-              // already-published artifact and throws when there is none.
-              filePrincipal: principal,
-            })
-          )
+          const downloaded = await downloadServableFileFromStorage(sourceFile, requestId, logger, {
+            maxBytes: MAX_WRITE_FILE_INPUT_BYTES,
+            signal,
+            // A generated document that references other files needs a principal
+            // to resolve them; without one the resolver can only serve an
+            // already-published artifact and throws when there is none.
+            filePrincipal: principal,
+            // Writing a file from another copies it; the copy is not a use of the source.
+            recordUse: false,
+          })
           inputProvenance = await deriveWorkspaceFileSecretProvenance({
             principal,
             workspaceId,
@@ -1943,6 +1941,8 @@ export async function executeFileManageOperation(
               maxBytes: MAX_COMPRESS_FILE_BYTES,
               filePrincipal: principal,
               signal,
+              // Zipping copies the files; the archive is not a use of them.
+              recordUse: false,
             }
           )
           const renderedSources = await bindRenderedContentSources(context, contributingFiles)
@@ -2105,10 +2105,11 @@ export async function executeFileManageOperation(
           sources: archiveSource ? [archiveSource] : [],
         })
 
-        // Extracting an archive copies its entries out; it is not a use of the archive.
-        const archiveBuffer = await withoutContentUse(() =>
-          downloadFileFromStorage(archive, requestId, logger, { maxBytes: MAX_ARCHIVE_BYTES })
-        )
+        const archiveBuffer = await downloadFileFromStorage(archive, requestId, logger, {
+          maxBytes: MAX_ARCHIVE_BYTES,
+          // Extracting an archive copies its entries out; it is not a use of the archive.
+          recordUse: false,
+        })
         signal?.throwIfAborted()
 
         let result: DecompressResult

@@ -1,16 +1,40 @@
 /**
  * Knowledge document use against real PostgreSQL: returning a document's content (a search hit, a
- * chunk, its original) stamps `document.last_used_at`; listing it, matching its title, reading its
- * metadata, and hashing its original do not.
+ * chunk, its original) stamps `document_last_used`; listing it, matching its title, reading its
+ * metadata, and the hallucination guardrail's search do not.
  */
 import { db } from '@sim/db'
-import { document, embedding, knowledgeBase, organization, user, workspace } from '@sim/db/schema'
+import {
+  document,
+  documentLastUsed,
+  embedding,
+  knowledgeBase,
+  organization,
+  user,
+  workflow,
+  workspace,
+} from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
-import { afterAll, describe, expect, it } from 'vitest'
-import { flushContentUse, withoutContentUse } from '@/lib/content-use/record'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/embeddings', async () => ({
+  ...(await import('@/lib/embeddings/client')),
+  embedKnowledge: async (texts: string[]) => ({
+    embeddings: texts.map(() => [1, ...Array<number>(1535).fill(0)]),
+    totalTokens: texts.length,
+    billableTokens: 0,
+    isBYOK: true,
+    modelName: 'text-embedding-3-small',
+    pricingId: 'text-embedding-3-small',
+  }),
+}))
+
+import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { flushContentUse } from '@/lib/content-use/record'
+import { searchKnowledgeAsExecutor } from '@/lib/internal/knowledge/search'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -23,6 +47,7 @@ import {
 import { readOriginalKnowledgeDocument } from '@/lib/knowledge/application/read-original-document'
 import { searchKnowledge } from '@/lib/knowledge/application/search'
 import { embeddingVectorValues } from '@/lib/knowledge/vector-columns'
+import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const ids = createKnowledgeAclFixtureIds()
 const principal = { kind: 'session' as const, userId: ids.aliceId, sessionId: generateId() }
@@ -67,9 +92,9 @@ async function seedDocument(tag: string) {
 async function lastUsedAt(documentId: string) {
   await flushContentUse()
   const [row] = await db
-    .select({ lastUsedAt: document.lastUsedAt })
-    .from(document)
-    .where(eq(document.id, documentId))
+    .select({ lastUsedAt: documentLastUsed.lastUsedAt })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, documentId))
   return row?.lastUsedAt ?? null
 }
 
@@ -99,21 +124,40 @@ describe('knowledge document use', () => {
     expect(await lastUsedAt(other.id)).toBeNull()
   })
 
-  it('does not stamp a search whose results no person or agent reads', async () => {
-    const tag = `guard-${generateId()}`
-    const doc = await seedDocument(tag)
-    const result = await withoutContentUse(() =>
-      searchKnowledge.execute({
-        principal,
-        input: {
-          workspaceId: ids.workspaceId,
-          knowledgeBaseIds: [ids.knowledgeBaseId],
-          topK: 5,
-          tagFilters: [{ tagName: 'Fixture', operator: 'eq', value: tag }],
-        },
-      })
-    )
-    expect(result.results).toHaveLength(1)
+  it("does not stamp the documents the hallucination guardrail's search returns", async () => {
+    const doc = await seedDocument('public')
+    const workflowId = generateId()
+    await db.insert(workflow).values({
+      id: workflowId,
+      userId: ids.aliceId,
+      workspaceId: ids.workspaceId,
+      name: 'Guardrail fixture',
+      lastSynced: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    const { results } = await searchKnowledgeAsExecutor({
+      knowledgeBaseIds: [ids.knowledgeBaseId],
+      query: 'content',
+      topK: 50,
+      workspaceId: ids.workspaceId,
+      context: {
+        userId: ids.aliceId,
+        workspaceId: ids.workspaceId,
+        workflowId,
+        executorDelegationOrigin: { workflowId, subjectUserId: ids.aliceId },
+      },
+      billingAttribution: await resolveBillingAttribution({
+        actorUserId: ids.aliceId,
+        workspaceId: ids.workspaceId,
+      }),
+      resolvedSecretTraceRegistry: new ResolvedSecretTraceRegistry([], {
+        userId: ids.aliceId,
+        workspaceId: ids.workspaceId,
+      }),
+      modelInputPaths: [],
+    })
+    expect(results.map((item) => item.documentId)).toContain(doc.id)
     expect(await lastUsedAt(doc.id)).toBeNull()
   })
 
@@ -135,24 +179,18 @@ describe('knowledge document use', () => {
     expect(await lastUsedAt(doc.id)).toBeInstanceOf(Date)
   })
 
-  it('stamps a document when its original is read, but not when it is only hashed', async () => {
-    const opened = await seedDocument('public')
-    const hashed = await seedDocument('public')
-    const input = (documentId: string) => ({
-      knowledgeBaseId: ids.knowledgeBaseId,
-      documentId,
-      assertedWorkspaceId: ids.workspaceId,
-    })
+  it('stamps a document when its original is read', async () => {
+    const doc = await seedDocument('public')
     const read = await readOriginalKnowledgeDocument.execute({
       principal,
-      input: input(opened.id),
+      input: {
+        knowledgeBaseId: ids.knowledgeBaseId,
+        documentId: doc.id,
+        assertedWorkspaceId: ids.workspaceId,
+      },
     })
     expect(read.sourceAvailable).toBe(true)
-    await withoutContentUse(() =>
-      readOriginalKnowledgeDocument.execute({ principal, input: input(hashed.id) })
-    )
-    expect(await lastUsedAt(opened.id)).toBeInstanceOf(Date)
-    expect(await lastUsedAt(hashed.id)).toBeNull()
+    expect(await lastUsedAt(doc.id)).toBeInstanceOf(Date)
   })
 
   it('stamps nothing for a listing, a title match, or a metadata read', async () => {
@@ -169,7 +207,7 @@ describe('knowledge document use', () => {
     expect(await lastUsedAt(doc.id)).toBeNull()
   })
 
-  it('shows lastUsedAt on the document list once a document is used', async () => {
+  it('shows lastUsedAt on the document list and detail once a document is used', async () => {
     const doc = await seedDocument('public')
     await readKnowledgeChunk.execute({
       principal,
@@ -182,5 +220,10 @@ describe('knowledge document use', () => {
       input: { knowledgeBaseId: ids.knowledgeBaseId, search: doc.id },
     })
     expect(listed.documents[0]?.lastUsedAt).toEqual(stamped)
+    const detail = await readKnowledgeDocument.execute({
+      principal,
+      input: { knowledgeBaseId: ids.knowledgeBaseId, documentId: doc.id },
+    })
+    expect(detail.document.lastUsedAt).toEqual(stamped)
   })
 })

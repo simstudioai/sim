@@ -24,7 +24,6 @@ function topFrom(flags: AgentCliFlags): number | string {
  * A3). One knowledge surface: the tips corpus merges into these pages over time.
  */
 export const docsSearchCommand: AgentCliEngine = {
-  contentUse: 'none',
   async execute(positionals, runtime, flags) {
     const query = positionals.join(' ').trim()
     if (!query) return agentCliFail('Usage: sim docs search <query> [--top n] [--path prefix]')

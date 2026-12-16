@@ -24,6 +24,13 @@ const DOWNLOAD_PATTERN = v2RoutePattern(v2DownloadFileContract)
 const TEXT_PATTERN = v2RoutePattern(v2ReadFileTextContract)
 
 /**
+ * Query parameter an agent engine sets to `scan` when it reads a file's text only to search it, so
+ * the read is not recorded as a use (a grep stamps the files it matches itself). Honored and
+ * removed only here, in the in-process transport; the public route's query contract rejects it.
+ */
+export const CONTENT_SCAN_QUERY_PARAM = 'contentUse'
+
+/**
  * Answers the two single-file reads Chat needs beyond their public routes — a chat upload by its
  * `uploads/` reference and plain source decoded as text — by calling their use cases directly.
  * Every other request, file collections included, goes to the route the generated table names.
@@ -53,7 +60,9 @@ export function createFileReadTransport(context: {
     if (!route || (route.pattern !== DOWNLOAD_PATTERN && route.pattern !== TEXT_PATTERN)) {
       return context.transport(input, init)
     }
-    const request = new NextRequest(new Request(input, init))
+    const scan = url.searchParams.get(CONTENT_SCAN_QUERY_PARAM) === 'scan'
+    url.searchParams.delete(CONTENT_SCAN_QUERY_PARAM)
+    const request = new NextRequest(new Request(url, input instanceof Request ? input : init))
     let stream: ReadableStream<Uint8Array> | undefined
     try {
       request.signal.throwIfAborted()
@@ -83,6 +92,7 @@ export function createFileReadTransport(context: {
             offset: parsed.data.query.offset,
             limit: parsed.data.query.limit,
             allowPlainText: true,
+            recordUse: !scan,
           },
         })
         request.signal.throwIfAborted()

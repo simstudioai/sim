@@ -113,6 +113,11 @@ export interface SearchKnowledgeInput {
   resultSecretRegistry?: ResolvedSecretTraceRegistry
   /** Trusted adapter identity for telemetry; never accepted from a model or HTTP body. */
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack'
+  /**
+   * False when no person or agent reads the results (the hallucination guardrail), so returning
+   * them is not a use of the documents. Trusted callers only; defaults to true.
+   */
+  recordUse?: boolean
   /** Cancellation from the trusted transport or executor, never a serialized request field. */
   signal?: AbortSignal
 }
@@ -808,11 +813,11 @@ async function afterKnowledgeSearch({
 }: {
   principal: Principal
   context: KnowledgeResourceContext
-  input: Pick<SearchKnowledgeInput, 'surface'>
+  input: Pick<SearchKnowledgeInput, 'surface' | 'recordUse'>
   result: SearchKnowledgeResult
 }): Promise<void> {
   const documentIds = [...new Set(result.results.map((item) => item.documentId))]
-  recordContentUse({ documentIds })
+  if (input.recordUse !== false) recordContentUse({ documentIds })
   PlatformEvents.knowledgeBaseSearched({
     knowledgeBaseId: result.knowledgeBaseId,
     knowledgeBaseIds: result.knowledgeBaseIds,

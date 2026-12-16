@@ -62,7 +62,6 @@ interface GenerateVideoResult {
 
 export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, GenerateVideoResult> = {
   name: GenerateVideo.id,
-  contentUse: 'records',
 
   async execute(
     params: GenerateVideoArgs,

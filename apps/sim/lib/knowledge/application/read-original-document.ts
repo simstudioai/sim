@@ -27,6 +27,8 @@ export interface ReadOriginalKnowledgeDocumentInput {
    * parses the bytes; a raw download raises it up to the stored-document limit.
    */
   maxBytes?: number
+  /** False for a read that only hashes the bytes, which is not a use of the document. */
+  recordUse?: boolean
   signal?: AbortSignal
 }
 
@@ -116,7 +118,8 @@ export const readOriginalKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
     }
     return { ...metadata, sourceAvailable: true as const, buffer, sha256, hasRecordedSecrets }
   },
-  afterSuccess: ({ result }) => {
-    if (result.sourceAvailable) recordContentUse({ documentIds: [result.documentId] })
+  afterSuccess: ({ input, result }) => {
+    if (result.sourceAvailable && input.recordUse !== false)
+      recordContentUse({ documentIds: [result.documentId] })
   },
 })

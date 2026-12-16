@@ -4,7 +4,6 @@ import { readCopilotWorkflowRunOptions } from '@/lib/workflows/application/read-
 
 /** Describe every draft entrypoint through the existing authorized workflow read. */
 export const workflowInputsCommand: AgentCliEngine = {
-  contentUse: 'none',
   openReadResources: true,
   async execute(positionals, runtime) {
     const [workflowId] = positionals

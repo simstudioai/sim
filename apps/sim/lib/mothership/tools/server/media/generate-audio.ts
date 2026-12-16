@@ -76,7 +76,6 @@ function audioExtFromContentType(contentType: string): string {
 
 export const generateAudioServerTool: BaseServerTool<GenerateAudioArgs, GenerateAudioResult> = {
   name: GenerateAudio.id,
-  contentUse: 'records',
 
   async execute(
     params: GenerateAudioArgs,

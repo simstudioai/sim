@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   document,
+  documentLastUsed,
   documentSecretProvenance,
   embedding,
   embeddingSecretProvenance,
@@ -3083,7 +3084,7 @@ export async function getDocuments(
         processingError: document.processingError,
         enabled: document.enabled,
         uploadedAt: document.uploadedAt,
-        lastUsedAt: document.lastUsedAt,
+        lastUsedAt: documentLastUsed.lastUsedAt,
         tag1: document.tag1,
         tag2: document.tag2,
         tag3: document.tag3,
@@ -3107,6 +3108,7 @@ export async function getDocuments(
       })
       .from(document)
       .leftJoin(knowledgeConnector, eq(document.connectorId, knowledgeConnector.id))
+      .leftJoin(documentLastUsed, eq(documentLastUsed.documentId, document.id))
 
   let total = 0
   for await (const accessCondition of knowledgeReadAccessBatches(access, whereConditions)) {
@@ -4876,4 +4878,13 @@ async function excludeConnectorKnowledgeDocuments(
     })
   }
   return updated.length
+}
+
+/** When a document's content was last used (`document_last_used`), or null if not since tracking began. */
+export async function getDocumentLastUsedAt(documentId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ lastUsedAt: documentLastUsed.lastUsedAt })
+    .from(documentLastUsed)
+    .where(eq(documentLastUsed.documentId, documentId))
+  return row?.lastUsedAt ?? null
 }
