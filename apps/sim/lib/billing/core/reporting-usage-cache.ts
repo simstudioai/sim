@@ -2,11 +2,13 @@ import { db, isPrimaryPoolClient } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateShortId } from '@sim/utils/id'
+import { isRecordLike } from '@sim/utils/object'
 import { randomInt } from '@sim/utils/random'
 import type Redis from 'ioredis'
 import { LRUCache } from 'lru-cache'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import {
+  LONGEST_PREFIX_RETAIN_MS,
   PREFIX_CUTOFF_LAG_MS,
   payerPrefixEpochKey,
   readyRedisClient,
@@ -17,6 +19,7 @@ import {
 import {
   type BillingEntity,
   getBillingPeriodUsageCost,
+  getBillingPeriodUsageCostByUser,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
 import { releaseLock } from '@/lib/core/config/redis'
@@ -108,26 +111,63 @@ interface PrefixEpochs {
 
 /**
  * The window's usage before `cutoff`, as one process summed it under the epochs it read first.
- * Stored in Redis as `<epoch>:<payer epoch>:<cutoff ms>:<cost>`, keyed like the full sum, so it
- * only ever serves that payer's same window, and only while both epochs are still current.
+ * Stored in Redis as `<epoch>:<payer epoch>:<cutoff ms>:<encoded value>`, keyed like the full sum,
+ * so it only ever serves that payer's same window, and only while both epochs are still current.
  */
-interface LedgerPrefix extends PrefixEpochs {
+interface LedgerPrefix<V> extends PrefixEpochs {
   cutoff: number
-  cost: number
+  value: V
 }
 
-function sharedPrefixKey(key: string): string {
-  return `usage:reporting:${SHARED_KEY_VERSION}:prefix:${key}`
+/**
+ * What a stored prefix holds and how long it lives. Every shape shares the epochs, the lease
+ * rules and the cutoff lag; it differs only in its value and how often its readers come back.
+ */
+interface PrefixShape<V> {
+  /** Prepended to the prefix's Redis key names; empty for the total, whose keys predate shapes. */
+  keyPrefix: string
+  /** How long after its cutoff a stored prefix is summed again by the next reader. */
+  refreshAfterMs: number
+  /**
+   * How long a stored prefix is served while none replaces it; never past
+   * {@link LONGEST_PREFIX_RETAIN_MS}.
+   */
+  retainMs: number
+  /**
+   * Whether the reader that takes the lease serves the stale stored prefix while the new one is
+   * summed in the background, rather than waiting for it. Set for a display, which cannot wait a
+   * whole window's scan; left off for the gate, whose stored prefix is minutes old at most.
+   */
+  refreshInBackground: boolean
+  encode(value: V): string
+  decode(text: string): V | undefined
+  /** Sums the payer's window ending at the cutoff, under the ledger's own statement bound. */
+  sumBefore(entity: BillingEntity, period: ReportingQueryPeriod): Promise<V>
+  /**
+   * The prefix sums this process holds the lease for, by window, while they run, for a shape
+   * whose readers are not already coalesced: a same-process reader that finds none stored and
+   * would sum the whole window anyway waits on it instead, while the epochs it was summed under
+   * are still current.
+   */
+  pending?: LRUCache<string, PendingPrefix<V>>
 }
 
-function sharedPrefixLeaseKey(key: string): string {
-  return `usage:reporting:${SHARED_KEY_VERSION}:prefix-lease:${key}`
+function sharedPrefixKey(key: string, keyPrefix: string): string {
+  return `usage:reporting:${SHARED_KEY_VERSION}:${keyPrefix}prefix:${key}`
+}
+
+function sharedPrefixLeaseKey(key: string, keyPrefix: string): string {
+  return `usage:reporting:${SHARED_KEY_VERSION}:${keyPrefix}prefix-lease:${key}`
+}
+
+function isStoredCost(cost: unknown): cost is number {
+  return typeof cost === 'number' && Number.isFinite(cost) && cost >= 0
 }
 
 /** A stored cost, or `undefined` unless it is a non-negative number. */
 function parseStoredCost(text: string): number | undefined {
   const cost = Number(text)
-  return text.trim() !== '' && Number.isFinite(cost) && cost >= 0 ? cost : undefined
+  return text.trim() !== '' && isStoredCost(cost) ? cost : undefined
 }
 
 /**
@@ -200,9 +240,9 @@ async function sumReportingUsageCost(
   const shared = await readSharedReportingUsageCost(key)
   if (shared !== undefined) return shared
   const sumStartedAt = Date.now()
-  const prefix = await resolveLedgerPrefix(key, entity, period)
+  const prefix = await resolveLedgerPrefix(key, entity, period, TOTAL_USAGE_PREFIX)
   const [prefixCost, tailCost] = await Promise.all([
-    prefix?.cost ?? 0,
+    prefix?.value ?? 0,
     getBillingPeriodUsageCost(
       entity,
       prefix ? { ...period, start: new Date(prefix.cutoff) } : period
@@ -213,11 +253,11 @@ async function sumReportingUsageCost(
   return cost
 }
 
-interface StoredPrefixState {
+interface StoredPrefixState<V> {
   /** The epochs current now, which a prefix summed by this read is stored under. */
   epochs: PrefixEpochs
   /** The stored prefix, when there is one for this window under both current epochs. */
-  prefix: LedgerPrefix | null
+  prefix: LedgerPrefix<V> | null
 }
 
 /**
@@ -225,32 +265,36 @@ interface StoredPrefixState {
  * answer in time or failed, which ends the prefix path for this read. A prefix summed under an
  * earlier global or payer epoch, or that does not fit this window, is no prefix.
  */
-async function readStoredPrefix(
+async function readStoredPrefix<V>(
   redis: Redis,
   key: string,
   entity: BillingEntity,
-  period: ReportingQueryPeriod
-): Promise<StoredPrefixState | undefined> {
+  period: ReportingQueryPeriod,
+  shape: PrefixShape<V>
+): Promise<StoredPrefixState<V> | undefined> {
   try {
     const [stored, epoch, payerEpoch] = await withinDeadline(
-      () => redis.mget(sharedPrefixKey(key), SHARED_PREFIX_EPOCH_KEY, payerPrefixEpochKey(entity)),
+      () =>
+        redis.mget(
+          sharedPrefixKey(key, shape.keyPrefix),
+          SHARED_PREFIX_EPOCH_KEY,
+          payerPrefixEpochKey(entity)
+        ),
       Date.now() + SHARED_READ_TIMEOUT_MS
     )
     const epochs: PrefixEpochs = { epoch: epoch ?? '', payerEpoch: payerEpoch ?? '' }
     if (!stored) return { epochs, prefix: null }
-    const [storedEpoch, storedPayerEpoch, cutoffText = '', costText = '', ...rest] =
-      stored.split(':')
+    const [storedEpoch, storedPayerEpoch, cutoffText = '', ...valueFields] = stored.split(':')
     const cutoff = Number(cutoffText)
-    const cost = parseStoredCost(costText)
+    const value = shape.decode(valueFields.join(':'))
     if (
-      rest.length === 0 &&
       Number.isSafeInteger(cutoff) &&
       cutoff > period.start.getTime() &&
       cutoff < period.end.getTime() &&
-      cost !== undefined
+      value !== undefined
     ) {
       const current = storedEpoch === epochs.epoch && storedPayerEpoch === epochs.payerEpoch
-      return { epochs, prefix: current ? { ...epochs, cutoff, cost } : null }
+      return { epochs, prefix: current ? { ...epochs, cutoff, value } : null }
     }
     logger.warn('Discarding unreadable shared reporting usage prefix', { key })
     return { epochs, prefix: null }
@@ -268,11 +312,15 @@ async function readStoredPrefix(
  * still have landed, held by nobody, for {@link PREFIX_LEASE_MS}. Not `acquireLock`, which
  * issues on a client that is not ready and has no read deadline.
  */
-async function acquirePrefixLease(redis: Redis, key: string): Promise<string | null> {
+async function acquirePrefixLease(
+  redis: Redis,
+  key: string,
+  keyPrefix: string
+): Promise<string | null> {
   const token = generateShortId()
   try {
     const result = await withinDeadline(
-      () => redis.set(sharedPrefixLeaseKey(key), token, 'PX', PREFIX_LEASE_MS, 'NX'),
+      () => redis.set(sharedPrefixLeaseKey(key, keyPrefix), token, 'PX', PREFIX_LEASE_MS, 'NX'),
       Date.now() + SHARED_READ_TIMEOUT_MS
     )
     return result === 'OK' ? token : null
@@ -291,42 +339,55 @@ async function acquirePrefixLease(redis: Redis, key: string): Promise<string | n
  * with it. Once it lands, the lease is released only while it still holds `lease`, so one that
  * expired and was taken by another process is left to that process.
  */
-function writeStoredPrefix(key: string, prefix: LedgerPrefix, lease: string): void {
+function writeStoredPrefix<V>(
+  key: string,
+  prefix: LedgerPrefix<V>,
+  lease: string,
+  shape: PrefixShape<V>
+): void {
   try {
     const redis = readyRedisClient()
     if (!redis) return
     redis
       .set(
-        sharedPrefixKey(key),
-        `${prefix.epoch}:${prefix.payerEpoch}:${prefix.cutoff}:${prefix.cost}`,
+        sharedPrefixKey(key, shape.keyPrefix),
+        `${prefix.epoch}:${prefix.payerEpoch}:${prefix.cutoff}:${shape.encode(prefix.value)}`,
         'PX',
-        prefix.cutoff + PREFIX_CUTOFF_LAG_MS + PREFIX_RETAIN_MS - Date.now()
+        prefix.cutoff + PREFIX_CUTOFF_LAG_MS + shape.retainMs - Date.now()
       )
-      .then(() => releaseLock(sharedPrefixLeaseKey(key), lease))
+      .then(() => releaseLock(sharedPrefixLeaseKey(key, shape.keyPrefix), lease))
       .catch(warnSharedWriteFailed)
   } catch (error) {
     warnSharedWriteFailed(error)
   }
 }
 
-/** A prefix to add the tail to; `cost` is still pending while this read sums it. */
-interface ResolvedPrefix {
+/** A prefix to add the tail to; `value` is still pending while this read sums it. */
+interface ResolvedPrefix<V> {
   cutoff: number
-  cost: number | Promise<number>
+  value: V | Promise<V>
 }
+
+/** A prefix sum still running, with the epochs it is summed under. */
+interface PendingPrefix<V> extends ResolvedPrefix<V>, PrefixEpochs {}
 
 /**
  * The window's usage before a recent cutoff, shared across processes, or `undefined` to sum the
  * whole window: Redis is not ready or failing, the window does not span the cutoff, or no
  * prefix is stored and another process holds the lease. A fresh stored prefix is served as is.
- * Otherwise the process that takes the lease sums a new prefix alongside its tail, and the rest
- * serve the stored one while it does.
+ * Otherwise the process that takes the lease sums a new prefix, and the rest serve the stored one
+ * while it does; the lease holder waits for it alongside its tail, unless the shape refreshes in
+ * the background and a stored prefix can be served meanwhile. A reader that sums less than the
+ * whole window itself (`awaitWholeWindow` off) never waits on a new prefix: with none stored, it
+ * starts the sum in the background, if it takes the lease, and sums its own share exactly.
  */
-async function resolveLedgerPrefix(
+async function resolveLedgerPrefix<V>(
   key: string,
   entity: BillingEntity,
-  period: ReportingQueryPeriod
-): Promise<ResolvedPrefix | undefined> {
+  period: ReportingQueryPeriod,
+  shape: PrefixShape<V>,
+  awaitWholeWindow = true
+): Promise<ResolvedPrefix<V> | undefined> {
   let redis: Redis | null
   try {
     redis = readyRedisClient()
@@ -337,22 +398,95 @@ async function resolveLedgerPrefix(
   const cutoff = Date.now() - PREFIX_CUTOFF_LAG_MS
   if (cutoff <= period.start.getTime() || cutoff >= period.end.getTime()) return undefined
 
-  const state = await readStoredPrefix(redis, key, entity, period)
+  const state = await readStoredPrefix(redis, key, entity, period, shape)
   if (!state) return undefined
   const { epochs, prefix: stored } = state
-  if (stored && cutoff - stored.cutoff < PREFIX_REFRESH_AFTER_MS) return stored
+  if (stored && cutoff - stored.cutoff < shape.refreshAfterMs) return stored
 
-  const lease = await acquirePrefixLease(redis, key)
+  const lease = await acquirePrefixLease(redis, key, shape.keyPrefix)
   if (lease) {
-    const cost = getBillingPeriodUsageCost(entity, { ...period, end: new Date(cutoff) }).then(
-      (prefixCost) => {
-        writeStoredPrefix(key, { ...epochs, cutoff, cost: prefixCost }, lease)
-        return prefixCost
-      }
-    )
-    return { cutoff, cost }
+    const value = shape.sumBefore(entity, { ...period, end: new Date(cutoff) }).then((summed) => {
+      writeStoredPrefix(key, { ...epochs, cutoff, value: summed }, lease, shape)
+      return summed
+    })
+    const inBackground = shape.refreshInBackground && (stored !== null || !awaitWholeWindow)
+    if (inBackground) {
+      value.catch((error) =>
+        logger.warn('Shared reporting usage prefix refresh failed', {
+          error: getErrorMessage(error),
+        })
+      )
+    }
+    if (!stored) trackPendingPrefix(shape, key, { ...epochs, cutoff, value })
+    return inBackground ? (stored ?? undefined) : { cutoff, value }
   }
-  return stored ?? undefined
+  if (stored || !awaitWholeWindow) return stored ?? undefined
+  const pending = shape.pending?.get(key)
+  return pending?.epoch === epochs.epoch && pending.payerEpoch === epochs.payerEpoch
+    ? pending
+    : undefined
+}
+
+/** Records a prefix sum this process runs, until it settles, for same-process readers to join. */
+function trackPendingPrefix<V>(shape: PrefixShape<V>, key: string, pending: PendingPrefix<V>) {
+  const { pending: running } = shape
+  if (!running) return
+  running.set(key, pending)
+  Promise.resolve(pending.value)
+    .finally(() => {
+      if (running.get(key) === pending) running.delete(key)
+    })
+    .catch(() => undefined)
+}
+
+/** The payer's whole-window usage: one cost, for the gate and every reader of the total. */
+const TOTAL_USAGE_PREFIX: PrefixShape<number> = {
+  keyPrefix: '',
+  refreshAfterMs: PREFIX_REFRESH_AFTER_MS,
+  retainMs: PREFIX_RETAIN_MS,
+  refreshInBackground: false,
+  encode: String,
+  decode: parseStoredCost,
+  sumBefore: (entity, period) => getBillingPeriodUsageCost(entity, period),
+}
+
+/**
+ * How long after its cutoff a payer's per-member usage prefix is summed again. A display reads
+ * the rows since the cutoff on every view, so this bounds that tail, not the figures' lag; the
+ * refresh runs in the background while the stored prefix is served.
+ */
+const MEMBER_PREFIX_REFRESH_AFTER_MS = 10 * 60_000
+
+/** A per-member prefix as stored: a JSON object of user id to non-negative cost. */
+function decodeMemberUsage(text: string): Map<string, number> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (!isRecordLike(parsed)) return undefined
+    const usage = new Map<string, number>()
+    for (const [userId, cost] of Object.entries(parsed)) {
+      if (!isStoredCost(cost)) return undefined
+      usage.set(userId, cost)
+    }
+    return usage
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Each member's whole-window usage, for billing displays: a member page, a member's detail and
+ * the member-limit counts. Displays come back hours apart, and a view cannot wait on a window's
+ * scan, so the prefix outlives the gaps between them and a stale one is served while it refreshes.
+ */
+const MEMBER_USAGE_PREFIX: PrefixShape<Map<string, number>> = {
+  keyPrefix: 'member-',
+  refreshAfterMs: MEMBER_PREFIX_REFRESH_AFTER_MS,
+  retainMs: LONGEST_PREFIX_RETAIN_MS,
+  refreshInBackground: true,
+  encode: (usage) => JSON.stringify(Object.fromEntries(usage)),
+  decode: decodeMemberUsage,
+  sumBefore: (entity, period) => getBillingPeriodUsageCostByUser(entity, period),
+  pending: new LRUCache({ max: 1_000 }),
 }
 
 /**
@@ -421,4 +555,50 @@ export function readSoftGateUsageCost(
     return readCachedReportingUsageCost(entity, period)
   }
   return getBillingPeriodUsageCost(entity, period, undefined, executor)
+}
+
+/**
+ * Each user's period usage for a billing display, for `userIds` or for every user with usage in
+ * the period. Any other period sums exactly on `executor`. An enterprise reporting window always
+ * reads the primary: a stored per-member prefix plus the rows since its cutoff, tolerating the
+ * same bounded under-count as {@link readSoftGateUsageCost}, or the whole window summed exactly
+ * while Redis is unavailable or no prefix is stored. A read of some users never waits on a new
+ * prefix; a read of every user may, so its caller bounds the wait. `budgetMs` bounds this read's
+ * own sums, while a prefix sum keeps the ledger's full bound and is stored for the next read.
+ */
+export async function readSoftMemberUsage(
+  entity: BillingEntity,
+  period: UsageQueryPeriod,
+  userIds?: readonly string[],
+  budgetMs?: number,
+  executor: DbClient = db
+): Promise<Map<string, number>> {
+  if (userIds?.length === 0) return new Map()
+  if (!isReportingPeriod(period)) {
+    return getBillingPeriodUsageCostByUser(entity, period, undefined, executor, userIds, budgetMs)
+  }
+  const prefix = await resolveLedgerPrefix(
+    reportingUsageKey(entity, period),
+    entity,
+    period,
+    MEMBER_USAGE_PREFIX,
+    userIds === undefined
+  )
+  const [prefixUsage, tailUsage] = await Promise.all([
+    prefix?.value ?? new Map<string, number>(),
+    getBillingPeriodUsageCostByUser(
+      entity,
+      prefix ? { ...period, start: new Date(prefix.cutoff) } : period,
+      undefined,
+      db,
+      userIds,
+      budgetMs
+    ),
+  ])
+  const wanted = userIds && new Set(userIds)
+  const usage = new Map(tailUsage)
+  for (const [userId, cost] of prefixUsage) {
+    if (!wanted || wanted.has(userId)) usage.set(userId, cost + (usage.get(userId) ?? 0))
+  }
+  return usage
 }

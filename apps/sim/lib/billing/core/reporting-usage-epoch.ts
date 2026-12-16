@@ -34,11 +34,15 @@ export const PREFIX_CUTOFF_LAG_MS = 5 * 60_000
  */
 const TOP_UP_INVALIDATES_AFTER_MS = PREFIX_CUTOFF_LAG_MS - 60_000
 
+/** No stored prefix, of any shape, is kept longer than this. */
+export const LONGEST_PREFIX_RETAIN_MS = 24 * 60 * 60_000
+
 /**
- * How long a bumped prefix epoch is kept. Every prefix written before the bump has expired well
- * before this, so the epoch reading as absent again afterwards cannot revive one.
+ * How long a bumped prefix epoch is kept. Every prefix written before the bump has expired before
+ * this, since none outlives {@link LONGEST_PREFIX_RETAIN_MS}, so the epoch reading as absent again
+ * afterwards cannot revive one.
  */
-const PREFIX_EPOCH_RETAIN_MS = 60 * 60_000
+const PREFIX_EPOCH_RETAIN_MS = LONGEST_PREFIX_RETAIN_MS + 60 * 60_000
 
 /**
  * One value for every payer: a prefix is served only while the epoch it was summed under is
@@ -81,7 +85,7 @@ async function replaceEpoch(epochKey: string): Promise<void> {
  * rows cascade away. Call it once that write has committed: a refresh that read the old epoch
  * stores its prefix under it, where nothing reads it, and one that reads the new epoch sums after
  * the deletion. Best effort: a bump that fails, times out, or finds Redis not ready leaves the
- * deleted usage counted until the stored prefixes expire, and is logged.
+ * deleted usage counted until the stored prefixes are next refreshed or expire, and is logged.
  */
 export async function invalidateReportingUsagePrefixes(): Promise<void> {
   try {
@@ -98,7 +102,7 @@ export async function invalidateReportingUsagePrefixes(): Promise<void> {
  * inside one, so the next read sums the window again and sees the top-up as soon as an uncached
  * read would. Like {@link invalidateReportingUsagePrefixes}, a refresh racing it stores under
  * the epoch it read, where nothing reads it once this lands. Fire-and-forget and best effort: a
- * failed bump leaves the top-up unseen until the payer's prefixes expire.
+ * failed bump leaves the top-up unseen until the payer's prefixes are next refreshed or expire.
  */
 export function invalidatePayerPrefixesForTopUp(entity: BillingEntity, rowCreatedAt: Date): void {
   if (rowCreatedAt.getTime() >= Date.now() - TOP_UP_INVALIDATES_AFTER_MS) return
