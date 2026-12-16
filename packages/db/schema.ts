@@ -1879,6 +1879,72 @@ export const organizationWebhookEvent = pgTable(
 )
 
 /**
+ * What became of each item a departed member's retired workspace held: moved to another workspace,
+ * or deleted with the workspace. One row per item and retirement (`retired_at` is the workspace's),
+ * so the first outcome stands, and a member who returns and leaves again starts a new record.
+ *
+ * The row is a snapshot of all the report shows, and the workspace and item ids carry no foreign
+ * key, because it outlives both. `details` holds the kind's own fields and never a credential,
+ * token, webhook path or configuration.
+ */
+export const retiredWorkspaceItemOutcome = pgTable(
+  'retired_workspace_item_outcome',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    sourceWorkspaceId: text('source_workspace_id').notNull(),
+    retiredAt: timestamp('retired_at').notNull(),
+    itemKind: text('item_kind')
+      .$type<'workflow' | 'schedule' | 'deployment' | 'knowledge_base' | 'table' | 'file'>()
+      .notNull(),
+    itemId: text('item_id').notNull(),
+    /** The workflow a schedule or deployment belongs to. */
+    parentItemId: text('parent_item_id'),
+    itemName: text('item_name').notNull(),
+    itemCreatedAt: timestamp('item_created_at').notNull(),
+    itemLastUsedAt: timestamp('item_last_used_at'),
+    itemUsage: text('item_usage').$type<'used' | 'never_used' | 'not_tracked'>().notNull(),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull(),
+    outcome: text('outcome').$type<'moved' | 'deleted'>().notNull(),
+    targetWorkspaceId: text('target_workspace_id').references(() => workspace.id, {
+      onDelete: 'set null',
+    }),
+    actorKind: text('actor_kind').$type<'user' | 'organization_api_key' | 'system'>().notNull(),
+    actorId: text('actor_id'),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Also finds a retirement's rows of one kind, which the report then orders by name. */
+    itemUnique: uniqueIndex('retired_workspace_item_outcome_item_unique').on(
+      table.sourceWorkspaceId,
+      table.retiredAt,
+      table.itemKind,
+      table.itemId
+    ),
+    organizationIdx: index('retired_workspace_item_outcome_organization_idx').on(
+      table.organizationId
+    ),
+    targetWorkspaceIdx: index('retired_workspace_item_outcome_target_idx')
+      .on(table.targetWorkspaceId)
+      .where(sql`${table.targetWorkspaceId} IS NOT NULL`),
+    itemKindCheck: check(
+      'retired_workspace_item_outcome_item_kind_check',
+      sql`${table.itemKind} in ('workflow', 'schedule', 'deployment', 'knowledge_base', 'table', 'file')`
+    ),
+    outcomeCheck: check(
+      'retired_workspace_item_outcome_outcome_check',
+      sql`${table.outcome} in ('moved', 'deleted')`
+    ),
+    actorCheck: check(
+      'retired_workspace_item_outcome_actor_check',
+      sql`(${table.actorKind} = 'system' and ${table.actorId} is null) or (${table.actorKind} in ('user', 'organization_api_key') and ${table.actorId} is not null)`
+    ),
+  })
+)
+
+/**
  * One event's delivery to one endpoint. Fan-out creates the first; a manual redelivery adds
  * another for the same pair (`redelivery_of_id`), and at most one per pair is pending at a time.
  * Response bodies are never stored.
