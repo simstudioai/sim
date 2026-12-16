@@ -84,6 +84,11 @@ export interface GleanRunLease {
   trigger: GleanImportRunTrigger
 }
 
+/** A run and whose import it is of, whoever works on it. */
+type RunInImport = Pick<GleanRunLease, 'runId' | 'importId'> & {
+  person: Pick<GleanImportActor, 'scope'>
+}
+
 /** Holds the membership that lets the actor change the import: an admin's for the organization's. */
 export async function holdActor(tx: DbTransaction, actor: GleanImportActor): Promise<void> {
   if (actor.scope !== 'organization') return holdMembership(tx, actor)
@@ -180,7 +185,7 @@ const isConfirmed = ({ runId }: Pick<GleanRunLease, 'runId'>) =>
  * An item the run still has to deal with. A person's follows their ticks as they change. The
  * organization's follows what its admin confirmed and nothing ticked or found since.
  */
-export function itemDue(held: GleanRunLease): SQL | undefined {
+export function itemDue(held: RunInImport): SQL | undefined {
   if (held.person.scope !== 'organization') return itemPending
   return and(isConfirmed(held), itemStillDue(held))
 }
@@ -189,7 +194,7 @@ export function itemDue(held: GleanRunLease): SQL | undefined {
  * The same of an item taken from the queue a moment ago. It is not looked for again among those
  * confirmed, which never change and can be thousands.
  */
-export function itemStillDue(held: GleanRunLease): SQL | undefined {
+export function itemStillDue(held: RunInImport): SQL | undefined {
   if (held.person.scope !== 'organization') return itemPending
   return and(
     itemLive,
@@ -517,7 +522,7 @@ export async function saveProgressInTx(
 /** What each section of the run has come to, counted from the items themselves. */
 async function countRun(
   tx: DbTransaction,
-  held: GleanRunLease,
+  held: RunInImport,
   progress: GleanRunProgress
 ): Promise<GleanRunCounts> {
   const settled = eq(sourceImportItem.settledRunId, held.runId)
@@ -570,7 +575,7 @@ export async function saveCounts(held: GleanRunLease, progress: GleanRunProgress
 }
 
 /**
- * Saves what the run came to when it was stopped from outside, since counts are saved only now and
+ * Saves what the run came to when it was paused or canceled, since counts are saved only now and
  * then while it works. Whoever stops it does not wait for this. A worker that has taken the run
  * over since does its own counting, and once a later run has begun the items tell of that one.
  */
@@ -579,7 +584,7 @@ export async function recordLastCounts(held: GleanRunLease): Promise<void> {
     const ours = and(
       eq(sourceImportRun.id, held.runId),
       eq(sourceImportRun.lease, held.lease),
-      notInArray(sourceImportRun.status, ['running', 'completed'])
+      notInArray(sourceImportRun.status, ['running', 'completed', 'failed'])
     )
     const [run] = await tx
       .select({ progress: sourceImportRun.progress })
@@ -647,9 +652,7 @@ async function totalsOfPerson(tx: DbTransaction, importId: string, now: Date, fi
  */
 async function endRun(
   tx: DbTransaction,
-  run: Pick<GleanRunLease, 'runId' | 'importId' | 'trigger'> & {
-    person: Pick<GleanImportActor, 'scope'>
-  },
+  run: RunInImport & Pick<GleanRunLease, 'trigger'>,
   error: GleanRunError | null,
   {
     settings,
@@ -657,10 +660,17 @@ async function endRun(
     finished = false,
   }: { settings: GleanImportSettingsRow; now: Date; finished?: boolean }
 ): Promise<void> {
-  await tx
+  const ofRun = eq(sourceImportRun.id, run.runId)
+  const [{ progress }] = await tx
     .update(sourceImportRun)
     .set({ status: error ? 'failed' : 'completed', error, heartbeatAt: now, completedAt: now })
-    .where(eq(sourceImportRun.id, run.runId))
+    .where(ofRun)
+    .returning({ progress: sourceImportRun.progress })
+  if (!finished) {
+    /** With the end itself, since whoever watches the run looks no further once it has ended. */
+    const counts = await countRun(tx, run, readProgress(progress))
+    await tx.update(sourceImportRun).set({ counts }).where(ofRun)
+  }
   if (run.person.scope === 'organization') {
     if (run.trigger === 'preview') return
     /** Nobody is reminded of it, and only an admin starts the next one. */

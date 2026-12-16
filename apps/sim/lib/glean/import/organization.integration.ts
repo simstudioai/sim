@@ -39,7 +39,13 @@ import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
-import { claimRun, GleanAdminLostError, startRun } from '@/lib/glean/import/runs'
+import {
+  claimRun,
+  failRun,
+  GleanAdminLostError,
+  type GleanRunLease,
+  startRun,
+} from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { saveSettings } from '@/lib/glean/import/settings'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
@@ -383,6 +389,34 @@ describe('who may run it', () => {
 
     expect((await itemsOf(admin))[row.externalId].attempts).toBe(0)
     expect(written).toEqual([])
+  })
+
+  it.each([
+    ['its worker', async (lease: GleanRunLease) => failRun(lease, 'glean_unavailable')],
+    [
+      'another admin',
+      async ({ person }: GleanRunLease, other: GleanImportActor) => {
+        await setRole({ ...person, scope: 'organization' }, 'member')
+        await startRun(other, 'preview')
+      },
+    ],
+  ])('has its last counts as soon as %s has ended it as failed', async (_, end) => {
+    const [first, second] = await admins(2)
+    await run(first, 'preview')
+    const { run: started } = await startRun(first, 'manual')
+    const claimed = await claimRun(started.id)
+    if (!claimed) throw new Error('The run was not claimed')
+    const { lease, progress } = claimed
+    const [row] = await readQueue(lease, progress, 'go_link', { afterId: '', limit: 1 })
+    const { session } = await glean.open(first)
+    await importItem(lease, session, importWith(linkWriter), row, {})
+
+    await end(lease, second)
+
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      counts: { go_link: { selected: 3, imported: 1 } },
+    })
   })
 
   it.each(['another starts one', 'it is taken up'])(
