@@ -39,7 +39,10 @@ const silentOrganizationId = generateId()
 const busyOrganizationId = generateId()
 /** Has more owners and admins than one run of the job emails. */
 const crowdedOrganizationId = generateId()
+/** Turns the report on partway through a month. */
+const lateOrganizationId = generateId()
 const organizationIds = [
+  lateOrganizationId,
   reportedOrganizationId,
   silentOrganizationId,
   busyOrganizationId,
@@ -166,6 +169,7 @@ beforeAll(async () => {
       slug: busyOrganizationId,
       inactiveWorkspaceReportEnabled: true,
     },
+    { id: lateOrganizationId, name: 'Late', slug: lateOrganizationId },
     {
       id: crowdedOrganizationId,
       name: 'Crowded',
@@ -259,6 +263,26 @@ describe('the monthly claim', () => {
     await claimInactiveWorkspaceReports(nextMonth)
     expect(await queuedReports(reportedOrganizationId)).toHaveLength(2)
     expect(await queuedReports(silentOrganizationId)).toHaveLength(0)
+  })
+
+  it('claims an organization that turns it on mid-month on the next daily run, once that month', async () => {
+    const day = (month: number, date: number) => new Date(Date.UTC(2031, month, date, 15))
+    await claimInactiveWorkspaceReports(day(2, 1))
+    expect(await queuedReports(lateOrganizationId)).toHaveLength(0)
+
+    await db
+      .update(organization)
+      .set({ inactiveWorkspaceReportEnabled: true })
+      .where(eq(organization.id, lateOrganizationId))
+    await claimInactiveWorkspaceReports(day(2, 15))
+    expect(await queuedReports(lateOrganizationId)).toHaveLength(1)
+
+    await claimInactiveWorkspaceReports(day(2, 16))
+    await claimInactiveWorkspaceReports(day(2, 31))
+    expect(await queuedReports(lateOrganizationId)).toHaveLength(1)
+
+    await claimInactiveWorkspaceReports(day(3, 1))
+    expect(await queuedReports(lateOrganizationId)).toHaveLength(2)
   })
 })
 

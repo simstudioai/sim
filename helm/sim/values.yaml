@@ -1637,8 +1637,8 @@ cronjobs:
     inactiveWorkspaceReport:
       enabled: true
       name: inactive-workspace-report
-      description: "Emails organization admins the workspaces nobody has used in 90 days, once a month"
-      schedule: "0 15 1 * *"
+      description: "Emails organization admins the workspaces nobody has used in 90 days, once a month per organization"
+      schedule: "0 15 * * *"
       path: "/api/cron/inactive-workspace-report"
       requestTimeoutSeconds: 120
 
