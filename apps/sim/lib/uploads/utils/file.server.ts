@@ -367,8 +367,9 @@ export async function resolveInternalFileUrl(
  * buffer, because the declared size comes from the caller and may be a lie.
  *
  * A workspace file or knowledge base original read this way is recorded as used
- * (`recordStorageKeyUse`), since these reads feed a workflow or an agent; a caller that only copies
- * or re-renders the bytes passes `recordUse: false`.
+ * (`recordStorageKeyUse`): this is the delivery boundary for workflow, integration and provider
+ * reads, so a later caller-side rejection still counts the read (at worst a stamp a day early). A
+ * caller that only copies or re-renders the bytes passes `recordUse: false`.
  *
  * @param userFile - UserFile object
  * @param requestId - Request ID for logging
@@ -446,6 +447,10 @@ export interface ServableFile {
  * `maxBytes` is required for the reason given on {@link downloadFileFromStorage}: it
  * bounds the source read. A compiled artifact is re-checked against the same ceiling
  * below, since rendering can grow a small source into a large document.
+ *
+ * Once the read and any render succeed, the file and every file it was compiled from are recorded
+ * as used: like {@link downloadFileFromStorage}, this is the delivery boundary for workflow,
+ * integration and provider reads, so a later caller-side rejection still counts the read.
  */
 export async function downloadServableFileFromStorage(
   userFile: UserFile,
