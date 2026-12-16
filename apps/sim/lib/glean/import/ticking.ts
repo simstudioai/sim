@@ -1,15 +1,17 @@
+import { db } from '@sim/db'
 import { type SourceImportChoiceMode, sourceImportChoice, sourceImportItem } from '@sim/db/schema'
 import { and, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import type { GleanImportActor } from '@/lib/glean/import/conditions'
+import { type GleanImportActor, notesWith } from '@/lib/glean/import/conditions'
 import {
   defaultGleanImportMode,
+  GLEAN_CHOSEN,
   GLEAN_IMPORT_SHARED_SECTIONS,
   type GleanImportSection,
   gleanImportSectionOf,
   isSharedSection,
 } from '@/lib/glean/import/ledger'
-import type { GleanItemRef } from '@/lib/glean/types'
+import type { GleanItemKind, GleanItemRef } from '@/lib/glean/types'
 
 /**
  * Which items are ticked without being named. Something another person owns never is, unless it is
@@ -47,12 +49,13 @@ export function startsTicked(
 
 /**
  * An agent listed as someone else's until it could be told that the person made it. It is then
- * theirs like any new one, so it starts the way those do. Not once an import got to it: the person
- * ticked it themselves, so if it is unticked now, that was their doing too.
+ * theirs like any new one, so it starts the way those do. Not once the person chose for it: they
+ * ticked or unticked it by itself, or an import got to it, which takes a tick of theirs.
  */
 export const isNewlyOwn = sql`(${sourceImportItem.section} = ${gleanImportSectionOf('agent', false)}
   AND excluded.section = ${gleanImportSectionOf('agent', true)}
-  AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL)`
+  AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL
+  AND NOT ${sourceImportItem.notes} ? ${GLEAN_CHOSEN})`
 
 /** The recorded items that ticking their whole section may tick. */
 export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undefined {
@@ -61,6 +64,24 @@ export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undef
     eq(sourceImportItem.ownedByCaller, true),
     inArray(sourceImportItem.section, [...GLEAN_IMPORT_SHARED_SECTIONS])
   )
+}
+
+/** Glean's IDs of the items of a kind that are ticked, which is what keeps them up to date. */
+export async function readTickedIds(
+  importId: string,
+  kind: GleanItemKind
+): Promise<ReadonlySet<string>> {
+  const rows = await db
+    .select({ externalId: sourceImportItem.externalId })
+    .from(sourceImportItem)
+    .where(
+      and(
+        eq(sourceImportItem.importId, importId),
+        eq(sourceImportItem.kind, kind),
+        eq(sourceImportItem.selected, true)
+      )
+    )
+  return new Set(rows.map(({ externalId }) => externalId))
 }
 
 /** An item of an import, ticked or not. */
@@ -82,7 +103,7 @@ export async function tickItems(
     if (ids.length === 0) continue
     const changed = await tx
       .update(sourceImportItem)
-      .set({ selected, updatedAt: now })
+      .set({ selected, notes: notesWith(GLEAN_CHOSEN), updatedAt: now })
       .where(
         and(
           eq(sourceImportItem.importId, importId),

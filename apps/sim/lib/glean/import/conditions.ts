@@ -180,12 +180,19 @@ const itemFileUntouched = stillIn(
 
 const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
 
+/** An item's notes with one more mark among them, once. */
+export function notesWith(mark: string): SQL {
+  const added = JSON.stringify([mark])
+  return sql`CASE WHEN ${hasNote(mark)} THEN ${sourceImportItem.notes} ELSE ${sourceImportItem.notes} || ${added}::jsonb END`
+}
+
 /**
  * An agent in Sim that came without its instructions, so that the person has to export it from
- * Glean. Not once they have worked on its file or said that they are done.
+ * Glean. Not once Glean no longer has it, or they have worked on its file or said that they are done.
  */
 export const itemToExport = sql<boolean>`(${and(
   hasNote(NEEDS_INSTRUCTIONS),
+  isNull(sourceImportItem.goneAt),
   itemFileUntouched,
   not(hasNote(GLEAN_STEP_DONE.export_agent))
 )})`

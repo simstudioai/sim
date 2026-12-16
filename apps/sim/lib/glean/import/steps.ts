@@ -1,8 +1,8 @@
 import { db } from '@sim/db'
 import { sourceImportItem } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { GleanImportActor } from '@/lib/glean/import/conditions'
+import { type GleanImportActor, notesWith } from '@/lib/glean/import/conditions'
 import { GLEAN_STEP_DONE, type GleanAgentStep } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
 
@@ -15,12 +15,11 @@ export async function finishStep(
   { itemId, step }: { itemId: string; step: GleanAgentStep }
 ): Promise<void> {
   const own = await readImport(actor)
-  const done = JSON.stringify([GLEAN_STEP_DONE[step]])
   const [item] = own
     ? await db
         .update(sourceImportItem)
         .set({
-          notes: sql`CASE WHEN ${sourceImportItem.notes} @> ${done}::jsonb THEN ${sourceImportItem.notes} ELSE ${sourceImportItem.notes} || ${done}::jsonb END`,
+          notes: notesWith(GLEAN_STEP_DONE[step]),
           updatedAt: new Date(),
         })
         .where(

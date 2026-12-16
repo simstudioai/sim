@@ -162,6 +162,21 @@ describe('an agent found to be the person’s own after all', () => {
     expect((await itemsOf(person)).a).toMatchObject({ section: 'agent', selected: false })
   })
 
+  it('stays unticked when they unticked it before any import, on either side', async () => {
+    /** One stays ticked: without any, the section would want no new agents at all. */
+    const rest = own('c')
+    await look(shared('a'), own('b'), rest)
+    await tick('a', true)
+    await tick('a', false)
+    await tick('b', false)
+    await look(shared('a'), shared('b'), rest)
+    const items = await look(own('a'), own('b'), rest)
+    expect([items.a, items.b].map(({ section, selected }) => [section, selected])).toEqual([
+      ['agent', false],
+      ['agent', false],
+    ])
+  })
+
   it('starts unticked when they want no new agents of their own', async () => {
     await look(shared('a'), own('b'))
     await changeSelection(person, { sections: [{ section: 'agent', mode: 'only_selected' }] })
@@ -240,11 +255,28 @@ describe('an agent without its instructions', () => {
     expect(after.find(({ name }) => name === 'Agent untouched.md')?.text).toContain('Plan better.')
   })
 
+  it('asks no more for an export once Glean no longer has the agent', async () => {
+    await importNow(agent('a'), own('b'))
+    await importNow(own('b'))
+    expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
+  })
+
   it('does not ask once its file is deleted', async () => {
     const [file] = await importNow(agent('a'))
     await deleteWorkspaceFile(workspaceId, file.id)
     expect(await leftToDo()).toEqual({})
   })
+})
+
+it('tells the listing which agents are ticked, so that it looks closer at those', async () => {
+  const told: string[][] = []
+  glean.beforeDiscover = async (_, { ticked }) => {
+    told.push([...((await ticked?.()) ?? [])].sort())
+  }
+  await look(own('a'), shared('b'), shared('c'))
+  await tick('c', true)
+  await look(own('a'), shared('b'), shared('c'))
+  expect(told).toEqual([[], ['a', 'c']])
 })
 
 describe('a step the person is done with', () => {

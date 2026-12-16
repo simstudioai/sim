@@ -44,11 +44,15 @@ type KnownAgent = GleanAgentAnswer & { agentId: string }
 const isKnown = (answer: GleanAgentAnswer): answer is KnownAgent =>
   answer.agentId !== undefined && answer.agentId !== '.' && answer.agentId !== '..'
 
+/** Marks the version of an agent of which only the listing was read. */
+const LISTED_ONLY = 'listed:'
+
 /**
  * Changes with whatever the import keeps of an agent. Glean's update time is part of it, since a
  * listing does not show everything, but is never relied on: some agents have none.
  */
 const versionOf = (answer: GleanAgentAnswer, content?: AgentContent) =>
+  (content ? '' : LISTED_ONLY) +
   sha256Hex(
     JSON.stringify([
       answer.updatedAt ?? null,
@@ -103,7 +107,7 @@ export function createAgentReader(
   return {
     requiredTools: [],
 
-    async discover({ cursor }) {
+    async discover({ cursor, ticked }) {
       const page = await rest.post('agents/search', { page_size: PAGE_SIZE, cursor }, pageSchema)
       if (page.has_more && !page.next_cursor) {
         throw new GleanUnreadableError('unexpected_shape', 'agents/search: next_cursor')
@@ -117,8 +121,8 @@ export function createAgentReader(
       const own = agents.length > 0 ? await ownId() : undefined
       let failures = 0
       /**
-       * The version an agent of the person's own would be read with, so that a change in anything
-       * of it is noticed. One that fails is listed all the same, and waits by itself when it is
+       * The version an agent would be read with, so that a change in anything of it is noticed. It
+       * takes requests of its own, so only the person's agents and those they ticked get it. One that fails is listed all the same, and waits by itself when it is
        * read. With more than a few, it is Glean that fails.
        */
       const fullVersionOf = async (listed: KnownAgent): Promise<string> => {
@@ -132,6 +136,7 @@ export function createAgentReader(
           return versionOf(listed)
         }
       }
+      const tickedIds = agents.length > 0 ? await ticked?.() : undefined
       const refs = await mapWithConcurrency(
         agents,
         DETAIL_CONCURRENCY,
@@ -141,7 +146,10 @@ export function createAgentReader(
           return {
             kind: 'agent',
             externalId: agentId,
-            versionKey: ownedByCaller ? await fullVersionOf(answer) : versionOf(answer),
+            versionKey:
+              ownedByCaller || tickedIds?.has(agentId)
+                ? await fullVersionOf(answer)
+                : versionOf(answer),
             title: version.name ?? 'Untitled agent',
             sourceUrl: own?.origin && `${own.origin}/chat/agents/${encodeURIComponent(agentId)}`,
             updatedAt,
@@ -168,7 +176,8 @@ export function createAgentReader(
        * The import records the listed version. If that had what is refused now, the agent would
        * stay without it for good, so it is tried again instead.
        */
-      if (!isWhole && ref.ownedByCaller && versionKey !== ref.versionKey) {
+      const wasReadWhole = !ref.versionKey.startsWith(LISTED_ONLY)
+      if (!isWhole && wasReadWhole && versionKey !== ref.versionKey) {
         throw createGleanTransientError('provider_unavailable')
       }
       return {

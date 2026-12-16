@@ -141,10 +141,14 @@ export const GLEAN_AGENT_STEPS = ['export_agent', 'rebuild_agent'] as const
 export type GleanAgentStep = (typeof GLEAN_AGENT_STEPS)[number]
 
 /**
- * How an item remembers that the person is done with a step: beside its notes, which a new version
- * from Glean replaces. What they did is then out of date, so the step comes back by itself.
+ * How an item remembers that the person is done with a step: beside its notes, which are replaced
+ * when a run writes a new version from Glean. What they did is then out of date, so the step comes
+ * back by itself. A run that writes nothing leaves it.
  */
 export const GLEAN_STEP_DONE = {
   export_agent: 'export_done',
   rebuild_agent: 'rebuild_done',
 } as const satisfies Record<GleanAgentStep, string>
+
+/** How an item that has not come over remembers that the person ticked or unticked it by itself. */
+export const GLEAN_CHOSEN = 'chosen'

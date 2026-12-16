@@ -62,6 +62,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'knowledge-graphs': null,
   integrations: 'Sim Search source setup',
   'search-mcp': null,
+  'glean-import': 'importing from Glean',
   'search-slack': 'Sim Search in Slack',
   'connected-accounts': 'organization connected accounts',
   members: null,

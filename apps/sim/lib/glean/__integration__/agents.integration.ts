@@ -263,7 +263,7 @@ describe('listing', () => {
   })
 })
 
-describe('the version of the person’s own agent', () => {
+describe('the version of an agent that comes over', () => {
   it.each<[string, () => void]>([
     ['the draft', () => glean.drafts.set('mine', agent('mine', ME, { instructions: 'Be brief.' }))],
     ['the inputs', () => glean.schemas.set('mine', { input_schema: { Tone: { type: 'string' } } })],
@@ -277,6 +277,20 @@ describe('the version of the person’s own agent', () => {
     expect((await listOne('mine')).versionKey).toBe(before.versionKey)
     change()
     expect((await listOne('mine')).versionKey).not.toBe(before.versionKey)
+  })
+
+  it('is as whole for a shared agent the person ticked, and only for that one', async () => {
+    glean.agents = [agent('picked', OTHER), agent('other', OTHER)]
+    const versions = async () => {
+      const ticked = async () => new Set(['picked'])
+      const { refs } = await openSession().discover('agent', { ticked })
+      return refs.map(({ versionKey }) => versionKey)
+    }
+    const before = await versions()
+    expect(glean.restCalls.filter((call) => call.includes('/other'))).toEqual([])
+    glean.drafts.set('picked', agent('picked', OTHER, { instructions: 'Be brief.' }))
+    const after = await versions()
+    expect(after.map((version, index) => version === before[index])).toEqual([false, true])
   })
 
   it('is not recorded for an agent read without what the listing had', async () => {
