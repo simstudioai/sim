@@ -282,10 +282,12 @@ export async function listOrganizationWorkspaceRecords(
   return keysetPage(keys, rows.map(presentOrganizationWorkspace), options.limit)
 }
 
-/** Whether the organization has any member workspace, active or retired. */
-export async function hasOrganizationMemberWorkspace(organizationId: string): Promise<boolean> {
+/** Whether the organization has any member workspace, retired ones included, and any active one. */
+export async function readOrganizationMemberWorkspacePresence(
+  organizationId: string
+): Promise<{ any: boolean; active: boolean }> {
   const [row] = await db
-    .select({ id: workspace.id })
+    .select({ retiredAt: workspace.retiredAt })
     .from(workspace)
     .where(
       and(
@@ -294,8 +296,9 @@ export async function hasOrganizationMemberWorkspace(organizationId: string): Pr
         isMemberWorkspace
       )
     )
+    .orderBy(sql`${workspace.retiredAt} is not null`)
     .limit(1)
-  return Boolean(row)
+  return { any: row !== undefined, active: row !== undefined && row.retiredAt === null }
 }
 
 /** Expiration is projected without mutating invitations during a read. */

@@ -151,6 +151,15 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
               isPlaceholderData && 'opacity-50 transition-opacity'
             )}
           >
+            {error && !isFetchNextPageError && (
+              <SettingsQueryErrorState
+                error={error}
+                fallback='Failed to refresh workspaces'
+                isRetrying={directory.isFetching}
+                onRetry={() => void directory.refetch()}
+                variant='inline'
+              />
+            )}
             {workspaces.map((workspace) => (
               <SettingsResourceRow
                 key={workspace.id}

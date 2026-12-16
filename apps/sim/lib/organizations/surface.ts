@@ -19,7 +19,7 @@ import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
 } from '@/lib/organizations/chat-access'
-import { hasOrganizationMemberWorkspace } from '@/lib/organizations/queries'
+import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/queries'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -35,15 +35,15 @@ interface OrganizationSurfaceOrganization {
   logo: string | null
   memberCount: number
   /**
-   * Whether members get their own member workspaces now. Resolved for administrators only; false
-   * for others.
-   */
-  memberWorkspacesEnabled: boolean
-  /**
    * Whether the organization has member workspaces to browse: they are enabled, or some remain,
    * retired ones included. Resolved for administrators only; false for others.
    */
   hasMemberWorkspaces: boolean
+  /**
+   * Whether any member workspace is active, so a member may have one to open, even after
+   * provisioning was turned off. Resolved for administrators only; false for others.
+   */
+  hasActiveMemberWorkspaces: boolean
 }
 
 interface OrganizationSurfaceViewer {
@@ -117,7 +117,7 @@ async function resolveOrganizationSurfaceContext(
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
-    hasMemberWorkspaces,
+    memberWorkspacePresence,
   ] = await Promise.all([
     getUserPermissionConfigForOrganization(organizationId),
     db
@@ -141,9 +141,9 @@ async function resolveOrganizationSurfaceContext(
     deployment.hosted && access.isAdmin
       ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
       : Promise.resolve(false),
-    access.isAdmin && !row.memberWorkspacesEnabled
-      ? hasOrganizationMemberWorkspace(organizationId)
-      : Promise.resolve(access.isAdmin),
+    access.isAdmin
+      ? readOrganizationMemberWorkspacePresence(organizationId)
+      : Promise.resolve({ any: false, active: false }),
   ])
   return {
     organization: {
@@ -152,8 +152,9 @@ async function resolveOrganizationSurfaceContext(
       slug: row.slug,
       logo: row.logo ?? null,
       memberCount,
-      memberWorkspacesEnabled: access.isAdmin && row.memberWorkspacesEnabled,
-      hasMemberWorkspaces,
+      hasMemberWorkspaces:
+        access.isAdmin && (row.memberWorkspacesEnabled || memberWorkspacePresence.any),
+      hasActiveMemberWorkspaces: memberWorkspacePresence.active,
     },
     viewer: {
       role: access.role,

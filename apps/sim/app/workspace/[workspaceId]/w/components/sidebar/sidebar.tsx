@@ -885,18 +885,15 @@ export const Sidebar = memo(function Sidebar({
     }))
 
   /**
-   * Organization admins browse every workspace of the organization from the switcher. Only when
-   * `organizationHref` is this workspace's organization, which is how we know its organization
-   * surface is open to the viewer.
+   * Admins of this workspace's organization browse all of its workspaces from the switcher, when
+   * that organization's surface is rolled out (`organizationSearch`, the check the organization
+   * entry path uses).
    */
-  const hostOrganizationRoutes = hostContext.hostOrganizationId
-    ? organizationRoutes(hostContext.hostOrganizationId)
-    : null
   const organizationWorkspacesHref =
-    hostOrganizationRoutes &&
+    hostContext.hostOrganizationId &&
     hostContext.viewer.isHostOrganizationAdmin &&
-    organizationHref === hostOrganizationRoutes.home
-      ? hostOrganizationRoutes.settingsSection('workspaces')
+    hostContext.features?.organizationSearch
+      ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('workspaces')
       : null
 
   if (organizationHref) {

@@ -16,6 +16,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
   getSession: async () => ({ user: { id: state.userId }, session: { id: 'session-fixture' } }),
 }))
 
+import { readOrganizationMemberWorkspacePresence } from '@/lib/organizations/queries'
 import { GET as listMembers } from '@/app/api/organizations/[id]/members/route'
 import { GET as listDirectory } from '@/app/api/organizations/[id]/workspaces/directory/route'
 
@@ -47,6 +48,9 @@ const workspaceIds = [
   earlierRetiredWorkspaceId,
 ]
 const userIds = [adminId, memberId, otherMemberId, leaverId, earlierLeaverId]
+/** Member workspaces turned off, with only a departed member's retired workspace left. */
+const retiredOnlyOrganizationId = generateId()
+const retiredOnlyWorkspaceId = generateId()
 const retiredAt = new Date('2026-11-01T00:00:00.000Z')
 const earlierRetiredAt = new Date('2026-10-01T00:00:00.000Z')
 
@@ -137,13 +141,38 @@ beforeAll(async () => {
       workspaceMode: 'organization' as const,
     }))
   )
+  await db.insert(organization).values({
+    id: retiredOnlyOrganizationId,
+    name: 'Retired only',
+    slug: retiredOnlyOrganizationId,
+  })
+  await db.insert(project).values({
+    id: retiredOnlyWorkspaceId,
+    name: 'Directory',
+    ownerId: adminId,
+    organizationId: retiredOnlyOrganizationId,
+  })
+  await db.insert(workspace).values({
+    id: retiredOnlyWorkspaceId,
+    name: 'Retired only',
+    ownerId: adminId,
+    memberUserId: leaverId,
+    retiredAt,
+    projectId: retiredOnlyWorkspaceId,
+    organizationId: retiredOnlyOrganizationId,
+    billedAccountUserId: adminId,
+    workspaceMode: 'organization' as const,
+  })
 }, 60_000)
 
 afterAll(async () => {
-  await db.delete(workspace).where(inArray(workspace.id, workspaceIds))
-  await db.delete(project).where(inArray(project.id, workspaceIds))
+  const allWorkspaceIds = [...workspaceIds, retiredOnlyWorkspaceId]
+  await db.delete(workspace).where(inArray(workspace.id, allWorkspaceIds))
+  await db.delete(project).where(inArray(project.id, allWorkspaceIds))
   await db.delete(member).where(eq(member.organizationId, organizationId))
-  await db.delete(organization).where(eq(organization.id, organizationId))
+  await db
+    .delete(organization)
+    .where(inArray(organization.id, [organizationId, retiredOnlyOrganizationId]))
   await db.delete(user).where(inArray(user.id, userIds))
 }, 60_000)
 
@@ -233,5 +262,22 @@ describe('organization member search route in PostgreSQL', () => {
     expect(status).toBe(200)
     expect(body.data.map(({ userId }: { userId: string }) => userId)).toEqual([otherMemberId])
     expect(body.pagination).toMatchObject({ total: 1, hasMore: false })
+  })
+})
+
+describe('member workspace presence in PostgreSQL', () => {
+  it('tells an organization with only retired member workspaces from one with active ones', async () => {
+    expect(await readOrganizationMemberWorkspacePresence(organizationId)).toEqual({
+      any: true,
+      active: true,
+    })
+    expect(await readOrganizationMemberWorkspacePresence(retiredOnlyOrganizationId)).toEqual({
+      any: true,
+      active: false,
+    })
+    expect(await readOrganizationMemberWorkspacePresence(generateId())).toEqual({
+      any: false,
+      active: false,
+    })
   })
 })

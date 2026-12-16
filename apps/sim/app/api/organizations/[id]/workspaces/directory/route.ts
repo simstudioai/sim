@@ -11,6 +11,7 @@ import {
 import { internalOrganizationErrorPolicy } from '@/lib/api/server/routes/organizations'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import { listOrganizationWorkspaces } from '@/lib/organizations/application/reads'
+import type { OrganizationWorkspaceFilters } from '@/lib/organizations/queries'
 import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/member-workspaces/retired'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
@@ -22,16 +23,27 @@ const GROUP_QUERIES = {
   team: { filters: { kind: ['team', 'managed'] }, sortBy: 'name' },
   member: { filters: { kind: 'member', status: 'active' }, sortBy: 'name' },
   retired: { filters: { status: 'retired' }, sortBy: 'retiredAt' },
-} as const satisfies Record<OrganizationWorkspaceGroup, { sortBy: 'name' | 'retiredAt' }>
+} as const satisfies Record<
+  OrganizationWorkspaceGroup,
+  { filters: OrganizationWorkspaceFilters; sortBy: 'name' | 'retiredAt' }
+>
 
-/** A cursor resumes only the list it came from: the same organization, group, search and member. */
+/**
+ * A cursor resumes only the list it came from: the same organization, filters, search and member.
+ * Every group has its own filters, so a cursor never crosses groups.
+ */
 function cursorScope(
   organizationId: string,
-  query: { group: OrganizationWorkspaceGroup; search?: string; memberUserId?: string }
+  filters: OrganizationWorkspaceFilters & { search?: string }
 ) {
   return cursorScopeKey(
     cursorRoute(listOrganizationWorkspaceDirectoryContract, { id: organizationId }),
-    { group: query.group, search: query.search, memberUserId: query.memberUserId }
+    {
+      kind: filters.kind,
+      status: filters.status,
+      search: filters.search,
+      memberUserId: filters.memberUserId,
+    }
   )
 }
 
@@ -44,13 +56,12 @@ export const GET = defineInternalJsonRoute({
   mapInput: ({ params, query }) => {
     const { filters, sortBy } = GROUP_QUERIES[query.group]
     const scope = {
-      group: query.group,
+      ...filters,
       search: query.search || undefined,
       memberUserId: query.memberUserId,
     }
     return {
       organizationId: params.id,
-      ...filters,
       ...scope,
       sortBy,
       sortOrder: 'asc' as const,
