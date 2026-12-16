@@ -11,9 +11,19 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
+import {
+  isPermissionType,
+  type PermissionType,
+  permissionSatisfies,
+} from '@sim/platform-authz/predicates'
 import { PolicyChanges } from '@/ee/access-requests/components/policy-changes'
 import { ACCESS_REQUEST_STATUS_LABELS } from '@/ee/access-requests/components/status'
+import { PERMISSION_OPTIONS } from '@/ee/scim/components/options'
 import { useAccessRequestPreview, useResolveAccessRequest } from '@/hooks/queries/access-requests'
+
+function permissionLabel(permission: PermissionType): string {
+  return PERMISSION_OPTIONS.find((option) => option.value === permission)?.label ?? permission
+}
 
 interface AccessRequestReviewProps {
   organizationId: string
@@ -31,7 +41,10 @@ export function AccessRequestReview({
   const [declining, setDeclining] = useState(false)
   const [decisionReason, setDecisionReason] = useState('')
   const [newLimit, setNewLimit] = useState('')
+  const [chosenPermission, setChosenPermission] = useState<PermissionType | null>(null)
   const data = preview.isSuccess ? preview.data : undefined
+  const membership = data?.resolutionKind === 'workspace_membership' ? data.membership : null
+  const grantedPermission = chosenPermission ?? membership?.requestedPermission
   const title = data ? `${data.request.targetLabel} request` : 'Review access request'
   const parsedLimit = Number(newLimit)
   const validLimit =
@@ -52,6 +65,9 @@ export function AccessRequestReview({
               action: 'apply',
               expectedFingerprint: data.fingerprint,
               ...(data.resolutionKind === 'usage_limit' ? { newLimitCredits: parsedLimit } : {}),
+              ...(data.resolutionKind === 'workspace_membership'
+                ? { permission: grantedPermission }
+                : {}),
             },
       },
       {
@@ -60,7 +76,9 @@ export function AccessRequestReview({
             request.status === 'fulfilled'
               ? request.target.kind === 'usage_limit'
                 ? 'Credit limit increased'
-                : 'Access granted'
+                : request.target.kind === 'workspace_membership'
+                  ? 'Added to workspace'
+                  : 'Access granted'
               : `Request ${ACCESS_REQUEST_STATUS_LABELS[request.status].toLowerCase()}`
           )
           onClose()
@@ -175,6 +193,54 @@ export function AccessRequestReview({
                   )}
                 </>
               )}
+            {(data.request.status === 'pending' || data.request.status === 'fulfilled') &&
+              membership && (
+                <>
+                  <ChipModalField type='custom' title='Workspace'>
+                    <p className='break-words text-[var(--text-body)] text-sm'>
+                      {membership.workspace.name}
+                    </p>
+                  </ChipModalField>
+                  <ChipModalField
+                    type='custom'
+                    title={
+                      data.request.status === 'fulfilled'
+                        ? 'Previous permission'
+                        : 'Current permission'
+                    }
+                  >
+                    <p className='text-[var(--text-body)] text-sm'>
+                      {membership.currentPermission
+                        ? permissionLabel(membership.currentPermission)
+                        : 'No access'}
+                    </p>
+                  </ChipModalField>
+                  {pending && !declining ? (
+                    <ChipModalField
+                      type='dropdown'
+                      title='Permission'
+                      value={grantedPermission}
+                      onChange={(value) => {
+                        if (isPermissionType(value)) setChosenPermission(value)
+                      }}
+                      options={PERMISSION_OPTIONS.filter(
+                        ({ value }) =>
+                          permissionSatisfies(membership.requestedPermission, value) &&
+                          !permissionSatisfies(membership.currentPermission, value)
+                      )}
+                      align='start'
+                    />
+                  ) : (
+                    <ChipModalField type='custom' title='Permission'>
+                      <p className='text-[var(--text-body)] text-sm'>
+                        {permissionLabel(
+                          membership.appliedPermission ?? membership.requestedPermission
+                        )}
+                      </p>
+                    </ChipModalField>
+                  )}
+                </>
+              )}
             {pending && data.unavailableReason && (
               <ChipModalField type='custom' title='Current status'>
                 <p className='text-[var(--text-muted)] text-sm'>{data.unavailableReason}</p>
@@ -228,9 +294,11 @@ export function AccessRequestReview({
                     ? 'Decline request'
                     : data?.resolutionKind === 'usage_limit'
                       ? 'Increase limit'
-                      : alreadyAvailable
-                        ? 'Mark fulfilled'
-                        : 'Apply group change',
+                      : data?.resolutionKind === 'workspace_membership'
+                        ? 'Add to workspace'
+                        : alreadyAvailable
+                          ? 'Mark fulfilled'
+                          : 'Apply group change',
                 onClick: apply,
                 disabled:
                   resolveRequest.isPending ||

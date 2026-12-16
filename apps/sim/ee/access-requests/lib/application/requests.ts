@@ -5,15 +5,13 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { generateId } from '@sim/utils/id'
+import { resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
-import { and, count, eq, gte, isNull, or } from 'drizzle-orm'
+import { and, eq, isNull, or } from 'drizzle-orm'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { authorizeOrganizationAuthority } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
-import type { DbOrTx } from '@/lib/db/types'
-import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   type AccessRequestContext,
   loadAccessRequestMembership,
@@ -36,15 +34,15 @@ import {
   listAccessRequestTargets,
   loadAccessRequestCatalog,
 } from '@/ee/access-requests/lib/catalog'
+import { ACCESS_REQUEST_MAX_PENDING } from '@/ee/access-requests/lib/constants'
 import {
-  ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS,
-  ACCESS_REQUEST_MAX_PENDING,
-  ACCESS_REQUEST_SUBMISSION_WINDOW_MS,
-} from '@/ee/access-requests/lib/constants'
-import {
-  PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
-  PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
-} from '@/ee/access-requests/lib/notification-events'
+  accessRequestFilingColumns,
+  accessRequestScopeKey,
+  beginAccessRequestFiling,
+  decideAccessRequest,
+  findPendingAccessRequest,
+  insertAccessRequest,
+} from '@/ee/access-requests/lib/filing'
 import {
   evaluateAccessRequestTarget,
   loadAccessRequestPolicy,
@@ -58,11 +56,12 @@ import {
   isAccessRequestEnabled,
   readAccessRequestSettings,
 } from '@/ee/access-requests/lib/settings'
-import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import {
+  type AccessRequestScope,
   describeAccessRequestTarget,
   getAccessRequestTargetKey,
   validateAccessRequestTarget,
+  WORKSPACE_MEMBERSHIP_TARGET_KEY,
 } from '@/ee/access-requests/lib/targets'
 import type {
   AccessRequestDiscovery,
@@ -82,12 +81,6 @@ function requireOrganization(organizationId: string | null): string {
       'Access requests require an organization-owned workspace'
     )
   return organizationId
-}
-
-function accessRequestScopeKey(scope: AccessRequestScope): string {
-  return scope.kind === 'workspace'
-    ? `workspace:${scope.workspaceId}`
-    : `organization:${scope.organizationId}`
 }
 
 function memberLimitScopeKey(organizationId: string): string {
@@ -243,15 +236,6 @@ interface MutationResult {
   changed: boolean
 }
 
-function filingColumns(filer: AccessRequestFiler | null) {
-  return {
-    filedByKind: filer?.kind ?? null,
-    filedByUserId: filer?.kind === 'user' ? filer.id : null,
-    filedByApiKeyId: filer?.kind === 'organization_api_key' ? filer.id : null,
-    filedByName: filer?.name ?? null,
-  }
-}
-
 /** Who filed a request for someone else, named as at filing; null when the requester filed it. */
 async function describeFiler(
   executor: DbOrTx,
@@ -290,14 +274,7 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
     prepared,
   }): Promise<MutationResult & { closedRequest?: AccessRequestRecord }> {
     const organizationId = requireOrganization(context.organizationId)
-    if (!(await isAccessRequestEnabled(organizationId, executor)))
-      throw new ForbiddenOperationError(
-        'ACCESS_REQUESTS_DISABLED',
-        'Access requests are turned off for this organization'
-      )
-    await acquirePermissionGroupOrgLock(executor, organizationId, {
-      lockTimeoutAlreadyBounded: true,
-    })
+    await beginAccessRequestFiling(executor, organizationId)
     const catalog = prepared.catalog
     const target = validateAccessRequestTarget(input.target, catalog)
     if (!target)
@@ -333,19 +310,12 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       catalog,
       currentPolicy
     )
-    const [pending] = await executor
-      .select()
-      .from(permissionAccessRequest)
-      .where(
-        and(
-          eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, subjectUserId),
-          eq(permissionAccessRequest.scopeKey, scopeKey),
-          eq(permissionAccessRequest.targetKey, targetKey),
-          eq(permissionAccessRequest.status, 'pending')
-        )
-      )
-      .limit(1)
+    const pending = await findPendingAccessRequest(executor, {
+      organizationId,
+      requesterId: subjectUserId,
+      scopeKey,
+      targetKey,
+    })
     let pendingMembershipMatches = pending?.membershipId === requestMembershipId
     if (
       pending &&
@@ -384,21 +354,12 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
       return { request: await presentAccessRequest(executor, pending), changed: false }
     let closedRequest: AccessRequestRecord | undefined
     if (pending) {
-      const [closed] = await executor
-        .update(permissionAccessRequest)
-        .set({
-          status: 'closed',
-          decisionReason:
-            policy.state === 'allowed'
-              ? 'Access is already available.'
-              : 'Membership or the governing policy changed after this request was created.',
-          decidedAt: new Date(),
-          updatedAt: new Date(),
-        })
-        .where(eq(permissionAccessRequest.id, pending.id))
-        .returning()
-      await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-        requestId: pending.id,
+      const closed = await decideAccessRequest(executor, pending.id, {
+        status: 'closed',
+        decisionReason:
+          policy.state === 'allowed'
+            ? 'Access is already available.'
+            : 'Membership or the governing policy changed after this request was created.',
       })
       if (policy.state === 'allowed')
         return { request: await presentAccessRequest(executor, closed), changed: true }
@@ -415,43 +376,10 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
             ? 'The member already has access to this item'
             : 'The member cannot request this item'
       )
-    const [outstanding] = await executor
-      .select({ total: count() })
-      .from(permissionAccessRequest)
-      .where(
-        and(
-          eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, subjectUserId),
-          eq(permissionAccessRequest.status, 'pending')
-        )
-      )
-    if ((outstanding?.total ?? 0) >= ACCESS_REQUEST_MAX_PENDING)
-      throw new OrchestrationError(
-        'conflict',
-        `${forMember ? 'The member has' : 'You have'} ${ACCESS_REQUEST_MAX_PENDING} pending requests. Cancel an existing request before sending another.`
-      )
-    const [daily] = await executor
-      .select({ total: count() })
-      .from(permissionAccessRequest)
-      .where(
-        and(
-          eq(permissionAccessRequest.organizationId, organizationId),
-          eq(permissionAccessRequest.requesterId, subjectUserId),
-          gte(
-            permissionAccessRequest.createdAt,
-            new Date(Date.now() - ACCESS_REQUEST_SUBMISSION_WINDOW_MS)
-          )
-        )
-      )
-    if ((daily?.total ?? 0) >= ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS)
-      throw new OrchestrationError(
-        'conflict',
-        `${forMember ? 'The member has' : 'You have'} sent ${ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS} requests in the last 24 hours. Try again later.`
-      )
-    const [row] = await executor
-      .insert(permissionAccessRequest)
-      .values({
-        id: generateId(),
+    const filer = await describeFiler(executor, actor, subjectUserId)
+    const row = await insertAccessRequest(
+      executor,
+      {
         organizationId,
         requesterId: subjectUserId,
         workspaceId: requestWorkspaceId,
@@ -463,13 +391,11 @@ export const createAccessRequest = defineAuthorizedAccessRequestUseCase({
         groupId: policy.group?.permissionGroupId ?? null,
         groupName: policy.group?.groupName ?? null,
         reason: input.reason ?? '',
-        ...filingColumns(await describeFiler(executor, actor, subjectUserId)),
+        ...accessRequestFilingColumns(filer),
         requestContext: input.context ?? null,
-      })
-      .returning()
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
-      requestId: row.id,
-    })
+      },
+      forMember ? 'other' : 'self'
+    )
     return { request: await presentAccessRequest(executor, row), changed: true, closedRequest }
   },
   projectAudit: ({ result }) =>
@@ -542,6 +468,27 @@ interface CancelInput {
   scope: AccessRequestScope
   requestId: string
 }
+/** Refuses a caller who is no longer an admin of the workspace, read under their row locks. */
+async function assertWorkspaceAdmin(
+  executor: DbTransaction,
+  userId: string,
+  workspaceId: string,
+  organizationId: string
+): Promise<void> {
+  const role = await resolveEffectiveWorkspacePermission(
+    userId,
+    workspaceId,
+    organizationId,
+    executor,
+    { forUpdate: true }
+  )
+  if (role !== 'admin')
+    throw new OrchestrationError(
+      'forbidden',
+      'Only an admin of the workspace can withdraw this invitation request'
+    )
+}
+
 export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.cancel,
   scope: (input: CancelInput) => input.scope,
@@ -564,8 +511,14 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
         row.scopeKey !== memberLimitScopeKey(row.organizationId))
     )
       throw new OrchestrationError('not_found', 'Access request not found')
-    // A filer cancels with the organization's authority, which they may since have lost.
-    if (filedForAnother)
+    /**
+     * A filer cancels with the authority they filed with, which they may since have lost: an
+     * inviter withdraws a membership request as an admin of its workspace, and anyone else with
+     * the organization's.
+     */
+    if (filedForAnother && row.targetKey === WORKSPACE_MEMBERSHIP_TARGET_KEY && row.workspaceId)
+      await assertWorkspaceAdmin(executor, callerUserId, row.workspaceId, row.organizationId)
+    else if (filedForAnother)
       await authorizeOrganizationAuthority(
         principal,
         fileForMemberOperation,
@@ -574,18 +527,9 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       )
     if (row.status !== 'pending')
       return { request: await presentAccessRequest(executor, row), changed: false }
-    const [updated] = await executor
-      .update(permissionAccessRequest)
-      .set({
-        status: 'cancelled',
-        decidedBy: callerUserId,
-        decidedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(permissionAccessRequest.id, row.id))
-      .returning()
-    await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT, {
-      requestId: row.id,
+    const updated = await decideAccessRequest(executor, row.id, {
+      status: 'cancelled',
+      decidedBy: callerUserId,
     })
     return { request: await presentAccessRequest(executor, updated), changed: true }
   },

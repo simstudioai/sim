@@ -2945,6 +2945,8 @@ export const permissionAccessRequest = pgTable(
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
+    /** When a pending request lapses unresolved; null for kinds that never expire. */
+    expiresAt: timestamp('expires_at'),
   },
   (table) => ({
     pendingUnique: uniqueIndex('permission_access_request_pending_unique')
@@ -2963,6 +2965,9 @@ export const permissionAccessRequest = pgTable(
       table.createdAt,
       table.id
     ),
+    pendingExpiry: index('permission_access_request_pending_expiry_idx')
+      .on(table.expiresAt)
+      .where(sql`${table.status} = 'pending' AND ${table.expiresAt} IS NOT NULL`),
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
@@ -8677,6 +8682,7 @@ export const knowledgeConnectorPermissionImport = pgTable(
     partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
     userRows: integer('user_rows').notNull().default(0),
     projectRows: integer('project_rows').notNull().default(0),
+    readerCount: integer('reader_count').notNull().default(0),
     bytes: integer('bytes').notNull().default(0),
     completedRevision: integer('completed_revision'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -8701,6 +8707,24 @@ export const knowledgeConnectorPermissionImportIdentity = pgTable(
   (table) => ({
     pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
     subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** A compact group import stores one exact set of reader IDs per canonical project. */
+export const knowledgeConnectorPermissionImportReaders = pgTable(
+  'knowledge_connector_permission_import_readers',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    groupKey: text('group_key').notNull(),
+    userIds: text('user_ids').array().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpir_pk', columns: [table.importId, table.projectPath] }),
+    groupIdx: uniqueIndex('kcpir_group_idx').on(table.importId, table.groupKey),
+    readerIdx: index('kcpir_reader_idx').using('gin', table.userIds),
   })
 )
 

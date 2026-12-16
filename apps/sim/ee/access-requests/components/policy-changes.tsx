@@ -5,7 +5,7 @@ import { Chip, ChipModalField, Expandable, ExpandableContent } from '@sim/emcn'
 import type {
   AccessRequestPolicyChange,
   AccessRequestPreviewResponse,
-  AccessRequestTarget,
+  AccessRequestRecordTarget,
 } from '@/lib/api/contracts/access-requests'
 import { BLOCK_NAMES } from '@/lib/block-metadata/names.generated'
 import { PERMISSION_GROUP_FIELDS } from '@/lib/permission-groups/fields'
@@ -14,14 +14,14 @@ import { resolveAccessControlBlockType } from '@/lib/permission-groups/integrati
 interface PolicyChangesProps {
   changes: AccessRequestPolicyChange[]
   impact: AccessRequestPreviewResponse['impact']
-  target: AccessRequestTarget
+  target: AccessRequestRecordTarget
   targetLabel: string
 }
 
 function describePolicyItems(
   values: string[],
   configKey: AccessRequestPolicyChange['configKey'],
-  target: AccessRequestTarget,
+  target: AccessRequestRecordTarget,
   targetLabel: string
 ): ReadonlyMap<string, string> {
   const items = new Map<string, string>()
@@ -48,7 +48,7 @@ function describePolicyItems(
 export function describePolicyValue(
   value: AccessRequestPolicyChange['before'],
   configKey: AccessRequestPolicyChange['configKey'],
-  target: AccessRequestTarget,
+  target: AccessRequestRecordTarget,
   targetLabel: string
 ): string {
   if (value === null) return 'All allowed'
@@ -60,7 +60,7 @@ export function describePolicyValue(
 
 export function describePolicyChange(
   change: AccessRequestPolicyChange,
-  target: AccessRequestTarget,
+  target: AccessRequestRecordTarget,
   targetLabel: string
 ): string {
   const { before, after } = change

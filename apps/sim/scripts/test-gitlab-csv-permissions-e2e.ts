@@ -317,6 +317,16 @@ try {
     userMapping: { filename: 'users.csv', parts: 1, rowCount: 3 },
     projectPermissions: { filename: 'projects.csv', parts: 2, rowCount: 2 },
   }
+  assert.equal(
+    (
+      await importRequest('', 'POST', {
+        ...manifest,
+        projectPermissions: { ...manifest.projectPermissions, format: 'project-readers' },
+      })
+    ).status,
+    400,
+    'A single-project source must reject group reader lists before reserving an import'
+  )
   for (const field of ['userMapping', 'projectPermissions'] as const) {
     for (const counts of [
       { parts: 2, rowCount: 1 },

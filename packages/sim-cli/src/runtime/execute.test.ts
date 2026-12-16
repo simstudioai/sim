@@ -425,6 +425,7 @@ describe('workspace invitation batch outcomes', () => {
     added: [],
     failed: [],
     invitations: [],
+    requested: [],
   }
 
   function invite() {

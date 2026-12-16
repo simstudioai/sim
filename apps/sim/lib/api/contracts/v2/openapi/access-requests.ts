@@ -457,7 +457,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.preview,
       operationId: 'previewOrganizationAccessRequest',
       summary: 'Preview organization access request',
-      description: `Preview the current permission changes, affected group and audience, or member credit cap. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Preview the current permission changes, affected group and audience, member credit cap, or workspace membership. Review \`canApply\`, \`changes\`, \`impact\`, and \`fingerprint\` before resolving. Permission changes affect the entire governing group, not only the requester. A workspace membership request, filed by a workspace Admin's invitation, adds only the requester to one workspace; it expires after 30 days, and neither its requester nor its filer can resolve it. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -515,7 +515,7 @@ export const accessRequestOpenApiRoutes = [
       applicationOperation: accessRequestOperations.resolve,
       operationId: 'resolveOrganizationAccessRequest',
       summary: 'Resolve organization access request',
-      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher \`newLimitCredits\`. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Apply a reviewed request or decline it with a reason. Applying requires the preview fingerprint; changed policy or membership returns a conflict. Credit requests also require a higher \`newLimitCredits\`. Membership requests take an optional \`permission\` no higher than the one requested. Already resolved requests are returned unchanged. Requires organization Admin access, ${REVIEW_KEY}. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Access Requests'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {

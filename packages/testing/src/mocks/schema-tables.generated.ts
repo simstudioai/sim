@@ -725,6 +725,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'createdAt',
     'updatedAt',
     'decidedAt',
+    'expiresAt',
   ],
   invitation: [
     'id',
@@ -2161,11 +2162,13 @@ export const GENERATED_SCHEMA_TABLES = {
     'partDigests',
     'userRows',
     'projectRows',
+    'readerCount',
     'bytes',
     'completedRevision',
     'expiresAt',
   ],
   knowledgeConnectorPermissionImportIdentity: ['importId', 'userId', 'subjectToken'],
+  knowledgeConnectorPermissionImportReaders: ['importId', 'projectPath', 'groupKey', 'userIds'],
   knowledgeConnectorPermissionImportGrant: ['importId', 'projectPath', 'userId', 'groupKey'],
   knowledgeConnectorMember: [
     'id',

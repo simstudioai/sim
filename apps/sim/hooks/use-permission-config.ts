@@ -56,6 +56,11 @@ export interface PermissionConfigResult {
   isModelUsable: (model: string) => boolean
   isToolAllowed: (toolId: string) => boolean
   isInvitationsDisabled: boolean
+  /**
+   * Whether inviting people to this workspace is withheld. A group that withholds invitations but
+   * requires approval still lets workspace admins invite; each invitation becomes a request.
+   */
+  isWorkspaceInvitationsDisabled: boolean
   isPublicApiDisabled: boolean
   integrationAvailability: ReadonlyMap<string, IntegrationAvailabilityResponse>
   oauthServiceAvailability: ReadonlyMap<string, boolean>
@@ -156,6 +161,8 @@ export function usePermissionConfig(): PermissionConfigResult {
 
   const isInvitationsDisabled =
     Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.send')
+  const isWorkspaceInvitationsDisabled =
+    Boolean(deployment.invitationsDisabled) || !isCapabilityAllowed('invitations.workspace')
   const isPublicApiDisabled =
     Boolean(deployment.publicApiDisabled) || !isCapabilityAllowed('public_api.use')
 
@@ -180,6 +187,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       integrationAvailability: policy.availability,
       oauthServiceAvailability,
@@ -204,6 +212,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isModelUsable,
       isToolAllowed,
       isInvitationsDisabled,
+      isWorkspaceInvitationsDisabled,
       isPublicApiDisabled,
       policy.availability,
       oauthServiceAvailability,
