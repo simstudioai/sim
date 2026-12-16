@@ -116,3 +116,27 @@ describe('getChatEmbedCSPPolicy', () => {
     expect(policy).toContain("base-uri 'self'")
   })
 })
+
+describe('generateRuntimeCSP speech-to-text sources', () => {
+  afterEach(() => {
+    setEnv({ SPEECH_TO_TEXT_PROVIDER: undefined, AWS_TRANSCRIBE_REGION: undefined })
+  })
+
+  it('lets the browser reach the Transcribe Region the deployment uses', () => {
+    setEnv({ SPEECH_TO_TEXT_PROVIDER: 'aws-transcribe', AWS_TRANSCRIBE_REGION: 'us-gov-west-1' })
+    expect(generateRuntimeCSP()).toContain(
+      'wss://transcribestreaming.us-gov-west-1.amazonaws.com:8443'
+    )
+  })
+
+  it('lets the browser reach OpenAI only when the deployment chose it', () => {
+    expect(generateRuntimeCSP()).not.toContain('wss://api.openai.com')
+    setEnv({ SPEECH_TO_TEXT_PROVIDER: ' openai ' })
+    expect(generateRuntimeCSP()).toContain('wss://api.openai.com')
+  })
+
+  it('adds nothing for a Region that is no Region name', () => {
+    setEnv({ SPEECH_TO_TEXT_PROVIDER: 'aws-transcribe', AWS_TRANSCRIBE_REGION: 'x.evil.com *' })
+    expect(generateRuntimeCSP()).not.toContain('transcribestreaming')
+  })
+})

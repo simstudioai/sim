@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createLogger } from '@sim/logger'
+import {
+  connectSpeech,
+  floatTo16BitPCM,
+  SPEECH_INPUT_SAMPLE_RATE,
+  SPEECH_PROTOCOLS,
+  type SpeechConnection,
+  type SpeechSession,
+} from '@sim/speech-protocol'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { speechTokenContract } from '@/lib/api/contracts/media/speech'
 import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
-import { arrayBufferToBase64, floatTo16BitPCM } from '@/lib/speech/audio'
-import {
-  CHUNK_SEND_INTERVAL_MS,
-  ELEVENLABS_WS_URL,
-  MAX_SESSION_MS,
-  SAMPLE_RATE,
-} from '@/lib/speech/config'
+import { CHUNK_SEND_INTERVAL_MS } from '@/lib/speech/config'
 import { useVoiceSettings } from '@/hooks/queries/voice'
 
 const logger = createLogger('useSpeechToText')
@@ -26,7 +28,7 @@ export type SpeechToTextError = 'microphone-blocked' | 'microphone-unavailable' 
 
 /**
  * Maps a `getUserMedia` rejection onto {@link SpeechToTextError}. Anything that
- * is not a recognized capture failure — a token fetch, the WebSocket handshake —
+ * is not a recognized capture failure — a session request, the provider handshake —
  * falls through to the generic case.
  */
 function classifyStartError(error: unknown): SpeechToTextError {
@@ -124,7 +126,9 @@ export function useSpeechToText({
   const startingRef = useRef(false)
   const generationRef = useRef(0)
 
-  const wsRef = useRef<WebSocket | null>(null)
+  const connectionRef = useRef<SpeechConnection | null>(null)
+  /** Gives up on a connection still opening, which closing it does not report. */
+  const cancelConnectRef = useRef<(() => void) | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const processorRef = useRef<ScriptProcessorNode | null>(null)
@@ -135,7 +139,6 @@ export function useSpeechToText({
   const sendIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const sessionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stopStreamingRef = useRef<() => void>(() => {})
-  const isFirstChunkRef = useRef(true)
   const committedTextRef = useRef('')
 
   onTranscriptRef.current = onTranscript
@@ -145,8 +148,8 @@ export function useSpeechToText({
   organizationIdRef.current = organizationId
 
   const flushAudioBuffer = useCallback(() => {
-    const ws = wsRef.current
-    if (!ws || ws.readyState !== WebSocket.OPEN) return
+    const connection = connectionRef.current
+    if (!connection) return
 
     const chunks = pcmBufferRef.current
     if (chunks.length === 0) return
@@ -154,29 +157,14 @@ export function useSpeechToText({
 
     let totalLength = 0
     for (const chunk of chunks) totalLength += chunk.length
-    const merged = new Float32Array(totalLength)
+    const pcm = new Int16Array(totalLength)
     let offset = 0
     for (const chunk of chunks) {
-      merged.set(chunk, offset)
+      floatTo16BitPCM(chunk, pcm, offset)
       offset += chunk.length
     }
 
-    const pcm16 = floatTo16BitPCM(merged)
-    const message: Record<string, unknown> = {
-      message_type: 'input_audio_chunk',
-      audio_base_64: arrayBufferToBase64(pcm16),
-      sample_rate: SAMPLE_RATE,
-      commit: false,
-    }
-
-    if (isFirstChunkRef.current) {
-      isFirstChunkRef.current = false
-      if (committedTextRef.current) {
-        message.previous_text = committedTextRef.current
-      }
-    }
-
-    ws.send(JSON.stringify(message))
+    connection.sendAudio(pcm)
   }, [])
 
   const cleanup = useCallback(() => {
@@ -205,19 +193,13 @@ export function useSpeechToText({
       streamRef.current = null
     }
 
-    if (wsRef.current) {
-      if (
-        wsRef.current.readyState === WebSocket.OPEN ||
-        wsRef.current.readyState === WebSocket.CONNECTING
-      ) {
-        wsRef.current.close()
-      }
-      wsRef.current = null
-    }
+    cancelConnectRef.current?.()
+    cancelConnectRef.current = null
+    connectionRef.current?.close()
+    connectionRef.current = null
 
     pcmBufferRef.current = []
     audioLevels.fill(0)
-    isFirstChunkRef.current = true
   }, [])
 
   const startStreaming = useCallback(async () => {
@@ -227,16 +209,40 @@ export function useSpeechToText({
     setIsListening(true)
 
     try {
-      let tokenData: Awaited<ReturnType<typeof requestJson<typeof speechTokenContract>>>
+      // The microphone first: a permission prompt may take longer than a session's credential lasts.
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,
+          sampleRate: SPEECH_INPUT_SAMPLE_RATE,
+        },
+      })
+      const release = () => stream.getTracks().forEach((track) => track.stop())
+      if (generation !== generationRef.current) {
+        release()
+        return false
+      }
+      streamRef.current = stream
+
+      let session: SpeechSession
       try {
-        tokenData = await requestJson(speechTokenContract, {
-          body: organizationIdRef.current
-            ? { organizationId: organizationIdRef.current }
-            : { workspaceId: workspaceIdRef.current },
+        session = await requestJson(speechTokenContract, {
+          body: {
+            ...(organizationIdRef.current
+              ? { organizationId: organizationIdRef.current }
+              : { workspaceId: workspaceIdRef.current }),
+            protocols: [...SPEECH_PROTOCOLS],
+          },
         })
       } catch (err) {
-        if (generation !== generationRef.current) return false
+        if (generation !== generationRef.current) {
+          release()
+          return false
+        }
         if (isApiClientError(err) && err.status === 402) {
+          cleanup()
           setIsListening(false)
           onUsageLimitExceededRef.current?.(
             err.message,
@@ -244,103 +250,63 @@ export function useSpeechToText({
           )
           return false
         }
-        throw err instanceof Error ? err : new Error('Failed to get speech token')
+        throw err instanceof Error ? err : new Error('Failed to get a speech session')
       }
-
-      const token = typeof tokenData.token === 'string' ? tokenData.token : undefined
-      if (!token) throw new Error('Failed to get speech token')
-      if (generation !== generationRef.current) return false
-
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-          channelCount: 1,
-          sampleRate: SAMPLE_RATE,
-        },
-      })
-
       if (generation !== generationRef.current) {
-        stream.getTracks().forEach((track) => track.stop())
+        release()
         return false
       }
 
-      streamRef.current = stream
       sessionTimerRef.current = setTimeout(() => {
         logger.info('Voice input session reached max duration, stopping')
         stopStreamingRef.current()
-      }, MAX_SESSION_MS)
+      }, session.maxDurationMs)
 
-      const params = new URLSearchParams({
-        token,
-        model_id: 'scribe_v2_realtime',
-        audio_format: 'pcm_16000',
-        commit_strategy: 'vad',
-        vad_silence_threshold_secs: '1.0',
-      })
-
-      const ws = new WebSocket(`${ELEVENLABS_WS_URL}?${params.toString()}`)
-      wsRef.current = ws
       committedTextRef.current = ''
-      isFirstChunkRef.current = true
-
+      let ready = false
+      let connection: SpeechConnection | null = null
       await new Promise<void>((resolve, reject) => {
-        ws.onopen = () => resolve()
-        ws.onerror = () => reject(new Error('WebSocket connection failed'))
-
-        ws.onmessage = (event) => {
-          if (generation !== generationRef.current) return
-          try {
-            const msg = JSON.parse(event.data)
-
-            if (msg.message_type === 'partial_transcript' && msg.text) {
-              if (mountedRef.current) {
-                const full = committedTextRef.current
-                  ? `${committedTextRef.current} ${msg.text}`
-                  : msg.text
-                onTranscriptRef.current(full)
-              }
-            } else if (
-              (msg.message_type === 'committed_transcript' ||
-                msg.message_type === 'committed_transcript_with_timestamps') &&
-              msg.text
-            ) {
-              committedTextRef.current = committedTextRef.current
-                ? `${committedTextRef.current} ${msg.text}`
-                : msg.text
-              if (mountedRef.current) {
-                onTranscriptRef.current(committedTextRef.current)
-              }
-            } else if (
-              msg.message_type === 'error' ||
-              msg.message_type === 'auth_error' ||
-              msg.message_type === 'quota_exceeded'
-            ) {
-              logger.error('ElevenLabs STT error', { type: msg.message_type, error: msg.error })
+        cancelConnectRef.current = () => reject(new Error('Voice connection was cancelled'))
+        connection = connectSpeech(session, {
+          onReady: () => {
+            ready = true
+            resolve()
+          },
+          onPartial: (text) => {
+            if (generation !== generationRef.current || !mountedRef.current) return
+            const committed = committedTextRef.current
+            onTranscriptRef.current(committed ? `${committed} ${text}` : text)
+          },
+          onSegment: ({ text }) => {
+            if (generation !== generationRef.current || !text) return
+            const committed = committedTextRef.current
+            committedTextRef.current = committed ? `${committed} ${text}` : text
+            if (mountedRef.current) onTranscriptRef.current(committedTextRef.current)
+          },
+          onClosed: () => {
+            if (!ready) {
+              reject(new Error('Voice connection closed before it was ready'))
+              return
             }
-          } catch {
-            // Ignore non-JSON messages
-          }
-        }
-
-        ws.onclose = () => {
-          reject(new Error('Voice connection closed before it was ready'))
-          if (wsRef.current !== ws || generation !== generationRef.current) return
-          if (mountedRef.current) {
-            setIsListening(false)
-          }
-          cleanup()
-        }
+            if (connectionRef.current !== connection || generation !== generationRef.current) {
+              return
+            }
+            logger.warn('Voice connection closed by the speech-to-text service')
+            if (mountedRef.current) setIsListening(false)
+            cleanup()
+          },
+        })
+        connectionRef.current = connection
       })
+      cancelConnectRef.current = null
 
       if (generation !== generationRef.current) {
-        ws.close()
+        connectionRef.current?.close()
         stream.getTracks().forEach((track) => track.stop())
         return false
       }
 
-      const audioContext = new AudioContext({ sampleRate: SAMPLE_RATE })
+      const audioContext = new AudioContext({ sampleRate: SPEECH_INPUT_SAMPLE_RATE })
       audioContextRef.current = audioContext
 
       const source = audioContext.createMediaStreamSource(stream)
@@ -388,18 +354,7 @@ export function useSpeechToText({
     }
 
     flushAudioBuffer()
-
-    const ws = wsRef.current
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(
-        JSON.stringify({
-          message_type: 'input_audio_chunk',
-          audio_base_64: '',
-          sample_rate: SAMPLE_RATE,
-          commit: true,
-        })
-      )
-    }
+    connectionRef.current?.end()
 
     if (sendIntervalRef.current) {
       clearInterval(sendIntervalRef.current)
@@ -423,18 +378,10 @@ export function useSpeechToText({
 
     audioLevels.fill(0)
 
-    const wsToClose = wsRef.current
-    wsRef.current = null
-    if (wsToClose) {
-      setTimeout(() => {
-        if (
-          wsToClose.readyState === WebSocket.OPEN ||
-          wsToClose.readyState === WebSocket.CONNECTING
-        ) {
-          wsToClose.close()
-        }
-      }, 2000)
-    }
+    // The last words arrive after `end()`, so the connection stays open a moment for them.
+    const connectionToClose = connectionRef.current
+    connectionRef.current = null
+    if (connectionToClose) setTimeout(() => connectionToClose.close(), 2000)
 
     setIsListening(false)
   }, [cleanup, flushAudioBuffer])

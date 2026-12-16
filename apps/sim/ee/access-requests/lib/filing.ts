@@ -245,6 +245,8 @@ export async function closeSatisfiedMembershipRequestTx(
     workspaceId: string
     userId: string
     permission: PermissionType
+    /** Who gave the access, recorded as the request's decider. */
+    grantedBy: AccessRequestActor
   }
 ): Promise<void> {
   const pending = await findPendingAccessRequest(executor, {
@@ -266,6 +268,7 @@ export async function closeSatisfiedMembershipRequestTx(
   await decideAccessRequestsTx(executor, stillPending, {
     status: 'closed',
     decisionReason: 'They were given this access or more another way.',
+    decider: access.grantedBy,
   })
 }
 

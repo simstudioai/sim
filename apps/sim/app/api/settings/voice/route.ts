@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getVoiceSettingsContract } from '@/lib/api/contracts'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
-import { hasSTTService } from '@/lib/speech/config'
+import { hasSTTService } from '@/lib/speech/realtime'
 
 const voiceSettingsResponseSchema = getVoiceSettingsContract.response.schema
 

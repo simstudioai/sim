@@ -8,6 +8,7 @@ import type {
   DesktopMeetingTranscriptEvent,
 } from '@sim/desktop-bridge'
 import { createLogger } from '@sim/logger'
+import type { SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
@@ -18,12 +19,7 @@ import {
 } from '@/main/meetings/client'
 import type { MeetingOutbox, OutboxMeeting } from '@/main/meetings/outbox'
 import { MeetingUploader } from '@/main/meetings/uploader'
-import {
-  type CaptureEvent,
-  MEETING_TRACKS,
-  type NoSpeechSession,
-  type SpeechSession,
-} from '@/shared/meeting-capture'
+import { type CaptureEvent, MEETING_TRACKS, type NoSpeechSession } from '@/shared/meeting-capture'
 import { MeetingClock } from '@/shared/meeting-clock'
 
 const logger = createLogger('MeetingRecorder')

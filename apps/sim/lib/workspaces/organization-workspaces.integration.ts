@@ -64,6 +64,9 @@ beforeAll(async () => {
     CREATE TABLE knowledge_connector (
       knowledge_base_id text, detached_at timestamp, detach_reserved_bytes bigint NOT NULL DEFAULT 0
     );
+    CREATE TABLE organization_webhook_endpoint (
+      LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS
+    );
     CREATE TABLE permission_access_request (
       id text PRIMARY KEY, organization_id text, requester_id text, workspace_id text, status text,
       decision_reason text, decided_by text, decided_at timestamp, updated_at timestamp
