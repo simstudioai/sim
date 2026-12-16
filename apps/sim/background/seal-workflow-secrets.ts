@@ -21,6 +21,7 @@ const logger = createLogger('SealWorkflowSecretsTask')
 
 const MAX_BATCH_SIZE = 1000
 const MAX_PAUSE_MS = 10_000
+const READERS_DEPLOYED_ACK = 'sealed-readers-deployed'
 const MIN_BATCH_BYTES = 1024 * 1024
 const MAX_BATCH_BYTES = 256 * 1024 * 1024
 /** A run stops this long before its `maxDuration` and returns where to resume. */
@@ -53,6 +54,12 @@ export interface SealWorkflowSecretsPayload {
   pauseMs?: number
   /** Resume after this row id: the `lastId` of a run that returned `done: false`. */
   afterId?: string
+  /**
+   * Must be `sealed-readers-deployed` for any run that writes: the operator confirms every app,
+   * realtime and worker deployment reads sealed workflow secrets, as the CLI's
+   * `WORKFLOW_SECRET_SEALING_ACK` does.
+   */
+  acknowledgeReadersDeployed?: string
 }
 
 function assertIntegerInRange(name: string, value: number | undefined, min: number, max: number) {
@@ -78,8 +85,17 @@ function isDigestTarget(target: string): target is DigestTarget {
 export async function runSealWorkflowSecrets(
   payload: SealWorkflowSecretsPayload
 ): Promise<SealedJsonBackfillResult | StoredDigestBackfillResult> {
-  const { target, mode, dryRun, expectedKeyId, batchSize, maxBatchBytes, pauseMs, afterId } =
-    payload
+  const {
+    target,
+    mode,
+    dryRun,
+    expectedKeyId,
+    batchSize,
+    maxBatchBytes,
+    pauseMs,
+    afterId,
+    acknowledgeReadersDeployed,
+  } = payload
   if (mode !== 'seal' && mode !== 'unseal') throw new Error(`Unknown mode ${String(mode)}`)
   if (typeof dryRun !== 'boolean') throw new Error('dryRun must be a boolean')
   if (typeof expectedKeyId !== 'string') throw new Error('expectedKeyId must be a string')
@@ -94,6 +110,31 @@ export async function runSealWorkflowSecrets(
   if (expectedKeyId !== keyId) {
     throw new Error(`ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId}`)
   }
+  const deadline = Date.now() + RUN_BUDGET_MS
+  if (
+    !dryRun &&
+    (mode === 'seal' || isDigestTarget(target)) &&
+    acknowledgeReadersDeployed !== READERS_DEPLOYED_ACK
+  ) {
+    throw new Error(
+      `Set acknowledgeReadersDeployed to "${READERS_DEPLOYED_ACK}" only once every app, realtime and worker runs a release that reads sealed workflow secrets`
+    )
+  }
+
+  /** A hash rewrite converts to whichever form this worker writes, so `mode` does not apply. */
+  if (isDigestTarget(target)) {
+    const result = await DIGEST_TARGETS[target]({
+      dryRun,
+      batchSize,
+      pauseMs,
+      afterId,
+      deadline,
+      maxBatchBytes,
+    })
+    logger.info('Stored digest rewrite finished', { target, ...result })
+    return result
+  }
+
   const disabledReason = workflowSecretSealingDisabledReason()
   if (mode === 'seal' && disabledReason) {
     throw new Error(
@@ -102,13 +143,6 @@ export async function runSealWorkflowSecrets(
   }
   if (mode === 'unseal' && !disabledReason) {
     throw new Error('Refusing to unseal: this worker still seals workflow secrets on write')
-  }
-  const deadline = Date.now() + RUN_BUDGET_MS
-
-  if (isDigestTarget(target)) {
-    const result = await DIGEST_TARGETS[target]({ dryRun, batchSize, pauseMs, afterId, deadline })
-    logger.info('Stored digest rewrite finished', { target, ...result })
-    return result
   }
   const column = workflowSecretTarget(target)
   if (!column) throw new Error(`Unknown target ${String(target)}`)

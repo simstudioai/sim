@@ -1,10 +1,11 @@
 import { db } from '@sim/db'
 import { webhook, workflowExecutionSnapshots } from '@sim/db/schema'
+import { takeWithinBytes } from '@sim/db/sealed-json-backfill'
 import { createLogger } from '@sim/logger'
 import { getPostgresCancellationReason, getPostgresErrorCode } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { DbOrTx } from '@sim/workflow-persistence/types'
-import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import type { WorkflowState } from '@/lib/logs/types'
 import { persistedWebhookFingerprint } from '@/lib/webhooks/registration-store'
@@ -12,6 +13,8 @@ import { persistedWebhookFingerprint } from '@/lib/webhooks/registration-store'
 const logger = createLogger('StoredDigestBackfill', { enabled: true, logLevel: 'INFO' })
 
 const UNIQUE_VIOLATION = '23505'
+/** Stored (compressed) bytes one snapshot batch reads by default; a larger row is read alone. */
+const SNAPSHOT_BATCH_BYTES = 8 * 1024 * 1024
 const WRITE_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
 
 /**
@@ -42,6 +45,8 @@ export interface StoredDigestBackfillOptions {
   afterId?: string
   /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
   deadline?: number
+  /** Most stored (compressed) bytes one snapshot batch reads; a larger row is read alone. */
+  maxBatchBytes?: number
 }
 
 export interface StoredDigestBackfillResult {
@@ -157,9 +162,24 @@ export async function convertSnapshotStateHashes({
   pauseMs = 50,
   afterId = '',
   deadline,
+  maxBatchBytes = SNAPSHOT_BATCH_BYTES,
 }: StoredDigestBackfillOptions = {}): Promise<StoredDigestBackfillResult> {
   const result = emptyResult(afterId)
   for (;;) {
+    const sizes = await db
+      .select({
+        id: workflowExecutionSnapshots.id,
+        size: sql<number>`pg_column_size(${workflowExecutionSnapshots.stateData})`.mapWith(Number),
+      })
+      .from(workflowExecutionSnapshots)
+      .where(gt(workflowExecutionSnapshots.id, result.lastId))
+      .orderBy(asc(workflowExecutionSnapshots.id))
+      .limit(batchSize)
+    if (sizes.length === 0) {
+      result.done = true
+      break
+    }
+    const ids = takeWithinBytes(sizes, maxBatchBytes)
     const rows = await db
       .select({
         id: workflowExecutionSnapshots.id,
@@ -168,16 +188,11 @@ export async function convertSnapshotStateHashes({
         stateData: workflowExecutionSnapshots.stateData,
       })
       .from(workflowExecutionSnapshots)
-      .where(gt(workflowExecutionSnapshots.id, result.lastId))
+      .where(inArray(workflowExecutionSnapshots.id, ids))
       .orderBy(asc(workflowExecutionSnapshots.id))
-      .limit(batchSize)
-    if (rows.length === 0) {
-      result.done = true
-      break
-    }
     const batchStart = result.lastId
-    result.lastId = rows[rows.length - 1].id
-    result.scanned += rows.length
+    result.lastId = ids[ids.length - 1]
+    result.scanned += ids.length
 
     let changed = false
     for (const row of rows) {

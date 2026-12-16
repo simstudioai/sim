@@ -97,7 +97,10 @@ function holdsForeignEnvelope(text: string, keyId: string): boolean {
 const identifier = (name: string) => `"${name.replace(/"/g, '""')}"`
 
 /** The ids of the next batch: up to `batchSize` rows, cut where their stored bytes pass the cap. */
-function takeWithinBytes(sizes: { id: string; size: number }[], maxBatchBytes: number): string[] {
+export function takeWithinBytes(
+  sizes: { id: string; size: number }[],
+  maxBatchBytes: number
+): string[] {
   const ids: string[] = []
   let bytes = 0
   for (const { id, size } of sizes) {
@@ -159,8 +162,8 @@ export async function backfillSealedJsonColumn(
   for (;;) {
     const sizes = await sql.unsafe<{ id: string; size: number }[]>(
       `SELECT id::text AS id, pg_column_size(${column})::bigint AS size FROM ${table}
-       WHERE id > $1::${idType} AND ${column} IS NOT NULL ${filter}
-       ORDER BY id LIMIT $2`,
+       WHERE ${table}.id > $1::${idType} AND ${column} IS NOT NULL ${filter}
+       ORDER BY ${table}.id LIMIT $2`,
       [result.lastId, batchSize]
     )
     if (sizes.length === 0) {
@@ -173,7 +176,7 @@ export async function backfillSealedJsonColumn(
     )
     const rows = await sql.unsafe<StoredRow[]>(
       `SELECT id::text AS id, ${column}::text AS stored, ${blockType} AS block_type FROM ${table}
-       WHERE id = ANY($1::text[]::${idType}[]) ORDER BY id`,
+       WHERE ${table}.id = ANY($1::text[]::${idType}[]) ORDER BY ${table}.id`,
       [ids]
     )
 

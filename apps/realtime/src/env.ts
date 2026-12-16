@@ -20,8 +20,8 @@ const deploymentSettings = {
   /**
    * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`). As on the
    * app, a missing or malformed key is unusable rather than fatal: realtime starts and warns once,
-   * writes stay plaintext (`@sim/db` seals only with a usable key), and only a read of a value that
-   * really is sealed fails. A deployment without a usable key never sealed anything to read.
+   * writes stay plaintext (`@sim/db` seals only with a usable key), and a read of a value that
+   * really is sealed fails. Values another process sealed still need the key to open.
    */
   ENCRYPTION_KEY: z
     .string()
