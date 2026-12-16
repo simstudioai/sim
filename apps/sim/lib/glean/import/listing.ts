@@ -20,6 +20,7 @@ import {
   itemRelevant,
   itemRetryable,
   itemStatusNow,
+  itemWrittenVersion,
 } from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
@@ -50,6 +51,7 @@ const columns = {
   simObjectType: sourceImportItem.simObjectType,
   simObjectId: sourceImportItem.simObjectId,
   simRevision: sourceImportItem.simRevision,
+  version: itemWrittenVersion,
   conflictObjectId: sourceImportItem.conflictObjectId,
   importedAt: sourceImportItem.importedAt,
   sortCursor: preciseTimestampText(sourceImportItem.sortAt),

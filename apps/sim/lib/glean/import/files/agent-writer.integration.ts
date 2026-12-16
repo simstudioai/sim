@@ -57,7 +57,8 @@ function agent(
   return {
     kind: 'agent',
     externalId,
-    versionKey: JSON.stringify([instructions, values.leftOut]),
+    /** Whose it is is not part of it, so that a move alone is no new version. */
+    versionKey: JSON.stringify([instructions, { ...values, ownedByCaller: undefined }]),
     title: `Agent ${externalId}`,
     ownedByCaller: true,
     current: { instructions, skills: [], dependencies: [], toolsets: [], subagents: [] },
@@ -162,6 +163,21 @@ describe('an agent found to be the person’s own after all', () => {
     expect((await itemsOf(person)).a).toMatchObject({ section: 'agent', selected: false })
   })
 
+  it('stays unticked when they unticked it before any import, on either side', async () => {
+    /** One stays ticked: without any, the section would want no new agents at all. */
+    const rest = own('c')
+    await look(shared('a'), own('b'), rest)
+    await tick('a', true)
+    await tick('a', false)
+    await tick('b', false)
+    await look(shared('a'), shared('b'), rest)
+    const items = await look(own('a'), own('b'), rest)
+    expect([items.a, items.b].map(({ section, selected }) => [section, selected])).toEqual([
+      ['agent', false],
+      ['agent', false],
+    ])
+  })
+
   it('starts unticked when they want no new agents of their own', async () => {
     await look(shared('a'), own('b'))
     await changeSelection(person, { sections: [{ section: 'agent', mode: 'only_selected' }] })
@@ -240,6 +256,12 @@ describe('an agent without its instructions', () => {
     expect(after.find(({ name }) => name === 'Agent untouched.md')?.text).toContain('Plan better.')
   })
 
+  it('asks no more for an export once Glean no longer has the agent', async () => {
+    await importNow(agent('a'), own('b'))
+    await importNow(own('b'))
+    expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
+  })
+
   it('does not ask once its file is deleted', async () => {
     const [file] = await importNow(agent('a'))
     await deleteWorkspaceFile(workspaceId, file.id)
@@ -247,11 +269,29 @@ describe('an agent without its instructions', () => {
   })
 })
 
-describe('a step the person is done with', () => {
-  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') => {
-    const { [externalId]: item } = await itemsOf(person)
-    await finishStep(person, { itemId: item.id, step })
+it('tells the listing which agents are ticked, so that it looks closer at those', async () => {
+  const told: string[][] = []
+  glean.beforeDiscover = async (_, { ticked }) => {
+    told.push([...((await ticked?.()) ?? [])].sort())
   }
+  await look(own('a'), shared('b'), shared('c'))
+  await tick('c', true)
+  await look(own('a'), shared('b'), shared('c'))
+  expect(told).toEqual([[], ['a', 'c']])
+})
+
+describe('a step the person is done with', () => {
+  const seen = async (externalId: string) => {
+    const pages = await Promise.all(
+      (['agent', 'shared_agent'] as const).map((section) => listItems(person, { section }))
+    )
+    const { [externalId]: item } = await itemsOf(person)
+    const row = pages.flatMap(({ data }) => data).find(({ id }) => id === item.id)
+    if (!row?.version) throw new Error('The agent has not come over')
+    return { itemId: row.id, version: row.version }
+  }
+  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') =>
+    finishStep(person, { ...(await seen(externalId)), step })
 
   it('leaves its list, and an exported agent is then to be rebuilt', async () => {
     const before = await importNow(agent('a'), own('b'))
@@ -293,6 +333,33 @@ describe('a step the person is done with', () => {
     await finish('a', 'rebuild_agent')
     expect(await importNow(own('a', { instructions: 'Two.' }))).toHaveLength(2)
     expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+  })
+
+  it('is not taken for a version the person has not seen, in the file or in a copy', async () => {
+    const [file] = await importNow(own('a'))
+    const first = await seen('a')
+    await importNow(own('a', { versionKey: 'same file' }))
+    expect(await seen('a'), 'nothing was written').toEqual(first)
+
+    await importNow(own('a', { instructions: 'Two.' }))
+    const old = { step: 'rebuild_agent' as const }
+    await expect(finishStep(person, { ...first, ...old })).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    const second = await seen('a')
+    await edit(file.id, 'My notes')
+    expect(await seen('a'), 'an edit is no new version').toEqual(second)
+    await importNow(own('a', { instructions: 'Three.' }))
+    const third = await seen('a')
+    await importNow(own('a', { instructions: 'Four.' }))
+    for (const version of [second, third]) {
+      await expect(finishStep(person, { ...version, ...old })).rejects.toMatchObject({
+        code: 'conflict',
+      })
+    }
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+    await finish('a', 'rebuild_agent')
+    expect(await leftToDo()).toEqual({})
   })
 
   it('is harmless for an agent that is already off the list', async () => {

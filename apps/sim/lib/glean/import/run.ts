@@ -40,6 +40,7 @@ import {
   isSignInLost,
   type OpenGlean,
 } from '@/lib/glean/import/source'
+import { readTickedIds } from '@/lib/glean/import/ticking'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanCapabilities, GleanItemKind, GleanSession } from '@/lib/glean/types'
 import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
@@ -176,6 +177,7 @@ class Slice {
         page = await this.session.discover(kind, {
           cursor: listing.cursor,
           since: listing.since ? new Date(listing.since) : undefined,
+          ticked: () => readTickedIds(this.held.importId, kind),
         })
       } catch (error) {
         const { reason, refused } = gleanTrouble(error)

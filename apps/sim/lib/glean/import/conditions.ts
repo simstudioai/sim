@@ -181,11 +181,26 @@ const itemFileUntouched = stillIn(
 const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
 
 /**
+ * What tells one write of an item from the next: the revisions the import recorded for its object
+ * and for the copy beside it. Null before the first. An edit in Sim does not change it.
+ */
+export const itemWrittenVersion = sql<
+  string | null
+>`(CASE WHEN ${itemHasObject} THEN concat_ws('|', ${sourceImportItem.simRevision}, ${sourceImportItem.conflictRevision}) END)`
+
+/** An item's notes with one more mark among them, once. */
+export function notesWith(mark: string): SQL {
+  const added = JSON.stringify([mark])
+  return sql`CASE WHEN ${hasNote(mark)} THEN ${sourceImportItem.notes} ELSE ${sourceImportItem.notes} || ${added}::jsonb END`
+}
+
+/**
  * An agent in Sim that came without its instructions, so that the person has to export it from
- * Glean. Not once they have worked on its file or said that they are done.
+ * Glean. Not once Glean no longer has it, or they have worked on its file or said that they are done.
  */
 export const itemToExport = sql<boolean>`(${and(
   hasNote(NEEDS_INSTRUCTIONS),
+  isNull(sourceImportItem.goneAt),
   itemFileUntouched,
   not(hasNote(GLEAN_STEP_DONE.export_agent))
 )})`

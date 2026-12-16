@@ -81,6 +81,7 @@ export function presentItem(row: ItemRow): GleanImportItem {
         ? { type: row.simObjectType, id: row.simObjectId }
         : null,
     conflictObjectId: row.conflictObjectId,
+    version: row.version,
     importedAt: iso(row.importedAt),
   }
 }
