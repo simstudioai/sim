@@ -2844,6 +2844,27 @@ sim knowledge connectors list <knowledgeBaseId> [options]
 
 API request and response schemas: [listKnowledgeConnectors](/api-reference/knowledge-bases/listKnowledgeConnectors).
 
+### sim knowledge connectors restore
+
+Restore a deleted knowledge connector whose documents are still restorable (OAuth login or personal API key required)
+
+```bash
+sim knowledge connectors restore <knowledgeBaseId> <connectorId>
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `knowledgeBaseId` | Yes | Knowledge base that owns the connector. |
+| `connectorId` | Yes | Connector selected for the operation. |
+
+</CommandTable>
+
+API request and response schemas: [restoreKnowledgeConnector](/api-reference/knowledge-bases/restoreKnowledgeConnector).
+
 ### sim knowledge connectors sync
 
 Queue a knowledge connector synchronization (OAuth login or personal API key required)

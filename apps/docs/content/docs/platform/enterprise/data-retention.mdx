@@ -30,7 +30,7 @@ Enterprise and billing-disabled deployments retain data without an age-based exp
 3. Choose retention periods and any PII stages, entities, languages, and custom patterns.
 4. Save the policy and verify its summary in the policy list.
 
-The three UI retention fields offer **1 day**, **3 days**, **7 days**, **14 days**, **30 days**, **60 days**, **90 days**, **180 days**, **1 year**, **5 years**, or **Forever**. One year is 365 days and five years is 1,825 days. The API accepts integer hours from 24 to 43,800, or `null` for Forever.
+The UI retention fields offer **1 day**, **3 days**, **7 days**, **14 days**, **30 days**, **60 days**, **90 days**, **180 days**, **1 year**, **5 years**, or **Forever** (**Off** for disconnected documents). One year is 365 days and five years is 1,825 days. The API accepts integer hours from 24 to 43,800, or `null` for Forever.
 
 <Callout type="warn">
 Shortening a retention period makes older data eligible for permanent deletion on the next successful cleanup passes. Once removed, that data cannot be recovered by restoring the old policy.
@@ -90,6 +90,12 @@ Off by default. When set, documents uploaded to a knowledge base that nobody has
 On the review page, **Keep** restarts the period and **Remove** archives the document. A document without an answer 30 days after its first email is archived. An archived document is hidden from search, agents, and lists, still counts toward storage, and can be restored from the review page by its uploader or a workspace admin.
 
 A document added with a workspace API key or by a workflow run is attributed to the workspace's billing account, so that account receives it. When the uploader has left the workspace, has read-only access, or cannot be emailed (no address, suspended, or unsubscribed from notifications), workspace admins receive the document instead. A document nobody can be emailed about is never asked about, so it is never archived. With no email service configured, nothing is asked about or archived.
+
+### Disconnected documents
+
+Decides what happens to a knowledge base source's documents when someone removes the source and keeps them. It is **Off** by default: the documents stay as ordinary knowledge base documents. With a period set, the documents are hidden from search, agents, document lists, and exports as soon as the source is removed. The knowledge base lists the source under **Disconnected** with the date its documents will be deleted, and **Restore** reconnects the source and shows the documents again. When the period ends, the documents are permanently deleted.
+
+The period is fixed when the source is removed: changing or turning off the setting later does not move or cancel an existing deadline. Restoring requires the same knowledge base access as removing a source. Through the API, `detachedConnectorDocumentRetentionHours` sets the period, and `null` turns it off, also in a workspace override. Removing a source and deleting its documents is unaffected.
 
 ## PII redaction
 

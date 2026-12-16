@@ -15,6 +15,7 @@ import type {
 import {
   type ActiveKnowledgeConnectorReference,
   getActiveKnowledgeConnectorReference,
+  getRestorableKnowledgeConnectorReference,
 } from '@/lib/knowledge/connectors/service'
 import type { ActiveKnowledgeDocument } from '@/lib/knowledge/documents/service'
 import { getKnowledgeDocument, getKnowledgeDocumentById } from '@/lib/knowledge/documents/service'
@@ -427,16 +428,38 @@ export async function resolveActiveKnowledgeTagContext(
   }
 }
 
-export async function resolveActiveKnowledgeConnectorContext(
-  input: {
-    connectorId: string
-    knowledgeBaseId?: string
-    assertedWorkspaceId?: string
-    assertedOrganizationId?: string
-  },
+interface KnowledgeConnectorContextInput {
+  connectorId: string
+  knowledgeBaseId?: string
+  assertedWorkspaceId?: string
+  assertedOrganizationId?: string
+}
+
+export function resolveActiveKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
   principal: Principal
 ): Promise<ActiveKnowledgeConnectorContext> {
-  const connector = await getActiveKnowledgeConnectorReference(input.connectorId)
+  return resolveKnowledgeConnectorContext(input, principal, getActiveKnowledgeConnectorReference)
+}
+
+/** A connector disconnected under a restore window, which only the restore can address. */
+export function resolveRestorableKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
+  principal: Principal
+): Promise<ActiveKnowledgeConnectorContext> {
+  return resolveKnowledgeConnectorContext(
+    input,
+    principal,
+    getRestorableKnowledgeConnectorReference
+  )
+}
+
+async function resolveKnowledgeConnectorContext(
+  input: KnowledgeConnectorContextInput,
+  principal: Principal,
+  readReference: (connectorId: string) => Promise<ActiveKnowledgeConnectorReference | null>
+): Promise<ActiveKnowledgeConnectorContext> {
+  const connector = await readReference(input.connectorId)
   if (
     !connector ||
     (input.knowledgeBaseId && connector.knowledgeBaseId !== input.knowledgeBaseId)

@@ -1357,6 +1357,29 @@ sim knowledge mkdir <path>
 
 API request and response schemas: [createKnowledgeFolder](/api-reference/knowledge-bases/createKnowledgeFolder).
 
+## Other commands
+
+### Restore a deleted knowledge connector whose documents are still restorable
+
+OAuth login or personal API key required.
+
+```bash
+sim knowledge connectors restore <knowledgeBaseId> <connectorId>
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `knowledgeBaseId` | Yes | Knowledge base that owns the connector. |
+| `connectorId` | Yes | Connector selected for the operation. |
+
+</CommandTable>
+
+API request and response schemas: [restoreKnowledgeConnector](/api-reference/knowledge-bases/restoreKnowledgeConnector).
+
 ## Related docs
 
 - [Knowledge Base](/knowledgebase)

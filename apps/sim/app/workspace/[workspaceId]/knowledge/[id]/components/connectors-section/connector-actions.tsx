@@ -115,7 +115,7 @@ export function ConnectorActionFeedback({ state }: ConnectorActionFeedbackProps)
         text={
           removal.requiresDocumentDeletion
             ? 'Syncing will stop and its synced documents will be deleted from Sim.'
-            : 'Syncing will stop. Synced documents remain unless you delete them below.'
+            : "Syncing will stop. Synced documents are kept unless you delete them below. Your organization's retention policy may hide them, then delete them unless you restore this connection."
         }
         confirm={{
           label: 'Remove',

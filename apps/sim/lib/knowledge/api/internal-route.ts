@@ -171,6 +171,7 @@ export function toInternalKnowledgeConnector<
     nextSyncAt: Date | string | null
     lastMemberSyncAt: Date | string | null
     nextMemberSyncAt: Date | string | null
+    restorableUntil?: Date | string | null
     viewerMembership?: ConnectorData['viewerMembership']
   },
 >(connector: T): ConnectorData {
@@ -184,6 +185,7 @@ export function toInternalKnowledgeConnector<
     nextSyncAt: serializeNullableDate(connector.nextSyncAt),
     lastMemberSyncAt: serializeNullableDate(connector.lastMemberSyncAt),
     nextMemberSyncAt: serializeNullableDate(connector.nextMemberSyncAt),
+    restorableUntil: serializeNullableDate(connector.restorableUntil ?? null),
   })
 }
 

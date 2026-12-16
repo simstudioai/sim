@@ -43,6 +43,7 @@ export type CleanupJobType =
   | 'cleanup-soft-deletes'
   | 'cleanup-tasks'
   | 'cleanup-file-versions'
+  | 'cleanup-detached-connectors'
 
 type NonEnterprisePlan = Exclude<PlanCategory, 'enterprise'>
 
@@ -79,7 +80,15 @@ const DAY = 24
 type PlanResolutionEntry = readonly [string, PlanCategory]
 
 function getCleanupConcurrencyKey(jobType: CleanupJobType): string | undefined {
-  return jobType === 'cleanup-tasks' ? `cleanup:${jobType}` : undefined
+  return jobType === 'cleanup-tasks' || isDateSweep(jobType) ? `cleanup:${jobType}` : undefined
+}
+
+/**
+ * A job whose rows carry the expiry date they were given when the policy applied, so one run sweeps
+ * every due row: neither a workspace's plan nor its current setting moves a date already promised.
+ */
+function isDateSweep(jobType: CleanupJobType): boolean {
+  return jobType === 'cleanup-detached-connectors'
 }
 
 /**
@@ -104,6 +113,10 @@ export const CLEANUP_CONFIG = {
   'cleanup-file-versions': {
     key: 'fileVersionRetentionHours',
     defaults: { free: 30 * DAY, pro: 180 * DAY, team: 180 * DAY, enterprise: null },
+  },
+  'cleanup-detached-connectors': {
+    key: 'detachedConnectorDocumentRetentionHours',
+    defaults: { free: null, pro: null, team: null, enterprise: null },
   },
 } as const satisfies Record<CleanupJobType, CleanupJobConfig>
 
@@ -246,6 +259,9 @@ async function buildCleanupRunner(jobType: CleanupJobType): Promise<EnqueueOptio
         return (await import('@/background/cleanup-tasks')).runCleanupTasks
       case 'cleanup-file-versions':
         return (await import('@/background/cleanup-file-versions')).runCleanupFileVersions
+      case 'cleanup-detached-connectors':
+        return (await import('@/background/cleanup-detached-connectors'))
+          .runCleanupDetachedConnectors
     }
   })()
   return ((payload) => cleanupRunner(payload as CleanupJobPayload)) as EnqueueOptions['runner']
@@ -269,6 +285,11 @@ async function forEachCleanupChunk(
     failOnLookupError?: boolean
   } = {}
 ): Promise<{ chunkCount: number; workspaceCount: number }> {
+  if (isDateSweep(jobType)) {
+    if (shouldStop()) return { chunkCount: 0, workspaceCount: 0 }
+    await onChunk({ plan: 'enterprise', workspaceIds: [], retentionHours: 0, label: jobType })
+    return { chunkCount: 1, workspaceCount: 0 }
+  }
   const config = CLEANUP_CONFIG[jobType]
   const chunkCountByPlan: Partial<Record<NonEnterprisePlan, number>> = {}
   const housekeepingPlan = GLOBAL_HOUSEKEEPING_PLAN[jobType]
@@ -508,9 +529,10 @@ export async function dispatchCleanupJobs(jobType: CleanupJobType): Promise<{
    * deployment must never start expiring data on hosted defaults it never
    * chose. Retention is therefore opt-in off-hosted: the operator turns it on
    * with `DATA_RETENTION_ENABLED` (or the `ENTERPRISE_ENABLED` suite switch)
-   * after configuring the windows they want.
+   * after configuring the windows they want. A date sweep only removes what a
+   * policy already scheduled under that switch, so it runs either way.
    */
-  if (!isBillingEnabled && !isDataRetentionEnabled) {
+  if (!isBillingEnabled && !isDataRetentionEnabled && !isDateSweep(jobType)) {
     logger.info(
       'Skipping cleanup dispatch: billing is disabled and data retention is not enabled',
       { jobType }

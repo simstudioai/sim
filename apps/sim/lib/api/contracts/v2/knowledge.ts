@@ -2027,12 +2027,27 @@ const v2KnowledgeConnectorDeleteDataSchema = z
     deleted: z.literal(true).describe('Whether the connector was deleted.'),
     documentsDeleted: z.number().int().nonnegative().describe('Connector documents deleted.'),
     documentsKept: z.number().int().nonnegative().describe('Connector documents retained.'),
+    restorableUntil: nullableWireDateSchema.describe(
+      "When the retained documents are deleted unless the connector is restored first. Null when the organization's retention policy does not hold them, so they remain as standalone documents."
+    ),
   })
   .strict()
   .meta({
     id: 'V2KnowledgeConnectorDeleteData',
     title: 'Knowledge connector deletion data',
     description: 'Connector deletion acknowledgement and affected document counts.',
+  })
+
+const v2KnowledgeConnectorRestoreDataSchema = z
+  .object({
+    id: z.string().min(1).describe('Restored connector identifier.'),
+    restored: z.literal(true).describe('Whether the connector was restored.'),
+  })
+  .strict()
+  .meta({
+    id: 'V2KnowledgeConnectorRestoreData',
+    title: 'Knowledge connector restore data',
+    description: 'Acknowledgement that a disconnected connector and its documents were restored.',
   })
 
 const v2KnowledgeConnectorSyncDataSchema = z
@@ -2136,6 +2151,15 @@ const v2RestoreKnowledgeBaseBodySchema = z
     workspaceId: workspaceIdSchema.describe('Workspace that owns the knowledge base.'),
   })
   .strict()
+
+export const v2RestoreKnowledgeConnectorContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore',
+  params: v2KnowledgeConnectorParamsSchema,
+  query: noInputSchema,
+  body: v2RestoreKnowledgeBaseBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2KnowledgeConnectorRestoreDataSchema) },
+})
 
 /**
  * Restore is idempotent: restoring a knowledge base that is already active

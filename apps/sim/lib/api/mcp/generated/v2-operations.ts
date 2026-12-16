@@ -124,6 +124,7 @@ import {
   v2ListKnowledgeTagsContract,
   v2RelocateKnowledgeFolderContract,
   v2RestoreKnowledgeBaseContract,
+  v2RestoreKnowledgeConnectorContract,
   v2SearchKnowledgeContract,
   v2SyncKnowledgeConnectorContract,
   v2UpdateKnowledgeBaseContract,
@@ -1141,7 +1142,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2DeleteKnowledgeConnectorContract,
     summary: 'Delete knowledge connector',
     description:
-      'Delete a connector and optionally its synchronized documents. Documents are retained by default. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.',
+      "Delete a connector and optionally its synchronized documents. Documents are retained by default: when the organization's retention policy holds them, they are hidden until `restorableUntil` and can be brought back with the restore operation, and otherwise they remain as standalone documents. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/route').then(
@@ -2924,6 +2925,17 @@ export const V2_MCP_OPERATIONS = {
       'Restore a knowledge base and the documents and connectors archived with it. Active knowledge bases return unchanged without a new audit event. An archived workspace returns `409`; an archived containing folder moves the restored knowledge base to the workspace root. Workspace folder trees exceeding 10,000 folders return `413`.\n\nOAuth scope: `api:write`.',
     handler: () =>
       import('@/app/api/v2/knowledge/[knowledgeBaseId]/restore/route').then((route) => route.POST),
+  },
+  restoreKnowledgeConnector: {
+    contract: v2RestoreKnowledgeConnectorContract,
+    summary: 'Restore knowledge connector',
+    description:
+      "Reconnect a connector deleted while the organization's retention policy held its documents. Its documents become readable again and it resumes syncing. Fails once `restorableUntil` has passed. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:write`.",
+    workspaceKeyUnsupported: true,
+    handler: () =>
+      import(
+        '@/app/api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/restore/route'
+      ).then((route) => route.POST),
   },
   restoreTable: {
     contract: v2RestoreTableContract,

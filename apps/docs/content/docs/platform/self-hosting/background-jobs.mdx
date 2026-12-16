@@ -136,6 +136,7 @@ Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/cront
 | `cleanup-source-staging` | `/api/cron/cleanup-source-staging` | `30 * * * *` | Deletes files staged for a workspace source apply a day after last use |
 | `cleanup-sandbox-images` | `/api/cron/cleanup-sandbox-images` | `30 4 * * *` | Deletes unused prebuilt sandbox images past their retention window |
 | `cleanup-session-sandboxes` | `/api/cron/cleanup-session-sandboxes` | `*/5 * * * *` | Stops idle chat workbenches and removes finished Kubernetes sandbox pods |
+| `cleanup-detached-connectors` | `/api/cron/cleanup-detached-connectors` | `40 * * * *` | Deletes disconnected knowledge base sources whose restore window has passed |
 | `outbox-process` | `/api/webhooks/outbox/process` | `*/1 * * * *` | Completes and retries follow-up work from billing, membership, and deployment changes |
 | `workspace-file-search-dispatch` | `/api/cron/workspace-file-search-dispatch` | `*/1 * * * *` | Dispatches indexing work for workspace file search |
 | `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |

@@ -16,6 +16,7 @@ import { ConnectorMemberEnrollment } from '@/app/workspace/[workspaceId]/knowled
 import { ConnectorRecovery } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-recovery'
 import { ConnectorSyncHistory } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-history'
 import { getConnectorSyncState } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/connector-sync-state'
+import { RestorableConnectors } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/restorable-connectors'
 import { useConnectorActions } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/connectors-section/use-connector-actions'
 import { EditConnectorModal } from '@/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/edit-connector-modal'
 import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
@@ -76,6 +77,7 @@ export function ConnectorsSection({
           ))}
         </div>
       )}
+      <RestorableConnectors knowledgeBaseId={knowledgeBaseId} canEdit={canEdit} />
       {editingConnector && (
         <EditConnectorModal
           scope={scope}

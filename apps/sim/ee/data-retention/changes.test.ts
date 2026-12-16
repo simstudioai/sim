@@ -7,6 +7,7 @@ const state: RetentionState = {
   softDeleteDays: '30',
   taskCleanupDays: '90',
   unusedDocumentReviewDays: 'never',
+  detachedSourceDays: 'never',
   transcriptDays: '7',
   deletedMeetingDays: '30',
   defaultPii: { id: 'default', stages: emptyPiiStages() },

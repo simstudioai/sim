@@ -142,6 +142,8 @@ export const connectorDataSchema = z
     memberSyncConsecutiveFailures: z.number(),
     /** A mode switch left its ACL rewrite for the next member run to finish. */
     accessRewritePending: z.boolean(),
+    /** Set on a disconnected connector whose documents are hidden until this time or a restore. */
+    restorableUntil: z.string().nullable().default(null),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -253,10 +255,16 @@ const connectorDocumentsDataSchema = z.object({
 })
 export type ConnectorDocumentsData = z.output<typeof connectorDocumentsDataSchema>
 
+const listKnowledgeConnectorsQuerySchema = z.object({
+  /** `restorable` lists disconnected connectors whose documents can still be restored instead. */
+  state: z.enum(['live', 'restorable']).optional().default('live'),
+})
+
 export const listKnowledgeConnectorsContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/[id]/connectors',
   params: knowledgeBaseParamsSchema,
+  query: listKnowledgeConnectorsQuerySchema,
   response: {
     mode: 'json',
     schema: successResponseSchema(z.array(connectorDataSchema)),
@@ -408,6 +416,16 @@ export const deleteKnowledgeConnectorContract = defineRouteContract({
   path: '/api/knowledge/[id]/connectors/[connectorId]',
   params: knowledgeConnectorParamsSchema,
   query: deleteConnectorQuerySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.literal(true) }),
+  },
+})
+
+export const restoreKnowledgeConnectorContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/knowledge/[id]/connectors/[connectorId]/restore',
+  params: knowledgeConnectorParamsSchema,
   response: {
     mode: 'json',
     schema: z.object({ success: z.literal(true) }),

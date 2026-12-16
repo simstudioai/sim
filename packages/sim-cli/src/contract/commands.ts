@@ -419,6 +419,11 @@ export const CLI_CONTRACT: CliContract = {
       documentIds: { name: 'document', list: true },
     },
   },
+  restoreKnowledgeConnector: {
+    command: 'knowledge connectors restore',
+    pathArgumentNames: KNOWLEDGE_BASE_PATH_ARGUMENT,
+    describe: 'Restore a deleted knowledge connector whose documents are still restorable',
+  },
   syncKnowledgeConnector: {
     command: 'knowledge connectors sync',
     pathArgumentNames: KNOWLEDGE_BASE_PATH_ARGUMENT,
