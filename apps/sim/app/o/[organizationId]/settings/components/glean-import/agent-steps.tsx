@@ -28,6 +28,8 @@ interface StepItemProps {
 function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: StepItemProps) {
   const finish = useFinishGleanImportStep(organizationId)
   const title = item.title || 'Untitled'
+  /** Until the list is read again and it goes away. A newer version takes its place in the same row. */
+  const isFinished = finish.isSuccess && finish.variables.version === item.version
   /** Beside a file the person changed is a copy with what is new in Glean, which is what is left. */
   const copyId = item.conflictObjectId
   const files = [
@@ -60,8 +62,7 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
           variant='border'
           data-finish-step
           aria-label={`Done: ${title}`}
-          /** Once saved, it goes away as soon as the list is read again. */
-          disabled={finish.isPending || finish.isSuccess}
+          disabled={finish.isPending || isFinished}
           onClick={(event) => {
             if (!item.version) return
             onPress(event.currentTarget)
