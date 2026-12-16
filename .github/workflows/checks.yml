@@ -894,12 +894,6 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color -shellcheck= -pyflakes=
 
-      - name: Generate documentation modules for import audits
-        uses: ./.github/actions/docs-content-cache
-        with:
-          provider: ${{ vars.CI_PROVIDER }}
-          namespace: lint
-
       # Every zero-argument `check:*` script, run concurrently. The list is derived in
       # scripts/run-audits.ts, which also writes the per-audit timing table to the job
       # summary and annotates failures. Audits needing a base ref stay separate below.
@@ -928,6 +922,29 @@ jobs:
             exit 1
           fi
           echo "✅ Schema and migrations are in sync"
+
+  # Compiles and validates every docs page (frontmatter, links, media). No audit reads its output,
+  # so it runs beside lint rather than ahead of lint's audits, where it was the slowest step.
+  docs-content:
+    name: docs-content
+    needs: changes
+    runs-on: ${{ (vars.CI_PROVIDER == '' || vars.CI_PROVIDER == 'blacksmith') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    timeout-minutes: 8
+
+    steps:
+      - *checkout-mirror-depth-2
+      - *checkout-plain-depth-2
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+
+      - name: Generate and validate documentation modules
+        uses: ./.github/actions/docs-content-cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          namespace: docs-content
 
       - name: Bound documentation content cache
         if: always()
@@ -1264,7 +1281,7 @@ jobs:
   ci:
     name: ci
     needs:
-      [changes, integration, e2e, e2e-production, desktop-live, lint, type-check, test-types, test, build, e2e-build]
+      [changes, integration, e2e, e2e-production, desktop-live, lint, docs-content, type-check, test-types, test, build, e2e-build]
     if: ${{ always() }}
     runs-on: *runner-2vcpu
     timeout-minutes: 3 # p95 0.1 min, slowest 0.4
