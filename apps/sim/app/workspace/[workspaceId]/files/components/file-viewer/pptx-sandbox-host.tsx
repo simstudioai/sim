@@ -16,7 +16,6 @@ const ZOOM_WHEEL_SENSITIVITY = 0.005
 
 interface PptxSandboxHostProps {
   buffer: ArrayBuffer
-  requestId: string
   onRenderStart?: () => void
   onRenderComplete?: () => void
   onRenderError?: (error: string) => void
@@ -24,7 +23,6 @@ interface PptxSandboxHostProps {
 
 export const PptxSandboxHost = memo(function PptxSandboxHost({
   buffer,
-  requestId,
   onRenderStart,
   onRenderComplete,
   onRenderError,
@@ -53,7 +51,6 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     const controller = new AbortController()
     const sequence = ++renderSequenceRef.current
     const nextContainer = document.createElement('div')
-    nextContainer.dataset.requestId = requestId
     nextContainer.style.width = '100%'
     nextContainer.style.visibility = 'hidden'
     stage.appendChild(nextContainer)
@@ -114,7 +111,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         nextContainer.remove()
       }
     }
-  }, [buffer, requestId])
+  }, [buffer])
 
   useEffect(() => {
     return () => {

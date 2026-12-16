@@ -60,6 +60,7 @@ export const PreviewPanel = memo(function PreviewPanel({
   if (previewType === 'html')
     return (
       <HtmlPreview
+        key={fileId}
         content={content}
         isStreaming={isStreaming}
         workspaceId={workspaceId}
@@ -147,6 +148,16 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
     true
   )
 
+  /**
+   * Answers the host's check that this document survived the tab being hidden. The host is captured
+   * now because the page's own scripts may declare a global named parent.
+   */
+  const host = parent
+  window.addEventListener('message', (event) => {
+    if (event.source === host && event.data?.__simPagePing) {
+      host.postMessage({ __simPagePong: true }, '*')
+    }
+  })
 })()
 </script>`
 
@@ -208,34 +219,31 @@ export function buildHtmlPreviewDocument(
   return `<!DOCTYPE html><html data-theme="${theme}"><head>${headInjection}</head><body>${content}</body></html>`
 }
 
+const STREAM_BATCH_MS = 2000
+const TYPING_DEBOUNCE_MS = 400
+
+/** How long the frame may take to answer before it is taken for dead and remounted. */
+const FRAME_REPLY_TIMEOUT_MS = 2000
+
 /**
- * Batches iframe content updates while an agent streams. Every content change
- * replaces the srcDoc (a full document reload), so applying each chunk as it
- * arrives would reload the page several times a second; ~2s batches keep the
- * growing page readable. Off-stream, the live value passes straight through.
+ * Paces iframe content updates, since every one replaces the srcDoc (a full
+ * document reload). While an agent streams, ~2s batches keep the growing page
+ * readable; off-stream, an edit lands once typing pauses.
  */
-function useStreamBatchedValue(value: string, streaming: boolean, intervalMs: number): string {
-  const [batched, setBatched] = useState(value)
+function usePacedValue(value: string, streaming: boolean): string {
+  const [paced, setPaced] = useState(value)
   const lastAppliedAtRef = useRef(0)
   useEffect(() => {
-    if (!streaming) {
-      lastAppliedAtRef.current = 0
-      setBatched(value)
-      return
-    }
-    const elapsed = Date.now() - lastAppliedAtRef.current
-    if (elapsed >= intervalMs) {
-      lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-      return
-    }
+    const delay = streaming
+      ? Math.max(0, STREAM_BATCH_MS - (Date.now() - lastAppliedAtRef.current))
+      : TYPING_DEBOUNCE_MS
     const timer = setTimeout(() => {
       lastAppliedAtRef.current = Date.now()
-      setBatched(value)
-    }, intervalMs - elapsed)
+      setPaced(value)
+    }, delay)
     return () => clearTimeout(timer)
-  }, [value, streaming, intervalMs])
-  return streaming ? batched : value
+  }, [value, streaming])
+  return paced
 }
 
 const HtmlPreview = memo(function HtmlPreview({
@@ -253,7 +261,7 @@ const HtmlPreview = memo(function HtmlPreview({
 }) {
   const { resolvedTheme } = useTheme()
   const router = useRouter()
-  const batchedContent = useStreamBatchedValue(content, isStreaming === true, 2000)
+  const pacedContent = usePacedValue(content, isStreaming === true)
   // A SAVED sim page prefers the server-compiled document — the pptx/docx
   // model: the serve route resolves chart references (reading a table's
   // CURRENT rows under the viewer's authorization) and inlines the chart
@@ -270,7 +278,7 @@ const HtmlPreview = memo(function HtmlPreview({
     [isSavedPage, served.data]
   )
   const builtContent = buildHtmlPreviewDocument(
-    servedHtml ?? batchedContent,
+    servedHtml ?? pacedContent,
     resolvedTheme === 'dark' ? 'dark' : 'light',
     workspaceId
   )
@@ -313,14 +321,14 @@ const HtmlPreview = memo(function HtmlPreview({
   const containerRef = useRef<HTMLDivElement>(null)
   const [isRenderable, setIsRenderable] = useState(false)
   const [resumeNonce, setResumeNonce] = useState(0)
-  const pageWasHiddenRef = useRef(false)
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
+    /** Never unset: a panel collapsed to zero width keeps its frame, and the reader's place in it. */
     const updateRenderability = (width: number, height: number) => {
-      setIsRenderable(width > 0 && height > 0)
+      if (width > 0 && height > 0) setIsRenderable(true)
     }
 
     const initialRect = container.getBoundingClientRect()
@@ -336,30 +344,42 @@ const HtmlPreview = memo(function HtmlPreview({
     return () => observer.disconnect()
   }, [])
 
+  /**
+   * A browser can drop a hidden tab's frame, leaving it blank on return. Only a frame that no
+   * longer answers is remounted, since a remount loses the reader's place.
+   */
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        pageWasHiddenRef.current = true
-        return
-      }
+    let replyTimer: ReturnType<typeof setTimeout> | undefined
 
-      if (document.visibilityState === 'visible' && pageWasHiddenRef.current) {
-        pageWasHiddenRef.current = false
-        setResumeNonce((nonce) => nonce + 1)
-      }
+    const handleVisibilityChange = () => {
+      clearTimeout(replyTimer)
+      const frameWindow = iframeRef.current?.contentWindow
+      if (document.visibilityState !== 'visible' || !frameWindow) return
+      frameWindow.postMessage({ __simPagePing: true }, '*')
+      replyTimer = setTimeout(() => setResumeNonce((nonce) => nonce + 1), FRAME_REPLY_TIMEOUT_MS)
+    }
+
+    const handleFrameReply = (event: MessageEvent) => {
+      if (event.source !== iframeRef.current?.contentWindow) return
+      const data = event.data as { __simPagePong?: unknown } | null
+      if (data?.__simPagePong === true) clearTimeout(replyTimer)
     }
 
     const handlePageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
+        clearTimeout(replyTimer)
         setResumeNonce((nonce) => nonce + 1)
       }
     }
 
     document.addEventListener('visibilitychange', handleVisibilityChange)
+    window.addEventListener('message', handleFrameReply)
     window.addEventListener('pageshow', handlePageShow)
 
     return () => {
+      clearTimeout(replyTimer)
       document.removeEventListener('visibilitychange', handleVisibilityChange)
+      window.removeEventListener('message', handleFrameReply)
       window.removeEventListener('pageshow', handlePageShow)
     }
   }, [])

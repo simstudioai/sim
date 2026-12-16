@@ -2,6 +2,7 @@
 
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Music } from '@sim/emcn/icons'
+import { generateShortId } from '@sim/utils/id'
 import dynamic from 'next/dynamic'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { TEXT_PREVIEW_SIZE_MESSAGE } from '@/lib/uploads/client/text-content'
@@ -28,13 +29,14 @@ import {
 } from '@/hooks/use-file-content-source'
 import { CsvTablePreview } from './csv-table-preview'
 import { DocxPreview } from './docx-preview'
-import { resolveFileCategory } from './file-category'
+import { type FileCategory, resolveFileCategory } from './file-category'
 import { ImagePreview } from './image-preview'
 import type { PdfDocumentSource } from './pdf-viewer'
 import { PptxPreview } from './pptx-preview'
 import { PreviewPanel } from './preview-panel'
 import {
   PREVIEW_LOADING_OVERLAY,
+  PreviewEmpty,
   PreviewError,
   PreviewErrorBoundary,
   PreviewLoadingFrame,
@@ -53,6 +55,14 @@ const RichMarkdownEditor = dynamic(
   () => import('./rich-markdown-editor/rich-markdown-editor').then((m) => m.RichMarkdownEditor),
   { ssr: false, loading: () => <PreviewLoadingFrame className='flex flex-1 flex-col' /> }
 )
+
+/** Formats whose viewer renders the fetched bytes, so a file holding none never renders. */
+const DOCUMENT_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
+  'iframe-previewable',
+  'docx-previewable',
+  'pptx-previewable',
+  'xlsx-previewable',
+])
 
 interface FileViewerProps {
   file: WorkspaceFileRecord
@@ -233,6 +243,15 @@ function FileViewerContent({
     )
   }
 
+  /**
+   * Settled before the viewer mounts, so one that measures its container on mount never mounts
+   * without it. A file the agent is writing, or has not stored yet (no key), keeps its viewer's
+   * loading state.
+   */
+  if (DOCUMENT_CATEGORIES.has(category) && file.size === 0 && file.key && !isAgentEditing) {
+    return <PreviewEmpty />
+  }
+
   if (category === 'iframe-previewable') {
     return <IframePreview key={file.id} file={file} workspaceId={workspaceId} />
   }
@@ -322,21 +341,25 @@ const IframePreview = memo(function IframePreview({
 }) {
   const preview = useDocPreviewBinary(workspaceId, file)
 
-  const bufferSource = useMemo<PdfDocumentSource | null>(
-    () => (preview.data ? { kind: 'buffer', buffer: preview.data } : null),
+  /** One id per buffer: new bytes remount the viewer and clear a caught error, equal bytes do not. */
+  const pdf = useMemo<{ id: string; source: PdfDocumentSource } | null>(
+    () =>
+      preview.data
+        ? { id: generateShortId(), source: { kind: 'buffer', buffer: preview.data } }
+        : null,
     [preview.data]
   )
 
   const error = resolvePreviewError(preview.error, null)
   if (error) return <PreviewError label='PDF' error={error} />
 
-  if (!bufferSource) {
+  if (!pdf) {
     return <div className='relative flex flex-1 overflow-hidden'>{PREVIEW_LOADING_OVERLAY}</div>
   }
 
   return (
-    <PreviewErrorBoundary key={`${file.id}:${preview.dataUpdatedAt}`} label='PDF'>
-      <PdfViewerCore source={bufferSource} filename={file.name} />
+    <PreviewErrorBoundary key={pdf.id} label='PDF'>
+      <PdfViewerCore source={pdf.source} filename={file.name} />
     </PreviewErrorBoundary>
   )
 })

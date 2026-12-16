@@ -981,6 +981,33 @@ async function fetchWorkspaceFileBinary(
   return response.arrayBuffer()
 }
 
+function hasEqualBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
+  if (a === b) return true
+  if (a.byteLength !== b.byteLength) return false
+  const wordCount = Math.floor(a.byteLength / Uint32Array.BYTES_PER_ELEMENT)
+  const aWords = new Uint32Array(a, 0, wordCount)
+  const bWords = new Uint32Array(b, 0, wordCount)
+  for (let i = 0; i < wordCount; i++) {
+    if (aWords[i] !== bWords[i]) return false
+  }
+  const aTail = new Uint8Array(a, aWords.byteLength)
+  const bTail = new Uint8Array(b, bWords.byteLength)
+  return aTail.every((byte, i) => byte === bTail[i])
+}
+
+/**
+ * Structural sharing for file bytes, which React Query's default does not compare: a refetch that
+ * returns the bytes already held keeps the same buffer, so a viewer that renders from the buffer's
+ * identity keeps the reader's place.
+ */
+function keepEqualBuffer(previous: unknown, next: unknown): unknown {
+  return previous instanceof ArrayBuffer &&
+    next instanceof ArrayBuffer &&
+    hasEqualBytes(previous, next)
+    ? previous
+    : next
+}
+
 /**
  * Hook to fetch workspace file content as binary (ArrayBuffer).
  * `key` (the storage object key) is forwarded into the query key factory so that a new
@@ -1024,6 +1051,7 @@ export function useWorkspaceFileBinary(
     enabled: !!workspaceId && !!fileId && !!key && (options?.enabled ?? true),
     staleTime: WORKSPACE_FILE_BINARY_STALE_TIME,
     refetchOnWindowFocus: 'always',
+    structuralSharing: keepEqualBuffer,
     placeholderData: keepPreviousData,
     // While a generated doc is still compiling, serve returns 409. Poll (stay in
     // the loading state) until the artifact is ready instead of surfacing an
