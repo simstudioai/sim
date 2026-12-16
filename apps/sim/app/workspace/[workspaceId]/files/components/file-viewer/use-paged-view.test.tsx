@@ -17,12 +17,17 @@ let container: HTMLDivElement
 let root: Root
 let view: ReturnType<typeof usePagedView>
 
-function Viewer() {
-  view = usePagedView({ pageCount: PAGE_COUNT, contentWidth: CONTENT_WIDTH })
+interface ViewerProps {
+  pageCount?: number
+  contentWidth?: number
+}
+
+function Viewer({ pageCount = PAGE_COUNT, contentWidth = CONTENT_WIDTH }: ViewerProps) {
+  view = usePagedView({ pageCount, contentWidth, pagesVersion: pageCount })
   return (
     <div ref={view.scrollRef} data-scroll>
       <div ref={view.contentRef}>
-        {Array.from({ length: PAGE_COUNT }, (_, index) => (
+        {Array.from({ length: pageCount }, (_, index) => (
           <div key={index} data-page={index + 1} />
         ))}
       </div>
@@ -115,5 +120,23 @@ describe('usePagedView', () => {
 
     scrollTo(0)
     expect(view.toolbar.navigation.current).toBe(1)
+  })
+  it('counts the pages that are there after others replace them', () => {
+    for (let zoomOut = 0; zoomOut < 8; zoomOut++) act(() => view.toolbar.zoom.onZoomOut())
+    act(() => view.goToPage(5))
+    expect(view.toolbar.navigation.current).toBe(5)
+
+    act(() => root.render(<Viewer pageCount={2} />))
+    expect(view.toolbar.navigation.current).toBeLessThanOrEqual(2)
+  })
+
+  it('keeps the page being read where it is when replacing pages are wider', () => {
+    act(() => view.goToPage(3))
+
+    act(() => root.render(<Viewer contentWidth={CONTENT_WIDTH * 2} />))
+
+    expect(viewportTop(3)).toBeGreaterThan(0)
+    expect(viewportTop(3)).toBeLessThanOrEqual(24)
+    expect(view.toolbar.navigation.current).toBe(3)
   })
 })
