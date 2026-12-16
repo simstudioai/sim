@@ -203,9 +203,9 @@
       }
     },
     "app/(product)/o/[organizationId]/settings/[[...section]]/page.tsx": {
-      "modules": 3738,
+      "modules": 3739,
       "gateways": {
-        "apps/sim/app/(product)/o/[organizationId]/settings/_components/live-settings/live-settings-route.tsx": 891,
+        "apps/sim/app/(product)/o/[organizationId]/settings/_components/live-settings/live-settings-route.tsx": 892,
         "apps/sim/app/(product)/o/[organizationId]/settings/_components/section-registry.ts": 610,
         "apps/sim/triggers/registry.ts": 601,
         "apps/sim/blocks/registry-maps.ts": 391,
@@ -216,7 +216,7 @@
       }
     },
     "app/(product)/o/[organizationId]/settings/billing/plans/page.tsx": {
-      "modules": 2337,
+      "modules": 2338,
       "gateways": {
         "apps/sim/app/(product)/_lib/data/plans-entry.ts": 2140,
         "apps/sim/app/(product)/_lib/data/surface.ts": 2138,
