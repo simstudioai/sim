@@ -417,7 +417,9 @@ describe('organization billing overview usage', () => {
     await db
       .insert(userStats)
       .values({ id: generateId(), userId: owner.userId, currentUsageLimit: '1000' })
-    const nearId = await addMember(organizationId, 'Member Near', '90', '100')
+    // Exactly at the limit, and exactly at 80% of it: both near, neither over.
+    const atLimitId = await addMember(organizationId, 'Member At Limit', '10', '10')
+    await addMember(organizationId, 'Member Near', '4.8', '6')
     await addMember(organizationId, 'Member Over', '20', '10')
 
     const response = await getBilling(
@@ -428,10 +430,10 @@ describe('organization billing overview usage', () => {
     )
     const { data } = await response.json()
 
-    expect(data.members).toEqual([expect.objectContaining({ userId: nearId, currentUsage: 90 })])
+    expect(data.members).toEqual([expect.objectContaining({ userId: atLimitId, currentUsage: 10 })])
     // Counted on the same one-member page: the member over their limit is off it.
     await expect(
       getOrganizationBillingData(organizationId, db, { limit: 1, offset: 1 })
-    ).resolves.toMatchObject({ membersOverLimit: 1, membersNearLimit: 1 })
+    ).resolves.toMatchObject({ membersOverLimit: 1, membersNearLimit: 2 })
   })
 })

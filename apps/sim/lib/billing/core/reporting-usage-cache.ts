@@ -22,6 +22,7 @@ import {
   getBillingPeriodUsageCostByUser,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
+import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { releaseLock } from '@/lib/core/config/redis'
 import { withinDeadline } from '@/lib/core/utils/deadline'
 import type { DbClient } from '@/lib/db/types'
@@ -559,10 +560,11 @@ export function readSoftGateUsageCost(
 
 /**
  * Each user's period usage for a billing display, for `userIds` or for every user with usage in
- * the period. Any other period sums exactly on `executor`. An enterprise reporting window always
- * reads the primary: a stored per-member prefix plus the rows since its cutoff, tolerating the
- * same bounded under-count as {@link readSoftGateUsageCost}, or the whole window summed exactly
- * while Redis is unavailable or no prefix is stored. A read of some users never waits on a new
+ * the period. An enterprise reporting window read on the primary pool is a stored per-member
+ * prefix plus the rows since its cutoff, tolerating the same bounded under-count as
+ * {@link readSoftGateUsageCost}, or the whole window summed exactly while Redis is unavailable or
+ * no prefix is stored. Any other period, or a read on another executor (a replica or a
+ * transaction, which keeps its own snapshot), sums the ledger exactly on `executor`. A read of some users never waits on a new
  * prefix; a read of every user may, so its caller bounds the wait. `budgetMs` bounds this read's
  * own sums, while a prefix sum keeps the ledger's full bound and is stored for the next read.
  */
@@ -574,7 +576,7 @@ export async function readSoftMemberUsage(
   executor: DbClient = db
 ): Promise<Map<string, number>> {
   if (userIds?.length === 0) return new Map()
-  if (!isReportingPeriod(period)) {
+  if (!isReportingPeriod(period) || !isPrimaryPoolClient(executor)) {
     return getBillingPeriodUsageCostByUser(entity, period, undefined, executor, userIds, budgetMs)
   }
   const prefix = await resolveLedgerPrefix(
@@ -598,7 +600,9 @@ export async function readSoftMemberUsage(
   const wanted = userIds && new Set(userIds)
   const usage = new Map(tailUsage)
   for (const [userId, cost] of prefixUsage) {
-    if (!wanted || wanted.has(userId)) usage.set(userId, cost + (usage.get(userId) ?? 0))
+    if (wanted && !wanted.has(userId)) continue
+    // In decimal, so a member at exactly their limit is not pushed over it by float error.
+    usage.set(userId, toNumber(toDecimal(cost).plus(usage.get(userId) ?? 0)))
   }
   return usage
 }

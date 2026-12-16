@@ -114,10 +114,10 @@ function countMembersByUsageLimit(
   let overLimit = 0
   let nearLimit = 0
   for (const { userId, usageLimit } of members) {
-    const limit = Number(usageLimit ?? getFreeTierLimit())
-    const usage = usageByUser.get(userId) ?? 0
-    if (usage > limit) overLimit++
-    else if (limit > 0 && usage / limit >= 0.8) nearLimit++
+    const limit = toDecimal(usageLimit ?? getFreeTierLimit())
+    const usage = toDecimal(usageByUser.get(userId) ?? 0)
+    if (usage.gt(limit)) overLimit++
+    else if (limit.gt(0) && usage.gte(limit.times(0.8))) nearLimit++
   }
   return { overLimit, nearLimit }
 }
@@ -144,7 +144,8 @@ export async function getOrganizationMemberUsageSnapshot(
     usageByUser: billingPeriod
       ? await readOrgMemberUsage(organizationId, billingPeriod, {
           userIds: options.userIds,
-          executor,
+          // A reporting window reads the primary, where its shared per-member prefix lives.
+          executor: billingPeriod.source === 'reporting' ? db : executor,
         })
       : new Map(),
   }
@@ -252,7 +253,8 @@ export async function getOrganizationBillingData(
         ledgerBudgetMs
       ),
       readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod, ledgerBudgetMs),
-      includeCounts ? readOrgMemberLimits(organizationId, executor) : null,
+      // On the primary with the usage, so a fresh limit or member is never set against stale usage.
+      includeCounts ? readOrgMemberLimits(organizationId, db) : null,
       countPendingSeatInvitations(organizationId, executor),
     ])
     const memberUsageCounts = memberLimits && countMembersByUsageLimit(memberLimits, usageByUser)
