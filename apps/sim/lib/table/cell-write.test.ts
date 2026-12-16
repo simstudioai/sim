@@ -24,6 +24,7 @@ vi.mock('@/lib/table/rows/executions', () => ({
 vi.mock('@/lib/table/rows/service', () => tableRowsServiceMock)
 
 import { createWorkflowCellProgressWriter, writeWorkflowGroupState } from '@/lib/table/cell-write'
+import { BLOCK_FAILED_REASON } from '@/lib/table/workflow-cell-result'
 
 const mockAppendTableEvent = tableEventsMockFns.mockAppendTableEvent
 const mockUpdateRow = tableRowsServiceMockFns.mockUpdateRow
@@ -234,6 +235,12 @@ describe('writeWorkflowGroupState', () => {
 })
 
 describe('createWorkflowCellProgressWriter', () => {
+  beforeEach(() => {
+    mockDecryptSecret.mockImplementation(async (encryptedValue: string) => ({
+      decrypted: encryptedValue === 'encrypted-secret' ? 'secret-value' : encryptedValue,
+    }))
+  })
+
   it('keeps callback count and cumulative event order while bounding DB patches to each block', async () => {
     const writeProgress = vi.fn().mockResolvedValue('wrote')
     const progress = createWorkflowCellProgressWriter({
@@ -415,4 +422,43 @@ describe('createWorkflowCellProgressWriter', () => {
       })
     )
   })
+
+  /**
+   * Each block error is written to the row and sent to everyone reading the table while the run
+   * is still going, so it is made safe before it is kept.
+   */
+  it.each([
+    {
+      carrying: 'the provenance of the secret it resolved',
+      provenance: {
+        version: 1 as const,
+        complete: true,
+        entries: [{ name: 'API_KEY', encryptedValue: 'encrypted-secret' }],
+        scope: { userId: 'user-1', workspaceId: 'workspace-1' },
+      },
+      stored: 'Request to {{API_KEY}} failed',
+    },
+    { carrying: 'no provenance', provenance: undefined, stored: BLOCK_FAILED_REASON },
+  ])(
+    'keeps a failed block’s error as "$stored" when its callback carries $carrying',
+    async ({ provenance, stored }) => {
+      const writeProgress = vi.fn().mockResolvedValue('wrote')
+      const progress = createWorkflowCellProgressWriter({
+        group: GROUP,
+        writeProgress,
+        onWriteError: vi.fn(),
+      })
+
+      await progress.onBlockComplete('block-1', {
+        output: { error: 'Request to secret-value failed' },
+        displayResolvedSecretTraceProvenance: provenance,
+      })
+      await progress.waitForPendingWrites()
+
+      expect(writeProgress).toHaveBeenCalledWith(
+        expect.objectContaining({ blockErrors: { 'block-1': stored } })
+      )
+      expect(progress.getBlockErrors()).toEqual({ 'block-1': stored })
+    }
+  )
 })
