@@ -379,6 +379,28 @@ async function accessRequestEvents(type: 'access_request.created' | 'access_requ
   )
 }
 
+/** Asserts the request closed as satisfied, naming `granter` as its decider on the row and event. */
+async function expectClosedBy(requestId: string, granter: UserName) {
+  expect(await requestsFor('target')).toMatchObject([
+    {
+      id: requestId,
+      status: 'closed',
+      decisionReason: SATISFIED_REASON,
+      decidedByKind: 'user',
+      decidedBy: f.users[granter],
+    },
+  ])
+  expect(await accessRequestEvents('access_request.resolved')).toEqual([
+    {
+      accessRequest: expect.objectContaining({
+        id: requestId,
+        status: 'closed',
+        resolvedBy: { kind: 'user', id: f.users[granter] },
+      }),
+    },
+  ])
+}
+
 async function setGroupConfig(config: Record<string, unknown>) {
   await db.update(permissionGroup).set({ config }).where(eq(permissionGroup.id, f.groupId))
 }
@@ -1504,7 +1526,8 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await roleOf('target')).toBe('read')
   })
 
-  it('closes the pending request once an organization admin sets that access', async () => {
+  it('closes the pending request once an organization admin sets that access, naming them its decider', async () => {
+    await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
 
     await setWorkspaceMember.execute({
@@ -1512,39 +1535,36 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       input: { workspaceId: f.workspaceIds.main, userId: f.users.target, role: 'write' },
     })
 
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
     expect(await decidedEvents(requestId)).toHaveLength(1)
   })
 
-  it('closes the pending request once an organization admin invites the member', async () => {
+  it('closes the pending request once an organization admin invites the member, naming them its decider', async () => {
+    await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
 
     const result = await invite('orgAdmin', ['target'])
 
     expect(result.added).toEqual([emailOf('target')])
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
     expect(await decidedEvents(requestId)).toHaveLength(1)
   })
 
-  it('closes the pending request once the role editor raises the member to it, and not before', async () => {
+  it('closes the pending request once the role editor raises the member to it, naming the editor its decider', async () => {
     await grantRole('target', 'read')
-    await fileForTarget()
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
 
     await updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
       { userId: f.users.target, permissions: 'write' },
     ])
 
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
   })
 
-  it('closes the pending request once the member accepts an invitation granting it', async () => {
-    await fileForTarget()
+  it('closes the pending request once the member accepts an invitation granting it, naming the inviter its decider', async () => {
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
     const sent = await insertPendingInvitation('orgAdmin', emailOf('target'), [
       { workspaceId: f.workspaceIds.main, permission: 'admin' },
     ])
@@ -1557,9 +1577,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     })
 
     expect(accepted).toMatchObject({ success: true, acceptedWorkspaceIds: [f.workspaceIds.main] })
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
   })
 
   it('cancels the pending request when its workspace leaves the organization', async () => {

@@ -581,6 +581,7 @@ export async function updateWorkspacePermissionRecords(
             workspaceId,
             userId: update.userId,
             permission: update.permissions,
+            grantedBy: { kind: 'user', userId: actorId },
           })
         }
       }
