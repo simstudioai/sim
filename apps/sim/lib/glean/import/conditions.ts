@@ -5,6 +5,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   not,
   or,
   type SQL,
@@ -22,12 +23,22 @@ import type { GleanImportPerson } from '@/lib/glean/import/writer'
 /** Which of the sources Sim imports from this is. It is in every query that finds an import. */
 export const IMPORT_SOURCE: ImportSource = 'glean'
 
-/** A person's own import from here, the only one anything of theirs is ever found through. */
-export function ownImport({ organizationId, userId }: GleanImportPerson): SQL | undefined {
+/**
+ * Whose import it is, and who is acting. Without a scope it is the person's own. With
+ * `organization` it is the organization's, and the person is the admin who runs it.
+ */
+export interface GleanImportActor extends GleanImportPerson {
+  scope?: 'organization'
+}
+
+/** The actor's import from here, the only one anything is ever found through. */
+export function ownImport({ organizationId, userId, scope }: GleanImportActor): SQL | undefined {
   return and(
     eq(sourceImport.organizationId, organizationId),
-    eq(sourceImport.userId, userId),
-    eq(sourceImport.source, IMPORT_SOURCE)
+    eq(sourceImport.source, IMPORT_SOURCE),
+    scope === 'organization'
+      ? eq(sourceImport.scope, 'organization')
+      : eq(sourceImport.userId, userId)
   )
 }
 
@@ -93,6 +104,12 @@ export const itemUpToDate = and(
   eq(sourceImportItem.status, 'imported'),
   not(itemFailed),
   not(itemWaiting)
+)
+
+/** Neither gone from Glean nor deleted in Sim, which ends it whatever is ticked. */
+export const itemLive = and(
+  ne(sourceImportItem.status, 'deleted_in_sim'),
+  isNull(sourceImportItem.goneAt)
 )
 
 /** Literal, as in the partial index it has to match. */

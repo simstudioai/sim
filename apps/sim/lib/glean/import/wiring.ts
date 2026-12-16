@@ -16,7 +16,10 @@ export const gleanImportWiring: {
   source: GleanImportSource
   /** In the order they are brought in: what people would miss most comes first. */
   kinds: readonly GleanKindImport[]
+  /** What the organization's own import brings, with writers of their own. */
+  organizationKinds: readonly GleanKindImport[]
 } = {
   source: noGlean,
   kinds: [importWith(gleanFileWriter)],
+  organizationKinds: [],
 }

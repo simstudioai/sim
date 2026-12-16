@@ -18,7 +18,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
-import { IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
+import { type GleanImportActor, IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/source'
 import { GleanSignInError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -49,6 +49,8 @@ const workspaces: string[] = []
 
 export class FakeGlean implements GleanImportSource {
   items: GleanItem[] = []
+  /** What everyone in the organization can see, which its own import lists. */
+  organizationItems: GleanItem[] = []
   pageSize = 100
   personId = 'glean-person'
   host = 'example-be.glean.com'
@@ -66,7 +68,8 @@ export class FakeGlean implements GleanImportSource {
   isRegistered = async () => this.status !== 'not_registered'
   connection = async () => this.status
 
-  open = async () => {
+  open = async ({ scope }: GleanImportActor) => {
+    const items = () => (scope === 'organization' ? this.organizationItems : this.items)
     await this.beforeOpen()
     this.opened++
     if (this.status !== 'connected') throw new GleanSignInError(this.status)
@@ -84,19 +87,21 @@ export class FakeGlean implements GleanImportSource {
             GLEAN_ITEM_KINDS.map((kind) => [kind, { ok: true }])
           ) as Record<GleanItemKind, { ok: true }>,
         }),
-        discover: (kind: GleanItemKind, page: GleanDiscoverPage) => this.discover(kind, page),
-        read: (ref: GleanItemRef) => this.read(ref),
+        discover: (kind: GleanItemKind, page: GleanDiscoverPage) =>
+          this.discover(items(), kind, page),
+        read: (ref: GleanItemRef) => this.read(items(), ref),
       },
     }
   }
 
   private async discover(
+    items: GleanItem[],
     kind: GleanItemKind,
     page: GleanDiscoverPage
   ): Promise<GleanDiscoverResult> {
     this.discoveries.push({ kind, page })
     await this.beforeDiscover(kind, page)
-    const all = this.items.filter(
+    const all = items.filter(
       (item) =>
         item.kind === kind && (!page.since || !item.updatedAt || item.updatedAt >= page.since)
     )
@@ -111,10 +116,10 @@ export class FakeGlean implements GleanImportSource {
     })
   }
 
-  private async read(ref: GleanItemRef): Promise<GleanReadResult> {
+  private async read(items: GleanItem[], ref: GleanItemRef): Promise<GleanReadResult> {
     this.reads.push(ref.externalId)
     await this.beforeRead(ref)
-    const item = this.items.find(
+    const item = items.find(
       (candidate) => candidate.kind === ref.kind && candidate.externalId === ref.externalId
     )
     return item ? { status: 'ok', item } : { status: 'gone' }
@@ -199,12 +204,12 @@ export async function addPerson({
   return { ...person, workspaceId: withWorkspace ? await addPersonalWorkspace(person) : null }
 }
 
-export async function importOf(person: GleanImportPerson) {
+export async function importOf(person: GleanImportActor) {
   const [row] = await db.select().from(sourceImport).where(ownImport(person))
   return row
 }
 
-export async function itemsOf(person: GleanImportPerson) {
+export async function itemsOf(person: GleanImportActor) {
   const rows = await db
     .select()
     .from(sourceImportItem)

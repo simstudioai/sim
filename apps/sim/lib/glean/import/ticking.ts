@@ -1,6 +1,7 @@
 import { type SourceImportChoiceMode, sourceImportChoice, sourceImportItem } from '@sim/db/schema'
-import { eq, or, type SQL } from 'drizzle-orm'
-import type { DbOrTx } from '@/lib/db/types'
+import { and, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import {
   defaultGleanImportMode,
   type GleanImportSection,
@@ -11,7 +12,7 @@ import type { GleanItemRef } from '@/lib/glean/types'
 /**
  * Which items are ticked without being named. Something another person owns never is, unless it is
  * a document under "Shared with you": the rule is here once for items being found and once for
- * those already recorded.
+ * those already recorded. In the organization's import whose something is makes no difference.
  */
 
 /** Where documents that other people own are listed. */
@@ -37,13 +38,49 @@ export async function readModes(
 
 export function startsTicked(
   ref: Pick<GleanItemRef, 'kind' | 'ownedByCaller'>,
-  modeOf: (section: GleanImportSection) => SourceImportChoiceMode
+  modeOf: (section: GleanImportSection) => SourceImportChoiceMode,
+  scope: GleanImportActor['scope']
 ): boolean {
   const section = gleanImportSectionOf(ref.kind, ref.ownedByCaller)
-  return (ref.ownedByCaller || section === SHARED_SECTION) && ticks(modeOf(section))
+  const named = scope === 'organization' || ref.ownedByCaller || section === SHARED_SECTION
+  return named && ticks(modeOf(section))
 }
 
 /** The recorded items that ticking their whole section may tick. */
-export function tickedWithSection(): SQL | undefined {
+export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undefined {
+  if (scope === 'organization') return sql`true`
   return or(eq(sourceImportItem.ownedByCaller, true), eq(sourceImportItem.section, SHARED_SECTION))
+}
+
+/** An item of an import, ticked or not. */
+export interface GleanItemTick {
+  id: string
+  selected: boolean
+}
+
+/** Ticks single items, and answers the sections that had one unticked. The import is locked. */
+export async function tickItems(
+  tx: DbTransaction,
+  importId: string,
+  items: readonly GleanItemTick[],
+  now: Date
+): Promise<Set<string>> {
+  const unticked = new Set<string>()
+  for (const selected of [true, false]) {
+    const ids = items.filter((item) => item.selected === selected).map(({ id }) => id)
+    if (ids.length === 0) continue
+    const changed = await tx
+      .update(sourceImportItem)
+      .set({ selected, updatedAt: now })
+      .where(
+        and(
+          eq(sourceImportItem.importId, importId),
+          inArray(sourceImportItem.id, ids),
+          ne(sourceImportItem.selected, selected)
+        )
+      )
+      .returning({ section: sourceImportItem.section })
+    if (!selected) for (const { section } of changed) unticked.add(section)
+  }
+  return unticked
 }
