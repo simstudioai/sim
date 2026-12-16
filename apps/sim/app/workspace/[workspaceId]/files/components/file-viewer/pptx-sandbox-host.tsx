@@ -178,10 +178,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     if (!activeHandleRef.current || slideCount <= 0) return
     const clampedSlide = Math.min(Math.max(slideNumber, 1), slideCount)
     setCurrentSlide(clampedSlide)
-    await activeHandleRef.current.viewer.goToSlide(clampedSlide - 1, {
-      behavior: 'instant',
-      block: 'start',
-    })
+    await activeHandleRef.current.viewer.goToSlide(clampedSlide - 1)
   }
 
   return (

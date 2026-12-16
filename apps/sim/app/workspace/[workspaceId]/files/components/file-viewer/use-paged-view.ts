@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { bindPreviewWheelZoom } from '@sim/emcn'
 import {
   PREVIEW_ZOOM_MAX,
@@ -17,7 +17,7 @@ const PAGE_JUMP_MARGIN = 16
 
 interface UsePagedViewProps {
   pageCount: number
-  /** Width of the content before scaling. A zoom of 100% fits it to the viewport. */
+  /** Width to lay the content out at. A zoom of 100% then fits it to the viewport. */
   contentWidth: number
 }
 
@@ -90,13 +90,16 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
     trackCurrentPage()
   }
 
-  function zoomTo(nextZoom: number, anchorX?: number, anchorY?: number) {
-    const scroll = scrollRef.current
-    if (!scroll) return
-    zoomRef.current = nextZoom
-    setZoom(nextZoom)
-    rescale(anchorX ?? scroll.clientWidth / 2, anchorY ?? scroll.clientHeight / 2)
-  }
+  const zoomTo = useCallback(
+    (nextZoom: number, anchorX?: number, anchorY?: number) => {
+      const scroll = scrollRef.current
+      if (!scroll) return
+      zoomRef.current = nextZoom
+      setZoom(nextZoom)
+      rescale(anchorX ?? scroll.clientWidth / 2, anchorY ?? scroll.clientHeight / 2)
+    },
+    [contentWidth]
+  )
 
   const goToPage = useCallback((page: number) => {
     const scroll = scrollRef.current
@@ -109,7 +112,9 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
 
   useLayoutEffect(() => {
     const scroll = scrollRef.current
-    if (!scroll) return
+    const content = contentRef.current
+    if (!scroll || !content) return
+    content.style.width = `${contentWidth}px`
     const fitToPanel = () => {
       const width = scroll.clientWidth - 2 * PAGED_VIEW_PADDING
       /** A hidden panel measures zero; the reader's place has to survive it. */
@@ -140,15 +145,10 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
       unbindZoom()
       scroll.removeEventListener('scroll', trackCurrentPage)
     }
-  }, [contentWidth])
+  }, [zoomTo])
 
-  return {
-    scrollRef,
-    contentRef,
-    /** CSS px on screen per content px; 0 until the panel is first measured. */
-    scale: fitScale * zoom,
-    goToPage,
-    toolbar: {
+  const toolbar = useMemo(
+    () => ({
       navigation: {
         current: currentPage,
         total: pageCount,
@@ -161,9 +161,19 @@ export function usePagedView({ pageCount, contentWidth }: UsePagedViewProps) {
         canZoomOut: zoom > PREVIEW_ZOOM_MIN,
         canZoomIn: zoom < PREVIEW_ZOOM_MAX,
         onReset: () => zoomTo(1),
-        onZoomOut: () => zoomTo(zoomPreviewOut(zoomRef.current)),
-        onZoomIn: () => zoomTo(zoomPreviewIn(zoomRef.current)),
+        onZoomOut: () => zoomTo(zoomPreviewOut(zoom)),
+        onZoomIn: () => zoomTo(zoomPreviewIn(zoom)),
       },
-    },
+    }),
+    [currentPage, pageCount, zoom, goToPage, zoomTo]
+  )
+
+  return {
+    scrollRef,
+    contentRef,
+    /** CSS px on screen per content px; 0 until the panel is first measured. */
+    scale: fitScale * zoom,
+    goToPage,
+    toolbar,
   }
 }

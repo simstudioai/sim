@@ -276,6 +276,8 @@ export class PptxViewer extends EventTarget {
       const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
       this.renderSingleSlide(scale, displayWidth, displayHeight)
     } else {
+      /** A render in progress has taken the slides down, so there is nothing to scroll to yet. */
+      await this.renderChain
       this.suppressScrollChange = true
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => {
@@ -288,7 +290,7 @@ export class PptxViewer extends EventTarget {
         `[data-slide-index="${this.currentSlide}"]`
       )
       if (targetChild) {
-        targetChild.scrollIntoView(scrollOptions ?? { behavior: 'smooth', block: 'center' })
+        targetChild.scrollIntoView(scrollOptions ?? { behavior: 'instant', block: 'start' })
         this.jumpScrollTop = this.viewerOptions.scrollContainer?.scrollTop ?? null
       }
     }

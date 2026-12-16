@@ -14,6 +14,8 @@ import {
   Document as ReactPdfDocument,
   type TextContent,
 } from 'react-pdf'
+import { PdfPageCollector } from '@/lib/file-parsers/pdf-layout'
+import { readItemGeometry } from '@/lib/file-parsers/pdf-lines'
 import {
   PDF_PAGE_WIDTH,
   PdfPage,
@@ -55,10 +57,16 @@ function pageAspectRatio(page: LoadedPdfPage | null): number {
   return height / width
 }
 
+/** Words and lines as the reader sees them: pdf.js leaves some gaps to the items' positions. */
 function plainText({ items }: TextContent): string {
-  return items
-    .map((item) => ('str' in item ? `${item.str}${item.hasEOL ? '\n' : ''}` : ''))
-    .join('')
+  const collector = new PdfPageCollector()
+  for (const item of items) {
+    if ('str' in item) collector.add(item.str, readItemGeometry(item), item.hasEOL)
+  }
+  return collector
+    .finish()
+    .map((line) => line.text)
+    .join('\n')
 }
 
 interface PdfViewerCoreProps {
@@ -157,7 +165,7 @@ export const PdfViewerCore = memo(function PdfViewerCore({ buffer, filename }: P
         )}
         {/* The padding `usePagedView` measures from. */}
         <div className='mx-auto w-max p-6'>
-          <div ref={contentRef} className='relative' style={{ width: PDF_PAGE_WIDTH }}>
+          <div ref={contentRef} className='relative'>
             <ReactPdfDocument
               file={file}
               loading={null}
