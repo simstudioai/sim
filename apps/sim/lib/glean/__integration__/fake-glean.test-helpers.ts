@@ -124,6 +124,8 @@ export class FakeGlean {
   shortcuts: Record<string, unknown>[] = []
   /** Replaces one page of `listshortcuts`, asked for with this cursor. */
   shortcutsPage?: (cursor: string | undefined) => object | undefined
+  /** Answers `listshortcuts` with this status instead. */
+  shortcutsStatus?: number
   tools = [...FAKE_TOOLS]
   pageSize = 100
   token = 'token-1'
@@ -190,6 +192,10 @@ export class FakeGlean {
       return
     }
     if (request.url?.startsWith('/rest/')) {
+      if (this.shortcutsStatus) {
+        response.writeHead(this.shortcutsStatus).end()
+        return
+      }
       const reply = this.rest(request.url, message)
       if (reply) response.writeHead(200, { 'content-type': 'application/json' }).end(reply)
       else response.writeHead(404).end()

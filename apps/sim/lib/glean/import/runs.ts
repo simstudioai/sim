@@ -56,6 +56,7 @@ export type GleanRunError =
   | 'different_glean_person'
   | 'different_glean_host'
   | 'not_an_admin'
+  | 'missing_permission'
   | 'glean_unavailable'
   | 'stalled'
 
@@ -208,12 +209,15 @@ export function itemStillDue(held: GleanRunLease): SQL | undefined {
 }
 
 /**
- * What is recorded of an item Glean no longer has. The organization's forgets whose it was and
- * where it led: it may only have been hidden, and other admins read the record. Its title stays.
+ * What the organization's import forgets of an item as soon as Glean does not list it: whose it was
+ * and where it led. It may only have been hidden, and other admins read the record. Its title stays.
  */
+export const UNLISTED_VALUES = { ownerEmail: null, sourceUrl: null }
+
+/** What is recorded of an item Glean no longer has. */
 export function goneValues({ person }: GleanRunLease, now: Date) {
-  const hidden = person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null } : {}
-  return { ...hidden, goneAt: now, updatedAt: now }
+  const forgotten = person.scope === 'organization' ? UNLISTED_VALUES : {}
+  return { ...forgotten, goneAt: now, updatedAt: now }
 }
 
 /** Saves what the organization's run may write, while ticking and listing wait for the import. */

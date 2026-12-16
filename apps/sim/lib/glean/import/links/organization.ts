@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { simLink, sourceImportItem, user } from '@sim/db/schema'
-import { and, eq, inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { GleanOrganizationProblem } from '@/lib/api/contracts/glean-import'
 import { type GleanImportActor, itemLive, itemMayBeRetried } from '@/lib/glean/import/conditions'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
@@ -91,7 +91,8 @@ export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = 
   const { data, nextCursorKeys } = await listItems(actor, {
     ...page,
     section: SECTION,
-    where: and(itemLive, sql`(${isDone}) IS NOT TRUE`),
+    /** One without its address is not listed any more, whether or not it is known to be gone. */
+    where: and(itemLive, isNotNull(sourceImportItem.sourceUrl), sql`(${isDone}) IS NOT TRUE`),
   })
   const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
   const [creators, own, named] = await Promise.all([

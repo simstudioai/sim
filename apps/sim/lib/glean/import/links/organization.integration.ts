@@ -392,6 +392,46 @@ describe('what an admin sees and confirms', () => {
     )
   })
 
+  it('says that the sign-in cannot read links, instead of that there are none', async () => {
+    glean.shortcuts = [shortcut(1, 'open', null)]
+    await look()
+    glean.shortcutsStatus = 403
+    await look(await addAdmin())
+    expect(await state()).toMatchObject({
+      run: null,
+      listing: null,
+      listingError: 'missing_permission',
+    })
+  })
+
+  it.each([
+    ['one link cannot be made out', [{ ...shortcut(3, 'odd', null), id: undefined }]],
+    ['none is listed any more', []],
+  ])('forgets where a link led once it is hidden, also when %s', async (_, others) => {
+    const hidden = shortcut(1, 'secret', colleague, {
+      destinationUrl: 'https://hidden.example/',
+      createdBy: { metadata: { email: emailOf(colleague) } },
+    })
+    glean.shortcuts = [hidden]
+    await look()
+    glean.shortcuts = [{ ...hidden, unlisted: true }, ...others]
+    await look()
+    const kept = JSON.stringify(await db.select().from(sourceImportItem))
+    expect(kept).not.toContain('hidden.example')
+    expect(kept).not.toContain(emailOf(colleague))
+    expect(await toAdd()).toEqual([])
+  })
+
+  it('lists the rest beside a link whose address the database cannot hold', async () => {
+    glean.shortcuts = [
+      shortcut(1, 'odd', null, { destinationUrl: 'https://wiki.example/\u0000x' }),
+      shortcut(2, 'open', null),
+    ]
+    await bring()
+    expect(Object.keys(await simLinks())).toEqual(['open'])
+    expect(byName(await results())['go/odd'].outcome).toBe('rejected')
+  })
+
   it('refuses to confirm a listing once Glean was looked at again, even if that was cut short', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
     const listing = await look()

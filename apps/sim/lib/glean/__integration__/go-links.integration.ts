@@ -236,6 +236,25 @@ it('refuses only the link whose destination Glean left out', async () => {
   expect(await session.read(refTo(2))).toMatchObject({ status: 'ok' })
 })
 
+it.each([
+  [403, 'scopes'],
+  [404, 'does not offer'],
+])(
+  'says that links cannot be read when Glean answers %i, and not for an outage',
+  async (status, why) => {
+    const unsaid = tokensFrom({
+      getToken: async () => ({ ...(await tokensFrom().getToken('mcp')), grantedScopes: null }),
+    })
+    glean.shortcutsStatus = status
+    expect((await openSession(unsaid).probe()).readable.go_link).toEqual({
+      ok: false,
+      why: expect.stringContaining(why),
+    })
+    glean.shortcutsStatus = 400
+    expect((await openSession(unsaid).probe()).readable.go_link).toEqual({ ok: true })
+  }
+)
+
 describe('the sign-in', () => {
   it('is refreshed once when Glean refuses it', async () => {
     glean.shortcuts = mine(1)

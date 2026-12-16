@@ -261,14 +261,15 @@ describe('whose a link is and where it leads', () => {
     expect(await itemsOf(admin)).toMatchObject({ a: { ownerEmail: 'next@example.test' }, b: kept })
   })
 
-  it('is forgotten once a complete listing no longer has the link, but its title is not', async () => {
+  it('is forgotten once a listing that got to its end no longer has the link, but its title is not', async () => {
     const [admin] = await admins()
     glean.organizationItems = [owned('a'), owned('b')]
     await run(admin, 'preview')
     glean.organizationItems = [owned('b')]
     glean.changeDiscovery = (result) => ({ ...result, coverage: 'since' })
     await run(admin, 'preview')
-    expect((await itemsOf(admin)).a, 'that listing did not cover everything').toMatchObject(kept)
+    /** It did not cover everything, so the link may still be there, but it may have been hidden. */
+    expect((await itemsOf(admin)).a).toMatchObject({ ...forgotten, goneAt: null })
 
     glean.changeDiscovery = (result) => result
     await run(admin, 'preview')

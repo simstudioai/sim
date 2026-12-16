@@ -11,7 +11,13 @@ import {
   type GleanRunProgress,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
-import { type GleanRunLease, goneValues, saveProgressInTx, withRun } from '@/lib/glean/import/runs'
+import {
+  type GleanRunLease,
+  goneValues,
+  saveProgressInTx,
+  UNLISTED_VALUES,
+  withRun,
+} from '@/lib/glean/import/runs'
 import { readModes, SHARED_SECTION, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
@@ -48,7 +54,10 @@ function listedText(value: string, maxLength: number): string {
 
 /** Whose an item is, for the organization's import, where it may be anyone's. */
 function ownerEmailOf(ref: GleanItemRef, { person }: GleanRunLease): string | null {
-  const email = person.scope === 'organization' ? ref.ownerEmail?.trim() : undefined
+  const email =
+    person.scope === 'organization' && ref.ownerEmail
+      ? sanitizeForJsonb(ref.ownerEmail).trim()
+      : undefined
   return email && email.length <= EMAIL_MAX_LENGTH ? email : null
 }
 
@@ -60,7 +69,10 @@ function listedValues(ref: GleanItemRef, held: GleanRunLease, now: Date) {
     ownedByCaller: ref.ownedByCaller,
     ownerEmail: ownerEmailOf(ref, held),
     title: listedText(ref.title, TITLE_MAX_LENGTH) || 'Untitled',
-    sourceUrl: ref.sourceUrl && ref.sourceUrl.length <= URL_MAX_LENGTH ? ref.sourceUrl : null,
+    sourceUrl:
+      ref.sourceUrl && ref.sourceUrl.length <= URL_MAX_LENGTH
+        ? sanitizeForJsonb(ref.sourceUrl)
+        : null,
     previewNotes: (ref.previewNotes ?? [])
       .slice(0, MAX_PREVIEW_NOTES)
       .map((note) => listedText(note, NOTE_MAX_LENGTH)),
@@ -306,13 +318,17 @@ export async function recordPage(
     const complete = !page.hasMore
     if (complete) {
       let doubted = false
+      const missing = and(
+        eq(sourceImportItem.importId, held.importId),
+        eq(sourceImportItem.kind, kind),
+        isNull(sourceImportItem.goneAt),
+        sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
+      )
+      if (held.person.scope === 'organization') {
+        /** Also where it is not believed to be gone: hidden is reason enough. */
+        await tx.update(sourceImportItem).set(UNLISTED_VALUES).where(missing)
+      }
       if (listed.full) {
-        const missing = and(
-          eq(sourceImportItem.importId, held.importId),
-          eq(sourceImportItem.kind, kind),
-          isNull(sourceImportItem.goneAt),
-          sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
-        )
         await tx
           .update(sourceImportItem)
           .set(goneValues(held, now))

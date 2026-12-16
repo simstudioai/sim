@@ -153,6 +153,17 @@ export function createGoLinkReader(
   return {
     requiredTools: [],
 
+    async refusal() {
+      try {
+        await rest.post('listshortcuts', { pageSize: 1 }, z.unknown())
+        return null
+      } catch (error) {
+        /** Anything else may pass, and is the listing's to deal with. */
+        if (!(error instanceof GleanUnreadableError)) return null
+        return ['missing_scope', 'toolset_disabled'].includes(error.reason) ? error.detail : null
+      }
+    },
+
     async discover({ cursor }) {
       if (cursor !== undefined && !listing) {
         /** Another session's listing may have had other links, so the job has to start over. */
