@@ -24,8 +24,8 @@ const TEXT_TYPES: ReadonlySet<string | undefined> = new Set([
   'podcast',
 ])
 
-/** What Glean gives as the size of a page with nothing on it stays well under this. */
-const EMPTY_PAGE_MAX_SIZE = 200
+/** Glean counts the title and a little more in a page's size. An empty page has no more than this. */
+const EMPTY_PAGE_OVERHEAD = 64
 
 const ARTIFACT_ID = /^[\w-]+$/
 const ARTIFACT_PATH = /^\/library\/([\w-]+)\/?$/
@@ -54,6 +54,7 @@ const versionsSchema = z.object({
 const versionSchema = z.object({
   artifactId: z.string(),
   type: typeSchema.optional(),
+  name: z.string().optional(),
   files: z.array(z.looseObject({ uri: z.string().optional() })).optional(),
 })
 
@@ -118,6 +119,10 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
 
 /** Whether `read_document` says it no longer has the item, rather than that it failed. */
 export const isGoneProblem = (problemType: string) => /NOT_FOUND|DELETED/i.test(problemType)
+
+/** Whether `read_document` would say the same of the item if asked again. */
+export const isLastingProblem = (problemType: string) =>
+  isGoneProblem(problemType) || /DENIED|FORBIDDEN|PERMISSION|UNAUTHORIZED/i.test(problemType)
 
 async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
   if (!sourceUrl || !URL.canParse(sourceUrl)) {
@@ -185,7 +190,8 @@ async function readVersion(
     throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: artifactId')
   }
   const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
-  const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= EMPTY_PAGE_MAX_SIZE
+  const emptySize = Buffer.byteLength(fields.name ?? '') + EMPTY_PAGE_OVERHEAD
+  const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= emptySize
   const withoutRule = isEmpty ? '' : undefined
   const content = rule === -1 ? withoutRule : text.slice(1, rule).replace(/\n$/, '')
   return { type: fields.type, content, uris, links: answer.links }

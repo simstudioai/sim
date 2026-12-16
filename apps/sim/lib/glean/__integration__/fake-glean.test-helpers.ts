@@ -249,7 +249,7 @@ export class FakeGlean {
             `artifactId: ${artifact.id}`,
             `versions[${versions.length}]:`,
             ...versions.flatMap(({ created, updated, text, untouched }, index) => [
-              `  - contentSize: ${text === undefined ? 0 : text.length + 45}`,
+              `  - contentSize: ${text === undefined ? 0 : text.length + artifact.title.length + 22}`,
               `    createdAt: ${quote(created)}`,
               `    updatedAt: ${quote(updated)}`,
               '    createdBy:',
@@ -274,7 +274,7 @@ export class FakeGlean {
             ...files.map(
               ({ id }) => `  - uri: ${quote(`glean://artifact/${artifact.id}/file/${id}`)}`
             ),
-            `name: ${artifact.title}`,
+            `name: ${quote(artifact.title)}`,
             `revision: v${args.version}.0`,
             `type: ${artifact.type.toUpperCase()}`,
             `updatedAt: ${quote(updated)}`,

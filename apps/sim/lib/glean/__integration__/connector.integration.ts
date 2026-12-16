@@ -228,18 +228,23 @@ describe('meetings', () => {
     expect(JSON.stringify([listing, result])).not.toContain('marmalade')
   })
 
-  it('lists the same meeting under the same ID and version once its transcript is gone', async () => {
+  it('lists the same parts at the same versions once their transcript is gone, with none proven the summary', async () => {
     glean.artifacts = [summaryPart(), notesPart()]
     glean.transcripts = [transcript([SUMMARY, NOTES])]
     const before = await openSession().discover('meeting', {})
     glean.transcripts = []
     const after = await openSession().discover('meeting', {})
 
-    expect(after.refs).toEqual(before.refs)
+    const { summary, notes } = asMeeting(before.refs[0]).parts
+    expect(after.refs.map((ref) => asMeeting(ref).parts)).toEqual(
+      expect.arrayContaining([{ notes: summary }, { notes }])
+    )
+    expect(after.refs).toHaveLength(2)
   })
 
   it('changes the version when only the notes change', async () => {
     glean.artifacts = [summaryPart(), notesPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
     const before = await openSession().discover('meeting', {})
     glean.artifacts = [summaryPart(), { ...notesPart(), updated: '2026-03-05T08:00:00Z' }]
     const after = await openSession().discover('meeting', {})
@@ -331,6 +336,15 @@ describe('meetings', () => {
       scribe(id('3'), '2026-03-02T15:00:00Z', 'afternoon'),
       scribe(id('4'), '2026-03-02T15:30:00Z', SUMMARY_TEXT),
     ]
+    glean.transcripts = [
+      ['09', '1', '2'],
+      ['15', '3', '4'],
+    ].map(([hour, notes, summary]) => ({
+      ...transcript([id(notes), id(summary)]),
+      id: id(hour[1]),
+      created: `2026-03-02T${hour}:00:00Z`,
+      updated: `2026-03-02T${hour}:30:00Z`,
+    }))
     const { refs } = await openSession().discover('meeting', {})
 
     const pairs = refs.map((ref) => {
@@ -358,70 +372,27 @@ describe('meetings', () => {
     expect(refs.every((ref) => asMeeting(ref).parts.summary === undefined)).toBe(true)
   })
 
-  it('leaves a summary apart when either of two notes could be its own', async () => {
-    glean.artifacts = [
-      scribe(id('1'), '2026-03-02T09:00:00Z', 'first'),
-      scribe(id('2'), '2026-03-02T09:20:00Z', 'second'),
-      scribe(id('3'), '2026-03-02T09:50:00Z', SUMMARY_TEXT),
-    ]
-
-    expect((await openSession().discover('meeting', {})).refs).toHaveLength(3)
-  })
-
-  it('calls a lone part the notes unless it is Glean’s summary, whatever headings it has', async () => {
-    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:00Z', '# Action items\nPrivate thought')]
-    const [notes] = (await openSession().discover('meeting', {})).refs
-    expect(asMeeting(notes).parts).toEqual({
-      notes: expect.objectContaining({ externalId: NOTES }),
-    })
-
-    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
-    glean.transcripts = [transcript([NOTES])]
-    const [opened] = (await openSession().discover('meeting', {})).refs
-    expect(asMeeting(opened).parts.summary).toBeUndefined()
-
+  it('calls a part the notes, whatever headings it has, when its transcript is gone for good', async () => {
     glean.artifacts = [summaryPart()]
-    glean.transcripts = []
-    const [summary] = (await openSession().discover('meeting', {})).refs
-    expect(asMeeting(summary).parts.summary?.externalId).toBe(SUMMARY)
-  })
-
-  it('knows a summary by its full text when the search result does not show enough of it', async () => {
-    const truncated = { ...summaryPart(), snippet: 'We chose the blue boat.…' }
-    glean.artifacts = [truncated]
-    const session = openSession()
-    const [ref] = (await session.discover('meeting', {})).refs
-    const result = await session.read(ref)
-
-    expect(result).toMatchObject({
-      status: 'ok',
-      item: {
-        externalId: SUMMARY,
-        versionKey: ref.versionKey,
-        parts: { summary: { ...asMeeting(ref).parts.notes, markdown: SUMMARY_TEXT } },
-      },
-    })
-    expect(JSON.stringify(result)).not.toContain('"notes"')
-
-    // However the part is called in a listing, it is the same meeting at the same version.
-    expect((await openSession().discover('meeting', {})).refs).toEqual([ref])
-    glean.artifacts = [summaryPart()]
-    const [shown] = (await openSession().discover('meeting', {})).refs
-    expect(asMeeting(shown).parts.summary).toEqual(asMeeting(ref).parts.notes)
-    expect([shown.externalId, shown.versionKey]).toEqual([ref.externalId, ref.versionKey])
-  })
-
-  it('keeps notes the notes when their full text is no summary either', async () => {
-    glean.artifacts = [{ ...notesPart(), snippet: 'Ask Kim…' }]
-    const session = openSession()
-    const [ref] = (await session.discover('meeting', {})).refs
-
-    const result = await session.read(ref)
-    expect(result).toMatchObject({
-      status: 'ok',
-      item: { parts: { notes: { markdown: 'Ask Kim about paint' } } },
-    })
-    expect(result).not.toHaveProperty('item.parts.summary')
+    for (const problem of ['DOC_ID_NOT_FOUND', 'PERMISSION_DENIED']) {
+      glean.transcripts = [transcript([SUMMARY])]
+      glean.overrides.set('read_document', ({ urls }) =>
+        toolText(
+          `documents[1]{problemType,url}:\n  ${problem},${JSON.stringify((urls as string[])[0])}`
+        )
+      )
+      const session = openSession()
+      const { refs, coverage } = await session.discover('meeting', {})
+      expect(coverage).toBe('since')
+      expect(refs.map((ref) => asMeeting(ref).parts)).toEqual([
+        { notes: expect.objectContaining({ externalId: SUMMARY }) },
+      ])
+      const result = await session.read(refs[0])
+      if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
+      expect(result.item.parts).toEqual({
+        notes: expect.objectContaining({ markdown: SUMMARY_TEXT }),
+      })
+    }
   })
 
   it('lists a part that only its transcript names, and the same one once search finds it', async () => {
@@ -617,7 +588,8 @@ describe('meetings', () => {
   })
 
   it('reads a summary beside an empty page of notes that Glean has no document for', async () => {
-    const empty = { ...notesPart(), text: '', unlisted: true, pageless: true }
+    const title = 'Harbour review '.repeat(20).trim()
+    const empty = { ...notesPart(), title, text: '', unlisted: true, pageless: true }
     glean.transcripts = [transcript([SUMMARY, NOTES])]
     glean.artifacts = [summaryPart(), empty]
     const session = openSession()
@@ -636,7 +608,7 @@ describe('meetings', () => {
   })
 
   it('does not take a page for empty when Glean leaves out the text it has', async () => {
-    glean.artifacts = [{ ...notesPart(), text: 'Paint. '.repeat(50), pageless: true }]
+    glean.artifacts = [{ ...notesPart(), text: 'Paint. '.repeat(10), pageless: true }]
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('get_artifact_version', () =>
       toolText(`artifactId: ${NOTES}\ntype: scribe\nversion: 1`)
@@ -981,11 +953,8 @@ describe('meetings', () => {
     it('takes a summary the person edited for the summary alone', async () => {
       const edited = `${SUMMARY_TEXT}\n\nAnd green`
       const listed = { unlisted: false, pageless: false, text: edited }
-      for (const [transcripts, first] of [
-        [[], SUMMARY_TEXT],
-        [[transcript([SUMMARY])], 'This one was too short'],
-      ] as const) {
-        glean.transcripts = [...transcripts]
+      glean.transcripts = [transcript([SUMMARY])]
+      for (const first of [SUMMARY_TEXT, 'This one was too short']) {
         glean.artifacts = [
           {
             ...summaryPart(),
@@ -1044,38 +1013,33 @@ describe('meetings', () => {
     expect(refs.every((ref) => asMeeting(ref).parts.summary === undefined)).toBe(true)
   })
 
-  it('does not call a listing whole when it could not read a transcript', async () => {
-    glean.artifacts = [summaryPart()]
+  it('holds back what may be of a transcript it could not open, until it can', async () => {
+    const other = scribe(id('1'), '2026-03-02T14:00:00Z', 'other', 'Another meeting')
+    glean.artifacts = [summaryPart(), notesPart(), other]
     glean.transcripts = [transcript([SUMMARY, NOTES])]
-    glean.overrides.set('read_document', (args) =>
+    glean.overrides.set('read_document', ({ urls }) =>
       toolText(
-        `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((args.urls as string[])[0])}`
+        `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((urls as string[])[0])}`
       )
     )
     const unread = await openSession().discover('meeting', {})
-    expect(unread.refs).toHaveLength(1)
+    expect(unread.refs.map(({ externalId }) => externalId)).toEqual([id('1')])
     expect(unread.coverage).toBe('since')
+
+    glean.overrides.clear()
+    const read = await openSession().discover('meeting', {})
+    expect(read.coverage).toBe('full')
+    expect(read.refs.map((ref) => asMeeting(ref).parts)).toContainEqual({
+      summary: expect.objectContaining({ externalId: SUMMARY }),
+      notes: expect.objectContaining({ externalId: NOTES }),
+    })
   })
 
   it('keeps notes that read as a summary private under a title of their own', async () => {
     const own = scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')
     glean.artifacts = [{ ...own, title: 'Renamed' }]
     glean.transcripts = [transcript([NOTES])]
-    const session = openSession()
-    const [ref] = (await session.discover('meeting', {})).refs
-    const result = await session.read(ref)
-    if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
-    expect(Object.keys(result.item.parts)).toEqual(['notes'])
-  })
-
-  it('keeps notes that read as a summary private when their transcript could not be read', async () => {
-    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
-    glean.transcripts = [transcript([NOTES])]
-    glean.overrides.set('read_document', ({ urls }) =>
-      toolText(
-        `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((urls as string[])[0])}`
-      )
-    )
+    glean.tools = glean.tools.filter((tool) => tool !== 'list_artifact_versions')
     const session = openSession()
     const [ref] = (await session.discover('meeting', {})).refs
     const result = await session.read(ref)
@@ -1108,7 +1072,8 @@ describe('meetings', () => {
   it('knows a summary written just as the next meeting starts', async () => {
     glean.artifacts = [{ ...summaryPart(), snippet: 'We chose the blue boat.…' }]
     glean.transcripts = [
-      { ...transcript([]), title: 'Paint review', created: summaryPart().created },
+      transcript([SUMMARY]),
+      { ...transcript([]), id: id('9'), title: 'Paint review', created: summaryPart().created },
     ]
     const session = openSession()
     const [ref] = (await session.discover('meeting', {})).refs
@@ -1117,6 +1082,28 @@ describe('meetings', () => {
       status: 'ok',
       item: { parts: { summary: { externalId: SUMMARY } } },
     })
+  })
+
+  it.each([
+    ['opened with a recording that ended at once', '2026-03-02T10:00:00Z', '2026-03-02T10:00:02Z'],
+    ['made some time after the recording', '2026-03-02T10:40:00Z', '2026-03-02T10:30:09Z'],
+  ])('keeps a lone part the notes when it was %s', async (_name, created, ended) => {
+    glean.artifacts = [scribe(NOTES, created, SUMMARY_TEXT)]
+    glean.transcripts = [{ ...transcript([NOTES]), updated: ended }]
+    const [ref] = (await openSession().discover('meeting', {})).refs
+    expect(Object.keys(asMeeting(ref).parts)).toEqual(['notes'])
+  })
+
+  it('takes a summary that was slow to come, beside the notes, and not a page made much later', async () => {
+    for (const [created, parts] of [
+      ['2026-03-02T10:32:00Z', [['summary', 'notes']]],
+      ['2026-03-02T12:00:00Z', [['notes'], ['notes']]],
+    ] as const) {
+      glean.artifacts = [notesPart(), scribe(SUMMARY, created, SUMMARY_TEXT)]
+      glean.transcripts = [transcript([SUMMARY, NOTES])]
+      const { refs } = await openSession().discover('meeting', {})
+      expect(refs.map((ref) => Object.keys(asMeeting(ref).parts))).toEqual(parts)
+    }
   })
 
   it('keeps the parts a transcript told apart, whatever heading the notes have', async () => {
@@ -1150,6 +1137,7 @@ describe('meetings', () => {
       scribe(id('1'), '2026-03-02T10:20:00Z', 'other', 'Another meeting'),
       notesPart(),
     ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
     const { refs } = await openSession().discover('meeting', {})
 
     expect(refs.map(({ externalId }) => externalId).sort()).toEqual([id('1'), SUMMARY])
@@ -1157,6 +1145,7 @@ describe('meetings', () => {
 
   it('reads the part that is left, and reports the meeting gone when neither is', async () => {
     glean.artifacts = [summaryPart(), notesPart()]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
     const session = openSession()
     const [ref] = (await session.discover('meeting', {})).refs
 
