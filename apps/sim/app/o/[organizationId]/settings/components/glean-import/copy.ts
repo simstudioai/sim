@@ -15,6 +15,7 @@ export const IMPORTED_SECTIONS = [
   'artifact',
   'shared_artifact',
   'go_link',
+  'memory',
 ] as const satisfies readonly GleanImportSection[]
 
 export type ImportedSection = (typeof IMPORTED_SECTIONS)[number]
@@ -44,6 +45,12 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     detail: 'Your unlisted links. An admin brings the links everyone can see.',
     landsIn: 'Links',
   },
+  memory: {
+    label: 'Memories',
+    reads: 'What Glean remembers for you',
+    detail: 'What you asked Glean to remember, and what other AI tools saved there.',
+    landsIn: 'Your memory',
+  },
 }
 
 /** Who can see what comes over. An unlisted link is in no list, but it is not private. */
@@ -59,6 +66,11 @@ export function describeNotImportable(section: ImportedSection, count: number): 
     return count === 1
       ? "1 more has only a transcript, so it can't come over."
       : `${count.toLocaleString()} more have only a transcript, so they can't come over.`
+  }
+  if (section === 'memory') {
+    return count === 1
+      ? "1 more is something Glean learned by itself or a project file, so it can't come over."
+      : `${count.toLocaleString()} more are things Glean learned by itself or project files, so they can't come over.`
   }
   return `${count.toLocaleString()} more can't come over.`
 }
@@ -76,6 +88,11 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   not_owned: 'It belongs to someone else.',
   rate_limited: 'Glean asked Sim to slow down. Sim will try again.',
   glean_unavailable: "Glean didn't respond. Sim will try again.",
+  removed_in_source: 'It was removed in Glean, so Sim removed it too.',
+  memory_off: 'Memory is turned off in Sim for now. Sim will try again.',
+  chat_off: 'It needs Chat, which is turned off for you.',
+  memory_erasing: 'Sim is still clearing your earlier memories. Sim will try again.',
+  memory_unavailable: "Sim couldn't save it just now. Sim will try again.",
   no_personal_workspace: 'It needs your personal workspace, which is not ready yet.',
   missing_scope: "Your Glean sign-in doesn't allow reading it.",
   toolset_disabled: "Reading it is turned off in your company's Glean.",
