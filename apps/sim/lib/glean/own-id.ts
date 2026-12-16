@@ -11,8 +11,8 @@ import type { GleanPerson } from '@/lib/glean/types'
 const WITNESSES = 3
 const MAX_DOCUMENTS_TRIED = 10
 const LINKS_PAGE_SIZE = 100
-/** Far past any company's links; only a listing that never ends reaches it. */
-const MAX_LINK_PAGES = 1_000
+/** A last resort is not worth more of everyone's allowance: past this the ID stays unknown. */
+const MAX_LINK_PAGES = 100
 
 const personSchema = z
   .object({
