@@ -19,7 +19,10 @@ import { effectiveSettings, readSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { GLEAN_ITEM_KINDS, type GleanCapabilities, type GleanItemKind } from '@/lib/glean/types'
-import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
+import {
+  areMemberWorkspacesEnabled,
+  findMemberWorkspace,
+} from '@/lib/workspaces/member-workspaces/find'
 
 const NOT_HERE = 'Not available to import'
 
@@ -46,11 +49,12 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute({ context }: OrganizationUseCaseContext<OrganizationInput>) {
     const { source } = gleanImportWiring
-    const [connection, settings, row, workspaceId] = await Promise.all([
+    const [connection, settings, row, workspaceId, personalWorkspacesEnabled] = await Promise.all([
       source.connection(context),
       readSettings(context.organizationId),
       readImport(context),
       findMemberWorkspace(context),
+      areMemberWorkspacesEnabled(context.organizationId),
     ])
     return {
       ...effectiveSettings(settings),
@@ -61,6 +65,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
       ),
       keepImporting: row?.keepImporting ?? true,
       hasPersonalWorkspace: workspaceId !== null,
+      personalWorkspacesEnabled,
       latestRun: row && (await readLatestRun(row.id)),
       firstImportedAt: row?.firstImportedAt ?? null,
     }

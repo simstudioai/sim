@@ -4,7 +4,7 @@
  * anything of anyone else's.
  */
 import { db } from '@sim/db'
-import { auditLog, folder, permissions, sourceImportItem } from '@sim/db/schema'
+import { auditLog, folder, organization, permissions, sourceImportItem } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -587,10 +587,29 @@ describe('an admin', () => {
     for (const request of requests) expect((await request()).status).toBe(403)
 
     const weekly = { enabled: false, syncIntervalMinutes: 7 * 24 * 60 }
-    expect(await ok(settings(admin, weekly))).toEqual({ settings: { registered: true, ...weekly } })
+    expect(await ok(settings(admin, weekly))).toEqual({
+      settings: { registered: true, personalWorkspacesEnabled: false, ...weekly },
+    })
     expect(await ok(call(person.userId, importRoute.GET))).toMatchObject({ import: weekly })
     expect((await call(person.userId, previewRoute.POST, { method: 'POST' })).status).toBe(409)
     expect((await settings(admin, { syncIntervalMinutes: 60 })).status, 'too often').toBe(400)
+  })
+
+  it('can tell personal workspaces being turned off from one still being made, as a person can', async () => {
+    const turn = (memberWorkspacesEnabled: boolean) =>
+      db
+        .update(organization)
+        .set({ memberWorkspacesEnabled })
+        .where(eq(organization.id, person.organizationId))
+    for (const personalWorkspacesEnabled of [true, false]) {
+      await turn(personalWorkspacesEnabled)
+      const both = { settings: { personalWorkspacesEnabled } }
+      expect(await ok(call(admin, settingsRoute.GET))).toMatchObject(both)
+      expect(await ok(settings(admin, { enabled: true }))).toMatchObject(both)
+      expect(await ok(call(person.userId, importRoute.GET))).toMatchObject({
+        import: { hasPersonalWorkspace: true, personalWorkspacesEnabled },
+      })
+    }
   })
 
   it('sees counts that match what came over, and never a title', async () => {

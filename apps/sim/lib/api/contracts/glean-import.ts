@@ -90,6 +90,12 @@ export type GleanImportRun = z.output<typeof runSchema>
 
 const runResponse = { mode: 'json' as const, schema: z.object({ run: runSchema }) }
 
+/**
+ * Whether the organization gives a personal workspace to members who have none. While it does not,
+ * waiting for one is in vain. Those who have one keep it either way.
+ */
+const personalWorkspacesEnabled = z.boolean()
+
 const importSchema = z.object({
   /**
    * Whether an admin has imports turned on. While they are off nothing new comes over, and what
@@ -103,6 +109,7 @@ const importSchema = z.object({
   keepImporting: z.boolean(),
   /** False while the person has no personal workspace for files and skills to land in. */
   hasPersonalWorkspace: z.boolean(),
+  personalWorkspacesEnabled,
   /** A queued, running or paused one is the run in progress. */
   latestRun: runSchema.nullable(),
   firstImportedAt: timestamp.nullable(),
@@ -308,6 +315,7 @@ export const getGleanImportReportContract = defineRouteContract({
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */
   registered: z.boolean(),
+  personalWorkspacesEnabled,
   /** Whether members can import. Signing in to Glean and searching it have their own settings. */
   enabled: z.boolean(),
   syncIntervalMinutes,

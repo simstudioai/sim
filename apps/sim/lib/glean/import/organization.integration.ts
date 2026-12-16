@@ -329,6 +329,9 @@ describe('who may run it', () => {
 
     expect(await runRow(started.id)).toMatchObject({ status: 'failed', error: 'not_an_admin' })
     expect(written.length).toBeLessThan(30)
+    expect((await runRow(started.id)).counts).toMatchObject({
+      go_link: { selected: 30, imported: written.length },
+    })
 
     glean.beforeRead = () => {}
     expect(await run(second, 'manual')).toMatchObject({ status: 'completed' })
@@ -539,6 +542,34 @@ describe('beside people’s own imports', () => {
     const tickable = async (actor: GleanImportActor) =>
       (await readReport(actor)).sections.find(({ section }) => section === 'go_link')?.tickable
     expect([await tickable(own), await tickable(admin)]).toEqual([1, 3])
+  })
+
+  it('says how far it came when imports are turned off partway, and goes on from there', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = Array.from({ length: 40 }, (_, at) => link(`l${at}`))
+    await run(admin, 'preview')
+    glean.beforeRead = async () => {
+      if (written.length < 15) return
+      glean.beforeRead = () => {}
+      await saveSettings(admin.organizationId, admin.userId, { enabled: false })
+    }
+    const { run: started } = await startRun(admin, 'manual')
+    await workOnRun(started.id)
+
+    const done = written.length
+    expect(done).toBeLessThan(40)
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'paused',
+      counts: { go_link: { selected: 40, imported: done } },
+    })
+
+    await saveSettings(admin.organizationId, admin.userId, { enabled: true })
+    await workOnRun(started.id)
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'completed',
+      counts: { go_link: { selected: 40, imported: 40 } },
+    })
+    expect(new Set(names()).size).toBe(written.length)
   })
 
   it('has no schedule, reminder, adoption or leaver, and parks with everyone’s', async () => {
