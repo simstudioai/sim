@@ -23,6 +23,7 @@ import {
 } from '@/lib/workspaces/permissions/utils'
 import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
 import {
+  lockInvitationApprovalGroups,
   needsInvitationApproval,
   readInvitationApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
@@ -358,6 +359,8 @@ export async function updateWorkspacePermissionRecords(
        * closing a request this change answers would otherwise lock them the other way round.
        */
       await acquireInvitationMutationLocks(tx, { invitationIds: [], workspaceIds: [workspaceId] })
+      /** Holds the caller's invitation approval, read below, until commit. */
+      await lockInvitationApprovalGroups(tx, [workspaceId])
       await boundWorkspacePermissionLockWaits(tx)
       /**
        * An inherited org-admin grant lives in `member`, not `permissions`, so it

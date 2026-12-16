@@ -259,7 +259,7 @@ describe('invitation batch application boundary', () => {
               executor === tx ? { ...DEFAULT_PERMISSION_GROUP_CONFIG, ...restriction } : null
             )
             expect(input.validateLockedWorkspace).toBeTypeOf('function')
-            await input.validateLockedWorkspace?.(tx, lockedWorkspace)
+            await input.validateLockedWorkspace?.(tx, lockedWorkspace, 'invite')
             write()
             return invitation
           }
@@ -300,7 +300,7 @@ describe('invitation batch application boundary', () => {
       mocks.workspaceSend.mockImplementationOnce(
         async (input: Parameters<typeof createWorkspaceInvitation>[0]) => {
           expect(input.validateLockedWorkspace).toBeTypeOf('function')
-          await input.validateLockedWorkspace?.(tx, lockedWorkspace)
+          await input.validateLockedWorkspace?.(tx, lockedWorkspace, 'invite')
           write()
           return invitation
         }

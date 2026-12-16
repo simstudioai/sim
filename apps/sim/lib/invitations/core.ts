@@ -64,6 +64,7 @@ import { getInvitePlanCategoryForUser } from '@/lib/workspaces/policy'
 import { fileWorkspaceMembershipRequestTx } from '@/ee/access-requests/lib/application/membership-requests'
 import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
 import {
+  lockInvitationApprovalGroups,
   needsInvitationApproval,
   readInvitationApproval,
   workspaceRequiresInvitationApproval,
@@ -1358,6 +1359,18 @@ async function acceptLockedInvitation(
       })
       .where(and(eq(invitation.id, inv.id), eq(invitation.status, 'pending')))
 
+    /**
+     * Holds the inviter's invitation approval, read per grant below, until commit. Filing a
+     * withheld grant's request takes the organization mutation lock, which ranks ahead of the
+     * permission-group leaf, so it is taken first.
+     */
+    const grantOrganizationId =
+      inv.kind === 'organization' ? inv.organizationId : lockPlan.primaryWorkspace?.organizationId
+    if (grantOrganizationId) await acquireOrganizationMutationLock(tx, grantOrganizationId)
+    await lockInvitationApprovalGroups(
+      tx,
+      inv.grants.map((grant) => grant.workspaceId)
+    )
     for (const grant of inv.grants) {
       /**
        * Organization-invite grants are only honored while the workspace still
@@ -1805,6 +1818,8 @@ export async function updateInvitation(input: {
 
     const grantsToApply = input.grants ?? []
     const grantWorkspaceIds = [...new Set(grantsToApply.map((grant) => grant.workspaceId))].sort()
+    /** Holds the editor's invitation approval, read per grant below, until commit. */
+    await lockInvitationApprovalGroups(tx, grantWorkspaceIds)
     for (const workspaceId of grantWorkspaceIds) {
       if (!inv.grants.some((grant) => grant.workspaceId === workspaceId)) {
         return {

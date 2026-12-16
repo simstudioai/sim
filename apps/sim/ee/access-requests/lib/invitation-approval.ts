@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
 import { workspace } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { eq } from 'drizzle-orm'
+import { compareStrings } from '@sim/utils/string'
+import { eq, inArray } from 'drizzle-orm'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import type { DbOrTx } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   resolveVerifiedUserAccessControlContext,
   resolveWorkspaceGroups,
@@ -56,6 +58,27 @@ export async function readInvitationApproval(
     executor
   )
   return { organizationId, groupRequires: config?.invitationApproval === 'required', isApprover }
+}
+
+/**
+ * Takes the permission-group lock of each organization owning `workspaceIds`, so the approval
+ * read that follows holds until commit: no group can start or stop requiring approval in between.
+ * The lock is a leaf: take it after every other advisory lock the transaction needs.
+ */
+export async function lockInvitationApprovalGroups(
+  tx: DbTransaction,
+  workspaceIds: readonly string[]
+): Promise<void> {
+  if (workspaceIds.length === 0) return
+  const rows = await tx
+    .selectDistinct({ organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(inArray(workspace.id, [...workspaceIds]))
+  const organizationIds = rows
+    .flatMap((row) => (row.organizationId ? [row.organizationId] : []))
+    .sort(compareStrings)
+  for (const organizationId of organizationIds)
+    await acquirePermissionGroupOrgLock(tx, organizationId)
 }
 
 /**

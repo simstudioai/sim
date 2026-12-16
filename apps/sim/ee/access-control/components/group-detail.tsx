@@ -747,7 +747,7 @@ export function GroupDetail({
         </div>
         {editingConfig.invitationApproval === 'required' &&
           accessRequestSettings?.allowRequests === false && (
-            <p className='text-[var(--text-muted)] text-small'>
+            <p className='text-[var(--text-muted)] text-caption'>
               Access requests are turned off, so only organization admins can add people.
             </p>
           )}
