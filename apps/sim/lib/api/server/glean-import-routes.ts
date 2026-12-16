@@ -10,10 +10,9 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
-import { GLEAN_IMPORT_MIN_INTERVAL_MINUTES } from '@/lib/glean/import/ledger'
 import type { listItems } from '@/lib/glean/import/listing'
 import { type GleanImportRunRow, readCounts } from '@/lib/glean/import/progress'
-import type { GleanImportSettingsRow } from '@/lib/glean/import/settings'
+import { effectiveSettings, type GleanImportSettingsRow } from '@/lib/glean/import/settings'
 
 const policy = {
   auth: internalSessionAuth,
@@ -91,8 +90,7 @@ export function presentSettings({
   return {
     settings: {
       registered,
-      enabled: settings?.enabled ?? false,
-      syncIntervalMinutes: settings?.syncIntervalMinutes ?? GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
+      ...effectiveSettings(settings),
     },
   }
 }

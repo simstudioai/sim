@@ -2677,6 +2677,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'importedCount',
     'failedCount',
     'lastRemindedAt',
+    'ownerLeftAt',
     'createdAt',
     'updatedAt',
   ],

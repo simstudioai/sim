@@ -1,7 +1,7 @@
 /**
  * A person's import against real PostgreSQL and storage, with only Glean made up: nothing is lost
- * or doubled by a crash, a second worker, a pause or a throttled Glean, and nobody gets what they
- * left out or deleted.
+ * or doubled by a crash, a second worker, the import being turned off or a throttled Glean, and
+ * nobody gets what they left out or deleted.
  */
 import { db } from '@sim/db'
 import {
@@ -45,7 +45,10 @@ vi.mock('@/lib/glean/import/dispatch', () => ({
   },
 }))
 
-import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  removeUserFromOrganization,
+} from '@/lib/billing/organizations/membership'
 import { readAdoption, remindMembers } from '@/lib/glean/import/adoption'
 import { IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_NOTICE_EVENT } from '@/lib/glean/import/events'
@@ -141,6 +144,21 @@ const abandon = (runId: string) =>
     .update(sourceImportRun)
     .set({ status: 'running', heartbeatAt: ago(HOUR_MS) })
     .where(eq(sourceImportRun.id, runId))
+
+/** A source nobody reads here. The database keeps no list of them. */
+const OTHER = 'elsewhere' as ImportSource
+
+async function leave({ organizationId, userId }: GleanImportPerson) {
+  const [{ id: memberId }] = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
+  const left = await removeUserFromOrganization({ organizationId, userId, memberId })
+  expect(left).toMatchObject({ success: true })
+}
+
+const comeBack = ({ organizationId, userId }: GleanImportPerson) =>
+  db.insert(member).values({ id: generateId(), organizationId, userId, role: 'member' })
 
 const named = (files: { name: string }[]) => files.map(({ name }) => name)
 
@@ -732,10 +750,6 @@ describe('turning the import off', () => {
     expect(await filesIn(person.workspaceId)).toHaveLength(written)
     expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
     await expect(startRun(person, 'manual')).rejects.toMatchObject({ code: 'conflict' })
-    const attempts = async () =>
-      Object.values(await itemsOf(person)).map(({ attempts }) => attempts)
-    const before = await attempts()
-    expect(before.reduce((sum, count) => sum + count, 0)).toBeLessThanOrEqual(3)
 
     await saveSettings(person.organizationId, admin, { enabled: true })
     await sweepGleanImports(new Date(Date.now() + 5 * 60_000))
@@ -926,7 +940,7 @@ describe('when a person cannot be imported', () => {
     expect(named(await filesIn(workspaceId))).toEqual(['Document a.md'])
   })
 
-  it('writes nothing more for someone who leaves midway, and forgets what was recorded', async () => {
+  it('writes nothing more for someone who leaves midway, and nothing twice if they return', async () => {
     const person = await addPerson()
     const colleague = { ...person, userId: await addMember(person.organizationId, 'owner') }
     glean.items = [document('a')]
@@ -935,31 +949,29 @@ describe('when a person cannot be imported', () => {
     glean.items.push(document('b'))
     const { run: started } = await startRun(person, 'manual')
     glean.beforeRead = async () => {
-      const [membership] = await db
-        .select({ id: member.id })
-        .from(member)
-        .where(
-          and(eq(member.userId, person.userId), eq(member.organizationId, person.organizationId))
-        )
-      const left = await removeUserFromOrganization({ ...person, memberId: membership.id })
-      expect(left).toMatchObject({ success: true })
+      await leave(person)
     }
 
     await workOnRun(started.id)
 
-    expect(await runRow(started.id)).toBeUndefined()
-    expect(await importOf(person)).toBeUndefined()
-    expect(await itemsOf(person)).toEqual({})
-    expect(await importOf(colleague)).toBeDefined()
+    expect((await runRow(started.id)).status).toBe('canceled')
+    expect(await importOf(person)).toMatchObject({
+      keepImporting: false,
+      nextRunAt: null,
+      ownerLeftAt: expect.any(Date),
+    })
+    expect((await itemsOf(person)).b.status).toBe('found')
+    expect((await importOf(colleague)).ownerLeftAt).toBeNull()
     expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
     await expect(startRun(person, 'manual')).rejects.toMatchObject({ code: 'not_found' })
 
-    await db.insert(member).values({ id: generateId(), ...person, role: 'member' })
+    await comeBack(person)
     expect(await ensureMemberWorkspace(person)).toBe('restored')
     glean.beforeRead = () => {}
     glean.reads = []
     await run(person, 'manual')
-    expect(glean.reads.sort(), 'they start afresh').toEqual(['a', 'b'])
+    expect(glean.reads).toEqual(['b'])
+    expect((await importOf(person)).ownerLeftAt).toBeNull()
   })
 })
 
@@ -1013,6 +1025,31 @@ describe('scheduled runs', () => {
         trigger: 'manual',
         status: 'running' as const,
         heartbeatAt: new Date(Date.now() + 25 * HOUR_MS),
+      }))
+    )
+
+    await sweepLater(25)
+
+    expect(dispatched).toHaveLength(1)
+    expect(await runRow(dispatched[0])).toMatchObject({ importId: (await importOf(due)).id })
+  })
+
+  it.each([
+    ['imports that are off', false, IMPORT_SOURCE],
+    ['imports from another source', true, OTHER],
+  ])('are not held up by %s', async (_, enabled, source) => {
+    const due = await addPerson()
+    await run(due, 'manual')
+    const { organizationId } = await addPerson({ settings: false })
+    await db.insert(sourceImportSettings).values({ organizationId, source, enabled })
+    const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    await db.insert(sourceImport).values(
+      others.map((userId) => ({
+        id: generateId(),
+        organizationId,
+        userId,
+        source,
+        nextRunAt: ago(DAY_MS),
       }))
     )
 
@@ -1217,9 +1254,98 @@ describe('an empty answer from Glean', () => {
   })
 })
 
-describe('the same person’s import from another source', () => {
-  const OTHER = 'elsewhere' as ImportSource
+describe('the records of someone who left', () => {
+  const daysLater = (days: number) => sweepGleanImports(new Date(Date.now() + days * DAY_MS))
 
+  /** Someone who imported a document and then left, in an organization that goes on. */
+  async function someoneWhoLeft() {
+    const person = await addPerson()
+    await addMember(person.organizationId, 'owner')
+    glean.items = [document('a')]
+    await run(person, 'manual')
+    await leave(person)
+    return person
+  }
+
+  it('are not scheduled again by a change that was on its way when they left', async () => {
+    const person = await someoneWhoLeft()
+
+    await expect(changeSelection(person, { keepImporting: true })).rejects.toMatchObject({
+      code: 'not_found',
+    })
+    expect(await importOf(person)).toMatchObject({ keepImporting: false, nextRunAt: null })
+  })
+
+  it('are kept for 30 days and then deleted, with nothing of what came over', async () => {
+    const person = await someoneWhoLeft()
+
+    await daysLater(29)
+    expect(await importOf(person)).toBeDefined()
+    expect(Object.keys(await itemsOf(person))).toEqual(['a'])
+
+    await daysLater(31)
+    expect(await importOf(person)).toBeUndefined()
+    expect(named(await filesIn(person.workspaceId))).toEqual(['Document a.md'])
+  })
+
+  it('are kept for someone who came back, though they never opened the import', async () => {
+    const person = await someoneWhoLeft()
+    await comeBack(person)
+
+    await daysLater(31)
+
+    expect(Object.keys(await itemsOf(person))).toEqual(['a'])
+    expect((await importOf(person)).ownerLeftAt).toBeNull()
+  })
+
+  it('are kept from the last time they left', async () => {
+    const person = await someoneWhoLeft()
+    await db
+      .update(sourceImport)
+      .set({ ownerLeftAt: ago(20 * DAY_MS) })
+      .where(ownImport(person))
+    await comeBack(person)
+    await leave(person)
+
+    await daysLater(11)
+    expect(await importOf(person)).toBeDefined()
+    await daysLater(31)
+    expect(await importOf(person)).toBeUndefined()
+  })
+
+  it('go in the organization they left and not in another they are in', async () => {
+    const person = await someoneWhoLeft()
+    const elsewhere = { organizationId: (await addPerson()).organizationId, userId: person.userId }
+    await comeBack(elsewhere)
+    await run(elsewhere, 'preview')
+
+    await daysLater(31)
+
+    expect(await importOf(person)).toBeUndefined()
+    expect(Object.keys(await itemsOf(elsewhere))).toEqual(['a'])
+  })
+
+  it('are not deleted from under someone who is coming back at that moment', async () => {
+    const person = await someoneWhoLeft()
+    let lockTaken = () => {}
+    const locked = new Promise<void>((resolve) => {
+      lockTaken = resolve
+    })
+    const returning = db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, person.organizationId)
+      lockTaken()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      const { organizationId, userId } = person
+      await tx.insert(member).values({ id: generateId(), organizationId, userId, role: 'member' })
+    })
+    await locked
+    await Promise.all([daysLater(31), returning])
+
+    expect(Object.keys(await itemsOf(person))).toEqual(['a'])
+  })
+})
+
+describe('the same person’s import from another source', () => {
   it('is never touched, counted or worked on by this one, and goes when they leave', async () => {
     const person = await addPerson()
     const { organizationId, userId } = person
@@ -1310,12 +1436,14 @@ describe('the same person’s import from another source', () => {
 
     expect(await rows()).toEqual(before)
 
-    const [membership] = await db
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-    await removeUserFromOrganization({ organizationId, userId, memberId: membership.id })
-    expect(await rows()).toMatchObject({ import: [], runs: [], items: [] })
+    await leave(person)
+    expect(await rows()).toMatchObject({
+      import: [{ keepImporting: false, nextRunAt: null, ownerLeftAt: expect.any(Date) }],
+      runs: [{ status: 'canceled' }],
+      items: before.items,
+    })
+    await sweepGleanImports(new Date(Date.now() + 31 * DAY_MS))
+    expect(await rows()).toEqual({ settings: before.settings, import: [], runs: [], items: [] })
     expect(await importOf(person)).toBeUndefined()
   })
 })

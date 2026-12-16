@@ -3,9 +3,18 @@ import { sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/sch
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
+import { GLEAN_IMPORT_MIN_INTERVAL_MINUTES } from '@/lib/glean/import/ledger'
 import { nextRunAfter } from '@/lib/glean/import/schedule'
 
 export type GleanImportSettingsRow = typeof sourceImportSettings.$inferSelect
+
+/** The settings as they apply, also where no admin has saved any. */
+export function effectiveSettings(row: GleanImportSettingsRow | null) {
+  return {
+    enabled: row?.enabled ?? false,
+    syncIntervalMinutes: row?.syncIntervalMinutes ?? GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
+  }
+}
 
 const settingsOf = (organizationId: string) =>
   and(
@@ -28,21 +37,14 @@ export async function readSettings(organizationId: string): Promise<GleanImportS
 
 /**
  * The settings, held until commit, so turning the import off or changing how often it runs waits
- * for what goes by them. Taken before any lock on a run or an import.
+ * for what goes by them; `update` is for changing them. Taken before any lock on a run or an import.
  */
 export async function holdSettings(
   tx: DbTransaction,
-  organizationId: string
+  organizationId: string,
+  strength: 'share' | 'update' = 'share'
 ): Promise<GleanImportSettingsRow | null> {
-  const [row] = await selectSettings(tx, organizationId).for('share')
-  return row ?? null
-}
-
-export async function lockSettings(
-  tx: DbTransaction,
-  organizationId: string
-): Promise<GleanImportSettingsRow | null> {
-  const [row] = await selectSettings(tx, organizationId).for('update')
+  const [row] = await selectSettings(tx, organizationId).for(strength)
   return row ?? null
 }
 
@@ -107,9 +109,15 @@ export async function saveSettings(
   return db.transaction(async (tx) => {
     await tx
       .insert(sourceImportSettings)
-      .values({ organizationId, source: IMPORT_SOURCE, createdAt: now, updatedAt: now })
+      .values({
+        ...effectiveSettings(null),
+        organizationId,
+        source: IMPORT_SOURCE,
+        createdAt: now,
+        updatedAt: now,
+      })
       .onConflictDoNothing()
-    const current = await lockSettings(tx, organizationId)
+    const current = await holdSettings(tx, organizationId, 'update')
     if (!current) throw new Error('The import settings were not saved')
     const [saved] = await tx
       .update(sourceImportSettings)
@@ -126,7 +134,8 @@ export async function saveSettings(
 }
 
 /** Turns the import off with nobody asking. The caller has the settings locked. */
-export async function turnOff(tx: DbTransaction, organizationId: string, now: Date): Promise<void> {
+export async function turnOff(tx: DbTransaction, organizationId: string): Promise<void> {
+  const now = new Date()
   await tx
     .update(sourceImportSettings)
     .set({ enabled: false, updatedAt: now, updatedBy: null })

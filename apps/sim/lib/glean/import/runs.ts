@@ -1,7 +1,7 @@
 import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
@@ -28,13 +28,8 @@ import {
   type GleanRunProgress,
   readProgress,
 } from '@/lib/glean/import/progress'
-import { nextRunAfter, SIGN_IN_RECHECK_MS } from '@/lib/glean/import/schedule'
-import {
-  type GleanImportSettingsRow,
-  holdSettings,
-  lockSettings,
-  turnOff,
-} from '@/lib/glean/import/settings'
+import { nextRunAfter, SIGN_IN_RECHECK_MINUTES } from '@/lib/glean/import/schedule'
+import { type GleanImportSettingsRow, holdSettings, turnOff } from '@/lib/glean/import/settings'
 import { GleanRunStoppedError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { holdMembership } from '@/lib/meetings/access'
@@ -94,6 +89,10 @@ export async function lockImport(
     })
     .onConflictDoNothing()
   const [row] = await tx.select().from(sourceImport).where(ownImport(person)).for('update')
+  if (row.ownerLeftAt !== null) {
+    /** They came back, so what was recorded of them is no longer to be deleted. */
+    await tx.update(sourceImport).set({ ownerLeftAt: null }).where(eq(sourceImport.id, row.id))
+  }
   return { settings, row }
 }
 
@@ -239,6 +238,22 @@ export async function claimRun(
   })
 }
 
+/** The same question inside a statement that takes no lock, for what does no harm a moment late. */
+export function stillHeld({ runId, lease }: GleanRunLease): SQL {
+  return exists(
+    db
+      .select({ id: sourceImportRun.id })
+      .from(sourceImportRun)
+      .where(
+        and(
+          eq(sourceImportRun.id, runId),
+          eq(sourceImportRun.lease, lease),
+          eq(sourceImportRun.status, 'running')
+        )
+      )
+  )
+}
+
 /** Refuses a worker that no longer has the run, and keeps the run its own until commit. */
 async function holdRun(
   tx: DbTransaction,
@@ -355,13 +370,22 @@ export async function handBackRun(
   )
 }
 
-/** What a person has from an import so far, for the overviews that do not read the items. */
-async function totalsOf(tx: DbTransaction, importId: string) {
+/**
+ * What a person has from an import so far, for the overviews that do not read the items. Anything
+ * at all makes them someone who has imported. The caller has the import locked.
+ */
+async function totalsOf(tx: DbTransaction, importId: string, now: Date, finished = false) {
   const [totals] = await tx
     .select({ importedCount: tally(itemHasObject), failedCount: tally(itemFailed) })
     .from(sourceImportItem)
     .where(eq(sourceImportItem.importId, importId))
-  return totals
+  const { firstImportedAt } = sourceImport
+  return {
+    ...totals,
+    ...((finished || totals.importedCount > 0) && {
+      firstImportedAt: sql`coalesce(${firstImportedAt}, ${sql.param(now, firstImportedAt)})`,
+    }),
+  }
 }
 
 /**
@@ -388,7 +412,6 @@ async function endRun(
   if (run.trigger === 'preview' && !signIn) return
   const [row] = await tx
     .select({
-      firstImportedAt: sourceImport.firstImportedAt,
       keepImporting: sourceImport.keepImporting,
       reconnectNotifiedAt: sourceImport.reconnectNotifiedAt,
     })
@@ -400,16 +423,13 @@ async function endRun(
     await tx.update(sourceImport).set(told).where(eq(sourceImport.id, run.importId))
     return
   }
-  const totals = await totalsOf(tx, run.importId)
+  const totals = await totalsOf(tx, run.importId, now, finished)
   /** After a lost sign-in it is tried again the same day, so reconnecting is all there is to do. */
-  const next = signIn
-    ? new Date(now.getTime() + SIGN_IN_RECHECK_MS)
-    : nextRunAfter(now, settings.syncIntervalMinutes)
+  const next = nextRunAfter(now, signIn ? SIGN_IN_RECHECK_MINUTES : settings.syncIntervalMinutes)
   await tx
     .update(sourceImport)
     .set({
       ...told,
-      firstImportedAt: row.firstImportedAt ?? (finished || totals.importedCount > 0 ? now : null),
       ...(finished && { lastRunCompletedAt: now }),
       ...totals,
       nextRunAt: row.keepImporting ? next : null,
@@ -471,16 +491,14 @@ export async function cancelOwnRun(
     .returning({ importId: sourceImportRun.importId, trigger: sourceImportRun.trigger })
   if (!run || run.trigger === 'preview') return
   const { importId } = run
-  const totals = await totalsOf(tx, importId)
+  await tx
+    .select({ id: sourceImport.id })
+    .from(sourceImport)
+    .where(eq(sourceImport.id, importId))
+    .for('update')
   await tx
     .update(sourceImport)
-    .set({
-      ...totals,
-      ...(totals.importedCount > 0 && {
-        firstImportedAt: sql`coalesce(${sourceImport.firstImportedAt}, ${sql.param(now, sourceImport.firstImportedAt)})`,
-      }),
-      updatedAt: now,
-    })
+    .set({ ...(await totalsOf(tx, importId, now)), updatedAt: now })
     .where(eq(sourceImport.id, importId))
 }
 
@@ -493,10 +511,10 @@ export async function cancelOwnRun(
 export async function stopForRegistration(held: GleanRunLease): Promise<void> {
   const { organizationId } = held.person
   await db.transaction(async (tx) => {
-    const settings = await lockSettings(tx, organizationId)
+    const settings = await holdSettings(tx, organizationId, 'update')
     if (!settings?.enabled) return
     await holdRun(tx, held, 'update')
-    await turnOff(tx, organizationId, new Date())
+    await turnOff(tx, organizationId)
     const admins = await tx
       .select({ userId: member.userId })
       .from(member)
