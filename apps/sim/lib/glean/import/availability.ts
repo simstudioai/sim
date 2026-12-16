@@ -1,16 +1,47 @@
 import { db } from '@sim/db'
-import { gleanImportSettings } from '@sim/db/schema'
-import { and, eq, gt } from 'drizzle-orm'
-import { reportCutoff } from '@/lib/glean/import/schedule'
+import { sourceImport, sourceImportSettings } from '@sim/db/schema'
+import { and, eq, isNotNull, or } from 'drizzle-orm'
+import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
 
-/** Whether the organization has an import to show its members: set up, and not yet deleted. */
-export async function hasGleanImport(organizationId: string): Promise<boolean> {
-  const rows = await db.$count(
-    gleanImportSettings,
-    and(
-      eq(gleanImportSettings.organizationId, organizationId),
-      gt(gleanImportSettings.shutoffAt, reportCutoff(new Date()))
-    )
-  )
-  return rows > 0
+interface GleanImportViewer {
+  organizationId: string
+  userId: string
+  isAdmin: boolean
+}
+
+/**
+ * Whether importing from Glean has anything for this person: it is on, or it was and left something
+ * to read. That is their own report, or, for an admin, how far the organization's members got.
+ */
+export async function hasGleanImport({
+  organizationId,
+  userId,
+  isAdmin,
+}: GleanImportViewer): Promise<boolean> {
+  const [[on], [begun]] = await Promise.all([
+    db
+      .select({ source: sourceImportSettings.source })
+      .from(sourceImportSettings)
+      .where(
+        and(
+          eq(sourceImportSettings.organizationId, organizationId),
+          eq(sourceImportSettings.source, IMPORT_SOURCE),
+          eq(sourceImportSettings.enabled, true)
+        )
+      )
+      .limit(1),
+    db
+      .select({ id: sourceImport.id })
+      .from(sourceImport)
+      .where(
+        and(
+          eq(sourceImport.organizationId, organizationId),
+          eq(sourceImport.source, IMPORT_SOURCE),
+          isAdmin ? undefined : eq(sourceImport.userId, userId),
+          or(isNotNull(sourceImport.connectedAt), isNotNull(sourceImport.firstImportedAt))
+        )
+      )
+      .limit(1),
+  ])
+  return on !== undefined || begun !== undefined
 }

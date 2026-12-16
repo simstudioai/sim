@@ -32,7 +32,6 @@ import { CONNECTION_RECONNECT_NOTICE_EVENT } from '@/lib/credentials/reconnect-n
 import { EXECUTION_REMOVAL_STOP_EVENT } from '@/lib/execution/removal-stop-event'
 import {
   GLEAN_IMPORT_NOTICE_EVENT,
-  GLEAN_IMPORT_SHUTOFF_EVENT,
   GLEAN_IMPORT_STAGED_FILE_EVENT,
 } from '@/lib/glean/import/events'
 import { DIRECT_GRANT_EMAIL_EVENT_TYPE } from '@/lib/invitations/direct-grant-event'
@@ -58,6 +57,11 @@ import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
+import {
+  ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+  ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+  ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+} from '@/lib/organization-webhooks/events'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -283,6 +287,19 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [
+      ORGANIZATION_WEBHOOK_FANOUT_EVENT,
+      ORGANIZATION_WEBHOOK_DRAIN_EVENT,
+      ORGANIZATION_WEBHOOK_DISABLED_NOTICE_EVENT,
+    ],
+    load: async () => {
+      const { organizationWebhookOutboxHandlers } = await import(
+        '@/lib/organization-webhooks/outbox'
+      )
+      return organizationWebhookOutboxHandlers
+    },
+  },
+  {
     events: [ORGANIZATION_RESOURCE_CLEANUP_EVENT],
     load: async () => {
       const { organizationResourceCleanupOutboxHandlers } = await import(
@@ -404,7 +421,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
-    events: [GLEAN_IMPORT_NOTICE_EVENT, GLEAN_IMPORT_SHUTOFF_EVENT, GLEAN_IMPORT_STAGED_FILE_EVENT],
+    events: [GLEAN_IMPORT_NOTICE_EVENT, GLEAN_IMPORT_STAGED_FILE_EVENT],
     load: async () => {
       const { gleanImportOutboxHandlers } = await import('@/lib/glean/import/outbox')
       return gleanImportOutboxHandlers

@@ -12,10 +12,9 @@ import { organizationRoutes } from '@/lib/navigation/paths'
 
 /** Whether the person still needs telling: they may have acted since the email was owed. */
 async function stillOwed({ kind, ...person }: GleanImportNotice): Promise<boolean> {
-  const settings = await readSettings(person.organizationId)
-  if (!settings || settings.shutoffAt <= new Date()) return false
-  if (kind === 'registration_rejected') return settings.pausedAt !== null
-  return settings.pausedAt === null && (await readImport(person))?.firstImportedAt == null
+  const on = (await readSettings(person.organizationId))?.enabled ?? false
+  if (kind === 'registration_rejected') return !on
+  return on && (await readImport(person))?.firstImportedAt == null
 }
 
 export async function sendNotice(notice: GleanImportNotice): Promise<void> {
@@ -26,8 +25,7 @@ export async function sendNotice(notice: GleanImportNotice): Promise<void> {
     .innerJoin(user, eq(user.id, member.userId))
     .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(and(eq(member.organizationId, notice.organizationId), eq(member.userId, notice.userId)))
-  const settings = await readSettings(notice.organizationId)
-  if (!recipient || !settings) return
+  if (!recipient) return
   const routes = organizationRoutes(notice.organizationId)
   const result = await sendEmail({
     to: recipient.email,
@@ -37,7 +35,6 @@ export async function sendNotice(notice: GleanImportNotice): Promise<void> {
     html: await renderGleanImportNoticeEmail({
       kind: notice.kind,
       organizationName: recipient.organizationName,
-      shutoffAt: settings.shutoffAt,
       link: `${getBaseUrl()}${notice.kind === 'reminder' ? routes.gleanImport : routes.gleanImportSetup}`,
     }),
     emailType: 'transactional',

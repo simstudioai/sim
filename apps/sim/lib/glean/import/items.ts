@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { gleanImport, gleanImportItem } from '@sim/db/schema'
+import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { describeError, isPostgresCommitRejection } from '@sim/utils/errors'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
@@ -25,7 +25,7 @@ const logger = createLogger('GleanImportItems')
 const MAX_UNFINISHED_ATTEMPTS = 5
 const DETAIL_MAX_LENGTH = 480
 
-type ItemRow = typeof gleanImportItem.$inferSelect
+type ItemRow = typeof sourceImportItem.$inferSelect
 
 /** The next items the run has to bring over, in the order of their IDs. */
 export function readQueue(
@@ -36,19 +36,19 @@ export function readQueue(
 ): Promise<ItemRow[]> {
   return db
     .select()
-    .from(gleanImportItem)
+    .from(sourceImportItem)
     .where(
       and(
-        eq(gleanImportItem.importId, held.importId),
-        eq(gleanImportItem.kind, kind),
+        eq(sourceImportItem.importId, held.importId),
+        eq(sourceImportItem.kind, kind),
         itemPending,
-        gt(gleanImportItem.id, afterId),
-        sql`${gleanImportItem.settledRunId} IS DISTINCT FROM ${held.runId}`,
+        gt(sourceImportItem.id, afterId),
+        sql`${sourceImportItem.settledRunId} IS DISTINCT FROM ${held.runId}`,
         held.trigger === 'retry' ? itemFailed : undefined,
-        progress.retryIds ? inArray(gleanImportItem.id, progress.retryIds) : undefined
+        progress.retryIds ? inArray(sourceImportItem.id, progress.retryIds) : undefined
       )
     )
-    .orderBy(asc(gleanImportItem.id))
+    .orderBy(asc(sourceImportItem.id))
     .limit(limit)
 }
 
@@ -58,7 +58,7 @@ function refOf(row: ItemRow): GleanItemRef {
     versionKey: row.versionKey,
     title: row.title,
     sourceUrl: row.sourceUrl ?? undefined,
-    updatedAt: row.gleanUpdatedAt ?? undefined,
+    updatedAt: row.sourceUpdatedAt ?? undefined,
     ownedByCaller: row.ownedByCaller,
     previewNotes: row.previewNotes,
   }
@@ -117,13 +117,13 @@ async function settle(
     tx: Parameters<PreparedGleanItem['write']>[0],
     prior: GleanPriorWrite | null
   ) => Promise<GleanWriteResult>,
-  gleanCreatedAt: Date | null = seen.gleanCreatedAt
+  sourceCreatedAt: Date | null = seen.sourceCreatedAt
 ): Promise<GleanWriteResult['outcome'] | null> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
       .select()
-      .from(gleanImportItem)
-      .where(eq(gleanImportItem.id, seen.id))
+      .from(sourceImportItem)
+      .where(eq(sourceImportItem.id, seen.id))
       .for('update')
     if (!row?.pending || row.settledRunId === held.runId) return null
     const result = boundedDetail(await write(tx, priorOf(row)))
@@ -134,9 +134,9 @@ async function settle(
       status: row.status,
     })
     await tx
-      .update(gleanImportItem)
-      .set({ ...update, gleanCreatedAt, attempts: 0 })
-      .where(eq(gleanImportItem.id, seen.id))
+      .update(sourceImportItem)
+      .set({ ...update, sourceCreatedAt, attempts: 0 })
+      .where(eq(sourceImportItem.id, seen.id))
     return result.outcome
   })
 }
@@ -161,10 +161,14 @@ export async function importItem(
     return 'settled'
   }
   /** Counted before the attempt, so one that takes the worker down with it is counted too. */
-  await db
-    .update(gleanImportItem)
-    .set({ attempts: sql`${gleanImportItem.attempts} + 1` })
-    .where(eq(gleanImportItem.id, row.id))
+  const [due] = await withRun(held, 'share', (tx) =>
+    tx
+      .update(sourceImportItem)
+      .set({ attempts: sql`${sourceImportItem.attempts} + 1` })
+      .where(and(eq(sourceImportItem.id, row.id), itemPending))
+      .returning({ id: sourceImportItem.id })
+  )
+  if (!due) return 'settled'
 
   let read: Awaited<ReturnType<GleanSession['read']>>
   try {
@@ -232,9 +236,9 @@ async function markGone(held: GleanRunLease, row: ItemRow): Promise<void> {
   await withRun(held, 'share', async (tx) => {
     const now = new Date()
     await tx
-      .update(gleanImportItem)
+      .update(sourceImportItem)
       .set({ goneAt: now, attempts: 0, settledRunId: held.runId, updatedAt: now })
-      .where(eq(gleanImportItem.id, row.id))
+      .where(eq(sourceImportItem.id, row.id))
   })
 }
 
@@ -249,9 +253,9 @@ export async function putOff(
     const now = new Date()
     /** As a change of selection does first, which may be about the same items. */
     await tx
-      .select({ id: gleanImport.id })
-      .from(gleanImport)
-      .where(eq(gleanImport.id, held.importId))
+      .select({ id: sourceImport.id })
+      .from(sourceImport)
+      .where(eq(sourceImport.id, held.importId))
       .for('update')
     for (const wasImported of [true, false]) {
       /** Waiting settles no version, so which one the items are at makes no difference. */
@@ -260,15 +264,15 @@ export async function putOff(
         { versionKey: '', runId: held.runId, now, status: wasImported ? 'imported' : 'found' }
       )
       await tx
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({ ...update, attempts: 0 })
         .where(
           and(
-            inArray(gleanImportItem.id, ids),
+            inArray(sourceImportItem.id, ids),
             itemPending,
             wasImported
-              ? eq(gleanImportItem.status, 'imported')
-              : ne(gleanImportItem.status, 'imported')
+              ? eq(sourceImportItem.status, 'imported')
+              : ne(sourceImportItem.status, 'imported')
           )
         )
     }

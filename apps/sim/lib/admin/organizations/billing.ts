@@ -5,6 +5,7 @@ import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation
 import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
 import { requireAdminOrganization } from '@/lib/admin/records'
+import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { getOrganizationSeatAnalytics } from '@/lib/billing/validation/seat-management'
@@ -48,7 +49,10 @@ export const getAdminOrganizationBilling = defineAdminUseCase(
     const { organizationId } = input
     if (!isBillingEnabled) return { data: await getUnbilledOrganizationSummary(organizationId) }
 
-    const billing = await getOrganizationBillingData(organizationId, dbReplica)
+    // A staff view of one payer: allow its member sums the ledger's full bound, not a display's.
+    const billing = await getOrganizationBillingData(organizationId, dbReplica, {
+      ledgerBudgetMs: USAGE_LEDGER_STATEMENT_TIMEOUT_MS,
+    })
     if (!billing)
       throw new OrchestrationError('not_found', 'Organization or subscription not found')
 

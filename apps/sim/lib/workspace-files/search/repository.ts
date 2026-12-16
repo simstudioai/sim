@@ -15,7 +15,6 @@ import {
 } from '@/lib/workspace-files/search/candidates'
 import {
   FILE_SEARCH_CANDIDATE_PAGE_SIZE,
-  FILE_SEARCH_CANDIDATE_PROBE_SIZE,
   FILE_SEARCH_MAX_PREVIEW_BYTES,
   FILE_SEARCH_MAX_RESULTS,
   FILE_SEARCH_QUERY_GLOBAL_CONCURRENCY,
@@ -274,19 +273,17 @@ export async function searchFileIndex({
               pattern,
               folderPredicate,
             })
-            const broad = probed.length > FILE_SEARCH_CANDIDATE_PROBE_SIZE
             const matchedRows: SearchRow[] = []
             let after: { name: string; id: string; lineStart: number } | undefined
             while (matchedRows.length <= maxResults) {
               await guardRemainingTime()
-              let candidates = probed
-              if (broad) {
-                candidates = await readOrderedFileSearchCandidates(
+              const candidates =
+                probed ??
+                (await readOrderedFileSearchCandidates(
                   tx,
                   { owner, pattern, folderPredicate },
                   after
-                )
-              }
+                ))
               for (
                 let position = 0;
                 position < candidates.length && matchedRows.length <= maxResults;
@@ -318,7 +315,7 @@ export async function searchFileIndex({
                   ))
                 )
               }
-              if (!broad || candidates.length < FILE_SEARCH_CANDIDATE_PAGE_SIZE) break
+              if (probed !== null || candidates.length < FILE_SEARCH_CANDIDATE_PAGE_SIZE) break
               const last = candidates.at(-1)!
               after = { name: last.fileName, id: last.fileId, lineStart: last.lineStart }
             }

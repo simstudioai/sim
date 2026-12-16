@@ -1,14 +1,16 @@
 import {
-  GLEAN_IMPORT_CHOICE_MODES,
-  GLEAN_IMPORT_ITEM_STATUSES,
-  GLEAN_IMPORT_OBJECT_TYPES,
-  GLEAN_IMPORT_RUN_STATUSES,
+  SOURCE_IMPORT_CHOICE_MODES,
+  SOURCE_IMPORT_ITEM_STATUSES,
+  SOURCE_IMPORT_OBJECT_TYPES,
+  SOURCE_IMPORT_RUN_STATUSES,
 } from '@sim/db/constants'
 import { z } from 'zod'
 import { MAX_ID_LENGTH, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   GLEAN_IMPORT_ITEM_FILTERS,
+  GLEAN_IMPORT_MAX_INTERVAL_MINUTES,
+  GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
   GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_RUN_TRIGGERS,
   GLEAN_IMPORT_SECTIONS,
@@ -18,7 +20,7 @@ import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
 
 /**
  * The import of one person's Glean content into Sim: connect, preview, import and report for the
- * person, and the shutoff date, pause switch and adoption counts for an organization's admins.
+ * person, and the on/off switch, schedule and adoption counts for an organization's admins.
  * Signing in to Glean is the organization's managed MCP sign-in and has its own routes.
  */
 
@@ -30,10 +32,15 @@ const cursor = z.string().min(1).max(1024).optional()
 const id = z.string().min(1).max(MAX_ID_LENGTH)
 const count = z.number().int().min(0)
 const timestamp = z.iso.datetime()
+const syncIntervalMinutes = z
+  .number()
+  .int()
+  .min(GLEAN_IMPORT_MIN_INTERVAL_MINUTES)
+  .max(GLEAN_IMPORT_MAX_INTERVAL_MINUTES)
 const section = z.enum(GLEAN_IMPORT_SECTIONS)
 const kind = z.enum(GLEAN_ITEM_KINDS)
-const mode = z.enum(GLEAN_IMPORT_CHOICE_MODES)
-const objectType = z.enum(GLEAN_IMPORT_OBJECT_TYPES)
+const mode = z.enum(SOURCE_IMPORT_CHOICE_MODES)
+const objectType = z.enum(SOURCE_IMPORT_OBJECT_TYPES)
 const note = z.enum(GLEAN_IMPORT_NOTES)
 
 /**
@@ -71,7 +78,7 @@ const sectionCountsSchema = z.object({
 const runSchema = z.object({
   id: z.string(),
   trigger: z.enum(GLEAN_IMPORT_RUN_TRIGGERS),
-  status: z.enum(GLEAN_IMPORT_RUN_STATUSES),
+  status: z.enum(SOURCE_IMPORT_RUN_STATUSES),
   sections: z.array(sectionCountsSchema).max(GLEAN_IMPORT_SECTIONS.length),
   /** Why the run as a whole stopped, as a code; null unless it failed. */
   error: z.string().max(200).nullable(),
@@ -84,10 +91,13 @@ export type GleanImportRun = z.output<typeof runSchema>
 const runResponse = { mode: 'json' as const, schema: z.object({ run: runSchema }) }
 
 const importSchema = z.object({
-  /** False until an admin has registered Glean and set the shutoff date. */
-  available: z.boolean(),
-  shutoffAt: timestamp.nullable(),
-  paused: z.boolean(),
+  /**
+   * Whether an admin has imports turned on. While they are off nothing new comes over, and what
+   * already did, with its report, stays readable.
+   */
+  enabled: z.boolean(),
+  /** How often the person's import runs by itself while `keepImporting` is on. */
+  syncIntervalMinutes,
   connection,
   kinds: z.array(readableKindSchema).max(GLEAN_ITEM_KINDS.length),
   keepImporting: z.boolean(),
@@ -121,7 +131,7 @@ const itemSchema = z.object({
   title: z.string(),
   sourceUrl: z.string().nullable(),
   selected: z.boolean(),
-  status: z.enum(GLEAN_IMPORT_ITEM_STATUSES),
+  status: z.enum(SOURCE_IMPORT_ITEM_STATUSES),
   /** True while Glean no longer lists it. Its copy in Sim is kept. */
   gone: z.boolean(),
   /** True when the last attempt failed, which an imported item's status alone does not show. */
@@ -133,8 +143,8 @@ const itemSchema = z.object({
   previewNotes: z.array(z.string().max(500)).max(50),
   /** What the last write left out. */
   notes: z.array(note).max(GLEAN_IMPORT_NOTES.length),
-  gleanCreatedAt: timestamp.nullable(),
-  gleanUpdatedAt: timestamp.nullable(),
+  sourceCreatedAt: timestamp.nullable(),
+  sourceUpdatedAt: timestamp.nullable(),
   /** What it became in Sim; null until it is imported. */
   simObject: z.object({ type: objectType, id: z.string() }).nullable(),
   /** The separate copy holding Glean's newer version, beside a file the person edited. */
@@ -290,8 +300,6 @@ export const getGleanImportReportContract = defineRouteContract({
           .array(z.object({ action: z.string().max(100), count: z.number().int().min(1) }))
           .max(50),
         lastRunCompletedAt: timestamp.nullable(),
-        /** When the report is deleted: 90 days after the organization's shutoff date. */
-        availableUntil: timestamp.nullable(),
       }),
     }),
   },
@@ -303,9 +311,9 @@ export type GleanImportReport = z.output<
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */
   registered: z.boolean(),
-  shutoffAt: timestamp.nullable(),
-  paused: z.boolean(),
-  pausedAt: timestamp.nullable(),
+  /** Whether members can import. Signing in to Glean and searching it have their own settings. */
+  enabled: z.boolean(),
+  syncIntervalMinutes,
 })
 export type GleanImportSettings = z.output<typeof settingsSchema>
 
@@ -318,13 +326,16 @@ export const getGleanImportSettingsContract = defineRouteContract({
   response: settingsResponse,
 })
 
-/** Pausing stops every import in the organization where it stands; resuming carries each one on. */
+/**
+ * Turning imports off stops every one in the organization where it stands; turning them on carries
+ * each one on. Neither signs anyone out of Glean.
+ */
 export const updateGleanImportSettingsContract = defineRouteContract({
   method: 'PATCH',
   path: '/api/organizations/[id]/glean-import/settings',
   params,
   body: z
-    .strictObject({ shutoffAt: timestamp, paused: z.boolean() })
+    .strictObject({ enabled: z.boolean(), syncIntervalMinutes })
     .partial()
     .refine(nonEmpty, 'Provide at least one setting'),
   response: settingsResponse,
@@ -346,8 +357,7 @@ export const getGleanImportAdoptionContract = defineRouteContract({
         /** Members who have signed in to Glean, whether or not they have imported yet. */
         connected: count,
         imported: count,
-        shutoffAt: timestamp.nullable(),
-        paused: z.boolean(),
+        enabled: z.boolean(),
       }),
     }),
   },

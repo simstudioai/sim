@@ -2,18 +2,18 @@ import { db } from '@sim/db'
 import { member, organization, usageLog, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, count, eq, gte, lt, sql } from 'drizzle-orm'
+import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
+import { BILLING_DISPLAY_USAGE_BUDGET_MS } from '@/lib/billing/constants'
 import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
+import { readLedgerBounded, readWithinBudget } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
 import {
-  getBillingPeriodUsageCost,
   getBillingPeriodUsageCostByUser,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
-import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
@@ -21,11 +21,11 @@ import {
   getEffectiveSeats,
   getFreeTierLimit,
   getOrgIncludedUsageDollars,
-  getSubscriptionWeeklyRefreshDollars,
   hasUsableSubscriptionStatus,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
+import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
 import type { DbClient } from '@/lib/db/types'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 
@@ -73,33 +73,21 @@ interface MemberUsageData {
   joinedAt: Date
 }
 
-/**
- * Per-member usage_log cost for an org's current billing period, keyed by
- * userId — each member's real current-period usage. Pass `period` to reuse an
- * already-fetched subscription window; omit it to look up the org's
- * subscription here. Returns an empty map when there's no period.
- */
-async function getOrgMemberLedgerByUser(
+/** Each member's ledger usage for the organization's period, keyed by userId. */
+function getOrgMemberLedgerByUser(
   organizationId: string,
-  period?: UsageQueryPeriod | null,
-  executor: DbClient = db,
-  userIds?: readonly string[]
+  billingPeriod: UsageQueryPeriod,
+  executor: DbClient,
+  userIds?: readonly string[],
+  budgetMs?: number
 ): Promise<Map<string, number>> {
-  let billingPeriod = period ?? null
-  if (period === undefined) {
-    const subscription = await getOrganizationSubscription(organizationId, {
-      executor,
-      onError: 'throw',
-    })
-    billingPeriod = subscription ? resolveSubscriptionUsagePeriodOrDefault(subscription) : null
-  }
-  if (!billingPeriod) return new Map<string, number>()
   return getBillingPeriodUsageCostByUser(
     { type: 'organization', id: organizationId },
     billingPeriod,
     undefined,
     executor,
-    userIds
+    userIds,
+    budgetMs
   )
 }
 
@@ -114,58 +102,63 @@ const MAX_ORGANIZATION_BILLING_MEMBER_LIMIT = 100
 async function getOrganizationMemberUsageCounts(
   organizationId: string,
   billingPeriod: UsageQueryPeriod,
-  executor: DbClient
+  budgetMs: number
 ): Promise<{ overLimit: number; nearLimit: number }> {
-  return readLedgerBounded(executor, async (tx) => {
-    const currentUsage = sql<number>`coalesce(sum(${usageLog.cost}), 0)`
-      .mapWith(Number)
-      .as('current_usage')
-    const usageLimit = sql<number>`coalesce(${userStats.currentUsageLimit}, ${getFreeTierLimit()})`
-      .mapWith(Number)
-      .as('usage_limit')
-    const perMemberUsage = tx
-      .select({ currentUsage, usageLimit })
-      .from(member)
-      .leftJoin(userStats, eq(userStats.userId, member.userId))
-      .leftJoin(
-        usageLog,
-        and(
-          eq(usageLog.userId, member.userId),
-          eq(usageLog.billingEntityType, 'organization'),
-          eq(usageLog.billingEntityId, organizationId),
-          ...(billingPeriod.source === 'reporting'
-            ? [
-                gte(usageLog.createdAt, billingPeriod.start),
-                lt(usageLog.createdAt, billingPeriod.end),
-              ]
-            : [
-                eq(usageLog.billingPeriodStart, billingPeriod.start),
-                eq(usageLog.billingPeriodEnd, billingPeriod.end),
-              ])
+  return readLedgerBounded(
+    db,
+    async (tx) => {
+      const currentUsage = sql<number>`coalesce(sum(${usageLog.cost}), 0)`
+        .mapWith(Number)
+        .as('current_usage')
+      const usageLimit =
+        sql<number>`coalesce(${userStats.currentUsageLimit}, ${getFreeTierLimit()})`
+          .mapWith(Number)
+          .as('usage_limit')
+      const perMemberUsage = tx
+        .select({ currentUsage, usageLimit })
+        .from(member)
+        .leftJoin(userStats, eq(userStats.userId, member.userId))
+        .leftJoin(
+          usageLog,
+          and(
+            eq(usageLog.userId, member.userId),
+            eq(usageLog.billingEntityType, 'organization'),
+            eq(usageLog.billingEntityId, organizationId),
+            ...(billingPeriod.source === 'reporting'
+              ? [
+                  gte(usageLog.createdAt, billingPeriod.start),
+                  lt(usageLog.createdAt, billingPeriod.end),
+                ]
+              : [
+                  eq(usageLog.billingPeriodStart, billingPeriod.start),
+                  eq(usageLog.billingPeriodEnd, billingPeriod.end),
+                ])
+          )
         )
-      )
-      .where(eq(member.organizationId, organizationId))
-      .groupBy(member.userId, userStats.currentUsageLimit)
-      .as('organization_member_usage')
+        .where(eq(member.organizationId, organizationId))
+        .groupBy(member.userId, userStats.currentUsageLimit)
+        .as('organization_member_usage')
 
-    const [counts] = await tx
-      .select({
-        overLimit:
-          sql<number>`count(*) filter (where ${perMemberUsage.currentUsage} > ${perMemberUsage.usageLimit})`.mapWith(
-            Number
-          ),
-        nearLimit:
-          sql<number>`count(*) filter (where ${perMemberUsage.usageLimit} > 0 and ${perMemberUsage.currentUsage} <= ${perMemberUsage.usageLimit} and ${perMemberUsage.currentUsage} / ${perMemberUsage.usageLimit} >= 0.8)`.mapWith(
-            Number
-          ),
-      })
-      .from(perMemberUsage)
+      const [counts] = await tx
+        .select({
+          overLimit:
+            sql<number>`count(*) filter (where ${perMemberUsage.currentUsage} > ${perMemberUsage.usageLimit})`.mapWith(
+              Number
+            ),
+          nearLimit:
+            sql<number>`count(*) filter (where ${perMemberUsage.usageLimit} > 0 and ${perMemberUsage.currentUsage} <= ${perMemberUsage.usageLimit} and ${perMemberUsage.currentUsage} / ${perMemberUsage.usageLimit} >= 0.8)`.mapWith(
+              Number
+            ),
+        })
+        .from(perMemberUsage)
 
-    return {
-      overLimit: counts?.overLimit ?? 0,
-      nearLimit: counts?.nearLimit ?? 0,
-    }
-  })
+      return {
+        overLimit: counts?.overLimit ?? 0,
+        nearLimit: counts?.nearLimit ?? 0,
+      }
+    },
+    budgetMs
+  )
 }
 
 /**
@@ -197,9 +190,19 @@ type OrganizationBillingOverview = Omit<
   OrganizationUsageData,
   'membersOverLimit' | 'membersNearLimit'
 >
-type OrganizationBillingMemberPage = { limit?: number; offset?: number }
+type OrganizationBillingMemberPage = {
+  limit?: number
+  offset?: number
+  /** How long each ledger sum may take; a staff view may allow longer than a display. */
+  ledgerBudgetMs?: number
+}
 
-/** Reads billing and usage, optionally omitting the unpaginated member-limit aggregate. */
+/**
+ * Reads billing and usage, optionally omitting the unpaginated member-limit aggregate, which sums
+ * every member's period. `executor` serves the indexed reads only: the ledger sums always read
+ * the primary within `ledgerBudgetMs`, since on a standby the largest payers' sums outlast its
+ * replay delay and are cancelled.
+ */
 export function getOrganizationBillingData(
   organizationId: string,
   executor: DbClient,
@@ -270,9 +273,22 @@ export async function getOrganizationBillingData(
         .offset(offset),
     ])
     const memberIds = membersWithUsage.map((row) => row.userId)
-    const usageByUser = billingPeriod
-      ? await getOrgMemberLedgerByUser(organizationId, billingPeriod, executor, memberIds)
-      : new Map<string, number>()
+    const ledgerBudgetMs = memberPage.ledgerBudgetMs ?? BILLING_DISPLAY_USAGE_BUDGET_MS
+    const [usageByUser, totalCurrentUsage, memberUsageCounts, pendingSeats] = await Promise.all([
+      readWithinBudget(
+        () =>
+          getOrgMemberLedgerByUser(organizationId, billingPeriod, db, memberIds, ledgerBudgetMs),
+        ledgerBudgetMs
+      ),
+      readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod, ledgerBudgetMs),
+      memberPage.includeMemberUsageCounts === false
+        ? null
+        : readWithinBudget(
+            () => getOrganizationMemberUsageCounts(organizationId, billingPeriod, ledgerBudgetMs),
+            ledgerBudgetMs
+          ),
+      countPendingSeatInvitations(organizationId, executor),
+    ])
 
     const members: MemberUsageData[] = membersWithUsage.map((memberRecord) => {
       const currentUsage = usageByUser.get(memberRecord.userId) ?? 0
@@ -294,32 +310,6 @@ export async function getOrganizationBillingData(
 
     const memberAggregate = memberAggregateRows[0]
     const membersTotal = memberAggregate?.total ?? 0
-    let totalCurrentUsage = billingPeriod
-      ? await getBillingPeriodUsageCost(
-          { type: 'organization', id: subscription.referenceId },
-          billingPeriod,
-          undefined,
-          executor
-        )
-      : 0
-
-    if (isPaid(subscription.plan) && subscription.periodStart) {
-      const weeklyRefreshDollars = getSubscriptionWeeklyRefreshDollars(subscription)
-      if (weeklyRefreshDollars > 0) {
-        const refreshConsumed = await computeWeeklyRefreshConsumed(
-          {
-            billingEntity: { type: 'organization', id: subscription.referenceId },
-            periodStart: subscription.periodStart,
-            periodEnd: subscription.periodEnd ?? null,
-            weeklyRefreshDollars,
-            seats: subscription.seats || 1,
-          },
-          executor
-        )
-        totalCurrentUsage = Math.max(0, totalCurrentUsage - refreshConsumed)
-      }
-    }
-
     // Stripe subscription quantity; `||` not `??` because 0 seats is
     // never valid for a paid sub — fall through to 1.
     const licensedSeats = subscription.seats || 1
@@ -351,17 +341,7 @@ export async function getOrganizationBillingData(
 
     const averageUsagePerMember = membersTotal > 0 ? totalCurrentUsage / membersTotal : 0
 
-    const pendingSeats = await countPendingSeatInvitations(organizationId, executor)
     const usedSeats = membersTotal + pendingSeats
-    const memberUsageCounts =
-      memberPage.includeMemberUsageCounts === false
-        ? null
-        : billingPeriod
-          ? await getOrganizationMemberUsageCounts(organizationId, billingPeriod, executor)
-          : { overLimit: 0, nearLimit: 0 }
-
-    const billingPeriodStart = billingPeriod?.start ?? null
-    const billingPeriodEnd = billingPeriod?.end ?? null
 
     return {
       organizationId,
@@ -375,8 +355,8 @@ export async function getOrganizationBillingData(
       totalUsageLimit: roundCurrency(totalUsageLimit),
       minimumBillingAmount: roundCurrency(minimumBillingAmount),
       averageUsagePerMember: roundCurrency(averageUsagePerMember),
-      billingPeriodStart,
-      billingPeriodEnd,
+      billingPeriodStart: billingPeriod.start,
+      billingPeriodEnd: billingPeriod.end,
       membersTotal,
       memberPagination: {
         total: membersTotal,
@@ -393,7 +373,11 @@ export async function getOrganizationBillingData(
       members,
     }
   } catch (error) {
-    logger.error('Failed to get organization billing data', { organizationId, error })
+    if (isTimeoutOrTransientDatabaseReadError(error)) {
+      logger.warn('Organization billing data was not read in time', { organizationId, error })
+    } else {
+      logger.error('Failed to get organization billing data', { organizationId, error })
+    }
     throw error
   }
 }

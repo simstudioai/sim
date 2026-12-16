@@ -1,7 +1,7 @@
 import type {
+  CurrentUserSettingsApi,
   MothershipEnvironment,
   UserProfileApiUser,
-  UserSettingsApi,
 } from '@/lib/api/contracts/user'
 
 export const USER_PROFILE_STALE_TIME = 5 * 60 * 1000
@@ -35,6 +35,8 @@ export interface GeneralSettings {
   mothershipEnvironment: MothershipEnvironment
   theme: 'light' | 'dark' | 'system'
   telemetryEnabled: boolean
+  /** The organization turned browser telemetry off, so members cannot turn it on. */
+  telemetryManagedByOrganization: boolean
   billingUsageNotificationsEnabled: boolean
   errorNotificationsEnabled: boolean
   snapToGridSize: number
@@ -47,13 +49,14 @@ export interface GeneralSettings {
   timezone: string | null
 }
 
-export function mapGeneralSettingsResponse(data: UserSettingsApi): GeneralSettings {
+export function mapGeneralSettingsResponse(data: CurrentUserSettingsApi): GeneralSettings {
   return {
     autoConnect: data.autoConnect,
     superUserModeEnabled: data.superUserModeEnabled,
     mothershipEnvironment: data.mothershipEnvironment,
     theme: data.theme,
     telemetryEnabled: data.telemetryEnabled,
+    telemetryManagedByOrganization: data.telemetryManagedByOrganization,
     billingUsageNotificationsEnabled: data.billingUsageNotificationsEnabled,
     errorNotificationsEnabled: data.errorNotificationsEnabled,
     snapToGridSize: data.snapToGridSize,

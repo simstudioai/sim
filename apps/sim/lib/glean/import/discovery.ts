@@ -1,5 +1,4 @@
-import { GLEAN_IMPORT_SHARED_SECTION } from '@sim/db/constants'
-import { gleanImport, gleanImportItem } from '@sim/db/schema'
+import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, isNull, or, sql } from 'drizzle-orm'
@@ -13,7 +12,7 @@ import {
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
 import { type GleanRunLease, saveProgressInTx, withRun } from '@/lib/glean/import/runs'
-import { readModes, startsTicked } from '@/lib/glean/import/ticking'
+import { readModes, SHARED_SECTION, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
   GleanItemKind,
@@ -38,7 +37,7 @@ const NOTE_MAX_LENGTH = 480
 const MAX_PREVIEW_NOTES = 20
 
 type ModeOf = Awaited<ReturnType<typeof readModes>>
-type ItemInsert = typeof gleanImportItem.$inferInsert
+type ItemInsert = typeof sourceImportItem.$inferInsert
 
 /** Titles and notes are Glean's, so they are cut to what the record and its readers can hold. */
 function listedText(value: string, maxLength: number): string {
@@ -56,7 +55,7 @@ function listedValues(ref: GleanItemRef, runId: string, now: Date) {
     previewNotes: (ref.previewNotes ?? [])
       .slice(0, MAX_PREVIEW_NOTES)
       .map((note) => listedText(note, NOTE_MAX_LENGTH)),
-    gleanUpdatedAt: ref.updatedAt ?? null,
+    sourceUpdatedAt: ref.updatedAt ?? null,
     goneAt: null,
     lastSeenRunId: runId,
     updatedAt: now,
@@ -82,26 +81,26 @@ async function recordMeetings(
   if (ids.length === 0) return { fresh: false, leftOut: 0 }
   const known: (MeetingIdentity & { id: string; lastSeenRunId: string | null })[] = await tx
     .select({
-      id: gleanImportItem.id,
-      externalId: gleanImportItem.externalId,
-      summaryExternalId: gleanImportItem.summaryExternalId,
-      notesExternalId: gleanImportItem.notesExternalId,
-      versionKey: gleanImportItem.versionKey,
-      lastSeenRunId: gleanImportItem.lastSeenRunId,
+      id: sourceImportItem.id,
+      externalId: sourceImportItem.externalId,
+      summaryExternalId: sourceImportItem.summaryExternalId,
+      notesExternalId: sourceImportItem.notesExternalId,
+      versionKey: sourceImportItem.versionKey,
+      lastSeenRunId: sourceImportItem.lastSeenRunId,
     })
-    .from(gleanImportItem)
+    .from(sourceImportItem)
     .where(
       and(
-        eq(gleanImportItem.importId, held.importId),
-        eq(gleanImportItem.kind, 'meeting'),
+        eq(sourceImportItem.importId, held.importId),
+        eq(sourceImportItem.kind, 'meeting'),
         or(
-          inArray(gleanImportItem.externalId, ids),
-          inArray(gleanImportItem.summaryExternalId, ids),
-          inArray(gleanImportItem.notesExternalId, ids)
+          inArray(sourceImportItem.externalId, ids),
+          inArray(sourceImportItem.summaryExternalId, ids),
+          inArray(sourceImportItem.notesExternalId, ids)
         )
       )
     )
-    .orderBy(asc(gleanImportItem.id))
+    .orderBy(asc(sourceImportItem.id))
     .for('update')
   let fresh = false
   for (const ref of refs) {
@@ -111,7 +110,7 @@ async function recordMeetings(
     for (const row of changed) {
       known[known.findIndex(({ id }) => id === row.id)] = row
       await tx
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({
           ...values,
           summaryExternalId: row.summaryExternalId,
@@ -119,12 +118,12 @@ async function recordMeetings(
           versionKey: row.versionKey,
           ...(ref.updatedAt && { sortAt: ref.updatedAt }),
         })
-        .where(eq(gleanImportItem.id, row.id))
+        .where(eq(sourceImportItem.id, row.id))
     }
     if (added) {
       const id = generateId()
       known.push({ ...added, id, lastSeenRunId: held.runId })
-      await tx.insert(gleanImportItem).values({
+      await tx.insert(sourceImportItem).values({
         ...values,
         ...added,
         id,
@@ -149,37 +148,33 @@ async function recordItems(
 ): Promise<PageOutcome> {
   const listed = [...new Map(refs.map((ref) => [ref.externalId, ref])).values()]
   if (listed.length === 0) return { fresh: false, leftOut: 0 }
-  const inImport = eq(gleanImportItem.importId, held.importId)
+  const inImport = eq(sourceImportItem.importId, held.importId)
   const rows = await tx
     .select({
-      externalId: gleanImportItem.externalId,
-      lastSeenRunId: gleanImportItem.lastSeenRunId,
+      externalId: sourceImportItem.externalId,
+      lastSeenRunId: sourceImportItem.lastSeenRunId,
     })
-    .from(gleanImportItem)
+    .from(sourceImportItem)
     .where(
       and(
         inImport,
-        eq(gleanImportItem.kind, kind),
+        eq(sourceImportItem.kind, kind),
         inArray(
-          gleanImportItem.externalId,
+          sourceImportItem.externalId,
           listed.map((ref) => ref.externalId)
         )
       )
     )
   const known = new Map(rows.map((row) => [row.externalId, row.lastSeenRunId]))
   const isShared = (ref: GleanItemRef) =>
-    gleanImportSectionOf(kind, ref.ownedByCaller) === GLEAN_IMPORT_SHARED_SECTION
+    gleanImportSectionOf(kind, ref.ownedByCaller) === SHARED_SECTION
   let kept = listed
   if (listed.some((ref) => isShared(ref) && !known.has(ref.externalId))) {
     const [stored] = await tx
       .select({ shared: count() })
-      .from(gleanImportItem)
+      .from(sourceImportItem)
       .where(
-        and(
-          inImport,
-          eq(gleanImportItem.section, GLEAN_IMPORT_SHARED_SECTION),
-          isNull(gleanImportItem.goneAt)
-        )
+        and(inImport, eq(sourceImportItem.section, SHARED_SECTION), isNull(sourceImportItem.goneAt))
       )
     let room = MAX_SHARED_ITEMS - stored.shared
     /** One that comes back is let in whatever the room: the person may have imported it. */
@@ -199,18 +194,18 @@ async function recordItems(
   )
   if (values.length > 0) {
     await tx
-      .insert(gleanImportItem)
+      .insert(sourceImportItem)
       .values(values)
       .onConflictDoUpdate({
-        target: [gleanImportItem.importId, gleanImportItem.kind, gleanImportItem.externalId],
+        target: [sourceImportItem.importId, sourceImportItem.kind, sourceImportItem.externalId],
         set: {
           section: sql`excluded.section`,
           ownedByCaller: sql`excluded.owned_by_caller`,
           title: sql`excluded.title`,
           sourceUrl: sql`excluded.source_url`,
           previewNotes: sql`excluded.preview_notes`,
-          gleanUpdatedAt: sql`excluded.glean_updated_at`,
-          sortAt: sql`coalesce(excluded.glean_updated_at, ${gleanImportItem.sortAt})`,
+          sourceUpdatedAt: sql`excluded.source_updated_at`,
+          sortAt: sql`coalesce(excluded.source_updated_at, ${sourceImportItem.sortAt})`,
           versionKey: sql`excluded.version_key`,
           lastSeenRunId: sql`excluded.last_seen_run_id`,
           goneAt: null,
@@ -235,7 +230,9 @@ function addCount(
 /**
  * Records one listed page and the place to go on from, together, so a worker that stops in between
  * lists that page again and changes nothing by it. After the last page of a listing that left
- * nothing out, what was not listed is marked as gone from Glean.
+ * nothing out, what was not listed is marked as gone from Glean. Not so in a section Glean named
+ * nothing of where there were items before: an empty answer is more often Glean's trouble than
+ * everything deleted, so it is not believed, and all of it is listed again next time.
  */
 export async function recordPage(
   held: GleanRunLease,
@@ -248,9 +245,9 @@ export async function recordPage(
     const now = new Date()
     /** Also what keeps a person's change of mind from crossing with the items it is about. */
     const [row] = await tx
-      .select({ discoveryState: gleanImport.discoveryState })
-      .from(gleanImport)
-      .where(eq(gleanImport.id, held.importId))
+      .select({ discoveryState: sourceImport.discoveryState })
+      .from(sourceImport)
+      .where(eq(sourceImport.id, held.importId))
       .for('update')
     const modeOf = await readModes(tx, held.importId)
     const refs = page.refs.filter((ref) => ref.kind === kind)
@@ -277,9 +274,15 @@ export async function recordPage(
       cursor: page.nextCursor,
       stalePages,
       full: listing.full && page.coverage === 'full',
+      sections: [
+        ...new Set([
+          ...listing.sections,
+          ...refs.map((ref) => gleanImportSectionOf(kind, ref.ownedByCaller)),
+        ]),
+      ],
       notImportable: addCount(
         addCount(listing.notImportable, kind, page.notImportable ?? 0),
-        GLEAN_IMPORT_SHARED_SECTION,
+        SHARED_SECTION,
         leftOut
       ),
     }
@@ -290,18 +293,24 @@ export async function recordPage(
     }
     /** Cut short: what the listing did not reach is neither gone nor found, and the run says so. */
     const complete = !page.hasMore
+    let doubted = false
     if (complete && listed.full) {
+      const missing = and(
+        eq(sourceImportItem.importId, held.importId),
+        eq(sourceImportItem.kind, kind),
+        isNull(sourceImportItem.goneAt),
+        sql`${sourceImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
+      )
       await tx
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({ goneAt: now, updatedAt: now })
-        .where(
-          and(
-            eq(gleanImportItem.importId, held.importId),
-            eq(gleanImportItem.kind, kind),
-            isNull(gleanImportItem.goneAt),
-            sql`${gleanImportItem.lastSeenRunId} IS DISTINCT FROM ${held.runId}`
-          )
-        )
+        .where(and(missing, inArray(sourceImportItem.section, listed.sections)))
+      const [unexplained] = await tx
+        .select({ id: sourceImportItem.id })
+        .from(sourceImportItem)
+        .where(missing)
+        .limit(1)
+      doubted = unexplained !== undefined
     }
     if (complete) {
       const state = readDiscoveryState(row.discoveryState)
@@ -310,14 +319,19 @@ export async function recordPage(
         ...state,
         [kind]: {
           listedAt: listed.startedAt,
-          fullyListedAt: listed.full ? listed.startedAt : before?.fullyListedAt,
-          notImportable: listed.full ? listed.notImportable : (before?.notImportable ?? {}),
+          fullyListedAt: doubted
+            ? undefined
+            : listed.full
+              ? listed.startedAt
+              : before?.fullyListedAt,
+          notImportable:
+            listed.full && !doubted ? listed.notImportable : (before?.notImportable ?? {}),
         },
       }
       await tx
-        .update(gleanImport)
+        .update(sourceImport)
         .set({ discoveryState: after, updatedAt: now })
-        .where(eq(gleanImport.id, held.importId))
+        .where(eq(sourceImport.id, held.importId))
     }
     const next: GleanRunProgress = {
       ...progress,
@@ -340,13 +354,13 @@ export async function restartListing(
 ): Promise<GleanRunProgress> {
   return withRun(held, 'update', async (tx) => {
     await tx
-      .update(gleanImportItem)
+      .update(sourceImportItem)
       .set({ lastSeenRunId: null })
       .where(
         and(
-          eq(gleanImportItem.importId, held.importId),
-          eq(gleanImportItem.kind, listing.kind),
-          eq(gleanImportItem.lastSeenRunId, held.runId)
+          eq(sourceImportItem.importId, held.importId),
+          eq(sourceImportItem.kind, listing.kind),
+          eq(sourceImportItem.lastSeenRunId, held.runId)
         )
       )
     const next: GleanRunProgress = {
@@ -358,6 +372,7 @@ export async function restartListing(
         stalePages: 0,
         restarts: listing.restarts + 1,
         full: true,
+        sections: [],
         notImportable: {},
       },
     }

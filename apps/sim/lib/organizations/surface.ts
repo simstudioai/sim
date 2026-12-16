@@ -62,7 +62,7 @@ export interface OrganizationSurfaceContext extends OrganizationChatAccess {
   viewer: OrganizationSurfaceViewer
   connectedAccountsAvailable: boolean
   meetingsAvailable: boolean
-  /** Whether an admin has set up importing from Glean, and its reports are still kept. */
+  /** Whether importing from Glean is on, or left this viewer something to read. */
   gleanImportAvailable: boolean
   settingsFeatures: OrganizationSettingsFeatures
   deployment: DeploymentShape
@@ -118,7 +118,7 @@ async function resolveOrganizationSurfaceContext(
     isScopedCredentialGroupsAvailable({ kind: 'organization', organizationId }),
     isMeetingsEnabled(organizationId),
     /** Only decides a nav item, so a failed read must not take every organization page down. */
-    hasGleanImport(organizationId).catch(() => false),
+    hasGleanImport({ organizationId, userId, isAdmin: access.isAdmin }).catch(() => false),
     resolveKnowledgeAccessAvailability({ organizationId }),
     (deployment.hosted || deployment.billingEnabled) && access.isAdmin
       ? isOrganizationOnEnterprisePlan(organizationId)

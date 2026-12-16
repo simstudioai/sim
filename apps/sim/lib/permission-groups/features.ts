@@ -53,6 +53,7 @@ export const PLATFORM_CATEGORY_ORDER: readonly string[] = [
   'Logs',
   'Collaboration',
   'Credentials & Access',
+  'Privacy',
 ] as const
 
 const FIELD_ENTRIES = Object.entries(PERMISSION_GROUP_FIELDS) as Array<

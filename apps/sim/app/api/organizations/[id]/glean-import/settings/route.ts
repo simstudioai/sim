@@ -29,8 +29,7 @@ export const PATCH = defineInternalJsonRoute({
   useCase: updateGleanImportSettings,
   mapInput: ({ params, body }) => ({
     organizationId: params.id,
-    shutoffAt: body.shutoffAt === undefined ? undefined : new Date(body.shutoffAt),
-    paused: body.paused,
+    ...body,
   }),
   present: presentSettings,
 })

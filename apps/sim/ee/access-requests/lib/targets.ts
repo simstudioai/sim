@@ -1,3 +1,4 @@
+import type { PermissionType } from '@sim/platform-authz/predicates'
 import {
   type BooleanPermissionGroupConfigKey,
   PLATFORM_FEATURES,
@@ -26,6 +27,34 @@ export type AccessRequestTarget =
   | { kind: 'file_share_auth' | 'chat_deploy_auth'; id: (typeof FILE_SHARE_AUTH_TYPES)[number] }
   | { kind: 'usage_limit'; id: 'member' }
 
+/**
+ * Adding an organization member to one workspace at `permission`. Filed only by a workspace
+ * admin's invitation under a group that requires invitation approval, so it is stored and
+ * reviewed like any request but never discovered or created through the request API.
+ */
+export interface WorkspaceMembershipTarget {
+  kind: 'workspace_membership'
+  id: 'member'
+  permission: PermissionType
+}
+
+/** Every target a stored request may hold: the requestable ones and those filed by other flows. */
+export type StoredAccessRequestTarget = AccessRequestTarget | WorkspaceMembershipTarget
+
+/** Every membership request has this key, whatever permission it asks for. */
+export const WORKSPACE_MEMBERSHIP_TARGET_KEY = getAccessRequestTargetKey({
+  kind: 'workspace_membership',
+  id: 'member',
+  permission: 'read',
+})
+
+export function isWorkspaceMembershipTarget(
+  target: StoredAccessRequestTarget
+): target is WorkspaceMembershipTarget {
+  return target.kind === 'workspace_membership'
+}
+
+/** The kinds discovery lists and the request API accepts. */
 export const ACCESS_REQUEST_TARGET_KINDS = [
   'feature',
   'integration',
@@ -222,7 +251,7 @@ export function validateAccessRequestTarget(
 }
 
 /** Stable key for a target already canonicalized by validateAccessRequestTarget. */
-export function getAccessRequestTargetKey(target: AccessRequestTarget): string {
+export function getAccessRequestTargetKey(target: StoredAccessRequestTarget): string {
   return `${target.kind}:${encodeURIComponent(target.kind === 'feature' ? target.configKey : target.id)}`
 }
 

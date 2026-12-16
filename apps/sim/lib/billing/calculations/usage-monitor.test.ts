@@ -190,7 +190,7 @@ describe('checkUsageStatus', () => {
 
     // Refresh is scoped by the entity stamps alone, so departed members'
     // org-attributed rows participate identically to current members'.
-    expect(mockComputeBillingPeriodUsageWithWeeklyRefresh).toHaveBeenCalledWith({
+    expect(mockComputeBillingPeriodUsageWithWeeklyRefresh.mock.calls[0]?.[0]).toEqual({
       billingEntity: { type: 'organization', id: 'org-1' },
       billingPeriod: expect.objectContaining({
         start: periodStart,

@@ -6,11 +6,11 @@ import path from 'node:path'
 import { db } from '@sim/db'
 import {
   folder,
-  gleanImport,
-  gleanImportItem,
-  gleanImportRun,
-  gleanImportSettings,
   permissions,
+  sourceImport,
+  sourceImportItem,
+  sourceImportRun,
+  sourceImportSettings,
   workspace,
   workspaceFiles,
 } from '@sim/db/schema'
@@ -18,7 +18,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
-import { ownImport } from '@/lib/glean/import/conditions'
+import { IMPORT_SOURCE, ownImport } from '@/lib/glean/import/conditions'
 import type { GleanConnection, GleanImportSource } from '@/lib/glean/import/source'
 import { GleanSignInError } from '@/lib/glean/import/source'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
@@ -60,15 +60,11 @@ export class FakeGlean implements GleanImportSource {
   changeDiscovery: (result: GleanDiscoverResult) => GleanDiscoverResult = (result) => result
   reads: string[] = []
   discoveries: { kind: GleanItemKind; page: GleanDiscoverPage }[] = []
-  signedOut: string[] = []
   opened = 0
   closed = 0
 
   isRegistered = async () => this.status !== 'not_registered'
   connection = async () => this.status
-  signOutEveryone = async (organizationId: string) => {
-    this.signedOut.push(organizationId)
-  }
 
   open = async () => {
     await this.beforeOpen()
@@ -190,41 +186,40 @@ export async function addPersonalWorkspace(person: GleanImportPerson): Promise<s
 
 /** An organization with its import set up, and a member with a workspace of their own. */
 export async function addPerson({
-  shutoffIn = 30 * DAY_MS,
   withWorkspace = true,
   settings = true,
 } = {}): Promise<GleanImportPerson & { workspaceId: string | null }> {
   const organizationId = await addOrganization()
   if (settings) {
     await db
-      .insert(gleanImportSettings)
-      .values({ organizationId, shutoffAt: new Date(Date.now() + shutoffIn) })
+      .insert(sourceImportSettings)
+      .values({ organizationId, source: IMPORT_SOURCE, enabled: true })
   }
   const person = { organizationId, userId: await addMember(organizationId) }
   return { ...person, workspaceId: withWorkspace ? await addPersonalWorkspace(person) : null }
 }
 
 export async function importOf(person: GleanImportPerson) {
-  const [row] = await db.select().from(gleanImport).where(ownImport(person))
+  const [row] = await db.select().from(sourceImport).where(ownImport(person))
   return row
 }
 
 export async function itemsOf(person: GleanImportPerson) {
   const rows = await db
     .select()
-    .from(gleanImportItem)
+    .from(sourceImportItem)
     .where(
       inArray(
-        gleanImportItem.importId,
-        db.select({ id: gleanImport.id }).from(gleanImport).where(ownImport(person))
+        sourceImportItem.importId,
+        db.select({ id: sourceImport.id }).from(sourceImport).where(ownImport(person))
       )
     )
-    .orderBy(asc(gleanImportItem.externalId))
+    .orderBy(asc(sourceImportItem.externalId))
   return Object.fromEntries(rows.map((row) => [row.externalId, row]))
 }
 
 export async function runRow(runId: string) {
-  const [row] = await db.select().from(gleanImportRun).where(eq(gleanImportRun.id, runId))
+  const [row] = await db.select().from(sourceImportRun).where(eq(sourceImportRun.id, runId))
   return row
 }
 

@@ -10,6 +10,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
+import { GLEAN_IMPORT_MIN_INTERVAL_MINUTES } from '@/lib/glean/import/ledger'
 import type { listItems } from '@/lib/glean/import/listing'
 import { type GleanImportRunRow, readCounts } from '@/lib/glean/import/progress'
 import type { GleanImportSettingsRow } from '@/lib/glean/import/settings'
@@ -69,8 +70,8 @@ export function presentItem(row: ItemRow): GleanImportItem {
     detail: row.detail,
     previewNotes: row.previewNotes,
     notes: row.notes as GleanImportItem['notes'],
-    gleanCreatedAt: iso(row.gleanCreatedAt),
-    gleanUpdatedAt: iso(row.gleanUpdatedAt),
+    sourceCreatedAt: iso(row.sourceCreatedAt),
+    sourceUpdatedAt: iso(row.sourceUpdatedAt),
     simObject:
       row.simObjectType && row.simObjectId
         ? { type: row.simObjectType, id: row.simObjectId }
@@ -90,9 +91,8 @@ export function presentSettings({
   return {
     settings: {
       registered,
-      shutoffAt: iso(settings?.shutoffAt ?? null),
-      paused: settings?.pausedAt != null,
-      pausedAt: iso(settings?.pausedAt ?? null),
+      enabled: settings?.enabled ?? false,
+      syncIntervalMinutes: settings?.syncIntervalMinutes ?? GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
     },
   }
 }

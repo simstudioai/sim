@@ -1,4 +1,4 @@
-import { GLEAN_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
+import { SOURCE_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
 import {
@@ -81,7 +81,7 @@ const gleanImportKeys = {
 /** Queued, running, or held by an admin's pause: it goes on without the person doing anything. */
 export function isRunGoing(run: GleanImportRun | null): boolean {
   return (
-    run !== null && GLEAN_IMPORT_UNFINISHED_RUN_STATUSES.some((status) => status === run.status)
+    run !== null && SOURCE_IMPORT_UNFINISHED_RUN_STATUSES.some((status) => status === run.status)
   )
 }
 

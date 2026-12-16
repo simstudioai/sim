@@ -122,6 +122,7 @@ export type OrganizationApiKeyScope =
   | 'usage:read'
   | 'access-requests:create'
   | 'access-requests:review'
+  | 'webhooks:manage'
 
 /**
  * An organization's automation, authenticated by a key the organization owns.

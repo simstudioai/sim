@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { gleanImportItem } from '@sim/db/schema'
+import { sourceImportItem } from '@sim/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
@@ -23,26 +23,26 @@ const PAGE_SIZE = 50
 const LIST_TIMEOUT_MS = 5_000
 
 const columns = {
-  id: gleanImportItem.id,
-  kind: gleanImportItem.kind,
-  section: gleanImportItem.section,
-  title: gleanImportItem.title,
-  sourceUrl: gleanImportItem.sourceUrl,
-  selected: gleanImportItem.selected,
-  status: gleanImportItem.status,
-  goneAt: gleanImportItem.goneAt,
+  id: sourceImportItem.id,
+  kind: sourceImportItem.kind,
+  section: sourceImportItem.section,
+  title: sourceImportItem.title,
+  sourceUrl: sourceImportItem.sourceUrl,
+  selected: sourceImportItem.selected,
+  status: sourceImportItem.status,
+  goneAt: sourceImportItem.goneAt,
   failed: itemFailed,
-  reason: gleanImportItem.reason,
-  detail: gleanImportItem.detail,
-  previewNotes: gleanImportItem.previewNotes,
-  notes: gleanImportItem.notes,
-  gleanCreatedAt: gleanImportItem.gleanCreatedAt,
-  gleanUpdatedAt: gleanImportItem.gleanUpdatedAt,
-  simObjectType: gleanImportItem.simObjectType,
-  simObjectId: gleanImportItem.simObjectId,
-  conflictObjectId: gleanImportItem.conflictObjectId,
-  importedAt: gleanImportItem.importedAt,
-  sortCursor: preciseTimestampText(gleanImportItem.sortAt),
+  reason: sourceImportItem.reason,
+  detail: sourceImportItem.detail,
+  previewNotes: sourceImportItem.previewNotes,
+  notes: sourceImportItem.notes,
+  sourceCreatedAt: sourceImportItem.sourceCreatedAt,
+  sourceUpdatedAt: sourceImportItem.sourceUpdatedAt,
+  simObjectType: sourceImportItem.simObjectType,
+  simObjectId: sourceImportItem.simObjectId,
+  conflictObjectId: sourceImportItem.conflictObjectId,
+  importedAt: sourceImportItem.importedAt,
+  sortCursor: preciseTimestampText(sourceImportItem.sortAt),
 } as const
 
 interface CursorRow {
@@ -51,8 +51,8 @@ interface CursorRow {
 }
 
 const keys = [
-  preciseTimestampKey(gleanImportItem.sortAt, (row) => row.sortCursor),
-  textKey(gleanImportItem.id, (row) => row.id),
+  preciseTimestampKey(sourceImportItem.sortAt, (row) => row.sortCursor),
+  textKey(sourceImportItem.id, (row) => row.id),
 ] as const satisfies readonly KeysetKey<CursorRow>[]
 
 export interface GleanItemsQuery {
@@ -73,13 +73,13 @@ export async function listItems(
     await tx.execute(sql`SELECT set_config('statement_timeout', ${String(LIST_TIMEOUT_MS)}, true)`)
     return tx
       .select(columns)
-      .from(gleanImportItem)
+      .from(sourceImportItem)
       .where(
         and(
-          eq(gleanImportItem.importId, own.id),
-          eq(gleanImportItem.section, section),
+          eq(sourceImportItem.importId, own.id),
+          eq(sourceImportItem.section, section),
           filter && itemMatches(filter),
-          searchFilter(gleanImportItem.title, search),
+          searchFilter(sourceImportItem.title, search),
           resumeKeyset(keys, cursorKeys, 'desc')
         )
       )

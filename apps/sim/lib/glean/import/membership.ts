@@ -1,34 +1,27 @@
-import { gleanImport, gleanImportRun } from '@sim/db/schema'
-import { and, inArray } from 'drizzle-orm'
+import { sourceImport, sourceImportRun } from '@sim/db/schema'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { ownImport, runUnfinished } from '@/lib/glean/import/conditions'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 /**
- * What leaving an organization does to a person's import from Glean: it stops for good. Its record
- * stays, so that someone who comes back is not given a second copy of everything. Runs in the
- * transaction that ends the membership.
+ * What leaving an organization does to a person's imports there, from every source: they end, and
+ * what was recorded of them goes. What came over stays, under its own rules.
+ * Runs in the transaction that ends the membership, and takes the runs first, as their workers do.
  */
-export async function stopMemberGleanImport(
+export async function deleteMemberImports(
   tx: DbTransaction,
-  person: GleanImportPerson
+  { organizationId, userId }: { organizationId: string; userId: string }
 ): Promise<void> {
-  const own = ownImport(person)
-  const now = new Date()
+  const theirs = and(
+    eq(sourceImport.organizationId, organizationId),
+    eq(sourceImport.userId, userId)
+  )
   await tx
-    .update(gleanImportRun)
-    .set({ status: 'canceled', completedAt: now })
+    .delete(sourceImportRun)
     .where(
-      and(
-        inArray(
-          gleanImportRun.importId,
-          tx.select({ id: gleanImport.id }).from(gleanImport).where(own)
-        ),
-        runUnfinished
+      inArray(
+        sourceImportRun.importId,
+        tx.select({ id: sourceImport.id }).from(sourceImport).where(theirs)
       )
     )
-  await tx
-    .update(gleanImport)
-    .set({ keepImporting: false, nextRunAt: null, updatedAt: now })
-    .where(own)
+  await tx.delete(sourceImport).where(theirs)
 }

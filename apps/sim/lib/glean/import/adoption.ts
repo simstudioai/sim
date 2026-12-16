@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { gleanImport, member, user } from '@sim/db/schema'
+import { member, sourceImport, user } from '@sim/db/schema'
 import {
   and,
   asc,
@@ -24,7 +24,8 @@ import {
 } from '@/lib/api/list-query'
 import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
-import { notSetUp, paused, shutOff } from '@/lib/glean/import/errors'
+import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
+import { turnedOff } from '@/lib/glean/import/errors'
 import { GLEAN_IMPORT_NOTICE_EVENT, type GleanImportNotice } from '@/lib/glean/import/events'
 import { lockImport } from '@/lib/glean/import/runs'
 import { readSettings } from '@/lib/glean/import/settings'
@@ -42,18 +43,19 @@ const columns = {
   userId: user.id,
   name: user.name,
   email: user.email,
-  connectedAt: gleanImport.connectedAt,
-  firstImportedAt: gleanImport.firstImportedAt,
-  lastImportAt: gleanImport.lastRunCompletedAt,
-  importedCount: sql<number>`coalesce(${gleanImport.importedCount}, 0)`,
-  failedCount: sql<number>`coalesce(${gleanImport.failedCount}, 0)`,
-  keepImporting: sql<boolean>`coalesce(${gleanImport.keepImporting} AND ${gleanImport.firstImportedAt} IS NOT NULL, false)`,
-  lastRemindedAt: gleanImport.lastRemindedAt,
+  connectedAt: sourceImport.connectedAt,
+  firstImportedAt: sourceImport.firstImportedAt,
+  lastImportAt: sourceImport.lastRunCompletedAt,
+  importedCount: sql<number>`coalesce(${sourceImport.importedCount}, 0)`,
+  failedCount: sql<number>`coalesce(${sourceImport.failedCount}, 0)`,
+  keepImporting: sql<boolean>`coalesce(${sourceImport.keepImporting} AND ${sourceImport.firstImportedAt} IS NOT NULL, false)`,
+  lastRemindedAt: sourceImport.lastRemindedAt,
 } as const
 
 const ofMember = and(
-  eq(gleanImport.organizationId, member.organizationId),
-  eq(gleanImport.userId, member.userId)
+  eq(sourceImport.organizationId, member.organizationId),
+  eq(sourceImport.userId, member.userId),
+  eq(sourceImport.source, IMPORT_SOURCE)
 )
 
 const membersWithImports = (where: SQL | undefined) =>
@@ -61,7 +63,7 @@ const membersWithImports = (where: SQL | undefined) =>
     .select(columns)
     .from(member)
     .innerJoin(user, eq(user.id, member.userId))
-    .leftJoin(gleanImport, ofMember)
+    .leftJoin(sourceImport, ofMember)
     .where(where)
 
 export type GleanAdoptionMember = Awaited<ReturnType<typeof membersWithImports>>[number]
@@ -81,11 +83,11 @@ export function adoptionStateOf(
 function inState(state: GleanAdoptionState): SQL | undefined {
   switch (state) {
     case 'imported':
-      return isNotNull(gleanImport.firstImportedAt)
+      return isNotNull(sourceImport.firstImportedAt)
     case 'connected':
-      return and(isNotNull(gleanImport.connectedAt), isNull(gleanImport.firstImportedAt))
+      return and(isNotNull(sourceImport.connectedAt), isNull(sourceImport.firstImportedAt))
     case 'not_started':
-      return and(isNull(gleanImport.connectedAt), isNull(gleanImport.firstImportedAt))
+      return and(isNull(sourceImport.connectedAt), isNull(sourceImport.firstImportedAt))
   }
 }
 
@@ -95,17 +97,16 @@ export async function readAdoption(organizationId: string) {
     db
       .select({
         members: count(),
-        connected: count(gleanImport.connectedAt),
-        imported: count(gleanImport.firstImportedAt),
+        connected: count(sourceImport.connectedAt),
+        imported: count(sourceImport.firstImportedAt),
       })
       .from(member)
-      .leftJoin(gleanImport, ofMember)
+      .leftJoin(sourceImport, ofMember)
       .where(eq(member.organizationId, organizationId)),
   ])
   return {
     ...totals,
-    shutoffAt: settings?.shutoffAt ?? null,
-    paused: settings?.pausedAt != null,
+    enabled: settings?.enabled ?? false,
   }
 }
 
@@ -172,7 +173,7 @@ export async function readAdoptionColumns(
 async function membersToRemind(organizationId: string, remindedBefore: Date) {
   const yetToImport = and(
     eq(member.organizationId, organizationId),
-    isNull(gleanImport.firstImportedAt)
+    isNull(sourceImport.firstImportedAt)
   )
   /** One snapshot, so someone another admin reminds in between is not counted on both sides. */
   const { due, recent } = await db.transaction(
@@ -180,11 +181,14 @@ async function membersToRemind(organizationId: string, remindedBefore: Date) {
       const due = await tx
         .select({ userId: member.userId })
         .from(member)
-        .leftJoin(gleanImport, ofMember)
+        .leftJoin(sourceImport, ofMember)
         .where(
           and(
             yetToImport,
-            or(isNull(gleanImport.lastRemindedAt), lte(gleanImport.lastRemindedAt, remindedBefore))
+            or(
+              isNull(sourceImport.lastRemindedAt),
+              lte(sourceImport.lastRemindedAt, remindedBefore)
+            )
           )
         )
         .orderBy(asc(member.userId))
@@ -192,8 +196,8 @@ async function membersToRemind(organizationId: string, remindedBefore: Date) {
       const [{ recent }] = await tx
         .select({ recent: count() })
         .from(member)
-        .leftJoin(gleanImport, ofMember)
-        .where(and(yetToImport, gt(gleanImport.lastRemindedAt, remindedBefore)))
+        .leftJoin(sourceImport, ofMember)
+        .where(and(yetToImport, gt(sourceImport.lastRemindedAt, remindedBefore)))
       return { due, recent }
     },
     { isolationLevel: 'repeatable read', accessMode: 'read only' }
@@ -217,9 +221,7 @@ export async function remindMembers(
   now = new Date()
 ): Promise<{ reminded: number; skipped: number; hasMore: boolean }> {
   const settings = await readSettings(organizationId)
-  if (!settings) throw notSetUp()
-  if (settings.shutoffAt <= now) throw shutOff()
-  if (settings.pausedAt) throw paused()
+  if (!settings?.enabled) throw turnedOff()
   const remindedBefore = new Date(now.getTime() - REMIND_EVERY_MS)
   const next = userIds ? null : await membersToRemind(organizationId, remindedBefore)
   const people = next?.userIds ?? [...new Set(userIds)]
@@ -242,14 +244,13 @@ async function remindOne(
 ): Promise<boolean> {
   try {
     return await db.transaction(async (tx) => {
-      const { settings, row } = await lockImport(tx, person, now)
-      if (settings.pausedAt) return false
+      const { row } = await lockImport(tx, person, now)
       if (row.firstImportedAt) return false
       if (row.lastRemindedAt && row.lastRemindedAt > remindedBefore) return false
       await tx
-        .update(gleanImport)
+        .update(sourceImport)
         .set({ lastRemindedAt: now, updatedAt: now })
-        .where(eq(gleanImport.id, row.id))
+        .where(eq(sourceImport.id, row.id))
       await enqueueOutboxEvents<GleanImportNotice>(tx, GLEAN_IMPORT_NOTICE_EVENT, [
         { kind: 'reminder', ...person },
       ])

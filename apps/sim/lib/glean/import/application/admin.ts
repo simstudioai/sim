@@ -28,24 +28,27 @@ export const getGleanImportSettings = defineAuthorizedOrganizationUseCase({
 })
 
 interface SettingsInput extends OrganizationInput {
-  shutoffAt?: Date
-  paused?: boolean
+  enabled?: boolean
+  syncIntervalMinutes?: number
 }
 
 export const updateGleanImportSettings = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.updateSettings,
   authorizeResource: requireEnabled,
   async execute({ input, context }: OrganizationUseCaseContext<SettingsInput>) {
-    const { organizationId, shutoffAt, paused } = input
-    const settings = await saveSettings(organizationId, context.userId, { shutoffAt, paused })
+    const { organizationId, enabled, syncIntervalMinutes } = input
+    const settings = await saveSettings(organizationId, context.userId, {
+      enabled,
+      syncIntervalMinutes,
+    })
     return { registered: await gleanImportWiring.source.isRegistered(organizationId), settings }
   },
-  projectAudit: ({ input: { organizationId, shutoffAt, paused } }) => ({
+  projectAudit: ({ input: { organizationId, enabled, syncIntervalMinutes } }) => ({
     action: AuditAction.ORGANIZATION_UPDATED,
     resourceType: AuditResourceType.ORGANIZATION,
     resourceId: organizationId,
     description: 'Updated the import from Glean',
-    metadata: { changes: { shutoffAt: shutoffAt?.toISOString(), paused } },
+    metadata: { changes: { enabled, syncIntervalMinutes } },
   }),
 })
 

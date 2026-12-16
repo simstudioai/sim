@@ -24,8 +24,6 @@ export interface GleanImportSource {
    * @throws {GleanRegistrationError} When the organization's registration no longer works.
    */
   open(person: GleanImportPerson, signal: AbortSignal): Promise<OpenGlean>
-  /** Ends every member's sign-in to the organization's Glean. Safe to repeat. */
-  signOutEveryone(organizationId: string): Promise<void>
 }
 
 /** Something that ends a worker's hold on the whole run, whatever item it was on. */

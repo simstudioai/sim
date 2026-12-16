@@ -1,7 +1,13 @@
 import { interruptibleSleep } from '@sim/utils/helpers'
 import { truncate } from '@sim/utils/string'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/sim-search/live/dates'
-import { array, NativeSearchError, object, string } from '@/lib/sim-search/live/http'
+import {
+  array,
+  NATIVE_SEARCH_REQUEST_BUDGET,
+  NativeSearchError,
+  object,
+  string,
+} from '@/lib/sim-search/live/http'
 import { collectNativePages, joinMessages } from '@/lib/sim-search/live/pages'
 import { significantTerms } from '@/lib/sim-search/live/text-match'
 import type {
@@ -26,12 +32,18 @@ const FIELD_ID = new RegExp(`^${id('fld')}$`)
 
 /**
  * Airtable has no cross-base search, so a search lists bases, reads each one's schema and filters
- * a few tables by formula: 1 + 5 + 5 × 3 = 21 requests at most.
+ * tables by formula, all within one query's request budget, which the bases split evenly.
  */
-const MAX_BASES = 5
-const MAX_TABLES_PER_BASE = 3
-/** One base named in `project` gets two seconds of its request allowance. */
-const MAX_TABLES_IN_SCOPED_BASE = 8
+const MAX_BASES = 7
+/** Table searches every base gets when {@link MAX_BASES} bases share one query's budget. */
+const MIN_TABLES_PER_BASE = Math.floor((NATIVE_SEARCH_REQUEST_BUDGET - 1 - MAX_BASES) / MAX_BASES)
+/** One query's table searches in one base: 2.5 seconds at the base's paced rate. */
+const MAX_TABLES_PER_BASE = 10
+/**
+ * Table searches one base serves across every native query of a search, which share its pace:
+ * 6 seconds, inside an account's deadline. A table-scoped query is one request and not counted.
+ */
+const MAX_TABLES_PER_BASE_PER_SEARCH = 24
 const MAX_RECORDS_PER_TABLE = 20
 const MAX_PAGE_SIZE = 100
 const MAX_SEARCH_FIELDS = 20
@@ -56,7 +68,7 @@ const TEXT_FIELD_TYPES = new Set([
   'singleSelect',
 ])
 
-const GUIDANCE = `Airtable has no cross-base search: Sim matches every query word, case-insensitively, against up to ${MAX_SEARCH_FIELDS} text fields of at most ${MAX_TABLES_PER_BASE} tables in each of the first ${MAX_BASES} readable bases Airtable lists, returning up to ${MAX_RECORDS_PER_TABLE} records per table. Set project to a base ID (appXXX, up to ${MAX_TABLES_IN_SCOPED_BASE} tables) or a table (appXXX/tblXXX) to search further; only a table search continues with a cursor. No date filters: records carry no modification time.`
+const GUIDANCE = `Airtable has no cross-base search: Sim matches every query word, case-insensitively, against up to ${MAX_SEARCH_FIELDS} text fields per table in the first ${MAX_BASES} readable bases Airtable lists, at least ${MIN_TABLES_PER_BASE} tables per base and up to ${MAX_TABLES_PER_BASE} when fewer bases are granted, returning up to ${MAX_RECORDS_PER_TABLE} records per table; all queries of one search share ${MAX_TABLES_PER_BASE_PER_SEARCH} table searches per base. Set project to a base ID (appXXX, up to ${MAX_TABLES_PER_BASE} tables) or a table (appXXX/tblXXX) to search further; only a table search continues with a cursor. No date filters: records carry no modification time.`
 
 interface AirtableTable {
   id: string
@@ -85,12 +97,14 @@ export function airtableRecordReference(
 }
 
 /**
- * One base within one session: memoizes its schema and paces its requests to at most 4 started
- * per rolling second across every native query sharing the client. After a 429 nothing more is
- * sent to the base.
+ * One base within one session: memoizes its schema, paces its requests to at most 4 started per
+ * rolling second across every native query sharing the client, and splits its table searches
+ * between those queries. After a 429 nothing more is sent to the base.
  */
 class BaseState {
   tables?: Promise<AirtableTable[]>
+  /** Table searches still open to this search's queries; see {@link MAX_TABLES_PER_BASE_PER_SEARCH}. */
+  unclaimedTables = MAX_TABLES_PER_BASE_PER_SEARCH
   private rateLimited?: NativeSearchError
   private starts: number[] = []
   private admissions: Promise<void> = Promise.resolve()
@@ -217,6 +231,8 @@ function tableSchema(table: Record<string, unknown>): AirtableTable[] {
     },
   ]
 }
+
+const isSearchable = (table: AirtableTable) => table.searchFieldIds.length > 0
 
 /** A base's tables with the fields a search formula can check; one request per base per session. */
 function baseTables(
@@ -352,24 +368,32 @@ async function searchTable(
   }
 }
 
+/**
+ * Searches up to `share` of a base's tables, starting once its own schema arrives, so a slow base
+ * delays only itself. The tables come out of the base's allowance for the whole search.
+ */
 async function searchBase(
   client: NativeClient,
   base: string,
+  share: number,
   terms: readonly string[],
-  maxTables: number,
   pageSize: number,
   signal?: AbortSignal
 ): Promise<NativePage> {
   const tables = await baseTables(client, base, signal)
-  const searchable = tables.filter((table) => table.searchFieldIds.length)
+  const searchable = tables.filter(isSearchable)
   const unsearchable = tables.length - searchable.length
-  const clipped = searchable.length > maxTables
+  const state = baseState(client, base)
+  const wanted = Math.min(share, searchable.length)
+  const claimed = Math.min(wanted, state.unclaimedTables)
+  state.unclaimedTables -= claimed
   const page = await collectNativePages(
     searchable
-      .slice(0, maxTables)
+      .slice(0, claimed)
       .map((table) => searchTable(client, base, table, terms, pageSize, signal)),
     ''
   )
+  const clipped = searchable.length > claimed
   return {
     documents: page.documents,
     hasMore: page.hasMore,
@@ -378,7 +402,10 @@ async function searchBase(
     message: joinMessages([
       page.message,
       clipped
-        ? `Only ${maxTables} of ${searchable.length} tables in base ${base} were searched.`
+        ? `Only ${claimed} of ${searchable.length} tables in base ${base} were searched.`
+        : undefined,
+      claimed < wanted
+        ? `Other queries in this search used the rest of base ${base}'s ${MAX_TABLES_PER_BASE_PER_SEARCH} table searches.`
         : undefined,
       unsearchable
         ? `${unsearchable} tables in base ${base} have no text fields to search.`
@@ -488,10 +515,12 @@ async function searchBases(
   const { bases, clipped: basesClipped } = scopedBase
     ? { bases: [scopedBase], clipped: false }
     : await grantedBases(client)
-  const maxTables = scopedBase ? MAX_TABLES_IN_SCOPED_BASE : MAX_TABLES_PER_BASE
+  // Each base's even share of what the base list and schemas leave of one query's budget.
+  const spare = NATIVE_SEARCH_REQUEST_BUDGET - (scopedBase ? 0 : 1) - bases.length
+  const share = Math.min(MAX_TABLES_PER_BASE, Math.floor(spare / Math.max(1, bases.length)))
   const pageSize = Math.min(input.limit, MAX_RECORDS_PER_TABLE)
   const result = await collectNativePages(
-    bases.map((base) => searchBase(client, base, terms, maxTables, pageSize, input.signal)),
+    bases.map((base) => searchBase(client, base, share, terms, pageSize, input.signal)),
     GUIDANCE
   )
   const documents = result.documents.slice(0, input.limit)

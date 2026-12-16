@@ -179,7 +179,7 @@ function SearchModalContent({
   const {
     config: permissionConfig,
     isCapabilityAllowed,
-    isInvitationsDisabled,
+    isWorkspaceInvitationsDisabled: isInvitationsDisabled,
   } = usePermissionConfig()
   const { hasChoices: canAddConnector } = useKnowledgeConnectorAccess({
     scope: { kind: 'workspace', workspaceId },

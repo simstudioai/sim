@@ -4,7 +4,7 @@
  * anything of anyone else's.
  */
 import { db } from '@sim/db'
-import { auditLog, folder, gleanImportItem, permissions } from '@sim/db/schema'
+import { auditLog, folder, permissions, sourceImportItem } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -141,7 +141,7 @@ describe('a person’s import, from start to report', () => {
     ]
     const before = await ok<{ import: GleanImport }>(call(person.userId, importRoute.GET))
     expect(before.import).toMatchObject({
-      available: true,
+      enabled: true,
       connection: 'connected',
       hasPersonalWorkspace: true,
       latestRun: null,
@@ -240,7 +240,7 @@ describe('a person’s import, from start to report', () => {
     expect(refused.status).toBe(409)
   })
 
-  it('can still be read once Glean has shut off and its registration is gone', async () => {
+  it('can still be read once the person’s Glean is gone', async () => {
     glean.items = [document('a')]
     await preview()
     await importAll()
@@ -294,14 +294,14 @@ describe('the report', () => {
 
     /** A later attempt that has to wait replaces the reason, and the change is still not applied. */
     await db
-      .update(gleanImportItem)
+      .update(sourceImportItem)
       .set({ reason: 'rate_limited' })
-      .where(eq(gleanImportItem.id, items[0].id))
+      .where(eq(sourceImportItem.id, items[0].id))
     expect(await section('artifact')).toMatchObject({ keptSimEdit: 1, separateCopies: 1 })
     await db
-      .update(gleanImportItem)
+      .update(sourceImportItem)
       .set({ status: 'deleted_in_sim', reason: null })
-      .where(eq(gleanImportItem.id, items[0].id))
+      .where(eq(sourceImportItem.id, items[0].id))
     expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
   })
 
@@ -469,11 +469,11 @@ describe('the report', () => {
       importedSelected: 0,
     })
 
-    const fail = (values: Partial<typeof gleanImportItem.$inferInsert>) =>
+    const fail = (values: Partial<typeof sourceImportItem.$inferInsert>) =>
       db
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({ status: 'failed', selected: true, goneAt: null, ...values })
-        .where(eq(gleanImportItem.id, b))
+        .where(eq(sourceImportItem.id, b))
     await fail({})
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 1 })
     await fail({ reason: 'too_large' })
@@ -540,15 +540,15 @@ describe('what is another person’s', () => {
         body: { items: [{ id: item.id, selected: false }] },
       })
     )
-    const [row] = await db.select().from(gleanImportItem).where(eq(gleanImportItem.id, item.id))
+    const [row] = await db.select().from(sourceImportItem).where(eq(sourceImportItem.id, item.id))
     expect(row.selected).toBe(true)
     const theirs = await list('section=artifact', colleague)
     expect(theirs.items.map(({ id }) => id)).not.toContain(item.id)
 
     await db
-      .update(gleanImportItem)
+      .update(sourceImportItem)
       .set({ status: 'failed', attempts: 3, handledVersionKey: item.id })
-      .where(eq(gleanImportItem.id, item.id))
+      .where(eq(sourceImportItem.id, item.id))
     await follow(
       call(colleague, runsRoute.POST, {
         method: 'POST',
@@ -558,8 +558,8 @@ describe('what is another person’s', () => {
     )
     const [untouched] = await db
       .select()
-      .from(gleanImportItem)
-      .where(eq(gleanImportItem.id, item.id))
+      .from(sourceImportItem)
+      .where(eq(sourceImportItem.id, item.id))
     expect(untouched).toMatchObject({ status: 'failed', attempts: 3, handledVersionKey: item.id })
   })
 
@@ -575,10 +575,10 @@ describe('an admin', () => {
   const settings = (userId: string, body: unknown) =>
     call(userId, settingsRoute.PATCH, { method: 'PATCH', body })
 
-  it('alone sets the date, pauses, and sees who has imported', async () => {
+  it('alone turns it on and off, sets how often it runs, and sees who has imported', async () => {
     const requests = [
       () => call(person.userId, settingsRoute.GET),
-      () => settings(person.userId, { paused: true }),
+      () => settings(person.userId, { enabled: false }),
       () => call(person.userId, adoptionRoute.GET),
       () => call(person.userId, membersRoute.GET),
       () =>
@@ -586,10 +586,11 @@ describe('an admin', () => {
     ]
     for (const request of requests) expect((await request()).status).toBe(403)
 
-    const shutoffAt = new Date(Date.now() + 5 * DAY_MS).toISOString()
-    const saved = await ok(settings(admin, { shutoffAt, paused: true }))
-    expect(saved).toMatchObject({ settings: { registered: true, shutoffAt, paused: true } })
-    expect((await settings(admin, { shutoffAt: new Date(0).toISOString() })).status).toBe(400)
+    const weekly = { enabled: false, syncIntervalMinutes: 7 * 24 * 60 }
+    expect(await ok(settings(admin, weekly))).toEqual({ settings: { registered: true, ...weekly } })
+    expect(await ok(call(person.userId, importRoute.GET))).toMatchObject({ import: weekly })
+    expect((await call(person.userId, previewRoute.POST, { method: 'POST' })).status).toBe(409)
+    expect((await settings(admin, { syncIntervalMinutes: 60 })).status, 'too often').toBe(400)
   })
 
   it('sees counts that match what came over, and never a title', async () => {

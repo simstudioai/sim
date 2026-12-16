@@ -155,13 +155,6 @@ const FEATURE_FLAGS = {
       'ACTIVITY_ROLLUP_MAINTENANCE.',
     fallback: 'ACTIVITY_ROLLUP_MAINTENANCE',
   },
-  'glean-import-cleanup': {
-    description:
-      'Delete the records of imports from Glean 90 days after an organization’s Glean shut off. ' +
-      'Global on/off only; off by default, which keeps them. Off-AppConfig falls back to ' +
-      'GLEAN_IMPORT_CLEANUP.',
-    fallback: 'GLEAN_IMPORT_CLEANUP',
-  },
   'mothership-abandoned-run-takeover-disabled': {
     description:
       'Kill switch for Sim taking over Chat runs whose controller died (a deploy or a crash) and ' +

@@ -13,7 +13,6 @@ export const GET = defineInternalJsonRoute({
     report: {
       ...report,
       lastRunCompletedAt: report.lastRunCompletedAt?.toISOString() ?? null,
-      availableUntil: report.availableUntil?.toISOString() ?? null,
     },
   }),
 })
