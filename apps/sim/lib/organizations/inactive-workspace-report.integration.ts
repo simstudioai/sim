@@ -107,22 +107,83 @@ async function queuedReports(organizationId: string) {
     )
 }
 
-/** Queues one report job and runs it until it completes, returning the emails it sent. */
-async function runReport(organizationId: string) {
-  const id = await enqueueOutboxEvent(db, INACTIVE_WORKSPACE_REPORT_EVENT, { organizationId })
-  let outcome = 'pending'
-  for (let run = 0; run < 5 && outcome === 'pending'; run++) {
-    // The row takes the database's clock, which can run a moment ahead of this process's.
-    await db
-      .update(outboxEvent)
-      .set({ availableAt: new Date(Date.now() - 1_000) })
-      .where(eq(outboxEvent.id, id))
-    outcome = await processOutboxEventById(id, inactiveWorkspaceReportOutboxHandlers)
-  }
-  expect(outcome).toBe('completed')
+/** Queues one report job, as the cron does or resumed from `afterMemberId`. */
+function queueReport(
+  organizationId: string,
+  options: { afterMemberId?: string; maxAttempts?: number } = {}
+) {
+  return enqueueOutboxEvent(
+    db,
+    INACTIVE_WORKSPACE_REPORT_EVENT,
+    { organizationId, afterMemberId: options.afterMemberId },
+    { maxAttempts: options.maxAttempts }
+  )
+}
+
+/** Runs the job once, now, as the outbox worker would once its backoff has passed. */
+async function runOnce(id: string) {
+  // The row takes the database's clock, which can run a moment ahead of this process's.
+  await db
+    .update(outboxEvent)
+    .set({ availableAt: new Date(Date.now() - 1_000) })
+    .where(eq(outboxEvent.id, id))
+  return processOutboxEventById(id, inactiveWorkspaceReportOutboxHandlers)
+}
+
+/** Every send attempted so far, failed ones included. */
+function attemptedSends() {
   return emailMailerMockFns.mockSendEmail.mock.calls.map(
     ([options]) => options as { to: string; html: string; emailType: string }
   )
+}
+
+/** Queues one report job and runs it until it completes, returning the emails it sent. */
+async function runReport(organizationId: string) {
+  const id = await queueReport(organizationId)
+  let outcome = 'pending'
+  for (let run = 0; run < 5 && outcome === 'pending'; run++) outcome = await runOnce(id)
+  expect(outcome).toBe('completed')
+  return attemptedSends()
+}
+
+/**
+ * The reported organization's owners and admins in the order the job reaches them, the banned one
+ * included, and the two it emails.
+ */
+async function reportedRecipients() {
+  const reached = await db
+    .select({ memberId: member.id, userId: member.userId, email: user.email })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(
+      and(
+        eq(member.organizationId, reportedOrganizationId),
+        inArray(member.userId, [ownerId, adminId, bannedAdminId])
+      )
+    )
+    .orderBy(member.id)
+  const [first, second] = reached.filter(({ userId }) => userId !== bannedAdminId)
+  return { reached, first, second }
+}
+
+/** Fails every send to `failing`, or only its first `times` sends. */
+function failSendsTo(failing: string, times = Number.POSITIVE_INFINITY) {
+  let failures = 0
+  emailMailerMockFns.mockSendEmail.mockImplementation(async ({ to }: { to: string }) => {
+    if (to === failing && failures < times) {
+      failures++
+      return { success: false, message: 'provider unavailable' }
+    }
+    return { success: true, message: 'sent' }
+  })
+}
+
+async function payloadOf(id: string) {
+  const [row] = await db
+    .select({ payload: outboxEvent.payload, status: outboxEvent.status })
+    .from(outboxEvent)
+    .where(eq(outboxEvent.id, id))
+  return row as { payload: { afterMemberId?: string }; status: string }
 }
 
 type Handler = (
@@ -321,6 +382,43 @@ describe('the report email', () => {
   it('reaches every owner and admin exactly once across several runs of the job', async () => {
     const sent = await runReport(crowdedOrganizationId)
     expect(sent.map(({ to }) => to).sort()).toEqual(crowdedAdminIds.map(emailOf).sort())
+  })
+
+  it('retries a failed send from that recipient, never resending to anyone before it', async () => {
+    const { reached, first, second } = await reportedRecipients()
+    failSendsTo(second.email, 1)
+    const id = await queueReport(reportedOrganizationId)
+
+    expect(await runOnce(id)).toBe('pending')
+    // Checkpointed at whoever it reached just before the failed recipient, never past it.
+    const lastReached =
+      reached[reached.findIndex(({ memberId }) => memberId === second.memberId) - 1]
+    expect(await payloadOf(id)).toMatchObject({
+      status: 'pending',
+      payload: { afterMemberId: lastReached.memberId },
+    })
+
+    expect(await runOnce(id)).toBe('completed')
+    expect(attemptedSends().map(({ to }) => to)).toEqual([first.email, second.email, second.email])
+  })
+
+  it('skips a recipient whose every attempt fails, and still reaches the rest', async () => {
+    const { first, second } = await reportedRecipients()
+    failSendsTo(first.email)
+    const id = await queueReport(reportedOrganizationId, { maxAttempts: 2 })
+
+    let outcome = 'pending'
+    for (let run = 0; run < 5 && outcome === 'pending'; run++) outcome = await runOnce(id)
+
+    expect(outcome).toBe('completed')
+    expect(attemptedSends().map(({ to }) => to)).toEqual([first.email, first.email, second.email])
+  })
+
+  it('resumes after the recipient it reached last, sending nothing to anyone before', async () => {
+    const { first, second } = await reportedRecipients()
+    const id = await queueReport(reportedOrganizationId, { afterMemberId: first.memberId })
+    expect(await runOnce(id)).toBe('completed')
+    expect(attemptedSends().map(({ to }) => to)).toEqual([second.email])
   })
 
   it('sends nothing when no workspace is inactive', async () => {

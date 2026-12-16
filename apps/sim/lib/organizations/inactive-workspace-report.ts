@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { member, organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
 import { z } from 'zod'
@@ -89,7 +90,9 @@ export async function claimInactiveWorkspaceReports(now: Date = new Date()): Pro
  * for 90 days, the first {@link INACTIVE_WORKSPACE_REPORT_LIMIT} by name and a link to the rest.
  * Sends nothing when the report was turned off after it was queued or no workspace is inactive.
  * Pages through the recipients in member order, checkpointing after each one, so every owner and
- * admin is covered once however many there are. One failed send does not stop the others.
+ * admin is covered once however many there are. A failed send is retried with the outbox's backoff
+ * from that recipient on; one that fails every attempt is logged and skipped, so it never holds up
+ * the rest.
  */
 async function sendInactiveWorkspaceReport(
   { organizationId, afterMemberId }: InactiveWorkspaceReportPayload,
@@ -154,22 +157,42 @@ async function sendInactiveWorkspaceReport(
     reviewLink: `${getBaseUrl()}/o/${organizationId}/settings/workspaces?group=inactive`,
   })
   const subject = getEmailSubject('inactive-workspaces')
-  const sendReport = async (to: string) => {
-    try {
-      const result = await sendEmail({ to, subject, html, emailType: 'notifications' })
-      if (!result.success) throw new Error(result.message)
-    } catch (error) {
-      logger.error('Failed to send inactive workspace report', { organizationId, error })
-    }
-  }
   for (const recipient of recipients) {
     context.signal.throwIfAborted()
-    if (!isAccountBlocked(recipient)) await sendReport(recipient.email)
-    // After each recipient, so a retry after a crash mid-page resends to no one already reached.
+    if (!isAccountBlocked(recipient)) {
+      const failure = await sendReport({ to: recipient.email, subject, html })
+      if (failure) {
+        // Not checkpointed, so the retry resumes at this recipient and no one before it.
+        if (context.attempts + 1 < context.maxAttempts) throw failure
+        logger.error('Gave up on an inactive workspace report recipient', {
+          organizationId,
+          memberId: recipient.memberId,
+          attempts: context.attempts + 1,
+          error: failure,
+        })
+        await context.checkpointPayload({ afterMemberId: recipient.memberId })
+        // The recipients after this one get a full retry budget of their own.
+        return {
+          ...continueOutboxHandler('Skip a recipient whose report kept failing'),
+          resetAttempts: true,
+        }
+      }
+    }
+    // After each recipient, so a retry resends to no one already reached.
     await context.checkpointPayload({ afterMemberId: recipient.memberId })
   }
   if (recipients.length === RECIPIENT_PAGE_SIZE) {
     return continueOutboxHandler('Continue the inactive workspace report')
+  }
+}
+
+/** Sends one copy of the report, returning why it failed, or null once it is sent or skipped. */
+async function sendReport(options: { to: string; subject: string; html: string }) {
+  try {
+    const result = await sendEmail({ ...options, emailType: 'notifications' })
+    return result.success ? null : new Error(result.message)
+  } catch (error) {
+    return toError(error)
   }
 }
 

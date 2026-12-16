@@ -166,11 +166,11 @@ export function useSetInactiveWorkspaceReport() {
         params: { id: organizationId },
         body: { enabled },
       }),
-    onSuccess: (_data, { organizationId }) => {
+    /** Returned, so the switch stays disabled until the refetched setting lands. */
+    onSuccess: (_data, { organizationId }) =>
       queryClient.invalidateQueries({
         queryKey: organizationWorkspaceKeys.inactiveReport(organizationId),
-      })
-    },
+      }),
   })
 }
 
