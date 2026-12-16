@@ -8,6 +8,16 @@ const logger = createLogger('IsolatedVMRemoteWorker')
 const HOST_SILENCE_LIMIT_MS = 75_000
 const REMOTE_WORKER_URL_PATTERN = /^wss?:\/\/[^/]+\/v1\/worker$/
 const MIN_REMOTE_WORKER_TOKEN_LENGTH = 32
+/** Close codes a host uses to turn a worker away while it is busy: draining (1012) or full (1013). */
+const HOST_BUSY_CLOSE_CODES = new Set([1012, 1013])
+
+/**
+ * Largest frame the worker host accepts (`MAX_MESSAGE_BYTES` in `isolated-vm-host.cjs`, which must
+ * hold the same value). A larger frame makes the host close the whole connection, failing every
+ * execution on it, so the app refuses to send one. Matches the isolate's 128 MB `memoryLimit`: an
+ * input larger than that could not be copied into the isolate anyway.
+ */
+export const REMOTE_WORKER_MAX_MESSAGE_BYTES = 128 * 1024 * 1024
 
 /**
  * Thrown by a remote worker's `send` once its connection is closing: nothing was
@@ -17,6 +27,17 @@ export class WorkerConnectionClosedError extends Error {
   constructor() {
     super('Remote isolated-vm worker connection is closed')
     this.name = 'WorkerConnectionClosedError'
+  }
+}
+
+/**
+ * Thrown by a remote worker's `send` for a message larger than
+ * {@link REMOTE_WORKER_MAX_MESSAGE_BYTES}: nothing was sent and the connection stays usable.
+ */
+export class WorkerMessageTooLargeError extends Error {
+  constructor(readonly bytes: number) {
+    super(`Message of ${bytes} bytes exceeds the worker host limit`)
+    this.name = 'WorkerMessageTooLargeError'
   }
 }
 
@@ -33,6 +54,11 @@ export interface IsolatedVMWorkerProcess {
   readonly stderr?: NodeJS.ReadableStream | null
   /** Why a remote worker closed, for the pool's startup-failure message. */
   readonly exitReason?: string
+  /**
+   * True when a remote host turned the worker away because it was draining or at capacity, so
+   * another attempt soon may succeed; any other startup failure means the host is unavailable.
+   */
+  readonly hostBusy?: boolean
 }
 
 export interface RemoteWorkerOptions {
@@ -64,6 +90,7 @@ export function connectRemoteWorker(options: RemoteWorkerOptions): IsolatedVMWor
 
   const emitter = new EventEmitter()
   let exitReason: string | undefined
+  let hostBusy = false
   let exited = false
   let silenceTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -116,6 +143,7 @@ export function connectRemoteWorker(options: RemoteWorkerOptions): IsolatedVMWor
     exitReason ??= 'Remote isolated-vm host connection failed'
   })
   socket.addEventListener('close', (event) => {
+    hostBusy = HOST_BUSY_CLOSE_CODES.has(event.code)
     const detail = event.reason ? `: ${event.reason}` : ''
     if (event.code !== 1000) {
       logger.warn('Remote isolated-vm worker closed', { code: event.code, reason: event.reason })
@@ -126,11 +154,18 @@ export function connectRemoteWorker(options: RemoteWorkerOptions): IsolatedVMWor
   return {
     /**
      * Throws {@link WorkerConnectionClosedError} once the connection is closing, so the pool can
-     * tell a message that never left this process from one the host may have acted on.
+     * tell a message that never left this process from one the host may have acted on, and
+     * {@link WorkerMessageTooLargeError} for a message the host would refuse.
      */
     send(message) {
       if (socket.readyState !== WebSocket.OPEN) throw new WorkerConnectionClosedError()
-      socket.send(JSON.stringify(message))
+      const frame = JSON.stringify(message)
+      // A UTF-8 character takes at most 3 bytes per UTF-16 unit, so most frames skip the count.
+      if (frame.length * 3 > REMOTE_WORKER_MAX_MESSAGE_BYTES) {
+        const bytes = Buffer.byteLength(frame)
+        if (bytes > REMOTE_WORKER_MAX_MESSAGE_BYTES) throw new WorkerMessageTooLargeError(bytes)
+      }
+      socket.send(frame)
       return true
     },
     kill() {
@@ -149,6 +184,9 @@ export function connectRemoteWorker(options: RemoteWorkerOptions): IsolatedVMWor
     stderr: null,
     get exitReason() {
       return exitReason
+    },
+    get hostBusy() {
+      return hostBusy
     },
   }
 }

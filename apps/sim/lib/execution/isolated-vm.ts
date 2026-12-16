@@ -24,7 +24,9 @@ import { MAX_ISOLATED_VM_BROKER_RESULT_JSON_CHARS } from '@/lib/execution/isolat
 import {
   connectRemoteWorker,
   type IsolatedVMWorkerProcess,
+  REMOTE_WORKER_MAX_MESSAGE_BYTES,
   WorkerConnectionClosedError,
+  WorkerMessageTooLargeError,
 } from '@/lib/execution/isolated-vm-remote'
 
 const logger = createLogger('IsolatedVMExecution')
@@ -184,6 +186,12 @@ const REMOTE_WORKER_MAX_AGE_MS = envNumber(env.IVM_REMOTE_WORKER_MAX_AGE_MS, 120
 })
 /** Spreads retirements so a pool's connections don't all reopen at once; only ever shortens the age. */
 const REMOTE_WORKER_MAX_AGE_JITTER = 0.2
+/**
+ * How long a worker host that could not be reached (or refused the app's token) is left alone.
+ * Meanwhile executions with no live worker on it fail at once instead of queuing for
+ * {@link QUEUE_TIMEOUT_MS}, and no new connection is tried; the first execution after it probes again.
+ */
+const REMOTE_UNAVAILABLE_RETRY_MS = 5000
 /** Times one execution moves to another worker because its connection closed before it was sent. */
 const MAX_UNSENT_REDISPATCHES = 3
 const MAX_BROKER_ARGS_JSON_CHARS = Number.parseInt(env.IVM_MAX_BROKER_ARGS_JSON_CHARS) || 262_144
@@ -307,6 +315,8 @@ let queueIdCounter = 0
 let nextWorkerId = 0
 let spawnInProgress = 0
 let queueDrainRetryTimeout: ReturnType<typeof setTimeout> | null = null
+/** Until when (epoch ms) the remote target counts as unavailable ({@link REMOTE_UNAVAILABLE_RETRY_MS}). */
+let targetUnavailableUntil = 0
 
 /**
  * Where workers run: connections to the dedicated worker host
@@ -339,10 +349,60 @@ function activateWorkerTarget(target: WorkerTarget) {
   if (key === workerTargetKey(workerTarget)) return
   logger.info('Isolated-vm worker target changed', { from: workerTarget.kind, to: target.kind })
   workerTarget = target
+  targetUnavailableUntil = 0
   for (const [workerId, workerInfo] of workers) {
     if (workerInfo.targetKey === key || workerInfo.retiring) continue
     workerInfo.retiring = true
     if (workerInfo.activeExecutions === 0) cleanupWorker(workerId)
+  }
+}
+
+function hasLiveWorker(): boolean {
+  for (const w of workers.values()) {
+    if (w.ready && !w.retiring) return true
+  }
+  return false
+}
+
+function inUnavailableWindow(): boolean {
+  return Date.now() < targetUnavailableUntil
+}
+
+function unavailableResult(): IsolatedVMExecutionResult {
+  return {
+    result: null,
+    stdout: '',
+    error: {
+      message:
+        'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.',
+      name: 'Error',
+      isSystemError: true,
+    },
+  }
+}
+
+/**
+ * Records that a worker could not be opened on the remote target `targetKey` for a reason other
+ * than the host being busy, and fails every queued execution when no live worker could run it.
+ */
+function markTargetUnavailable(targetKey: string, error: unknown) {
+  if (targetKey !== workerTargetKey(workerTarget)) return
+  targetUnavailableUntil = Date.now() + REMOTE_UNAVAILABLE_RETRY_MS
+  logger.warn('Isolated-vm worker host unavailable; failing executions until it is retried', {
+    retryInMs: REMOTE_UNAVAILABLE_RETRY_MS,
+    error: getErrorMessage(error),
+    queueLength: queueSize,
+  })
+  if (!hasLiveWorker()) failQueuedExecutions()
+}
+
+function failQueuedExecutions() {
+  for (const queueId of [...queueNodes.keys()]) {
+    const queued = removeQueuedExecutionById(queueId)
+    if (!queued) continue
+    clearTimeout(queued.queueTimeout)
+    queued.state.queueId = undefined
+    queued.resolve(unavailableResult())
   }
 }
 
@@ -814,6 +874,10 @@ function handleBrokerMessage(
     try {
       workerInfo.process.send({ type: 'brokerResponse', brokerId, ...payload })
     } catch (err) {
+      if (err instanceof WorkerMessageTooLargeError) {
+        sendResponse({ error: describeTooLargeMessage('Broker result', err) })
+        return
+      }
       logger.error('Failed to send broker response to worker', {
         err,
         brokerId,
@@ -911,6 +975,12 @@ function handleBrokerMessage(
     })
 }
 
+/** Explains a message refused by {@link REMOTE_WORKER_MAX_MESSAGE_BYTES}, naming what was too large. */
+function describeTooLargeMessage(subject: string, error: WorkerMessageTooLargeError): string {
+  const toMiB = (bytes: number) => Math.ceil(bytes / (1024 * 1024))
+  return `${subject} is too large for the code sandbox (${toMiB(error.bytes)} MB; the limit is ${toMiB(REMOTE_WORKER_MAX_MESSAGE_BYTES)} MB).`
+}
+
 /** Settles once every promise in `pending` has, or at `deadline` (epoch ms), whichever is first. */
 function settleBefore(pending: Iterable<Promise<unknown>>, deadline: number): Promise<void> {
   return new Promise((resolve) => {
@@ -987,6 +1057,12 @@ function handleWorkerMessage(workerId: number, message: unknown) {
       try {
         workerInfo?.process.send({ type: 'fetchResponse', fetchId, response })
       } catch (err) {
+        if (err instanceof WorkerMessageTooLargeError) {
+          sendFetchResponse(
+            JSON.stringify({ error: describeTooLargeMessage('Fetch response', err) })
+          )
+          return
+        }
         logger.error('Failed to send fetch response to worker', { err, fetchId, workerId })
       }
     }
@@ -1342,7 +1418,18 @@ function spawnWorker(): Promise<WorkerInfo> {
       })
   })
 
-  return workerInfo.readyPromise.then(() => workerInfo)
+  return workerInfo.readyPromise.then(
+    () => {
+      if (workerInfo.targetKey === workerTargetKey(workerTarget)) targetUnavailableUntil = 0
+      return workerInfo
+    },
+    (error: unknown) => {
+      if (target.kind === 'remote' && !childProcess?.hostBusy) {
+        markTargetUnavailable(workerInfo.targetKey, error)
+      }
+      throw error
+    }
+  )
 }
 
 /**
@@ -1379,6 +1466,8 @@ function selectWorker(): WorkerInfo | null {
 async function acquireWorker(): Promise<WorkerInfo | null> {
   const existing = selectWorker()
   if (existing) return existing
+
+  if (inUnavailableWindow()) return null
 
   const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
   const currentPoolSize = activeWorkerCount + spawnInProgress
@@ -1529,14 +1618,25 @@ function dispatchToWorker(
       })
       return
     }
+    // The host would refuse the frame by closing the connection; refusing here fails only this one.
+    if (error instanceof WorkerMessageTooLargeError) {
+      logger.warn('Execution request exceeds the worker host message limit', {
+        workerId: workerInfo.id,
+        bytes: error.bytes,
+        maxBytes: REMOTE_WORKER_MAX_MESSAGE_BYTES,
+      })
+    }
     resolve({
       result: null,
       stdout: '',
-      error: {
-        message: 'Code execution failed to start. Please try again.',
-        name: 'Error',
-        isSystemError: true,
-      },
+      error:
+        error instanceof WorkerMessageTooLargeError
+          ? { message: describeTooLargeMessage('Code input', error), name: 'Error' }
+          : {
+              message: 'Code execution failed to start. Please try again.',
+              name: 'Error',
+              isSystemError: true,
+            },
     })
     if (workerInfo.retiring && workerInfo.activeExecutions === 0) {
       cleanupWorker(workerInfo.id)
@@ -1555,6 +1655,10 @@ function enqueueExecution(
   state: ExecutionState,
   brokers?: Record<string, IsolatedVMBrokerHandler>
 ) {
+  if (inUnavailableWindow() && !hasLiveWorker()) {
+    resolve(unavailableResult())
+    return
+  }
   if (queueLength() >= MAX_QUEUE_SIZE) {
     logger.warn('Isolated-vm saturation: global queue full', {
       reason: 'queue_full_global',
@@ -1643,6 +1747,10 @@ function drainQueue() {
   while (queueLength() > 0 && totalActiveExecutions < MAX_CONCURRENT) {
     const worker = selectWorker()
     if (!worker) {
+      if (inUnavailableWindow()) {
+        if (!hasLiveWorker()) failQueuedExecutions()
+        break
+      }
       const activeWorkerCount = [...workers.values()].filter((w) => !w.retiring).length
       const currentPoolSize = activeWorkerCount + spawnInProgress
       if (currentPoolSize < POOL_SIZE) {
