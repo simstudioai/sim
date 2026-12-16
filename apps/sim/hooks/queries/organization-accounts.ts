@@ -78,7 +78,7 @@ function useAccountConnectionMutation<Variables>(
   const client = useQueryClient()
   const pending = useRef<AbortController | null>(null)
   useEffect(() => () => pending.current?.abort(), [])
-  return useMutation({
+  const mutation = useMutation({
     mutationKey: organizationAccountsKeys.connection(),
     mutationFn: async (variables: Variables) => {
       if (client.isMutating({ mutationKey: organizationAccountsKeys.connection() }) > 1) {
@@ -114,8 +114,18 @@ function useAccountConnectionMutation<Variables>(
         )
       }
     },
-    onSettled: () => refreshConnectedAccounts(client),
+    onSettled: () => {
+      const refreshed = refreshConnectedAccounts(client)
+      /** Waited for, it would hold up the next attempt, and one that was cut short connected nothing. */
+      return pending.current?.signal.aborted ? undefined : refreshed
+    },
   })
+  /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
+  const cancel = () => {
+    pending.current?.abort()
+    mutation.reset()
+  }
+  return { ...mutation, cancel }
 }
 
 export function useReconnectPersonalOrganizationAccount() {

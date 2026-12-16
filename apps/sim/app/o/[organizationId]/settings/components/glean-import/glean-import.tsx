@@ -127,6 +127,8 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
   /** Read when a sign-in ends, which can be minutes after the dialog was closed. */
   const isConnectOpenRef = useRef(false)
+  /** Which sign-in counts. One that was canceled can still end, and then changes nothing here. */
+  const attemptRef = useRef(0)
   const changeConnectOpen = (open: boolean) => {
     isConnectOpenRef.current = open
     setIsConnectOpen(open)
@@ -176,20 +178,30 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const connectError = connectNew.error ?? reconnect.error
   const signIn = async () => {
     if (!server) return
+    attemptRef.current += 1
+    const attempt = attemptRef.current
+    const isCanceled = () => attemptRef.current !== attempt
     connectNew.reset()
     reconnect.reset()
     try {
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      if (!isConnectOpenRef.current) {
+      if (!isCanceled() && !isConnectOpenRef.current) {
         toast.error(getErrorMessage(error, "Glean didn't connect"))
       }
       return
     }
-    changeConnectOpen(false)
+    if (!isCanceled()) changeConnectOpen(false)
     await refresh()
-    if (state.firstImportedAt === null) lookThrough()
+    if (!isCanceled() && state.firstImportedAt === null) lookThrough()
+  }
+
+  const cancelSignIn = () => {
+    attemptRef.current += 1
+    connectNew.cancel()
+    reconnect.cancel()
+    changeConnectOpen(false)
   }
 
   const openConnect = () => {
@@ -425,6 +437,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         isConnecting={isConnecting}
         error={connectError?.message}
         onConnect={() => void signIn()}
+        onCancel={cancelSignIn}
       />
     </>
   )
