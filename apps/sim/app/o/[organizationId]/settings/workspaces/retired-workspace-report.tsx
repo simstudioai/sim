@@ -146,6 +146,11 @@ export function RetiredWorkspaceReport({
   /** A cached report outlives a workspace another admin has since transferred or deleted. */
   const workspace = notFound ? undefined : report.data?.workspace
   const counts = report.data?.counts
+  /** Deleted with nothing recorded, which zeros would state as having held nothing. */
+  const unrecorded =
+    Boolean(workspace?.deletedAt) &&
+    counts !== undefined &&
+    RETIRED_WORKSPACE_REPORT_KINDS.every((option) => total(counts[option]) === 0)
 
   return (
     <>
@@ -193,6 +198,10 @@ export function RetiredWorkspaceReport({
             isRetrying={report.isFetching}
             onRetry={() => void report.refetch()}
           />
+        ) : unrecorded ? (
+          <SettingsEmptyState variant='fill'>
+            There’s no record of what this workspace held.
+          </SettingsEmptyState>
         ) : (
           <>
             <ChipButtonGroup

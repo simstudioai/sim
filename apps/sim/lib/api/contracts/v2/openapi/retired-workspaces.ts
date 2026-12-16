@@ -16,7 +16,7 @@ const DELETES_AT = '2026-08-30T09:00:00.000Z'
 const ACCESS =
   'Requires organization Admin access, or an organization API key with `retired-workspaces:read`.'
 const NOT_FOUND =
-  'Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted.'
+  'Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends.'
 
 export const retiredWorkspaceOpenApiRoutes = [
   defineOpenApiRoute(
@@ -25,7 +25,7 @@ export const retiredWorkspaceOpenApiRoutes = [
       applicationOperation: retiredWorkspaceOperations.readReport,
       operationId: 'getRetiredWorkspaceReport',
       summary: 'Get retired workspace report',
-      description: `When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. ${NOT_FOUND} ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. If \`deletedAt\` is set and every count is zero, there is no record of what it held; that does not mean it was empty. ${NOT_FOUND} ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: { description: 'The retired workspace report.', headers: RATE_LIMIT_HEADERS },

@@ -25,6 +25,7 @@ import { retiredWorkspaceDeletesAt } from '@/lib/workspaces/retirement/state'
 /** The retired workspace a report describes. */
 export interface RetiredWorkspaceSummary {
   id: string
+  organizationId: string
   name: string
   memberUserId: string | null
   /** The departed member, while their account exists. */
@@ -37,7 +38,9 @@ export interface RetiredWorkspaceSummary {
 
 /**
  * A retired workspace of the organization, deleted or not, or not-found: one in another
- * organization and one that is active again answer the same.
+ * organization and one that is active again answer the same. Losing the organization's subscription
+ * detaches its workspaces and ends their retirement, so a deleted one's report is unreachable from
+ * then on, though its records remain.
  */
 export async function findRetiredWorkspaceSummary(
   organizationId: string,
@@ -66,6 +69,7 @@ export async function findRetiredWorkspaceSummary(
   if (!row?.retiredAt) throw new OrchestrationError('not_found', 'Retired workspace not found')
   return {
     id: row.id,
+    organizationId,
     name: row.name,
     memberUserId: row.memberUserId,
     member:
@@ -160,7 +164,10 @@ export interface ListRetiredWorkspaceItemsInput {
   cursorKeys?: CursorKey[]
 }
 
-/** One page of one kind of item, in name order. */
+/**
+ * One page of one kind of item, in name order. A destination is named only while it belongs to the
+ * organization: one that left is no longer its administrators' to see.
+ */
 export async function listRetiredWorkspaceItems({
   workspace: source,
   kind,
@@ -178,6 +185,7 @@ export async function listRetiredWorkspaceItems({
       target_workspace_id, target.name AS target_name
     FROM ${reportItems(kind, source.id)} AS items
     LEFT JOIN ${workspace} AS target ON target.id = target_workspace_id
+      AND target.organization_id = ${source.organizationId}
     ${after ? sql`WHERE ${after}` : sql``}
     ORDER BY ${sql.join(listOrderBy(keysetColumns(ITEM_KEYS), sortOrder), sql`, `)}
     LIMIT ${limit + 1}`)

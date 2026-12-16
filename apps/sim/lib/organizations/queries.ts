@@ -223,16 +223,29 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
 
 type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
 
-/** `retiredAt` orders retired workspaces, so pair it with `status: 'retired'`. */
-export type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
+/**
+ * `retiredAt` orders retired workspaces and `archivedAt` deleted ones, so pair each with a status
+ * whose every row has it: `retired` or `deleted`, and `deleted`.
+ */
+export type OrganizationWorkspaceListSortBy =
+  | OrganizationWorkspaceSortBy
+  | 'retiredAt'
+  | 'archivedAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
 const workspaceSortKeys = {
   id: [workspaceIdKey],
   name: [textKey<OrganizationWorkspace>(workspace.name, (row) => row.name), workspaceIdKey],
   retiredAt: [
-    /** The key reads a `Date`; with `status: 'retired'` every row has one, so the epoch never appears. */
+    /** The key reads a `Date`; under the paired status every row has one, so the epoch never appears. */
     timestampKey<OrganizationWorkspace>(workspace.retiredAt, (row) => row.retiredAt ?? new Date(0)),
+    workspaceIdKey,
+  ],
+  archivedAt: [
+    timestampKey<OrganizationWorkspace>(
+      workspace.archivedAt,
+      (row) => row.archivedAt ?? new Date(0)
+    ),
     workspaceIdKey,
   ],
 } satisfies Record<OrganizationWorkspaceListSortBy, KeysetKey<OrganizationWorkspace>[]>
@@ -291,7 +304,11 @@ export async function listOrganizationWorkspaceRecords(
   return keysetPage(keys, rows.map(presentOrganizationWorkspace), options.limit)
 }
 
-/** Whether the organization has any member workspace, retired ones included, and any active one. */
+/**
+ * Whether the organization has any member workspace to show an administrator, retired and deleted
+ * ones included, and any active one. A member workspace archived without being retired has no
+ * report and counts as neither.
+ */
 export async function readOrganizationMemberWorkspacePresence(
   organizationId: string
 ): Promise<{ any: boolean; active: boolean }> {
@@ -301,7 +318,7 @@ export async function readOrganizationMemberWorkspacePresence(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
+        or(isNull(workspace.archivedAt), isNotNull(workspace.retiredAt)),
         isMemberWorkspace
       )
     )

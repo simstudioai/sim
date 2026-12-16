@@ -75,7 +75,9 @@ const v2RetiredWorkspaceReportSchema = z
     ),
     deletedAt: v2TimestampSchema
       .nullable()
-      .describe('When the workspace was deleted, or null while it can still be transferred.'),
+      .describe(
+        'When the workspace was deleted, or null while it can still be transferred. When it is set and every count is zero, there is no record of what the workspace held.'
+      ),
     counts: v2RetiredWorkspaceCountsSchema,
   })
   .meta({
@@ -99,7 +101,9 @@ const itemBase = {
       name: z.string().describe('Name of that workspace.'),
     })
     .nullable()
-    .describe('Where a moved item went; null otherwise, and once that workspace is gone.'),
+    .describe(
+      'Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization.'
+    ),
   createdAt: v2TimestampSchema.describe('When the item was created.'),
   lastUsedAt: v2TimestampSchema.nullable().describe('When the item was last used, if recorded.'),
   usage: z

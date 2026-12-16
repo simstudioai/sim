@@ -1886,6 +1886,9 @@ export const organizationWebhookEvent = pgTable(
  * The row is a snapshot of all the report shows, and the workspace and item ids carry no foreign
  * key, because it outlives both. `details` holds the kind's own fields and never a credential,
  * token, webhook path or configuration.
+ *
+ * Rows last until the organization is deleted, so item names here outlive its data retention
+ * windows. A workspace deleted before this table was written to has none.
  */
 export const retiredWorkspaceItemOutcome = pgTable(
   'retired_workspace_item_outcome',

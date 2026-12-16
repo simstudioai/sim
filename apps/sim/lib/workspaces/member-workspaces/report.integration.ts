@@ -1085,6 +1085,28 @@ describe('retired workspace report in PostgreSQL', () => {
       expect((await expectCountsToMatchPages()).file).toEqual({ pending: 0, moved: 1, deleted: 2 })
     })
 
+    it('does not name a destination that is no longer in the organization', async () => {
+      const targetId = generateId()
+      await db.insert(project).values({
+        id: targetId,
+        name: 'Elsewhere',
+        ownerId: otherOwnerId,
+        organizationId: otherOrganizationId,
+      })
+      await db.insert(workspace).values({
+        id: targetId,
+        name: 'Elsewhere',
+        ownerId: otherOwnerId,
+        projectId: targetId,
+        organizationId: otherOrganizationId,
+        billedAccountUserId: otherOwnerId,
+        workspaceMode: 'organization',
+      })
+      const [file] = (await listItems('file')).data
+      await recordMoved(file, targetId)
+      expect((await listItems('file')).data[0]).toMatchObject({ status: 'moved', movedTo: null })
+    })
+
     it('keeps a moved outcome when the item is still in the workspace at the archive', async () => {
       const [file] = (await listItems('file')).data
       await recordMoved(file, await memberWorkspaceOf(colleagueId))

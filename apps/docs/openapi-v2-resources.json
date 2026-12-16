@@ -12942,7 +12942,7 @@
       "get": {
         "operationId": "getRetiredWorkspaceReport",
         "summary": "Get retired workspace report",
-        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. If `deletedAt` is set and every count is zero, there is no record of what it held; that does not mean it was empty. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -13076,7 +13076,7 @@
       "get": {
         "operationId": "listRetiredWorkspaceItems",
         "summary": "List retired workspace items",
-        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted, until the organization is deleted or its workspaces leave it, as when its subscription ends. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -31068,7 +31068,7 @@
                 "type": "null"
               }
             ],
-            "description": "When the workspace was deleted, or null while it can still be transferred."
+            "description": "When the workspace was deleted, or null while it can still be transferred. When it is set and every count is zero, there is no record of what the workspace held."
           },
           "counts": {
             "type": "object",
@@ -31349,7 +31349,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31470,7 +31470,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31607,7 +31607,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31742,7 +31742,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31851,7 +31851,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",
@@ -31953,7 +31953,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "Where a moved item went; null otherwise, and once that workspace is gone."
+                "description": "Where a moved item went; null otherwise, and once that workspace is gone or no longer in the organization."
               },
               "createdAt": {
                 "type": "string",

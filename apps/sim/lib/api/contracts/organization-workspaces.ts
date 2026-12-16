@@ -5,7 +5,8 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
  * The groups an administrator browses the organization's workspaces by: `team` is every workspace
  * that is not a member's own (managed ones included), `member` the active member workspaces,
  * `retired` the member workspaces of members who left, which are deleted after a retention window,
- * `deleted` the ones already deleted, whose reports remain, and `inactive` the workspaces of any kind nobody has visited or run anything in for 90 days.
+ * `deleted` the ones already deleted, whose reports remain, and `inactive` the workspaces of any
+ * kind nobody has visited or run anything in for 90 days.
  */
 export const ORGANIZATION_WORKSPACE_GROUPS = [
   'team',
@@ -59,8 +60,9 @@ export type OrganizationWorkspaceDirectoryEntry = z.output<
 
 /**
  * The organization's workspaces in one group, a page at a time. Team, member and inactive
- * workspaces are in name order, retired ones oldest first, the order they are deleted in. A search matches the
- * workspace name or the name or email of the member it belongs to. Organization admins only.
+ * workspaces are in name order, retired ones oldest first, the order they are deleted in, and
+ * deleted ones by when they were deleted, newest first. A search matches the workspace name or the
+ * name or email of the member it belongs to. Organization admins only.
  */
 export const listOrganizationWorkspaceDirectoryContract = defineRouteContract({
   method: 'GET',
