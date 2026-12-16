@@ -956,6 +956,41 @@ export async function getAccessibleEnvCredentials(
     }))
 }
 
+/**
+ * The workspace secret names a user may see that have a record but no stored value yet, such as
+ * a name created through the credentials API before its first value. Visibility matches
+ * {@link getAccessibleEnvCredentials}. One statement reads the records and the stored map, so a
+ * save that commits meanwhile can't make a name that has a value look empty.
+ */
+export async function getUnsetWorkspaceEnvKeys(
+  workspaceId: string,
+  userId: string,
+  options: { isWorkspaceAdmin: boolean }
+): Promise<string[]> {
+  const rows = await db
+    .select({ envKey: credential.envKey })
+    .from(credential)
+    .leftJoin(
+      credentialMember,
+      and(
+        eq(credentialMember.credentialId, credential.id),
+        eq(credentialMember.userId, userId),
+        eq(credentialMember.status, 'active')
+      )
+    )
+    .where(
+      and(
+        eq(credential.workspaceId, workspaceId),
+        eq(credential.type, 'env_workspace'),
+        options.isWorkspaceAdmin ? undefined : isNotNull(credentialMember.id),
+        sql`not exists (select 1 from ${workspaceEnvironment}, json_each_text(${workspaceEnvironment.variables}) as entry where ${workspaceEnvironment.workspaceId} = ${workspaceId} and entry.key = ${credential.envKey})`
+      )
+    )
+    .orderBy(asc(credential.envKey))
+
+  return rows.flatMap(({ envKey }) => (envKey ? [envKey] : []))
+}
+
 export interface AccessibleOAuthCredential {
   id: string
   providerId: string

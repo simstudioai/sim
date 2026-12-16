@@ -2,7 +2,8 @@ import { vi } from 'vitest'
 
 /**
  * Controllable mock functions for `@/lib/credentials/environment`. Every function is a bare
- * `vi.fn()`.
+ * `vi.fn()`, except `getUnsetWorkspaceEnvKeys`, which lists no names so the environment route runs
+ * without configuring it.
  *
  * @example
  * ```ts
@@ -26,6 +27,7 @@ export const credentialsEnvironmentMockFns = {
   mockDeletePersonalEnvCredentialForUser: vi.fn(),
   mockSyncPersonalEnvCredentialsForUser: vi.fn(),
   mockGetAccessibleEnvCredentials: vi.fn(),
+  mockGetUnsetWorkspaceEnvKeys: vi.fn(async (): Promise<string[]> => []),
   mockGetEnrolledManagedOAuthCredentials: vi.fn(),
   mockGetAccessibleOAuthCredentials: vi.fn(),
 }
@@ -55,6 +57,7 @@ export const credentialsEnvironmentMock = {
   deletePersonalEnvCredentialForUser: fns.mockDeletePersonalEnvCredentialForUser,
   syncPersonalEnvCredentialsForUser: fns.mockSyncPersonalEnvCredentialsForUser,
   getAccessibleEnvCredentials: fns.mockGetAccessibleEnvCredentials,
+  getUnsetWorkspaceEnvKeys: fns.mockGetUnsetWorkspaceEnvKeys,
   getEnrolledManagedOAuthCredentials: fns.mockGetEnrolledManagedOAuthCredentials,
   getAccessibleOAuthCredentials: fns.mockGetAccessibleOAuthCredentials,
 }

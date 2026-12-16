@@ -15,8 +15,11 @@ vi.mock('@/lib/credentials/environment', () => credentialsEnvironmentMock)
 
 import { GET } from '@/app/api/workspaces/[id]/environment/route'
 
-const { mockGetWorkspaceEnvKeyAdminAccess, mockGetPersonalEnvKeyRawAccess } =
-  credentialsEnvironmentMockFns
+const {
+  mockGetWorkspaceEnvKeyAdminAccess,
+  mockGetPersonalEnvKeyRawAccess,
+  mockGetUnsetWorkspaceEnvKeys,
+} = credentialsEnvironmentMockFns
 
 const mockGetSession = authMockFns.mockGetSession
 const { mockGetWorkspaceById, mockGetUserEntityPermissions } = permissionsMockFns
@@ -134,5 +137,18 @@ describe('GET /api/workspaces/[id]/environment', () => {
     const { body } = await callGet()
 
     expect(body.data.personal).toEqual({ PERSONAL: 'personal-secret', SHARED_PERSONAL: '' })
+  })
+
+  it('never lists a name with a value as having none, even if it was saved between the reads', async () => {
+    mockGetUserEntityPermissions.mockResolvedValue('write')
+    mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
+      adminKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
+    })
+    mockGetUnsetWorkspaceEnvKeys.mockResolvedValueOnce(['OPENAI_API_KEY', 'RESERVED_KEY'])
+
+    const { body } = await callGet()
+
+    expect(body.data.unsetWorkspace).toEqual(['RESERVED_KEY'])
   })
 })

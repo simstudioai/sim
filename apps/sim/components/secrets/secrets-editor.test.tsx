@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SecretsEditor } from '@/components/secrets/secrets-editor'
 import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header'
+import type { SecretChanges } from '@/lib/organization-secrets/validation'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn() }))
@@ -519,5 +520,100 @@ describe('shared secrets editor', () => {
     ).toBe('edited')
     await act(async () => button('Save')!.click())
     expect(mocks.save).toHaveBeenCalledWith({ upsert: { TOKEN: 'edited' }, remove: [] })
+  })
+
+  describe('a name with no value yet', () => {
+    const saveInto =
+      (persisted: Record<string, string>) =>
+      async ({ upsert, remove }: SecretChanges) => {
+        for (const key of remove) delete persisted[key]
+        Object.assign(persisted, upsert)
+      }
+    function input(selector: string) {
+      const found = container.querySelector<HTMLInputElement>(selector)
+      if (!found) throw new Error(`Missing ${selector}`)
+      return found
+    }
+
+    it('saves only a value typed for it, and an untouched one neither blocks Save nor is sent', async () => {
+      const persisted: Record<string, string> = { TOKEN: 'original' }
+      await render({
+        variables: { TOKEN: 'original' },
+        unsetNames: ['FILLED', 'UNTOUCHED'],
+        save: saveInto(persisted),
+      })
+      await change(input('input[name^="workspace_env_value_FILLED_"]'), 'first-value')
+      await act(async () => button('Save').click())
+      expect(persisted).toEqual({ TOKEN: 'original', FILLED: 'first-value' })
+      let left = false
+      act(() =>
+        useSettingsDirtyStore.getState().requestLeave(() => {
+          left = true
+        })
+      )
+      expect(left).toBe(true)
+    })
+
+    it.each(['', 'shared'])(
+      'lets a personal secret share the name until a workspace value is typed: "%s"',
+      async (workspaceValue) => {
+        let personalSaved: unknown
+        await render({
+          unsetNames: ['SHARED_NAME'],
+          personal: {
+            variables: {},
+            save: async (variables) => {
+              personalSaved = variables
+            },
+          },
+        })
+        await change(input('input[name^="env_variable_name_"]'), 'SHARED_NAME')
+        await change(input('input[name^="env_variable_value_"]'), 'mine')
+        await change(input('input[name^="workspace_env_value_SHARED_NAME_"]'), workspaceValue)
+        await act(async () => button('Save').click())
+        expect(personalSaved).toEqual(workspaceValue ? undefined : { SHARED_NAME: 'mine' })
+      }
+    )
+
+    it.each(['when the page loads', 'when a save adds it'])(
+      'keeps its row fixed if a refresh during an edit shows it filled, %s',
+      async (arrives) => {
+        const persisted: Record<string, string> = { TOKEN: 'original' }
+        const props = (variables: Record<string, string>, unsetNames: string[]) => ({
+          variables,
+          unsetNames,
+          save: saveInto(persisted),
+        })
+        await render(props({ TOKEN: 'original' }, arrives === 'when the page loads' ? ['R'] : []))
+        const token = () => input('input[name^="workspace_env_value_TOKEN_"]')
+        if (arrives === 'when a save adds it') {
+          await change(token(), 'first')
+          await render(props({ TOKEN: 'original' }, ['R']))
+          await act(async () => button('Save').click())
+        }
+        await change(token(), 'edited')
+        persisted.R = 'theirs'
+        await render(props({ TOKEN: 'original', R: '' }, []))
+        const key = input('input[name^="workspace_env_key_R_"]')
+        await change(key, 'RENAMED')
+        await act(async () => key.blur())
+        await act(async () => button('Save').click())
+        expect(persisted).toEqual({ TOKEN: 'edited', R: 'theirs' })
+      }
+    )
+
+    it('refuses to rename a saved secret onto it', async () => {
+      const persisted: Record<string, string> = { TOKEN: 'original' }
+      await render({
+        variables: { TOKEN: 'original' },
+        unsetNames: ['RESERVED'],
+        save: saveInto(persisted),
+      })
+      const key = input('input[name^="workspace_env_key_TOKEN_"]')
+      await change(key, 'RESERVED')
+      await act(async () => key.blur())
+      await act(async () => button('Save').click())
+      expect(persisted).toEqual({ TOKEN: 'original' })
+    })
   })
 })
