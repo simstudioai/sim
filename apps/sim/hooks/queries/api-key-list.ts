@@ -2,6 +2,7 @@ import { queryOptions } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type ApiKey,
+  type ApiKeyScopes,
   listPersonalApiKeysContract,
   listWorkspaceApiKeysContract,
 } from '@/lib/api/contracts/api-keys'
@@ -12,6 +13,8 @@ export interface CombinedApiKeysData {
   workspaceKeys: ApiKey[]
   personalKeys: ApiKey[]
   conflicts: string[]
+  /** The scopes the viewer may put on a new personal key; empty where personal keys are not shown. */
+  availableScopes: ApiKeyScopes
 }
 
 export const apiKeysKeys = {
@@ -32,14 +35,19 @@ async function fetchApiKeys(
 ): Promise<CombinedApiKeysData> {
   if (scope === 'personal') {
     const data = await requestJson(listPersonalApiKeysContract, { signal })
-    return { workspaceKeys: [], personalKeys: data.keys, conflicts: [] }
+    return {
+      workspaceKeys: [],
+      personalKeys: data.keys,
+      conflicts: [],
+      availableScopes: data.availableScopes,
+    }
   }
   if (scope === 'workspace') {
     const data = await requestJson(listWorkspaceApiKeysContract, {
       params: { id: workspaceId },
       signal,
     })
-    return { workspaceKeys: data.keys, personalKeys: [], conflicts: [] }
+    return { workspaceKeys: data.keys, personalKeys: [], conflicts: [], availableScopes: [] }
   }
 
   const [workspaceData, personalData] = await Promise.all([
@@ -58,6 +66,7 @@ async function fetchApiKeys(
     workspaceKeys,
     personalKeys,
     conflicts,
+    availableScopes: personalData.availableScopes,
   }
 }
 

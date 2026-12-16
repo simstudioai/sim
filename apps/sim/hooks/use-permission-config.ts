@@ -30,6 +30,8 @@ export interface PermissionConfigResult {
   isPermissionReady: boolean
   refetchPermissionConfig: ReturnType<typeof useUserPermissionConfig>['refetch']
   isInPermissionGroup: boolean
+  /** Whether the viewer has personal API keys to manage even where their group withholds API keys. */
+  managesPersonalApiKeys: boolean
   filterBlocks: <T extends { type: string }>(blocks: T[]) => T[]
   /**
    * Whether the viewer may use a capability, decided by the rule the server
@@ -106,6 +108,7 @@ export function usePermissionConfig(): PermissionConfigResult {
   }, [permissionData])
 
   const isInPermissionGroup = !!permissionData?.permissionGroupId
+  const managesPersonalApiKeys = permissionData?.managesPersonalApiKeys ?? false
 
   /**
    * The effective allowlist (group ∩ deployment) in the resolved vocabulary, so
@@ -186,6 +189,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isPermissionReady,
       refetchPermissionConfig,
       isInPermissionGroup,
+      managesPersonalApiKeys,
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,
@@ -211,6 +215,7 @@ export function usePermissionConfig(): PermissionConfigResult {
       isPermissionReady,
       refetchPermissionConfig,
       isInPermissionGroup,
+      managesPersonalApiKeys,
       filterBlocks,
       isCapabilityAllowed,
       isModelProviderAllowed,

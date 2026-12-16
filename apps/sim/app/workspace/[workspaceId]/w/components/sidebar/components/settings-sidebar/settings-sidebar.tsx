@@ -93,7 +93,14 @@ export function SettingsSidebar({
     enabled: !hosted,
   })
 
-  const { config: permissionConfig } = usePermissionConfig()
+  const { config, managesPersonalApiKeys } = usePermissionConfig()
+  const permissionConfig = useMemo(
+    () =>
+      config.hideApiKeysTab && managesPersonalApiKeys
+        ? { ...config, hideApiKeysTab: false }
+        : config,
+    [config, managesPersonalApiKeys]
+  )
   const accessRequests = useWorkspaceAccessRequestFeatures()
   const requestableFeatureKeys = accessRequests.requestableFeatureKeys
   const forkingAvailable = useForkingAvailable(workspaceId)

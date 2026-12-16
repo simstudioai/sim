@@ -15,6 +15,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
+  Info,
   Label,
   OverflowText,
   Skeleton,
@@ -580,6 +581,10 @@ export function GroupDetail({
     )
   }, [searchedPlatformFeatures, statusFilter, getState])
 
+  /** A grant has no request state to filter by, so only a search narrows it. */
+  const matchesSearchApi =
+    statusFilter === 'all' && 'search api'.includes(searchTerm.trim().toLowerCase())
+
   const platformCategories = useMemo(() => {
     const categories: Record<string, (typeof PLATFORM_FEATURES)[number][]> = {}
     for (const feature of filteredPlatformFeatures) {
@@ -1007,7 +1012,7 @@ export function GroupDetail({
                         ? `Governs ${viewingGroup.workspaces.length} workspace${
                             viewingGroup.workspaces.length === 1 ? '' : 's'
                           }`
-                        : 'Select the workspaces this group governs'}
+                        : 'Restricts no one until you select workspaces'}
                     </span>
                     <WorkspaceSelect
                       aria-label='Workspaces'
@@ -1041,7 +1046,7 @@ export function GroupDetail({
                   <div className='flex items-center justify-between gap-3'>
                     <span className='text-[var(--text-muted)] text-small'>
                       {members.length === 0
-                        ? group.membershipMode === 'inherit'
+                        ? group.membershipMode === 'inherit' && viewingGroup.workspaces.length > 0
                           ? 'Applies to all members of its workspaces. Add members to restrict it to specific people.'
                           : 'No members assigned.'
                         : `Restricted to ${members.length} member${members.length === 1 ? '' : 's'}`}
@@ -1244,7 +1249,7 @@ export function GroupDetail({
                 {...controls}
               />
             </div>
-            {platformCategorySections.length === 0 && (
+            {platformCategorySections.length === 0 && !matchesSearchApi && (
               <SettingsEmptyState variant='inline'>
                 No features match your filters.
               </SettingsEmptyState>
@@ -1270,6 +1275,27 @@ export function GroupDetail({
                 </div>
               </SettingsSection>
             ))}
+            {matchesSearchApi && (
+              <SettingsSection label='API'>
+                <div className='flex items-center justify-between gap-3'>
+                  <div className='flex items-center gap-2'>
+                    <Label htmlFor='allow-search-api'>Search API</Label>
+                    <Info label='About Search API'>
+                      {viewingGroup.isDefault
+                        ? 'Everyone in the organization can use Search and the Assistant with their own API keys, even where API keys are withheld.'
+                        : 'Members added to this group can use Search and the Assistant with their own API keys, even where API keys are withheld.'}
+                    </Info>
+                  </div>
+                  <Switch
+                    id='allow-search-api'
+                    checked={editingConfig.allowSearchApi}
+                    onCheckedChange={(allowSearchApi) =>
+                      setEditingConfig((previous) => ({ ...previous, allowSearchApi }))
+                    }
+                  />
+                </div>
+              </SettingsSection>
+            )}
             <ProjectIssueRestrictions
               organizationId={organizationId}
               value={editingConfig.deniedPartialAccessProjectIssues}

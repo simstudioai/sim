@@ -58,7 +58,9 @@ export function PermissionAccessBoundary({
     refetchOnWindowFocus: true,
   })
   const discovery = useWorkspaceAccessRequestFeatures()
-  const blocked = policy.data?.config?.[configKey] === true
+  const blocked =
+    policy.data?.config?.[configKey] === true &&
+    !(configKey === 'hideApiKeysTab' && policy.data.managesPersonalApiKeys)
   const entry = discovery.data?.entries.find(
     (candidate) => candidate.target.kind === 'feature' && candidate.target.configKey === configKey
   )

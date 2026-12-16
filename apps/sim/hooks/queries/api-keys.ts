@@ -37,11 +37,11 @@ export function useApiKeys(
 /**
  * Create API key mutation params
  */
-type CreateApiKeyParams = (
-  | { workspaceId: string; keyType: 'workspace' }
-  | { workspaceId?: string; keyType: 'personal' }
-) &
-  ContractBodyInput<typeof createWorkspaceApiKeyContract>
+type CreateApiKeyParams =
+  | ({ workspaceId: string; keyType: 'workspace' } & ContractBodyInput<
+      typeof createWorkspaceApiKeyContract
+    >)
+  | ({ keyType: 'personal' } & ContractBodyInput<typeof createPersonalApiKeyContract>)
 
 /**
  * Hook to create a new API key
@@ -50,22 +50,19 @@ export function useCreateApiKey() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({
-      workspaceId,
-      name,
-      keyType,
-      source,
-      access,
-      expiresAt,
-    }: CreateApiKeyParams) => {
-      if (keyType === 'workspace') {
+    mutationFn: async (params: CreateApiKeyParams) => {
+      if (params.keyType === 'workspace') {
+        const { workspaceId, name, source, access, expiresAt } = params
         return requestJson(createWorkspaceApiKeyContract, {
           params: { id: workspaceId },
           body: { name, source, access, expiresAt },
         })
       }
 
-      return requestJson(createPersonalApiKeyContract, { body: { name, access, expiresAt } })
+      const { name, access, scopes, expiresAt } = params
+      return requestJson(createPersonalApiKeyContract, {
+        body: { name, access, scopes, expiresAt },
+      })
     },
     onSettled: (_data, _error, variables) => {
       if (variables.keyType === 'personal') {
