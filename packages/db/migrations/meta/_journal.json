@@ -3610,8 +3610,15 @@
     {
       "idx": 516,
       "version": "7",
-      "when": 1797415941331,
-      "tag": "0516_source_import",
+      "when": 1797420760219,
+      "tag": "0516_detached_connector_restorable_until",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1797426557106,
+      "tag": "0517_source_import",
       "breakpoints": true
     }
   ]

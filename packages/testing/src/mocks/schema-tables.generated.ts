@@ -2186,6 +2186,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'deletedAt',
     'detachedAt',
     'detachReservedBytes',
+    'restorableUntil',
   ],
   knowledgeConnectorPartition: [
     'connectorId',
