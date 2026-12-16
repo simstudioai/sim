@@ -61,6 +61,24 @@ export function describeLinkReason(
   return REASONS[outcome]
 }
 
+/** What a link lost on the way, or will. The other notes are only ever of documents. */
+const LINK_NOTES: Partial<Record<GleanOrganizationResult['notes'][number], string>> = {
+  default_left_out: "Sim couldn't keep where it led without a value.",
+  description_cut: 'Its description was too long, so the end is cut off.',
+  glean_links: 'It leads to a page in Glean.',
+}
+
+/** Whose a link that was brought in is, and what to know about it. Null with nothing to say. */
+export function describeBrought(
+  ownerName: string | null,
+  notes: GleanOrganizationResult['notes']
+): string | null {
+  const said = notes.flatMap((note) => LINK_NOTES[note] ?? [])
+  if (!ownerName) return said.join(' ') || null
+  const belongs = `Belongs to ${ownerName}`
+  return said.length > 0 ? `${belongs}. ${said.join(' ')}` : belongs
+}
+
 export const BLOCKED_TEXT: Record<GleanOrganizationBlock, string> = {
   imports_off: 'Turn on Import into Sim first.',
   links_off: 'Sim Links is turned off for your organization, so there is nowhere to put them.',

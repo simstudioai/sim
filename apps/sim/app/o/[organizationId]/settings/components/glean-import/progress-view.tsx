@@ -96,7 +96,8 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
       counts?.selected ?? report.sections.find((row) => row.section === section)?.selected ?? 0
     if (total === 0) return []
     const handled = counts ? counts.imported + counts.skipped + counts.waiting + counts.failed : 0
-    return [{ section, total, done: Math.min(total, handled) }]
+    const missed = counts ? counts.waiting + counts.failed : 0
+    return [{ section, total, done: Math.min(total, handled), missed }]
   })
   const total = rows.reduce((sum, row) => sum + row.total, 0)
   const done = rows.reduce((sum, row) => sum + row.done, 0)
@@ -131,7 +132,7 @@ export function ImportingView({ run, sections, report, account }: ImportingViewP
             value:
               row.done === 0 && row !== current
                 ? 'Waiting'
-                : `${row.done.toLocaleString()} of ${row.total.toLocaleString()}`,
+                : `${row.done.toLocaleString()} of ${row.total.toLocaleString()}${row.missed > 0 ? `, ${row.missed.toLocaleString()} didn't come over` : ''}`,
             state:
               row.done === row.total ? 'done' : row === current && !isPaused ? 'going' : 'waiting',
           }))}

@@ -7,6 +7,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
+import { isApiClientError } from '@/lib/api/client/errors'
 import type { GleanImport as GleanImportState } from '@/lib/api/contracts/glean-import'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
@@ -135,7 +136,13 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const sections = sectionsOf(state)
   const showsReport = screen === 'choose' || screen === 'importing' || screen === 'report'
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
-  const loads = showsReport ? [query, accounts, reportQuery] : [query, accounts]
+  /** A permission group can withhold accounts, which trying again would not change. */
+  const isConnectingWithheld = isApiClientError(accounts.error) && accounts.error.status === 403
+  const loads = [
+    query,
+    ...(isConnectingWithheld ? [] : [accounts]),
+    ...(showsReport ? [reportQuery] : []),
+  ]
   /** The page's whole content, so this is the one thing to say about what did not load. */
   const isReportMissing = showsReport && reportQuery.isError && !reportQuery.data
   const isGoing = isRunGoing(run)
@@ -261,23 +268,33 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           Glean isn't set up for your organization right now, so nothing new is coming over.
         </Notice>
       )}
-      {accounts.isError && !accounts.data && canConnect && !isReportMissing && (
-        <Notice
-          tone='error'
-          icon={CircleAlert}
-          action={
-            <Chip
-              variant='border'
-              onClick={() => void accounts.refetch()}
-              disabled={accounts.isFetching}
-            >
-              Try again
-            </Chip>
-          }
-        >
-          Couldn't load your Glean connection, so you can't connect or disconnect right now.
+      {isConnectingWithheld && canConnect && (
+        <Notice tone='warning' icon={CircleAlert}>
+          Your organization doesn't let you connect accounts, so you can't connect or disconnect
+          Glean. An admin can change this in Permission groups.
         </Notice>
       )}
+      {accounts.isError &&
+        !accounts.data &&
+        !isConnectingWithheld &&
+        canConnect &&
+        !isReportMissing && (
+          <Notice
+            tone='error'
+            icon={CircleAlert}
+            action={
+              <Chip
+                variant='border'
+                onClick={() => void accounts.refetch()}
+                disabled={accounts.isFetching}
+              >
+                Try again
+              </Chip>
+            }
+          >
+            Couldn't load your Glean connection, so you can't connect or disconnect right now.
+          </Notice>
+        )}
     </>
   )
 

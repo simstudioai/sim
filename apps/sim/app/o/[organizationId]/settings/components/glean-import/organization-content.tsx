@@ -64,7 +64,9 @@ interface GoLinksRowProps extends Omit<OrganizationContentProps, 'query'> {
 function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps) {
   const { blocked, run, last } = state
   const look = useStartGleanOrganizationListing(organizationId)
-  const [dialog, setDialog] = useState<'add' | 'results' | null>(null)
+  const [isAddOpen, setIsAddOpen] = useState(false)
+  /** Which import's, since another admin can finish one while these are read. */
+  const [resultsOf, setResultsOf] = useState<string | null>(null)
   const adding = run?.action === 'import' ? run : null
 
   const detail = () => {
@@ -98,7 +100,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
         disabled={blocked !== null || adding !== null}
         onClick={() => {
           look.mutate()
-          setDialog('add')
+          setIsAddOpen(true)
         }}
       >
         {last ? 'Look again' : 'Look for links'}
@@ -124,7 +126,7 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           </p>
           <div className='flex items-center gap-1'>
             {last.outcomes.length > 0 && (
-              <Chip onClick={() => setDialog('results')}>See each link</Chip>
+              <Chip onClick={() => setResultsOf(last.id)}>See each link</Chip>
             )}
             {/* With imports off, the state does not say whether Sim Links is off too. */}
             {blocked !== 'links_off' && blocked !== 'imports_off' && (
@@ -133,19 +135,19 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           </div>
         </div>
       )}
-      {dialog === 'add' && (
+      {isAddOpen && (
         <AddLinksModal
           organizationId={organizationId}
           state={state}
           look={look}
-          onClose={() => setDialog(null)}
+          onClose={() => setIsAddOpen(false)}
         />
       )}
-      {dialog === 'results' && last && (
+      {resultsOf && (
         <LinkResultsModal
           organizationId={organizationId}
-          runId={last.id}
-          onClose={() => setDialog(null)}
+          runId={resultsOf}
+          onClose={() => setResultsOf(null)}
         />
       )}
     </li>

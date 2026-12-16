@@ -5,6 +5,7 @@ import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-im
 import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   byOutcome,
+  describeBrought,
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
@@ -17,7 +18,7 @@ interface LinkResultsModalProps {
   onClose: () => void
 }
 
-/** What became of each link the latest import was for. */
+/** What became of each link one import was for. */
 export function LinkResultsModal({ organizationId, runId, onClose }: LinkResultsModalProps) {
   const results = useGleanOrganizationResults(organizationId, runId)
   return (
@@ -37,12 +38,13 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
               endLabel='Result'
               rows={[...results.data]
                 .sort(byOutcome)
-                .map(({ id, name, url, outcome, detail, owner }) => ({
+                .map(({ id, name, url, outcome, detail, notes, owner }) => ({
                   id,
                   name,
                   url,
                   note:
-                    describeLinkReason(outcome, detail) ?? (owner && `Belongs to ${owner.name}`),
+                    describeLinkReason(outcome, detail) ??
+                    describeBrought(owner?.name ?? null, notes),
                   ownerName: owner?.name ?? '',
                   end: (
                     <Badge variant={OUTCOMES[outcome].variant} size='sm'>

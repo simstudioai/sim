@@ -41,12 +41,13 @@ export function ChooseView({
   onImport,
 }: ChooseViewProps) {
   const shown = sectionsOf(state)
-  const total = report.sections.reduce((sum, { section, selected }) => {
+  const open = report.sections.filter(({ section }) => {
     const imported = shown.find((name) => name === section)
-    return imported && blockedReason(state, imported) === null ? sum + selected : sum
-  }, 0)
-  /** With nothing ticked there is still a reason to start: what is new comes over by itself. */
-  const canImport = total > 0 || state.keepImporting
+    return imported !== undefined && blockedReason(state, imported) === null
+  })
+  const total = open.reduce((sum, { selected }) => sum + selected, 0)
+  /** With nothing ticked there can still be a reason to start: a type whose new items come over. */
+  const takesNew = state.keepImporting && open.some(({ mode }) => mode === 'all_except_excluded')
 
   return (
     <>
@@ -58,12 +59,16 @@ export function ChooseView({
         <p className='text-[var(--text-muted)] text-caption'>
           {describePrivacy(shown)} Nothing in Glean changes.
         </p>
-        <Chip variant='primary' disabled={!canStart || !canImport} onClick={onImport}>
+        <Chip
+          variant='primary'
+          disabled={!canStart || (total === 0 && !takesNew)}
+          onClick={onImport}
+        >
           {isStarting
             ? 'Starting'
             : total > 0
               ? `Import ${countItems(total)}`
-              : state.keepImporting
+              : takesNew
                 ? 'Import only new items'
                 : 'Import'}
         </Chip>
