@@ -645,6 +645,11 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         coverage: [gone, refused, failed].every(({ length }) => length === 0) ? 'full' : 'since',
         notImportable: transcripts.filter(({ partIds }) => !partIds.some((id) => ids.has(id)))
           .length,
+        // A refused recording's parts are listed without it, so only one with none may be missing.
+        unopened:
+          failed.length +
+          refused.filter((recording) => !unclaimed.some((part) => mayBelongTo(part, recording)))
+            .length,
       }
     },
 
