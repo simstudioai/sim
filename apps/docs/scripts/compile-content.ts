@@ -571,11 +571,18 @@ if (process.argv.includes('--watch')) {
       logger.error('Could not resolve the content compiler inputs', error)
       return
     }
-    for (const folder of new Set([...pipelineFiles].map((file) => path.dirname(file)))) {
+    // Any file added to patches/ is an input, so that folder refreshes on every change.
+    const folders = new Set([...pipelineFiles].map((file) => path.dirname(file)))
+    if (existsSync(PATCHES_ROOT)) folders.add(PATCHES_ROOT)
+    for (const folder of folders) {
       if (!path.relative(DOCS_ROOT, folder).startsWith('..') || watchedFolders.has(folder)) continue
       watchedFolders.add(folder)
       watch(folder, (_, filename) => {
-        if (filename && pipelineFiles.has(path.join(folder, filename.toString()))) scheduleRefresh()
+        if (
+          filename &&
+          (folder === PATCHES_ROOT || pipelineFiles.has(path.join(folder, filename.toString())))
+        )
+          scheduleRefresh()
       })
     }
   }
