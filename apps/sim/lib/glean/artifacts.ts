@@ -286,7 +286,7 @@ export async function readGleanArtifact(
   }
 
   document ??= await readPage()
-  const documentType = document.docType ?? versionType
+  const documentType = version?.type ?? document.docType ?? location.type
   if (!TEXT_TYPES.has(documentType)) {
     const failure = history.failure ?? current?.failure
     if (failure) throw failure
