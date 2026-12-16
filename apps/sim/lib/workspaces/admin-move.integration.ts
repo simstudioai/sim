@@ -21,8 +21,9 @@ import {
 } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId, generateShortId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { recordUsage } from '@/lib/billing/core/usage-log'
@@ -182,25 +183,30 @@ async function membershipEvents(organizationId: string) {
 }
 
 afterAll(async () => {
-  if (organizationIds.length) {
-    const events = await db
-      .select({ id: organizationWebhookEvent.id })
-      .from(organizationWebhookEvent)
-      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
-    if (events.length)
-      await db.delete(outboxEvent).where(
-        inArray(
-          outboxEvent.id,
-          events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`)
-        )
-      )
-  }
   const auditedIds = [...workspaceIds, ...organizationIds, ...customBlockIds]
   if (auditedIds.length) await db.delete(auditLog).where(inArray(auditLog.resourceId, auditedIds))
   if (operationIds.length) await db.delete(outboxEvent).where(inArray(outboxEvent.id, operationIds))
   if (workspaceIds.length) {
     await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
     await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+  }
+  // After the permissions, whose deletion the triggers announce too.
+  if (organizationIds.length) {
+    const events = await db
+      .select({ id: organizationWebhookEvent.id })
+      .from(organizationWebhookEvent)
+      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+    if (events.length) {
+      await db.delete(outboxEvent).where(
+        inArray(
+          outboxEvent.id,
+          events.map(({ id }) => `${ORGANIZATION_WEBHOOK_FANOUT_EVENT}:${id}`)
+        )
+      )
+      await db
+        .delete(organizationWebhookEvent)
+        .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+    }
   }
   if (organizationIds.length) {
     await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
@@ -414,6 +420,69 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
       removed(memberId),
       removed(destination.ownerId),
     ])
+  })
+
+  it('waits for a member removal in flight and announces the member only to the organization it left', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const memberId = await createUser()
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId: memberId,
+      entityType: 'workspace',
+      entityId: workspaceId,
+      permissionType: 'write',
+    })
+    await subscribeToMembershipEvents(source.id)
+    await subscribeToMembershipEvents(destination.id)
+
+    const removed = createDeferred<number>()
+    const commitRemoval = createDeferred<void>()
+    const removal = db.transaction(async (tx) => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      await tx
+        .delete(permissions)
+        .where(and(eq(permissions.entityId, workspaceId), eq(permissions.userId, memberId)))
+      removed.resolve(backend.pid)
+      await commitRemoval.promise
+    })
+    removal.catch(removed.reject)
+    const removalPid = await removed.promise
+
+    const move = moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      durableOperationId: newOperationId(),
+    })
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.execute(sql`
+                SELECT pid FROM pg_stat_activity
+                WHERE datname = current_database() AND ${removalPid} = ANY(pg_blocking_pids(pid))
+              `)
+            ).length,
+          { timeout: 5_000, interval: 10 }
+        )
+        .toBe(1)
+    } finally {
+      commitRemoval.resolve()
+      await removal
+    }
+    await move
+
+    const events = [
+      ...(await membershipEvents(source.id)),
+      ...(await membershipEvents(destination.id)),
+    ]
+    expect(events.filter(({ data }) => (data as { userId: string }).userId === memberId)).toEqual([
+      { type: 'workspace.member.removed', data: { workspaceId, userId: memberId } },
+    ])
+    expect(await membershipEvents(destination.id)).toHaveLength(2)
   })
 
   it('cancels the pending requests a moving workspace leaves behind in its old organization', async () => {

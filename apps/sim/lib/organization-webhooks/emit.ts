@@ -1,5 +1,5 @@
 import { organizationWebhookEndpoint, permissions } from '@sim/db/schema'
-import { inArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
 import type {
   OrganizationWebhookEventData,
@@ -38,33 +38,80 @@ type WorkspaceMemberEventType = Extract<OrganizationWebhookEventType, `workspace
  * rewrite: grants and removals before or after it reach the organization the workspace had then.
  * Each added event carries the member's permission at the rewrite; a later change to it in the
  * same transaction sends nothing, as permission changes never do.
+ *
+ * Organizations without a subscribed endpoint cost one read and nothing else; one registered
+ * after that read only receives events from then on.
  */
 export async function emitWorkspaceOrganizationChangeTx(
   executor: DbOrTx,
   changes: readonly WorkspaceOrganizationChange[]
 ): Promise<void> {
-  const workspaceIdsByOrganization = new Map<string, Map<WorkspaceMemberEventType, string[]>>()
+  const moved = changes.filter((change) => change.fromOrganizationId !== change.toOrganizationId)
+  const organizationIds = [
+    ...new Set(moved.flatMap((change) => [change.fromOrganizationId, change.toOrganizationId])),
+  ].filter((id): id is string => id !== null)
+  if (organizationIds.length === 0) return
+  const endpoints = await executor
+    .select({
+      organizationId: organizationWebhookEndpoint.organizationId,
+      eventTypes: organizationWebhookEndpoint.eventTypes,
+    })
+    .from(organizationWebhookEndpoint)
+    .where(
+      and(
+        inArray(organizationWebhookEndpoint.organizationId, organizationIds),
+        eq(organizationWebhookEndpoint.status, 'active')
+      )
+    )
+  const subscribed = new Set(
+    endpoints.flatMap(({ organizationId, eventTypes }) =>
+      eventTypes.map((type) => `${organizationId}:${type}`)
+    )
+  )
+
+  const workspaceIdsByEvent = new Map<
+    string,
+    { organizationId: string; type: WorkspaceMemberEventType; workspaceIds: string[] }
+  >()
   const collect = (organizationId: string | null, type: WorkspaceMemberEventType, id: string) => {
-    if (!organizationId) return
-    const byType = workspaceIdsByOrganization.get(organizationId) ?? new Map()
-    byType.set(type, [...(byType.get(type) ?? []), id])
-    workspaceIdsByOrganization.set(organizationId, byType)
+    const key = `${organizationId}:${type}`
+    if (!organizationId || !subscribed.has(key)) return
+    const group = workspaceIdsByEvent.get(key) ?? { organizationId, type, workspaceIds: [] }
+    group.workspaceIds.push(id)
+    workspaceIdsByEvent.set(key, group)
   }
-  for (const change of changes) {
-    if (change.fromOrganizationId === change.toOrganizationId) continue
+  for (const change of moved) {
     collect(change.fromOrganizationId, 'workspace.member.removed', change.workspaceId)
     collect(change.toOrganizationId, 'workspace.member.added', change.workspaceId)
   }
-  for (const [organizationId, byType] of workspaceIdsByOrganization) {
-    for (const [type, workspaceIds] of byType) {
-      await emitForMembers(executor, organizationId, type, workspaceIds)
-    }
+  if (workspaceIdsByEvent.size === 0) return
+
+  /**
+   * Holds the carried members until commit. A removal that has deleted one but not committed is
+   * waited for and then left out, its trigger having told the old organization; one that comes
+   * later waits for the move and tells the new one. A separate statement, because a locking read
+   * would evaluate the emit before it waited.
+   */
+  await executor
+    .select({ id: permissions.id })
+    .from(permissions)
+    .where(
+      and(
+        eq(permissions.entityType, 'workspace'),
+        inArray(permissions.entityId, [
+          ...new Set([...workspaceIdsByEvent.values()].flatMap((group) => group.workspaceIds)),
+        ])
+      )
+    )
+    .for('share')
+  for (const { organizationId, type, workspaceIds } of workspaceIdsByEvent.values()) {
+    await emitForMembers(executor, organizationId, type, workspaceIds)
   }
 }
 
 /**
- * One event per member of the workspaces, with the payload and subscription filter of the
- * `permissions` triggers in migration 0510: keep the two in step.
+ * One event per member of the workspaces, with the payload of the `permissions` triggers in
+ * migration 0510: keep the two in step. The SQL function skips it if no endpoint subscribes.
  */
 async function emitForMembers(
   executor: DbOrTx,
@@ -81,11 +128,5 @@ async function emitForMembers(
     FROM ${permissions}
     WHERE ${permissions.entityType} = 'workspace'
       AND ${inArray(permissions.entityId, [...workspaceIds])}
-      AND EXISTS (
-        SELECT 1 FROM ${organizationWebhookEndpoint}
-        WHERE ${organizationWebhookEndpoint.organizationId} = ${organizationId}
-          AND ${organizationWebhookEndpoint.status} = 'active'
-          AND ${type}::text = ANY (${organizationWebhookEndpoint.eventTypes})
-      )
   `)
 }

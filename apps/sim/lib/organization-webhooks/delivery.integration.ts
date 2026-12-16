@@ -1218,7 +1218,7 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await readDelivery(last)).toMatchObject({ status: 'cancelled', attempts: 1 })
     })
 
-    it('continues a failure streak across a gap shorter than the longest retry wait, and restarts it after a longer one', async () => {
+    it('continues a failure streak across a 5-hour gap between failures, and restarts it after a 6-hour one', async () => {
       const endpoint = await createEndpoint()
       respond = (response) => response.writeHead(503).end()
       const [deliveryId] = (await emitAndFanOut()).deliveryIds
@@ -1237,6 +1237,23 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(await attempt(deliveryId)).toBe('pending')
       const restarted = (await readEndpoint(endpoint.id)).failingSince
       expect(restarted?.getTime()).toBeGreaterThanOrEqual(attemptedFrom - 1_000)
+    })
+
+    it('continues a streak recorded before the previous failure time was kept', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      await emitAndFanOut()
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(Date.now() - 73 * HOUR_MS), lastFailureAt: null })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+
+      expect(await drain(endpoint.id)).toBe('completed')
+
+      expect(await readEndpoint(endpoint.id)).toMatchObject({
+        status: 'disabled',
+        disabledReason: 'failing',
+      })
     })
 
     it('prunes events past 30 days with their deliveries, keeping any still pending in its window', async () => {

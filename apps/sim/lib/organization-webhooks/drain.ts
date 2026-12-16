@@ -432,7 +432,8 @@ async function recordFailure(
     const [failing] = await tx
       .update(organizationWebhookEndpoint)
       .set({
-        failingSince: sql`CASE WHEN ${organizationWebhookEndpoint.lastFailureAt} >= ${streakGapStart}::timestamp THEN coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAtSql}) ELSE ${attemptedAtSql} END`,
+        // A streak recorded before `last_failure_at` existed has none, and continues.
+        failingSince: sql`CASE WHEN ${organizationWebhookEndpoint.lastFailureAt} < ${streakGapStart}::timestamp THEN ${attemptedAtSql} ELSE coalesce(${organizationWebhookEndpoint.failingSince}, ${attemptedAtSql}) END`,
         lastFailureAt: attemptedAt,
       })
       .where(sameEndpoint(endpoint))
