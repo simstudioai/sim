@@ -220,7 +220,7 @@ function tickReport(
     sections: report.sections.map((section) => {
       const mode = body.sections?.find((change) => change.section === section.section)?.mode
       if (mode)
-        return { ...section, mode, selected: mode === 'all_except_excluded' ? section.found : 0 }
+        return { ...section, mode, selected: mode === 'all_except_excluded' ? section.tickable : 0 }
       if (section.section !== sectionOfItems || !body.items) return section
       const change = body.items.reduce((sum, { selected }) => sum + (selected ? 1 : -1), 0)
       const selected = Math.min(section.found, Math.max(0, section.selected + change))
@@ -257,27 +257,11 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       (current) => current && { ...current, keepImporting }
     )
   }
-  /**
-   * A type with nothing left ticked brings nothing new either, so it is turned off whole. Asked as
-   * the change is sent: one before it may have failed and been put back since it was made.
-   */
-  const isEmptied = (section: GleanImportSection) =>
-    client
-      .getQueriesData<GleanImportReport>({ queryKey: reportsKey, type: 'active' })
-      .some(([, report]) =>
-        report?.sections.some((row) => row.section === section && row.selected === 0)
-      )
   return useMutation({
     mutationKey,
     scope: { id: mutationKey.join(':') },
-    mutationFn: ({ body, section }: UpdateGleanImportSelectionVariables) =>
-      requestJson(updateGleanImportSelectionContract, {
-        params: { id: organizationId },
-        body:
-          body.items && section && isEmptied(section)
-            ? { ...body, sections: [{ section, mode: 'only_selected' }] }
-            : body,
-      }),
+    mutationFn: ({ body }: UpdateGleanImportSelectionVariables) =>
+      requestJson(updateGleanImportSelectionContract, { params: { id: organizationId }, body }),
     onMutate: async (variables) => {
       await client.cancelQueries({ queryKey: gleanImportKeys.organization(organizationId) })
       show(variables)
@@ -383,36 +367,25 @@ export function useGleanImportAdoptionMembers(organizationId: string, state?: Ad
   })
 }
 
-/** The most people one request may remind. */
-const REMIND_BATCH = 500
-
 /** Reminds everyone who has not imported. Anyone reminded in the last few days is left alone. */
 export function useRemindGleanImportMembers(organizationId: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const userIds: string[] = []
-      for (const state of ['not_started', 'connected'] as const) {
-        let cursor: string | undefined
-        do {
-          const page = await requestJson(listGleanImportAdoptionMembersContract, {
-            params: { id: organizationId },
-            query: { state, cursor },
-          })
-          userIds.push(...page.members.map((member) => member.userId))
-          cursor = page.nextCursor ?? undefined
-        } while (cursor)
-      }
-      const total = { reminded: 0, skipped: 0 }
-      for (let start = 0; start < userIds.length; start += REMIND_BATCH) {
-        const { reminded, skipped } = await requestJson(remindGleanImportMembersContract, {
+      const remind = () =>
+        requestJson(remindGleanImportMembersContract, {
           params: { id: organizationId },
-          body: { userIds: userIds.slice(start, start + REMIND_BATCH) },
+          body: {},
         })
-        total.reminded += reminded
-        total.skipped += skipped
+      /** The first answer says who had been reminded before; later ones count this round's too. */
+      const first = await remind()
+      let { reminded, hasMore } = first
+      while (hasMore) {
+        const next = await remind()
+        reminded += next.reminded
+        hasMore = next.hasMore && next.reminded > 0
       }
-      return total
+      return { reminded, skipped: first.skipped }
     },
     onSettled: () =>
       client.invalidateQueries({ queryKey: gleanImportKeys.adoption(organizationId) }),

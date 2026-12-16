@@ -83,18 +83,31 @@ function SectionRow({
 }: SectionRowProps) {
   const [open, setOpen] = useState(false)
   const { label, detail, landsIn } = SECTION_COPY[section]
-  const { found = 0, selected = 0, imported = 0, failed = 0, notImportable = 0 } = counts ?? {}
+  const {
+    found = 0,
+    tickable = 0,
+    selected = 0,
+    imported = 0,
+    failed = 0,
+    notImportable = 0,
+  } = counts ?? {}
   const canChoose = blocked === null && found > 0
-  const isAll = selected === found
+  /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
+  const isAll = selected >= tickable
   const canOpen = counts?.destination?.type === 'meeting' || Boolean(counts?.destination?.id)
 
   const describeCount = () => {
     if (found === 0) return 'None'
-    if (hasImported && selected + imported > 0) {
-      return `${imported.toLocaleString()} of ${Math.max(selected, imported).toLocaleString()} imported`
+    if (hasImported && selected > 0) {
+      const done = Math.min(selected, counts?.importedSelected ?? 0)
+      return `${done.toLocaleString()} of ${selected.toLocaleString()} imported`
     }
-    if (hasImported) return `${found.toLocaleString()} found`
-    return selected > 0 && !isAll
+    if (hasImported) {
+      return imported > 0
+        ? `${imported.toLocaleString()} imported`
+        : `${found.toLocaleString()} found`
+    }
+    return selected > 0 && selected < found
       ? `${selected.toLocaleString()} of ${found.toLocaleString()}`
       : found.toLocaleString()
   }
@@ -107,7 +120,7 @@ function SectionRow({
             className='mt-0.5'
             aria-label={`Import ${label}`}
             checked={canChoose && selected > 0 ? (isAll ? true : 'indeterminate') : false}
-            disabled={!canChoose || isReadOnly}
+            disabled={!canChoose || isReadOnly || (tickable === 0 && selected === 0)}
             onCheckedChange={() => onTickAll(!isAll)}
           />
           <button

@@ -140,7 +140,7 @@ export function ReportView({
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
-  const failed = sections.reduce((total, { counts }) => total + counts.failed, 0)
+  const retryable = sections.reduce((total, { counts }) => total + counts.retryable, 0)
   const problems = sections.flatMap(({ section, counts }) =>
     /** A type that is blocked whole says why on its own row, not again for every item. */
     PROBLEMS.filter(
@@ -221,7 +221,9 @@ export function ReportView({
       {problems.length > 0 && (
         <SettingsSection
           label="Didn't come over"
-          action={onRetry && failed > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>}
+          action={
+            onRetry && retryable > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>
+          }
         >
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
