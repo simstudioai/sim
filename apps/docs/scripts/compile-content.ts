@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, watch } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, watch } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { createLogger } from '@sim/logger'
@@ -107,7 +107,8 @@ const SCRIPT_LOADERS: Record<string, 'ts' | 'tsx' | 'js' | 'jsx'> = {
 
 /**
  * Local files reachable by static import from the entries, JSON included; installed packages
- * are pinned by the lockfile instead.
+ * are pinned by the lockfile instead. Workspace packages are linked into node_modules but not
+ * pinned by it, so each path is followed to its real location before that filter.
  */
 function localImportGraph(entries: string[]): string[] {
   const files = new Set<string>()
@@ -122,6 +123,7 @@ function localImportGraph(entries: string[]): string[] {
       let resolved: string
       try {
         resolved = Bun.resolveSync(specifier, path.dirname(file))
+        if (path.isAbsolute(resolved)) resolved = realpathSync(resolved)
       } catch (error) {
         throw new Error(`${file}: cannot resolve ${specifier} to fingerprint it`, { cause: error })
       }
