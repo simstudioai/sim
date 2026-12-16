@@ -14,6 +14,7 @@ import {
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
 import { RetiredWorkspaceReport } from '@/app/o/[organizationId]/settings/workspaces/retired-workspace-report'
 import {
@@ -52,10 +53,6 @@ const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   member: 'No member workspaces',
   retired: 'No retired workspaces',
   inactive: 'No inactive workspaces',
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** Who owns an inactive workspace, when it was last used, and what it still holds. */

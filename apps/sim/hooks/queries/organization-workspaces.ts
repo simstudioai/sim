@@ -1,6 +1,12 @@
 'use client'
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { listOrganizationMembersContract } from '@/lib/api/contracts/organization'
 import {
@@ -116,6 +122,22 @@ interface OrganizationWorkspaceVariables {
   workspaceId: string
 }
 
+/**
+ * Refreshes the lists after a retired workspace was transferred or deleted. Its open report is
+ * dropped first, rather than refetched while the page closes it.
+ */
+function refreshAfterRetiredWorkspace(
+  queryClient: QueryClient,
+  { organizationId, workspaceId }: OrganizationWorkspaceVariables
+) {
+  queryClient.removeQueries({
+    queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
+  })
+  queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
+  queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
+  queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+}
+
 /** Hands a retired workspace to a member of the organization; it is active again. */
 export function useTransferRetiredWorkspace() {
   const queryClient = useQueryClient()
@@ -129,15 +151,7 @@ export function useTransferRetiredWorkspace() {
         params: { id: organizationId, workspaceId },
         body: { userId },
       }),
-    onSuccess: (_data, { organizationId, workspaceId }) => {
-      /** The workspace is no longer retired, so its open report is dropped rather than refetched. */
-      queryClient.removeQueries({
-        queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
-      })
-      queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-    },
+    onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
   })
 }
 
@@ -147,15 +161,7 @@ export function useDeleteRetiredWorkspace() {
   return useMutation({
     mutationFn: ({ organizationId, workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteRetiredWorkspaceContract, { params: { id: organizationId, workspaceId } }),
-    onSuccess: (_data, { organizationId, workspaceId }) => {
-      /** The workspace is no longer retired, so its open report is dropped rather than refetched. */
-      queryClient.removeQueries({
-        queryKey: organizationWorkspaceKeys.retiredReport(organizationId, workspaceId),
-      })
-      queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
-    },
+    onSuccess: (_data, variables) => refreshAfterRetiredWorkspace(queryClient, variables),
   })
 }
 

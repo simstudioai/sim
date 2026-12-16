@@ -12,6 +12,7 @@ import {
   knowledgeBase,
   member,
   organization,
+  organizationApiKey,
   organizationWebhookEndpoint,
   organizationWebhookEvent,
   outboxEvent,
@@ -30,11 +31,13 @@ import {
   workspaceFileLastUsed,
   workspaceFiles,
 } from '@sim/db/schema'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
 import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
@@ -53,8 +56,11 @@ vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
 import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
+import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
+import type { SettingsContext } from '@/lib/mothership/application/settings-context'
+import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
 import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import {
   listRetiredWorkspaceReportItems,
@@ -68,6 +74,8 @@ import {
 import { RETIRED_WORKSPACE_NOTICE_EVENT } from '@/lib/workspaces/retirement/notice-event'
 import { retiredWorkspaceNoticeOutboxHandlers } from '@/lib/workspaces/retirement/notice-handler'
 import { RETIRED_WORKSPACE_RETENTION_DAYS } from '@/lib/workspaces/retirement/state'
+import { GET as itemsRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'
+import { GET as reportRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
@@ -202,6 +210,31 @@ describe('retired workspace report in PostgreSQL', () => {
       cursorKeys = result.nextCursorKeys
     }
     throw new Error('paging did not end')
+  }
+
+  function noticeOfOrganization() {
+    return and(
+      eq(outboxEvent.eventType, RETIRED_WORKSPACE_NOTICE_EVENT),
+      sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`
+    )
+  }
+
+  function notices() {
+    return db.select({ id: outboxEvent.id }).from(outboxEvent).where(noticeOfOrganization())
+  }
+
+  /** Runs the notice job once, now, as the outbox worker would when it is due. */
+  async function runNotice(id: string) {
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: new Date(Date.now() - 1_000) })
+      .where(eq(outboxEvent.id, id))
+    return processOutboxEventById(id, retiredWorkspaceNoticeOutboxHandlers)
+  }
+
+  /** Every address a send was attempted to, in order, failed sends included. */
+  function sentTo(): string[] {
+    return emailMailerMockFns.mockSendEmail.mock.calls.map(([options]) => options.to)
   }
 
   /** When content-use recording began in this database, starting it if nothing has yet. */
@@ -426,12 +459,12 @@ describe('retired workspace report in PostgreSQL', () => {
       )
       /** The member workspace starts with its default agent workflow. */
       expect(counts).toEqual({
-        workflow: 3,
-        schedule: 1,
-        deployment: 4,
-        knowledge_base: 1,
-        table: 1,
-        file: 3,
+        workflow: { pending: 3, moved: 0, deleted: 0 },
+        schedule: { pending: 1, moved: 0, deleted: 0 },
+        deployment: { pending: 4, moved: 0, deleted: 0 },
+        knowledge_base: { pending: 1, moved: 0, deleted: 0 },
+        table: { pending: 1, moved: 0, deleted: 0 },
+        file: { pending: 3, moved: 0, deleted: 0 },
       })
     })
 
@@ -453,7 +486,7 @@ describe('retired workspace report in PostgreSQL', () => {
       expect(await listAllOneByOne('file')).toEqual(['a-used.csv', 'b-unused.csv', 'c-older.csv'])
     })
 
-    it('describes each kind and every item is pending', async () => {
+    it('describes each kind', async () => {
       const [workflows, deployments, knowledgeBases, tables] = await Promise.all([
         listItems('workflow'),
         listItems('deployment'),
@@ -470,9 +503,6 @@ describe('retired workspace report in PostgreSQL', () => {
       ).toEqual(['api', 'chat', 'mcp_server', 'webhook'])
       expect(knowledgeBases.data[0]).toMatchObject({ documentCount: 1, usage: 'used' })
       expect(tables.data[0]).toMatchObject({ rowCount: 7, usage: 'not_tracked' })
-      for (const page of [workflows, deployments, knowledgeBases, tables]) {
-        expect(page.data.every((item) => item.status === 'pending')).toBe(true)
-      }
     })
 
     it('tells a used file from one never used and one older than use tracking', async () => {
@@ -494,6 +524,133 @@ describe('retired workspace report in PostgreSQL', () => {
       await expect(
         readReport(organizationKey(['retired-workspaces:read'], otherOrganizationId))
       ).rejects.toMatchObject({ name: 'OrganizationApiKeyNotPermittedError' })
+    })
+
+    it('counts a redeployed or failing schedule as run, and as unused only if its workflow never ran', async () => {
+      const [schedule] = (await listItems('schedule')).data
+      if (schedule.kind !== 'schedule') throw new Error('not a schedule')
+      /** As redeployed: a new row with no times, for a workflow that has run. */
+      expect(schedule).toMatchObject({ usage: 'not_tracked', lastUsedAt: null })
+
+      const failedAt = new Date('2026-01-02T03:04:05.000Z')
+      const row = eq(workflowSchedule.id, schedule.id)
+      await db.update(workflowSchedule).set({ lastFailedAt: failedAt }).where(row)
+      expect((await listItems('schedule')).data[0]).toMatchObject({
+        usage: 'used',
+        lastUsedAt: failedAt.toISOString(),
+      })
+
+      const ranAt = new Date('2026-01-03T00:00:00.000Z')
+      await db.update(workflowSchedule).set({ lastRanAt: ranAt }).where(row)
+      expect((await listItems('schedule')).data[0].lastUsedAt).toBe(ranAt.toISOString())
+
+      await db.update(workflowSchedule).set({ lastRanAt: null, lastFailedAt: null }).where(row)
+      await db.update(workflow).set({ runCount: 0 }).where(eq(workflow.id, schedule.workflowId))
+      expect((await listItems('schedule')).data[0].usage).toBe('never_used')
+    })
+
+    it('keeps a knowledge base’s use from a document since removed, and never calls one unused', async () => {
+      const [base] = (await listItems('knowledge_base')).data
+      await db
+        .update(document)
+        .set({ deletedAt: new Date() })
+        .where(eq(document.knowledgeBaseId, base.id))
+      expect((await listItems('knowledge_base')).data[0]).toMatchObject({
+        documentCount: 0,
+        usage: 'used',
+        lastUsedAt: base.lastUsedAt,
+      })
+
+      await db.delete(document).where(eq(document.knowledgeBaseId, base.id))
+      expect((await listItems('knowledge_base')).data[0]).toMatchObject({
+        usage: 'not_tracked',
+        lastUsedAt: null,
+      })
+    })
+
+    it('serves both v2 routes to a key and ties a cursor to its workspace and kind', async () => {
+      const key = generateOrganizationApiKey()
+      await db.insert(organizationApiKey).values({
+        id: generateId(),
+        organizationId,
+        name: 'Report routes',
+        keyHash: hashApiKey(key),
+        displayKey: 'sim_org_...',
+        scopes: ['retired-workspaces:read'],
+      })
+      const secondWorkspaceId = await memberWorkspaceOf(secondLeaverId)
+      await removeMember(secondLeaverId)
+      const call = (route: typeof reportRoute, path: string, target = workspaceId) =>
+        route(
+          new NextRequest(
+            `http://localhost:3000/api/v2/organizations/${organizationId}/retired-workspaces/${target}/${path}`,
+            { headers: { 'x-api-key': key, 'x-forwarded-for': '127.0.0.1' } }
+          ),
+          { params: Promise.resolve({ organizationId, workspaceId: target }) }
+        )
+
+      const report = await call(reportRoute, 'report')
+      expect(report.status).toBe(200)
+      expect(await report.json()).toMatchObject({
+        data: { workspaceId, memberUserId: leaverId, counts: { file: { pending: 3 } } },
+      })
+
+      const first = await call(itemsRoute, 'report/items?kind=file&limit=1')
+      expect(first.status).toBe(200)
+      const { data, nextCursor } = await first.json()
+      expect(data).toMatchObject([{ kind: 'file', name: 'a-used.csv', sizeBytes: 100 }])
+      const cursor = encodeURIComponent(nextCursor)
+      const second = await call(itemsRoute, `report/items?kind=file&limit=1&cursor=${cursor}`)
+      expect((await second.json()).data).toMatchObject([{ name: 'b-unused.csv' }])
+
+      const otherKind = await call(itemsRoute, `report/items?kind=workflow&cursor=${cursor}`)
+      expect(otherKind.status).toBe(400)
+      const otherWorkspace = await call(
+        itemsRoute,
+        `report/items?kind=file&cursor=${cursor}`,
+        secondWorkspaceId
+      )
+      expect(otherWorkspace.status).toBe(400)
+    })
+
+    it('gives Chat the report for an administrator and refuses an ordinary member', async () => {
+      const operations = settingsOperations['organization/workspaces']
+      const chatFor = (userId: string): SettingsContext => ({
+        scope: 'organization',
+        organizationId,
+        principal: {
+          kind: 'organization_delegated',
+          serviceId: 'copilot',
+          subjectUserId: userId,
+          organizationId,
+          audience: 'sim:settings',
+          delegationId: generateId(),
+          issuedAt: new Date(Date.now() - 1_000),
+          expiresAt: new Date(Date.now() + 60_000),
+          resourceScope: { chatId: generateId() },
+        },
+      })
+      await expect(
+        operations.retired_report.execute(chatFor(adminId), { workspaceId })
+      ).resolves.toMatchObject({ workspace: { id: workspaceId } })
+      const page = { workspaceId, kind: 'file', limit: 1 }
+      const first = await operations.retired_report_items.execute(chatFor(adminId), page)
+      expect(first).toMatchObject({ items: [{ name: 'a-used.csv' }], next: { name: 'a-used.csv' } })
+      await expect(
+        operations.retired_report_items.execute(chatFor(adminId), {
+          ...page,
+          after: (first as { next: unknown }).next,
+        })
+      ).resolves.toMatchObject({ items: [{ name: 'b-unused.csv' }] })
+
+      for (const [name, input] of [
+        ['retired_report', { workspaceId }],
+        ['retired_report_items', page],
+      ] as const) {
+        await expect(operations[name].execute(chatFor(colleagueId), input)).rejects.toMatchObject({
+          code: 'forbidden',
+        })
+      }
     })
 
     it('refuses an ordinary member', async () => {
@@ -529,42 +686,77 @@ describe('retired workspace report in PostgreSQL', () => {
       const secondWorkspaceId = await memberWorkspaceOf(secondLeaverId)
       await removeMember(secondLeaverId)
 
-      const notices = await db
+      const pending = await db
         .select({
           id: outboxEvent.id,
           payload: outboxEvent.payload,
           availableAt: outboxEvent.availableAt,
         })
         .from(outboxEvent)
-        .where(
-          and(
-            eq(outboxEvent.eventType, RETIRED_WORKSPACE_NOTICE_EVENT),
-            sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`
-          )
-        )
-      expect(notices).toHaveLength(1)
-      expect((notices[0].payload as RetiredWorkspaceNoticePayload).workspaceIds).toEqual([
+        .where(noticeOfOrganization())
+      expect(pending).toHaveLength(1)
+      expect((pending[0].payload as RetiredWorkspaceNoticePayload).workspaceIds).toEqual([
         workspaceId,
         secondWorkspaceId,
       ])
-      expect(notices[0].availableAt.getTime()).toBeGreaterThan(
+      expect(pending[0].availableAt.getTime()).toBeGreaterThan(
         Date.now() + RETIRED_WORKSPACE_NOTICE_DELAY_MS / 2
       )
 
-      await db
-        .update(outboxEvent)
-        .set({ availableAt: new Date(Date.now() - 1_000) })
-        .where(eq(outboxEvent.id, notices[0].id))
-      expect(
-        await processOutboxEventById(notices[0].id, retiredWorkspaceNoticeOutboxHandlers)
-      ).toBe('completed')
-      const sent = emailMailerMockFns.mockSendEmail.mock.calls.map(
-        ([options]) => (options as { to: string; html: string }).to
-      )
-      expect(sent.sort()).toEqual([emailOf(ownerId), emailOf(adminId)].sort())
+      expect(await runNotice(pending[0].id)).toBe('completed')
+      expect(sentTo().sort()).toEqual([emailOf(ownerId), emailOf(adminId)].sort())
       const [{ html }] = emailMailerMockFns.mockSendEmail.mock.calls[0] as [{ html: string }]
       expect(html).toContain(`report=${workspaceId}`)
       expect(html).toContain(`report=${secondWorkspaceId}`)
+    })
+
+    it('lets a removal commit while another transaction holds the pending notice', async () => {
+      await memberWorkspaceOf(secondLeaverId)
+      const held = createDeferred<void>()
+      const release = createDeferred<void>()
+      const holder = db.transaction(async (tx) => {
+        await tx.select().from(outboxEvent).where(noticeOfOrganization()).for('update')
+        held.resolve()
+        await release.promise
+      })
+      await held.promise
+      try {
+        await removeMember(secondLeaverId)
+      } finally {
+        release.resolve()
+        await holder
+      }
+      expect(await notices()).toHaveLength(2)
+    })
+
+    it('resumes at the recipient whose send failed, gives up on them, and reaches the next', async () => {
+      await db.update(member).set({ role: 'admin' }).where(eq(member.userId, colleagueId))
+      const recipients = await db
+        .select({ email: user.email })
+        .from(member)
+        .innerJoin(user, eq(user.id, member.userId))
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            inArray(member.userId, [ownerId, adminId, colleagueId])
+          )
+        )
+        .orderBy(asc(member.id))
+      const [first, failing, last] = recipients.map((row) => row.email)
+      emailMailerMockFns.mockSendEmail.mockImplementation(async ({ to }: { to: string }) =>
+        to === failing
+          ? { success: false, message: 'mailbox down' }
+          : { success: true, message: '' }
+      )
+      const [{ id }] = await notices()
+      await db.update(outboxEvent).set({ maxAttempts: 2 }).where(eq(outboxEvent.id, id))
+
+      expect(await runNotice(id)).toBe('pending')
+      expect(sentTo()).toEqual([first, failing])
+      expect(await runNotice(id)).toBe('pending')
+      expect(sentTo()).toEqual([first, failing, failing])
+      expect(await runNotice(id)).toBe('completed')
+      expect(sentTo()).toEqual([first, failing, failing, last])
     })
 
     it('sends nothing for a workspace restored before the notice goes out', async () => {
@@ -572,20 +764,8 @@ describe('retired workspace report in PostgreSQL', () => {
         .insert(member)
         .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
       expect(await restoreMemberWorkspace({ organizationId, userId: leaverId })).toBe(true)
-      const [notice] = await db
-        .select({ id: outboxEvent.id })
-        .from(outboxEvent)
-        .where(
-          and(
-            eq(outboxEvent.eventType, RETIRED_WORKSPACE_NOTICE_EVENT),
-            sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`
-          )
-        )
-      await db
-        .update(outboxEvent)
-        .set({ availableAt: new Date(Date.now() - 1_000) })
-        .where(eq(outboxEvent.id, notice.id))
-      await processOutboxEventById(notice.id, retiredWorkspaceNoticeOutboxHandlers)
+      const [{ id }] = await notices()
+      expect(await runNotice(id)).toBe('completed')
       expect(emailMailerMockFns.mockSendEmail).not.toHaveBeenCalled()
     })
   })

@@ -34,28 +34,33 @@ export async function announceRetiredWorkspacesTx(
   {
     organizationId,
     memberUserId,
-    workspaces,
+    retiredAt,
+    workspaceIds: ids,
   }: {
     organizationId: string
     memberUserId: string
-    workspaces: readonly { id: string; retiredAt: Date }[]
+    retiredAt: Date
+    workspaceIds: string[]
   }
 ): Promise<void> {
-  if (workspaces.length === 0) return
-  for (const retired of workspaces) {
+  if (ids.length === 0) return
+  const deletesAt = retiredWorkspaceDeletesAt(retiredAt).toISOString()
+  for (const workspaceId of ids) {
     await emitOrganizationWebhookEventTx(tx, {
       organizationId,
       type: 'workspace.retired',
       data: {
-        workspaceId: retired.id,
+        workspaceId,
         memberUserId,
-        deletesAt: retiredWorkspaceDeletesAt(retired.retiredAt).toISOString(),
+        deletesAt,
       },
     })
   }
 
-  const ids = workspaces.map((retired) => retired.id)
-  /** Row-locked against the worker, so a notice is never extended once it is claimed. */
+  /**
+   * Row-locked, so a notice is never extended once the worker claims it. One locked already is
+   * skipped and a second notice queued: a removal never waits on another for its email.
+   */
   const [pending] = await tx
     .select({ id: outboxEvent.id, payload: outboxEvent.payload })
     .from(outboxEvent)
@@ -68,7 +73,7 @@ export async function announceRetiredWorkspacesTx(
         sql`json_array_length(${outboxEvent.payload} -> 'workspaceIds') + ${ids.length}::int <= ${RETIRED_WORKSPACE_NOTICE_LIMIT}::int`
       )
     )
-    .for('update')
+    .for('update', { skipLocked: true })
     .limit(1)
   if (pending) {
     const listed = (pending.payload as RetiredWorkspaceNoticePayload).workspaceIds

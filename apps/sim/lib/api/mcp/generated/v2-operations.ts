@@ -2367,7 +2367,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListRetiredWorkspaceItemsContract,
     summary: 'List retired workspace items',
     description:
-      'List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. A schedule or deployment has the status of its workflow. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import(

@@ -11,6 +11,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
+import { CONTENT_USE_TRACKER_ID } from '@/lib/content-use/usage'
 
 const logger = createLogger('ContentUse')
 
@@ -37,7 +38,6 @@ const MAX_PENDING = 10_000
 const DAY_MS = 24 * 60 * 60 * 1000
 /** How long an id or key that names no live document or workspace file is not looked up again. */
 const MISS_TTL_MS = 60 * 60 * 1000
-const TRACKER_ID = 'content-use'
 
 interface ContentUseState {
   pending: Record<Target, Set<string>>
@@ -201,7 +201,7 @@ export async function readContentUseTrackingStart(): Promise<Date | null> {
   const [row] = await db
     .select({ trackingStartedAt: contentUseTracking.trackingStartedAt })
     .from(contentUseTracking)
-    .where(eq(contentUseTracking.id, TRACKER_ID))
+    .where(eq(contentUseTracking.id, CONTENT_USE_TRACKER_ID))
     .limit(1)
   return row?.trackingStartedAt ?? null
 }
@@ -215,7 +215,7 @@ async function startTracking(current: ContentUseState): Promise<boolean> {
   try {
     await db
       .insert(contentUseTracking)
-      .values({ id: TRACKER_ID, trackingStartedAt: sql`now()` })
+      .values({ id: CONTENT_USE_TRACKER_ID, trackingStartedAt: sql`now()` })
       .onConflictDoNothing()
     current.trackingStarted = true
     return true
@@ -289,27 +289,4 @@ async function writeBatch(
       error: getErrorMessage(error),
     })
   }
-}
-
-/** When recording content use began, or null before anything was recorded. */
-export async function readContentUseTrackingStartedAt(): Promise<Date | null> {
-  const [row] = await db
-    .select({ startedAt: contentUseTracking.trackingStartedAt })
-    .from(contentUseTracking)
-    .where(eq(contentUseTracking.id, TRACKER_ID))
-    .limit(1)
-  return row?.startedAt ?? null
-}
-
-/**
- * Whether an item was used, and if it has no recorded use, whether it was never used or Sim
- * cannot tell: only an item created after recording began has a use row for its whole life.
- */
-export function classifyContentUse(
-  lastUsedAt: Date | null,
-  createdAt: Date,
-  trackingStartedAt: Date | null
-): 'used' | 'never_used' | 'not_tracked' {
-  if (lastUsedAt) return 'used'
-  return trackingStartedAt && createdAt >= trackingStartedAt ? 'never_used' : 'not_tracked'
 }

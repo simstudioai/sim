@@ -1,10 +1,9 @@
-import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
-import type { CursorKey, ListSortOrder } from '@/lib/api/list-query'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
 import {
   countRetiredWorkspaceItems,
   findRetiredWorkspaceSummary,
+  type ListRetiredWorkspaceItemsInput,
   listRetiredWorkspaceItems,
 } from '@/lib/workspaces/retirement/report'
 
@@ -30,23 +29,11 @@ export const readRetiredWorkspaceReport = defineAuthorizedOrganizationUseCase({
 export const listRetiredWorkspaceReportItems = defineAuthorizedOrganizationUseCase({
   operation: retiredWorkspaceOperations.readReport,
   async execute({
-    input,
+    input: { organizationId, workspaceId, ...list },
   }: {
-    input: RetiredWorkspaceInput & {
-      kind: RetiredWorkspaceReportKind
-      sortOrder: ListSortOrder
-      limit: number
-      cursorKeys?: CursorKey[]
-    }
+    input: RetiredWorkspaceInput & Omit<ListRetiredWorkspaceItemsInput, 'workspace'>
   }) {
-    const workspace = await findRetiredWorkspaceSummary(input.organizationId, input.workspaceId)
-    return listRetiredWorkspaceItems({
-      workspaceId: workspace.id,
-      deletesAt: workspace.deletesAt,
-      kind: input.kind,
-      sortOrder: input.sortOrder,
-      limit: input.limit,
-      cursorKeys: input.cursorKeys,
-    })
+    const workspace = await findRetiredWorkspaceSummary(organizationId, workspaceId)
+    return listRetiredWorkspaceItems({ workspace, ...list })
   },
 })

@@ -14,10 +14,12 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { isApiClientError } from '@/lib/api/client/errors'
 import {
   RETIRED_WORKSPACE_REPORT_KINDS,
+  type RetiredWorkspaceCounts,
   type RetiredWorkspaceItem,
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { formatFileSize } from '@/lib/uploads/utils/file'
+import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import {
   SettingsEmptyState,
@@ -54,8 +56,8 @@ const STATUS_LABELS = { moved: 'Moved', deleted: 'Deleted' } as const
 
 const SCHEDULE_STATUS_LABELS = { disabled: 'Disabled', completed: 'Completed' } as const
 
-function plural(count: number, noun: string): string {
-  return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
+function total(counts: RetiredWorkspaceCounts[RetiredWorkspaceReportKind]): number {
+  return counts.pending + counts.moved + counts.deleted
 }
 
 function usageText(item: RetiredWorkspaceItem): string {
@@ -77,18 +79,19 @@ function itemDescription(item: RetiredWorkspaceItem): string {
         return [
           item.cronExpression,
           item.scheduleStatus === 'active' ? null : SCHEDULE_STATUS_LABELS[item.scheduleStatus],
-          item.lastUsedAt ? `Last ran ${formatDate(new Date(item.lastUsedAt))}` : 'Never ran',
+          usageText(item),
         ]
       case 'deployment':
         return [
           DEPLOYMENT_LABELS[item.deploymentType],
           item.identifier,
           item.isPublic ? 'Public' : null,
+          usageText(item),
         ]
       case 'knowledge_base':
         return [plural(item.documentCount, 'document'), usageText(item)]
       case 'table':
-        return [plural(item.rowCount, 'row')]
+        return [plural(item.rowCount, 'row'), usageText(item)]
       case 'file':
         return [item.sizeBytes === null ? null : formatFileSize(item.sizeBytes), usageText(item)]
     }
@@ -117,7 +120,6 @@ export function RetiredWorkspaceReport({
   onClose,
 }: RetiredWorkspaceReportProps) {
   const report = useRetiredWorkspaceReport(organizationId, workspaceId)
-  const items = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
   const {
     data,
     error,
@@ -128,7 +130,7 @@ export function RetiredWorkspaceReport({
     isPending,
     fetchNextPage,
     refetch,
-  } = items
+  } = useRetiredWorkspaceItems(organizationId, workspaceId, kind)
   const rows = data?.pages.flatMap((page) => page.items) ?? []
   const loadMoreRef = useLoadMoreSentinel({
     onLoadMore: fetchNextPage,
@@ -185,7 +187,7 @@ export function RetiredWorkspaceReport({
               {RETIRED_WORKSPACE_REPORT_KINDS.map((option) => (
                 <ChipButtonGroupItem key={option} value={option}>
                   {counts
-                    ? `${KIND_LABELS[option]} ${counts[option].toLocaleString()}`
+                    ? `${KIND_LABELS[option]} ${total(counts[option]).toLocaleString()}`
                     : KIND_LABELS[option]}
                 </ChipButtonGroupItem>
               ))}
@@ -207,6 +209,15 @@ export function RetiredWorkspaceReport({
               </SettingsEmptyState>
             ) : (
               <div className={RESOURCE_LIST_STACK}>
+                {error && !isFetchNextPageError && (
+                  <SettingsQueryErrorState
+                    error={error}
+                    fallback='Failed to refresh items'
+                    isRetrying={isFetching}
+                    onRetry={() => void refetch()}
+                    variant='inline'
+                  />
+                )}
                 {rows.map((item) => (
                   <SettingsResourceRow
                     key={item.id}

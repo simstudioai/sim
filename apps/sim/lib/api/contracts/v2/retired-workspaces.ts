@@ -24,16 +24,14 @@ export const RETIRED_WORKSPACE_REPORT_KINDS = [
 ] as const
 export type RetiredWorkspaceReportKind = (typeof RETIRED_WORKSPACE_REPORT_KINDS)[number]
 
-/**
- * `pending` until someone moves the item out (`moved`) or it is deleted (`deleted`). A schedule or
- * deployment has the status of its workflow; a workflow MCP server has its own.
- */
+/** `pending` until someone moves the item out (`moved`) or it is deleted (`deleted`). */
 const RETIRED_WORKSPACE_ITEM_STATUSES = ['pending', 'moved', 'deleted'] as const
+export type RetiredWorkspaceItemStatus = (typeof RETIRED_WORKSPACE_ITEM_STATUSES)[number]
 
 /**
  * `used` with `lastUsedAt`; `never_used` when Sim has recorded use for the item's whole life and
- * found none; `not_tracked` when Sim does not record use of this kind, or the item is older than
- * that recording.
+ * found none; `not_tracked` when Sim cannot tell: use of this kind is not recorded, the item is older
+ * than the recording, or the records it would be in may be gone.
  */
 const RETIRED_WORKSPACE_ITEM_USAGES = ['used', 'never_used', 'not_tracked'] as const
 
@@ -43,20 +41,25 @@ const v2RetiredWorkspaceParamsSchema = v2OrganizationParamsSchema
   })
   .strict()
 
+const statusCountsSchema = z.object({
+  pending: z.number().int().nonnegative().describe('Still in the workspace.'),
+  moved: z.number().int().nonnegative().describe('Moved to another workspace.'),
+  deleted: z.number().int().nonnegative().describe('Deleted.'),
+})
+
 export const v2RetiredWorkspaceCountsSchema = z
   .object({
-    workflow: z.number().int().nonnegative().describe('Workflows.'),
-    schedule: z.number().int().nonnegative().describe('Schedules of deployed workflows.'),
-    deployment: z
-      .number()
-      .int()
-      .nonnegative()
-      .describe('API deployments, chats, webhook triggers and workflow MCP servers.'),
-    knowledge_base: z.number().int().nonnegative().describe('Knowledge bases.'),
-    table: z.number().int().nonnegative().describe('Tables.'),
-    file: z.number().int().nonnegative().describe('Files.'),
+    workflow: statusCountsSchema.describe('Workflows.'),
+    schedule: statusCountsSchema.describe('Schedules of deployed workflows.'),
+    deployment: statusCountsSchema.describe(
+      'API deployments, chats, webhook triggers and workflow MCP servers.'
+    ),
+    knowledge_base: statusCountsSchema.describe('Knowledge bases.'),
+    table: statusCountsSchema.describe('Tables.'),
+    file: statusCountsSchema.describe('Files.'),
   })
-  .describe('How many items of each kind the workspace holds.')
+  .describe('How many items of each kind there are, by status.')
+export type RetiredWorkspaceCounts = z.output<typeof v2RetiredWorkspaceCountsSchema>
 
 const v2RetiredWorkspaceReportSchema = z
   .object({
@@ -91,11 +94,13 @@ const itemBase = {
   usage: z
     .enum(RETIRED_WORKSPACE_ITEM_USAGES)
     .describe(
-      '`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording.'
+      '`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed.'
     ),
-  deletesAt: v2TimestampSchema.describe(
-    'When the item is deleted with the workspace, unless it is moved first.'
-  ),
+  deletesAt: v2TimestampSchema
+    .nullable()
+    .describe(
+      'When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted.'
+    ),
 }
 
 const workflowItemSchema = z.object({

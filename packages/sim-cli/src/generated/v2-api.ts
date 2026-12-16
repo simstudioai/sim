@@ -9155,12 +9155,36 @@ type GetRetiredWorkspaceReportResponseRef0 = {
   retiredAt: string
   deletesAt: string
   counts: {
-    workflow: number
-    schedule: number
-    deployment: number
-    knowledge_base: number
-    table: number
-    file: number
+    workflow: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    schedule: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    deployment: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    knowledge_base: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    table: {
+      pending: number
+      moved: number
+      deleted: number
+    }
+    file: {
+      pending: number
+      moved: number
+      deleted: number
+    }
   }
 }
 
@@ -14020,7 +14044,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       isDeployed: boolean
       deployedAt: string | null
       runCount: number
@@ -14033,7 +14057,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       workflowId: string
       cronExpression: string | null
       timezone: string
@@ -14048,7 +14072,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       deploymentType: 'api' | 'chat' | 'webhook' | 'mcp_server'
       workflowId: string | null
       identifier: string | null
@@ -14062,7 +14086,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       documentCount: number
       tokenCount: number
     }
@@ -14074,7 +14098,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       rowCount: number
     }
   | {
@@ -14085,7 +14109,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       createdAt: string
       lastUsedAt: string | null
       usage: 'used' | 'never_used' | 'not_tracked'
-      deletesAt: string
+      deletesAt: string | null
       sizeBytes: number | null
       contentType: string
     }

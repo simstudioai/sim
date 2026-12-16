@@ -13009,12 +13009,36 @@
                         "retiredAt": "2026-06-01T09:00:00.000Z",
                         "deletesAt": "2026-08-30T09:00:00.000Z",
                         "counts": {
-                          "workflow": 4,
-                          "schedule": 1,
-                          "deployment": 2,
-                          "knowledge_base": 1,
-                          "table": 0,
-                          "file": 12
+                          "workflow": {
+                            "pending": 4,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "schedule": {
+                            "pending": 1,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "deployment": {
+                            "pending": 2,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "knowledge_base": {
+                            "pending": 1,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "table": {
+                            "pending": 0,
+                            "moved": 0,
+                            "deleted": 0
+                          },
+                          "file": {
+                            "pending": 12,
+                            "moved": 0,
+                            "deleted": 0
+                          }
                         }
                       }
                     }
@@ -13051,7 +13075,7 @@
       "get": {
         "operationId": "listRetiredWorkspaceItems",
         "summary": "List retired workspace items",
-        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. A schedule or deployment has the status of its workflow. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -31030,45 +31054,165 @@
             "type": "object",
             "properties": {
               "workflow": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "Workflows."
               },
               "schedule": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "Schedules of deployed workflows."
               },
               "deployment": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "API deployments, chats, webhook triggers and workflow MCP servers."
               },
               "knowledge_base": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "Knowledge bases."
               },
               "table": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "Tables."
               },
               "file": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 9007199254740991,
+                "type": "object",
+                "properties": {
+                  "pending": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Still in the workspace."
+                  },
+                  "moved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Moved to another workspace."
+                  },
+                  "deleted": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Deleted."
+                  }
+                },
+                "required": ["pending", "moved", "deleted"],
+                "additionalProperties": false,
                 "description": "Files."
               }
             },
             "required": ["workflow", "schedule", "deployment", "knowledge_base", "table", "file"],
             "additionalProperties": false,
-            "description": "How many items of each kind the workspace holds."
+            "description": "How many items of each kind there are, by status."
           }
         },
         "required": ["workspaceId", "name", "memberUserId", "retiredAt", "deletesAt", "counts"],
@@ -31097,12 +31241,36 @@
               "retiredAt": "2026-06-01T09:00:00.000Z",
               "deletesAt": "2026-08-30T09:00:00.000Z",
               "counts": {
-                "workflow": 4,
-                "schedule": 1,
-                "deployment": 2,
-                "knowledge_base": 1,
-                "table": 0,
-                "file": 12
+                "workflow": {
+                  "pending": 4,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "schedule": {
+                  "pending": 1,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "deployment": {
+                  "pending": 2,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "knowledge_base": {
+                  "pending": 1,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "table": {
+                  "pending": 0,
+                  "moved": 0,
+                  "deleted": 0
+                },
+                "file": {
+                  "pending": 12,
+                  "moved": 0,
+                  "deleted": 0
+                }
               }
             }
           }
@@ -31153,13 +31321,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "isDeployed": {
                 "type": "boolean",
@@ -31243,13 +31418,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "workflowId": {
                 "type": "string",
@@ -31349,13 +31531,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "deploymentType": {
                 "type": "string",
@@ -31448,13 +31637,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "documentCount": {
                 "type": "integer",
@@ -31526,13 +31722,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "rowCount": {
                 "type": "integer",
@@ -31597,13 +31800,20 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use of this kind is not recorded, or the item predates that recording."
+                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
               },
               "deletesAt": {
-                "type": "string",
-                "format": "date-time",
-                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-                "description": "When the item is deleted with the workspace, unless it is moved first."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
               },
               "sizeBytes": {
                 "anyOf": [

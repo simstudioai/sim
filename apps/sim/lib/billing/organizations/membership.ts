@@ -638,9 +638,10 @@ async function reassignOwnedOrganizationResourcesTx({
    * A departed member's member workspace is retired, not handed over: it runs nothing, stays
    * read-only, and is restored if they rejoin (see `workspace.retiredAt`). It keeps naming them.
    */
+  const retiredAt = new Date()
   const newlyRetired = await tx
     .update(workspace)
-    .set({ retiredAt: new Date(), updatedAt: new Date() })
+    .set({ retiredAt, updatedAt: retiredAt })
     .where(
       and(
         eq(workspace.organizationId, organizationId),
@@ -649,11 +650,12 @@ async function reassignOwnedOrganizationResourcesTx({
         inArray(workspace.id, workspaceIds)
       )
     )
-    .returning({ id: workspace.id, retiredAt: workspace.retiredAt })
+    .returning({ id: workspace.id })
   await announceRetiredWorkspacesTx(tx, {
     organizationId,
     memberUserId: userId,
-    workspaces: newlyRetired.flatMap(({ id, retiredAt }) => (retiredAt ? [{ id, retiredAt }] : [])),
+    retiredAt,
+    workspaceIds: newlyRetired.map((row) => row.id),
   })
   /**
    * Every retired workspace of theirs, including one still retired from an earlier departure
