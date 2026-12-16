@@ -1,17 +1,17 @@
+import {
+  internalWorkflowsReadDefinitionMock,
+  internalWorkflowsReadDefinitionMockFns,
+} from '@sim/testing/mocks/internal-workflows-read-definition.mock'
 import { describe, expect, it, vi } from 'vitest'
 
-const { mockReadWorkflowDefinitionAsExecutor } = vi.hoisted(() => ({
-  mockReadWorkflowDefinitionAsExecutor: vi.fn(),
-}))
-
-vi.mock('@/lib/internal/workflows/read-definition', () => ({
-  readWorkflowDefinitionAsExecutor: mockReadWorkflowDefinitionAsExecutor,
-}))
+vi.mock('@/lib/internal/workflows/read-definition', () => internalWorkflowsReadDefinitionMock)
 
 import {
   readWorkflowInputFieldsForTool,
   readWorkflowMetadataForTool,
 } from '@/lib/internal/workflows/read-tool-enrichment'
+
+const { mockReadWorkflowDefinitionAsExecutor } = internalWorkflowsReadDefinitionMockFns
 
 describe('workflow tool enrichment authority', () => {
   it('derives target draft authority from the verified human execution principal', async () => {

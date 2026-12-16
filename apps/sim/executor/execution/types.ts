@@ -498,6 +498,14 @@ export interface ContextExtensions {
    * Takes precedence over `metadata.billingAttribution` when both are set.
    */
   billingAttribution?: BillingAttributionSnapshot
+  /**
+   * The invoking run's {@link ExecutionMetadata.capabilityGovernedUserId}, so a
+   * child workflow execution (which carries no full metadata) gates on the same
+   * person as its caller. Tri-state like that field: `undefined` declares
+   * nothing, and a declared `null` stays the actorless run. Takes precedence
+   * over `metadata.capabilityGovernedUserId` when declared.
+   */
+  capabilityGovernedUserId?: string | null
   /** The invoking run's {@link ExecutionContext.unrecordedModelCost}, for a child billed on its log. */
   unrecordedModelCost?: UnrecordedModelCost
   stream?: boolean

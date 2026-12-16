@@ -85,10 +85,11 @@ interface WorkflowToolParams {
  * in `output` so parent workflows can route on `error.code` and report a
  * reproducible handle to the workflow's provider.
  *
- * The child runs under the invoking run's environment variables and block-output
- * redaction policy, matching the canvas workflow block — `workflow/handler.ts`
- * keeps both from the parent context on the non-custom branch. The handler's
- * same-workspace assert bounds that forwarding to a single workspace.
+ * The child runs under the invoking run's environment variables, block-output
+ * redaction policy and gate subject, matching the canvas workflow block —
+ * `workflow/handler.ts` keeps all three from the parent context on the
+ * non-custom branch. The handler's same-workspace assert bounds that forwarding
+ * to a single workspace.
  */
 export async function runWorkflowTool(
   params: WorkflowToolParams,
@@ -101,6 +102,7 @@ export async function runWorkflowTool(
     piiBlockOutputRedaction?: PiiBlockOutputRedaction
     unrecordedModelCost?: UnrecordedModelCost
     sideEffects?: SideEffectPolicy
+    capabilityGovernedUserId?: string | null
   }
 ): Promise<ToolResponse> {
   if (!params.workflowId) {

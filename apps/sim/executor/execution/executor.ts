@@ -501,6 +501,9 @@ export class DAGExecutor {
         ...(this.contextExtensions.billingAttribution
           ? { billingAttribution: this.contextExtensions.billingAttribution }
           : {}),
+        ...(this.contextExtensions.capabilityGovernedUserId !== undefined
+          ? { capabilityGovernedUserId: this.contextExtensions.capabilityGovernedUserId }
+          : {}),
         startTime: new Date().toISOString(),
         duration: 0,
         useDraftState:
