@@ -333,7 +333,7 @@ export const OrganizationBlock: BlockConfig = {
       title: 'Count By',
       type: 'dropdown',
       options: [
-        { label: 'None (list people)', id: '' },
+        { label: 'None', id: '' },
         { label: 'Department', id: 'department' },
         { label: 'Division', id: 'division' },
         { label: 'Cost Center', id: 'costCenter' },

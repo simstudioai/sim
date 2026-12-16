@@ -82,7 +82,8 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
     },
     withoutStartDate: {
       type: 'number',
-      description: 'With startedAfter or startedBefore: people left out for having no start date',
+      description:
+        'With startedAfter or startedBefore: people left out for having no start date, on a count or a listing’s first page',
       optional: true,
     },
     note: { type: 'string', description: 'Guidance when no one matches' },
