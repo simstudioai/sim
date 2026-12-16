@@ -119,8 +119,9 @@ export async function listLinksToAdd(actor: GleanImportActor, cursorKeys?: Curso
 }
 
 /**
- * One page of what became of the links the latest import was for. One that is in Sim is shown as it
- * is there, since Glean may have listed something else under it since.
+ * One page of what became of the links the latest import was for. One that was brought is
+ * shown as it is in Sim, since Glean may have listed something else under it since, and any other as
+ * it is in Glean, such as under the new name that was taken.
  */
 export async function listLinkResults(actor: GleanImportActor, cursorKeys?: CursorKey[]) {
   const row = await readImport(actor)
@@ -135,10 +136,11 @@ export async function listLinkResults(actor: GleanImportActor, cursorKeys?: Curs
   const links = data.map((item) => {
     const link = item.simObjectId ? own.get(item.simObjectId) : undefined
     const outcome = outcomeOf(last.run, item)
+    const shown = outcome === 'brought' ? link : undefined
     return {
       id: item.id,
-      name: link ? `go/${link.name}` : item.title,
-      url: outcome === 'gone' ? null : (link?.url ?? item.sourceUrl),
+      name: shown ? `go/${shown.name}` : item.title,
+      url: outcome === 'gone' ? null : (shown?.url ?? item.sourceUrl),
       outcome,
       detail: item.detail,
       notes: outcome === 'brought' ? (item.notes as GleanImportNote[]) : [],

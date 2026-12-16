@@ -95,7 +95,7 @@ export async function saveGoLink(tx: DbTransaction, save: GoLinkSave): Promise<G
   if (isHandedOn || revisionOf(link) !== revision) return { outcome: 'kept_sim_edit' }
   if (wanted.refusal) return wanted.refusal
   const object = objectOf(id, wanted.fields)
-  if (object.revision === revision) return { outcome: 'unchanged' }
+  if (object.revision === revision) return { outcome: 'unchanged', notes: wanted.notes }
   if (!(await updateSimLinkIfFree(tx, organizationId, id, wanted.fields))) {
     return { outcome: 'skipped', reason: 'name_conflict' }
   }

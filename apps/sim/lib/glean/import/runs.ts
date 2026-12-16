@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, asc, desc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
 import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   OrganizationMembershipNotFoundError,
@@ -528,6 +528,8 @@ async function countRun(
   progress: GleanRunProgress
 ): Promise<GleanRunCounts> {
   const settled = eq(sourceImportItem.settledRunId, held.runId)
+  /** One found gone keeps what an earlier run had made of it, which is not this one's to count. */
+  const settledHere = and(settled, isNull(sourceImportItem.goneAt))
   const rows = await tx
     .select({
       section: sourceImportItem.section,
@@ -537,10 +539,10 @@ async function countRun(
           ? and(isConfirmed(held), or(and(settled, itemLive), itemStillDue(held)))
           : eq(sourceImportItem.selected, true)
       ),
-      imported: tally(and(settled, itemUpToDate)),
-      skipped: tally(and(settled, eq(sourceImportItem.status, 'skipped'))),
-      waiting: tally(and(settled, itemWaiting)),
-      failed: tally(and(settled, itemFailed)),
+      imported: tally(and(settledHere, itemUpToDate)),
+      skipped: tally(and(settledHere, eq(sourceImportItem.status, 'skipped'))),
+      waiting: tally(and(settledHere, itemWaiting)),
+      failed: tally(and(settledHere, itemFailed)),
     })
     .from(sourceImportItem)
     .where(
