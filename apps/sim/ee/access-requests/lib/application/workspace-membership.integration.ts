@@ -1211,6 +1211,31 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await roleOf('outsider')).toBeNull()
   })
 
+  it('still grants an invitation from an inviter who left an organization without approval', async () => {
+    await setGroupConfig({})
+    const sent = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+    await db
+      .delete(member)
+      .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.wsAdmin)))
+    await db.delete(permissions).where(eq(permissions.userId, f.users.wsAdmin))
+
+    const accepted = await acceptInvitation({
+      userId: f.users.outsider,
+      userEmail: emailOf('outsider'),
+      invitationId: sent.id,
+      token: sent.token,
+    })
+
+    expect(accepted).toMatchObject({
+      success: true,
+      acceptedWorkspaceIds: [f.workspaceIds.main],
+      withheldWorkspaceIds: [],
+    })
+    expect(await roleOf('outsider')).toBe('write')
+  })
+
   it('lets the invitee join through an organization invitation whose every grant is withheld', async () => {
     await db.insert(organizationAccessRequestSettings).values({
       organizationId: f.orgId,

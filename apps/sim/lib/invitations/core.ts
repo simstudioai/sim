@@ -66,6 +66,7 @@ import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/fili
 import {
   needsInvitationApproval,
   readInvitationApproval,
+  workspaceRequiresInvitationApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationCore')
@@ -1521,9 +1522,10 @@ async function acceptLockedInvitation(
 }
 
 /**
- * Whether the inviter has left the workspace's organization and holds no admin standing in the
- * workspace either. Leaving deletes their group memberships, so their group no longer says whether
- * they need approval; their invitation then adds no one until an organization admin does.
+ * Whether the inviter has left the workspace's organization, holds no admin standing in the
+ * workspace either, and a group there requires invitation approval. Leaving deletes their group
+ * memberships, so their own group no longer says whether they need approval; where anyone in the
+ * workspace would, their invitation adds no one until an organization admin does.
  */
 async function inviterLeftWorkspace(
   tx: DbTransaction,
@@ -1533,14 +1535,16 @@ async function inviterLeftWorkspace(
 ): Promise<boolean> {
   if (!approval.organizationId || approval.isApprover) return false
   if (await readOrganizationRole(inviterId, approval.organizationId, { executor: tx })) return false
-  return (
+  if (
     (await resolveEffectiveWorkspacePermission(
       inviterId,
       workspaceId,
       approval.organizationId,
       tx
-    )) !== 'admin'
+    )) === 'admin'
   )
+    return false
+  return workspaceRequiresInvitationApproval(workspaceId, tx)
 }
 
 /**

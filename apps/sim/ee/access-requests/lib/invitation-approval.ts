@@ -5,7 +5,10 @@ import { eq } from 'drizzle-orm'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
-import { resolveVerifiedUserAccessControlContext } from '@/lib/permission-groups/resolve.server'
+import {
+  resolveVerifiedUserAccessControlContext,
+  resolveWorkspaceGroups,
+} from '@/lib/permission-groups/resolve.server'
 
 /**
  * How a group's `invitationApproval` applies to one person in one workspace. `groupRequires` is
@@ -53,6 +56,24 @@ export async function readInvitationApproval(
     executor
   )
   return { organizationId, groupRequires: config?.invitationApproval === 'required', isApprover }
+}
+
+/**
+ * Whether any group governing someone in the organization's shared workspace requires invitation
+ * approval there. For an inviter who has left the organization, whose own group is gone.
+ */
+export async function workspaceRequiresInvitationApproval(
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ organizationId: workspace.organizationId, memberUserId: workspace.memberUserId })
+    .from(workspace)
+    .where(eq(workspace.id, workspaceId))
+    .limit(1)
+  if (!row?.organizationId || row.memberUserId) return false
+  const groups = await resolveWorkspaceGroups(row.organizationId, workspaceId, executor)
+  return groups.some((group) => group.config.invitationApproval === 'required')
 }
 
 /**

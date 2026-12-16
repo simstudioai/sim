@@ -158,16 +158,74 @@ export async function resolveWorkspaceGroup(
   workspaceId: string,
   executor: DbOrTx = db
 ): Promise<ResolvedPermissionGroup | null> {
-  const rows = await executor
+  const rows = await loadWorkspaceGroupCandidates(organizationId, workspaceId, userId, executor)
+  const explicitMemberGroup = rows.find((row) => row.isMember)
+  const winner = explicitMemberGroup ?? rows.find(governsAllMembers)
+
+  if (winner) {
+    return {
+      permissionGroupId: winner.id,
+      groupName: winner.name,
+      resolution: explicitMemberGroup ? 'explicit-member' : 'all-members',
+      config: parsePermissionGroupConfig(winner.config),
+    }
+  }
+
+  return resolveDefaultGroup(organizationId, executor)
+}
+
+/**
+ * Every group that governs someone in `workspaceId` under {@link resolveWorkspaceGroup}'s
+ * precedence: the non-default groups targeting it that have members or govern all members, and
+ * the organization's default group unless an all-members group displaces it. For a question about
+ * the workspace rather than one person, such as whether anyone there must have invitations
+ * approved. Empty when the organization's governance is inactive.
+ */
+export async function resolveWorkspaceGroups(
+  organizationId: string,
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<ResolvedPermissionGroup[]> {
+  if (!isHosted && !isAccessControlEnabled) return []
+  if (!(await isOrganizationGovernanceActive(organizationId, executor))) return []
+  const rows = await loadWorkspaceGroupCandidates(organizationId, workspaceId, null, executor)
+  const governing: ResolvedPermissionGroup[] = rows
+    .filter((row) => row.hasMembers || governsAllMembers(row))
+    .map((row) => ({
+      permissionGroupId: row.id,
+      groupName: row.name,
+      resolution: row.hasMembers ? 'explicit-member' : 'all-members',
+      config: parsePermissionGroupConfig(row.config),
+    }))
+  if (rows.some(governsAllMembers)) return governing
+  const defaultGroup = await resolveDefaultGroup(organizationId, executor)
+  return defaultGroup ? [...governing, defaultGroup] : governing
+}
+
+/** A group with no explicit members in `inherit` mode governs everyone in its workspaces. */
+function governsAllMembers(row: { hasMembers: boolean; membershipMode: string }): boolean {
+  return !row.hasMembers && row.membershipMode === 'inherit'
+}
+
+/** The non-default groups targeting `workspaceId`, oldest first, with `userId`'s membership. */
+function loadWorkspaceGroupCandidates(
+  organizationId: string,
+  workspaceId: string,
+  userId: string | null,
+  executor: DbOrTx
+) {
+  return executor
     .select({
       id: permissionGroup.id,
       name: permissionGroup.name,
       config: permissionGroup.config,
-      isMember: sql<boolean>`exists (
-        select 1 from ${permissionGroupMember}
-        where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
-          and ${permissionGroupMember.userId} = ${userId}
-      )`,
+      isMember: userId
+        ? sql<boolean>`exists (
+            select 1 from ${permissionGroupMember}
+            where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
+              and ${permissionGroupMember.userId} = ${userId}
+          )`
+        : sql<boolean>`false`,
       hasMembers: sql<boolean>`exists (
         select 1 from ${permissionGroupMember}
         where ${permissionGroupMember.permissionGroupId} = ${permissionGroup.id}
@@ -186,21 +244,6 @@ export async function resolveWorkspaceGroup(
       and(eq(permissionGroup.organizationId, organizationId), eq(permissionGroup.isDefault, false))
     )
     .orderBy(asc(permissionGroup.createdAt), asc(permissionGroup.id))
-
-  const explicitMemberGroup = rows.find((row) => row.isMember)
-  const winner =
-    explicitMemberGroup ?? rows.find((row) => !row.hasMembers && row.membershipMode === 'inherit')
-
-  if (winner) {
-    return {
-      permissionGroupId: winner.id,
-      groupName: winner.name,
-      resolution: explicitMemberGroup ? 'explicit-member' : 'all-members',
-      config: parsePermissionGroupConfig(winner.config),
-    }
-  }
-
-  return resolveDefaultGroup(organizationId, executor)
 }
 
 /**
