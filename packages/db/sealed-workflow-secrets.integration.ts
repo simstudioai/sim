@@ -399,6 +399,27 @@ describe('sealing typed secrets in workflow columns', () => {
     })
   })
 
+  it('reads a paused snapshot whose text only mentions an envelope without a usable key', async () => {
+    const id = generateId()
+    const mention = {
+      triggerIds: [],
+      snapshot: JSON.stringify({ state: { output: 'logs said "enc:v1:" here' } }),
+    }
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    await db.insert(pausedExecutions).values({
+      id,
+      workflowId: 'wf',
+      executionId: 'e',
+      executionSnapshot: mention,
+      pausePoints: {},
+      totalPauseCount: 1,
+    })
+    vi.stubEnv('ENCRYPTION_KEY', undefined)
+
+    const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, id))
+    expect(row.executionSnapshot).toEqual(mention)
+  })
+
   describe('webhook.provider_config', () => {
     const config = () => ({
       botToken: '123456:AAbbCCdd',

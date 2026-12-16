@@ -116,8 +116,9 @@ function openPausedSnapshot(seed: unknown): unknown {
   if (!seed || typeof seed !== 'object' || Array.isArray(seed)) return seed
   const snapshot = (seed as Record<string, unknown>).snapshot
   if (typeof snapshot !== 'string' || !snapshot.includes('"enc:v1:')) return seed
-  const key = readEncryptionKey()
+  let key: Buffer | undefined
   const opened = snapshot.replace(QUOTED_ENVELOPE, (quoted, envelope: string) => {
+    key ??= readEncryptionKey()
     try {
       const text = unseal(envelope, key, SEALED_JSON_CONTEXT)
       JSON.parse(text)

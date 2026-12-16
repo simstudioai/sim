@@ -168,9 +168,21 @@ export function unseal(value: string, key: Buffer, context: string): string {
  * Each purpose derives its own key, so digests from different uses never match each other.
  */
 export function keyedDigestHex(data: string, key: Buffer, purpose: string): string {
+  return createHmac('sha256', digestKeyFor(key, purpose)).update(data, 'utf8').digest('hex')
+}
+
+/** Derived digest keys by purpose, for the one deployment key a process holds. */
+const cachedDigestKeys = new Map<string, { key: Buffer; digestKey: Buffer }>()
+
+function digestKeyFor(key: Buffer, purpose: string): Buffer {
+  const cached = cachedDigestKeys.get(purpose)
+  if (cached && cached.key.length === key.length && timingSafeEqual(cached.key, key)) {
+    return cached.digestKey
+  }
   assertKey(key)
   const digestKey = Buffer.from(
     hkdfSync('sha256', key, Buffer.alloc(0), `sim:digest:v1:${purpose}`, 32)
   )
-  return createHmac('sha256', digestKey).update(data, 'utf8').digest('hex')
+  cachedDigestKeys.set(purpose, { key: Buffer.from(key), digestKey })
+  return digestKey
 }
