@@ -45,6 +45,15 @@ export function PreviewError({ label, error }: { label: string; error: string })
   )
 }
 
+/** Shown in place of a tabular preview whose file holds no values. */
+export function PreviewEmpty() {
+  return (
+    <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
+      <p className='text-[var(--text-muted)] text-small'>No data to display</p>
+    </div>
+  )
+}
+
 interface PreviewErrorBoundaryProps {
   /** Format label shown in the fallback, e.g. "PDF". */
   label: string

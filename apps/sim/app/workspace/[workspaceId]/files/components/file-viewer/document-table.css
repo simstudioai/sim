@@ -1,6 +1,6 @@
 /*
  * Canonical table chrome for the file viewer. Both surfaces that render a table for a file — the
- * rich markdown editor (`.rich-markdown-prose table`) and the tabular previews CSV/XLSX render
+ * rich markdown editor (`.rich-markdown-prose table`) and the CSV preview, which renders
  * through `DataTable` (`.document-table`) — share this one definition so a table looks the same
  * whichever file it came from. Both size to their content inside a scrolling viewport.
  * Editor-only concerns (scroll wrappers, prose block margin, cell paragraph reset) stay in

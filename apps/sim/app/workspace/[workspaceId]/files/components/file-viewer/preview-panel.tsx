@@ -20,6 +20,7 @@ import { ChartPreview } from './chart-preview'
 import { type CsvImportFileDescriptor, useCsvTruncationImport } from './csv-import'
 import { DataTable } from './data-table'
 import { MermaidDiagram } from './mermaid-diagram'
+import { PreviewEmpty } from './preview-shared'
 import { ZoomablePreview } from './zoomable-preview'
 
 interface PreviewPanelProps {
@@ -488,11 +489,7 @@ const CsvPreview = memo(function CsvPreview({
   useCsvTruncationImport(workspaceId, file, truncated, readOnly)
 
   if (headers.length === 0) {
-    return (
-      <div className='flex min-h-0 flex-1 items-center justify-center p-6'>
-        <p className='text-[var(--text-muted)] text-small'>No data to display</p>
-      </div>
-    )
+    return <PreviewEmpty />
   }
 
   return (

@@ -22,7 +22,7 @@ export interface DataTableHandle {
 type EditingCell = { row: number; col: number } | null
 
 /**
- * Tabular renderer for CSV and XLSX previews. Chrome (borders, padding, typography, header fill)
+ * Tabular renderer for CSV previews. Chrome (borders, padding, typography, header fill)
  * comes entirely from `document-table.css`, the definition shared with markdown tables in the rich
  * markdown editor — the only classes here are the optional edit affordances.
  *

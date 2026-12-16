@@ -6,7 +6,12 @@ import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/co
 import { useWorkspaceCsvPreview } from '@/hooks/queries/workspace-file-table'
 import { useCsvTruncationImport } from './csv-import'
 import { DataTable } from './data-table'
-import { PreviewError, PreviewLoadingFrame, resolvePreviewError } from './preview-shared'
+import {
+  PreviewEmpty,
+  PreviewError,
+  PreviewLoadingFrame,
+  resolvePreviewError,
+} from './preview-shared'
 
 /**
  * Read-only preview for a CSV that is too large to load fully into the editor. Streams only the
@@ -36,11 +41,7 @@ export const CsvTablePreview = memo(function CsvTablePreview({
   }
 
   if (data.headers.length === 0) {
-    return (
-      <div className='flex h-full items-center justify-center p-6'>
-        <p className='text-[var(--text-muted)] text-small'>No data to display</p>
-      </div>
-    )
+    return <PreviewEmpty />
   }
 
   return (
