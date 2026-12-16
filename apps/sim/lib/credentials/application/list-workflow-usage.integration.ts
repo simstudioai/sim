@@ -252,12 +252,14 @@ beforeAll(async () => {
     workflowId: string,
     deploymentVersionId: string,
     status: string,
-    archivedAt: Date | null = null
+    archivedAt: Date | null = null,
+    sourceType = 'workflow'
   ) => ({
     id: generateId(),
     workflowId,
     deploymentVersionId,
-    blockId: 'schedule',
+    sourceType,
+    blockId: sourceType === 'workflow' ? 'schedule' : 'job',
     triggerType: 'schedule',
     cronExpression: '0 9 * * 1',
     timezone: 'UTC',
@@ -274,6 +276,7 @@ beforeAll(async () => {
       schedule(extraWorkflowIds[0], extraVersionIds[0], 'disabled'),
       schedule(extraWorkflowIds[1], extraVersionIds[1], 'active', now),
       schedule(twinActiveWorkflowId, newerTwinVersionId, 'active'),
+      schedule(extraWorkflowIds[0], extraVersionIds[0], 'active', null, 'job'),
     ])
 })
 
@@ -283,7 +286,7 @@ afterAll(async () => {
 })
 
 describe('listCredentialWorkflowUsageUseCase', () => {
-  it('lists each deployed workflow whose live version uses the credential, scheduled first', async () => {
+  it('lists each deployed workflow whose newest live version uses the credential or its legacy account id, once, scheduled first', async () => {
     const usage = await listUsage(credentialAdminId)
     expect(usage.total).toBe(6)
     expect(usage.workflows).toEqual([
@@ -298,19 +301,6 @@ describe('listCredentialWorkflowUsageUseCase', () => {
         hasActiveSchedule: false,
       },
     ])
-  })
-
-  it('lists a workflow whose live version still holds the legacy account id', async () => {
-    const usage = await listUsage(credentialAdminId)
-    expect(usage.workflows.map((row) => row.workflowId)).toContain(legacyAccountWorkflowId)
-  })
-
-  it('counts a workflow with two active versions once, by its newest version', async () => {
-    const usage = await listUsage(credentialAdminId)
-    expect(usage.workflows.filter((row) => row.workflowId === twinActiveWorkflowId)).toEqual([
-      { workflowId: twinActiveWorkflowId, workflowName: 'Twin actives', hasActiveSchedule: true },
-    ])
-    expect(usage.total).toBe(6)
   })
 
   it('caps the list but still counts every workflow', async () => {

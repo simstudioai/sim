@@ -80,6 +80,7 @@ export async function listDeployedWorkflowsUsingCredential(params: {
           AND ${schema.workflowSchedule.deploymentVersionId} = active_versions.version_id
           AND ${schema.workflowSchedule.status} = 'active'
           AND ${schema.workflowSchedule.archivedAt} IS NULL
+          AND (${schema.workflowSchedule.sourceType} = 'workflow' OR ${schema.workflowSchedule.sourceType} IS NULL)
       ) AS has_active_schedule,
       COUNT(*) OVER () AS total
     FROM active_versions

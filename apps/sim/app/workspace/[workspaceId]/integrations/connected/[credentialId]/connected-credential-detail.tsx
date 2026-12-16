@@ -76,8 +76,12 @@ function describeWorkflowUsage(total: number): string {
     : `${total} deployed workflows in this workspace use this account and will stop working until each is given another account and redeployed.`
 }
 
+interface WorkflowUsageListProps {
+  usage: CredentialWorkflowUsage
+}
+
 /** The workflows a disconnect would break, scheduled ones tagged, with a count of any not listed. */
-function WorkflowUsageList({ usage }: { usage: CredentialWorkflowUsage }) {
+function WorkflowUsageList({ usage }: WorkflowUsageListProps) {
   const { workflows, total } = usage
   const scrollRef = useRef<HTMLUListElement>(null)
   const scrollEdges = useScrollEdges(scrollRef)
@@ -152,10 +156,16 @@ export function ConnectedCredentialDetail({
     { credentialId, workspaceId },
     showDeleteConfirmDialog
   )
-  // `isLoading`, not `isPending`: a query that cannot run must never hold Disconnect.
-  const checkingUsage = showDeleteConfirmDialog && workflowUsage.isLoading
-  const usageCheckFailed = showDeleteConfirmDialog && workflowUsage.isError && !workflowUsage.data
-  const usage = showDeleteConfirmDialog && workflowUsage.data?.total ? workflowUsage.data : null
+  /**
+   * Every open refetches, and only a settled, successful check is shown: a cached list from an
+   * earlier open may be stale. `isFetching`, not `isPending`, so a query that cannot run never
+   * holds Disconnect.
+   */
+  const checkingUsage = showDeleteConfirmDialog && workflowUsage.isFetching
+  const usageSettled = showDeleteConfirmDialog && !workflowUsage.isFetching
+  const usageCheckFailed = usageSettled && workflowUsage.isError
+  const usage =
+    usageSettled && !workflowUsage.isError && workflowUsage.data?.total ? workflowUsage.data : null
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [reconnectOpen, setReconnectOpen] = useState(false)
 

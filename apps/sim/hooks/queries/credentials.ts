@@ -236,7 +236,8 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
 
 /**
  * Deployments change outside this page (someone redeploys a workflow in another tab), so every
- * dialog open refetches. A reopen still paints the cached list first while that refetch runs.
+ * dialog open refetches. The cached list stays in the query during that refetch; the dialog waits
+ * for the settled result rather than painting it.
  */
 const CREDENTIAL_WORKFLOW_USAGE_STALE_TIME = 0
 
