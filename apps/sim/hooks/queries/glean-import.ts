@@ -1,4 +1,6 @@
 import { GLEAN_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
+import { toast } from '@sim/emcn'
+import { getErrorMessage } from '@sim/utils/errors'
 import {
   keepPreviousData,
   type QueryClient,
@@ -266,7 +268,9 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       await client.cancelQueries({ queryKey: gleanImportKeys.organization(organizationId) })
       show(variables)
     },
-    onError: (_error, { body, section }) => {
+    /** Here, not where it is called: a caller hears only of its latest change, and any can fail. */
+    onError: (error, { body, section }) => {
+      toast.error(getErrorMessage(error, "Couldn't save your choice"))
       if (body.keepImporting !== undefined) {
         show({ body: { keepImporting: !body.keepImporting } })
       }
@@ -274,22 +278,9 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       const items = body.items.map(({ id, selected }) => ({ id, selected: !selected }))
       show({ body: { items }, section })
     },
-    onSettled: async (_data, error) => {
+    onSettled: (_data, error) => {
       if (!error && client.isMutating({ mutationKey }) > 1) return
-      /** A single tick is already shown in full; what a whole type's tick reaches, the server knows. */
-      const needsItems = client
-        .getMutationCache()
-        .findAll({ mutationKey })
-        .some(
-          ({ state }) =>
-            state.error !== null ||
-            (state.variables as UpdateGleanImportSelectionVariables | undefined)?.body.sections
-        )
-      await Promise.all([
-        client.invalidateQueries({ queryKey: detailKey }),
-        client.invalidateQueries({ queryKey: reportsKey }),
-        needsItems && client.invalidateQueries({ queryKey: itemsKey }),
-      ])
+      return client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) })
     },
   })
 }

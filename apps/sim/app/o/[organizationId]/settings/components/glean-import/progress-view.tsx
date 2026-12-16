@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { cn } from '@sim/emcn'
 import { CircleCheck, Loader } from '@sim/emcn/icons'
 import type { GleanImportReport, GleanImportRun } from '@/lib/api/contracts/glean-import'
@@ -46,15 +47,17 @@ function ProgressRows({ rows }: { rows: ProgressRow[] }) {
 
 interface ScanningViewProps {
   run: GleanImportRun
+  /** The way out of Glean, which a run an admin has paused must not take away. */
+  account: ReactNode
 }
 
 /** While Sim lists what is in the person's Glean. Nothing is copied yet. */
-export function ScanningView({ run }: ScanningViewProps) {
+export function ScanningView({ run, account }: ScanningViewProps) {
   const found = (section: (typeof IMPORTED_SECTIONS)[number]) =>
     run.sections.find((row) => row.section === section)?.found ?? 0
   const isPaused = run.status === 'paused'
   return (
-    <SettingsSection label='Looking through your Glean'>
+    <SettingsSection label='Looking through your Glean' action={account}>
       <div className='flex flex-col gap-4'>
         <p className='text-pretty text-[var(--text-body)] text-sm'>
           Nothing is copied yet. This can take a few minutes, and you can leave this page.
@@ -74,10 +77,11 @@ export function ScanningView({ run }: ScanningViewProps) {
 interface ImportingViewProps {
   run: GleanImportRun
   report: GleanImportReport
+  account: ReactNode
 }
 
 /** While the first import runs, which it does whether or not this page is open. */
-export function ImportingView({ run, report }: ImportingViewProps) {
+export function ImportingView({ run, report, account }: ImportingViewProps) {
   const isPaused = run.status === 'paused'
   const rows = IMPORTED_SECTIONS.flatMap((section) => {
     const counts = run.sections.find((row) => row.section === section)
@@ -94,7 +98,7 @@ export function ImportingView({ run, report }: ImportingViewProps) {
   const current = rows.find((row) => row.done < row.total)
 
   return (
-    <SettingsSection label='Importing from Glean'>
+    <SettingsSection label='Importing from Glean' action={account}>
       <div className='flex flex-col gap-4'>
         <div className='flex flex-col gap-3'>
           <p className='text-pretty text-[var(--text-body)] text-sm'>

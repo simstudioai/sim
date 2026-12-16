@@ -1,18 +1,8 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import {
-  Checkbox,
-  ChipLink,
-  cn,
-  Expandable,
-  ExpandableContent,
-  Label,
-  Switch,
-  toast,
-} from '@sim/emcn'
+import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Label, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
-import { getErrorMessage } from '@sim/utils/errors'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatDay } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -217,10 +207,6 @@ export function ContentList({
   isReadOnly = false,
 }: ContentListProps) {
   const update = useUpdateGleanImportSelection(organizationId)
-  const save = (variables: Parameters<typeof update.mutate>[0]) =>
-    update.mutate(variables, {
-      onError: (error) => toast.error(getErrorMessage(error, "Couldn't save your choice")),
-    })
   return (
     <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
       {IMPORTED_SECTIONS.map((section) => (
@@ -234,13 +220,13 @@ export function ContentList({
           hasImported={state.firstImportedAt !== null}
           isReadOnly={isReadOnly}
           onTickAll={(selected) =>
-            save({
+            update.mutate({
               body: {
                 sections: [{ section, mode: selected ? 'all_except_excluded' : 'only_selected' }],
               },
             })
           }
-          onTick={(id, selected) => save({ body: { items: [{ id, selected }] }, section })}
+          onTick={(id, selected) => update.mutate({ body: { items: [{ id, selected }] }, section })}
         />
       ))}
     </ul>
@@ -270,15 +256,7 @@ export function DailyImporting({ organizationId, state, disabled }: DailyImporti
         id='glean-keep-importing'
         checked={keepImporting}
         disabled={disabled}
-        onCheckedChange={(checked) =>
-          update.mutate(
-            { body: { keepImporting: checked } },
-            {
-              onError: (error) =>
-                toast.error(getErrorMessage(error, "Couldn't change daily importing")),
-            }
-          )
-        }
+        onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
       />
     </div>
   )

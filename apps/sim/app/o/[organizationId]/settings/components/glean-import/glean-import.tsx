@@ -303,6 +303,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
             onSelect: openConnect,
             disabled: !server || state.paused,
           }}
+          account={account}
         />
       )
     }
@@ -319,7 +320,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
         />
       )
     }
-    if (screen === 'scanning' && run) return <ScanningView run={run} />
+    if (screen === 'scanning' && run) return <ScanningView run={run} account={account} />
     if (!reportQuery.data) {
       return reportQuery.isError ? (
         <SettingsQueryErrorState
@@ -334,7 +335,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
       )
     }
     if (screen === 'importing' && run) {
-      return <ImportingView run={run} report={reportQuery.data} />
+      return <ImportingView run={run} report={reportQuery.data} account={account} />
     }
     if (screen === 'choose') {
       return (
