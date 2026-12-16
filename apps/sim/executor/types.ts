@@ -476,7 +476,8 @@ export interface SlackAsk {
   channelId: string
   messageTs: string
   threadTs?: string
-  textHash: string
+  /** Fingerprint of the text and files the run received; see `slackMessageHash`. */
+  contentHash: string
   /** Epoch ms when Sim received the event; the message must have been recent then. */
   receivedAt: number
 }

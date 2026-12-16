@@ -28,7 +28,7 @@ export const OrganizationBlock: BlockConfig = {
   - Search Experts finds who knows a topic, ranked by what people did on matching items; use Search People to look someone up by name or role.
   - List My Activity covers only the run's person's own activity, newest first; use Search with involving to find what a colleague did.
   - In a workflow your own Slack bot starts, this searches as the person who mentioned the bot or sent it a direct message. They must have connected their Slack account to Sim, and the bot needs permission to read message history where they asked. Other channel messages, reactions, buttons and slash commands have no person to search as.
-  - Runs started by a schedule, any other webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it.
+  - Runs started by a schedule, any other webhook, or a workspace API key have no person to search as, and fail; so does a run resumed by someone other than the person who started it, or a Slack run anyone resumed by hand.
   - Results are returned to the workflow and appear in its run logs, which other workspace members can read. Pass on only what the workflow needs.
   `,
   bgColor: '#2563EB',

@@ -33,6 +33,8 @@ export function findLinkedSlackAccounts(
   teamId: string,
   match: SQL | undefined
 ) {
+  /** An absent filter would be dropped from the query and match everyone's account. */
+  if (!match) throw new Error('Finding a linked Slack account needs a person to match')
   return db
     .select({ subjectId: credential.providerSubjectId, userId: credentialGroupEnrollment.userId })
     .from(credential)

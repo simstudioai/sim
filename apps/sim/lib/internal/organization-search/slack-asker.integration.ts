@@ -17,12 +17,12 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { executeOrganizationSearchTool } from '@/lib/internal/organization-search/execute-tool'
+import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
 import type { ExecutorDelegationOrigin, SlackAsk } from '@/executor/types'
 
 const { mockSlack } = vi.hoisted(() => ({ mockSlack: vi.fn() }))
@@ -165,9 +165,7 @@ beforeAll(async () => {
       seq: 0,
     })
   }
-  const { encrypted } = await encryptSecret(
-    JSON.stringify({ botToken: 'xoxb-test', teamId: TEAM, botUserId: 'UBOT' })
-  )
+  const { encrypted } = await encryptSecret(JSON.stringify({ botToken: 'xoxb-test' }))
   await db.insert(credential).values(
     [
       [botId, workspaceId],
@@ -200,7 +198,7 @@ const ask = (): SlackAsk => ({
   credentialId: botId,
   channelId: 'C1',
   messageTs,
-  textHash: sha256Hex(TEXT),
+  contentHash: slackMessageHash({ text: TEXT }),
   receivedAt: Date.now(),
 })
 

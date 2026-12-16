@@ -16,6 +16,8 @@ const REFUSALS: Record<Exclude<SlackDirectAskResult, 'confirmed' | 'unavailable'
   missing_scope:
     'The Slack bot cannot read the message that started this run. Give it permission to read message history in this kind of conversation, then reinstall it.',
   bot_disconnected: 'Slack no longer accepts this bot’s connection. Reconnect the bot in Sim.',
+  other_workspace:
+    'The person asking is not in the Slack workspace where the bot is installed, so Sim cannot search as them.',
   not_confirmed: 'Slack did not confirm who sent the message that started this run.',
 }
 
@@ -28,10 +30,10 @@ async function requireConfirmedAsk(
   workspaceId: string
 ): Promise<void> {
   const bot = ask && (await getSlackBotCredential(ask.credentialId))
-  if (!ask || bot?.workspaceId !== workspaceId || bot.teamId !== subject.tenantId)
+  if (!ask || bot?.workspaceId !== workspaceId)
     throw new OrchestrationError(
       'forbidden',
-      'This acts as the person asking, which needs a message to your own Slack bot, from someone in the Slack workspace where the bot is installed.'
+      'This acts as the person asking, which needs a message to your own Slack bot, connected to this workspace.'
     )
   if (confirmedAsks.has(ask)) return
   const result = await confirmSlackDirectAsk(bot.botToken, subject, ask)

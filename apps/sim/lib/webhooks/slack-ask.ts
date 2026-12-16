@@ -1,5 +1,5 @@
-import { sha256Hex } from '@sim/security/hash'
 import { toRecord } from '@sim/utils/object'
+import { slackMessageHash } from '@/lib/internal/slack/direct-ask'
 import type { SlackAsk } from '@/executor/types'
 
 /**
@@ -15,6 +15,8 @@ export function readSlackAsk(
   const { type, channel, ts, thread_ts: threadTs, text } = event
   if (!credentialId || receivedAt === undefined) return undefined
   if (type !== 'message' && type !== 'app_mention') return undefined
+  /** Fields no message has; a bot's creator could add them to a signed event. */
+  if (event.title || event.previous_title || event.context) return undefined
   if (typeof channel !== 'string' || typeof ts !== 'string' || typeof text !== 'string')
     return undefined
   return {
@@ -22,7 +24,7 @@ export function readSlackAsk(
     channelId: channel,
     messageTs: ts,
     ...(typeof threadTs === 'string' && threadTs !== ts ? { threadTs } : {}),
-    textHash: sha256Hex(text),
+    contentHash: slackMessageHash(event),
     receivedAt,
   }
 }
