@@ -1,19 +1,20 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { EmptyState } from '@sim/emcn/empty-state'
+import { toError } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { ChartPreview } from '@/components/file-viewer/chart-preview'
-import { useCsvTruncationImport } from '@/components/file-viewer/csv-import'
-import { DataTable } from '@/components/file-viewer/data-table'
+import {
+  CsvGridPreview,
+  readCsvPreviewRecords,
+  useCsvParse,
+} from '@/components/file-viewer/csv-grid-preview'
 import { MermaidDiagram } from '@/components/file-viewer/mermaid-diagram'
 import styles from '@/components/file-viewer/preview-panel.module.css'
+import { PreviewError } from '@/components/file-viewer/preview-shared'
 import { resolvePreviewType } from '@/components/file-viewer/preview-type'
-import { useHorizontalWheelScroll } from '@/components/file-viewer/use-horizontal-wheel-scroll'
 import { useResolvedTheme } from '@/components/file-viewer/use-resolved-theme'
 import { ZoomablePreview } from '@/components/file-viewer/zoomable-preview'
-import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
-import { detectDelimiter } from '@/lib/file-parsers/csv-delimiter'
 import {
   SIM_ARTIFACT_SHELL,
   SIM_ARTIFACT_STYLESHEET,
@@ -383,50 +384,26 @@ interface CsvPreviewProps {
   readOnly: boolean
 }
 
+/** A CSV small enough to load whole, parsed in the browser and drawn on the spreadsheet grid. */
 function CsvPreview({ content, workspaceId, file, readOnly }: CsvPreviewProps) {
-  const scrollRef = useHorizontalWheelScroll()
-  const { headers, rows, truncated } = useMemo(() => parseCsv(content), [content])
-  useCsvTruncationImport(workspaceId, file, truncated, readOnly)
-  if (headers.length === 0) return <EmptyState title='No data to display' />
+  const { parse, error: loadError } = useCsvParse()
+  const parsed = useMemo(() => {
+    if (!parse) return null
+    try {
+      return { records: readCsvPreviewRecords(parse, content), error: null }
+    } catch (error) {
+      return { records: [], error: toError(error).message }
+    }
+  }, [parse, content])
+  const error = loadError ?? parsed?.error
+  if (error) return <PreviewError label='CSV' error={error} />
+  if (!parsed) return null
   return (
-    <div ref={scrollRef} className={styles.table}>
-      <DataTable headers={headers} rows={rows} />
-    </div>
+    <CsvGridPreview
+      records={parsed.records}
+      workspaceId={workspaceId}
+      file={file}
+      readOnly={readOnly}
+    />
   )
-}
-
-/** The first {@link CSV_PREVIEW_MAX_ROWS} rows; `truncated` offers the import as a table. */
-function parseCsv(text: string): { headers: string[]; rows: string[][]; truncated: boolean } {
-  const lines = text.split('\n').filter((line) => line.trim().length > 0)
-  if (lines.length === 0) return { headers: [], rows: [], truncated: false }
-  const delimiter = detectDelimiter(lines[0])
-  const dataLines = lines.slice(1)
-  return {
-    headers: parseCsvLine(lines[0], delimiter),
-    rows: dataLines.slice(0, CSV_PREVIEW_MAX_ROWS).map((line) => parseCsvLine(line, delimiter)),
-    truncated: dataLines.length > CSV_PREVIEW_MAX_ROWS,
-  }
-}
-
-function parseCsvLine(line: string, delimiter: string): string[] {
-  const fields: string[] = []
-  let current = ''
-  let inQuotes = false
-  for (let index = 0; index < line.length; index++) {
-    const char = line[index]
-    if (inQuotes) {
-      if (char === '"') {
-        if (line[index + 1] === '"') {
-          current += '"'
-          index++
-        } else inQuotes = false
-      } else current += char
-    } else if (char === '"') inQuotes = true
-    else if (char === delimiter) {
-      fields.push(current.trim())
-      current = ''
-    } else current += char
-  }
-  fields.push(current.trim())
-  return fields
 }

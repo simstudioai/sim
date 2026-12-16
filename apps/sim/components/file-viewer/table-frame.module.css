@@ -1,14 +1,3 @@
-.frame {
-  flex: 1;
-  min-block-size: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.note {
-  padding-block-start: var(--spacing-12);
-  color: var(--ui-secondary);
-  text-align: center;
-}
 .sheets {
   display: flex;
   flex: 1;

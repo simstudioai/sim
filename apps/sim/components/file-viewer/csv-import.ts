@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
 import { toast } from '@/lib/toast/sink'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { useImportFileAsTable } from '@/hooks/queries/tables'
@@ -11,14 +10,15 @@ import { usePermissionConfig } from '@/hooks/use-permission-config'
 export type CsvImportFileDescriptor = Pick<WorkspaceFileRecord, 'id' | 'key' | 'name'>
 
 /**
- * Wires the "Import as a table" affordance for a capped CSV preview. When the preview is
- * `truncated`, raises a one-time warning toast whose action kicks off a background import of the
- * existing workspace file — no re-upload, source preserved — and navigates to the new table.
+ * Wires the "Import as a table" affordance for a capped CSV preview. When the preview stops
+ * early (`shownRows` is the number of rows it shows, or `null` when it shows the whole file),
+ * raises a one-time warning toast whose action kicks off a background import of the existing
+ * workspace file — no re-upload, source preserved — and navigates to the new table.
  */
 export function useCsvTruncationImport(
   workspaceId: string,
   file: CsvImportFileDescriptor,
-  truncated: boolean,
+  shownRows: number | null,
   readOnly = false
 ) {
   const router = useRouter()
@@ -54,13 +54,13 @@ export function useCsvTruncationImport(
   // Surface the cap as a warning toast with an import action, once per file.
   const notifiedKeyRef = useRef<string | null>(null)
   useEffect(() => {
-    if (readOnly || !truncated || notifiedKeyRef.current === file.key) return
+    if (readOnly || shownRows === null || notifiedKeyRef.current === file.key) return
     notifiedKeyRef.current = file.key
-    toast.warning(`Showing the first ${CSV_PREVIEW_MAX_ROWS.toLocaleString()} rows`, {
+    toast.warning(`Showing the first ${shownRows.toLocaleString()} rows`, {
       ...(canImport && {
         description: 'Import this file as a table to view all of its rows.',
         action: { label: 'Import as a table', onClick: importAsTable },
       }),
     })
-  }, [readOnly, truncated, file.key, canImport, importAsTable])
+  }, [readOnly, shownRows, file.key, canImport, importAsTable])
 }

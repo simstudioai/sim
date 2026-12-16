@@ -77,7 +77,7 @@ jobs:
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - name: Require this commit's passed merge-queue run (staging) or push validation
+      - name: Require this commit's passed merge-queue run or push validation
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE: ${{ github.event.before }}
@@ -380,6 +380,8 @@ jobs:
     runs-on: *runner-matrix
     timeout-minutes: 30
     permissions:
+      # actions: read lets the app entry find this commit's merge-queue image build.
+      actions: read
       contents: read
       packages: write
       id-token: write
@@ -488,8 +490,20 @@ jobs:
 
           echo "tags=${TAGS}" >> $GITHUB_OUTPUT
 
+      # A staging commit that went through the merge queue usually has its app image built already
+      # (app-image-candidate.yml): copy that instead of building. Builds as before otherwise.
+      - name: Reuse the merge queue's app image
+        id: candidate
+        if: matrix.id == 'app' && github.ref == 'refs/heads/staging'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          APP_REPO: ${{ steps.ecr-repo.outputs.name }}
+          CANDIDATE_REPO: ${{ secrets.ECR_APP_CANDIDATES }}
+        run: bash .github/scripts/reuse-app-image-candidate.sh
+
       - name: Build and push images
-        if: steps.meta.outputs.skip != 'true'
+        if: steps.meta.outputs.skip != 'true' && steps.candidate.outputs.reused != 'true'
         uses: ./.github/actions/image
         with:
           provider: ${{ vars.CI_PROVIDER }}

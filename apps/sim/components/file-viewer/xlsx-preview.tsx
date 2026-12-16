@@ -4,26 +4,21 @@ import { useEffect, useRef, useState } from 'react'
 import { Tabs } from '@sim/emcn/tabs'
 import { toError } from '@sim/utils/errors'
 import type { WorkBook } from 'xlsx'
-import { DataTable } from '@/components/file-viewer/data-table'
 import { PreviewError, resolvePreviewError } from '@/components/file-viewer/preview-shared'
+import { SheetGridPreview } from '@/components/file-viewer/sheet-grid'
+import { truncationNotice } from '@/components/file-viewer/sheet-grid-data'
 import styles from '@/components/file-viewer/table-frame.module.css'
 import { useDocPreviewBinary } from '@/components/file-viewer/use-doc-preview-binary'
-import { useHorizontalWheelScroll } from '@/components/file-viewer/use-horizontal-wheel-scroll'
 import {
   readXlsxPreviewData,
   readXlsxWorkbook,
-  XLSX_MAX_COLUMNS,
-  XLSX_MAX_ROWS,
+  type XlsxPreviewData,
 } from '@/components/file-viewer/xlsx-preview-data'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 
-interface XlsxSheet {
+interface XlsxSheet extends XlsxPreviewData {
   name: string
-  headers: string[]
-  rows: string[][]
-  rowTruncated: boolean
-  columnTruncated: boolean
 }
 
 interface XlsxPreviewProps {
@@ -31,23 +26,8 @@ interface XlsxPreviewProps {
   workspaceId: string
 }
 
-function truncationNote(sheet: XlsxSheet): string | null {
-  const rows = `${XLSX_MAX_ROWS.toLocaleString()} rows`
-  const columns = `${XLSX_MAX_COLUMNS.toLocaleString()} columns`
-  const shown =
-    sheet.rowTruncated && sheet.columnTruncated
-      ? `${rows} and ${columns}`
-      : sheet.rowTruncated
-        ? rows
-        : sheet.columnTruncated
-          ? columns
-          : null
-  return shown && `Showing the first ${shown}. Download the file to view all data.`
-}
-
-/** A workbook with a tab per sheet, each its first 1,000 rows and 200 columns, read on demand. */
+/** A workbook with a tab per sheet, each drawn as a spreadsheet grid and read on demand. */
 export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
-  const scrollRef = useHorizontalWheelScroll()
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
   const [sheetNames, setSheetNames] = useState<string[]>([])
@@ -101,17 +81,7 @@ export function XlsxPreview({ file, workspaceId }: XlsxPreviewProps) {
   const failure = resolvePreviewError(preview.error, renderError)
   if (failure) return <PreviewError label='spreadsheet' error={failure} />
   if (!fileData || !sheet) return null
-  const note = truncationNote(sheet)
-  const table = (
-    <div ref={scrollRef} className={styles.frame}>
-      <DataTable headers={sheet.headers} rows={sheet.rows} />
-      {note && (
-        <p className={styles.note} data-type='T052'>
-          {note}
-        </p>
-      )}
-    </div>
-  )
+  const table = <SheetGridPreview data={sheet} notice={truncationNotice(sheet)} />
   return (
     <div className={styles.sheets}>
       <Tabs

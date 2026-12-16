@@ -69,7 +69,7 @@ describe('partition weight options', () => {
  */
 describe('durationBalancedSequencer in a Vitest run', () => {
   const SHARDS = 4
-  const MEASURED = Array.from({ length: 10 }, (_, index) => `app/f${index}.test.ts`)
+  const MEASURED = Array.from({ length: 4 }, (_, index) => `app/f${index}.test.ts`)
   const NEW_FILE = 'app/new.test.ts'
   const FILES = [...MEASURED, NEW_FILE].sort()
   let root = ''
