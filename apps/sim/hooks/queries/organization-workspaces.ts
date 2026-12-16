@@ -182,6 +182,7 @@ export function useArchiveOrganizationWorkspace() {
       requestJson(deleteWorkspaceContract, { params: { id: workspaceId }, body: {} }),
     onSuccess: (_data, { organizationId, workspaceId }) => {
       queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
     },

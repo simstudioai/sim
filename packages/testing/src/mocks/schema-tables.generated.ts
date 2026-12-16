@@ -809,6 +809,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'workspaceMode',
     'billedAccountUserId',
     'storageUsedBytes',
+    'lastRunAt',
     'allowPersonalApiKeys',
     'inboxEnabled',
     'inboxAddress',

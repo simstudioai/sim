@@ -1,5 +1,5 @@
 {
-  "id": "e0730bb2-8d01-40ec-8bed-dad502652820",
+  "id": "2cd5f58b-9197-4784-b557-1467466ad4c0",
   "prevId": "64008737-97b5-4487-9f21-dc3efe4f38fb",
   "version": "7",
   "dialect": "postgresql",
@@ -35617,6 +35617,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
         },
         "allow_personal_api_keys": {
           "name": "allow_personal_api_keys",

@@ -7,6 +7,7 @@ import {
   workspace,
   workspaceVisit,
 } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import {
   and,
   count,
@@ -25,10 +26,13 @@ import {
   sql,
 } from 'drizzle-orm'
 
+const logger = createLogger('WorkspaceInactivity')
+
 /** A workspace nobody has visited or run anything in for this many days is inactive. */
 const INACTIVE_WORKSPACE_DAYS = 90
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 /** The start of the window a workspace must show no activity in to be inactive. */
 export function inactiveWorkspaceCutoff(now: Date = new Date()): Date {
@@ -40,34 +44,37 @@ export function inactiveWorkspaceCutoff(now: Date = new Date()): Date {
  * anyone holding an explicit permission on it. Organization admins reach every workspace through
  * their role, so opening one to look at it from the Inactive list does not make it active.
  */
-const countedVisit = or(
-  eq(workspaceVisit.userId, workspace.memberUserId),
-  exists(
-    db
-      .select({ id: permissions.id })
-      .from(permissions)
-      .where(
-        and(
-          eq(permissions.entityType, 'workspace'),
-          eq(permissions.entityId, workspaceVisit.workspaceId),
-          eq(permissions.userId, workspaceVisit.userId)
+function countedVisit() {
+  return or(
+    eq(workspaceVisit.userId, workspace.memberUserId),
+    exists(
+      db
+        .select({ id: permissions.id })
+        .from(permissions)
+        .where(
+          and(
+            eq(permissions.entityType, 'workspace'),
+            eq(permissions.entityId, workspaceVisit.workspaceId),
+            eq(permissions.userId, workspaceVisit.userId)
+          )
         )
-      )
+    )
   )
-)
+}
 
 /**
- * An inactive workspace: created before `cutoff`, not archived or retired, with no counted visit and no run
- * since. A run is any settled run of any trigger, read from `workflow.last_run_at`, which log
- * retention never touches, and from the hourly rollup, which still holds the runs of workflows
- * deleted since. A member workspace its member never opened is left out: it was provisioned for
- * them, not abandoned.
+ * An inactive workspace: created before `cutoff`, not archived or retired, with no counted visit
+ * and no run since. A run is any settled run of any trigger, read from `workspace.last_run_at`
+ * (stamped hourly, never erased), `workflow.last_run_at` and the hourly rollup, which between them
+ * cover the runs from before the workspace stamp existed. A member workspace its member never
+ * opened is left out: it was provisioned for them, not abandoned.
  */
 export function isInactiveWorkspace(cutoff: Date): SQL | undefined {
   return and(
     lt(workspace.createdAt, cutoff),
     isNull(workspace.archivedAt),
     isNull(workspace.retiredAt),
+    or(isNull(workspace.lastRunAt), lt(workspace.lastRunAt, cutoff)),
     or(
       isNull(workspace.memberUserId),
       exists(
@@ -90,7 +97,7 @@ export function isInactiveWorkspace(cutoff: Date): SQL | undefined {
           and(
             eq(workspaceVisit.workspaceId, workspace.id),
             gte(workspaceVisit.visitedAt, cutoff),
-            countedVisit
+            countedVisit()
           )
         )
     ),
@@ -107,7 +114,8 @@ export function isInactiveWorkspace(cutoff: Date): SQL | undefined {
         .where(
           and(
             eq(workflowActivityHourly.workspaceId, workspace.id),
-            gte(workflowActivityHourly.bucketStart, cutoff),
+            // A cell holds its hour's runs, so the hour the cutoff falls in may hold runs after it.
+            gte(workflowActivityHourly.bucketStart, new Date(cutoff.getTime() - HOUR_MS)),
             gt(workflowActivityHourly.runs, 0)
           )
         )
@@ -141,7 +149,7 @@ async function readWorkspaceActivity(
   const lastVisitAt = db
     .select({ at: max(workspaceVisit.visitedAt) })
     .from(workspaceVisit)
-    .where(and(eq(workspaceVisit.workspaceId, workspace.id), countedVisit))
+    .where(and(eq(workspaceVisit.workspaceId, workspace.id), countedVisit()))
   const lastWorkflowRunAt = db
     .select({ at: max(workflow.lastRunAt) })
     .from(workflow)
@@ -176,9 +184,10 @@ async function readWorkspaceActivity(
       ownerId: user.id,
       ownerName: user.name,
       lastVisitAt: sql`(${lastVisitAt})`.mapWith(workspaceVisit.visitedAt),
-      lastRunAt: sql`greatest((${lastWorkflowRunAt}), (${lastRolledUpRunAt}))`.mapWith(
-        workflow.lastRunAt
-      ),
+      lastRunAt:
+        sql`greatest(${workspace.lastRunAt}, (${lastWorkflowRunAt}), (${lastRolledUpRunAt}))`.mapWith(
+          workflow.lastRunAt
+        ),
       memberCount: sql`(${memberCount})`.mapWith(Number),
       deployedWorkflowCount: sql`(${deployedWorkflowCount})`.mapWith(Number),
     })
@@ -216,4 +225,31 @@ export async function countInactiveOrganizationWorkspaces(organizationId: string
       )
     )
   return row?.total ?? 0
+}
+
+/**
+ * Stamps a settled run on its workspace, at most once an hour: within the hour the update matches
+ * no row and takes no lock, and a workspace row locked by another writer is skipped rather than
+ * waited for. Never throws, so a run is never failed or held up by it; a stamp it misses is taken
+ * by the next run.
+ */
+export async function stampWorkspaceLastRun(workspaceId: string, now: Date = new Date()) {
+  try {
+    const due = db
+      .select({ id: workspace.id })
+      .from(workspace)
+      .where(
+        and(
+          eq(workspace.id, workspaceId),
+          or(
+            isNull(workspace.lastRunAt),
+            lt(workspace.lastRunAt, new Date(now.getTime() - HOUR_MS))
+          )
+        )
+      )
+      .for('update', { skipLocked: true })
+    await db.update(workspace).set({ lastRunAt: now }).where(inArray(workspace.id, due))
+  } catch (error) {
+    logger.warn('Failed to stamp the workspace last run', { workspaceId, error })
+  }
 }

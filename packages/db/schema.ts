@@ -3326,6 +3326,13 @@ export const workspace = pgTable(
      * moves this entire total old payer -> new payer in the same transaction.
      */
     storageUsedBytes: bigint('storage_used_bytes', { mode: 'number' }).notNull().default(0),
+    /**
+     * When a run in this workspace last settled, to within an hour: stamped at most once an hour,
+     * so it costs a run nothing most of the time. Unlike `workflow.last_run_at` and the activity
+     * rollup it survives deleted workflows and log retention. Null until a run after it was added;
+     * the inactive workspace report reads it alongside those older signals, so no backfill.
+     */
+    lastRunAt: timestamp('last_run_at'),
     allowPersonalApiKeys: boolean('allow_personal_api_keys').notNull().default(true),
     inboxEnabled: boolean('inbox_enabled').notNull().default(false),
     inboxAddress: text('inbox_address'),

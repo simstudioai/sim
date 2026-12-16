@@ -91,8 +91,8 @@ export async function claimInactiveWorkspaceReports(now: Date = new Date()): Pro
  * Sends nothing when the report was turned off after it was queued or no workspace is inactive.
  * Pages through the recipients in member order, checkpointing after each one, so every owner and
  * admin is covered once however many there are. A failed send is retried with the outbox's backoff
- * from that recipient on; one that fails every attempt is logged and skipped, so it never holds up
- * the rest.
+ * from that recipient on, each recipient with the event's full attempt budget; one that fails
+ * every attempt is logged and skipped, so it never holds up the rest.
  */
 async function sendInactiveWorkspaceReport(
   { organizationId, afterMemberId }: InactiveWorkspaceReportPayload,
@@ -170,16 +170,17 @@ async function sendInactiveWorkspaceReport(
           attempts: context.attempts + 1,
           error: failure,
         })
-        await context.checkpointPayload({ afterMemberId: recipient.memberId })
-        // The recipients after this one get a full retry budget of their own.
-        return {
-          ...continueOutboxHandler('Skip a recipient whose report kept failing'),
-          resetAttempts: true,
-        }
       }
     }
     // After each recipient, so a retry resends to no one already reached.
     await context.checkpointPayload({ afterMemberId: recipient.memberId })
+    // Attempts spent so far were this recipient's; the next one starts with a full budget.
+    if (context.attempts > 0) {
+      return {
+        ...continueOutboxHandler('Continue the inactive workspace report after a retried send'),
+        resetAttempts: true,
+      }
+    }
   }
   if (recipients.length === RECIPIENT_PAGE_SIZE) {
     return continueOutboxHandler('Continue the inactive workspace report')

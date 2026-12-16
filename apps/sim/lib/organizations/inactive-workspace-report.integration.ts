@@ -166,12 +166,12 @@ async function reportedRecipients() {
   return { reached, first, second }
 }
 
-/** Fails every send to `failing`, or only its first `times` sends. */
-function failSendsTo(failing: string, times = Number.POSITIVE_INFINITY) {
-  let failures = 0
+/** Fails the first `failures[address]` sends to each address; Infinity fails every one. */
+function failSendsTo(failures: Record<string, number>) {
+  const remaining = { ...failures }
   emailMailerMockFns.mockSendEmail.mockImplementation(async ({ to }: { to: string }) => {
-    if (to === failing && failures < times) {
-      failures++
+    if ((remaining[to] ?? 0) > 0) {
+      remaining[to]--
       return { success: false, message: 'provider unavailable' }
     }
     return { success: true, message: 'sent' }
@@ -386,7 +386,7 @@ describe('the report email', () => {
 
   it('retries a failed send from that recipient, never resending to anyone before it', async () => {
     const { reached, first, second } = await reportedRecipients()
-    failSendsTo(second.email, 1)
+    failSendsTo({ [second.email]: 1 })
     const id = await queueReport(reportedOrganizationId)
 
     expect(await runOnce(id)).toBe('pending')
@@ -398,13 +398,15 @@ describe('the report email', () => {
       payload: { afterMemberId: lastReached.memberId },
     })
 
-    expect(await runOnce(id)).toBe('completed')
+    let outcome = 'pending'
+    for (let run = 0; run < 5 && outcome === 'pending'; run++) outcome = await runOnce(id)
+    expect(outcome).toBe('completed')
     expect(attemptedSends().map(({ to }) => to)).toEqual([first.email, second.email, second.email])
   })
 
   it('skips a recipient whose every attempt fails, and still reaches the rest', async () => {
     const { first, second } = await reportedRecipients()
-    failSendsTo(first.email)
+    failSendsTo({ [first.email]: Number.POSITIVE_INFINITY })
     const id = await queueReport(reportedOrganizationId, { maxAttempts: 2 })
 
     let outcome = 'pending'
@@ -412,6 +414,23 @@ describe('the report email', () => {
 
     expect(outcome).toBe('completed')
     expect(attemptedSends().map(({ to }) => to)).toEqual([first.email, first.email, second.email])
+  })
+
+  it('gives each recipient the full retry budget, however many attempts the one before used', async () => {
+    const { first, second } = await reportedRecipients()
+    failSendsTo({ [first.email]: 1, [second.email]: 1 })
+    const id = await queueReport(reportedOrganizationId, { maxAttempts: 2 })
+
+    let outcome = 'pending'
+    for (let run = 0; run < 8 && outcome === 'pending'; run++) outcome = await runOnce(id)
+
+    expect(outcome).toBe('completed')
+    expect(attemptedSends().map(({ to }) => to)).toEqual([
+      first.email,
+      first.email,
+      second.email,
+      second.email,
+    ])
   })
 
   it('resumes after the recipient it reached last, sending nothing to anyone before', async () => {

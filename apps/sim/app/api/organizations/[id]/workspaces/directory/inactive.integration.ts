@@ -57,18 +57,24 @@ interface Scenario {
   retiredAt?: Date
   archivedAt?: Date
   storageUsedBytes?: number
+  /** The workspace's own last-run stamp. */
+  lastRunAt?: Date
 }
 
 const scenarios = {
-  idle: { name: 'Idle', storageUsedBytes: 4096 },
+  idle: { name: 'Idle', storageUsedBytes: 4096, lastRunAt: daysAgo(105) },
   visited89: { name: 'Visited 89 days ago' },
-  visited91: { name: 'Visited 91 days ago' },
+  visited91: { name: 'Visited 91 days ago', lastRunAt: daysAgo(92) },
+  /** Its workflow was deleted and its rollup erased by log retention; only its own stamp is left. */
+  stampedRun: { name: 'Stamped a run 10 days ago', lastRunAt: daysAgo(10) },
   ran89: { name: 'Ran 89 days ago' },
   ran91: { name: 'Ran 91 days ago' },
   archivedWorkflowRan: { name: 'Archived workflow ran recently' },
   rolledUp89: { name: 'Rolled up 89 days ago' },
   rolledUp91: { name: 'Rolled up 91 days ago' },
   rolledUpEmpty: { name: 'Rolled up with no runs' },
+  /** Rolled up in the hour the cutoff falls in, which can hold runs after the cutoff. */
+  rolledUpCutoffHour: { name: 'Rolled up in the cutoff hour' },
   adminGlance: { name: 'Only an admin looked' },
   recent: { name: 'Created 89 days ago', createdAt: daysAgo(89) },
   archived: { name: 'Archived', archivedAt: daysAgo(5) },
@@ -183,6 +189,7 @@ beforeAll(async () => {
       retiredAt: scenario.retiredAt,
       archivedAt: scenario.archivedAt,
       storageUsedBytes: scenario.storageUsedBytes ?? 0,
+      lastRunAt: scenario.lastRunAt,
       projectId: ids[key],
       organizationId,
       billedAccountUserId: ownerId,
@@ -238,6 +245,7 @@ beforeAll(async () => {
       rollupCell('rolledUp89', daysAgo(89), 1),
       rollupCell('rolledUp91', daysAgo(91), 1),
       rollupCell('rolledUpEmpty', daysAgo(10), 0),
+      rollupCell('rolledUpCutoffHour', daysAgo(90), 1),
     ])
 }, 60_000)
 
@@ -276,6 +284,8 @@ describe('inactive workspaces in the organization directory', () => {
     expect(names).not.toContain(scenarios.rolledUp89.name)
     expect(names).not.toContain(scenarios.archivedWorkflowRan.name)
     expect(names).not.toContain(scenarios.memberVisitedRecently.name)
+    expect(names).not.toContain(scenarios.stampedRun.name)
+    expect(names).not.toContain(scenarios.rolledUpCutoffHour.name)
   })
 
   it('leaves out archived, retired, recently created, and never-opened member workspaces', async () => {
@@ -306,7 +316,7 @@ describe('inactive workspaces in the organization directory', () => {
     /** The collaborator's visit, not the admin's newer one. */
     expect(Date.now() - Date.parse(idle.activity.lastVisitAt)).toBeGreaterThan(139 * DAY_MS)
     expect(Date.now() - Date.parse(idle.activity.lastVisitAt)).toBeLessThan(141 * DAY_MS)
-    /** The rollup's hour beats the older `last_run_at`. */
+    /** The rollup's hour beats the older `last_run_at` and workspace stamp. */
     expect(idle.activity.lastRunAt).toBe(lastRolledUpHour.toISOString())
 
     expect(byId.get(ids.memberOpened)).toMatchObject({
@@ -316,6 +326,9 @@ describe('inactive workspaces in the organization directory', () => {
     expect(byId.get(ids.adminGlance)).toMatchObject({
       activity: { lastVisitAt: null, lastRunAt: null },
     })
+    const visited91 = byId.get(ids.visited91) as { activity: { lastRunAt: string } }
+    /** The workspace's own stamp, with no workflow or rollup behind it. */
+    expect(visited91.activity.lastRunAt).toBe(scenarios.visited91.lastRunAt.toISOString())
     const ran91 = byId.get(ids.ran91) as { activity: { lastRunAt: string } }
     expect(Date.now() - Date.parse(ran91.activity.lastRunAt)).toBeGreaterThan(90 * DAY_MS)
   })
