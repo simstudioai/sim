@@ -657,7 +657,7 @@ jobs:
         uses: ./.github/actions/cache
         with:
           provider: ${{ vars.CI_PROVIDER }}
-          key: ${{ github.repository }}-electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name }}
+          key: ${{ github.repository }}-electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}
           path: ~/.cache/electron
 
       # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
