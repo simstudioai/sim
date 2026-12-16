@@ -110,7 +110,7 @@ describe('lockWorkspaceCreationContext', () => {
     setEnvFlags({ isBillingEnabled: false })
     mockAcquireOrganizationUserMutationLocks.mockResolvedValue(undefined)
     mockAcquirePermissionGroupOrgLock.mockResolvedValue(undefined)
-    mockGetUserOrganization.mockResolvedValue({ organizationId: 'org-1', role: 'admin' })
+    mockGetUserOrganization.mockResolvedValue({ organizationId: 'org-1', role: 'member' })
     mockGetEntitledOrganizationPermissionConfig.mockResolvedValue(null)
     const tx = {} as DbOrTx
 
@@ -268,7 +268,7 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.status).toBe(403)
   })
 
-  it('withholds the personal fallback from the owner of a lapsed organization that restricts creation', async () => {
+  it('keeps the personal fallback for the owner of a lapsed organization that restricts creation', async () => {
     mockGetUserOrganization.mockResolvedValue({
       organizationId: 'org-1',
       role: 'owner',
@@ -287,8 +287,11 @@ describe('getWorkspaceCreationPolicy', () => {
 
     const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
 
-    expect(result.canCreate).toBe(false)
-    expect(result.blockedReasonCode).toBe('permission-group-denied')
+    expect(result).toMatchObject({
+      canCreate: true,
+      workspaceMode: WORKSPACE_MODE.PERSONAL,
+      organizationId: null,
+    })
   })
 
   it('lets an owner of a lapsed organization fall back to their personal plan', async () => {

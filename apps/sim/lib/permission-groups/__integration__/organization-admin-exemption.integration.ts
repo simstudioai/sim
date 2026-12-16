@@ -17,7 +17,7 @@ import {
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/core/config/env-flags', () => ({ ...envFlagsMock, isAccessControlEnabled: true }))
@@ -167,8 +167,8 @@ describe('organization admins under a group that restricts members', () => {
 
   afterAll(async () => {
     await db.delete(invitation).where(eq(invitation.organizationId, organizationId))
-    await deleteWorkspaceFixture(db, eq(workspace.organizationId, organizationId))
-    await db.delete(project).where(eq(project.organizationId, organizationId))
+    await deleteWorkspaceFixture(db, inArray(workspace.ownerId, userIds))
+    await db.delete(project).where(inArray(project.ownerId, userIds))
     await db
       .delete(organization)
       .where(inArray(organization.id, [organizationId, otherOrganizationId]))
@@ -248,25 +248,25 @@ describe('organization admins under a group that restricts members', () => {
     ).rejects.toBeInstanceOf(WorkspaceCreationCapabilityWithheldError)
   })
 
-  it('refuses a personal workspace even to an organization admin', async () => {
+  it('creates a personal workspace for an organization admin and refuses a member', async () => {
+    const policy = await getWorkspaceCreationPolicy({ userId: adminId, pinOrganization: true })
+    expect(policy).toMatchObject({ canCreate: true, workspaceMode: 'personal' })
+    const created = await createWorkspace({ ...policy, userId: adminId, name: 'Admin personal' })
+    expect(created.organizationId).toBeNull()
+
     expect(
-      await getWorkspaceCreationPolicy({ userId: adminId, pinOrganization: true })
+      await getWorkspaceCreationPolicy({ userId: workspaceAdminId, pinOrganization: true })
     ).toMatchObject({ canCreate: false, blockedReasonCode: 'permission-group-denied' })
     await expect(
       createWorkspace({
-        userId: adminId,
-        name: 'Personal workspace',
-        observedOrganizationId: organizationId,
-        organizationId: null,
-        workspaceMode: 'personal',
-        billedAccountUserId: adminId,
+        ...policy,
+        userId: workspaceAdminId,
+        billedAccountUserId: workspaceAdminId,
+        name: 'Member personal',
       })
     ).rejects.toBeInstanceOf(WorkspaceCreationCapabilityWithheldError)
     expect(
-      await db
-        .select()
-        .from(workspace)
-        .where(and(eq(workspace.ownerId, adminId), eq(workspace.workspaceMode, 'personal')))
+      await db.select().from(workspace).where(eq(workspace.ownerId, workspaceAdminId))
     ).toEqual([])
   })
 })
