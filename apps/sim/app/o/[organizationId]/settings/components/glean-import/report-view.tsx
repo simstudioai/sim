@@ -85,7 +85,10 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
                 Open in Glean
               </ChipLink>
             )}
-            {item.retryable && onRetry && <Chip onClick={() => onRetry(item.id)}>Retry</Chip>}
+            {/* A tick shows before the server has worked out what it changes. */}
+            {item.selected && item.retryable && onRetry && (
+              <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
+            )}
           </div>
         </li>
       ))}

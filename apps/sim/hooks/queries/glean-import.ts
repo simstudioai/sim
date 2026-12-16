@@ -4,6 +4,7 @@ import { getErrorMessage } from '@sim/utils/errors'
 import {
   keepPreviousData,
   type QueryClient,
+  type QueryKey,
   useInfiniteQuery,
   useIsMutating,
   useMutation,
@@ -76,6 +77,8 @@ const gleanImportKeys = {
       search ?? '',
       asOf,
     ] as const,
+  /** Whether a list of items is one outcome's, and not a whole section's. */
+  hasFilter: (itemsKey: QueryKey) => itemsKey[gleanImportKeys.itemLists('').length + 1] !== '',
   settings: (organizationId: string) =>
     [...gleanImportKeys.organization(organizationId), 'settings'] as const,
   adoption: (organizationId: string) =>
@@ -348,7 +351,12 @@ export function useUpdateGleanImportSelection(organizationId: string) {
     })
     await client.invalidateQueries({
       queryKey: itemsKey,
-      predicate: ({ state }) => all || state.data === undefined || state.fetchStatus === 'fetching',
+      predicate: ({ queryKey, state }) =>
+        all ||
+        state.data === undefined ||
+        state.fetchStatus === 'fetching' ||
+        /** The report's short lists say what a retry would take, which goes by the ticks. */
+        gleanImportKeys.hasFilter(queryKey),
     })
   }
 
