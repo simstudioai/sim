@@ -231,11 +231,9 @@ async function finish(
       organizationId: snapshot.organizationId,
     }
   })
-  await reportWorkspaceFileDelivery(
-    result.secretProvenance,
-    servedFile.id,
-    manifest.dependencies.map((file) => file.id)
-  )
+  await reportWorkspaceFileDelivery(result.secretProvenance, servedFile.id, {
+    inputFileIds: manifest.dependencies.map((file) => file.id),
+  })
   recordPublicShareDownload({
     workspaceId: manifest.snapshot.workspaceId,
     organizationId: result.organizationId,

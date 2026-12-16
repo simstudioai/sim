@@ -9,6 +9,7 @@ import {
   userStats,
   workflow,
   workspace,
+  workspaceFileLastUsed,
   workspaceFileSearchBuild,
   workspaceFileSearchChunk,
   workspaceFileSearchRevision,
@@ -30,6 +31,7 @@ vi.mock('@/lib/core/config/feature-flags', () => featureFlagsMock)
 
 vi.mock('@/lib/uploads/core/setup.server', () => uploadsSetupMock)
 
+import { flushContentUse } from '@/lib/content-use/record'
 import { observeContentDelivery } from '@/lib/core/application/content-delivery'
 import { closeRedisConnection } from '@/lib/core/config/redis'
 import { encryptSecret } from '@/lib/core/security/encryption'
@@ -249,6 +251,58 @@ check('Project grep searches files when no scope is given', async () => {
   expect(result.exitCode, result.stderr).toBe(0)
   expect(result.stdout).toContain(`files/unscoped-notes.txt (${file.id}):2:`)
 })
+
+check(
+  'Project grep stamps a matched page and the image it embeds, and neither for a miss',
+  async () => {
+    const f = await fixture()
+    const onePixelPng =
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+    const page = async (heading: string) => {
+      const { file: image } = await createProjectFile.execute({
+        principal: f.principal,
+        input: {
+          projectId: f.projectId,
+          name: `${generateId()}.png`,
+          contentType: 'image/png',
+          content: onePixelPng,
+          encoding: 'base64',
+        },
+      })
+      const { file: document } = await createProjectFile.execute({
+        principal: f.principal,
+        input: {
+          projectId: f.projectId,
+          name: `${generateId()}.html`,
+          contentType: 'text/x-sim-page',
+          content: `---\ntitle: Notes\n---\n\n# ${heading}\n\n![Diagram](sim:file/${image.id})`,
+          encoding: 'utf-8',
+        },
+      })
+      return { image, document }
+    }
+    const matched = await page('stamped-needle heading')
+    const missed = await page('other heading')
+    const result = await read(f.projectId, f.context, 'stamped-needle', {}, 'grep')
+    expect(result.exitCode, result.stderr).toBe(0)
+    expect(result.stdout).toContain('stamped-needle')
+    await flushContentUse()
+    const stamped = await db
+      .select({ fileId: workspaceFileLastUsed.fileId })
+      .from(workspaceFileLastUsed)
+      .where(
+        inArray(workspaceFileLastUsed.fileId, [
+          matched.image.id,
+          matched.document.id,
+          missed.image.id,
+          missed.document.id,
+        ])
+      )
+    expect(stamped.map((row) => row.fileId).sort()).toEqual(
+      [matched.document.id, matched.image.id].sort()
+    )
+  }
+)
 
 check('benchmark reference generation cannot create Project files', async () => {
   const f = await fixture()

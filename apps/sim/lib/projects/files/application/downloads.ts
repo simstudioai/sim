@@ -13,7 +13,7 @@ import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_FOLDERS_PER_WORKSPACE } from '@/lib/folders/constants'
 import { assertWorkspaceCapability } from '@/lib/permission-groups/capability-assertions'
-import { readProjectFileArtifact } from '@/lib/projects/files/application/artifacts'
+import { readProjectFileArtifactForArchive } from '@/lib/projects/files/application/artifacts'
 import type {
   ProjectFileAuthorizationContext,
   ProjectFileTarget,
@@ -227,7 +227,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
           const rendered = await observeWorkspaceFileDelivery(
             async () => {},
             () =>
-              readProjectFileArtifact.execute({
+              readProjectFileArtifactForArchive.execute({
                 principal,
                 input: {
                   projectId: context.projectId,
