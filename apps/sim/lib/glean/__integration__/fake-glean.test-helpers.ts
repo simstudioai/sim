@@ -23,6 +23,8 @@ export interface FakeArtifact {
   deleted?: boolean
   /** Set for one that opens but that no search finds. */
   unlisted?: boolean
+  /** Set for one whose page is not found, though its history and text are there. */
+  pageless?: boolean
   /** What search shows of its text, when that is not all of it. */
   snippet?: string
   /** Where its page is, when that is not the library. */
@@ -326,6 +328,13 @@ export class FakeGlean {
         ]
       }
       const artifact = this.artifacts.find((item) => item.id === id && !item.deleted)
+      if (artifact?.pageless) {
+        return [
+          '  - problemMessage: "No such document."',
+          '    problemType: DOC_ID_NOT_FOUND',
+          `    url: ${quote(url)}`,
+        ]
+      }
       if (!artifact) {
         return [
           `  - problemMessage: "The page may be temporarily unavailable, or not exist."`,

@@ -190,9 +190,21 @@ export async function readGleanArtifact(
     owner: ownerOf(versions[0]?.createdBy),
   })
   const versionType = version?.artifactType ?? version?.docType ?? location.type
+  const readPage = async () => {
+    try {
+      return await readDocument(mcp, location)
+    } catch (error) {
+      if (!(error instanceof GleanGoneError) || !history.value) throw error
+      // Glean has no page for some artifacts whose history and text it does have.
+      throw (
+        current?.failure ??
+        new GleanUnreadableError('unexpected_shape', 'read_document: no page for this artifact')
+      )
+    }
+  }
   let document: Awaited<ReturnType<typeof readDocument>> | undefined
   if (version && versionType === undefined) {
-    document = (await unlessWithheld(() => readDocument(mcp, location))).value
+    document = (await unlessWithheld(() => readPage())).value
   }
   const type = versionType ?? document?.docType
   // Empty text beside a file says nothing; empty text alone is an empty document.
@@ -213,7 +225,7 @@ export async function readGleanArtifact(
     return { ...facts(type), file: { bytes, mimeType, fileName: link?.name ?? artifactId } }
   }
 
-  document ??= await readDocument(mcp, location)
+  document ??= await readPage()
   const documentType = document.docType ?? versionType
   if (!TEXT_TYPES.has(documentType)) {
     const failure = history.failure ?? current?.failure

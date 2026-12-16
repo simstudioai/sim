@@ -450,6 +450,88 @@ describe('meetings', () => {
     })
   })
 
+  it('takes an attached part as absent only when its history says so', async () => {
+    glean.artifacts = [summaryPart(), { ...notesPart(), unlisted: true, pageless: true }]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: {
+        parts: {
+          summary: { markdown: SUMMARY_TEXT },
+          notes: { externalId: NOTES, markdown: 'Ask Kim about paint' },
+        },
+      },
+    })
+
+    glean.overrides.set('list_artifact_versions', ({ artifact_id }) =>
+      artifact_id === NOTES ? toolFailure('DOC_ID_NOT_FOUND') : undefined
+    )
+    const [alone] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(alone).parts).toEqual({
+      summary: expect.objectContaining({ externalId: SUMMARY }),
+    })
+  })
+
+  it('does not report a part gone, or drop it, when only its page is', async () => {
+    glean.artifacts = [summaryPart(), { ...notesPart(), unlisted: true, pageless: true }]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    glean.overrides.set('get_artifact_version', ({ artifact_id }) =>
+      artifact_id === NOTES ? toolText('something: else') : undefined
+    )
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'unexpected_shape',
+    })
+  })
+
+  it('leaves out a notes page that nobody wrote on', async () => {
+    glean.artifacts = [
+      summaryPart(),
+      { ...notesPart(), text: ' \n', unlisted: true, pageless: true },
+    ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    const result = await session.read(ref)
+
+    expect(asMeeting(ref).parts.notes?.externalId).toBe(NOTES)
+    expect(result).toMatchObject({ status: 'ok', item: { parts: { summary: {} } } })
+    expect(result).not.toHaveProperty('item.parts.notes.markdown')
+  })
+
+  it('joins a summary written a moment before its transcript was last touched', async () => {
+    glean.artifacts = [notesPart(), scribe(SUMMARY, '2026-03-02T10:30:08Z', 'Blue it is')]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const { refs } = await openSession().discover('meeting', {})
+
+    expect(refs.map((ref) => asMeeting(ref).parts)).toEqual([
+      {
+        summary: expect.objectContaining({ externalId: SUMMARY }),
+        notes: expect.objectContaining({ externalId: NOTES }),
+      },
+    ])
+  })
+
+  it('knows a summary without any heading by when it was made', async () => {
+    const plain = { ...summaryPart(), created: '2026-03-02T10:30:09Z', text: 'Blue it is' }
+    glean.artifacts = [plain]
+    glean.transcripts = [transcript([SUMMARY])]
+    const [alone] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(alone).parts).toEqual({
+      summary: expect.objectContaining({ externalId: SUMMARY }),
+    })
+
+    glean.artifacts = [{ ...plain, created: '2026-03-02T10:20:00Z' }]
+    const [midway] = (await openSession().discover('meeting', {})).refs
+    expect(asMeeting(midway).parts.summary).toBeUndefined()
+  })
+
   it('still lists an attached part that Glean cannot describe, and not as the summary', async () => {
     glean.artifacts = [summaryPart(), { ...notesPart(), unlisted: true }]
     glean.transcripts = [transcript([SUMMARY, NOTES])]

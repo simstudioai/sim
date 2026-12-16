@@ -48,7 +48,8 @@ const MAX_TOOL_PAGES = 50
 const TOOL_RETRY_DELAYS_MS = [1_000, 3_000]
 
 const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i
-const GONE = /\b(?:not found|does(?: not|n't) exist|no longer exists|(?:was|been) deleted)\b/i
+const GONE =
+  /(?:\b|_)not[ _]found\b|\b(?:does(?: not|n't) exist|no longer exists|(?:was|been) deleted)\b/i
 const BAD_ARGUMENTS = /parameter extraction failed|invalid (?:arguments|params)/i
 
 const blocksSchema = z.array(

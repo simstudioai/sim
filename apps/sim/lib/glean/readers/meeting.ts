@@ -30,8 +30,11 @@ const DAY_MS = 24 * 60 * MINUTE_MS
 const TRANSCRIPTS_PER_READ = 10
 const LOOKUPS_AT_ONCE = 4
 
-/** Glean opens the notes with the recording, so they are made within seconds of each other. */
-const NOTES_OPENED_WITHIN_MS = 5_000
+/**
+ * Glean opens the notes as the recording starts and writes the summary as it ends, each within
+ * seconds.
+ */
+const MADE_WITHIN_MS = 5_000
 /** The longest meeting whose notes and summary are joined by their title alone. */
 const LONGEST_MEETING_MS = 4 * 60 * MINUTE_MS
 /** The section every summary Glean writes has. */
@@ -99,20 +102,23 @@ function openedWithRecording(
   part: { createdAt?: Date },
   transcript: Recording | undefined
 ): boolean {
-  if (!transcript?.createdAt || !part.createdAt) return false
-  const gap = part.createdAt.getTime() - transcript.createdAt.getTime()
-  return Math.abs(gap) <= NOTES_OPENED_WITHIN_MS
+  return madeTogether(part.createdAt, transcript?.createdAt)
+}
+
+function madeTogether(one: Date | undefined, other: Date | undefined): boolean {
+  if (!one || !other) return false
+  return Math.abs(one.getTime() - other.getTime()) <= MADE_WITHIN_MS
 }
 
 /**
  * Says what a part with no partner is. People a meeting is shared with see its summary and never
  * its notes, so a part is the summary only when there is evidence for it, and the notes otherwise.
- * Reading the part in full can still show that such notes are the summary.
+ * One opened with the recording is the notes whatever it says. Without a transcript to tell the
+ * time by, reading the part in full can still show that such notes are the summary.
  */
 function loneMeeting(part: Part, transcript?: Transcript): MeetingParts {
-  return part.readsAsSummary && !openedWithRecording(part, transcript)
-    ? { summary: part }
-    : { notes: part }
+  const isSummary = part.readsAsSummary || madeTogether(part.createdAt, transcript?.updatedAt)
+  return isSummary && !openedWithRecording(part, transcript) ? { summary: part } : { notes: part }
 }
 
 /** The meetings in one transcript's parts: a single one when it is clear which part is which. */
@@ -120,7 +126,10 @@ function joinByTranscript(parts: Part[], transcript: Transcript): MeetingParts[]
   if (parts.length === 2) {
     const [first, second] = [...parts].sort((a, b) => timeOf(a) - timeOf(b))
     // The notes are opened as the meeting starts, and the summary is written once it has ended.
-    const writtenAfter = second.createdAt && second.createdAt >= transcript.updatedAt
+    const writtenAfter =
+      (second.createdAt && second.createdAt >= transcript.updatedAt) ||
+      (madeTogether(second.createdAt, transcript.updatedAt) &&
+        !openedWithRecording(second, transcript))
     if (openedWithRecording(first, transcript) && writtenAfter) {
       return [{ notes: first, summary: second }]
     }
@@ -384,9 +393,11 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         !(await (recordings ?? listRecordings())).some(
           (one) => titleKey(one.title) === titleKey(ref.title) && openedWithRecording(notes, one)
         )
+      // Glean keeps a notes page for every recording, written on or not.
+      const isBlank = summary !== undefined && notes?.part.markdown.trim() === ''
       const parts = isSummary
         ? partsOf(notes?.part, undefined)
-        : partsOf(summary?.part, notes?.part)
+        : partsOf(summary?.part, isBlank ? undefined : notes?.part)
       const madeAt = [summary?.createdAt, notes?.createdAt]
         .filter(isDefined)
         .sort((a, b) => a.getTime() - b.getTime())[0]
