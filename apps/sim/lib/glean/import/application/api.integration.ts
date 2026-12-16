@@ -4,7 +4,16 @@
  * anything of anyone else's.
  */
 import { db } from '@sim/db'
-import { auditLog, folder, organization, permissions, sourceImportItem } from '@sim/db/schema'
+import {
+  auditLog,
+  folder,
+  organization,
+  permissions,
+  simLink,
+  sourceImportItem,
+  workspaceFiles,
+} from '@sim/db/schema'
+import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,13 +41,15 @@ import {
   document,
   FakeGlean,
   filesIn,
+  importOf,
+  itemsOf,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
 import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
 import type { GleanReport } from '@/lib/glean/import/report'
 import type { GleanMeetingItem } from '@/lib/glean/types'
-import { addMember } from '@/lib/meetings/fixtures.test-helpers'
+import { addMeeting, addMember, backdate } from '@/lib/meetings/fixtures.test-helpers'
 import { updateWorkspaceFileContent } from '@/lib/uploads/contexts/workspace/file-manager'
 import * as membersRoute from '@/app/api/organizations/[id]/glean-import/adoption/members/route'
 import * as remindersRoute from '@/app/api/organizations/[id]/glean-import/adoption/reminders/route'
@@ -567,6 +578,106 @@ describe('what is another person’s', () => {
     const stranger = await addPerson()
     for (const handler of [importRoute.GET, reportRoute.GET]) {
       expect((await call(stranger.userId, handler)).status).toBe(404)
+    }
+  })
+})
+
+describe('what the person deleted in Sim', () => {
+  it('is not told as imported, before any import notices it, until they restore it', async () => {
+    glean.items = ['a', 'b', 'c'].map((id) => document(id))
+    await preview()
+    await importAll()
+    const { a } = await itemsOf(person)
+    const artifacts = async () => {
+      const { report } = await ok<{ report: { sections: GleanReport['sections'] } }>(
+        call(person.userId, reportRoute.GET)
+      )
+      return report.sections.find(({ section }) => section === 'artifact')
+    }
+    const listed = async (filter: string) =>
+      (await list(`section=artifact&filter=${filter}`)).items.map(({ title, status }) => ({
+        title,
+        status,
+      }))
+    const setDeleted = (deletedAt: Date | null) =>
+      db
+        .update(workspaceFiles)
+        .set({ deletedAt })
+        .where(eq(workspaceFiles.id, a.simObjectId ?? ''))
+    expect(await artifacts()).toMatchObject({ imported: 3, importedSelected: 3, deletedInSim: 0 })
+
+    await setDeleted(new Date())
+    expect(await artifacts()).toMatchObject({
+      selected: 3,
+      imported: 2,
+      importedSelected: 2,
+      deletedInSim: 1,
+    })
+    expect(await listed('deleted_in_sim')).toEqual([{ title: a.title, status: 'deleted_in_sim' }])
+    expect(await listed('imported')).toHaveLength(2)
+
+    await db
+      .update(sourceImportItem)
+      .set({ status: 'deleted_in_sim' })
+      .where(eq(sourceImportItem.id, a.id))
+    expect(await artifacts(), 'noticed by an import').toMatchObject({
+      imported: 2,
+      deletedInSim: 1,
+    })
+    await db.update(sourceImportItem).set({ selected: false }).where(eq(sourceImportItem.id, a.id))
+    expect(await artifacts(), 'not picked any more').toMatchObject({ imported: 2, deletedInSim: 0 })
+
+    await setDeleted(null)
+    expect(await artifacts()).toMatchObject({ imported: 3, importedSelected: 2, deletedInSim: 0 })
+    expect(await listed('deleted_in_sim')).toEqual([])
+  })
+
+  it('is looked up among meetings and links too', async () => {
+    await preview()
+    const { id: importId } = await importOf(person)
+    const { organizationId, userId } = person
+    const meetingIds = [await addMeeting(person), await addMeeting(person)]
+    await backdate(meetingIds[0], { deletedAt: new Date() })
+    const linkId = generateId()
+    const name = { name: linkId, normalizedName: linkId, url: 'https://example.test/' }
+    await db.insert(simLink).values({ id: linkId, organizationId, createdBy: userId, ...name })
+    const record = (
+      kind: 'meeting' | 'go_link',
+      simObjectType: 'meeting' | 'sim_link',
+      simObjectId: string
+    ): typeof sourceImportItem.$inferInsert => ({
+      id: generateId(),
+      importId,
+      kind,
+      section: kind,
+      externalId: simObjectId,
+      ...(kind === 'meeting' && { summaryExternalId: simObjectId }),
+      versionKey: '1',
+      handledVersionKey: '1',
+      title: simObjectId,
+      ownedByCaller: true,
+      selected: true,
+      status: 'imported',
+      simObjectType,
+      simObjectId,
+      simRevision: '1',
+      sortAt: new Date(),
+    })
+    await db
+      .insert(sourceImportItem)
+      .values([
+        ...meetingIds.map((id) => record('meeting', 'meeting', id)),
+        record('go_link', 'sim_link', linkId),
+        record('go_link', 'sim_link', generateId()),
+      ])
+
+    const { report } = await ok<{ report: { sections: GleanReport['sections'] } }>(
+      call(person.userId, reportRoute.GET)
+    )
+    for (const section of ['meeting', 'go_link']) {
+      expect(report.sections).toContainEqual(
+        expect.objectContaining({ section, imported: 1, deletedInSim: 1 })
+      )
     }
   })
 })

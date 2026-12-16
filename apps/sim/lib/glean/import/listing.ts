@@ -13,7 +13,12 @@ import {
   searchFilter,
   textKey,
 } from '@/lib/api/list-query'
-import { type GleanImportActor, itemFailed, itemMatches } from '@/lib/glean/import/conditions'
+import {
+  type GleanImportActor,
+  itemFailed,
+  itemMatches,
+  itemStatusNow,
+} from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
 
@@ -29,6 +34,7 @@ const columns = {
   sourceUrl: sourceImportItem.sourceUrl,
   selected: sourceImportItem.selected,
   status: sourceImportItem.status,
+  statusNow: itemStatusNow,
   goneAt: sourceImportItem.goneAt,
   failed: itemFailed,
   reason: sourceImportItem.reason,
