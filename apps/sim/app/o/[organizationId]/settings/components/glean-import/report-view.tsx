@@ -47,12 +47,21 @@ interface ProblemItemsProps {
   section: ImportedSection
   problem: (typeof PROBLEMS)[number] | typeof KEPT
   asOf: string
+  /** Glean has shut off, so nothing in it can be opened. */
+  isOver: boolean
   /** Null where trying again cannot work now. */
   onRetry: ((id: string) => void) | null
 }
 
 /** The items of one type that share an outcome, each with its reason. */
-function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
+function ProblemItems({
+  organizationId,
+  section,
+  problem,
+  asOf,
+  isOver,
+  onRetry,
+}: ProblemItemsProps) {
   const filter: GleanImportItemsQuery['filter'] = problem.filter
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
   const items = list.data?.pages.flatMap((page) => page.items)
@@ -87,7 +96,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
-            {item.sourceUrl && (
+            {item.sourceUrl && !item.gone && !isOver && (
               <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
                 Open in Glean
               </ChipLink>
@@ -249,6 +258,7 @@ export function ReportView({
                 section={section}
                 problem={KEPT}
                 asOf={asOf}
+                isOver={isOver}
                 onRetry={null}
               />
             ))}
@@ -271,6 +281,7 @@ export function ReportView({
                 section={section}
                 problem={problem}
                 asOf={asOf}
+                isOver={isOver}
                 onRetry={onRetry && ((id) => onRetry([id]))}
               />
             ))}
