@@ -51,19 +51,22 @@ interface DefaultMemberLimitContentProps {
 
 /**
  * Mounted per open, so the draft is seeded only from a value fetched successfully since opening:
- * a cached default may be stale, and saving a stale draft would undo another admin's change. A
- * failed fetch keeps the form disabled, with a retry, even when older cached data exists.
+ * a cached default may be stale, and saving a stale draft would undo another admin's change.
+ * Once seeded the form never remounts, so a later refetch (after a failed save, say) keeps the
+ * draft; a failed fetch shows its error with Retry and keeps Save off until one succeeds.
  */
 function DefaultMemberLimitContent({ organizationId, onClose }: DefaultMemberLimitContentProps) {
-  const { data, error, isError, isFetching, isFetchedAfterMount, refetch } =
+  const [openedAt] = useState(Date.now)
+  const { data, dataUpdatedAt, error, isError, isFetching, refetch } =
     useOrganizationDefaultMemberUsageLimit(organizationId)
-  const loaded = isFetchedAfterMount && !isFetching && !isError && data !== undefined
+  /** Only grows: data fetched since opening stays fetched since opening. */
+  const seeded = data !== undefined && dataUpdatedAt >= openedAt
 
   return (
     <DefaultMemberLimitForm
-      key={loaded ? 'ready' : 'loading'}
+      key={seeded ? 'ready' : 'loading'}
       organizationId={organizationId}
-      savedLimit={loaded ? data.creditLimit : undefined}
+      savedLimit={seeded ? data.creditLimit : undefined}
       loadError={
         isError && !isFetching ? getErrorMessage(error, 'Failed to load the default limit') : null
       }
@@ -150,7 +153,7 @@ function DefaultMemberLimitForm({
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,
-          disabled: !isValid || !isDirty || isSaving || isLoading,
+          disabled: !isValid || !isDirty || isSaving || isLoading || loadError !== null,
         }}
       />
     </>

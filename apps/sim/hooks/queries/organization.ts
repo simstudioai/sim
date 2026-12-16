@@ -426,7 +426,7 @@ export function useUpdateOrganizationDefaultMemberUsageLimit() {
         body: { creditLimit },
       })
     },
-    onSettled: (_data, _error, variables) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.defaultMemberUsageLimit(variables.orgId),
       })
