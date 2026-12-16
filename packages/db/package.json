@@ -41,6 +41,10 @@
       "types": "./sealed-json.ts",
       "default": "./sealed-json.ts"
     },
+    "./sealed-json-backfill": {
+      "types": "./sealed-json-backfill.ts",
+      "default": "./sealed-json-backfill.ts"
+    },
     "./legacy-owner-claim-offers": {
       "types": "./legacy-owner-claim-offers.ts",
       "default": "./legacy-owner-claim-offers.ts"
@@ -75,6 +79,7 @@
     "db:reconcile-workspace-storage": "bun --env-file=.env run ./scripts/reconcile-workspace-storage.ts",
     "db:backfill-issued-subscription-offers": "bun --env-file=.env run ./scripts/backfill-issued-subscription-offers.ts",
     "db:seal-account-tokens": "bun --env-file=.env run ./scripts/seal-account-tokens.ts",
+    "db:seal-workflow-secrets": "bun --env-file=.env run ./scripts/seal-workflow-secrets.ts",
     "db:purge-search-projection": "bun --no-env-file ./scripts/purge-search-projection.ts",
     "db:studio": "bunx drizzle-kit studio --config=./drizzle.config.ts",
     "test": "vitest run",

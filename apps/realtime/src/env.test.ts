@@ -28,13 +28,25 @@ describe('realtime environment', () => {
   })
 
   it.each([
+    ['missing', undefined],
     ['not hex', 'not-a-hex-key'],
     ['base64', 'q2VjcmV0LWtleS1vZi10aGlydHktdHdvLWJ5dGVzLWxvbmc='],
-    ['a trailing newline', `${'a'.repeat(64)}\n`],
     ['empty', ''],
-  ])('starts with a malformed ENCRYPTION_KEY (%s), treating it as unusable', async (_, value) => {
-    const { env } = await loadEnv({ ENCRYPTION_KEY: value })
-    expect(env.ENCRYPTION_KEY).toBeUndefined()
+  ])(
+    'refuses to start without a usable ENCRYPTION_KEY (%s) while sealing is on',
+    async (_, value) => {
+      await expect(
+        loadEnv({ ENCRYPTION_KEY: value, ENCRYPT_WORKFLOW_SECRETS: undefined })
+      ).rejects.toThrow(/ENCRYPTION_KEY/)
+    }
+  )
+
+  it('starts without a usable key once workflow secret sealing is turned off', async () => {
+    const { env } = await loadEnv({
+      ENCRYPTION_KEY: 'not-a-hex-key',
+      ENCRYPT_WORKFLOW_SECRETS: 'false',
+    })
+    expect(env.ENCRYPT_WORKFLOW_SECRETS).toBe('false')
   })
 
   it('keeps a 64-hex ENCRYPTION_KEY', async () => {

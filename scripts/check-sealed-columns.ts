@@ -42,7 +42,7 @@ const SKIPPED_FILES = new Set([
 ])
 /** Files that read the stored form on purpose, so only `raw-column-name` skips them. */
 const STORED_FORM_READERS =
-  /(?:\.test\.tsx?|\.integration\.ts|\/scripts\/test-[\w-]+-e2e\.ts)$|^packages\/db\/script-migrations\/0037_seal_account_tokens\.ts$/
+  /(?:\.test\.tsx?|\.integration\.ts|\/scripts\/test-[\w-]+-e2e\.ts)$|^packages\/db\/script-migrations\/(?:0037_seal_account_tokens|0040_seal_id_tokens_and_inbox_secrets)\.ts$/
 const SCAN_DIRS = ['apps', 'packages', 'scripts']
 const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist', 'build', 'out'])
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts)$/

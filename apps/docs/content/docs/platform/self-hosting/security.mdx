@@ -58,6 +58,17 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
 
 Sealing limits which releases you can roll back to, and opting out does not unseal stored tokens; see [v0.9.81](/platform/self-hosting/upgrades#v0981) and [v0.9.33](/platform/self-hosting/upgrades#v0933) in Upgrades.
 
+### Workflow secret sealing
+
+Secrets typed into workflow fields (API keys, bot tokens, passwords), webhook trigger configs, connected-account id tokens, and inbox signing secrets are sealed at rest with `ENCRYPTION_KEY` the same way. Values that only reference an environment variable (`{{MY_KEY}}`) are stored as written.
+
+- **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. The app, realtime, and background workers each log `Workflow secret sealing: enabled` with a key id at startup.
+- **Realtime needs the app's `ENCRYPTION_KEY`** and refuses to start without a usable one while sealing is on.
+- **Values stored earlier**: id tokens, inbox secrets, and webhook configs are sealed during `migrate`. Workflow fields, deployment versions, paused runs, and run snapshots are large, so seal them with `bun run db:seal-workflow-secrets --target <table> --expect-key-id <id>` from `packages/db`, once every app, realtime, and worker runs a release that reads sealed values. Each run is resumable with `--after-id`, and `--unseal` reverses it.
+- **Opt out** with `ENCRYPT_WORKFLOW_SECRETS=false` on the app, realtime, background workers, and migrations container. New writes are then stored as typed; sealed values stay readable.
+
+Never roll back below [v0.9.82](/platform/self-hosting/upgrades#v0983) once workflow secrets are sealed.
+
 ## Verify the chart [#verify-the-chart]
 
 Published charts carry Sigstore keyless signatures and build-provenance attestations in the registry. With cosign 3.0 or later:

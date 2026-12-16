@@ -157,7 +157,7 @@ function desired(withAlternate = true) {
 describe('the stored fingerprint across turning sealing on and off', () => {
   it('stays the unkeyed fingerprint earlier releases stored while sealing is off', () => {
     const { unkeyed } = fingerprintsWhileSealing()
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     expect(fingerprintDesiredWebhookRegistration(identity).value).toBe(unkeyed)
     vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
     expect(fingerprintDesiredWebhookRegistration(identity)).toEqual({
@@ -185,7 +185,7 @@ describe('the stored fingerprint across turning sealing on and off', () => {
 
   it('keeps a keyed row on a redeploy after sealing is turned off', async () => {
     const { keyed, unkeyed } = fingerprintsWhileSealing()
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     const rowId = await insertActiveRow({
       fingerprint: keyed,
       providerConfig: { ...identity.desiredConfig },

@@ -1,0 +1,280 @@
+import * as schema from '@sim/db/schema'
+import { pausedExecutions, workflowBlocks, workflowDeploymentVersion } from '@sim/db/schema'
+import { SEALED_JSON_CONTEXT } from '@sim/db/sealed-json'
+import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
+import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
+import { seal, sealingKeyId } from '@sim/security/encryption'
+import { generateId } from '@sim/utils/id'
+import { eq } from 'drizzle-orm'
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
+import postgres, { type Sql } from 'postgres'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const databaseUrl = readTestDatabaseUrl()
+const KEY_HEX = 'f'.repeat(64)
+const KEY = Buffer.from(KEY_HEX, 'hex')
+const KEY_ID = sealingKeyId(KEY)
+const OTHER_KEY = Buffer.from('1'.repeat(64), 'hex')
+const TABLES = ['workflow_blocks', 'workflow_deployment_version', 'paused_executions'] as const
+
+const OPENAI_KEY = 'sk-test-backfill-0123456789'
+const REDIS_URL = 'redis://default:hunter2@cache.internal:6379'
+
+/**
+ * The resumable sealed-JSON backfill (SIM-1390/SIM-1392) against copies of the real tables in an
+ * isolated schema, with rows written as earlier releases stored them (plaintext).
+ */
+describe('backfilling sealed JSON columns', () => {
+  let sql: Sql
+  let admin: Sql
+  let db: PostgresJsDatabase<typeof schema>
+  const schemaName = `sealed_backfill_${generateId().replaceAll('-', '')}`
+
+  beforeAll(async () => {
+    admin = postgres(databaseUrl, { max: 1, onnotice: () => undefined })
+    await admin.unsafe(`CREATE SCHEMA "${schemaName}"`)
+    for (const table of TABLES) {
+      await admin.unsafe(
+        `CREATE TABLE "${schemaName}"."${table}" (LIKE public."${table}" INCLUDING DEFAULTS)`
+      )
+      const required = await admin<{ column_name: string }[]>`
+        SELECT column_name FROM information_schema.columns
+        WHERE table_schema = ${schemaName} AND table_name = ${table}
+          AND is_nullable = 'NO' AND column_default IS NULL AND column_name <> 'id'`
+      for (const { column_name } of required) {
+        await admin.unsafe(
+          `ALTER TABLE "${schemaName}"."${table}" ALTER COLUMN "${column_name}" DROP NOT NULL`
+        )
+      }
+    }
+    sql = postgres(databaseUrl, {
+      max: 2,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    db = drizzle(sql, { schema })
+  })
+
+  afterAll(async () => {
+    await sql?.end()
+    if (admin) {
+      await admin.unsafe(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`)
+      await admin.end()
+    }
+  })
+
+  beforeEach(async () => {
+    vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
+    await sql.unsafe(`TRUNCATE ${TABLES.join(', ')}`)
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  const agentDraft = () => ({
+    apiKey: { id: 'apiKey', type: 'short-input', value: OPENAI_KEY },
+    systemPrompt: { id: 'systemPrompt', type: 'long-input', value: 'Be brief.' },
+  })
+  const redisDraft = () => ({ url: { id: 'url', type: 'short-input', value: REDIS_URL } })
+
+  /** Writes a draft block as an earlier release stored it, past the column codec. */
+  async function insertLegacyBlock(type: string, subBlocks: unknown) {
+    const id = generateId()
+    await sql`INSERT INTO workflow_blocks (id, workflow_id, type, name, position_x, position_y, sub_blocks)
+      VALUES (${id}, 'wf', ${type}, 'Block', 0, 0, ${JSON.stringify(subBlocks)}::jsonb)`
+    return id
+  }
+
+  async function storedBlock(id: string) {
+    const [row] = await sql<
+      { text: string }[]
+    >`SELECT sub_blocks::text AS text FROM workflow_blocks WHERE id = ${id}`
+    return row.text
+  }
+
+  async function readBlock(id: string) {
+    const [row] = await db.select().from(workflowBlocks).where(eq(workflowBlocks.id, id))
+    return row.subBlocks
+  }
+
+  const sealBlocks = (overrides = {}) =>
+    backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+      ...overrides,
+    })
+
+  it('seals every legacy row by its block type across batches, and readers see what was typed', async () => {
+    const agent = await insertLegacyBlock('agent', agentDraft())
+    const redis = await insertLegacyBlock('redis', redisDraft())
+    const http = await insertLegacyBlock('api', {
+      url: { id: 'url', type: 'short-input', value: 'https://example.com' },
+    })
+
+    const result = await sealBlocks({ batchSize: 1 })
+
+    expect(result).toMatchObject({ scanned: 3, pending: 2, updated: 2, foreignKey: 0, done: true })
+    expect(await storedBlock(agent)).not.toContain(OPENAI_KEY)
+    expect(await storedBlock(redis)).not.toContain('hunter2')
+    expect(await storedBlock(http)).toContain('https://example.com')
+    expect(await readBlock(agent)).toEqual(agentDraft())
+    expect(await readBlock(redis)).toEqual(redisDraft())
+  })
+
+  it('rewrites nothing on a rerun, and nothing in a dry run', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const dryRun = await sealBlocks({ dryRun: true })
+    expect(dryRun).toMatchObject({ pending: 1, updated: 0 })
+    expect(await storedBlock(id)).toContain(OPENAI_KEY)
+
+    await sealBlocks()
+    const sealed = await storedBlock(id)
+    const rerun = await sealBlocks()
+
+    expect(rerun).toMatchObject({ pending: 0, updated: 0 })
+    expect(await storedBlock(id)).toBe(sealed)
+  })
+
+  it('does not overwrite a row a concurrent writer changed after the pass read it', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const edited = { ...agentDraft(), systemPrompt: { id: 'systemPrompt', value: 'Edited.' } }
+    const racing = new Proxy(sql, {
+      get(target, property, receiver) {
+        if (property !== 'begin') return Reflect.get(target, property, receiver)
+        return async (...args: Parameters<Sql['begin']>) => {
+          await target`UPDATE workflow_blocks SET sub_blocks = ${JSON.stringify(edited)}::jsonb WHERE id = ${id}`
+          return Reflect.apply(target.begin, target, args)
+        }
+      },
+    })
+
+    const result = await backfillSealedJsonColumn(racing, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+
+    expect(result).toMatchObject({ pending: 1, updated: 0 })
+    expect(JSON.parse(await storedBlock(id))).toEqual(edited)
+  })
+
+  it('skips and counts a row holding a value sealed under another key', async () => {
+    const foreign = seal(JSON.stringify('k'), OTHER_KEY, SEALED_JSON_CONTEXT)
+    const id = await insertLegacyBlock('agent', {
+      ...agentDraft(),
+      botToken: { id: 'botToken', value: foreign },
+    })
+
+    const result = await sealBlocks()
+
+    expect(result).toMatchObject({ foreignKey: 1, updated: 0 })
+    expect(await storedBlock(id)).toContain(OPENAI_KEY)
+  })
+
+  it('refuses to start under a key other than the expected one', async () => {
+    await expect(sealBlocks({ expectedKeyId: 'ffffffff' })).rejects.toThrow(/key id/)
+  })
+
+  it('stops at its deadline and resumes after the id it returned', async () => {
+    const ids = [
+      await insertLegacyBlock('agent', agentDraft()),
+      await insertLegacyBlock('agent', agentDraft()),
+    ].sort()
+
+    const first = await sealBlocks({ batchSize: 1, deadline: 0 })
+    expect(first).toMatchObject({ done: false, scanned: 1, lastId: ids[0] })
+    expect(await storedBlock(ids[1])).toContain(OPENAI_KEY)
+
+    const second = await sealBlocks({ afterId: first.lastId })
+    expect(second).toMatchObject({ done: true, updated: 1 })
+    expect(await storedBlock(ids[1])).not.toContain(OPENAI_KEY)
+  })
+
+  it('unseals back to what readers see, and seals again from there', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    await sealBlocks()
+
+    const unsealed = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
+      mode: 'unseal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+
+    expect(unsealed).toMatchObject({ updated: 1 })
+    expect(JSON.parse(await storedBlock(id))).toEqual(agentDraft())
+    expect((await sealBlocks()).updated).toBe(1)
+    expect(await readBlock(id)).toEqual(agentDraft())
+  })
+
+  it('seals a deployment version state (json) by each block type', async () => {
+    const id = generateId()
+    const state = {
+      blocks: {
+        a: { id: 'a', type: 'agent', subBlocks: agentDraft() },
+        r: { id: 'r', type: 'redis', subBlocks: redisDraft() },
+      },
+      edges: [],
+    }
+    await sql`INSERT INTO workflow_deployment_version (id, workflow_id, version, state)
+      VALUES (${id}, 'wf', 1, ${JSON.stringify(state)}::text::json)`
+
+    await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.deployment_versions, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+
+    const [stored] =
+      await sql`SELECT state::text AS text FROM workflow_deployment_version WHERE id = ${id}`
+    const [row] = await db
+      .select()
+      .from(workflowDeploymentVersion)
+      .where(eq(workflowDeploymentVersion.id, id))
+    expect(stored.text).not.toContain(OPENAI_KEY)
+    expect(stored.text).not.toContain('hunter2')
+    expect(row.state).toEqual(state)
+  })
+
+  it('seals live paused runs first, leaving finished ones for the full pass', async () => {
+    const snapshot = (key: string) => ({
+      triggerIds: ['t'],
+      snapshot: JSON.stringify({
+        workflow: {
+          blocks: [{ id: 'a', metadata: { id: 'agent' }, config: { params: { apiKey: key } } }],
+        },
+      }),
+    })
+    const insert = async (status: string, key: string) => {
+      const id = generateId()
+      await sql`INSERT INTO paused_executions (id, workflow_id, execution_id, execution_snapshot,
+        pause_points, total_pause_count, status)
+        VALUES (${id}, 'wf', ${generateId()}, ${JSON.stringify(snapshot(key))}::jsonb, '{}'::jsonb, 1, ${status})`
+      return id
+    }
+    const live = await insert('paused', 'live-key-123')
+    const done = await insert('fully_resumed', 'done-key-456')
+    const stored = async (id: string) =>
+      (
+        await sql`SELECT execution_snapshot::text AS text FROM paused_executions WHERE id = ${id}`
+      )[0].text as string
+
+    await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.live_paused_executions, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+    expect(await stored(live)).not.toContain('live-key-123')
+    expect(await stored(done)).toContain('done-key-456')
+
+    await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.paused_executions, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+    const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, done))
+    expect(await stored(done)).not.toContain('done-key-456')
+    expect(row.executionSnapshot).toEqual(snapshot('done-key-456'))
+  })
+})

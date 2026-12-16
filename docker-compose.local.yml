@@ -109,6 +109,7 @@ services:
       # opts out here and on the app.
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-0000000000000000000000000000000000000000000000000000000000000000}
       - ENCRYPT_ACCOUNT_TOKENS=${ENCRYPT_ACCOUNT_TOKENS:-}
+      - ENCRYPT_WORKFLOW_SECRETS=${ENCRYPT_WORKFLOW_SECRETS:-}
     depends_on:
       db:
         condition: service_healthy

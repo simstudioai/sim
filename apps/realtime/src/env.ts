@@ -1,8 +1,7 @@
 import type { DeploymentSettingKeyFor } from '@sim/deployment-config/deployment-settings'
 import { getRedisConfigurationError } from '@sim/deployment-config/env-capabilities'
-import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey } from '@sim/security/encryption'
-import { isTruthyEnv } from '@sim/utils/coerce'
+import { isFalsyEnv, isTruthyEnv } from '@sim/utils/coerce'
 import { isSimHostedHostname } from '@sim/utils/site'
 import { stripTrailingSlashes } from '@sim/utils/string'
 import { z } from 'zod'
@@ -18,14 +17,11 @@ const deploymentSettings = {
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /**
-   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`). A value that
-   * is not 64 hex characters is unusable rather than fatal, as on the app: realtime starts, warns
-   * once, and only a read of a sealed value fails.
+   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`): every
+   * workflow read opens them, so realtime refuses to start without a usable one while sealing is
+   * on. With `ENCRYPT_WORKFLOW_SECRETS` turned off a missing or malformed key is tolerated.
    */
-  ENCRYPTION_KEY: z
-    .string()
-    .optional()
-    .transform((value) => (isHexEncryptionKey(value) ? value : undefined)),
+  ENCRYPTION_KEY: z.string().optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
 } satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>
@@ -34,6 +30,8 @@ const EnvSchema = z
   .object({
     ...deploymentSettings,
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    /** `false` turns workflow secret sealing off, as on the app; see `ENCRYPTION_KEY`. */
+    ENCRYPT_WORKFLOW_SECRETS: z.string().optional(),
     DATABASE_URL_REALTIME: z.string().url().optional(),
     DATABASE_REPLICA_URL_REALTIME: z.string().url().optional(),
     /** Deprecated name for TRUSTED_ORIGINS; both are read. */
@@ -49,6 +47,17 @@ const EnvSchema = z
   .superRefine((values, ctx) => {
     const redisError = getRedisConfigurationError(values)
     if (redisError) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redisError })
+    if (
+      !isFalsyEnv(values.ENCRYPT_WORKFLOW_SECRETS) &&
+      !isHexEncryptionKey(values.ENCRYPTION_KEY)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ENCRYPTION_KEY'],
+        message:
+          "ENCRYPTION_KEY must be the app's 64-hex-character key: realtime opens workflow secrets sealed with it (ENCRYPT_WORKFLOW_SECRETS=false opts out)",
+      })
+    }
   })
 
 function parseEnv() {
@@ -61,12 +70,6 @@ function parseEnv() {
 }
 
 export const env = parseEnv()
-
-if (process.env.ENCRYPTION_KEY && !env.ENCRYPTION_KEY) {
-  createLogger('RealtimeEnv').warn(
-    'ENCRYPTION_KEY is not 64 hex characters; sealed workflow secrets will not open'
-  )
-}
 
 export const isProd = env.NODE_ENV === 'production'
 

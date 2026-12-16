@@ -117,7 +117,7 @@ export class SnapshotService {
   }
 
   /** The state's hash in the form to store, and its other form (`storedDigest`). */
-  private computeStateDigest(state: WorkflowState): StoredDigest {
+  computeStateDigest(state: WorkflowState): StoredDigest {
     return storedDigest(normalizedStringify(normalizeWorkflowState(state)), 'execution-snapshot')
   }
 

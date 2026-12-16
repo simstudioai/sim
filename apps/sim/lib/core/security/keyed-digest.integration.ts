@@ -89,7 +89,7 @@ describe('the digest form', () => {
   it('is the unkeyed sha256 while sealing is off or no key is usable', () => {
     vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
     const sealing = storedDigest('state', 'execution-snapshot')
-    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', undefined)
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
     const off = storedDigest('state', 'execution-snapshot')
     vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'true')
     vi.stubEnv('ENCRYPTION_KEY', 'not-a-hex-key')
@@ -109,10 +109,10 @@ describe('execution snapshots across the switch', () => {
     async (first, second) => {
       const workflowId = await insertWorkflow()
       const state = workflowState('sk-test-snapshot-key-1234567890')
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', first === 'on' ? 'true' : undefined)
+      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', first === 'on' ? 'true' : 'false')
       const stored = await snapshotService.resolveSnapshot(workflowId, state, { fresh: true })
 
-      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', second === 'on' ? 'true' : undefined)
+      vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', second === 'on' ? 'true' : 'false')
       const resolved = await snapshotService.resolveSnapshot(workflowId, state, { fresh: true })
 
       const rows = await db

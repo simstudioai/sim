@@ -230,10 +230,10 @@ export const account = pgTable(
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
     /**
-     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
-     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     * The provider's OIDC id token, sealed at rest. Shopify keeps its shop domain here, the value its
+     * tools receive as `idToken`; installs are looked up by `tenant_domain`.
      */
-    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    idToken: sealedText('account', 'id_token'),
     /**
      * The provider tenant's host the account is bound to, for a provider that addresses each
      * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
@@ -10075,8 +10075,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
-  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
+  /** The AgentMail signing secret, sealed at rest. */
+  secret: sealedText('mothership_inbox_webhook', 'secret').notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 

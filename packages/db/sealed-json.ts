@@ -1,7 +1,7 @@
 import { readEncryptionKey } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
 import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
-import { isTruthyEnv } from '@sim/utils/coerce'
+import { isFalsyEnv } from '@sim/utils/coerce'
 import { customType } from 'drizzle-orm/pg-core'
 import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
 
@@ -131,16 +131,16 @@ function openPausedSnapshot(seed: unknown): unknown {
   return opened === snapshot ? seed : { ...seed, snapshot: opened }
 }
 
-const OPTED_IN_REASON = 'ENCRYPT_WORKFLOW_SECRETS is not set to true'
+const OPTED_OUT_REASON = 'ENCRYPT_WORKFLOW_SECRETS turns it off'
 const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 /**
- * Why this process writes workflow secrets unsealed, or null when it seals them. Sealing writes is
- * opt-in with `ENCRYPT_WORKFLOW_SECRETS=true` for one release, so every reader (app, realtime,
- * background workers) can open envelopes before any writer stores one; reads open them regardless.
+ * Why this process writes workflow secrets unsealed, or null when it seals them. Sealing is on
+ * whenever `ENCRYPTION_KEY` is a usable 64-character hex key, unless `ENCRYPT_WORKFLOW_SECRETS`
+ * opts out with `false`, `0`, `no` or `off`. Reads open sealed values regardless.
  */
 export function workflowSecretSealingDisabledReason(): string | null {
-  if (!isTruthyEnv(process.env.ENCRYPT_WORKFLOW_SECRETS)) return OPTED_IN_REASON
+  if (isFalsyEnv(process.env.ENCRYPT_WORKFLOW_SECRETS)) return OPTED_OUT_REASON
   return isHexEncryptionKey(process.env.ENCRYPTION_KEY) ? null : UNUSABLE_KEY_REASON
 }
 
@@ -223,4 +223,30 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
       return shape === 'pausedSnapshot' ? openPausedSnapshot(opened) : opened
     },
   })(name)
+}
+
+/**
+ * `value` (a column's stored JSON) with its literal secrets sealed under `key`, for a backfill that
+ * writes past the column codec. `blockType` names a `workflow_blocks` row's block, as
+ * {@link sealBlockSubBlocks} does. Returns `value` itself when nothing needs sealing.
+ */
+export function sealStoredJson(
+  value: unknown,
+  shape: SecretLeafShape,
+  key: Buffer,
+  blockType?: string
+): unknown {
+  const sealLeaf = leafSealer(key)
+  return shape === 'subBlocks' && blockType !== undefined
+    ? sealSubBlocks(value, blockType, sealLeaf)
+    : sealSecretLeaves(value, shape, sealLeaf)
+}
+
+/**
+ * `value` (a column's stored JSON) with every sealed leaf opened, as the column reads it, for a
+ * backfill's rollback (`unseal`).
+ */
+export function openStoredJsonForShape(value: unknown, shape: SecretLeafShape): unknown {
+  const opened = openStoredJson(value)
+  return shape === 'pausedSnapshot' ? openPausedSnapshot(opened) : opened
 }
