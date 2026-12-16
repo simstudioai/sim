@@ -2528,6 +2528,15 @@ export const organization = pgTable('organization', {
    * more and leaves existing member workspaces in place.
    */
   memberWorkspacesEnabled: boolean('member_workspaces_enabled').notNull().default(false),
+  /**
+   * Whether owners and admins get a monthly email listing the workspaces nobody has visited or
+   * run anything in for 90 days. Nothing is changed automatically.
+   */
+  inactiveWorkspaceReportEnabled: boolean('inactive_workspace_report_enabled')
+    .notNull()
+    .default(false),
+  /** When the monthly report was last claimed for sending, so each month sends it once. */
+  inactiveWorkspaceReportSentAt: timestamp('inactive_workspace_report_sent_at'),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),
@@ -3317,6 +3326,13 @@ export const workspace = pgTable(
      * moves this entire total old payer -> new payer in the same transaction.
      */
     storageUsedBytes: bigint('storage_used_bytes', { mode: 'number' }).notNull().default(0),
+    /**
+     * When a run in this workspace last settled, to within an hour: stamped at most once an hour,
+     * so it costs a run nothing most of the time. Unlike `workflow.last_run_at` and the activity
+     * rollup it survives deleted workflows and log retention. Null until a run after it was added;
+     * the inactive workspace report reads it alongside those older signals, so no backfill.
+     */
+    lastRunAt: timestamp('last_run_at'),
     allowPersonalApiKeys: boolean('allow_personal_api_keys').notNull().default(true),
     inboxEnabled: boolean('inbox_enabled').notNull().default(false),
     inboxAddress: text('inbox_address'),
