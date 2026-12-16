@@ -26,4 +26,35 @@ describe('managed MCP connectors', () => {
   ])('rejects a noncanonical Databricks MCP URL: %s', (url) => {
     expect(() => requireManagedMcpConnectorUrl('databricks', url)).toThrow()
   })
+
+  it.each([
+    ['https://fixture-be.glean.com/mcp/default', 'https://fixture-be.glean.com/mcp/default'],
+    ['https://fixture-be.glean.com/mcp/sim-import/', 'https://fixture-be.glean.com/mcp/sim-import'],
+    [
+      'https://FIXTURE-be.Glean.com/mcp/managed/tool_set',
+      'https://fixture-be.glean.com/mcp/managed/tool_set',
+    ],
+  ])('accepts a Glean tenant MCP URL: %s', (url, canonical) => {
+    expect(requireManagedMcpConnectorUrl('glean', url)).toBe(canonical)
+  })
+
+  it.each([
+    undefined,
+    'http://fixture-be.glean.com/mcp/default',
+    'https://fixture-be.glean.com.example.test/mcp/default',
+    'https://glean.com.example.test/mcp/default',
+    'https://example.test/mcp/default?host=fixture-be.glean.com',
+    'https://.glean.com/mcp/default',
+    'https://user:secret@fixture-be.glean.com/mcp/default',
+    'https://fixture-be.glean.com:8443/mcp/default',
+    'https://fixture-be.glean.com/mcp/default?token=secret',
+    'https://fixture-be.glean.com/mcp/default#fragment',
+    'https://fixture-be.glean.com/mcp',
+    'https://fixture-be.glean.com/rest/api/v1/search',
+    'https://fixture-be.glean.com/mcp/default/../../oauth/token',
+    'https://fixture-be.glean.com/mcp/a/b/c/d',
+    'https://fixture-be.glean.com/mcp/has%20space',
+  ])('rejects a Glean MCP URL that is not a tenant MCP endpoint: %s', (url) => {
+    expect(() => requireManagedMcpConnectorUrl('glean', url)).toThrow()
+  })
 })

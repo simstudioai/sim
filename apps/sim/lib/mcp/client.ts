@@ -19,6 +19,7 @@ import {
   createCoordinatedMcpOauthFetch,
   createMcpEndpointFetch,
 } from '@/lib/mcp/oauth/coordinated-fetch'
+import { guardPinnedTokenResponses } from '@/lib/mcp/oauth/origin-pin'
 import { readMcpToolOutputSchema } from '@/lib/mcp/output-schema'
 import { createGuardedMcpFetch, createPinnedPrivateMcpFetch } from '@/lib/mcp/pinned-fetch'
 import {
@@ -157,7 +158,7 @@ export class McpClient {
             serverUrl: this.config.url,
             fetch: oauthFetch,
           })
-        : (oauthFetch ?? guarded.fetch)
+        : guardPinnedTokenResponses(this.authProvider, oauthFetch ?? guarded.fetch)
     // The SDK sends some requests (e.g. `notifications/cancelled` from an abort listener)
     // from whatever context fired the callback, which may carry no outbound scope.
     const runInOutboundScope = captureOutboundScopeFallback()

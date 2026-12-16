@@ -17,8 +17,10 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
+  isCatalogManagedMcpConnector,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
+  type TenantRegisteredManagedMcpConnectorId,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
@@ -52,13 +54,19 @@ export interface ManagedMcpConnectorSummary {
 }
 
 export type CreateManagedMcpConnectorInput =
-  | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks'> }
+  | { connectorId: Exclude<ManagedMcpConnectorId, TenantRegisteredManagedMcpConnectorId> }
   | {
       connectorId: 'databricks'
       name: string
       url: string
       oauthClientId: string
       oauthClientSecret?: string
+    }
+  | {
+      connectorId: 'glean'
+      url: string
+      oauthClientId: string
+      oauthClientSecret: string
     }
 
 export interface UpdateManagedMcpConnectorInput {
@@ -157,7 +165,7 @@ export async function validateManagedMcpConnectorInput(
     )
   const url = resolveManagedMcpConnectorUrl(
     input.connectorId,
-    input.connectorId === 'databricks' ? input.url : undefined
+    'url' in input ? input.url : undefined
   )
   await validateServerUrl(url)
   return { input, url }
@@ -236,6 +244,11 @@ export async function createManagedMcpConnector(
       'Zoom Search is not available for this organization',
       'forbidden'
     )
+  if (!isCatalogManagedMcpConnector(requested.connectorId) && scope.kind !== 'organization')
+    throw new ManagedMcpConnectorError(
+      `${getManagedMcpConnector(requested.connectorId).name} can only be registered for an organization`,
+      'validation'
+    )
   const { input, url } =
     'validated' in params ? params.validated : await validateManagedMcpConnectorInput(params.input)
   const connector = getManagedMcpConnector(input.connectorId)
@@ -243,16 +256,23 @@ export async function createManagedMcpConnector(
     scope.kind === 'workspace' ? scope.workspaceId : resourceScopeKey(scope),
     url
   )
-  const oauthClientId = input.connectorId === 'databricks' ? input.oauthClientId.trim() : null
+  const tenantRegistered = 'oauthClientId' in input
+  const oauthClientId = tenantRegistered ? input.oauthClientId.trim() : null
   const oauthClientSecret =
-    input.connectorId === 'databricks' && input.oauthClientSecret
+    tenantRegistered && input.oauthClientSecret
       ? (await encryptSecret(input.oauthClientSecret)).encrypted
       : null
   const name = input.connectorId === 'databricks' ? input.name.trim() : connector.name
   if (!name)
     throw new ManagedMcpConnectorError('Managed MCP connector name is required', 'validation')
-  if (input.connectorId === 'databricks' && !oauthClientId) {
-    throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
+  if (tenantRegistered && !oauthClientId) {
+    throw new ManagedMcpConnectorError(
+      `${connector.name} OAuth Client ID is required`,
+      'validation'
+    )
+  }
+  if (input.connectorId === 'glean' && !oauthClientSecret) {
+    throw new ManagedMcpConnectorError('Glean OAuth Client Secret is required', 'validation')
   }
 
   try {

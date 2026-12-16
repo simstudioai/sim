@@ -5,6 +5,7 @@ export const MANAGED_MCP_CONNECTOR_IDS = [
   'granola',
   'hex',
   'databricks',
+  'glean',
   'coda',
   'notion',
   'hubspot',
@@ -18,16 +19,24 @@ interface ManagedMcpConnectorMetadata {
   name: string
   description: string
   bgColor?: string
+  /**
+   * Sign-ins serve the organization's import alone: registered for an organization from the
+   * import's settings, never offered in the catalog, and never grantable to a workspace.
+   */
+  importOnly?: true
 }
 
 interface FixedManagedMcpConnector extends ManagedMcpConnectorMetadata {
-  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'hubspot' | 'zoom'>
+  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'glean' | 'hubspot' | 'zoom'>
   url: string
   oauthClientRegistration: 'dynamic'
 }
 
-interface DatabricksManagedMcpConnector extends ManagedMcpConnectorMetadata {
-  id: 'databricks'
+/** The organization supplies its own tenant URL and OAuth client when it registers the connector. */
+export type TenantRegisteredManagedMcpConnectorId = 'databricks' | 'glean'
+
+interface TenantRegisteredManagedMcpConnector extends ManagedMcpConnectorMetadata {
+  id: TenantRegisteredManagedMcpConnectorId
   oauthClientRegistration: 'preregistered'
 }
 
@@ -41,7 +50,7 @@ interface FixedPreregisteredManagedMcpConnector extends ManagedMcpConnectorMetad
 
 export type ManagedMcpConnector =
   | FixedManagedMcpConnector
-  | DatabricksManagedMcpConnector
+  | TenantRegisteredManagedMcpConnector
   | FixedPreregisteredManagedMcpConnector
 
 export const MANAGED_MCP_CONNECTORS = {
@@ -110,6 +119,13 @@ export const MANAGED_MCP_CONNECTORS = {
     description: 'Let each person connect their own Databricks account',
     oauthClientRegistration: 'preregistered',
   },
+  glean: {
+    id: 'glean',
+    name: 'Glean',
+    description: 'Let each person connect their own Glean account',
+    importOnly: true,
+    oauthClientRegistration: 'preregistered',
+  },
 } as const satisfies Record<ManagedMcpConnectorId, ManagedMcpConnector>
 
 /**
@@ -138,6 +154,27 @@ export function managedMcpAccountLimit(connectorId: string | null | undefined): 
     : 1
 }
 
+/**
+ * Every scope a Glean sign-in requests: the MCP server, the REST and Platform reads, and the
+ * refresh token. A registration cannot widen or narrow it. Spelled as Glean's authorization server
+ * advertises them, since scopes are case-sensitive; its API docs write the same names in capitals.
+ */
+export const GLEAN_SIGN_IN_SCOPES = [
+  'mcp',
+  'search',
+  'documents',
+  'shortcuts',
+  'collections',
+  'agents',
+  'skills',
+  'triggers',
+  'tools',
+  'offline_access',
+] as const
+
+const GLEAN_HOST_SUFFIX = '.glean.com'
+const GLEAN_MCP_PATH = /^\/mcp(?:\/[A-Za-z0-9_-]+){1,3}$/
+
 const DATABRICKS_WORKSPACE_HOST_SUFFIXES = [
   '.cloud.databricks.com',
   '.cloud.databricks.us',
@@ -164,6 +201,24 @@ export function getManagedMcpConnector(connectorId: string): ManagedMcpConnector
   return MANAGED_MCP_CONNECTORS[connectorId]
 }
 
+type ImportOnlyManagedMcpConnectorId = {
+  [Id in ManagedMcpConnectorId]: (typeof MANAGED_MCP_CONNECTORS)[Id] extends { importOnly: true }
+    ? Id
+    : never
+}[ManagedMcpConnectorId]
+
+/** A connector the general catalog can add. */
+export type CatalogManagedMcpConnectorId = Exclude<
+  ManagedMcpConnectorId,
+  ImportOnlyManagedMcpConnectorId
+>
+
+export function isCatalogManagedMcpConnector(
+  connectorId: ManagedMcpConnectorId
+): connectorId is CatalogManagedMcpConnectorId {
+  return !getManagedMcpConnector(connectorId).importOnly
+}
+
 export function getManagedMcpConnectorBgColor(
   connectorId: string | null | undefined
 ): string | undefined {
@@ -188,18 +243,30 @@ export function requireManagedMcpConnectorUrl(
     return connector.url
   }
 
-  if (!rawUrl?.trim()) throw new Error('Databricks MCP URL is required')
+  if (!rawUrl?.trim()) throw new Error(`${connector.name} MCP URL is required`)
   let url: URL
   try {
     url = new URL(rawUrl.trim())
   } catch {
-    throw new Error('Databricks MCP URL is invalid')
+    throw new Error(`${connector.name} MCP URL is invalid`)
   }
   if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
-    throw new Error('Databricks MCP URL must be a credential-free HTTPS URL')
+    throw new Error(`${connector.name} MCP URL must be a credential-free HTTPS URL`)
   }
 
   const hostname = url.hostname.toLowerCase()
+  if (connector.id === 'glean') {
+    const pathname = url.pathname.replace(/\/$/, '')
+    if (
+      url.port ||
+      !hostname.endsWith(GLEAN_HOST_SUFFIX) ||
+      hostname.length === GLEAN_HOST_SUFFIX.length ||
+      !GLEAN_MCP_PATH.test(pathname)
+    ) {
+      throw new Error('Glean MCP URL must be https://<your-backend>.glean.com/mcp/<server-name>')
+    }
+    return `${url.origin}${pathname}`
+  }
   const isWorkspaceHost = hostnameHasSuffix(hostname, DATABRICKS_WORKSPACE_HOST_SUFFIXES)
   const isAppHost = hostnameHasSuffix(hostname, DATABRICKS_APP_HOST_SUFFIXES)
   const isManagedServicePath =
