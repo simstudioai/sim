@@ -224,6 +224,33 @@ describe('what the admin confirmed', () => {
     expect(names()).toEqual(['c'])
   })
 
+  it('undoes the staging of an item whose outcome could not be recorded', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = [link('a')]
+    await run(admin, 'preview')
+    const { a } = await itemsOf(admin)
+    let discarded = 0
+    const impossible: GleanItemWriter<'go_link', null> = {
+      kind: 'go_link',
+      stage: async () => null,
+      /** Only an item that was imported before can be, so the record refuses it. */
+      write: async () => ({ outcome: 'deleted_in_sim' }),
+      discard: async () => {
+        discarded++
+      },
+    }
+    const { run: started } = await startRun(admin, 'manual')
+    const claimed = await claimRun(started.id)
+    if (!claimed) throw new Error('The run was not claimed')
+    const { session } = await glean.open(admin)
+
+    const attempt = await importItem(claimed.lease, session, importWith(impossible), a, {})
+
+    expect(attempt).toBe('unfinished')
+    expect(discarded).toBe(1)
+    expect((await itemsOf(admin)).a).toMatchObject({ status: 'found', simObjectId: null })
+  })
+
   it('brings an item that changed in Glean again, and retries only the one that is named', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')

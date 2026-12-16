@@ -128,7 +128,13 @@ async function settle(
   {
     sourceCreatedAt = seen.sourceCreatedAt,
     alsoHold = [],
-  }: { sourceCreatedAt?: Date | null; alsoHold?: readonly string[] } = {}
+    onWritten,
+  }: {
+    sourceCreatedAt?: Date | null
+    alsoHold?: readonly string[]
+    /** Called with everything written, so that only the commit is left to fail. */
+    onWritten?: () => void
+  } = {}
 ): Promise<GleanWriteResult['outcome'] | null> {
   const commit = async (tx: DbTransaction) => {
     const [row] = await tx
@@ -148,6 +154,7 @@ async function settle(
       .update(sourceImportItem)
       .set({ ...update, sourceCreatedAt, attempts: 0 })
       .where(eq(sourceImportItem.id, seen.id))
+    onWritten?.()
     return result.outcome
   }
   return withRun(held, 'share', commit, { alsoHold })
@@ -206,20 +213,17 @@ export async function importItem(
   try {
     prepared = await kindImport.prepare({ person: held.person, ledgerItemId: row.id, item })
     const { write } = prepared
-    const outcome = await settle(
-      held,
-      row,
-      async (tx, prior) => {
-        const result = await write(tx, { prior, destinations })
+    const outcome = await settle(held, row, (tx, prior) => write(tx, { prior, destinations }), {
+      sourceCreatedAt: item.createdAt,
+      alsoHold: prepared.alsoHolds,
+      onWritten: () => {
         written = true
-        return result
       },
-      { sourceCreatedAt: item.createdAt, alsoHold: prepared.alsoHolds }
-    )
+    })
     if (outcome === null) await discard(prepared, row)
     return 'settled'
   } catch (error) {
-    /** Once the writer is done, only a COMMIT known to have failed means its bytes are unused. */
+    /** Once everything is written, only a COMMIT known to have failed means its bytes are unused. */
     if (prepared && (!written || isPostgresCommitRejection(error))) await discard(prepared, row)
     if (error instanceof GleanRunStoppedError) throw error
     const refusal = refusalOf(error)
