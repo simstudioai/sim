@@ -14,8 +14,8 @@ import {
   type PreviewMode,
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-stored-bytes-probe'
 import {
-  useReresolveFileRecord,
   useWorkspaceFileBinary,
   useWorkspaceFileContent,
   useWorkspaceImageDimensionsAdapter,
@@ -238,7 +238,7 @@ function FileViewerContent({
   }
 
   if (category === 'image-previewable') {
-    return <ImagePreview key={file.key} file={file} />
+    return <ImagePreview key={file.key} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'audio-previewable') {
@@ -400,26 +400,15 @@ function StreamedMediaPlayer({
   const [status, setStatus] = useState<'loading' | 'ready' | 'unplayable' | 'unavailable'>(
     'loading'
   )
-  const reresolveRecord = useReresolveFileRecord(workspaceId, file.id)
+  const probeStoredBytes = useStoredBytesProbe(workspaceId, file.id)
   const diagnosing = useRef(false)
 
-  /**
-   * A media element reports only that it failed, not why, so the URL is asked directly for its
-   * first byte, which opens storage. A 404 means the key was replaced; the record is re-resolved,
-   * and a moved key re-renders this preview at the new URL. Bytes that are there but would not play
-   * are the browser's format support.
-   */
+  /** Bytes that are there but would not play are the browser's format support. */
   const handleError = useCallback(async () => {
     if (diagnosing.current) return
     diagnosing.current = true
-    // boundary-raw-fetch: ranged probe of the binary serve path, which has no contract
-    const probe = await fetch(src, { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }).catch(
-      () => null
-    )
-    await probe?.body?.cancel()
-    if (probe?.status === 404) await reresolveRecord()
-    setStatus(probe?.ok ? 'unplayable' : 'unavailable')
-  }, [src, reresolveRecord])
+    setStatus((await probeStoredBytes(src)) ? 'unplayable' : 'unavailable')
+  }, [src, probeStoredBytes])
 
   /**
    * The element starts loading as soon as it is in the document, which can be before hydration

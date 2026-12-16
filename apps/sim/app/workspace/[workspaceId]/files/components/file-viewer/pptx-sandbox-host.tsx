@@ -38,6 +38,8 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   const onRenderCompleteRef = useRef(onRenderComplete)
   const onRenderErrorRef = useRef(onRenderError)
   const zoomPercentRef = useRef(100)
+  /** Where the newest unfinished zoom will leave the scroll, so the next one builds on it. */
+  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null)
 
   onRenderStartRef.current = onRenderStart
   onRenderCompleteRef.current = onRenderComplete
@@ -129,20 +131,32 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     if (!container) return
 
     const clampedZoom = Math.round(Math.min(Math.max(nextZoom, ZOOM_MIN), ZOOM_MAX))
+    if (clampedZoom === zoomPercentRef.current) return
     const ratio = clampedZoom / zoomPercentRef.current
     const style = window.getComputedStyle(container)
     const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
     const paddingTop = Number.parseFloat(style.paddingTop) || 0
-    const previousScrollLeft = container.scrollLeft
-    const previousScrollTop = container.scrollTop
+    const from = pendingScrollRef.current ?? {
+      left: container.scrollLeft,
+      top: container.scrollTop,
+    }
+    const target = {
+      left: Math.max(0, (from.left + anchorX - paddingLeft) * ratio + paddingLeft - anchorX),
+      top: Math.max(0, (from.top + anchorY - paddingTop) * ratio + paddingTop - anchorY),
+    }
 
+    pendingScrollRef.current = target
     zoomPercentRef.current = clampedZoom
     setZoomPercent(clampedZoom)
-    await activeHandleRef.current?.viewer.setZoom(clampedZoom)
-
-    container.scrollLeft =
-      (previousScrollLeft + anchorX - paddingLeft) * ratio + paddingLeft - anchorX
-    container.scrollTop = (previousScrollTop + anchorY - paddingTop) * ratio + paddingTop - anchorY
+    try {
+      await activeHandleRef.current?.viewer.setZoom(clampedZoom)
+      container.scrollLeft = target.left
+      container.scrollTop = target.top
+    } catch (error) {
+      logger.warn('PPTX zoom render failed', { error: toError(error).message })
+    } finally {
+      if (pendingScrollRef.current === target) pendingScrollRef.current = null
+    }
   }, [])
 
   const applyZoomFromCenter = useCallback(
