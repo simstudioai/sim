@@ -24,6 +24,8 @@ const listingSchema = z.object({
   full: z.boolean().default(true),
   /** Sections Glean has named an item of, whether or not there was room for it. */
   sections: z.array(section).default([]),
+  /** Items Glean has but did not open, which may be missing or out of date because of it. */
+  unopened: count.default(0),
   /** Seen in Glean but never coming over, by section. */
   notImportable: z.partialRecord(section, count).default({}),
 })
@@ -78,6 +80,8 @@ const discoveryStateSchema = z.partialRecord(
     listedAt: instant,
     /** When the last one that left nothing out began. */
     fullyListedAt: instant.optional(),
+    /** What the last listing that reached its end could not open, complete or not. */
+    unopened: count.default(0),
     notImportable: z.partialRecord(section, count).default({}),
   })
 )

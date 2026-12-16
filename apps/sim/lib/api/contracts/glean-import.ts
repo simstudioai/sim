@@ -250,6 +250,11 @@ export const getGleanImportRunContract = defineRouteContract({
 })
 
 const reportSectionSchema = sectionCountsSchema.extend({
+  /**
+   * Items Glean has but did not open when they were last listed, so they may be missing or out of
+   * date here. They are asked for again on each import.
+   */
+  unopened: count,
   /** How the section's new items start, so whether they will come over by themselves. */
   mode,
   /** Items that ticking the whole section picks. What someone else owns is left out, documents aside. */
