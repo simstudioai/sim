@@ -72,17 +72,23 @@ interface SpeechTrackDeps {
   emit(event: CaptureEvent): void
 }
 
-/** A stretch of the meeting, by its time, and the word said there when it was one. */
-interface Stretch {
+/**
+ * What a session reported whose sound is still held, so that it may be heard again by another: a
+ * word, known by its text near where it was said, or a turn, known by where it lies.
+ */
+interface Reported {
+  session: string
   fromMs: number
   untilMs: number
   word?: string
+  /** Sessions that took it for a word of their own, each of which it answers for once. */
+  matchedBy?: Set<string>
 }
 
-const within = (ms: number, { fromMs, untilMs }: Stretch) => ms >= fromMs && ms < untilMs
+const within = (ms: number, { fromMs, untilMs }: Reported) => ms >= fromMs && ms < untilMs
 
-/** How far a moment is from a stretch; 0 within it. */
-const distance = (ms: number, { fromMs, untilMs }: Stretch) =>
+/** How far a moment is from what was reported; 0 within it. */
+const distance = (ms: number, { fromMs, untilMs }: Reported) =>
   ms < fromMs ? fromMs - ms : ms >= untilMs ? ms - untilMs : 0
 
 /** A session, with the part of the meeting that is its own to transcribe. */
@@ -110,13 +116,11 @@ class Listener {
    * What it heard past where a pending hand-over would end it: its successor's to report, unless
    * the hand-over is given up, when it is this session's after all.
    */
-  deferred: SpeechSegment[] = []
+  deferred: SetAside[] = []
   /** Speakers named for set-aside segments, by index, told once those are reported. */
   readonly deferredSpeakers = new Map<number, string>()
-  /** Where the lines it reported while taking over lie in the meeting. */
-  readonly reported: Stretch[] = []
-  /** Stretches another session already reported, after a hand-over to it was given up. */
-  reportedElsewhere: Stretch[] = []
+  /** Segments it set aside wholly that a successful hand-over left to its successor. */
+  readonly handedOver = new Set<number>()
 
   send(chunk: HeldChunk): void {
     this.timeline.add(chunk.startMs, chunk.endMs - chunk.startMs)
@@ -134,10 +138,6 @@ class Listener {
   /** Whether a stretch of this session's sound, by its middle, is this session's to report. */
   owns(startMs: number, endMs: number): boolean {
     const middle = this.middle(startMs, endMs)
-    // Words another session reported are known by their text, in `own`; turns only by where they lie.
-    if (this.reportedElsewhere.some((stretch) => !stretch.word && within(middle, stretch))) {
-      return false
-    }
     return middle >= this.fromMs && middle < this.untilMs
   }
 
@@ -146,44 +146,27 @@ class Listener {
     return this.middle(startMs, endMs) >= this.untilMs
   }
 
-  private middle(startMs: number, endMs: number): number {
+  middle(startMs: number, endMs: number): number {
     return this.timeline.toMeeting((startMs + endMs) / 2, 'start')
   }
 
-  /**
-   * The words of a segment that are this session's to report. A word another session already
-   * reported is known by its text near where that one placed it, since two sessions time a word
-   * a little differently.
-   */
+  /** The words of a segment that are this session's to report. */
   own(words: SpokenWord[]): SpokenWord[] {
-    // Each word reported elsewhere stands for one word here, so a word said twice is kept once.
-    const matched = new Set<Stretch>()
-    return words.filter(({ text, startMs, endMs }) => {
-      if (!this.owns(startMs, endMs)) return false
-      const middle = this.middle(startMs, endMs)
-      const said = normalized(text)
-      let nearest: Stretch | undefined
-      for (const stretch of this.reportedElsewhere) {
-        if (stretch.word !== said || matched.has(stretch)) continue
-        const gap = distance(middle, stretch)
-        if (gap < SAME_TIME_MS && (!nearest || gap < distance(middle, nearest))) nearest = stretch
-      }
-      if (!nearest) return true
-      matched.add(nearest)
-      return false
-    })
+    return words.filter(({ startMs, endMs }) => this.owns(startMs, endMs))
   }
 }
 
 /** What of a segment lies past where its session hands over, by its words or else its bounds. */
-function pastHandover(listener: Listener, segment: SpeechSegment): SpeechSegment | null {
+/** What of a segment a session set aside; `rest` when the segment was split at the boundary. */
+type SetAside = SpeechSegment & { rest?: boolean }
+
+function pastHandover(listener: Listener, segment: SpeechSegment): SetAside | null {
   if (segment.words?.some(({ spoken }) => spoken)) {
     const past = segment.words.filter(({ startMs, endMs }) => listener.hearsPast(startMs, endMs))
     const spokenPast = past.filter(({ spoken }) => spoken).length
     if (spokenPast === 0) return null
-    // A segment split at the boundary keeps its speaker on the part reported first.
-    const split = spokenPast < segment.words.filter(({ spoken }) => spoken).length
-    return { ...segment, text: textOf(past), words: past, index: split ? null : segment.index }
+    const rest = spokenPast < segment.words.filter(({ spoken }) => spoken).length
+    return { ...segment, text: textOf(past), words: past, rest }
   }
   if (segment.startMs === undefined || segment.endMs === undefined) return null
   return listener.hearsPast(segment.startMs, segment.endMs) ? segment : null
@@ -208,6 +191,8 @@ const normalized = (text: string) =>
  */
 export class SpeechTrack {
   private held: HeldChunk[] = []
+  /** What sessions reported while another had the meeting, its sound still held: see {@link Reported}. */
+  private reported: Reported[] = []
   /** Sound that was let go before any session heard it. */
   private lost: { startMs: number; endMs: number } | null = null
   private listener: Listener | null = null
@@ -328,7 +313,7 @@ export class SpeechTrack {
     // Stopping ends a pending hand-over; the session it was to replace settles all it heard.
     if (listener && successor) {
       this.drop(successor)
-      this.abandonHandover(listener, successor)
+      this.abandonHandover(listener)
     }
     if (listener?.ready) {
       this.pumpAll()
@@ -423,7 +408,7 @@ export class SpeechTrack {
     if (this.over || this.listener !== listener) return
     // What it set aside for a successor is already heard; reported, its sound need not go again.
     if (this.successor && Number.isFinite(listener.untilMs)) {
-      this.abandonHandover(listener, this.successor)
+      this.abandonHandover(listener)
     }
     this.drop(listener)
     if (listener.unsettled) this.lose(listener.unsettled)
@@ -496,12 +481,12 @@ export class SpeechTrack {
           listener.onSettled?.()
         },
         onSpeaker: (index, speaker) => {
-          // A line still set aside has no place to take its speaker yet.
-          if (listener.deferred.some((segment) => segment.index === index)) {
-            listener.deferredSpeakers.set(index, speaker)
-          } else {
-            this.emitSpeaker(listener, index, speaker)
-          }
+          if (listener.handedOver.has(index)) return
+          const setAside = listener.deferred.find((segment) => segment.index === index)
+          // A line still set aside has no place to take its speaker yet; the first part of one
+          // split at the boundary was reported, and takes it now.
+          if (setAside) listener.deferredSpeakers.set(index, speaker)
+          if (!setAside || setAside.rest) this.emitSpeaker(listener, index, speaker)
         },
         onSpeakersMerged: (from, to) => {
           for (const [index, speaker] of listener.deferredSpeakers) {
@@ -518,17 +503,18 @@ export class SpeechTrack {
     return `${this.deps.track}:${listener.id}`
   }
 
-  private emitSpeaker(listener: Listener, index: number, speaker: string): void {
+  private emitSpeaker(listener: Listener, index: number, speaker: string, rest = false): void {
     this.deps.emit({
       type: 'speaker',
-      ref: this.ref(listener, index),
+      ref: this.ref(listener, index, rest),
       session: this.name(listener),
       speaker,
     })
   }
 
-  private ref(listener: Listener, index: number): string {
-    return `${this.name(listener)}:${index}`
+  /** A line's reference; the rest of a segment split at a hand-over is a line of its own. */
+  private ref(listener: Listener, index: number, rest = false): string {
+    return `${this.name(listener)}:${index}${rest ? ':rest' : ''}`
   }
 
   /** Hands over to a new session, both listening for a moment so that no word is cut in two. */
@@ -548,7 +534,7 @@ export class SpeechTrack {
       }
       this.drop(next)
       // Given up at once, rather than by a timer that stopping the meeting cancels.
-      if (this.listener === old && Number.isFinite(old.untilMs)) this.abandonHandover(old, next)
+      if (this.listener === old && Number.isFinite(old.untilMs)) this.abandonHandover(old)
     })
     if (this.over || this.listener !== old) return
     if (!opened) {
@@ -562,13 +548,16 @@ export class SpeechTrack {
     this.after(OVERLAP_MS, () => {
       if (this.over || this.listener !== old) return
       if (this.successor !== next || !next.ready) {
-        this.abandonHandover(old, next)
+        this.abandonHandover(old)
         this.after(ROTATE_RETRY_MS, () => void this.rotate(old))
         return
       }
       // A network that was slow may not have taken the old one as far as was agreed.
       old.untilMs = Math.min(boundaryMs, old.timeline.endMs)
       next.fromMs = old.untilMs
+      for (const segment of old.deferred) {
+        if (segment.index !== null && !segment.rest) old.handedOver.add(segment.index)
+      }
       old.deferred = []
       old.deferredSpeakers.clear()
       this.listener = next
@@ -616,36 +605,67 @@ export class SpeechTrack {
     this.reportLine(listener, segment, heardFromMs)
   }
 
-  /** Where in the meeting what a session reported of a segment lies: word by word, or the turn. */
-  private spans(listener: Listener, segment: SpeechSegment): Stretch[] {
-    const { timeline } = listener
-    const span = (startMs: number, endMs: number): Stretch => ({
-      fromMs: timeline.toMeeting(startMs, 'start'),
-      untilMs: timeline.toMeeting(endMs, 'end'),
+  /**
+   * The words of a segment that are a session's to report and that no other session already
+   * reported, each of those standing for one word here, nearest first, since two sessions time a
+   * word a little differently; with what they matched.
+   */
+  private unreported(
+    listener: Listener,
+    words: SpokenWord[]
+  ): { words: SpokenWord[]; matched: Reported[] } {
+    const matched: Reported[] = []
+    const kept = listener.own(words).filter(({ text, startMs, endMs, spoken }) => {
+      if (!spoken) return true
+      const middle = listener.middle(startMs, endMs)
+      const said = normalized(text)
+      let nearest: Reported | undefined
+      for (const reported of this.reported) {
+        if (!this.answersTo(listener, reported) || reported.word !== said) continue
+        if (reported.matchedBy?.has(listener.id)) continue
+        if (matched.includes(reported)) continue
+        const gap = distance(middle, reported)
+        if (gap < SAME_TIME_MS && (!nearest || gap < distance(middle, nearest))) nearest = reported
+      }
+      if (!nearest) return true
+      matched.push(nearest)
+      return false
     })
-    if (segment.words?.some(({ spoken }) => spoken)) {
-      return listener
-        .own(segment.words)
-        .filter(({ spoken }) => spoken)
-        .map(({ text, startMs, endMs }) => ({ ...span(startMs, endMs), word: normalized(text) }))
-    }
-    if (segment.startMs === undefined || segment.endMs === undefined) return []
-    return [span(segment.startMs, segment.endMs)]
+    return { words: kept, matched }
+  }
+
+  /** Whether another session already reported the turn a stretch of this one's sound lies in. */
+  private turnReported(listener: Listener, startMs: number, endMs: number): boolean {
+    const middle = listener.middle(startMs, endMs)
+    return this.reported.some(
+      (reported) => this.answersTo(listener, reported) && !reported.word && within(middle, reported)
+    )
   }
 
   /**
-   * Gives up a hand-over: the old session speaks for the meeting again, except for what its
-   * successor already reported, and reports what it set aside for it.
+   * Whether what another session reported lies in this one's part of the meeting, and so stands
+   * for something this one heard; a session's neighbour across a hand-over says nothing for it.
    */
-  private abandonHandover(old: Listener, next: Listener): void {
+  private answersTo(listener: Listener, reported: Reported): boolean {
+    const middle = (reported.fromMs + reported.untilMs) / 2
+    return (
+      reported.session !== listener.id && middle >= listener.fromMs && middle < listener.untilMs
+    )
+  }
+
+  /**
+   * Gives up a hand-over: the old session speaks for the meeting again, and reports what it set
+   * aside, but for what the successor already reported.
+   */
+  private abandonHandover(old: Listener): void {
     if (!Number.isFinite(old.untilMs)) return
-    old.reportedElsewhere.push(...next.reported)
     old.untilMs = Number.POSITIVE_INFINITY
     for (const segment of old.deferred.splice(0)) {
       const speaker = segment.index === null ? undefined : old.deferredSpeakers.get(segment.index)
       const reported = this.reportLine(old, segment, null)
-      if (reported && segment.index !== null && speaker)
-        this.emitSpeaker(old, segment.index, speaker)
+      if (reported && segment.index !== null && speaker) {
+        this.emitSpeaker(old, segment.index, speaker, segment.rest)
+      }
     }
     old.deferredSpeakers.clear()
   }
@@ -654,39 +674,54 @@ export class SpeechTrack {
    * Reports what of a segment is this session's, as a line, unless another session already did;
    * whether it did.
    */
-  private reportLine(
-    listener: Listener,
-    segment: SpeechSegment,
-    heardFromMs: number | null
-  ): boolean {
+  private reportLine(listener: Listener, segment: SetAside, heardFromMs: number | null): boolean {
     const { timeline } = listener
     let { text } = segment
     let startMs = heardFromMs ?? timeline.endMs
     let { endMs } = timeline
     const words = segment.words?.some(({ spoken }) => spoken) ? segment.words : null
+    let heard: Omit<Reported, 'session'>[] = []
     if (words) {
-      const own = listener.own(words)
+      const unreported = this.unreported(listener, words)
+      const own = unreported.words
+      // Each word already reported elsewhere answers for one word of this session's, reported now
+      // or not; a session that hears the same sound again after this one is lost may match it too.
+      for (const reported of unreported.matched) {
+        reported.matchedBy ??= new Set()
+        reported.matchedBy.add(listener.id)
+      }
       if (own.length < words.length) text = textOf(own)
       const spoken = own.filter((word) => word.spoken)
       const last = spoken.at(-1)
       if (!last) return false
       startMs = timeline.toMeeting(spoken[0].startMs, 'start')
       endMs = timeline.toMeeting(last.endMs, 'end')
+      heard = spoken.map((word) => ({
+        fromMs: timeline.toMeeting(word.startMs, 'start'),
+        untilMs: timeline.toMeeting(word.endMs, 'end'),
+        word: normalized(word.text),
+      }))
     } else if (segment.startMs !== undefined && segment.endMs !== undefined) {
       // A session that gives a turn's bounds but no words: the turn is all or nothing its own.
       if (!listener.owns(segment.startMs, segment.endMs)) return false
+      if (this.turnReported(listener, segment.startMs, segment.endMs)) return false
       startMs = timeline.toMeeting(segment.startMs, 'start')
       endMs = timeline.toMeeting(segment.endMs, 'end')
+      heard = [{ fromMs: startMs, untilMs: endMs }]
     }
     if (!text || this.isRepeat(listener, text, startMs)) return false
     endMs = Math.max(startMs, endMs)
     this.lastLine = { text: normalized(text), endMs, session: listener.id }
-    // What a session taking over reports, placed where it was said, its predecessor must not repeat.
-    if (this.successor === listener) listener.reported.push(...this.spans(listener, segment))
-    // Only the session the meeting is with lets sound go; another may yet need it sent again.
     if (this.listener === listener) {
       this.held = this.held.filter((chunk) => !chunk.sent || chunk.endMs > endMs)
     }
+    // Sound still held may be heard again by another session, and a session retiring may yet
+    // report what this one did.
+    if (this.listener !== listener || this.retiring.size > 0) {
+      this.reported.push(...heard.map((stretch) => ({ ...stretch, session: listener.id })))
+    }
+    // Nothing reported this long ago can still be heard again.
+    this.reported = this.reported.filter((reported) => reported.untilMs > endMs - 2 * MAX_HELD_MS)
     const { track } = this.deps
     this.deps.emit({
       type: 'line',
@@ -694,7 +729,7 @@ export class SpeechTrack {
         ...{ track, kind: 'speech', text },
         startMs: Math.round(startMs),
         endMs: Math.round(endMs),
-        ...(segment.index === null ? {} : { ref: this.ref(listener, segment.index) }),
+        ...(segment.index === null ? {} : { ref: this.ref(listener, segment.index, segment.rest) }),
       },
     })
     return true
