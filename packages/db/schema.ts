@@ -910,6 +910,16 @@ export const activityRollupState = pgTable('activity_rollup_state', {
 })
 
 /**
+ * When content-use recording (`document_last_used`, `workspace_file_last_used`) began, one row per
+ * tracker (`'content-use'`), written once by the first recorded use. An item with no use row is
+ * unused only if it existed before this time; no tracker row means recording has not started.
+ */
+export const contentUseTracking = pgTable('content_use_tracking', {
+  id: text('id').primaryKey(),
+  trackingStartedAt: timestamp('tracking_started_at', { withTimezone: true }).notNull(),
+})
+
+/**
  * Hours no read could aggregate within its statement bounds, retried with backoff. Finalize and
  * backfill wait at a blocked hour until a retry reads it; the pass's other steps keep running.
  */
@@ -10850,3 +10860,28 @@ export const meetingChat = pgTable(
     index('meeting_chat_user_idx').on(table.userId),
   ]
 )
+
+/**
+ * When a knowledge base document's content (a search hit, a chunk, its original) was last returned
+ * to a person or an agent, at most once a day (`lib/content-use`). A narrow side table, so a stamp
+ * never rewrites or locks the wide, heavily indexed `document` row; `fillfactor = 70` (set in the
+ * migration) keeps the daily update HOT. No row means no use since `content_use_tracking` began.
+ */
+export const documentLastUsed = pgTable('document_last_used', {
+  documentId: text('document_id')
+    .primaryKey()
+    .references(() => document.id, { onDelete: 'cascade' }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})
+
+/**
+ * When a workspace file's content (an open, a download, a read, a search or grep match) was last
+ * returned to a person or an agent, at most once a day (`lib/content-use`). A side table for the
+ * same reason as {@link documentLastUsed}.
+ */
+export const workspaceFileLastUsed = pgTable('workspace_file_last_used', {
+  fileId: text('file_id')
+    .primaryKey()
+    .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
+})

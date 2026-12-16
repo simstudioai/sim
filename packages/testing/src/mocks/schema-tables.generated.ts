@@ -187,6 +187,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'correctionsAt',
     'updatedAt',
   ],
+  contentUseTracking: ['id', 'trackingStartedAt'],
   activityRollupBlocked: ['bucketStart', 'attempts', 'retryAt'],
   activityRollupDirty: ['workspaceId', 'bucketStart', 'dueAt', 'attempts'],
   activityRollupInflight: ['workspaceId', 'bucketStart', 'nextCheckAt', 'attempts'],
@@ -2666,6 +2667,8 @@ export const GENERATED_SCHEMA_TABLES = {
   ],
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
+  documentLastUsed: ['documentId', 'lastUsedAt'],
+  workspaceFileLastUsed: ['fileId', 'lastUsedAt'],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */
