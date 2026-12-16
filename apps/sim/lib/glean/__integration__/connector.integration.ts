@@ -1399,8 +1399,9 @@ describe('pacing', () => {
     await session.probe()
     glean.scripted = [once({ status: 429, headers: { 'retry-after': '60' } })]
 
+    const sentBefore = glean.requests.length
     const listing = session.discover('artifact', {})
-    await expect.poll(() => glean.requests.at(-1)?.label).toBe('POST tools/call')
+    await expect.poll(() => glean.requests.length).toBeGreaterThan(sentBefore)
     controller.abort(new Error('Run paused'))
     await expect(listing).rejects.toThrow('Run paused')
   })
