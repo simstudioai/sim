@@ -44,27 +44,30 @@ export function DefaultMemberLimitModal({
   )
 }
 
-/**
- * Mounted per open, so the draft is seeded only from a value fetched since opening: a cached
- * default may be stale, and saving a stale draft would undo another admin's change.
- */
-function DefaultMemberLimitContent({
-  organizationId,
-  onClose,
-}: {
+interface DefaultMemberLimitContentProps {
   organizationId: string
   onClose: () => void
-}) {
-  const { data, error, isFetchedAfterMount } =
+}
+
+/**
+ * Mounted per open, so the draft is seeded only from a value fetched successfully since opening:
+ * a cached default may be stale, and saving a stale draft would undo another admin's change. A
+ * failed fetch keeps the form disabled, with a retry, even when older cached data exists.
+ */
+function DefaultMemberLimitContent({ organizationId, onClose }: DefaultMemberLimitContentProps) {
+  const { data, error, isError, isFetching, isFetchedAfterMount, refetch } =
     useOrganizationDefaultMemberUsageLimit(organizationId)
-  const loaded = isFetchedAfterMount && data !== undefined
+  const loaded = isFetchedAfterMount && !isFetching && !isError && data !== undefined
 
   return (
     <DefaultMemberLimitForm
       key={loaded ? 'ready' : 'loading'}
       organizationId={organizationId}
       savedLimit={loaded ? data.creditLimit : undefined}
-      loadError={error ? getErrorMessage(error, 'Failed to load the default limit') : null}
+      loadError={
+        isError && !isFetching ? getErrorMessage(error, 'Failed to load the default limit') : null
+      }
+      onRetry={() => void refetch()}
       onClose={onClose}
     />
   )
@@ -75,6 +78,7 @@ interface DefaultMemberLimitFormProps {
   /** Undefined while loading; null when no default is set. */
   savedLimit: number | null | undefined
   loadError: string | null
+  onRetry: () => void
   onClose: () => void
 }
 
@@ -82,6 +86,7 @@ function DefaultMemberLimitForm({
   organizationId,
   savedLimit,
   loadError,
+  onRetry,
   onClose,
 }: DefaultMemberLimitFormProps) {
   const updateLimit = useUpdateOrganizationDefaultMemberUsageLimit()
@@ -141,6 +146,7 @@ function DefaultMemberLimitForm({
       <ChipModalFooter
         onCancel={onClose}
         cancelDisabled={isSaving}
+        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
           onClick: handleSave,

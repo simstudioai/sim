@@ -14,7 +14,7 @@ import {
 } from '@sim/db/schema'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
-import { createDeferred } from '@sim/testing'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
@@ -30,6 +30,7 @@ import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/us
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
   prepareWorkflowExecutionAdmission,
   WorkflowExecutionAdmissionError,
@@ -195,15 +196,17 @@ describe('default member credit cap on PostgreSQL', () => {
 
   it('refuses a default change by an admin demoted while the change waited', async () => {
     await seed(null)
-    const ready = createDeferred<void>()
+    const held = createDeferred<number>()
     const release = createDeferred<void>()
     const demotion = db.transaction(async (tx) => {
       await acquireOrganizationMutationLock(tx, f.orgId)
       await tx.update(member).set({ role: 'member' }).where(eq(member.userId, f.ownerId))
-      ready.resolve()
+      const [connection] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`)
+      held.resolve(connection.pid)
       await release.promise
     })
-    await ready.promise
+    void demotion.catch((error: unknown) => held.reject(error))
+    const demotionPid = await held.promise
     const update = updateOrganizationDefaultMemberUsageLimit
       .execute({
         principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
@@ -216,19 +219,21 @@ describe('default member credit cap on PostgreSQL', () => {
     try {
       await vi.waitFor(
         async () => {
-          const [waiting] = await db.execute<{ count: number }>(
-            sql`SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
-          )
-          expect(waiting.count).toBeGreaterThan(0)
+          const [waiting] = await db.execute<{ pid: number }>(sql`
+            SELECT pid FROM pg_stat_activity
+            WHERE datname = current_database()
+              AND ${demotionPid}::int = ANY(pg_blocking_pids(pid))
+          `)
+          expect(waiting).toBeDefined()
         },
-        { timeout: 5000 }
+        { timeout: 5_000, interval: 25 }
       )
     } finally {
       release.resolve()
       await demotion
     }
 
-    expect((await update).error).toBeTruthy()
+    expect((await update).error).toBeInstanceOf(OrganizationAdminRequiredError)
     const [org] = await db
       .select({ defaultLimit: organization.defaultMemberUsageLimit })
       .from(organization)
