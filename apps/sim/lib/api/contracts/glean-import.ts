@@ -358,6 +358,8 @@ export const getGleanImportAdoptionContract = defineRouteContract({
         connected: count,
         imported: count,
         enabled: z.boolean(),
+        /** Whether Glean is set up. Nobody can connect, or be reminded to, until it is. */
+        registered: z.boolean(),
       }),
     }),
   },

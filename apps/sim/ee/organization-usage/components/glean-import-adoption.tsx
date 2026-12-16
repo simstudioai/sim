@@ -100,7 +100,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
             Import settings
           </ChipLink>
-          {left > 0 && data.enabled && (
+          {left > 0 && data.enabled && data.registered && (
             <Chip
               variant='border'
               onClick={() => {
@@ -126,6 +126,11 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
         )}
         {!data.enabled && (
           <p className='text-[var(--text-body)] text-sm'>Importing is turned off.</p>
+        )}
+        {data.enabled && !data.registered && (
+          <p className='text-[var(--text-body)] text-sm'>
+            Glean isn't set up, so nobody can sign in or import yet.
+          </p>
         )}
         <div className='grid grid-cols-[repeat(auto-fit,minmax(min(120px,100%),1fr))] gap-4'>
           {metrics.map((metric) => (

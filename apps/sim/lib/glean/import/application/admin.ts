@@ -12,6 +12,7 @@ import {
 } from '@/lib/glean/import/adoption'
 import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/application/inputs'
 import { gleanImportOperations } from '@/lib/glean/import/application/operations'
+import { notSetUp } from '@/lib/glean/import/errors'
 import { readSettings, saveSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 
@@ -55,8 +56,13 @@ export const updateGleanImportSettings = defineAuthorizedOrganizationUseCase({
 export const getGleanImportAdoption = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.readAdoption,
   authorizeResource: requireEnabled,
-  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput>) =>
-    readAdoption(input.organizationId),
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
+    const [registered, adoption] = await Promise.all([
+      gleanImportWiring.source.isRegistered(input.organizationId),
+      readAdoption(input.organizationId),
+    ])
+    return { ...adoption, registered }
+  },
 })
 
 interface MembersInput extends OrganizationInput {
@@ -74,8 +80,11 @@ export const listGleanImportAdoptionMembers = defineAuthorizedOrganizationUseCas
 export const remindGleanImportMembers = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.remind,
   authorizeResource: requireEnabled,
-  execute: ({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds?: string[] }>) =>
-    remindMembers(input.organizationId, input.userIds),
+  async execute({ input }: OrganizationUseCaseContext<OrganizationInput & { userIds?: string[] }>) {
+    /** Nobody reminded now could sign in. */
+    if (!(await gleanImportWiring.source.isRegistered(input.organizationId))) throw notSetUp()
+    return remindMembers(input.organizationId, input.userIds)
+  },
   projectAudit: ({ input: { organizationId }, result: { reminded } }) =>
     reminded === 0
       ? []

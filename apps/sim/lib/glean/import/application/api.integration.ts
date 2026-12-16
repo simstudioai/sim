@@ -593,6 +593,23 @@ describe('an admin', () => {
     expect((await settings(admin, { syncIntervalMinutes: 60 })).status, 'too often').toBe(400)
   })
 
+  it('cannot remind anyone while Glean is not set up, and can see that it is not', async () => {
+    const remind = () =>
+      call(admin, remindersRoute.POST, { method: 'POST', body: { userIds: [person.userId] } })
+
+    glean.status = 'not_registered'
+    expect(await ok(call(admin, adoptionRoute.GET))).toMatchObject({
+      adoption: { enabled: true, registered: false },
+    })
+    expect((await remind()).status).toBe(409)
+
+    glean.status = 'connected'
+    expect(await ok(call(admin, adoptionRoute.GET))).toMatchObject({
+      adoption: { registered: true },
+    })
+    expect(await ok(remind())).toMatchObject({ reminded: 1 })
+  })
+
   it('sees counts that match what came over, and never a title', async () => {
     glean.items = [document('a', { title: 'Very private' }), document('b')]
     await preview()
