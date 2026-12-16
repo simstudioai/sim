@@ -328,6 +328,18 @@ async function recordSuccess(
   })
 }
 
+/**
+ * Ends the failure streak once a read under the lease finds nothing left to deliver, so a quiet
+ * stretch never counts toward the 72 hours. Only the leaseholder records failures, and a delivery
+ * fanned out after that read has never been attempted, so it rightly starts a new streak.
+ */
+async function endFailureStreak(endpoint: Endpoint): Promise<void> {
+  await db
+    .update(organizationWebhookEndpoint)
+    .set({ failingSince: null })
+    .where(and(sameEndpoint(endpoint), isNotNull(organizationWebhookEndpoint.failingSince)))
+}
+
 /** The wait after a delivery's `attempts`th failed attempt, jittered by ±20%. */
 function retryDelayMs(attempts: number): number {
   const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
@@ -358,11 +370,11 @@ async function disableFailingEndpointTx(
 
 /**
  * Records a failed attempt on the delivery, and on the endpoint unless its URL has changed since:
- * `failing_since` marks the first failure since the last success, and 72 hours of it turn the
- * endpoint off. The delivery's next attempt is the endpoint's backoff, since it heads the queue,
- * except after a URL change, when it stays due so the new URL gets it right away. A backoff that
- * would outlast the delivery's window is cut short to a last attempt just before the window ends;
- * the delivery fails only once its window has passed.
+ * `failing_since` marks the first failure since the last success or the last time the queue ran
+ * empty, and 72 hours of it turn the endpoint off. The delivery's next attempt is the endpoint's
+ * backoff, since it heads the queue, except after a URL change, when it stays due so the new URL
+ * gets it right away. A backoff that would outlast the delivery's window is cut short to a last
+ * attempt just before the window ends; the delivery fails only once its window has passed.
  */
 async function recordFailure(
   endpoint: Endpoint,
@@ -446,7 +458,11 @@ async function drainLeased(
   batches: for (;;) {
     await failExpiredDeliveries(endpoint.id, new Date())
     const batch = await nextBatch(endpoint.id)
-    if (batch.length === 0) return { kind: 'done' }
+    if (batch.length === 0) {
+      // A run returns on its first failure, so only a streak from before the lease can be open.
+      if (endpoint.failingSince) await endFailureStreak(endpoint)
+      return { kind: 'done' }
+    }
     for (const delivery of batch) {
       const now = new Date()
       // One sweep settles every delivery of the batch that has expired since it was read.

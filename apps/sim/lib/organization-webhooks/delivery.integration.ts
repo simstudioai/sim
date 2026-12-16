@@ -1140,6 +1140,36 @@ describe('organization webhooks in PostgreSQL', () => {
       expect(received).toHaveLength(1)
     })
 
+    it('starts a new 72 hours for a failure after the queue emptied, however long ago the last streak began', async () => {
+      const endpoint = await createEndpoint()
+      respond = (response) => response.writeHead(503).end()
+      const [expiring] = (await emitAndFanOut()).deliveryIds
+      expect(await attempt(expiring)).toBe('pending')
+      const { failingSince } = await readEndpoint(endpoint.id)
+      if (!failingSince) throw new Error('The failed attempt did not start a failure streak')
+      // That failure was 73 hours ago: the delivery's 24 hours ended 49 hours ago, and the drain
+      // that woke when they ended found nothing else to send.
+      await db
+        .update(organizationWebhookEndpoint)
+        .set({ failingSince: new Date(failingSince.getTime() - 73 * HOUR_MS) })
+        .where(eq(organizationWebhookEndpoint.id, endpoint.id))
+      await db
+        .update(organizationWebhookDelivery)
+        .set({ expiresAt: new Date(Date.now() - 49 * HOUR_MS) })
+        .where(eq(organizationWebhookDelivery.id, expiring))
+      expect(await drain(endpoint.id)).toBe('completed')
+      expect((await readDelivery(expiring)).status).toBe('failed')
+
+      const [next] = (await emitAndFanOut()).deliveryIds
+      const attemptedFrom = Date.now()
+      expect(await attempt(next)).toBe('pending')
+
+      const after = await readEndpoint(endpoint.id)
+      expect(after).toMatchObject({ status: 'active', disabledReason: null })
+      expect(after.failingSince?.getTime()).toBeGreaterThanOrEqual(attemptedFrom - 1_000)
+      expect(await readDelivery(next)).toMatchObject({ status: 'pending', attempts: 1 })
+    })
+
     it('prunes events past 30 days with their deliveries, keeping any still pending in its window', async () => {
       await createEndpoint()
       const settled = await emitAndFanOut()
