@@ -1013,6 +1013,135 @@ describe('meetings', () => {
     expect(refs.every((ref) => asMeeting(ref).parts.summary === undefined)).toBe(true)
   })
 
+  describe('meetings whose transcript is gone', () => {
+    const generated = (changes: Partial<FakeArtifact> = {}): FakeArtifact => ({
+      ...summaryPart(),
+      untouched: true,
+      ...changes,
+    })
+    const listParts = async () => {
+      const { refs } = await openSession().discover('meeting', {})
+      return refs.map((ref) => {
+        const { summary, notes } = asMeeting(ref).parts
+        return [summary?.externalId, notes?.externalId]
+      })
+    }
+    const APART = [
+      [undefined, SUMMARY],
+      [undefined, NOTES],
+    ]
+
+    it('joins the summary Glean wrote and the notes typed before it', async () => {
+      glean.artifacts = [generated(), notesPart()]
+      const session = openSession()
+      const { refs } = await session.discover('meeting', {})
+      expect(refs).toHaveLength(1)
+      expect(await session.read(refs[0])).toMatchObject({
+        status: 'ok',
+        item: {
+          parts: {
+            summary: { externalId: SUMMARY, markdown: SUMMARY_TEXT },
+            notes: { externalId: NOTES, markdown: 'Ask Kim about paint' },
+          },
+        },
+      })
+    })
+
+    it('changes nothing about a meeting it listed while the transcript was there', async () => {
+      glean.artifacts = [generated(), notesPart()]
+      glean.transcripts = [transcript([SUMMARY, NOTES])]
+      const before = await openSession().discover('meeting', {})
+      glean.transcripts = []
+      expect((await openSession().discover('meeting', {})).refs).toEqual(before.refs)
+    })
+
+    it.each([
+      ['was pasted or edited', { untouched: false }],
+      [
+        'was saved again later',
+        { earlier: [{ updated: '2026-03-02T10:30:10Z', text: SUMMARY_TEXT, untouched: true }] },
+      ],
+      ['shows its heading in the search result alone', { text: 'Mine', snippet: SUMMARY_TEXT }],
+    ])('calls a part the notes when it %s', async (_name, changes) => {
+      glean.artifacts = [generated(changes), notesPart()]
+      expect((await listParts()).sort()).toEqual(APART)
+    })
+
+    it.each([
+      ['does not say whether it was edited', 'versions[1]{version}:\n  1'],
+      ['lacks the first version', 'versions[1]{hasInPlaceUpdates,version}:\n  false,2'],
+      ['is in a form Sim does not know', 'something: else'],
+    ])('calls a part the notes when its history %s', async (_name, history) => {
+      glean.artifacts = [generated()]
+      glean.overrides.set('list_artifact_versions', () => toolText(history))
+      expect(await listParts()).toEqual([[undefined, SUMMARY]])
+    })
+
+    it('waits when the history cannot be read for now', async () => {
+      glean.artifacts = [generated()]
+      glean.overrides.set('list_artifact_versions', () => toolFailure('Internal error'))
+      await expect(listParts()).rejects.toMatchObject({ category: 'provider_unavailable' })
+    })
+
+    it('leaves apart what it cannot pair for certain', async () => {
+      const at = (digit: string, time: string, changes: Partial<FakeArtifact> = {}) => ({
+        ...scribe(id(digit), `2026-03-02T${time}:00Z`, 'typed'),
+        ...changes,
+      })
+      const made = { untouched: true, text: SUMMARY_TEXT }
+      for (const parts of [
+        // Two notes that could each be the summary's, and two summaries that could each be theirs.
+        [at('1', '09:00'), at('2', '09:20'), at('3', '09:50', made)],
+        [at('1', '09:00'), at('2', '09:30', made), at('3', '10:30', made)],
+        // Written before the notes, longer after them than a meeting lasts, or under another title.
+        [at('1', '09:00', made), at('2', '09:30')],
+        [at('1', '09:00'), at('2', '15:00', made)],
+        [at('1', '09:00'), at('2', '09:30', { ...made, title: 'Paint review' })],
+      ]) {
+        glean.artifacts = parts
+        expect(await listParts()).toHaveLength(parts.length)
+      }
+    })
+
+    it('pairs two meetings of one title on one day each with its own notes', async () => {
+      const made = { untouched: true, text: SUMMARY_TEXT }
+      glean.artifacts = [
+        scribe(id('1'), '2026-03-02T09:00:00Z', 'morning'),
+        { ...scribe(id('2'), '2026-03-02T09:30:00Z', ''), ...made },
+        scribe(id('3'), '2026-03-02T15:00:00Z', 'afternoon'),
+        { ...scribe(id('4'), '2026-03-02T15:30:00Z', ''), ...made },
+      ]
+      expect((await listParts()).sort()).toEqual([
+        [id('2'), id('1')],
+        [id('4'), id('3')],
+      ])
+    })
+
+    it.each([
+      ['DOC_ID_NOT_FOUND', [SUMMARY, undefined]],
+      ['PERMISSION_DENIED', [undefined, SUMMARY]],
+    ])(
+      'goes by the text once a listed transcript is gone, not when refused: %s',
+      async (problem, parts) => {
+        glean.artifacts = [generated()]
+        glean.transcripts = [transcript([SUMMARY])]
+        glean.overrides.set('read_document', ({ urls }) =>
+          toolText(
+            `documents[1]{problemType,url}:\n  ${problem},${JSON.stringify((urls as string[])[0])}`
+          )
+        )
+        expect(await listParts()).toEqual([parts])
+      }
+    )
+
+    it('does not ask the text while a transcript that may have the part is there', async () => {
+      glean.artifacts = [generated()]
+      glean.transcripts = [transcript([])]
+      expect(await listParts()).toEqual([[undefined, SUMMARY]])
+      expect(glean.callsTo('list_artifact_versions')).toHaveLength(0)
+    })
+  })
+
   it('holds back what may be of a transcript it could not open, until it can', async () => {
     const other = scribe(id('1'), '2026-03-02T14:00:00Z', 'other', 'Another meeting')
     glean.artifacts = [summaryPart(), notesPart(), other]

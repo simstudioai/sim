@@ -5,6 +5,7 @@ import {
   type GleanArtifactLocation,
   gleanArtifactIdOf,
   gleanDocumentsSchema,
+  isGoneProblem,
   isLastingProblem,
   readGleanArtifact,
   readGleanArtifactHistory,
@@ -47,8 +48,12 @@ const LOOKUPS_AT_ONCE = 4
 const MADE_WITHIN_MS = 5_000
 /** How long after a recording its summary may still be written. */
 const MADE_AFTERWARDS_MS = 15 * MINUTE_MS
+/** The longest meeting whose notes and summary are joined without its transcript. */
+const LONGEST_MEETING_MS = 4 * 60 * MINUTE_MS
 /** The longest text taken for a placeholder. */
 const PLACEHOLDER_MAX_LENGTH = 500
+/** The section Glean's own summaries have. */
+const SUMMARY_SECTION = /^#{1,6}\s+meeting flow\s*$/im
 const PART_ATTACHMENT = /^ARTIFACTS_scribe_([\w-]+)$/
 const CHAT_ATTACHMENT = /^ASSISTANT_chat_([\w-]+)$/
 
@@ -189,16 +194,8 @@ function mayBelongTo(part: Part, recording: Recording): boolean {
   )
 }
 
-/**
- * Joins parts into meetings by transcript. Without one, nothing proves a part to be the summary. A
- * part that may belong to a transcript still to be read is left out, since whatever it is called
- * now is what it stays.
- */
-function groupIntoMeetings(
-  parts: Part[],
-  transcripts: Transcript[],
-  unread: Recording[]
-): MeetingParts[] {
+/** Joins parts into meetings by transcript. Those that no transcript has are left over. */
+function joinByTranscripts(parts: Part[], transcripts: Transcript[]) {
   const unclaimed = new Map(parts.map((part) => [part.id, part]))
   const meetings: MeetingParts[] = []
   for (const transcript of transcripts) {
@@ -206,10 +203,42 @@ function groupIntoMeetings(
     for (const part of attached) unclaimed.delete(part.id)
     meetings.push(...joinByTranscript(attached, transcript))
   }
-  const alone = [...unclaimed.values()].filter(
-    (part) => !unread.some((recording) => mayBelongTo(part, recording))
-  )
-  return [...meetings, ...alone.map((part) => ({ notes: part }))]
+  return { meetings, unclaimed: [...unclaimed.values()] }
+}
+
+/**
+ * Joins a summary to the notes of the same title that were opened before it, within a meeting's
+ * length. Only where neither has another candidate: a daily meeting keeps one title for months.
+ */
+function joinByTitle(parts: Part[], summaries: ReadonlySet<Part>): MeetingParts[] {
+  const groups = new Map<string, Part[]>()
+  for (const part of parts) {
+    const key = titleKey(part.title)
+    const group = groups.get(key)
+    if (group) group.push(part)
+    else groups.set(key, [part])
+  }
+  return [...groups.values()].flatMap((group) => {
+    const fits = (notes: Part, summary: Part) => {
+      if (!notes.createdAt || !summary.createdAt) return false
+      const gap = summary.createdAt.getTime() - notes.createdAt.getTime()
+      return gap > 0 && gap <= LONGEST_MEETING_MS
+    }
+    const allNotes = group.filter((part) => !summaries.has(part))
+    const allSummaries = group.filter((part) => summaries.has(part))
+    const joined = new Map<Part, Part>()
+    for (const summary of allSummaries) {
+      const [notes, ...others] = allNotes.filter((candidate) => fits(candidate, summary))
+      if (!notes || others.length > 0) continue
+      if (allSummaries.filter((candidate) => fits(notes, candidate)).length > 1) continue
+      joined.set(notes, summary)
+    }
+    const taken = new Set(joined.values())
+    return [
+      ...allNotes.map((notes) => ({ notes, summary: joined.get(notes) })),
+      ...allSummaries.filter((summary) => !taken.has(summary)).map((summary) => ({ summary })),
+    ]
+  })
 }
 
 /**
@@ -282,15 +311,22 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
   })
 
   /**
-   * Which parts each transcript has. One that could not be opened is `gone` when asking again would
-   * not help, and `failed` otherwise. The transcript's text goes no further than this function.
+   * Which parts each transcript has. One that could not be opened is `gone` when Glean no longer has
+   * it, `refused` when asking again would not help, and `failed` otherwise. The transcript's text
+   * goes no further than this function.
    */
   const readTranscripts = async (
     listed: Recording[]
-  ): Promise<{ opened: Transcript[]; gone: Recording[]; failed: Recording[] }> => {
+  ): Promise<{
+    opened: Transcript[]
+    gone: Recording[]
+    refused: Recording[]
+    failed: Recording[]
+  }> => {
     const readBatch = async (batch: Recording[]) => {
       const opened: Transcript[] = []
       const gone: Recording[] = []
+      const refused: Recording[] = []
       const failed: Recording[] = []
       const { documents } = parseGleanAnswer(
         'read_document',
@@ -301,8 +337,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         const document = documents.find(({ url }) => url === recording.link)
         if (!document) throw new GleanUnreadableError('unexpected_shape', 'read_document: url')
         if (document.problemType) {
-          const unopened = isLastingProblem(document.problemType) ? gone : failed
-          unopened.push(recording)
+          const { problemType } = document
+          const unopened = isLastingProblem(problemType) ? refused : failed
+          ;(isGoneProblem(problemType) ? gone : unopened).push(recording)
           continue
         }
         const idsOf = (attachment: RegExp) =>
@@ -315,13 +352,14 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
           chatIds: idsOf(CHAT_ATTACHMENT),
         })
       }
-      return { opened, gone, failed }
+      return { opened, gone, refused, failed }
     }
     const batches = chunkArray(listed, TRANSCRIPTS_PER_READ)
     const read = await mapWithConcurrency(batches, LOOKUPS_AT_ONCE, readBatch)
     return {
       opened: read.flatMap(({ opened }) => opened),
       gone: read.flatMap(({ gone }) => gone),
+      refused: read.flatMap(({ refused }) => refused),
       failed: read.flatMap(({ failed }) => failed),
     }
   }
@@ -389,6 +427,46 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       if (error instanceof GleanGoneError) return undefined
       throw error
     }
+  }
+
+  /**
+   * Whether a part whose transcript is gone is the summary, going by how it was first saved. Glean
+   * writes a summary at once, with a section of its own; what a person types or pastes changes the
+   * page in place. One that was changed since, or whose history does not say, is not called it.
+   */
+  const isUntouchedSummary = async ({ id }: Part): Promise<boolean> => {
+    try {
+      const { value } = await unlessRefused(async () => {
+        const [first, ...later] = await readGleanArtifactHistory(mcp, id)
+        const isUntouched = first.version === 1 && first.hasInPlaceUpdates === false
+        if (!isUntouched || later.length > 0) return false
+        return SUMMARY_SECTION.test(await readGleanArtifactVersionText(mcp, id, first))
+      })
+      return value ?? false
+    } catch (error) {
+      if (error instanceof GleanGoneError) return false
+      throw error
+    }
+  }
+
+  /**
+   * The meetings in parts that no transcript has. One that may be of a transcript still to be read
+   * is left out, with its other part, since whatever it is called now is what it stays. Nor is the
+   * text asked about one whose transcript is there and may yet tell.
+   */
+  const joinWithoutTranscript = async (
+    parts: Part[],
+    { failed, present }: { failed: Recording[]; present: Recording[] }
+  ): Promise<MeetingParts[]> => {
+    const mayBeOfAny = (part: Part, all: Recording[]) =>
+      all.some((recording) => mayBelongTo(part, recording))
+    const untold = parts.filter((part) => !mayBeOfAny(part, [...failed, ...present]))
+    const answers = await mapWithConcurrency(untold, LOOKUPS_AT_ONCE, isUntouchedSummary)
+    const summaries = new Set(untold.filter((_part, index) => answers[index]))
+    return joinByTitle(parts, summaries).filter(
+      ({ summary, notes }) =>
+        ![summary, notes].filter(isDefined).some((part) => mayBeOfAny(part, failed))
+    )
   }
 
   /**
@@ -533,6 +611,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       const {
         opened: transcripts,
         gone,
+        refused,
         failed,
       } = await readTranscripts(await recordings.refresh())
       const unlisted = transcripts.flatMap((transcript) =>
@@ -542,7 +621,9 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         findPart(transcript, id)
       )
       const parts = [...found, ...lookedUp.filter(isDefined)]
-      const meetings = groupIntoMeetings(parts, transcripts, failed)
+      const { meetings: told, unclaimed } = joinByTranscripts(parts, transcripts)
+      const present = [...transcripts, ...refused]
+      const meetings = [...told, ...(await joinWithoutTranscript(unclaimed, { failed, present }))]
       const worthReading = await mapWithConcurrency(meetings, LOOKUPS_AT_ONCE, hasContent)
       const kept = meetings.filter((_meeting, index) => worthReading[index])
       const ids = new Set(kept.flatMap(({ summary, notes }) => [summary?.id, notes?.id]))
@@ -550,7 +631,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         refs: kept.map(refOf),
         hasMore: false,
         // What an unread transcript would have named must not be taken for gone from Glean.
-        coverage: gone.length + failed.length === 0 ? 'full' : 'since',
+        coverage: [gone, refused, failed].every(({ length }) => length === 0) ? 'full' : 'since',
         notImportable: transcripts.filter(({ partIds }) => !partIds.some((id) => ids.has(id)))
           .length,
       }
