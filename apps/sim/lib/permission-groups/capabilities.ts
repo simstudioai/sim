@@ -274,6 +274,7 @@ export const CAPABILITY_RULES = {
     configKeys: ['disableInvitations', 'invitationApproval'],
     detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED',
     describe: 'Sending workspace invitations',
+    exemptsOrganizationAdmins: true,
     deniedBy: (config) => config.invitationApproval !== 'required' && config.disableInvitations,
   },
   'mcp_tools.use': {
