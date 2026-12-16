@@ -49,9 +49,10 @@ const note = z.enum(GLEAN_IMPORT_NOTES)
 
 /**
  * The views of a person's items. `kept_sim_edit` is an item Glean has changed since, while the one
- * in Sim was left as the person made it.
+ * in Sim was left as the person made it. `needs_instructions` is an agent whose instructions Glean did
+ * not give, and whose file nobody has worked on since.
  */
-const itemFilter = z.enum([...GLEAN_IMPORT_ITEM_FILTERS, 'kept_sim_edit'])
+const itemFilter = z.enum([...GLEAN_IMPORT_ITEM_FILTERS, 'kept_sim_edit', 'needs_instructions'])
 export type GleanImportItemView = z.output<typeof itemFilter>
 
 /**
@@ -264,6 +265,8 @@ const reportSectionSchema = sectionCountsSchema.extend({
    * date here. They are asked for again on each import.
    */
   unopened: count,
+  /** Sim could not tell which of the section's items the person made, so theirs may be among them. */
+  ownersUnknown: z.boolean(),
   /** How the section's new items start, so whether they will come over by themselves. */
   mode,
   /** Items that ticking the whole section picks. What someone else owns is left out, documents aside. */

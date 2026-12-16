@@ -4,19 +4,18 @@ import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import {
   defaultGleanImportMode,
+  GLEAN_IMPORT_SHARED_SECTIONS,
   type GleanImportSection,
   gleanImportSectionOf,
+  isSharedSection,
 } from '@/lib/glean/import/ledger'
 import type { GleanItemRef } from '@/lib/glean/types'
 
 /**
  * Which items are ticked without being named. Something another person owns never is, unless it is
- * a document under "Shared with you": the rule is here once for items being found and once for
+ * a document or an agent under "Shared with you": the rule is here once for items being found and once for
  * those already recorded. In the organization's import whose something is makes no difference.
  */
-
-/** Where documents that other people own are listed. */
-export const SHARED_SECTION = gleanImportSectionOf('artifact', false)
 
 /** Whether a section's mode ticks its items. */
 export function ticks(mode: SourceImportChoiceMode): boolean {
@@ -42,14 +41,17 @@ export function startsTicked(
   scope: GleanImportActor['scope']
 ): boolean {
   const section = gleanImportSectionOf(ref.kind, ref.ownedByCaller)
-  const named = scope === 'organization' || ref.ownedByCaller || section === SHARED_SECTION
+  const named = scope === 'organization' || ref.ownedByCaller || isSharedSection(section)
   return named && ticks(modeOf(section))
 }
 
 /** The recorded items that ticking their whole section may tick. */
 export function tickedWithSection(scope: GleanImportActor['scope']): SQL | undefined {
   if (scope === 'organization') return sql`true`
-  return or(eq(sourceImportItem.ownedByCaller, true), eq(sourceImportItem.section, SHARED_SECTION))
+  return or(
+    eq(sourceImportItem.ownedByCaller, true),
+    inArray(sourceImportItem.section, [...GLEAN_IMPORT_SHARED_SECTIONS])
+  )
 }
 
 /** An item of an import, ticked or not. */

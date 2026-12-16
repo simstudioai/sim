@@ -28,6 +28,7 @@ import {
   GLEAN_FAIL_REASONS,
   GLEAN_FIXABLE_SKIP_REASONS,
   GLEAN_WAIT_REASONS,
+  type GleanImportNote,
 } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
@@ -101,6 +102,8 @@ export const itemWaiting = sql<boolean>`(${or(
   )
 )}) IS TRUE`
 
+const NEEDS_INSTRUCTIONS: GleanImportNote = 'instructions_missing'
+
 /** Whether its row in a table is there and not in the trash. */
 const stillIn = (table: AnyPgTable, live = sql`true`) =>
   sql`EXISTS (SELECT 1 FROM ${table} AS object WHERE object.id = ${sourceImportItem.simObjectId} AND ${live})`
@@ -161,6 +164,19 @@ export const itemPending = sql`${sourceImportItem.pending}`
 /** Literal, as in the partial index it has to match. */
 export const runUnfinished = sql`${sourceImportRun.status} IN ('queued', 'running', 'paused')`
 
+/**
+ * An agent in Sim without its instructions, and nobody has worked on its file since the import
+ * wrote it. Both dates are compared as the text the import keeps, since only a file's is a date.
+ */
+export const itemNeedsInstructions = sql<boolean>`(${and(
+  sql`${sourceImportItem.notes} ? ${NEEDS_INSTRUCTIONS}`,
+  eq(sourceImportItem.simObjectType, 'workspace_file'),
+  stillIn(
+    workspaceFiles,
+    sql`object.deleted_at IS NULL AND to_char(object.content_updated_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') = ${sourceImportItem.simRevision}`
+  )
+)}) IS TRUE`
+
 export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {
     case 'imported':
@@ -175,5 +191,7 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
       return itemDeletedInSim
     case 'kept_sim_edit':
       return itemKeptSimEdit
+    case 'needs_instructions':
+      return itemNeedsInstructions
   }
 }

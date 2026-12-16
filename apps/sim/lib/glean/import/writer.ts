@@ -20,6 +20,8 @@ export interface GleanPriorWrite {
   /** The copy beside an object the person edited, if one was ever written. */
   conflictCopy: SourceImportObjectRef | null
   extraObjects: SourceImportExtraObject[]
+  /** What the item is recorded as missing. */
+  notes: readonly string[]
 }
 
 /** The person whose own import it is. Such an import never writes for anyone else. */

@@ -27,7 +27,7 @@ const LAID_OUT_TYPES: ReadonlySet<string> = new Set(['slide', 'spreadsheet'])
 const GLEAN_LINK = /https?:\/\/[^\s/"'<>)]*\bglean\.com\//i
 
 /** A title as a file's name: without what a path or a file system would take to mean something. */
-function fileStem(title: string): string {
+export function fileStem(title: string): string {
   const cleaned = toWellFormed(title)
     .replace(/[\p{Cc}\\/:*?"<>|]+/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -39,11 +39,15 @@ function extensionOf(fileName: string): string {
   return /\.[a-z0-9]{1,10}$/i.exec(fileName)?.[0] ?? ''
 }
 
-function nameWith(stem: string, extension: string): string {
+export function nameWith(stem: string, extension: string): string {
   return stem.toLowerCase().endsWith(extension.toLowerCase()) ? stem : `${stem}${extension}`
 }
 
-function rendered(name: string, contentType: string, content: Uint8Array | string): RenderedFile {
+export function rendered(
+  name: string,
+  contentType: string,
+  content: Uint8Array | string
+): RenderedFile {
   const bytes =
     typeof content === 'string'
       ? Buffer.from(content, 'utf8')
@@ -51,7 +55,7 @@ function rendered(name: string, contentType: string, content: Uint8Array | strin
   return { name, contentType, bytes }
 }
 
-function day(date: Date): string {
+export function day(date: Date): string {
   return date.toISOString().slice(0, 10)
 }
 

@@ -89,6 +89,7 @@ function priorOf(row: ItemRow): GleanPriorWrite | null {
             contentHash: row.conflictContentHash ?? undefined,
           },
     extraObjects: row.extraObjects,
+    notes: row.notes,
   }
 }
 

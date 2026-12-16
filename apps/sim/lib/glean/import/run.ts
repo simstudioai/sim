@@ -153,6 +153,7 @@ class Slice {
       full: true,
       sections: [],
       unopened: 0,
+      ownersUnknown: false,
       notImportable: {},
     }
     if (this.held.trigger !== 'scheduled') return listing

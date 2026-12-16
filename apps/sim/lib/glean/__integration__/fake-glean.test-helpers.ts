@@ -126,6 +126,17 @@ export class FakeGlean {
   shortcutsPage?: (cursor: string | undefined) => object | undefined
   /** Answers `listshortcuts` with this status instead. */
   shortcutsStatus?: number
+  /** What Glean's agents API lists, as it writes an agent. */
+  agents: Record<string, unknown>[] = []
+  /** The newer draft of an agent, by its ID. */
+  drafts = new Map<string, Record<string, unknown>>()
+  schemas = new Map<string, Record<string, unknown>>()
+  /** What `getdocuments` says of the author and the owner of an artifact, by its ID. */
+  people = new Map<string, { author?: string; owner?: string }>()
+  /** Answers a REST request with this status instead, going by its path. */
+  restStatus: (path: string) => number | undefined = () => undefined
+  /** Every REST request that arrived, as `METHOD path`. */
+  restCalls: string[] = []
   tools = [...FAKE_TOOLS]
   pageSize = 100
   token = 'token-1'
@@ -191,12 +202,19 @@ export class FakeGlean {
       response.writeHead(401).end()
       return
     }
-    if (request.url?.startsWith('/rest/')) {
-      if (this.shortcutsStatus) {
-        response.writeHead(this.shortcutsStatus).end()
+    if (request.url?.startsWith('/rest/') || request.url?.startsWith('/api/')) {
+      this.restCalls.push(`${request.method} ${request.url}`)
+      const status = this.shortcutsStatus ?? this.restStatus(request.url)
+      if (status) {
+        response.writeHead(status).end()
         return
       }
-      const reply = this.rest(request.url, message)
+      const reply =
+        request.method === 'GET'
+          ? this.agent(request.url)
+          : (this.agentsPage(request.url, message) ??
+            this.documentPeople(request.url, message) ??
+            this.rest(request.url, message))
       if (reply) response.writeHead(200, { 'content-type': 'application/json' }).end(reply)
       else response.writeHead(404).end()
       return
@@ -223,6 +241,54 @@ export class FakeGlean {
     // The stream stays open after the reply, as the protocol allows.
     response.writeHead(200, { ...headers, 'content-type': 'text/event-stream' })
     response.write(`event: message\ndata: ${reply}\n\n`)
+  }
+
+  private agentsPage(url: string, message: { cursor?: string; page_size?: number }) {
+    if (url !== '/api/agents/search') return undefined
+    const start = Number(message.cursor ?? 0)
+    const end = start + Math.min(message.page_size ?? 100, this.pageSize)
+    const results = this.agents.slice(start, end)
+    const has_more = end < this.agents.length
+    return JSON.stringify({
+      results,
+      agents: results,
+      has_more,
+      next_cursor: has_more ? String(end) : null,
+      request_id: 'request',
+    })
+  }
+
+  private agent(url: string): string | undefined {
+    const { pathname, searchParams } = new URL(url, this.origin)
+    const [, encodedId, part] = /^\/api\/agents\/([^/]+)(\/schemas)?$/.exec(pathname) ?? []
+    const id = decodeURIComponent(encodedId ?? '')
+    const agent = this.agents.find(({ agent_id }) => agent_id === id)
+    if (!agent) return undefined
+    if (part) {
+      return JSON.stringify({
+        agent_id: id,
+        input_schema: {},
+        output_schema: { messages: {} },
+        ...this.schemas.get(id),
+      })
+    }
+    const draft = searchParams.get('state') === 'DRAFT' ? this.drafts.get(id) : undefined
+    return JSON.stringify({ agent: draft ?? agent, request_id: 'request' })
+  }
+
+  private documentPeople(url: string, message: { documentSpecs?: { url: string }[] }) {
+    if (url !== '/rest/api/v1/getdocuments') return undefined
+    const documents = (message.documentSpecs ?? []).map(({ url: link }) => {
+      const people = this.people.get(link.split('/').at(-1) ?? '')
+      const person = (id: string | undefined) => id && { name: 'A person', obfuscatedId: id }
+      return [
+        link,
+        people
+          ? { metadata: { author: person(people.author), owner: person(people.owner) } }
+          : { error: 'Not found or not allowed' },
+      ]
+    })
+    return JSON.stringify({ documents: Object.fromEntries(documents) })
   }
 
   private rest(url: string, { cursor, pageSize }: { cursor?: string; pageSize?: number }) {

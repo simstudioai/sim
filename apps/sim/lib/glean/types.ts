@@ -78,6 +78,8 @@ export interface GleanDiscoverResult {
    * meeting whose transcript it refuses. Each listing counts them anew.
    */
   unopened?: number
+  /** Which items are the person's own could not be told, so all are given as someone else's. */
+  ownersUnknown?: boolean
 }
 
 interface GleanRefFields {
@@ -240,27 +242,76 @@ export interface GleanProjectItem extends GleanItemFields {
   items: GleanProjectEntry[]
 }
 
-export interface GleanAgentVersion {
-  versionId: string
-  displayName?: string
-  createdAt?: Date
-  definition: unknown
+/** What an agent and each of its subagents are made of. */
+export interface GleanAgentDefinition {
+  name?: string
+  description?: string
+  instructions?: string
+  /** Skills written into the agent itself. */
+  skills: { name: string; content: string; files: { path: string; content: string }[] }[]
+  /** Published skills and agents it refers to. */
+  dependencies: { type: string; id: string }[]
+  toolsets: { provider: string; tools: string[]; skipsConfirmation: boolean }[]
+  /** Absent when Glean gave none, which for a whole agent means that it does not search Glean. */
+  search?: { knowledgeProfileId?: string; datasources: string[]; urls: string[] }
+  model?: { id?: string; mode?: string; followsUpgrades?: boolean }
+}
+
+export interface GleanAgentInputField {
+  name: string
+  type?: string
+  description?: string
+  defaultValue?: string
+  optional: boolean
+  options: string[]
+}
+
+/** A document event that starts an agent. */
+export interface GleanAgentEvent {
+  datasource?: string
+  event?: string
+  documentType?: string
+  offsetSeconds?: number
+  filters: { field?: string; operator?: string; values: string[] }[]
+}
+
+export interface GleanAgentTrigger {
+  type?: string
+  inputFields: GleanAgentInputField[]
+  /** `frequency` is a cron expression. */
+  schedule?: { frequency?: string; timezone?: string; startAt?: string }
+  starters: { title: string; template: string }[]
+  events: GleanAgentEvent[]
+}
+
+export interface GleanAgentSlack {
+  channels: { id: string; joinsUnasked: boolean }[]
+  engagementInstructions?: string
+  repliesElsewhere?: boolean
+}
+
+/** An agent as it is published, or as its draft has it. */
+export interface GleanAgentVersion extends GleanAgentDefinition {
+  subagents: GleanAgentDefinition[]
+  trigger?: GleanAgentTrigger
+  slack?: GleanAgentSlack
+  usesOwnIdentity?: boolean
 }
 
 export interface GleanAgentItem extends GleanItemFields {
   kind: 'agent'
-  name: string
-  description?: string
-  instructions?: string
-  model?: string
-  inputSchema?: unknown
-  outputSchema?: unknown
-  /** Toolset names and tool definitions, as Glean returns them. */
-  tools: unknown[]
-  trigger?: unknown
-  subagents: unknown[]
-  isDraft: boolean
-  versions: GleanAgentVersion[]
+  /** The published version, or the draft of an agent that was never published. */
+  current: GleanAgentVersion
+  neverPublished: boolean
+  /** A newer draft, where Glean gives one that differs. */
+  draft?: GleanAgentVersion
+  /** What it asks for and the names of its tools; absent when Glean would not give them. */
+  schemas?: {
+    inputs: { name: string; type?: string; description?: string; required: boolean }[]
+    toolNames: string[]
+  }
+  /** Names of the fields Sim does not keep. Never what they held, which can be a credential. */
+  leftOut: string[]
 }
 
 export interface GleanSkillFile {

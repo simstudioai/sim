@@ -6,12 +6,18 @@ import { GLEAN_ITEM_KINDS, GLEAN_UNREADABLE_REASONS, type GleanItemKind } from '
  * source shares, such as the statuses and modes the database checks, are in `@sim/db/constants`.
  */
 
-/** The Glean kind whose items are listed apart when someone else owns them, and where. */
-const GLEAN_IMPORT_SHARED_KIND = 'artifact'
-const GLEAN_IMPORT_SHARED_SECTION = 'shared_artifact'
+/** The sections for what other people own, of the kinds that are listed apart for it. */
+export const GLEAN_IMPORT_SHARED_SECTIONS = ['shared_artifact', 'shared_agent'] as const
 
-/** The rows of the preview: one per kind, and one more for documents other people own. */
-export const GLEAN_IMPORT_SECTIONS = [...GLEAN_ITEM_KINDS, GLEAN_IMPORT_SHARED_SECTION] as const
+type GleanImportSharedSection = (typeof GLEAN_IMPORT_SHARED_SECTIONS)[number]
+
+const SHARED_SECTION_OF: { [K in GleanItemKind]?: GleanImportSharedSection } = {
+  artifact: 'shared_artifact',
+  agent: 'shared_agent',
+}
+
+/** The rows of the preview: one per kind, and one more for documents and agents other people own. */
+export const GLEAN_IMPORT_SECTIONS = [...GLEAN_ITEM_KINDS, ...GLEAN_IMPORT_SHARED_SECTIONS] as const
 
 export type GleanImportSection = (typeof GLEAN_IMPORT_SECTIONS)[number]
 
@@ -20,12 +26,17 @@ export function gleanImportSectionOf(
   kind: GleanItemKind,
   ownedByCaller: boolean
 ): GleanImportSection {
-  return kind === GLEAN_IMPORT_SHARED_KIND && !ownedByCaller ? GLEAN_IMPORT_SHARED_SECTION : kind
+  return (ownedByCaller ? undefined : SHARED_SECTION_OF[kind]) ?? kind
+}
+
+/** Whether a section holds what other people own. Anything from it comes over once it is ticked. */
+export function isSharedSection(section: GleanImportSection): section is GleanImportSharedSection {
+  return GLEAN_IMPORT_SHARED_SECTIONS.some((shared) => shared === section)
 }
 
 /** How a section's new items start when the person has not said: ticked, except "Shared with you". */
 export function defaultGleanImportMode(section: GleanImportSection): SourceImportChoiceMode {
-  return section === GLEAN_IMPORT_SHARED_SECTION ? 'only_selected' : 'all_except_excluded'
+  return isSharedSection(section) ? 'only_selected' : 'all_except_excluded'
 }
 
 /**
@@ -45,7 +56,7 @@ export const GLEAN_SKIP_REASONS = [
   'already_in_sim',
   /** A different thing in Sim has its name; the person has to rename one. */
   'name_conflict',
-  /** It belongs to someone else, and only documents are copied for a person who is not the owner. */
+  /** It belongs to someone else, and only documents and agents are copied for a person who is not the owner. */
   'not_owned',
 ] as const
 
@@ -113,6 +124,8 @@ export const GLEAN_IMPORT_NOTES = [
   'default_left_out',
   /** The description was longer than Sim keeps, so its end was cut off. */
   'description_cut',
+  /** Glean did not give the agent's instructions, and no version of it in Sim has them. */
+  'instructions_missing',
 ] as const
 
 export type GleanImportNote = (typeof GLEAN_IMPORT_NOTES)[number]

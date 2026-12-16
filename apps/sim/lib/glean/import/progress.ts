@@ -26,6 +26,8 @@ const listingSchema = z.object({
   sections: z.array(section).default([]),
   /** Items Glean has but did not open, which may be missing or out of date because of it. */
   unopened: count.default(0),
+  /** Glean did not show which of them the person made, so all are listed as someone else's. */
+  ownersUnknown: z.boolean().default(false),
   /** Seen in Glean but never coming over, by section. */
   notImportable: z.partialRecord(section, count).default({}),
 })
@@ -82,6 +84,8 @@ const discoveryStateSchema = z.partialRecord(
     fullyListedAt: instant.optional(),
     /** What the last listing that reached its end could not open, complete or not. */
     unopened: count.default(0),
+    /** Whether that listing could tell which items the person made. */
+    ownersUnknown: z.boolean().default(false),
     notImportable: z.partialRecord(section, count).default({}),
   })
 )

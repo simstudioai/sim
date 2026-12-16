@@ -13,6 +13,7 @@ import {
   itemHasObject,
   itemInSim,
   itemKeptSimEdit,
+  itemNeedsInstructions,
   itemRetryable,
   itemWaiting,
   tally,
@@ -23,6 +24,7 @@ import {
   GLEAN_IMPORT_SECTIONS,
   type GleanImportNote,
   type GleanImportSection,
+  isSharedSection,
 } from '@/lib/glean/import/ledger'
 import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/progress'
 import { readImport } from '@/lib/glean/import/runs'
@@ -30,12 +32,13 @@ import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 /** Steps only the person can take once their import is done. */
-type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
+type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent' | 'copy_instructions'
 
 export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
     unopened: number
+    ownersUnknown: boolean
     mode: SourceImportChoiceMode
     tickable: number
     tickableSelected: number
@@ -110,6 +113,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         shareable: tally(
           and(eq(sourceImportItem.status, 'imported'), itemInSim, sourceImportItem.ownedByCaller)
         ),
+        needInstructions: tally(itemNeedsInstructions),
         nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
       .from(sourceImportItem)
@@ -153,7 +157,8 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
       waiting: found?.waiting ?? 0,
       failed: found?.failed ?? 0,
       notImportable: left,
-      unopened: section === 'shared_artifact' ? 0 : (discovered[section]?.unopened ?? 0),
+      unopened: isSharedSection(section) ? 0 : (discovered[section]?.unopened ?? 0),
+      ownersUnknown: section === 'shared_agent' && (discovered.agent?.ownersUnknown ?? false),
       mode: modeOf(section),
       tickable: found?.tickable ?? 0,
       tickableSelected: found?.tickableSelected ?? 0,
@@ -171,10 +176,15 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
     }
   })
   const of = (section: GleanImportSection) => counts.find((count) => count.section === section)
+  /** Anyone's agents: the person picked each one that is not their own. */
+  const agents = [of('agent'), of('shared_agent')].filter((count) => count !== undefined)
+  const needInstructions = agents.reduce((sum, count) => sum + count.needInstructions, 0)
+  const imported = agents.reduce((sum, count) => sum + count.imported, 0)
   const whatsLeft: GleanReport['whatsLeft'] = [
     { action: 'share_again', count: of('artifact')?.shareable ?? 0 },
     { action: 'rename_link', count: of('go_link')?.nameConflicts ?? 0 },
-    { action: 'rebuild_agent', count: of('agent')?.shareable ?? 0 },
+    { action: 'rebuild_agent', count: imported - needInstructions },
+    { action: 'copy_instructions', count: needInstructions },
   ]
   return {
     sections,

@@ -3,7 +3,11 @@ import { generateId } from '@sim/utils/id'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
+import {
+  type GleanImportSection,
+  gleanImportSectionOf,
+  isSharedSection,
+} from '@/lib/glean/import/ledger'
 import { type MeetingIdentity, matchMeeting, refPartIds } from '@/lib/glean/import/meeting-parts'
 import {
   type GleanDiscoveryState,
@@ -18,7 +22,7 @@ import {
   UNLISTED_VALUES,
   withRun,
 } from '@/lib/glean/import/runs'
-import { readModes, SHARED_SECTION, startsTicked } from '@/lib/glean/import/ticking'
+import { readModes, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
   GleanItemKind,
@@ -27,8 +31,8 @@ import type {
 } from '@/lib/glean/types'
 
 /**
- * "Shared with you" can hold every document a person may open, so only this many are kept to
- * choose from. The rest are counted.
+ * "Shared with you" can hold every document a person may open, or every agent they may use, so only
+ * this many of each are kept to choose from. The rest are counted.
  */
 const MAX_SHARED_ITEMS = 5_000
 
@@ -158,6 +162,15 @@ async function recordMeetings(
   return { fresh, leftOut: 0 }
 }
 
+/**
+ * An agent listed as someone else's until it could be told that the person made it. It is then
+ * theirs like any new one, so it starts the way those do. Not once an import got to it: the person
+ * ticked it themselves, so if it is unticked now, that was their doing too.
+ */
+const isNewlyOwn = sql`(${sourceImportItem.section} = ${gleanImportSectionOf('agent', false)}
+  AND excluded.section = ${gleanImportSectionOf('agent', true)}
+  AND ${sourceImportItem.status} = 'found' AND ${sourceImportItem.handledVersionKey} IS NULL)`
+
 /** Records a page of anything but meetings. */
 async function recordItems(
   tx: DbTransaction,
@@ -187,15 +200,15 @@ async function recordItems(
       )
     )
   const known = new Map(rows.map((row) => [row.externalId, row.lastSeenRunId]))
-  const isShared = (ref: GleanItemRef) =>
-    gleanImportSectionOf(kind, ref.ownedByCaller) === SHARED_SECTION
+  const sharedSection = gleanImportSectionOf(kind, false)
+  const isShared = (ref: GleanItemRef) => !ref.ownedByCaller && isSharedSection(sharedSection)
   let kept = listed
   if (listed.some((ref) => isShared(ref) && !known.has(ref.externalId))) {
     const [stored] = await tx
       .select({ shared: count() })
       .from(sourceImportItem)
       .where(
-        and(inImport, eq(sourceImportItem.section, SHARED_SECTION), isNull(sourceImportItem.goneAt))
+        and(inImport, eq(sourceImportItem.section, sharedSection), isNull(sourceImportItem.goneAt))
       )
     let room = MAX_SHARED_ITEMS - stored.shared
     /** One that comes back is let in whatever the room: the person may have imported it. */
@@ -221,6 +234,7 @@ async function recordItems(
         target: [sourceImportItem.importId, sourceImportItem.kind, sourceImportItem.externalId],
         set: {
           section: sql`excluded.section`,
+          selected: sql`${sourceImportItem.selected} OR (excluded.selected AND ${isNewlyOwn})`,
           ownedByCaller: sql`excluded.owned_by_caller`,
           ownerEmail: sql`excluded.owner_email`,
           title: sql`excluded.title`,
@@ -303,9 +317,10 @@ export async function recordPage(
         ]),
       ],
       unopened: listing.unopened + (page.unopened ?? 0),
+      ownersUnknown: listing.ownersUnknown || (page.ownersUnknown ?? false),
       notImportable: addCount(
         addCount(listing.notImportable, kind, page.notImportable ?? 0),
-        SHARED_SECTION,
+        gleanImportSectionOf(kind, false),
         leftOut
       ),
     }
@@ -352,6 +367,7 @@ export async function recordPage(
         [kind]: {
           listedAt: listed.startedAt,
           unopened: listed.unopened,
+          ownersUnknown: listed.ownersUnknown,
           fullyListedAt: trusted ? listed.startedAt : doubted ? undefined : before?.fullyListedAt,
           notImportable: trusted ? listed.notImportable : (before?.notImportable ?? {}),
         },
@@ -402,6 +418,7 @@ export async function restartListing(
         full: true,
         sections: [],
         unopened: 0,
+        ownersUnknown: false,
         notImportable: {},
       },
     }

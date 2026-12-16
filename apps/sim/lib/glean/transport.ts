@@ -221,7 +221,7 @@ export function createGleanTransport(options: {
   return {
     async fetch(input, init = {}) {
       // Glean's replies come with each POST, so the optional stream of server messages stays shut.
-      if (init.method === 'GET') return new Response(null, { status: 405 })
+      if (audience === 'mcp' && init.method === 'GET') return new Response(null, { status: 405 })
       const request = describeRequest(init.body)
       const signal = init.signal ? AbortSignal.any([sessionSignal, init.signal]) : sessionSignal
       try {

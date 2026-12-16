@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { gleanPersonIdOf } from '@/lib/glean/artifacts'
 import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
+import { findOwnGleanId, type OwnGleanId } from '@/lib/glean/own-id'
+import { createAgentReader } from '@/lib/glean/readers/agent'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createGoLinkReader } from '@/lib/glean/readers/go-link'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
@@ -88,11 +90,22 @@ export function createGleanSession({
     return asked
   }
 
-  /** Chats, skills, agents, projects and memory each add a reader here. */
+  let searched: Promise<OwnGleanId> | undefined
+  /** The person's own Glean ID, looked for once. */
+  const ownId = (): Promise<OwnGleanId> => {
+    searched ??= findOwnGleanId({ mcp, rest, caller }).catch((error: unknown) => {
+      searched = undefined
+      throw error
+    })
+    return searched
+  }
+
+  /** Chats, skills, projects and memory each add a reader here. */
   const readers: { [K in GleanItemKind]?: GleanReader<K> } = {
     meeting: createMeetingReader(mcp),
     artifact: createArtifactReader(mcp),
     go_link: createGoLinkReader(rest, caller, scope),
+    agent: createAgentReader(rest, ownId),
   }
 
   const readabilityOf = async (
