@@ -52,6 +52,17 @@ describe('who finds importing from Glean in their settings', () => {
     expect(await sees(other)).toBe(false)
   })
 
+  it('does not take the organization’s own import for a member’s', async () => {
+    const { admin, begin, sees } = await organizationWith({ enabled: false })
+    await begin({
+      scope: 'organization',
+      userId: null,
+      keepImporting: false,
+      firstImportedAt: new Date(),
+    })
+    expect(await sees(admin, true)).toBe(false)
+  })
+
   it('does not count someone who was only reminded', async () => {
     const { userId, admin, begin, sees } = await organizationWith({ enabled: false })
     await begin({ lastRemindedAt: new Date() })

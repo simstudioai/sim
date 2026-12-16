@@ -37,6 +37,7 @@ export async function hasGleanImport({
         and(
           eq(sourceImport.organizationId, organizationId),
           eq(sourceImport.source, IMPORT_SOURCE),
+          eq(sourceImport.scope, 'person'),
           isAdmin ? undefined : eq(sourceImport.userId, userId),
           or(
             isNotNull(sourceImport.connectedAt),
