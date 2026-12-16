@@ -11,7 +11,7 @@ import {
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
   type GleanImportActor,
   IMPORT_SOURCE,
@@ -131,8 +131,11 @@ export async function readImport(actor: GleanImportActor): Promise<GleanImportRo
   return row ?? null
 }
 
-export async function readLatestRun(importId: string): Promise<GleanImportRunRow | null> {
-  const [row] = await db
+export async function readLatestRun(
+  importId: string,
+  executor: DbOrTx = db
+): Promise<GleanImportRunRow | null> {
+  const [row] = await executor
     .select()
     .from(sourceImportRun)
     .where(eq(sourceImportRun.importId, importId))
@@ -568,8 +571,8 @@ export async function saveCounts(held: GleanRunLease, progress: GleanRunProgress
 
 /**
  * Saves what the run came to when it was stopped from outside, since counts are saved only now and
- * then while it works. Whoever stops it does not wait for this, and a worker that has taken the run
- * over since does its own counting.
+ * then while it works. Whoever stops it does not wait for this. A worker that has taken the run
+ * over since does its own counting, and once a later run has begun the items tell of that one.
  */
 export async function recordLastCounts(held: GleanRunLease): Promise<void> {
   await db.transaction(async (tx) => {
@@ -584,6 +587,13 @@ export async function recordLastCounts(held: GleanRunLease): Promise<void> {
       .where(ours)
       .for('update')
     if (!run) return
+    /** Keeps a later run from starting meanwhile. */
+    await tx
+      .select({ id: sourceImport.id })
+      .from(sourceImport)
+      .where(eq(sourceImport.id, held.importId))
+      .for('update')
+    if ((await readLatestRun(held.importId, tx))?.id !== held.runId) return
     const counts = await countRun(tx, held, readProgress(run.progress))
     await tx.update(sourceImportRun).set({ counts }).where(eq(sourceImportRun.id, held.runId))
   })
