@@ -132,9 +132,6 @@
   "apps/sim/app/api/invitations/[id]/resend/route.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/app/api/invitations/route.test.ts": {
-    "TS2554": 1
-  },
   "apps/sim/app/api/knowledge/connectors/directory-sync/route.test.ts": {
     "TS2554": 1
   },
