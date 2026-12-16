@@ -49,6 +49,7 @@ vi.mock('@/lib/table/cell-write', () => ({
 }))
 vi.mock('@/lib/table/workflow-cell-result', () => ({
   classifyWorkflowCellTerminalResult: mocks.classifyWorkflowCellTerminalResult,
+  readableCellRunError: vi.fn(),
 }))
 vi.mock('@/lib/table/workflow-columns', () => tableWorkflowColumnsMock)
 vi.mock('@/lib/table/events', () => tableEventsMock)

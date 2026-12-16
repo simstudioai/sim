@@ -29,6 +29,7 @@ import type {
   WorkflowGroup,
 } from '@/lib/table/types'
 import { coerceRowValues } from '@/lib/table/validation'
+import { readableBlockError } from '@/lib/table/workflow-cell-result'
 import type { BlockCompletionCallbackData } from '@/executor/execution/types'
 import type { ResolvedSecretTraceProvenanceV1 } from '@/executor/utils/resolved-secret-trace-registry'
 
@@ -187,7 +188,10 @@ export interface WorkflowCellProgressWriter {
   onBlockStart: (blockId: string) => Promise<void>
   onBlockComplete: (
     blockId: string,
-    data: Pick<BlockCompletionCallbackData, 'output' | 'resolvedSecretTraceProvenance'>
+    data: Pick<
+      BlockCompletionCallbackData,
+      'output' | 'resolvedSecretTraceProvenance' | 'displayResolvedSecretTraceProvenance'
+    >
   ) => Promise<void>
   waitForPendingWrites: () => Promise<void>
   finish: () => Promise<void>
@@ -215,7 +219,8 @@ function selectPatchSecretProvenance(
 /**
  * Serializes per-output-block progress while separating incremental database
  * patches from cumulative SSE payloads. Failed or terminal-suppressed patches
- * remain pending so the terminal write can recover them once.
+ * remain pending so the terminal write can recover them once. A failed block's
+ * error is kept with each value it resolved from a secret named.
  */
 export function createWorkflowCellProgressWriter(
   options: CreateWorkflowCellProgressWriterOptions
@@ -303,7 +308,10 @@ export function createWorkflowCellProgressWriter(
       const changedData: RowData = {}
 
       if (blockErrorMessage) {
-        blockErrors[blockId] = blockErrorMessage
+        blockErrors[blockId] = await readableBlockError(
+          blockErrorMessage,
+          data.displayResolvedSecretTraceProvenance
+        )
       } else {
         for (const outputMapping of outputs) {
           const value = getValueAtPath(blockResult, outputMapping.path)

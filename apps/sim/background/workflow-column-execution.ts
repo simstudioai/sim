@@ -487,7 +487,7 @@ async function runWorkflowAndWriteTerminal(
         writeWorkflowGroupState,
         markWorkflowGroupPickedUp,
       } = await import('@/lib/table/cell-write')
-      const { classifyWorkflowCellTerminalResult } = await import(
+      const { classifyWorkflowCellTerminalResult, readableCellRunError } = await import(
         '@/lib/table/workflow-cell-result'
       )
       const { stashCellContextForResume } = await import('@/lib/table/workflow-columns')
@@ -1258,7 +1258,9 @@ async function runWorkflowAndWriteTerminal(
             executionId,
             jobId: null,
             workflowId,
-            error: message,
+            // The progress writer exists once the run starts. An error from before then cannot
+            // hold a value the run resolved from a secret, so it keeps its text.
+            error: progressWriter ? await readableCellRunError(err) : message,
             runningBlockIds: [],
             blockErrors: progressWriter?.getBlockErrors() ?? {},
           })
