@@ -35,6 +35,7 @@ export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
     mode: GleanImportChoiceMode
+    notSynced: number
     keptSimEdit: number
     separateCopies: number
     destination: {
@@ -90,6 +91,13 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         skipped: tally(eq(gleanImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
+        notSynced: tally(
+          and(
+            gleanImportItem.selected,
+            eq(gleanImportItem.status, 'found'),
+            isNull(gleanImportItem.goneAt)
+          )
+        ),
         keptSimEdit: tally(itemKeptSimEdit),
         separateCopies: tally(and(itemKeptSimEdit, isNotNull(gleanImportItem.conflictObjectId))),
         shareable: tally(
@@ -137,6 +145,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         failed: found?.failed ?? 0,
         notImportable: left,
         mode: modeOf(section),
+        notSynced: found?.notSynced ?? 0,
         keptSimEdit: found?.keptSimEdit ?? 0,
         separateCopies: found?.separateCopies ?? 0,
         destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
