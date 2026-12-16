@@ -151,6 +151,7 @@ export const envFlagsMockFns = {
   getAllowedModelProvidersFromEnv: vi.fn<() => string[] | null>(() => null),
   getAllowedMcpDomainsFromEnv: vi.fn<() => string[] | null>(() => null),
   getCostMultiplier: vi.fn<() => number>(() => 1),
+  getDeploymentLicense: vi.fn<() => null>(() => null),
   getRegistrationMode: vi.fn<() => RegistrationMode>(() => envFlagsState.registrationMode),
 }
 

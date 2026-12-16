@@ -414,7 +414,7 @@ export async function register() {
   const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
   reportWorkflowSecretSealing()
 
-  const { deploymentLicense } = await import('@/lib/core/config/deployment-license')
+  const deploymentLicense = (await import('@/lib/core/config/env-flags')).getDeploymentLicense()
   if (deploymentLicense?.valid) {
     const { licensee, features, expiresAt } = deploymentLicense.claims
     const log = deploymentLicense.inGrace ? logger.warn : logger.info

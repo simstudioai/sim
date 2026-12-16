@@ -69,8 +69,8 @@ describe('self-hosted enterprise licensing', () => {
     )
     const flags = await selfHosted({ SIM_LICENSE_KEY: forged })
     expect(flags.isSsoEnabled).toBe(false)
-    const { deploymentLicense } = await import('@/lib/core/config/deployment-license')
-    expect(deploymentLicense).toEqual({ valid: false, reason: 'bad-signature' })
+    const { getDeploymentLicense } = await import('@/lib/core/config/env-flags')
+    expect(getDeploymentLicense()).toEqual({ valid: false, reason: 'bad-signature' })
   })
 
   it('leaves the free features on ENTERPRISE_ENABLED', async () => {

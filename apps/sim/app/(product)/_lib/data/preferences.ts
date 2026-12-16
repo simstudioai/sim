@@ -59,9 +59,13 @@ export function useProfileSettings() {
   }
 }
 
-type BooleanSetting = {
-  [K in keyof GeneralSettings]: GeneralSettings[K] extends boolean ? K : never
-}[keyof GeneralSettings]
+/** Settings a person switches; the organization-managed telemetry flag is read-only. */
+type BooleanSetting = Exclude<
+  {
+    [K in keyof GeneralSettings]: GeneralSettings[K] extends boolean ? K : never
+  }[keyof GeneralSettings],
+  'telemetryManagedByOrganization'
+>
 
 /** Fixture settings keep the saved theme out of the host's theme store. */
 function useSettingsOptions() {
