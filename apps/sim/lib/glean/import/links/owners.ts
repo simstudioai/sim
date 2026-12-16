@@ -1,18 +1,14 @@
 import { foldedEmail, member, user } from '@sim/db/schema'
 import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
-
-export interface LinkOwner {
-  userId: string
-  name: string
-}
+import type { OrganizationPerson } from '@/lib/glean/import/organization'
 
 /** The members who made these links in Glean, by the verified email the two share. */
 export async function findCreators(
   executor: DbOrTx,
   organizationId: string,
   emails: readonly string[]
-): Promise<Map<string, LinkOwner>> {
+): Promise<Map<string, OrganizationPerson>> {
   if (emails.length === 0) return new Map()
   const email = foldedEmail(user.email)
   const rows = await executor
@@ -28,7 +24,7 @@ export async function findCreators(
     )
     /** Two accounts can differ only in the case of their email. The same one is always found. */
     .orderBy(asc(user.id))
-  const creators = new Map<string, LinkOwner>()
+  const creators = new Map<string, OrganizationPerson>()
   for (const { email, ...owner } of rows) if (!creators.has(email)) creators.set(email, owner)
   return creators
 }

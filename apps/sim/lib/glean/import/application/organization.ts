@@ -9,12 +9,8 @@ import { gleanImportOperations } from '@/lib/glean/import/application/operations
 import { requireConnected } from '@/lib/glean/import/application/person'
 import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
-import {
-  listLinkResults,
-  listLinksToAdd,
-  readOrganizationLinks,
-  readStarter,
-} from '@/lib/glean/import/links/organization'
+import { listLinkResults, listLinksToAdd } from '@/lib/glean/import/links/organization'
+import { readOrganizationImport, readStarter } from '@/lib/glean/import/organization'
 import type { GleanImportRunRow } from '@/lib/glean/import/progress'
 import { startRun } from '@/lib/glean/import/runs'
 import type { GleanItemTick } from '@/lib/glean/import/ticking'
@@ -36,7 +32,7 @@ export const getGleanOrganizationImport = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.readOrganization,
   authorizeResource: requireEnabled,
   execute: ({ context }: OrganizationUseCaseContext<OrganizationInput>) =>
-    readOrganizationLinks(forOrganization(context)),
+    readOrganizationImport(forOrganization(context)),
 })
 
 export const listGleanOrganizationItems = defineAuthorizedOrganizationUseCase({

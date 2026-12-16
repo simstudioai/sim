@@ -459,8 +459,82 @@ describe('running it again', () => {
       'go/link-3': 'deleted_in_sim',
       'go/link-5': 'brought',
     })
-    expect((await state()).last).toMatchObject({ total: 4 })
+    expect((await state()).last).toMatchObject({ total: 3, done: 3 })
     expect(await toAdd()).toEqual([])
+  })
+
+  it('names the new name that was taken, and what a newer version leaves out', async () => {
+    const template = 'https://a.example/{*}'
+    glean.shortcuts = [
+      shortcut(1, 'old-name', null),
+      shortcut(2, 'find', null, { urlTemplate: template, destinationUrl: '' }),
+    ]
+    await bring()
+    await addSimLink('new-name')
+    glean.shortcuts = [
+      shortcut(1, 'new-name', null),
+      shortcut(2, 'find', null, { urlTemplate: template, destinationUrl: 'https://b.example/' }),
+    ]
+    await bring()
+    const found = byName(await results())
+    expect(found['go/new-name']).toMatchObject({ outcome: 'name_conflict', notes: [] })
+    expect(found['go/find']).toMatchObject({ outcome: 'brought', notes: ['default_left_out'] })
+    expect(Object.keys(await simLinks()).sort()).toEqual(['find', 'new-name', 'old-name'])
+  })
+
+  it('counts none that Glean no longer had as dealt with', async () => {
+    await addSimLink('plan')
+    glean.shortcuts = [shortcut(1, 'plan', null)]
+    await bring()
+    const listing = await look()
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = []
+    await workOnRun(run.id)
+    expect((await state()).last).toMatchObject({
+      total: 0,
+      done: 0,
+      outcomes: [{ outcome: 'gone', count: 1 }],
+    })
+  })
+
+  it('never says it brought one that was gone then and is listed again now', async () => {
+    glean.shortcuts = [shortcut(1, 'plan', null)]
+    const listing = await look()
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = []
+    await workOnRun(run.id)
+    glean.shortcuts = [shortcut(1, 'plan', null)]
+    await look()
+    expect((await results()).map(({ outcome }) => outcome)).toEqual(['gone'])
+    expect(await simLinks()).toEqual({})
+  })
+
+  it('goes on telling what the last import did after Glean is looked at again', async () => {
+    const template = { urlTemplate: 'https://a.example/{*}', destinationUrl: 'https://b.example/' }
+    glean.shortcuts = [shortcut(1, 'plan', null), shortcut(2, 'astray', null, template)]
+    const listing = await look()
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = [shortcut(2, 'astray', null, template)]
+    await workOnRun(run.id)
+    expect(byName(await results())['go/astray']).toMatchObject({
+      outcome: 'brought',
+      notes: ['default_left_out'],
+    })
+
+    glean.shortcuts = [
+      shortcut(1, 'plan', null),
+      shortcut(2, 'renamed', null, { destinationUrl: 'https://new.example/' }),
+    ]
+    const again = await look()
+    expect(await results()).toMatchObject([
+      { name: 'go/astray', url: 'https://a.example/{*}', outcome: 'brought' },
+    ])
+    expect((await state()).last?.outcomes).toEqual([{ outcome: 'brought', count: 1 }])
+
+    /** The next import takes the items over, so of the one before nothing is told any more. */
+    await ok(confirm(again))
+    expect((await state()).last).toBeNull()
+    expect(await results()).toEqual([])
   })
 
   it('keeps the owner a link has, and follows Glean after it was handed on', async () => {

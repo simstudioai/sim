@@ -55,7 +55,12 @@ export type GleanWriteResult =
       notes?: GleanImportNote[]
     }
   /** Sim already holds this version. */
-  | { outcome: 'unchanged'; extraObjects?: SourceImportExtraObject[] }
+  | {
+      outcome: 'unchanged'
+      extraObjects?: SourceImportExtraObject[]
+      /** What Sim's version leaves out of this one. Unless given, what was said before stands. */
+      notes?: GleanImportNote[]
+    }
   /** The person edited the object, so Glean's version went into a separate copy beside it. */
   | {
       outcome: 'conflict_copy'
@@ -177,7 +182,13 @@ export function ledgerUpdateFor(
         importedAt: context.now,
       }
     case 'unchanged':
-      return { ...settled, ...extras(result.extraObjects), reason: null, detail: null }
+      return {
+        ...settled,
+        ...extras(result.extraObjects),
+        ...(result.notes && { notes: result.notes }),
+        reason: null,
+        detail: null,
+      }
     case 'conflict_copy':
       return {
         ...settled,
