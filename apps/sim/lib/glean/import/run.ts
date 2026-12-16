@@ -264,7 +264,8 @@ class Slice {
     const missingSince = await readMissingSince(this.held, kind)
     for (let afterId = '', waitsInARow = 0; waitsInARow < MAX_WAITS_IN_A_ROW; ) {
       this.checkTime()
-      const page = { afterId, limit: BATCH_SIZE }
+      /** No more at once than may fail, so that none is sent after that many have. */
+      const page = { afterId, limit: MAX_WAITS_IN_A_ROW }
       const rows = await readTakeOuts(this.held, kind, missingSince, page)
       if (rows.length === 0) return
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>

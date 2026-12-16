@@ -414,6 +414,23 @@ describe('a call that was never answered', () => {
     expect(memory.of(person)).toEqual(['Coffee'])
   })
 
+  it('is not undone by a listing from before the text that was sent', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const listed = { ...topic('Likes', 'Tea'), updatedAt: ago(HOUR_MS) }
+    glean.items = [listed]
+    glean.beforeRead = () => {
+      glean.items = [topic('Likes', 'Coffee')]
+    }
+    await run(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
+
+    glean.beforeRead = () => {}
+    glean.items = [listed]
+    await run(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
+    expect(calls()).toEqual(['save'])
+  })
+
   it('keeps a newer text waiting until the old one can no longer land on top of it', async () => {
     const person = await addPerson({ withWorkspace: false })
     glean.items = [topic('Likes', 'Tea')]
@@ -667,7 +684,7 @@ describe('what Glean no longer has', () => {
     memory.refuse = () => ({ status: 503, body: { code: 'memory_unavailable' } })
 
     expect(await run(person)).toMatchObject({ status: 'completed' })
-    expect(memory.requests.length - before).toBe(12)
+    expect(memory.requests.length - before).toBe(3)
   })
 
   it('is not removed on the word of an earlier listing', async () => {

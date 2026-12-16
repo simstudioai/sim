@@ -212,9 +212,8 @@ async function settle(
   held: GleanRunLease,
   seen: ItemRow,
   apply: (row: ItemRow) => Settled | null,
-  { versionKey, createdAt }: { versionKey: string; createdAt?: Date } = {
-    versionKey: seen.versionKey,
-  }
+  /** What was sent, if anything was. */
+  sent?: GleanItem
 ): Promise<void> {
   await withRun(held, 'share', async (tx) => {
     const isItem = eq(sourceImportItem.id, seen.id)
@@ -223,13 +222,19 @@ async function settle(
     const settled = row && apply(row)
     if (!row || !settled) return
     const { result, notes } = settled
+    const versionKey = sent?.versionKey ?? seen.versionKey
     await tx
       .update(sourceImportItem)
       .set({
         ...(result && {
           ...ledgerUpdateFor(result, contextOf(held, versionKey, row)),
           attempts: 0,
-          sourceCreatedAt: createdAt ?? row.sourceCreatedAt,
+        }),
+        /** It can be newer than what was listed, and a listing from before it must not undo it. */
+        ...(sent && {
+          versionKey,
+          sourceUpdatedAt: sent.updatedAt ?? row.sourceUpdatedAt,
+          sourceCreatedAt: sent.createdAt ?? row.sourceCreatedAt,
         }),
         extraObjects: asExtras(notes),
       })
