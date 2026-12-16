@@ -19,6 +19,7 @@ import {
 import type {
   AccessRequestList,
   AccessRequestPaging,
+  AccessRequestParty,
   AccessRequestRecord,
 } from '@/ee/access-requests/lib/types'
 
@@ -87,16 +88,21 @@ type AccessRequestPresentation = Pick<
   | 'filedByUserId'
   | 'filedByApiKeyId'
   | 'filedByName'
+  | 'decidedByKind'
+  | 'decidedBy'
+  | 'decidedByApiKeyId'
+  | 'decidedByName'
   | 'requestContext'
 >
 
-function projectFiler(row: AccessRequestPresentation): AccessRequestRecord['filedBy'] {
-  if (!row.filedByKind || row.filedByName === null) return null
-  return {
-    kind: row.filedByKind,
-    id: row.filedByKind === 'user' ? row.filedByUserId : row.filedByApiKeyId,
-    name: row.filedByName,
-  }
+function projectParty(
+  kind: AccessRequestPresentation['filedByKind'],
+  userId: string | null,
+  apiKeyId: string | null,
+  name: string | null
+): AccessRequestParty | null {
+  if (!kind || name === null) return null
+  return { kind, id: kind === 'user' ? userId : apiKeyId, name }
 }
 
 /**
@@ -125,7 +131,13 @@ function projectAccessRequest(
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester,
-    filedBy: projectFiler(row),
+    filedBy: projectParty(row.filedByKind, row.filedByUserId, row.filedByApiKeyId, row.filedByName),
+    decidedBy: projectParty(
+      row.decidedByKind,
+      row.decidedBy,
+      row.decidedByApiKeyId,
+      row.decidedByName
+    ),
     context:
       row.requestContext === null
         ? null
@@ -184,6 +196,10 @@ export async function listAccessRequestRecords(
         filedByUserId: permissionAccessRequest.filedByUserId,
         filedByApiKeyId: permissionAccessRequest.filedByApiKeyId,
         filedByName: permissionAccessRequest.filedByName,
+        decidedByKind: permissionAccessRequest.decidedByKind,
+        decidedBy: permissionAccessRequest.decidedBy,
+        decidedByApiKeyId: permissionAccessRequest.decidedByApiKeyId,
+        decidedByName: permissionAccessRequest.decidedByName,
         requestContext: permissionAccessRequest.requestContext,
       },
       requester: { id: user.id, name: user.name, email: user.email },

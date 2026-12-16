@@ -31,12 +31,20 @@ export interface AccessRequestRecord {
   groupName: string | null
   requester: { id: string; name: string | null; email: string }
   /** Who filed the request for the requester; null when the requester filed it. */
-  filedBy: AccessRequestFiler | null
+  filedBy: AccessRequestParty | null
+  /**
+   * Who decided the request; null while pending, when it ended on its own, or when it was decided
+   * before deciders were recorded.
+   */
+  decidedBy: AccessRequestParty | null
   context: AccessRequestFilingContext | null
 }
 
-/** `id` is null once the user or key is deleted; `name` is as it was at filing. */
-export interface AccessRequestFiler {
+/**
+ * A person or organization API key that filed or decided a request. `id` is null once the user or
+ * key is deleted; `name` is as it was when they acted.
+ */
+export interface AccessRequestParty {
   kind: 'user' | 'organization_api_key'
   id: string | null
   name: string

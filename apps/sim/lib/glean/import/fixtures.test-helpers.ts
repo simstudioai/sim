@@ -88,20 +88,20 @@ export class FakeGlean implements GleanImportSource {
           ) as Record<GleanItemKind, { ok: true }>,
         }),
         discover: (kind: GleanItemKind, page: GleanDiscoverPage) =>
-          this.discover(items(), kind, page),
-        read: (ref: GleanItemRef) => this.read(items(), ref),
+          this.discover(items, kind, page),
+        read: (ref: GleanItemRef) => this.read(items, ref),
       },
     }
   }
 
   private async discover(
-    items: GleanItem[],
+    items: () => GleanItem[],
     kind: GleanItemKind,
     page: GleanDiscoverPage
   ): Promise<GleanDiscoverResult> {
     this.discoveries.push({ kind, page })
     await this.beforeDiscover(kind, page)
-    const all = items.filter(
+    const all = items().filter(
       (item) =>
         item.kind === kind && (!page.since || !item.updatedAt || item.updatedAt >= page.since)
     )
@@ -116,10 +116,10 @@ export class FakeGlean implements GleanImportSource {
     })
   }
 
-  private async read(items: GleanItem[], ref: GleanItemRef): Promise<GleanReadResult> {
+  private async read(items: () => GleanItem[], ref: GleanItemRef): Promise<GleanReadResult> {
     this.reads.push(ref.externalId)
     await this.beforeRead(ref)
-    const item = items.find(
+    const item = items().find(
       (candidate) => candidate.kind === ref.kind && candidate.externalId === ref.externalId
     )
     return item ? { status: 'ok', item } : { status: 'gone' }

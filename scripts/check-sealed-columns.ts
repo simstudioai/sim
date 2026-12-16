@@ -39,7 +39,7 @@ const SKIP_DIRS = new Set(['node_modules', '.next', '.turbo', 'coverage', 'dist'
 const SOURCE_FILE = /\.(?:ts|tsx|mts|cts)$/
 
 const TABLE_DECLARATION = /export const (\w+) = pgTable\(\s*'(\w+)'/g
-const SEALED_COLUMN = /(\w+):\s*sealedText\(\s*'(\w+)'\s*,\s*'(\w+)'\s*\)/g
+const SEALED_COLUMN = /(\w+):\s*sealedText\(\s*'(\w+)'\s*,\s*'(\w+)'\s*[,)]/g
 const COMPARISON_OPERATORS = [
   'eq',
   'ne',

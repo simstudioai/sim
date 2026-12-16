@@ -2062,10 +2062,6 @@
   "apps/sim/lib/users/application/authorized-apps.test.ts": {
     "TS2345": 1
   },
-  "apps/sim/lib/users/application/preferences.test.ts": {
-    "TS18048": 1,
-    "TS2493": 1
-  },
   "apps/sim/lib/webhooks/deploy.test.ts": {
     "TS2740": 1
   },

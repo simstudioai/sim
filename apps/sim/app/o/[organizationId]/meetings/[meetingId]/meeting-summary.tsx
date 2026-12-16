@@ -1,11 +1,12 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Chip, Loader, toast } from '@sim/emcn'
+import { Chip, toast } from '@sim/emcn'
 import { EmptyState } from '@/components/empty-state/empty-state'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { SummaryMarkdown } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-markdown'
+import { SummaryWritingGraphic } from '@/app/o/[organizationId]/meetings/[meetingId]/summary-writing-graphic'
 import { LoadingStatus } from '@/app/o/[organizationId]/people/loading-status'
 import { hasSpeech, useMeetingTranscript, useRetryMeetingSummary } from '@/hooks/queries/meetings'
 
@@ -56,8 +57,12 @@ function MissingSummary(props: MeetingSummaryProps) {
       )
     case 'processing':
       return (
-        <div role='status' className='flex flex-1'>
-          <EmptyState graphic={<Loader animate />} title='Writing the summary' />
+        <div
+          role='status'
+          className='flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8'
+        >
+          <SummaryWritingGraphic />
+          <p className='text-[var(--text-muted)] text-small'>Writing the summary…</p>
         </div>
       )
     case 'failed':

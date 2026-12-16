@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
   apiKey,
   auditLog,
