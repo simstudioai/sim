@@ -26,35 +26,4 @@ describe('realtime environment', () => {
     })
     expect(env.REDIS_TLS_SERVERNAME).toBe('cache.example.com')
   })
-
-  it.each([
-    ['missing', undefined],
-    ['not hex', 'not-a-hex-key'],
-    ['base64', 'q2VjcmV0LWtleS1vZi10aGlydHktdHdvLWJ5dGVzLWxvbmc='],
-    ['empty', ''],
-  ])(
-    'starts with an unusable ENCRYPTION_KEY (%s) and warns once, as the app does',
-    async (_, value) => {
-      const warn = vi.fn()
-      vi.doMock('@sim/logger', () => ({
-        createLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
-      }))
-      try {
-        const { env } = await loadEnv({
-          ENCRYPTION_KEY: value,
-          ENCRYPT_WORKFLOW_SECRETS: undefined,
-        })
-        expect(env.ENCRYPTION_KEY).toBeUndefined()
-        expect(warn).toHaveBeenCalledTimes(1)
-        expect(warn.mock.calls[0][0]).toMatch(/ENCRYPTION_KEY/)
-      } finally {
-        vi.doUnmock('@sim/logger')
-      }
-    }
-  )
-
-  it('keeps a 64-hex ENCRYPTION_KEY', async () => {
-    const { env } = await loadEnv({ ENCRYPTION_KEY: 'b'.repeat(64) })
-    expect(env.ENCRYPTION_KEY).toBe('b'.repeat(64))
-  })
 })

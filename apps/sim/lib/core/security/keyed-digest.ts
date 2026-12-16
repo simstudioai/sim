@@ -1,5 +1,6 @@
 import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
-import { isHexEncryptionKey, keyedDigestHex } from '@sim/security/encryption'
+import { readEncryptionKeyOrNull } from '@sim/db/sealed-text'
+import { keyedDigestHex } from '@sim/security/encryption'
 import { sha256Hex } from '@sim/security/hash'
 
 /**
@@ -29,10 +30,8 @@ export interface StoredDigest {
  */
 export function storedDigest(data: string, purpose: KeyedDigestPurpose): StoredDigest {
   const unkeyed = sha256Hex(data)
-  const hex = process.env.ENCRYPTION_KEY
-  const keyed = isHexEncryptionKey(hex)
-    ? keyedDigestHex(data, Buffer.from(hex, 'hex'), purpose)
-    : null
+  const key = readEncryptionKeyOrNull()
+  const keyed = key ? keyedDigestHex(data, key, purpose) : null
   if (keyed && workflowSecretSealingDisabledReason() === null) {
     return { value: keyed, alternate: unkeyed }
   }

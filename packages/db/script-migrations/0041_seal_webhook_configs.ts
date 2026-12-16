@@ -1,15 +1,9 @@
-import {
-  BATCH_TIMEOUTS,
-  deferDuringReaderRollout,
-  MIGRATE_TIME_BUDGET_MS,
-} from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
+import { deferDuringReaderRollout, MIGRATE_TIME_BUDGET_MS } from '@sim/db/script-migrations/sealing'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
 import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
 import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
 import { readEncryptionKey } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { sealingKeyId } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
 
 const logger = createLogger('WebhookConfigSealing', { enabled: true, logLevel: 'INFO' })
 
@@ -28,26 +22,20 @@ export const sealWebhookConfigsMigration: ScriptMigration = {
       throw new ScriptMigrationDeferred(`workflow secret writes are unsealed: ${disabledReason}`)
     }
     await deferDuringReaderRollout(sql)
-    try {
-      const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.webhook_configs, {
-        mode: 'seal',
-        expectedKeyId: sealingKeyId(readEncryptionKey()),
-        deadline: Date.now() + MIGRATE_TIME_BUDGET_MS,
-      })
-      if (result.foreignKey > 0) {
-        logger.warn('Webhook configs sealed under another key were left as they are', result)
-      }
-      if (!result.done) {
-        throw new ScriptMigrationDeferred(
-          `webhook config sealing used its ${MIGRATE_TIME_BUDGET_MS / 1000}s budget; the next run resumes`
-        )
-      }
-      logger.info('Webhook config backfill finished', result)
-    } catch (error) {
-      if (error instanceof ScriptMigrationDeferred) throw error
-      const reason = getPostgresCancellationReason(error)
-      if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
-      throw new ScriptMigrationDeferred(`a webhook config batch hit its ${reason}`)
+    const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.webhook_configs, {
+      mode: 'seal',
+      key: readEncryptionKey(),
+      deadline: Date.now() + MIGRATE_TIME_BUDGET_MS,
+      stopOnTimeout: true,
+    })
+    if (result.foreignKey > 0) {
+      logger.warn('Webhook configs sealed under another key were left as they are', result)
     }
+    if (!result.done) {
+      throw new ScriptMigrationDeferred(
+        `webhook config sealing stopped (${result.stoppedBy}); the next run resumes`
+      )
+    }
+    logger.info('Webhook config backfill finished', result)
   },
 }

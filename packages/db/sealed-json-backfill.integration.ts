@@ -10,7 +10,7 @@ import {
 import { SEALED_JSON_CONTEXT } from '@sim/db/sealed-json'
 import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
-import { seal, sealingKeyId } from '@sim/security/encryption'
+import { seal } from '@sim/security/encryption'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
@@ -21,7 +21,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const databaseUrl = readTestDatabaseUrl()
 const KEY_HEX = 'f'.repeat(64)
 const KEY = Buffer.from(KEY_HEX, 'hex')
-const KEY_ID = sealingKeyId(KEY)
 const OTHER_KEY = Buffer.from('1'.repeat(64), 'hex')
 const TABLES = [
   'workflow_blocks',
@@ -115,7 +114,7 @@ describe('backfilling sealed JSON columns', () => {
   const sealBlocks = (overrides = {}) =>
     backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
       ...overrides,
     })
@@ -166,7 +165,7 @@ describe('backfilling sealed JSON columns', () => {
 
     const result = await backfillSealedJsonColumn(racing, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
 
@@ -187,10 +186,6 @@ describe('backfilling sealed JSON columns', () => {
     expect(result).toMatchObject({ foreignKey: 1, updated: 1 })
     expect(stored).not.toContain(OPENAI_KEY)
     expect(JSON.parse(stored).botToken.value).toBe(foreign)
-  })
-
-  it('refuses to start under a key other than the expected one', async () => {
-    await expect(sealBlocks({ expectedKeyId: 'ffffffff' })).rejects.toThrow(/key id/)
   })
 
   it('stops at its deadline and resumes after the id it returned', async () => {
@@ -214,7 +209,7 @@ describe('backfilling sealed JSON columns', () => {
 
     const unsealed = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.workflow_blocks, {
       mode: 'unseal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
 
@@ -238,7 +233,7 @@ describe('backfilling sealed JSON columns', () => {
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.deployment_versions, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
 
@@ -278,7 +273,7 @@ describe('backfilling sealed JSON columns', () => {
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.live_paused_executions, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
     expect(await stored(live)).not.toContain('live-key-123')
@@ -286,7 +281,7 @@ describe('backfilling sealed JSON columns', () => {
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.paused_executions, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
     const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, done))
@@ -306,7 +301,7 @@ describe('backfilling sealed JSON columns', () => {
 
     const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.checkpoints, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
       batchSize: 2,
     })
@@ -379,7 +374,7 @@ describe('backfilling sealed JSON columns', () => {
 
     await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.execution_snapshots, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       pauseMs: 0,
     })
 

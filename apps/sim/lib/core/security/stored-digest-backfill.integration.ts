@@ -1,7 +1,7 @@
 /**
  * Rewriting stored hashes into the keyed form once workflow secrets are sealed (SIM-1392), against
  * real PostgreSQL: a rewritten webhook fingerprint still names its registration, so the next deploy
- * reuses the row and nothing re-registers; snapshot hashes convert without breaking dedupe.
+ * reuses the row and nothing re-registers.
  */
 import { db } from '@sim/db'
 import {
@@ -10,7 +10,6 @@ import {
   workflow,
   workflowDeploymentOperation,
   workflowDeploymentVersion,
-  workflowExecutionSnapshots,
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -18,12 +17,7 @@ import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  convertSnapshotStateHashes,
-  convertWebhookFingerprints,
-} from '@/lib/core/security/stored-digest-backfill'
-import { snapshotService } from '@/lib/logs/execution/snapshot/service'
-import type { WorkflowState } from '@/lib/logs/types'
+import { convertWebhookFingerprints } from '@/lib/core/security/stored-digest-backfill'
 import { projectDesiredWebhookProviderConfig } from '@/lib/webhooks/provider-subscriptions'
 import { fingerprintDesiredWebhookRegistration } from '@/lib/webhooks/registration-identity'
 import {
@@ -71,9 +65,6 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await db
-    .delete(workflowExecutionSnapshots)
-    .where(eq(workflowExecutionSnapshots.workflowId, workflowId))
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(user).where(eq(user.id, ownerId))
 })
@@ -84,9 +75,6 @@ beforeEach(async () => {
   await db
     .delete(workflowDeploymentOperation)
     .where(eq(workflowDeploymentOperation.workflowId, workflowId))
-  await db
-    .delete(workflowExecutionSnapshots)
-    .where(eq(workflowExecutionSnapshots.workflowId, workflowId))
 })
 
 afterEach(() => {
@@ -248,61 +236,4 @@ describe('a fingerprint row another transaction holds', () => {
     })
     expect(resumed.updated).toBe(1)
   }, 20_000)
-})
-
-describe('rewriting snapshot hashes', () => {
-  const state = (key: string) =>
-    ({
-      blocks: {
-        a: {
-          id: 'a',
-          type: 'openai',
-          name: 'OpenAI',
-          position: { x: 0, y: 0 },
-          enabled: true,
-          outputs: {},
-          subBlocks: { apiKey: { id: 'apiKey', type: 'short-input', value: key } },
-        },
-      },
-      edges: [],
-      loops: {},
-      parallels: {},
-    }) as WorkflowState
-
-  async function insertSnapshot(stateHash: string, stateData: WorkflowState) {
-    const id = generateId()
-    await db.insert(workflowExecutionSnapshots).values({ id, workflowId, stateHash, stateData })
-    return id
-  }
-
-  it('keys a legacy hash, and skips one whose keyed twin already exists', async () => {
-    const lone = state('sk-test-lone-key-1234567890')
-    const twin = state('sk-test-twin-key-1234567890')
-    const loneDigest = snapshotService.computeStateDigest(lone)
-    const twinDigest = snapshotService.computeStateDigest(twin)
-    if (!loneDigest.alternate || !twinDigest.alternate) throw new Error('Expected both forms')
-    const loneId = await insertSnapshot(loneDigest.alternate, lone)
-    await insertSnapshot(twinDigest.value, twin)
-    const twinLegacyId = await insertSnapshot(twinDigest.alternate, twin)
-
-    expect(await convertSnapshotStateHashes({ dryRun: true, pauseMs: 0 })).toMatchObject({
-      pending: 1,
-      duplicate: 1,
-    })
-    await convertSnapshotStateHashes({ pauseMs: 0 })
-    expect(await convertSnapshotStateHashes({ dryRun: true, pauseMs: 0 })).toMatchObject({
-      pending: 0,
-      duplicate: 1,
-    })
-
-    const rows = await db
-      .select({ id: workflowExecutionSnapshots.id, hash: workflowExecutionSnapshots.stateHash })
-      .from(workflowExecutionSnapshots)
-      .where(inArray(workflowExecutionSnapshots.id, [loneId, twinLegacyId]))
-    const byId = Object.fromEntries(rows.map((row) => [row.id, row.hash]))
-    expect(byId[loneId]).toBe(loneDigest.value)
-    expect(byId[twinLegacyId]).toBe(twinDigest.alternate)
-    const resolved = await snapshotService.resolveSnapshot(workflowId, lone, { fresh: true })
-    expect(resolved.id).toBe(loneId)
-  })
 })

@@ -1,7 +1,7 @@
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
 import { createLogger } from '@sim/logger'
 import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
+import { isPostgresBatchTimeout } from '@sim/utils/errors'
 import type { Sql } from 'postgres'
 
 const logger = createLogger('DeploymentPasswordEncryption', { enabled: true, logLevel: 'INFO' })
@@ -103,9 +103,6 @@ export async function encryptLegacyPasswords(
   return result
 }
 
-/** The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run. */
-const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
-
 /**
  * Encrypts legacy plaintext chat and public-share passwords during `migrate`. Defers, leaving itself
  * unrecorded, while the migrations container has no usable `ENCRYPTION_KEY` (the app cannot open
@@ -125,9 +122,10 @@ export const encryptLegacyDeploymentPasswordsMigration: ScriptMigration = {
       try {
         result = await encryptLegacyPasswords(sql, table, key)
       } catch (error) {
-        const reason = getPostgresCancellationReason(error)
-        if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
-        throw new ScriptMigrationDeferred(`a ${table} password batch hit its ${reason}`)
+        if (!isPostgresBatchTimeout(error)) throw error
+        throw new ScriptMigrationDeferred(
+          `a ${table} password batch hit its lock or statement timeout`
+        )
       }
       if (result.foreignKey > 0) {
         logger.warn('Passwords encrypted under another key were left as they are', {

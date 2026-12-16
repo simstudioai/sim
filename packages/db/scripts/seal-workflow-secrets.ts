@@ -1,12 +1,10 @@
 import { parseArgs } from 'node:util'
-import { WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
-import { isSealingTarget, runSealingTarget } from '@sim/db/sealing-targets'
+import { isSealingTarget, runSealingTarget, SEALING_TARGETS } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
 const logger = createLogger('WorkflowSecretSealing', { enabled: true, logLevel: 'INFO' })
 const REQUIRED_ACK = 'sealed-readers-deployed'
-const MIGRATION_TARGETS = ['deployment_passwords', 'id_tokens_and_inbox_secrets']
 
 const { values } = parseArgs({
   options: {
@@ -22,9 +20,7 @@ const { values } = parseArgs({
 
 const targetName = values.target ?? ''
 if (!isSealingTarget(targetName)) {
-  throw new Error(
-    `Pass --target with one of: ${[...MIGRATION_TARGETS, ...Object.keys(WORKFLOW_SECRET_TARGETS)].join(', ')}`
-  )
+  throw new Error(`Pass --target with one of: ${SEALING_TARGETS.join(', ')}`)
 }
 if (!values['dry-run'] && !values['expect-key-id']) {
   throw new Error(

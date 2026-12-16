@@ -1,13 +1,10 @@
-import { readEncryptionKey } from '@sim/db/sealed-text'
-import { createLogger } from '@sim/logger'
 import {
-  isHexEncryptionKey,
-  isSealed,
-  seal,
-  sealedKeyId,
-  sealingKeyId,
-  unseal,
-} from '@sim/security/encryption'
+  readEncryptionKey,
+  readEncryptionKeyOrNull,
+  UNUSABLE_KEY_REASON,
+} from '@sim/db/sealed-text'
+import { createLogger } from '@sim/logger'
+import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
 import { isFalsyEnv } from '@sim/utils/coerce'
 import { customType } from 'drizzle-orm/pg-core'
 import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
@@ -139,7 +136,6 @@ function openPausedSnapshot(seed: unknown): unknown {
 }
 
 const OPTED_OUT_REASON = 'ENCRYPT_WORKFLOW_SECRETS turns it off'
-const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 /**
  * Why this process writes workflow secrets unsealed, or null when it seals them. Sealing is on
@@ -148,7 +144,7 @@ const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
  */
 export function workflowSecretSealingDisabledReason(): string | null {
   if (isFalsyEnv(process.env.ENCRYPT_WORKFLOW_SECRETS)) return OPTED_OUT_REASON
-  return isHexEncryptionKey(process.env.ENCRYPTION_KEY) ? null : UNUSABLE_KEY_REASON
+  return readEncryptionKeyOrNull() ? null : UNUSABLE_KEY_REASON
 }
 
 /** The key writes are sealed with, or null to write as given. */
@@ -156,15 +152,21 @@ function writeSealingKey(): Buffer | null {
   return workflowSecretSealingDisabledReason() ? null : readEncryptionKey()
 }
 
-/** Logs once per process whether writes seal workflow secrets, why not, and the key id (never the key). */
+/**
+ * Logs once per process whether writes seal workflow secrets, why not, and the key id (never the
+ * key). An unusable key is a warning: writes stay as given and sealed values will not open.
+ */
 export function reportWorkflowSecretSealing(): void {
   if (reportedSealing) return
   reportedSealing = true
   const reason = workflowSecretSealingDisabledReason()
-  const hex = process.env.ENCRYPTION_KEY
-  reportLogger.info(`Workflow secret sealing: ${reason ? `disabled (${reason})` : 'enabled'}`, {
-    keyId: isHexEncryptionKey(hex) ? sealingKeyId(Buffer.from(hex, 'hex')) : null,
-  })
+  const key = readEncryptionKeyOrNull()
+  const message = `Workflow secret sealing: ${reason ? `disabled (${reason})` : 'enabled'}`
+  if (reason === UNUSABLE_KEY_REASON) {
+    reportLogger.warn(`${message}; sealed values will not open`, { keyId: null })
+    return
+  }
+  reportLogger.info(message, { keyId: key ? sealingKeyId(key) : null })
 }
 
 /**

@@ -8,12 +8,13 @@ import { type AnyPgColumn, customType } from 'drizzle-orm/pg-core'
 const reportLogger = createLogger('AccountTokenSealing', { enabled: true, logLevel: 'INFO' })
 
 const OPTED_OUT_REASON = 'ENCRYPT_ACCOUNT_TOKENS turns it off'
-const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
+export const UNUSABLE_KEY_REASON = 'ENCRYPTION_KEY is not a 64-character hex key'
 
 let reportedUnusableKey = false
 let reportedSealing = false
 
-function readEncryptionKeyOrNull(): Buffer | null {
+/** The deployment's `ENCRYPTION_KEY`, or null when it is not a 64-character hex string. */
+export function readEncryptionKeyOrNull(): Buffer | null {
   const hex = process.env.ENCRYPTION_KEY
   return isHexEncryptionKey(hex) ? Buffer.from(hex, 'hex') : null
 }

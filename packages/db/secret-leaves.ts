@@ -1,5 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
-import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
+import { findWorkflowReferenceTokens, isCredentialName } from '@sim/utils/workflow-references'
 import {
   BLOCK_SECRET_FIELDS,
   type BlockSecretFields,
@@ -81,33 +81,6 @@ function sealIfLiteral(value: unknown, sealLeaf: SealLeaf): unknown {
   return sealLeaf(value)
 }
 
-/**
- * Tool params with no registered block (custom tools, MCP tools) carry no secret metadata; a param
- * named like a credential is treated as one. Names are compared lowercased without separators.
- */
-const CREDENTIAL_PARAM_NAMES = new Set([
-  'accesstoken',
-  'apikey',
-  'apisecret',
-  'apitoken',
-  'authorization',
-  'authtoken',
-  'bearertoken',
-  'clientsecret',
-  'password',
-  'passwd',
-  'privatekey',
-  'refreshtoken',
-  'secret',
-  'secretkey',
-  'token',
-  'xapikey',
-])
-
-function isCredentialParamName(name: string): boolean {
-  return CREDENTIAL_PARAM_NAMES.has(name.toLowerCase().replace(/[-_\s]/g, ''))
-}
-
 /** `record` with the values `seal` changes, or `record` itself when it changes none. */
 function mapChanged<T>(
   record: Record<string, T>,
@@ -148,7 +121,8 @@ function sealToolInput(value: unknown, sealLeaf: SealLeaf): unknown {
     if (!isRecordLike(tool) || !isRecordLike(tool.params)) return tool
     const registered = secretFieldsOf(tool.type) !== undefined
     const secretIds = secretIdsOf(tool.type)
-    const isSecret = (id: string) => secretIds.has(id) || (!registered && isCredentialParamName(id))
+    /** A tool with no registered block (custom, MCP) has no secret metadata: go by param name. */
+    const isSecret = (id: string) => secretIds.has(id) || (!registered && isCredentialName(id))
     const params = mapChanged(tool.params, (id, param) =>
       isSecret(id) ? sealIfLiteral(param, sealLeaf) : param
     )

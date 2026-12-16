@@ -1,10 +1,10 @@
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
-import { getPostgresCancellationReason } from '@sim/utils/errors'
+import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
 import { openStoredJsonForShape, sealStoredJson } from './sealed-json'
-import { readEncryptionKey } from './sealed-text'
+import { quoteIdentifier } from './sealed-text-backfill'
 import type { SecretLeafShape } from './secret-leaves'
 
 const logger = createLogger('WorkflowSecretBackfill', { enabled: true, logLevel: 'INFO' })
@@ -25,11 +25,8 @@ export interface SealedJsonColumn {
 
 export interface SealedJsonBackfillOptions {
   mode: 'seal' | 'unseal'
-  /**
-   * The key id the fleet logs at startup (`Workflow secret sealing`). A pass refuses to start under
-   * any other `ENCRYPTION_KEY`. Optional only for a dry run.
-   */
-  expectedKeyId?: string
+  /** The key to seal with, which the caller has checked against the fleet's key id. */
+  key: Buffer
   /** Counts the rows that would change without writing any. */
   dryRun?: boolean
   /** Most rows read in one batch. */
@@ -57,7 +54,6 @@ export interface SealedJsonBackfillOptions {
 }
 
 export interface SealedJsonBackfillResult {
-  keyId: string
   scanned: number
   pending: number
   updated: number
@@ -86,15 +82,12 @@ const NIL_UUID = '00000000-0000-0000-0000-000000000000'
  * times over, so this bounds a batch's text to tens of MB.
  */
 const DEFAULT_MAX_BATCH_BYTES = 8 * 1024 * 1024
-const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
 
 /** Whether `text` holds an envelope sealed under a key other than `keyId`, at any depth. */
 function holdsForeignEnvelope(text: string, keyId: string): boolean {
   for (const match of text.matchAll(ENVELOPE_KEY_IDS)) if (match[1] !== keyId) return true
   return false
 }
-
-const identifier = (name: string) => `"${name.replace(/"/g, '""')}"`
 
 /** The ids of the next batch: up to `batchSize` rows, cut where their stored bytes pass the cap. */
 export function takeWithinBytes(
@@ -125,7 +118,7 @@ export async function backfillSealedJsonColumn(
   target: SealedJsonColumn,
   {
     mode,
-    expectedKeyId,
+    key,
     dryRun = false,
     batchSize = 200,
     maxBatchBytes = DEFAULT_MAX_BATCH_BYTES,
@@ -137,20 +130,13 @@ export async function backfillSealedJsonColumn(
     stopOnTimeout = false,
   }: SealedJsonBackfillOptions
 ): Promise<SealedJsonBackfillResult> {
-  const key = readEncryptionKey()
   const keyId = sealingKeyId(key)
-  if ((!dryRun || expectedKeyId !== undefined) && expectedKeyId !== keyId) {
-    throw new Error(
-      `ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId ?? '(none)'}`
-    )
-  }
   const idType = target.idType ?? 'text'
-  const table = identifier(target.table)
-  const column = identifier(target.column)
-  const blockType = target.blockTypeColumn ? identifier(target.blockTypeColumn) : 'NULL::text'
+  const table = quoteIdentifier(target.table)
+  const column = quoteIdentifier(target.column)
+  const blockType = target.blockTypeColumn ? quoteIdentifier(target.blockTypeColumn) : 'NULL::text'
   const filter = target.where ? `AND (${target.where})` : ''
   const result: SealedJsonBackfillResult = {
-    keyId,
     scanned: 0,
     pending: 0,
     updated: 0,
@@ -212,9 +198,8 @@ export async function backfillSealedJsonColumn(
         })
         result.updated += updated.length
       } catch (error) {
-        const reason = getPostgresCancellationReason(error)
-        if (!stopOnTimeout || !reason || !BATCH_TIMEOUTS.has(reason)) throw error
-        result.stoppedBy = reason
+        if (!stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
+        result.stoppedBy = getPostgresCancellationReason(error)
         break
       }
     }
@@ -294,10 +279,3 @@ export const WORKFLOW_SECRET_TARGETS = {
 } as const satisfies Record<string, SealedJsonColumn>
 
 export type WorkflowSecretTarget = keyof typeof WORKFLOW_SECRET_TARGETS
-
-/** The target named `name`, or undefined for any other name. */
-export function workflowSecretTarget(name: string): SealedJsonColumn | undefined {
-  return Object.hasOwn(WORKFLOW_SECRET_TARGETS, name)
-    ? WORKFLOW_SECRET_TARGETS[name as WorkflowSecretTarget]
-    : undefined
-}

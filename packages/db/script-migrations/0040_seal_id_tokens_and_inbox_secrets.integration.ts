@@ -1,13 +1,10 @@
-import {
-  backfillSealedTextColumn,
-  ID_TOKEN_COLUMN,
-  SEALED_READER_RELEASE_MIGRATION,
-  sealIdTokensAndInboxSecretsMigration,
-} from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
+import { sealIdTokensAndInboxSecretsMigration } from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
 import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal_webhook_configs'
 import { runScriptMigrations } from '@sim/db/script-migrations/index'
+import { SEALED_READER_RELEASE_MIGRATION } from '@sim/db/script-migrations/sealing'
+import { backfillSealedTextColumn, ID_TOKEN_COLUMN } from '@sim/db/sealed-text-backfill'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
-import { seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { seal, unseal } from '@sim/security/encryption'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
@@ -16,7 +13,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 const databaseUrl = readTestDatabaseUrl()
 const KEY_HEX = 'a'.repeat(64)
 const KEY = Buffer.from(KEY_HEX, 'hex')
-const KEY_ID = sealingKeyId(KEY)
 const OTHER_KEY = Buffer.from('2'.repeat(64), 'hex')
 const TABLES = ['account', 'mothership_inbox_webhook', 'webhook'] as const
 
@@ -146,7 +142,7 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
 
     const result = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
       batchSize: 1,
       deadline: 0,
     })
@@ -169,11 +165,11 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     const sealedHere = await insertAccount('google', 'token-a')
     const foreign = seal('token-b', OTHER_KEY, 'account.id_token')
     const sealedElsewhere = await insertAccount('google', foreign)
-    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', expectedKeyId: KEY_ID })
+    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', key: KEY })
 
     const unsealed = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, {
       mode: 'unseal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
     })
     expect(unsealed).toMatchObject({ updated: 1, foreignKey: 1 })
     expect((await accountRow(sealedHere)).id_token).toBe('token-a')
@@ -190,7 +186,7 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     })
     const raced = await backfillSealedTextColumn(racing, ID_TOKEN_COLUMN, {
       mode: 'seal',
-      expectedKeyId: KEY_ID,
+      key: KEY,
     })
     expect(raced.updated).toBe(0)
     expect((await accountRow(sealedHere)).id_token).toBe('rotated')
@@ -200,7 +196,7 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     const moved = seal('access-token', KEY, 'account.access_token')
     const id = await insertAccount('google', moved)
 
-    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', expectedKeyId: KEY_ID })
+    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', key: KEY })
 
     const stored = (await accountRow(id)).id_token as string
     expect(stored).not.toBe(moved)
@@ -234,6 +230,39 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
 
     await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
     expect((await accountRow(shop)).tenant_domain).toBe('locked.myshopify.com')
+    expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(true)
+  }, 20_000)
+
+  it('stays pending when an id token batch waits out its lock timeout, and finishes next run', async () => {
+    await readerReleaseMigrated('2 hours')
+    const id = await insertAccount('google', 'header.claims.locked')
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`SELECT 1 FROM account WHERE id = ${id} FOR UPDATE`
+      locked.resolve()
+      await released.promise
+    })
+    try {
+      await locked.promise
+      await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
+      expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(false)
+      expect((await accountRow(id)).id_token).toBe('header.claims.locked')
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
+    expect(unseal((await accountRow(id)).id_token as string, KEY, 'account.id_token')).toBe(
+      'header.claims.locked'
+    )
     expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(true)
   }, 20_000)
 

@@ -1,20 +1,11 @@
 import { resolveDbUrl } from '@sim/db'
 import { readEncryptionKey } from '@sim/db/sealed-text'
-import {
-  isSealingTarget,
-  runSealingTarget,
-  type SealingTarget,
-  type SealingTargetResult,
-} from '@sim/db/sealing-targets'
+import { isSealingTarget, runSealingTarget, type SealingTarget } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
 import { task } from '@trigger.dev/sdk'
 import postgres from 'postgres'
-import {
-  convertSnapshotStateHashes,
-  convertWebhookFingerprints,
-  type StoredDigestBackfillResult,
-} from '@/lib/core/security/stored-digest-backfill'
+import { convertWebhookFingerprints } from '@/lib/core/security/stored-digest-backfill'
 
 const logger = createLogger('SealWorkflowSecretsTask')
 
@@ -31,18 +22,31 @@ const RUN_BUDGET_MS = 2.5 * 60 * 60 * 1000
  */
 const STATEMENT_TIMEOUT = '120s'
 
-/** Stored hashes rewritten into the form this worker writes; `mode` does not apply to them. */
-const DIGEST_TARGETS = {
-  webhook_fingerprints: convertWebhookFingerprints,
-  snapshot_hashes: convertSnapshotStateHashes,
-} as const
+/** Rewrites stored webhook fingerprints into the form this worker writes; `mode` does not apply. */
+const WEBHOOK_FINGERPRINTS = 'webhook_fingerprints'
 
-type DigestTarget = keyof typeof DIGEST_TARGETS
+type TaskTarget = SealingTarget | typeof WEBHOOK_FINGERPRINTS
 
-export type SealWorkflowSecretsTarget = SealingTarget | DigestTarget
+/**
+ * The order `target: 'all'` runs: the runbook order. Fingerprints follow the webhook configs they
+ * cover; live paused runs come before finished ones.
+ */
+const ALL_TARGETS: readonly TaskTarget[] = [
+  'deployment_passwords',
+  'id_tokens_and_inbox_secrets',
+  'webhook_configs',
+  WEBHOOK_FINGERPRINTS,
+  'workflow_blocks',
+  'deployment_versions',
+  'checkpoints',
+  'live_paused_executions',
+  'paused_executions',
+  'execution_snapshots',
+]
 
 export interface SealWorkflowSecretsPayload {
-  target: SealWorkflowSecretsTarget
+  /** One pass, or `all` of them in order (seal only), stopping at the first that does not finish. */
+  target: TaskTarget | 'all'
   mode: 'seal' | 'unseal'
   dryRun: boolean
   /**
@@ -55,8 +59,13 @@ export interface SealWorkflowSecretsPayload {
   maxBatchBytes?: number
   pauseMs?: number
   /**
-   * Resume after this row id: the `lastId` of a run that returned `done: false`. Not taken by
-   * `deployment_passwords` or `id_tokens_and_inbox_secrets`, which rerun from the start instead.
+   * With `all`, the pass to start from: the `resume.from` of a run that did not finish. Earlier
+   * passes are skipped.
+   */
+  from?: TaskTarget
+  /**
+   * Resume after this row id: the `lastId` (or `resume.afterId`) of a run that did not finish. Not
+   * taken by `deployment_passwords` or `id_tokens_and_inbox_secrets`, which rerun from the start.
    */
   afterId?: string
   /**
@@ -67,6 +76,24 @@ export interface SealWorkflowSecretsPayload {
   acknowledgeReadersDeployed?: string
 }
 
+/** One pass's outcome. `pending` counts what a dry run would change (or a real run did). */
+interface PassResult {
+  target: TaskTarget
+  done: boolean
+  pending: number
+  lastId?: string
+  stoppedBy?: string
+  counts: Record<string, unknown>
+}
+
+export interface SealWorkflowSecretsResult {
+  keyId: string
+  done: boolean
+  passes: PassResult[]
+  /** Where to trigger again from when `done` is false: `from` and `afterId` for the next payload. */
+  resume?: { from: TaskTarget; afterId?: string }
+}
+
 function assertIntegerInRange(name: string, value: number | undefined, min: number, max: number) {
   if (value === undefined) return
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -74,25 +101,24 @@ function assertIntegerInRange(name: string, value: number | undefined, min: numb
   }
 }
 
-function isDigestTarget(target: string): target is DigestTarget {
-  return Object.hasOwn(DIGEST_TARGETS, target)
+function isTaskTarget(target: string): target is TaskTarget {
+  return target === WEBHOOK_FINGERPRINTS || isSealingTarget(target)
 }
 
 /**
  * Hosted Sim's path for every backfill that needs `ENCRYPTION_KEY`: its `migrate` runs without the
- * key, so those script migrations defer there. Seals the secrets of one workflow table (or rolls
- * them back with `unseal`), does the work of 0039/0040/0041 and records them once finished, or
- * rewrites one kind of stored hash into the form this worker writes. Resumable: a run that reaches
- * its time budget or a lock/statement timeout returns `done: false` with the last finished `lastId`;
- * trigger it again with that `afterId`. The two small migration targets, `deployment_passwords`
- * and `id_tokens_and_inbox_secrets`, instead rerun from the start, skipping rows already done. Refuses before connecting when the payload names a key id
- * other than this worker's, refuses `seal` while this worker still writes plaintext
- * (`ENCRYPT_WORKFLOW_SECRETS=false`), and refuses `unseal` while it still seals, since writers
- * would reseal what it opens: turn sealing off on every app, realtime and worker first.
+ * key, so 0039/0040/0041 defer there and these passes do their work. Seals one workflow table (or
+ * rolls it back with `unseal`), does 0039/0040/0041's work, or rewrites stored webhook fingerprints
+ * into the form this worker writes; `all` runs every pass in order. Every pass is idempotent. A run
+ * that reaches its time budget or a lock/statement timeout returns `done: false` and `resume`;
+ * trigger it again with those. Refuses a key id other than this worker's, `seal` while this worker
+ * writes plaintext (`ENCRYPT_WORKFLOW_SECRETS=false`, or `ENCRYPT_ACCOUNT_TOKENS=false` for
+ * `id_tokens_and_inbox_secrets`), and `unseal` while it still seals, since writers would reseal
+ * what it opens.
  */
 export async function runSealWorkflowSecrets(
   payload: SealWorkflowSecretsPayload
-): Promise<SealingTargetResult | (StoredDigestBackfillResult & { keyId: string })> {
+): Promise<SealWorkflowSecretsResult> {
   const {
     target,
     mode,
@@ -101,10 +127,13 @@ export async function runSealWorkflowSecrets(
     batchSize,
     maxBatchBytes,
     pauseMs,
+    from,
     afterId,
     acknowledgeReadersDeployed,
   } = payload
+  if (target !== 'all' && !isTaskTarget(target)) throw new Error(`Unknown target ${String(target)}`)
   if (mode !== 'seal' && mode !== 'unseal') throw new Error(`Unknown mode ${String(mode)}`)
+  if (target === 'all' && mode !== 'seal') throw new Error('target "all" only seals')
   if (typeof dryRun !== 'boolean') throw new Error('dryRun must be a boolean')
   if (expectedKeyId !== undefined && typeof expectedKeyId !== 'string') {
     throw new Error('expectedKeyId must be a string')
@@ -112,21 +141,18 @@ export async function runSealWorkflowSecrets(
   if (!dryRun && expectedKeyId === undefined) {
     throw new Error('expectedKeyId is required unless dryRun is true')
   }
+  if (from !== undefined && (target !== 'all' || !ALL_TARGETS.includes(from))) {
+    throw new Error('from names a pass, and only with target "all"')
+  }
   if (afterId !== undefined && typeof afterId !== 'string') {
     throw new Error('afterId must be a string')
   }
   assertIntegerInRange('batchSize', batchSize, 1, MAX_BATCH_SIZE)
   assertIntegerInRange('maxBatchBytes', maxBatchBytes, MIN_BATCH_BYTES, MAX_BATCH_BYTES)
   assertIntegerInRange('pauseMs', pauseMs, 0, MAX_PAUSE_MS)
-
-  const keyId = sealingKeyId(readEncryptionKey())
-  if (expectedKeyId !== undefined && expectedKeyId !== keyId) {
-    throw new Error(`ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId}`)
-  }
-  const deadline = Date.now() + RUN_BUDGET_MS
   if (
     !dryRun &&
-    (mode === 'seal' || isDigestTarget(target)) &&
+    (mode === 'seal' || target === WEBHOOK_FINGERPRINTS) &&
     acknowledgeReadersDeployed !== READERS_DEPLOYED_ACK
   ) {
     throw new Error(
@@ -134,27 +160,17 @@ export async function runSealWorkflowSecrets(
     )
   }
 
-  /** A hash rewrite converts to whichever form this worker writes, so `mode` does not apply. */
-  if (isDigestTarget(target)) {
-    const result = await DIGEST_TARGETS[target]({
-      dryRun,
-      batchSize,
-      pauseMs,
-      afterId,
-      deadline,
-      maxBatchBytes,
-    })
-    logger.info('Stored digest rewrite finished', { target, keyId, ...result })
-    return { ...result, keyId }
-  }
-
-  if (!isSealingTarget(target)) throw new Error(`Unknown target ${String(target)}`)
+  const keyId = sealingKeyId(readEncryptionKey())
+  const passes =
+    target === 'all' ? ALL_TARGETS.slice(ALL_TARGETS.indexOf(from ?? ALL_TARGETS[0])) : [target]
+  const firstPass = passes[0]
+  const deadline = Date.now() + RUN_BUDGET_MS
+  const result: SealWorkflowSecretsResult = { keyId, done: true, passes: [] }
+  logger.info('Workflow secret sealing started', { target, mode, dryRun, keyId, from, afterId })
 
   const role = process.env.SIM_DB_ROLE?.trim() || 'web'
   const url = resolveDbUrl('DATABASE_URL', role)
   if (!url) throw new Error('Missing DATABASE_URL environment variable')
-
-  logger.info('Workflow secret sealing started', { target, mode, dryRun, keyId, afterId })
   const sql = postgres(url, {
     max: 1,
     prepare: false,
@@ -164,18 +180,42 @@ export async function runSealWorkflowSecrets(
     connection: { application_name: 'sim-workflow-secret-sealing' },
   })
   try {
-    const result = await runSealingTarget(sql, target, {
-      mode,
-      expectedKeyId,
-      dryRun,
-      batchSize,
-      maxBatchBytes,
-      pauseMs,
-      afterId,
-      deadline,
-      statementTimeout: STATEMENT_TIMEOUT,
-      stopOnTimeout: true,
-    })
+    for (const pass of passes) {
+      const passAfterId = pass === firstPass ? afterId : undefined
+      let passResult: PassResult
+      if (pass === WEBHOOK_FINGERPRINTS) {
+        if (expectedKeyId !== undefined && expectedKeyId !== keyId) {
+          throw new Error(`ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId}`)
+        }
+        const { done, pending, lastId, stoppedBy, ...counts } = await convertWebhookFingerprints({
+          dryRun,
+          batchSize,
+          pauseMs,
+          afterId: passAfterId,
+          deadline,
+        })
+        passResult = { target: pass, done, pending, lastId, stoppedBy, counts }
+      } else {
+        passResult = await runSealingTarget(sql, pass, {
+          mode,
+          expectedKeyId,
+          dryRun,
+          batchSize,
+          maxBatchBytes,
+          pauseMs,
+          afterId: passAfterId,
+          deadline,
+          statementTimeout: STATEMENT_TIMEOUT,
+          stopOnTimeout: true,
+        })
+      }
+      result.passes.push(passResult)
+      if (!passResult.done) {
+        result.done = false
+        result.resume = { from: pass, afterId: passResult.lastId }
+        break
+      }
+    }
     logger.info('Workflow secret sealing finished', { mode, dryRun, ...result })
     return result
   } finally {

@@ -5,7 +5,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { consumeRowBudget, type RowBudget } from '@/lib/cleanup/batch-delete'
-import { type StoredDigest, storedDigest } from '@/lib/core/security/keyed-digest'
+import { storedDigest } from '@/lib/core/security/keyed-digest'
 import type { WorkflowState } from '@/lib/logs/types'
 import { normalizedStringify, normalizeWorkflowState } from '@/lib/workflows/comparison'
 
@@ -47,32 +47,26 @@ export class SnapshotService {
     state: WorkflowState,
     options: { fresh?: boolean } = {}
   ): Promise<ResolvedSnapshot> {
-    const digest = this.computeStateDigest(state)
-    const stateHash = digest.value
+    const stateHash = this.computeStateHash(state)
     if (!options.fresh) {
       const cachedId = snapshotIdCache.get(snapshotCacheKey({ workflowId, stateHash }))
       if (cachedId) return { id: cachedId, workflowId, stateHash }
     }
 
-    /** A row stored under the hash's other form (`storedDigest`) holds the same state. */
     const [existing] = await dbFor('exec')
       .select({ id: workflowExecutionSnapshots.id })
       .from(workflowExecutionSnapshots)
       .where(
         and(
           eq(workflowExecutionSnapshots.workflowId, workflowId),
-          inArray(
-            workflowExecutionSnapshots.stateHash,
-            digest.alternate ? [stateHash, digest.alternate] : [stateHash]
-          )
+          eq(workflowExecutionSnapshots.stateHash, stateHash)
         )
       )
       .limit(1)
 
     /**
-     * Keyed by the current form, so a row found under the other form is cached where the next
-     * run looks. Two processes on opposite sides of a sealing switch can each miss the other's
-     * row and store the state twice; the rows are equivalent, and dedupe is only an economy.
+     * A state stored under the hash's other form (before a sealing switch) is stored again under
+     * this one; the rows are equivalent, and dedupe is only an economy.
      */
     const id = existing?.id ?? (await this.insertSnapshot(workflowId, stateHash, state))
     return { id, workflowId, stateHash }
@@ -112,13 +106,10 @@ export class SnapshotService {
     return row.id
   }
 
+  /** The state's hash in the form to store (`storedDigest`). */
   computeStateHash(state: WorkflowState): string {
-    return this.computeStateDigest(state).value
-  }
-
-  /** The state's hash in the form to store, and its other form (`storedDigest`). */
-  computeStateDigest(state: WorkflowState): StoredDigest {
     return storedDigest(normalizedStringify(normalizeWorkflowState(state)), 'execution-snapshot')
+      .value
   }
 
   /** Only invoked from the cleanup-logs background job, so it runs on the cleanup pool. */
