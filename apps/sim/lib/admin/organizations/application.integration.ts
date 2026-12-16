@@ -211,6 +211,7 @@ describe('Admin organization races in PostgreSQL', () => {
       ownerUserId: ownerId,
       name: 'Delete with webhooks',
       slug,
+      actor: { type: 'system', name: 'Test' },
     })
     const workspaceId = generateId()
     workspaceIds.push(workspaceId)

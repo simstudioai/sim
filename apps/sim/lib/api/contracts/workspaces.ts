@@ -362,23 +362,6 @@ export const getWorkspaceHostContextContract = defineRouteContract({
   },
 })
 
-const workspaceCreditAvailabilitySchema = z.object({
-  remainingDollars: z.number().nonnegative().nullable(),
-  scope: z.enum(['payer', 'member', 'workspace', 'effective']),
-})
-
-export type WorkspaceCreditAvailability = z.output<typeof workspaceCreditAvailabilitySchema>
-
-export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workspaces/[id]/credit-availability',
-  params: workspaceParamsSchema,
-  response: {
-    mode: 'json',
-    schema: workspaceCreditAvailabilitySchema,
-  },
-})
-
 const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
@@ -421,6 +404,19 @@ export const updateWorkspacePutContract = defineRouteContract({
   response: {
     mode: 'json',
     schema: updateWorkspaceResponseSchema,
+  },
+})
+
+export const deleteWorkspaceContract = defineRouteContract({
+  method: 'DELETE',
+  path: '/api/workspaces/[id]',
+  params: workspaceParamsSchema,
+  body: deleteWorkspaceBodySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+    }),
   },
 })
 
