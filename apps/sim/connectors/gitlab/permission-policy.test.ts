@@ -13,6 +13,13 @@ import { discoverGitLabPermissionPolicy } from '@/connectors/gitlab/permission-p
 
 const fetchSource = knowledgeSecureFetchMockFns.mockSecureFetchWithRetry
 
+/** The GitLab answers the suite installed, so a test can delay some of them. */
+function installedAnswer() {
+  const answer = fetchSource.getMockImplementation()
+  if (!answer) throw new Error('The GitLab fetch mock has no answers installed')
+  return answer
+}
+
 const config = { host: 'gitlab.example.com:8443', project: 'team/project' }
 const project = {
   id: 42,
@@ -152,7 +159,7 @@ describe('GitLab conditional source permission discovery', () => {
 
   it('reads the instance version and settings together', async () => {
     const answers = createDeferred<void>()
-    const answer = fetchSource.getMockImplementation()!
+    const answer = installedAnswer()
     fetchSource.mockImplementation(async (...request: Parameters<typeof answer>) => {
       await answers.promise
       return answer(...request)

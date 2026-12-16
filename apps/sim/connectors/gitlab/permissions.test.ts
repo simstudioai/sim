@@ -21,6 +21,13 @@ import type { ExternalDocument } from '@/connectors/types'
 
 const fetchSource = knowledgeSecureFetchMockFns.mockSecureFetchWithRetry
 
+/** The GitLab answers the suite installed, so a test can delay some of them. */
+function installedAnswer() {
+  const answer = fetchSource.getMockImplementation()
+  if (!answer) throw new Error('The GitLab fetch mock has no answers installed')
+  return answer
+}
+
 const project: GitLabPermissionProject = {
   id: 42,
   visibility: 'private',
@@ -189,7 +196,7 @@ describe('GitLab source permission audiences', () => {
 
   it('discovers the source policy while the project members are still listing', async () => {
     const listed = createDeferred<void>()
-    const answer = fetchSource.getMockImplementation()!
+    const answer = installedAnswer()
     fetchSource.mockImplementation(async (...request: Parameters<typeof answer>) => {
       if (new URL(request[0]).pathname.endsWith('/members/all')) await listed.promise
       return answer(...request)
@@ -206,7 +213,7 @@ describe('GitLab source permission audiences', () => {
   })
 
   it('reports a member listing failure over a policy failure and stops the policy reads', async () => {
-    const answer = fetchSource.getMockImplementation()!
+    const answer = installedAnswer()
     const policySignals: AbortSignal[] = []
     fetchSource.mockImplementation(
       async (raw: string, options: { signal: AbortSignal }, ...rest: unknown[]) => {
