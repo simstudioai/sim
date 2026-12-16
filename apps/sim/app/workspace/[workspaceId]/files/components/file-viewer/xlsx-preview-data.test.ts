@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
+import { SHEET_GRID_MAX_COLUMNS } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 import {
   readXlsxPreviewData,
   readXlsxWorkbook,
-  XLSX_MAX_COLUMNS,
   XLSX_MAX_ROWS,
   type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
@@ -12,7 +12,7 @@ function texts(rows: XlsxPreviewData['rows']): string[][] {
   return rows.map((row) => row.cells.map((cell) => cell.text))
 }
 
-/** Writes and re-reads a sheet so it carries what an uploaded file does, such as `!cols`. */
+/** Writes and re-reads a sheet so it carries what an uploaded file does. */
 function roundTrip(sheet: XLSX.WorkSheet): XLSX.WorkSheet {
   const workbook = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(workbook, sheet, 'Sheet1')
@@ -30,7 +30,7 @@ describe('readXlsxPreviewData', () => {
 
     const result = readXlsxPreviewData(XLSX, sheet)
 
-    expect(result.columns.map((column) => column.label)).toEqual(['A', 'B', 'C'])
+    expect(result.columns).toEqual(['A', 'B', 'C'])
     expect(texts(result.rows)).toEqual([
       ['Vendor questionnaire', '', ''],
       ['#', 'Question', 'Answer'],
@@ -78,12 +78,12 @@ describe('readXlsxPreviewData', () => {
 
   it('caps rows and columns and flags the cut', () => {
     const rows = Array.from({ length: XLSX_MAX_ROWS + 5 }, (_, r) => [`r${r}`])
-    rows[0] = Array.from({ length: XLSX_MAX_COLUMNS + 3 }, (_, c) => `c${c}`)
+    rows[0] = Array.from({ length: SHEET_GRID_MAX_COLUMNS + 3 }, (_, c) => `c${c}`)
 
     const result = readXlsxPreviewData(XLSX, XLSX.utils.aoa_to_sheet(rows))
 
     expect(result.rows).toHaveLength(XLSX_MAX_ROWS)
-    expect(result.columns).toHaveLength(XLSX_MAX_COLUMNS)
+    expect(result.columns).toHaveLength(SHEET_GRID_MAX_COLUMNS)
     expect(result.rowTruncated).toBe(true)
     expect(result.columnTruncated).toBe(true)
   })
@@ -102,7 +102,8 @@ describe('readXlsxPreviewData', () => {
   })
 
   it('flags the cut for a sheet whose data starts below row 1', () => {
-    const sheet = XLSX.utils.aoa_to_sheet(
+    const sheet = XLSX.utils.sheet_add_aoa(
+      XLSX.utils.aoa_to_sheet([]),
       Array.from({ length: 1100 }, (_, r) => [`v${r}`]),
       { origin: 'C501' }
     )
@@ -141,15 +142,6 @@ describe('readXlsxPreviewData', () => {
     sheet['!ref'] = 'A1:D20'
 
     expect(readXlsxPreviewData(XLSX, sheet).rows).toEqual([])
-  })
-
-  it("keeps the sheet's own column widths within bounds", () => {
-    const sheet = XLSX.utils.aoa_to_sheet([['#', 'Question', 'Banner', 'Unsized']])
-    sheet['!cols'] = [{ wpx: 20 }, { wpx: 365 }, { wpx: 2000 }]
-
-    const widths = readXlsxPreviewData(XLSX, roundTrip(sheet)).columns.map((c) => c.width)
-
-    expect(widths).toEqual([48, 365, 480, null])
   })
 
   it('marks numbers and dates for right alignment, not text', () => {

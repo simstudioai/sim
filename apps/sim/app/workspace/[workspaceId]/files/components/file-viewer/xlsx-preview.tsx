@@ -7,20 +7,19 @@ import { toError } from '@sim/utils/errors'
 import type { WorkBook } from 'xlsx'
 import { assertOoxmlPreviewWithinLimits } from '@/lib/file-parsers/ooxml-preview-guard'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { SheetGrid } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid'
-import { useHorizontalWheelScroll } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-horizontal-wheel-scroll'
+import {
+  PreviewError,
+  PreviewLoadingFrame,
+  resolvePreviewError,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { SheetGridPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid'
+import { truncationNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
+import { useDocPreviewBinary } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-doc-preview-binary'
 import {
   readXlsxPreviewData,
   readXlsxWorkbook,
   type XlsxPreviewData,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/xlsx-preview-data'
-import {
-  PreviewEmpty,
-  PreviewError,
-  PreviewLoadingFrame,
-  resolvePreviewError,
-} from './preview-shared'
-import { useDocPreviewBinary } from './use-doc-preview-binary'
 
 const logger = createLogger('XlsxPreview')
 
@@ -31,7 +30,6 @@ export const XlsxPreview = memo(function XlsxPreview({
   file: WorkspaceFileRecord
   workspaceId: string
 }) {
-  const scrollRef = useHorizontalWheelScroll()
   const preview = useDocPreviewBinary(workspaceId, file)
   const fileData = preview.data
 
@@ -74,14 +72,14 @@ export const XlsxPreview = memo(function XlsxPreview({
   }, [fileData])
 
   useEffect(() => {
-    if (sheetNames.length === 0 || !workbookRef.current) return
+    const workbook = workbookRef.current
+    if (sheetNames.length === 0 || !workbook) return
 
     let cancelled = false
 
     async function parseSheet() {
       try {
         const XLSX = await import('xlsx')
-        const workbook = workbookRef.current!
         const data = readXlsxPreviewData(XLSX, workbook.Sheets[sheetNames[activeSheet]])
         if (!cancelled) setCurrentSheet(data)
       } catch (err) {
@@ -121,23 +119,7 @@ export const XlsxPreview = memo(function XlsxPreview({
           ))}
         </div>
       </div>
-      {currentSheet.rows.length === 0 ? (
-        <PreviewEmpty />
-      ) : (
-        <div ref={scrollRef} className='min-h-0 flex-1 overflow-auto'>
-          <SheetGrid columns={currentSheet.columns} rows={currentSheet.rows} />
-        </div>
-      )}
-      {(currentSheet.rowTruncated || currentSheet.columnTruncated) && (
-        <p className='shrink-0 border-[var(--border)] border-t px-3 py-2 text-center text-[var(--text-muted)] text-caption'>
-          {currentSheet.rowTruncated && currentSheet.columnTruncated
-            ? `Showing first ${currentSheet.rows.length.toLocaleString()} rows and ${currentSheet.columns.length.toLocaleString()} columns.`
-            : currentSheet.rowTruncated
-              ? `Showing first ${currentSheet.rows.length.toLocaleString()} rows.`
-              : `Showing first ${currentSheet.columns.length.toLocaleString()} columns.`}{' '}
-          Download the file to view all data.
-        </p>
-      )}
+      <SheetGridPreview data={currentSheet} notice={truncationNotice(currentSheet)} />
     </div>
   )
 })

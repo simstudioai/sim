@@ -4,6 +4,7 @@ import { CsvError, parse as parseCsvStream } from 'csv-parse'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
 import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/utils/stream-limits'
 import { detectDelimiter } from '@/lib/file-parsers/csv-delimiter'
+import { CSV_PREVIEW_PARSE_OPTIONS } from '@/lib/file-parsers/csv-preview-options'
 import type { StorageContext } from '@/lib/uploads/config'
 import { downloadFileStream } from '@/lib/uploads/core/storage-service'
 
@@ -32,7 +33,7 @@ export interface CsvPreviewSlice {
 }
 
 function cell(value: unknown): string {
-  return truncate(String(value ?? ''), MAX_CELL_LENGTH)
+  return truncate(String(value ?? '').trim(), MAX_CELL_LENGTH)
 }
 
 /** Running out of the byte or record-size budget ends the preview early instead of failing it. */
@@ -114,18 +115,11 @@ export async function getCsvPreviewSlice({
     let truncated = false
     let stopParsing = () => {}
     const csvParser = parseCsvStream({
-      columns: false,
-      skip_empty_lines: true,
-      trim: true,
-      relax_column_count: true,
-      relax_quotes: true,
-      skip_records_with_error: true,
+      ...CSV_PREVIEW_PARSE_OPTIONS,
       on_skip(error) {
         if (error?.code === 'CSV_MAX_RECORD_SIZE') throw error
       },
       max_record_size: MAX_RECORD_SIZE,
-      cast: false,
-      bom: true,
       delimiter,
       /**
        * Rows are kept as the parser produces them rather than read from its output buffer, so a

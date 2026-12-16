@@ -3,19 +3,21 @@ import {
   normalizeSheetDisplayText,
   SHEET_DISPLAY_READ_OPTIONS,
 } from '@/lib/file-parsers/sheet-display-text'
+import {
+  columnLabel,
+  SHEET_GRID_MAX_COLUMNS,
+  type SheetGridCell,
+  type SheetGridData,
+  type SheetGridRow,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 
 export const XLSX_MAX_ROWS = 1_000
-export const XLSX_MAX_COLUMNS = 200
-
-/** Bounds for a sheet's own column width, so a near-zero or banner-wide column stays readable. */
-const MIN_COLUMN_WIDTH_PX = 48
-const MAX_COLUMN_WIDTH_PX = 480
 
 interface XlsxModule {
   read: typeof import('xlsx').read
   utils: Pick<
     typeof import('xlsx').utils,
-    'decode_cell' | 'decode_range' | 'encode_cell' | 'encode_col' | 'format_cell'
+    'decode_cell' | 'decode_range' | 'encode_cell' | 'format_cell'
   >
 }
 
@@ -23,52 +25,13 @@ interface XlsxModule {
  * Reads a workbook for preview with the options that make its cells carry
  * display text: without `cellDates` a date arrives as a bare serial and
  * without `cellNF` no cell has a format, so every rendered `w` would be
- * overwritten as a General number. `cellStyles` is what fills `!cols`, the
- * column widths the grid copies from the sheet.
- *
- * `cellStyles` also makes every formatted empty cell an object, and a sheet
- * formatted far past its data holds millions of them, so `sheetRows` stops the
- * parse one row past what the grid can show. It counts from row 1, not from
- * the sheet's first row, and a value in that last row is how the preview knows
- * the sheet goes on; a sheet whose only later values sit past a blank row
- * 1,001 is cut without that notice.
+ * overwritten as a General number.
  */
 export function readXlsxWorkbook(XLSX: XlsxModule, data: ArrayBuffer): WorkBook {
-  return XLSX.read(new Uint8Array(data), {
-    type: 'array',
-    ...SHEET_DISPLAY_READ_OPTIONS,
-    cellStyles: true,
-    sheetRows: XLSX_MAX_ROWS + 1,
-  })
+  return XLSX.read(new Uint8Array(data), { type: 'array', ...SHEET_DISPLAY_READ_OPTIONS })
 }
 
-interface XlsxPreviewColumn {
-  /** The column letter shown in the grid header, such as `A` or `AB`. */
-  label: string
-  /** The sheet's own width for the column in pixels, or `null` to size it to its content. */
-  width: number | null
-}
-
-interface XlsxPreviewCell {
-  /** Index into {@link XlsxPreviewData.columns}. */
-  column: number
-  text: string
-  colSpan: number
-  rowSpan: number
-  /** Numbers and dates, which a spreadsheet aligns to the right. */
-  numeric: boolean
-}
-
-interface XlsxPreviewRow {
-  /** The 1-based row number shown in the grid's left gutter. */
-  number: number
-  /** Cells in column order; a cell under a merge is left out. */
-  cells: XlsxPreviewCell[]
-}
-
-export interface XlsxPreviewData {
-  columns: XlsxPreviewColumn[]
-  rows: XlsxPreviewRow[]
+export interface XlsxPreviewData extends SheetGridData {
   rowTruncated: boolean
   columnTruncated: boolean
 }
@@ -90,19 +53,15 @@ function findUsedExtent(
   let lastRow = -1
   let lastColumn = -1
   for (const address of Object.keys(sheet)) {
-    if (address.startsWith('!') || !hasValue(sheet[address] as CellObject | undefined)) continue
+    if (address.startsWith('!')) continue
+    const cell: CellObject | undefined = sheet[address]
+    if (!hasValue(cell)) continue
     const { r, c } = XLSX.utils.decode_cell(address)
     if (r < start.r || c < start.c) continue
     lastRow = Math.max(lastRow, r)
     lastColumn = Math.max(lastColumn, c)
   }
   return lastRow < 0 ? null : { lastRow, lastColumn }
-}
-
-function columnWidth(sheet: WorkSheet, column: number): number | null {
-  const pixels = sheet['!cols']?.[column]?.wpx
-  if (!pixels) return null
-  return Math.min(MAX_COLUMN_WIDTH_PX, Math.max(MIN_COLUMN_WIDTH_PX, Math.round(pixels)))
 }
 
 /**
@@ -118,7 +77,7 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
   if (!used) return { columns: [], rows: [], rowTruncated: false, columnTruncated: false }
 
   const lastRow = Math.min(used.lastRow, start.r + XLSX_MAX_ROWS - 1)
-  const lastColumn = Math.min(used.lastColumn, start.c + XLSX_MAX_COLUMNS - 1)
+  const lastColumn = Math.min(used.lastColumn, start.c + SHEET_GRID_MAX_COLUMNS - 1)
 
   /**
    * Shown as the text a user sees in Excel: a sheet read through
@@ -127,11 +86,11 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
    */
   normalizeSheetDisplayText(sheet, { s: start, e: { r: lastRow, c: lastColumn } }, XLSX.utils)
 
-  const width = lastColumn - start.c + 1
-  const indexOf = (r: number, c: number) => (r - start.r) * width + (c - start.c)
+  const columnCount = lastColumn - start.c + 1
+  const indexOf = (r: number, c: number) => (r - start.r) * columnCount + (c - start.c)
   const spans = new Map<number, { colSpan: number; rowSpan: number }>()
   /** Cells under a merge. Excel never writes overlapping merges, so one that overlaps is skipped. */
-  const covered = new Uint8Array((lastRow - start.r + 1) * width)
+  const covered = new Uint8Array((lastRow - start.r + 1) * columnCount)
   const overlapsTaken = (top: number, left: number, bottom: number, right: number) => {
     for (let r = top; r <= bottom; r++) {
       for (let c = left; c <= right; c++) {
@@ -155,14 +114,12 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
     }
   }
 
-  const columns: XlsxPreviewColumn[] = []
-  for (let c = start.c; c <= lastColumn; c++) {
-    columns.push({ label: XLSX.utils.encode_col(c), width: columnWidth(sheet, c) })
-  }
+  const columns: string[] = []
+  for (let c = start.c; c <= lastColumn; c++) columns.push(columnLabel(c))
 
-  const rows: XlsxPreviewRow[] = []
+  const rows: SheetGridRow[] = []
   for (let r = start.r; r <= lastRow; r++) {
-    const cells: XlsxPreviewCell[] = []
+    const cells: SheetGridCell[] = []
     for (let c = start.c; c <= lastColumn; c++) {
       const index = indexOf(r, c)
       if (covered[index]) continue
@@ -182,8 +139,7 @@ export function readXlsxPreviewData(XLSX: XlsxModule, sheet: WorkSheet): XlsxPre
   return {
     columns,
     rows,
-    // The parse stops one row past the cap, so a value in that row means the sheet goes on.
-    rowTruncated: used.lastRow > lastRow || used.lastRow >= XLSX_MAX_ROWS,
+    rowTruncated: used.lastRow > lastRow,
     columnTruncated: used.lastColumn > lastColumn,
   }
 }
