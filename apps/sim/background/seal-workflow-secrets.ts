@@ -1,12 +1,11 @@
 import { resolveDbUrl } from '@sim/db'
-import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
-import {
-  backfillSealedJsonColumn,
-  type SealedJsonBackfillResult,
-  type WorkflowSecretTarget,
-  workflowSecretTarget,
-} from '@sim/db/sealed-json-backfill'
 import { readEncryptionKey } from '@sim/db/sealed-text'
+import {
+  isSealingTarget,
+  runSealingTarget,
+  type SealingTarget,
+  type SealingTargetResult,
+} from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
 import { task } from '@trigger.dev/sdk'
@@ -40,7 +39,7 @@ const DIGEST_TARGETS = {
 
 type DigestTarget = keyof typeof DIGEST_TARGETS
 
-export type SealWorkflowSecretsTarget = WorkflowSecretTarget | DigestTarget
+export type SealWorkflowSecretsTarget = SealingTarget | DigestTarget
 
 export interface SealWorkflowSecretsPayload {
   target: SealWorkflowSecretsTarget
@@ -74,8 +73,10 @@ function isDigestTarget(target: string): target is DigestTarget {
 }
 
 /**
- * Seals the secrets stored in one workflow table (or rolls them back with `unseal`), or rewrites
- * one kind of stored hash into the form this worker writes. Resumable: a run that reaches its time
+ * Hosted Sim's path for every backfill that needs `ENCRYPTION_KEY`: its `migrate` runs without the
+ * key, so those script migrations defer there. Seals the secrets of one workflow table (or rolls
+ * them back with `unseal`), does the work of 0039/0040/0041 and records them once finished, or
+ * rewrites one kind of stored hash into the form this worker writes. Resumable: a run that reaches its time
  * budget or a lock/statement timeout returns `done: false` with the last finished `lastId`;
  * trigger it again with that `afterId`. Refuses before connecting when the payload names a key id
  * other than this worker's, refuses `seal` while this worker still writes plaintext
@@ -84,7 +85,7 @@ function isDigestTarget(target: string): target is DigestTarget {
  */
 export async function runSealWorkflowSecrets(
   payload: SealWorkflowSecretsPayload
-): Promise<SealedJsonBackfillResult | StoredDigestBackfillResult> {
+): Promise<SealingTargetResult | StoredDigestBackfillResult> {
   const {
     target,
     mode,
@@ -135,17 +136,7 @@ export async function runSealWorkflowSecrets(
     return result
   }
 
-  const disabledReason = workflowSecretSealingDisabledReason()
-  if (mode === 'seal' && disabledReason) {
-    throw new Error(
-      `Refusing to seal: ${disabledReason} on this worker, so writers still store plaintext`
-    )
-  }
-  if (mode === 'unseal' && !disabledReason) {
-    throw new Error('Refusing to unseal: this worker still seals workflow secrets on write')
-  }
-  const column = workflowSecretTarget(target)
-  if (!column) throw new Error(`Unknown target ${String(target)}`)
+  if (!isSealingTarget(target)) throw new Error(`Unknown target ${String(target)}`)
 
   const role = process.env.SIM_DB_ROLE?.trim() || 'web'
   const url = resolveDbUrl('DATABASE_URL', role)
@@ -161,7 +152,7 @@ export async function runSealWorkflowSecrets(
     connection: { application_name: 'sim-workflow-secret-sealing' },
   })
   try {
-    const result = await backfillSealedJsonColumn(sql, column, {
+    const result = await runSealingTarget(sql, target, {
       mode,
       expectedKeyId,
       dryRun,
@@ -173,9 +164,6 @@ export async function runSealWorkflowSecrets(
       statementTimeout: STATEMENT_TIMEOUT,
       stopOnTimeout: true,
     })
-    if (result.foreignKey > 0) {
-      logger.warn('Rows sealed under another key were left as they are', { target, ...result })
-    }
     logger.info('Workflow secret sealing finished', { target, mode, dryRun, ...result })
     return result
   } finally {

@@ -45,6 +45,10 @@
       "types": "./sealed-json-backfill.ts",
       "default": "./sealed-json-backfill.ts"
     },
+    "./sealing-targets": {
+      "types": "./sealing-targets.ts",
+      "default": "./sealing-targets.ts"
+    },
     "./legacy-owner-claim-offers": {
       "types": "./legacy-owner-claim-offers.ts",
       "default": "./legacy-owner-claim-offers.ts"

@@ -1,24 +1,12 @@
 import { parseArgs } from 'node:util'
-import {
-  backfillSealedTextColumn,
-  ID_TOKEN_COLUMN,
-  INBOX_SECRET_COLUMN,
-} from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
-import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
-import {
-  backfillSealedJsonColumn,
-  WORKFLOW_SECRET_TARGETS,
-  workflowSecretTarget,
-} from '@sim/db/sealed-json-backfill'
-import { accountTokenSealingDisabledReason } from '@sim/db/sealed-text'
+import { WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
+import { isSealingTarget, runSealingTarget } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
 const logger = createLogger('WorkflowSecretSealing', { enabled: true, logLevel: 'INFO' })
 const REQUIRED_ACK = 'sealed-readers-deployed'
-
-/** Sealed text columns `migrate` seals; listed here so they can be unsealed or resealed by hand. */
-const TEXT_TARGETS = { id_tokens: ID_TOKEN_COLUMN, inbox_secrets: INBOX_SECRET_COLUMN } as const
+const MIGRATION_TARGETS = ['deployment_passwords', 'id_tokens_and_inbox_secrets']
 
 const { values } = parseArgs({
   options: {
@@ -33,13 +21,14 @@ const { values } = parseArgs({
 })
 
 const targetName = values.target ?? ''
-const jsonTarget = workflowSecretTarget(targetName)
-const textTarget = Object.hasOwn(TEXT_TARGETS, targetName)
-  ? TEXT_TARGETS[targetName as keyof typeof TEXT_TARGETS]
-  : undefined
-if (!jsonTarget && !textTarget) {
+if (!isSealingTarget(targetName)) {
   throw new Error(
-    `Pass --target with one of: ${[...Object.keys(WORKFLOW_SECRET_TARGETS), ...Object.keys(TEXT_TARGETS)].join(', ')}`
+    `Pass --target with one of: ${[...MIGRATION_TARGETS, ...Object.keys(WORKFLOW_SECRET_TARGETS)].join(', ')}`
+  )
+}
+if (!values['expect-key-id']) {
+  throw new Error(
+    'Pass --expect-key-id with the key id the fleet logs at startup (`Workflow secret sealing`)'
   )
 }
 
@@ -64,22 +53,6 @@ if (
       'task deployment runs a release that reads sealed workflow secrets'
   )
 }
-if (!values['dry-run'] && !values['expect-key-id']) {
-  throw new Error(
-    'Pass --expect-key-id with the key id the fleet logs at startup (a dry run prints this key id)'
-  )
-}
-if (values.unseal && !values['dry-run']) {
-  const stillSealing = jsonTarget
-    ? !workflowSecretSealingDisabledReason() && 'ENCRYPT_WORKFLOW_SECRETS=false'
-    : !accountTokenSealingDisabledReason() && 'ENCRYPT_ACCOUNT_TOKENS=false'
-  if (stillSealing) {
-    throw new Error(
-      `Refusing to unseal: set ${stillSealing} here and on every app, realtime and worker first, or writers reseal what this opens`
-    )
-  }
-}
-
 /**
  * The pass reads and writes unqualified tables, so the path is pinned, and `options` is dropped
  * because `-c search_path=...` in it would override the pin.
@@ -103,25 +76,17 @@ try {
       `Refusing to run with current_schema() = ${schema?.schema ?? 'null'}, not public`
     )
   }
-  const mode = values.unseal ? 'unseal' : 'seal'
-  const result = jsonTarget
-    ? await backfillSealedJsonColumn(sql, jsonTarget, {
-        mode,
-        expectedKeyId: values['expect-key-id'],
-        dryRun: values['dry-run'],
-        afterId: values['after-id'],
-        batchSize,
-        maxBatchBytes: maxBatchMb === undefined ? undefined : maxBatchMb * 1024 * 1024,
-        statementTimeout: '120s',
-        stopOnTimeout: true,
-      })
-    : await backfillSealedTextColumn(sql, textTarget as NonNullable<typeof textTarget>, {
-        mode,
-        expectedKeyId: values['expect-key-id'],
-        dryRun: values['dry-run'],
-        batchSize,
-      })
-  logger.info('Workflow secret sealing finished', { target: targetName, ...result })
+  const result = await runSealingTarget(sql, targetName, {
+    mode: values.unseal ? 'unseal' : 'seal',
+    expectedKeyId: values['expect-key-id'],
+    dryRun: values['dry-run'],
+    afterId: values['after-id'],
+    batchSize,
+    maxBatchBytes: maxBatchMb === undefined ? undefined : maxBatchMb * 1024 * 1024,
+    statementTimeout: '120s',
+    stopOnTimeout: true,
+  })
+  logger.info('Workflow secret sealing finished', result)
 } finally {
   await sql.end()
 }

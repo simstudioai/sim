@@ -1,6 +1,10 @@
 import { resolveDbUrl } from '@sim/db'
-import { sealAccountTokens } from '@sim/db/script-migrations/0037_seal_account_tokens'
+import {
+  sealAccountTokens,
+  sealAccountTokensMigration,
+} from '@sim/db/script-migrations/0037_seal_account_tokens'
 import { accountTokenSealingDisabledReason, readEncryptionKey } from '@sim/db/sealed-text'
+import { recordScriptMigration } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
 import { task } from '@trigger.dev/sdk'
@@ -79,6 +83,13 @@ export async function runSealAccountTokens(payload: SealAccountTokensPayload) {
       batchSize,
       pauseMs,
     })
+    /**
+     * A finished seal pass did the work of `0037_seal_account_tokens`, which defers wherever
+     * `migrate` runs without the key (hosted Sim); recording it stops those deferrals.
+     */
+    if (mode === 'seal' && !dryRun) {
+      await recordScriptMigration(sql, sealAccountTokensMigration.name)
+    }
     logger.info('Account token sealing finished', { mode, dryRun, ...result })
     return result
   } finally {

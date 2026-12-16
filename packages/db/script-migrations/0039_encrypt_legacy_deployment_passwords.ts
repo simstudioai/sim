@@ -7,7 +7,7 @@ import type { Sql } from 'postgres'
 const logger = createLogger('DeploymentPasswordEncryption', { enabled: true, logLevel: 'INFO' })
 
 /** Tables whose `password` column the app reads with `decryptSecret`. */
-const PASSWORD_TABLES = ['chat', 'public_share'] as const
+export const PASSWORD_TABLES = ['chat', 'public_share'] as const
 
 type PasswordTable = (typeof PASSWORD_TABLES)[number]
 
@@ -45,13 +45,14 @@ async function isOwnEnvelope(stored: string, key: Buffer): Promise<boolean> {
  * one fails every unlock; encrypting it restores the password its owner set. A value that opens
  * under `key` is left alone; one shaped like an envelope that does not open (encrypted under another
  * key) is counted and skipped, never encrypted a second time. Idempotent, and each row is rewritten
- * only while it still holds the value this pass read, so a concurrent password change wins.
+ * only while it still holds the value this pass read, so a concurrent password change wins. A dry
+ * run counts what it would encrypt (`encrypted`) without writing.
  */
 export async function encryptLegacyPasswords(
   sql: Sql,
   table: PasswordTable,
   key: Buffer,
-  { batchSize = 200 }: { batchSize?: number } = {}
+  { batchSize = 200, dryRun = false }: { batchSize?: number; dryRun?: boolean } = {}
 ): Promise<PasswordEncryptionResult> {
   const result: PasswordEncryptionResult = { scanned: 0, encrypted: 0, foreignKey: 0 }
   let afterId = ''
@@ -77,7 +78,9 @@ export async function encryptLegacyPasswords(
       changes.push({ id: row.id, stored: row.password, encrypted })
     }
 
-    if (changes.length > 0) {
+    if (dryRun) {
+      result.encrypted += changes.length
+    } else if (changes.length > 0) {
       const updated = await sql.begin(async (tx) => {
         await tx`SELECT set_config('lock_timeout', '5s', true),
           set_config('statement_timeout', '30s', true)`
