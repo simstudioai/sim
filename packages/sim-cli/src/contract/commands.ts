@@ -1459,6 +1459,22 @@ blocks you add from it.`,
     command: 'organizations usage-limits default set',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  setOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  clearOrganizationWorkspaceBudget: {
+    command: 'organizations workspaces usage-limit clear',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  getWorkspaceBudget: {
+    command: 'workspaces usage-limit get',
+    profileWorkspacePath: true,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,

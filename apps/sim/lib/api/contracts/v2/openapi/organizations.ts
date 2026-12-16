@@ -277,7 +277,7 @@ export const organizationOpenApiRoutes = [
       applicationOperation: organizationOperations.createWorkspace,
       operationId: 'createOrganizationWorkspace',
       summary: 'Create organization workspace',
-      description: `Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). The workspace, its owner's access, its group and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass \`context.externalRef\` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with \`200\`; a different body, or a reference whose workspace was deleted, returns \`409\`. Requires organization Admin access, or an organization API key with \`workspaces:create\`, and a Team or Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Create a team workspace for the organization, owned by one of its members, who gets admin access to it. Optionally name a permission group to govern it (Enterprise plan; the default group cannot be named). Optionally set its monthly credit budget with \`creditLimit\` (hosted deployments only); an organization API key also needs \`usage-limits:write\` to send it. The workspace, its owner's access, its group, its budget and the audit record are created together. The organization's own workspace-creation restriction does not apply, and only organization owners and Admins can delete the workspace. Pass \`context.externalRef\` to make the call safe to repeat: the same reference with the same body returns the workspace already created, as it is now, with \`200\`; a different body, or a reference whose workspace was deleted, returns \`409\`. Requires organization Admin access, or an organization API key with \`workspaces:create\`, and a Team or Enterprise plan. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_CONFLICT_ERRORS,
       success: {
@@ -298,12 +298,13 @@ export const organizationOpenApiRoutes = [
         v2CreateOrganizationWorkspaceContract.body,
         'CreateOrganizationWorkspaceBody',
         'Create organization workspace body',
-        'Workspace name, owner, optional permission group and the request it fulfils.',
+        'Workspace name, owner, optional permission group and credit budget, and the request it fulfils.',
         [
           {
             name: 'Finance analytics',
             ownerUserId: 'user-123',
             permissionGroupId: 'group-123',
+            creditLimit: 50000,
             context: {
               externalRef: 'REQ-4821',
               reason: 'Quarter-end reporting workflows',

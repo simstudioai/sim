@@ -601,6 +601,13 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
     load: () => import('@/app/api/v2/organizations/[organizationId]/workspaces/route'),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/workspaces/{workspaceId}/usage-limit',
+    load: () =>
+      import(
+        '@/app/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit/route'
+      ),
+  },
+  {
     pattern: '/api/v2/projects/{projectId}/files',
     load: () => import('@/app/api/v2/projects/[projectId]/files/route'),
   },
@@ -1134,6 +1141,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
   {
     pattern: '/api/v2/workspaces/{workspaceId}/source/plan',
     load: () => import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route'),
+  },
+  {
+    pattern: '/api/v2/workspaces/{workspaceId}/usage-limit',
+    load: () => import('@/app/api/v2/workspaces/[workspaceId]/usage-limit/route'),
   },
   {
     pattern: '/api/v2/workspaces/{workspaceId}/workflows/source',

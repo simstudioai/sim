@@ -2687,6 +2687,28 @@ export type ChatResponse = {
   }
 }
 
+/** `DELETE /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type ClearOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type ClearOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+type ClearOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type ClearOrganizationWorkspaceBudgetResponse = {
+  data: ClearOrganizationWorkspaceBudgetResponseRef0
+}
+
 /** `GET /api/v2/workflows/[workflowId]/versions/compare` */
 export type CompareWorkflowVersionsParams = {
   workflowId: string
@@ -4270,6 +4292,7 @@ export type CreateOrganizationWorkspaceBody = {
   name: string
   ownerUserId: string
   permissionGroupId?: string
+  creditLimit?: number
   context?: {
     externalRef?: string
     reason?: string
@@ -8912,6 +8935,28 @@ export type GetOrganizationWebhookResponse = {
   data: GetOrganizationWebhookResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type GetOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type GetOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+type GetOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type GetOrganizationWorkspaceBudgetResponse = {
+  data: GetOrganizationWorkspaceBudgetResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
 export type GetPermissionGroupParams = {
   organizationId: string
@@ -11361,6 +11406,27 @@ type GetWorkspaceResponseRef0 = {
 
 export type GetWorkspaceResponse = {
   data: GetWorkspaceResponseRef0
+}
+
+/** `GET /api/v2/workspaces/[workspaceId]/usage-limit` */
+export type GetWorkspaceBudgetParams = {
+  workspaceId: string
+}
+
+export type GetWorkspaceBudgetQuery = Record<string, never>
+
+type GetWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type GetWorkspaceBudgetResponse = {
+  data: GetWorkspaceBudgetResponseRef0
 }
 
 /** `GET /api/v2/workspaces/[workspaceId]/fork/availability` */
@@ -19906,6 +19972,32 @@ export type SearchTableRowsResponse = {
   data: SearchTableRowsResponseRef1
 }
 
+/** `PUT /api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit` */
+export type SetOrganizationWorkspaceBudgetParams = {
+  organizationId: string
+  workspaceId: string
+}
+
+export type SetOrganizationWorkspaceBudgetQuery = Record<string, never>
+
+export type SetOrganizationWorkspaceBudgetBody = {
+  creditLimit: number
+}
+
+type SetOrganizationWorkspaceBudgetResponseRef0 = {
+  creditLimit: number | null
+  creditsUsed: number
+  period: {
+    start: string
+    end: string
+  }
+  pendingRequestId: string | null
+}
+
+export type SetOrganizationWorkspaceBudgetResponse = {
+  data: SetOrganizationWorkspaceBudgetResponseRef0
+}
+
 /** `POST /api/v2/organizations/[organizationId]/sso/providers/[providerId]/primary` */
 export type SetPrimarySsoProviderParams = {
   organizationId: string
@@ -22916,6 +23008,18 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  clearOrganizationWorkspaceBudget: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Remove workspace credit budget',
+    workspaceKeyUnsupported: true,
+  },
   compareWorkflowVersions: {
     method: 'GET',
     path: '/api/v2/workflows/[workflowId]/versions/compare',
@@ -23697,6 +23801,12 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           "Permission group of this organization that governs the workspace. The organization's default group already governs every workspace and cannot be named.",
+      },
+      creditLimit: {
+        kind: 'integer',
+        maximum: 9007199254740991,
+        describe:
+          "The workspace's monthly credit budget in whole credits, set with the workspace. Runs in the workspace then answer to it instead of member credit limits; organization limits still apply. An organization API key needs the usage-limits:write scope to send it. Omit for no budget.",
       },
       context: {
         kind: 'object',
@@ -25894,6 +26004,18 @@ export const V2_OPERATIONS = {
     summary: 'Get organization webhook',
     workspaceKeyUnsupported: true,
   },
+  getOrganizationWorkspaceBudget: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Get workspace credit budget',
+    workspaceKeyUnsupported: true,
+  },
   getPermissionGroup: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/permission-groups/[groupId]',
@@ -26552,6 +26674,14 @@ export const V2_OPERATIONS = {
     pathParamDocs: { workspaceId: 'Workspace to retrieve.' },
     responseMode: 'json',
     summary: 'Get workspace',
+  },
+  getWorkspaceBudget: {
+    method: 'GET',
+    path: '/api/v2/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['workspaceId'] as const,
+    pathParamDocs: { workspaceId: 'Workspace whose credit budget to read.' },
+    responseMode: 'json',
+    summary: 'Get workspace credit budget for members',
   },
   getWorkspaceForkAvailability: {
     method: 'GET',
@@ -31492,6 +31622,27 @@ export const V2_OPERATIONS = {
           'One condition or a recursive `all`/`any` group, normalized to a grouped predicate. Limits: 100 members per group, 10 levels, and 500 nodes. The negating operators include nulls and absent cells, multi-select included; combine with `isNotNull` or `isNotEmpty` to exclude them. Pattern operators use `*` as the only wildcard; `%`, `_`, and backslash are literal. Select operators: single-select uses `eq`/`ne`/`in`/`nin`; multi-select uses `contains`/`ncontains`; option names resolve to IDs. Full operand rules are documented on `op`.',
       },
       sort: { kind: 'array', describe: 'Ordered table-row sort specification.' },
+    },
+  },
+  setOrganizationWorkspaceBudget: {
+    method: 'PUT',
+    path: '/api/v2/organizations/[organizationId]/workspaces/[workspaceId]/usage-limit',
+    pathParams: ['organizationId', 'workspaceId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      workspaceId: 'Workspace of this organization. Use List Organization Workspaces to find it.',
+    },
+    responseMode: 'json',
+    summary: 'Set workspace credit budget',
+    workspaceKeyUnsupported: true,
+    body: {
+      creditLimit: {
+        kind: 'integer',
+        required: true,
+        maximum: 9007199254740991,
+        describe:
+          'Monthly credit budget in whole credits; 0 prevents further credit-consuming usage in the workspace.',
+      },
     },
   },
   setPrimarySsoProvider: {

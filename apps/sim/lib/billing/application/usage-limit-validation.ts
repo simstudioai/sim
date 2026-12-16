@@ -29,5 +29,10 @@ export const memberCreditLimitUpdateSchema = z.object({
 export const defaultMemberCreditLimitUpdateSchema = z.object({
   creditLimit: creditLimitSchema.nullable(),
 })
+
+/** A workspace's monthly credit budget in whole credits; removing one is its own request. */
+export const workspaceBudgetUpdateSchema = z.object({
+  creditLimit: creditLimitSchema,
+})
 export type UsageLimitReadInput = z.input<typeof usageLimitReadSchema>
 export type UsageLimitUpdateInput = z.input<typeof usageLimitUpdateSchema>
