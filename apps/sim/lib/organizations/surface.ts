@@ -140,8 +140,7 @@ async function resolveOrganizationSurfaceContext(
     viewer: {
       role: access.role,
       isAdmin: access.isAdmin,
-      canInviteMembers:
-        access.isAdmin && !isInvitationsDisabled && !capabilityDeniedBy('invitations.send', config),
+      canInviteMembers: access.isAdmin && !isInvitationsDisabled,
       canConnectSearchIntegrations: canConnectSearchIntegrations(config),
       canUsePersonalApiKeys:
         !capabilityDeniedBy('personal_api_key.use', config) &&

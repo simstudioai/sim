@@ -390,15 +390,6 @@ describe('organization invitation delegation', () => {
   })
 })
 
-it('enforces invitation capability on delegated admins before sending', async () => {
-  queueTableRows(member, [{ role: 'admin' }])
-  mocks.config.mockResolvedValue({ disableInvitations: true })
-  await expect(
-    sendOrganizationInvitationBatch.execute({ principal: delegated, input: orgInput })
-  ).rejects.toThrow()
-  expect(mocks.orgSend).not.toHaveBeenCalled()
-})
-
 describe('workspace invitation delegation', () => {
   const actor = {
     kind: 'delegated',

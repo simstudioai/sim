@@ -72,7 +72,7 @@ describe('getOrganizationSurfaceContext', () => {
 
   it.each([
     { role: 'owner', billing: true, denied: false, expected: true },
-    { role: 'admin', billing: true, denied: true, expected: false },
+    { role: 'admin', billing: true, denied: true, expected: true },
     { role: 'member', billing: true, denied: false, expected: false },
     { role: 'member', billing: false, denied: false, expected: true },
     { role: 'member', billing: false, denied: true, expected: false },
@@ -95,7 +95,7 @@ describe('getOrganizationSurfaceContext', () => {
 
   it.each([
     { role: 'owner', policyDisabled: false, deploymentDisabled: false, allowed: true },
-    { role: 'admin', policyDisabled: true, deploymentDisabled: false, allowed: false },
+    { role: 'admin', policyDisabled: true, deploymentDisabled: false, allowed: true },
     { role: 'admin', policyDisabled: false, deploymentDisabled: true, allowed: false },
     { role: 'member', policyDisabled: false, deploymentDisabled: false, allowed: false },
   ])(

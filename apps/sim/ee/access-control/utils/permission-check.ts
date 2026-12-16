@@ -14,9 +14,11 @@ import type { DbOrTx } from '@/lib/db/types'
 import { isBlockTypeAccessControlExempt } from '@/lib/permission-groups/block-access'
 import {
   CAPABILITY_RULES,
+  capabilityDeniedBy,
   refuseCapability,
   type StaticCapabilityRule,
 } from '@/lib/permission-groups/capabilities'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { resolvePermissionGroupConfig } from '@/lib/permission-groups/config-scope.server'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { governedSubjectUserId } from '@/lib/permission-groups/governed-subject'
@@ -31,6 +33,7 @@ import {
   getUserPermissionConfigForOrganization,
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
+import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
 import type { ExecutionContext } from '@/executor/types'
 import { getModelSuccessor, isAutoModel } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
@@ -434,8 +437,6 @@ export async function validateBlockType(
   })
 }
 
-const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
-
 /**
  * Validates if the user is allowed to send invitations. Pass one of:
  *  - `workspaceId` — workspace-scoped invite: block when the user's governing group (explicit or
@@ -443,6 +444,8 @@ const INVITATIONS_RULE = CAPABILITY_RULES['invitations.send']
  *  - `organizationId` — organization-level invite (no specific workspace target): block when the
  *    user's group in that organization (explicit or the org default) has `disableInvitations`.
  *  - neither — only the global feature flag is checked.
+ *
+ * The organization's owners and admins are exempt from both group checks, never from the flag.
  */
 /** permission-group-enforced: invitations.send — organization-scoped, so it resolves the default group rather than a workspace one */
 export async function validateInvitationsAllowed(
@@ -463,10 +466,15 @@ export async function validateInvitationsAllowed(
     typeof scope === 'string' ? { workspaceId: scope, organizationId: undefined } : scope
 
   if (workspaceId) {
-    const config = executor
-      ? await getUserPermissionConfig(userId, workspaceId, executor)
-      : await resolvePermissionGroupConfig(userId, workspaceId, undefined)
-    if (config && INVITATIONS_RULE.deniedBy(config)) {
+    if (
+      await isWorkspaceCapabilityWithheld(
+        userId,
+        workspaceId,
+        'invitations.send',
+        undefined,
+        executor
+      )
+    ) {
       logger.warn('Invitations blocked by permission group', { userId, workspaceId })
       throw new InvitationsNotAllowedError()
     }
@@ -477,7 +485,10 @@ export async function validateInvitationsAllowed(
     const config = executor
       ? await getUserPermissionConfigForOrganization(organizationId, executor)
       : await getUserPermissionConfigForOrganization(organizationId)
-    if (config && INVITATIONS_RULE.deniedBy(config)) {
+    if (
+      capabilityDeniedBy('invitations.send', config) &&
+      !(await isOrganizationAdminOrOwner(userId, organizationId, executor))
+    ) {
       logger.warn('Invitations blocked by permission group (organization-wide)', {
         userId,
         organizationId,

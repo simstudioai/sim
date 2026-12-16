@@ -227,6 +227,12 @@ async function capture(name: string, timeout = 10_000) {
   })
 }
 
+/** A group's workspace-creation restriction never governs an organization admin. */
+async function setViewerRole(role: 'owner' | 'member') {
+  await sql`update member set role = ${role}
+    where user_id = ${userId} and organization_id = ${organizationId}`
+}
+
 async function verifyLegacyDraft(
   mode: 'agent' | 'assistant' | undefined,
   destination: 'agent' | 'assistant',
@@ -1026,6 +1032,7 @@ try {
       await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
       values (${generateId()}, ${organizationId}, 'Search only',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
+      await setViewerRole('member')
       await page.goto(`${baseUrl.origin}${root}/home`)
       await expect(page).toHaveURL((url) => url.pathname === `${root}/search`)
       await page.goto(`${baseUrl.origin}${root}/search/chat/${assistantId}`)
@@ -1038,6 +1045,7 @@ try {
   await check(
     'Admins allow apps by name, and Search MCP setup offers only those apps',
     async () => {
+      await setViewerRole('owner')
       const [group] = await sql<{ id: string }[]>`update permission_group
         set config = ${sql.json({ disableWorkspaceCreation: true, allowedOAuthApps: ['claude', 'command-line'] })}
         where organization_id = ${organizationId} and is_default returning id`

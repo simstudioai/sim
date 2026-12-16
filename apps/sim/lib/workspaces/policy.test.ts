@@ -186,6 +186,36 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.governingPermissionGroupOrganizationId).toBe('org-1')
   })
 
+  it.each(['owner', 'admin'])(
+    'lets an organization %s create an organization workspace the group withholds from members',
+    async (role) => {
+      mockGetUserOrganization.mockResolvedValue({
+        organizationId: 'org-1',
+        role,
+        memberId: 'member-1',
+      })
+      mockIsOrganizationPermissionRegimeActive.mockResolvedValue(true)
+      mockGetEntitledOrganizationPermissionConfig.mockResolvedValue({
+        disableWorkspaceCreation: true,
+      })
+      mockGetOrganizationSubscription.mockResolvedValue({
+        id: 'sub-1',
+        plan: 'enterprise',
+        status: 'active',
+        referenceId: 'org-1',
+      })
+      queueTableRows(member, [{ userId: 'owner-1' }])
+
+      const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+
+      expect(result).toMatchObject({
+        canCreate: true,
+        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+        organizationId: 'org-1',
+      })
+    }
+  )
+
   it('governs the personal workspace a scoped-group member would otherwise escape into', async () => {
     mockGetUserOrganization.mockResolvedValue({
       organizationId: 'org-1',
@@ -236,6 +266,29 @@ describe('getWorkspaceCreationPolicy', () => {
     expect(result.canCreate).toBe(false)
     expect(result.blockedReasonCode).toBe('organization-subscription-inactive')
     expect(result.status).toBe(403)
+  })
+
+  it('withholds the personal fallback from the owner of a lapsed organization that restricts creation', async () => {
+    mockGetUserOrganization.mockResolvedValue({
+      organizationId: 'org-1',
+      role: 'owner',
+      memberId: 'member-1',
+    })
+    mockIsOrganizationPermissionRegimeActive.mockResolvedValue(true)
+    mockGetEntitledOrganizationPermissionConfig.mockResolvedValue({
+      disableWorkspaceCreation: true,
+    })
+    mockGetOrganizationSubscription.mockResolvedValue({
+      id: 'sub-1',
+      plan: 'enterprise',
+      status: 'past_due',
+      referenceId: 'org-1',
+    })
+
+    const result = await getWorkspaceCreationPolicy({ userId: 'user-1' })
+
+    expect(result.canCreate).toBe(false)
+    expect(result.blockedReasonCode).toBe('permission-group-denied')
   })
 
   it('lets an owner of a lapsed organization fall back to their personal plan', async () => {

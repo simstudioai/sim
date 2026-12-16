@@ -25,8 +25,8 @@ import {
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import {
-  capabilityDeniedBy,
   capabilityRefusal,
+  capabilityWithheldFrom,
   isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -46,7 +46,7 @@ export function canCreateOrganizationWorkspace(
 ): boolean {
   return (
     organizationWorkspaceCreationRoleAllowed(role) &&
-    !capabilityDeniedBy('workspace.create', config)
+    !capabilityWithheldFrom('workspace.create', config, isOrgAdminRole(role))
   )
 }
 
@@ -324,7 +324,9 @@ export async function lockWorkspaceCreationContext(
     billedAccountUserId = currentOwnerId
   }
 
-  if (governingPermissionGroupOrganizationId) {
+  /** An admin is exempt only inside the organization; a personal workspace stays governed. */
+  const exemptAdmin = organizationId !== null && isOrgAdminRole(currentMembership?.role)
+  if (governingPermissionGroupOrganizationId && !exemptAdmin) {
     await acquirePermissionGroupOrgLock(tx, governingPermissionGroupOrganizationId, {
       lockTimeoutAlreadyBounded: true,
     })
@@ -586,46 +588,43 @@ export async function getWorkspaceCreationPolicy({
     organizationId,
     observedOrganizationId: membership?.organizationId ?? null,
   })
-  if (governingPermissionGroupOrganizationId) {
-    /**
-     * A new workspace carries no `permissionGroupWorkspace` row, so a member of
-     * a scoped group would land in a workspace that group does not target — the
-     * one place the whole regime can be stepped out of. Gating the policy rather
-     * than the create route also covers forking and the "can I create?" signal
-     * the sidebar renders from the same decision.
-     *
-     * Governed by the organization the caller belongs to even when the resulting
-     * workspace would be personal: a personal workspace is precisely the escape,
-     * so exempting it would leave the gate answering only the case it is not for.
-     */
-    // permission-group-enforced: workspace.create — no workspace exists yet, so the workspace-scoped funnel has nothing to resolve a group against
-    if (
-      await isEntitledOrganizationCapabilityWithheld(
-        governingPermissionGroupOrganizationId,
-        'workspace.create',
-        db
-      )
-    ) {
-      return {
-        canCreate: false,
-        workspaceMode:
-          organizationId === null ? WORKSPACE_MODE.PERSONAL : WORKSPACE_MODE.ORGANIZATION,
-        organizationId,
-        billedAccountUserId:
-          organizationId === null
-            ? userId
-            : ((await getOrganizationOwnerId(organizationId)) ?? userId),
-        maxWorkspaces: null,
-        currentWorkspaceCount: 0,
-        reason:
-          'Your permission group does not allow creating workspaces. Ask an organization admin to change it.',
-        status: 403,
-        observedOrganizationId: membership?.organizationId ?? null,
-        governingPermissionGroupOrganizationId,
-        blockedReasonCode: 'permission-group-denied',
-      }
-    }
-  }
+  /**
+   * A new workspace carries no `permissionGroupWorkspace` row, so a member of
+   * a scoped group would land in a workspace that group does not target — the
+   * one place the whole regime can be stepped out of. Gating the policy rather
+   * than the create route also covers forking and the "can I create?" signal
+   * the sidebar renders from the same decision.
+   *
+   * Governed by the organization the caller belongs to even when the resulting
+   * workspace would be personal: a personal workspace is precisely the escape,
+   * so exempting it would leave the gate answering only the case it is not for.
+   * That holds for an organization admin too, whose exemption covers only the
+   * organization's own workspaces.
+   */
+  // permission-group-enforced: workspace.create — no workspace exists yet, so the workspace-scoped funnel has nothing to resolve a group against
+  const creationWithheld =
+    governingPermissionGroupOrganizationId !== null &&
+    (await isEntitledOrganizationCapabilityWithheld(
+      governingPermissionGroupOrganizationId,
+      'workspace.create',
+      db
+    ))
+  const withheldPolicy = async (): Promise<WorkspaceCreationPolicy> => ({
+    canCreate: false,
+    workspaceMode: organizationId === null ? WORKSPACE_MODE.PERSONAL : WORKSPACE_MODE.ORGANIZATION,
+    organizationId,
+    billedAccountUserId:
+      organizationId === null ? userId : ((await getOrganizationOwnerId(organizationId)) ?? userId),
+    maxWorkspaces: null,
+    currentWorkspaceCount: 0,
+    reason:
+      'Your permission group does not allow creating workspaces. Ask an organization admin to change it.',
+    status: 403,
+    observedOrganizationId: membership?.organizationId ?? null,
+    governingPermissionGroupOrganizationId,
+    blockedReasonCode: 'permission-group-denied',
+  })
+  if (creationWithheld && !isOrgAdminRole(orgRole)) return withheldPolicy()
 
   if (activeOrganizationId && !orgRole) {
     const billedAccountUserId = await requireOrganizationOwnerId(activeOrganizationId)
@@ -756,6 +755,9 @@ export async function getWorkspaceCreationPolicy({
       }
     }
   }
+
+  /** Only an admin of a lapsed organization gets here withheld, and what follows is personal. */
+  if (creationWithheld) return withheldPolicy()
 
   const highestPrioritySubscription = await getHighestPrioritySubscription(userId)
   const plan = highestPrioritySubscription?.plan

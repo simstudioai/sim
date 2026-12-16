@@ -364,7 +364,7 @@ describe('Project foundation at the database and application boundary', () => {
   )
 
   check(
-    'Project creation cannot bypass the workspace-creation restriction through personal scope',
+    'An organization owner cannot bypass the workspace-creation restriction through personal scope',
     async () => {
       const f = await fixture(true, 1)
       if (!f.organizationId) throw new Error('Missing organization fixture')
@@ -376,19 +376,17 @@ describe('Project foundation at the database and application boundary', () => {
         isDefault: true,
         config: { disableWorkspaceCreation: true },
       })
-      for (const organizationId of [f.organizationId, null]) {
-        await expect(
-          createProject.execute({
-            principal: f.owner,
-            input: {
-              organizationId,
-              name: 'Forbidden project',
-              initialEnvironment: { name: 'Production' },
-            },
-            request,
-          })
-        ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
-      }
+      await expect(
+        createProject.execute({
+          principal: f.owner,
+          input: {
+            organizationId: null,
+            name: 'Forbidden project',
+            initialEnvironment: { name: 'Production' },
+          },
+          request,
+        })
+      ).rejects.toMatchObject({ detailCode: 'PERMISSION_GROUP_CAPABILITY_BLOCKED' })
       expect(await db.select().from(project).where(eq(project.ownerId, f.ownerId))).toHaveLength(1)
       expect(
         await db.select().from(workspace).where(eq(workspace.ownerId, f.ownerId))

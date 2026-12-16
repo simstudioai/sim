@@ -1,6 +1,7 @@
 import type { DbOrTx } from '@/lib/db/types'
 import {
   capabilityDeniedBy,
+  capabilityExemptsOrganizationAdmins,
   refuseCapability,
   type StaticPermissionGroupCapability,
 } from '@/lib/permission-groups/capabilities'
@@ -9,12 +10,20 @@ import {
   getEntitledOrganizationPermissionConfig,
   getUserPermissionConfigForOrganization,
 } from '@/lib/permission-groups/resolve.server'
+import {
+  getWorkspaceWithOwner,
+  isOrganizationAdminOrOwner,
+} from '@/lib/workspaces/permissions/utils'
 
 /**
  * Re-exported so a caller that gates inline reaches the decision, the refusal
  * sentence and the assertions through one module.
  */
-export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
+export {
+  capabilityDeniedBy,
+  capabilityRefusal,
+  capabilityWithheldFrom,
+} from '@/lib/permission-groups/capabilities'
 
 /**
  * Throws when `userId`'s group in `workspaceId` withholds `capability`.
@@ -31,10 +40,10 @@ export async function assertWorkspaceCapability(
   organizationId?: string | null,
   executor?: DbOrTx
 ): Promise<void> {
-  const config = executor
-    ? await resolvePermissionGroupConfig(userId, workspaceId, organizationId, executor)
-    : await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
-  if (capabilityDeniedBy(capability, config)) refuseCapability(capability)
+  if (
+    await isWorkspaceCapabilityWithheld(userId, workspaceId, capability, organizationId, executor)
+  )
+    refuseCapability(capability)
 }
 
 /**
@@ -47,16 +56,30 @@ export async function isWorkspaceCapabilityWithheld(
   userId: string,
   workspaceId: string,
   capability: StaticPermissionGroupCapability,
-  organizationId?: string | null
+  organizationId?: string | null,
+  executor?: DbOrTx
 ): Promise<boolean> {
-  return capabilityDeniedBy(
-    capability,
-    await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+  const config = executor
+    ? await resolvePermissionGroupConfig(userId, workspaceId, organizationId, executor)
+    : await resolvePermissionGroupConfig(userId, workspaceId, organizationId)
+  if (!capabilityDeniedBy(capability, config)) return false
+  if (!capabilityExemptsOrganizationAdmins(capability)) return true
+
+  /** Read only once the group has refused, so the common answer costs no extra query. */
+  const owningOrganizationId =
+    organizationId === undefined
+      ? (await getWorkspaceWithOwner(workspaceId, { includeArchived: true, executor }))
+          ?.organizationId
+      : organizationId
+  return !(
+    owningOrganizationId &&
+    (await isOrganizationAdminOrOwner(userId, owningOrganizationId, executor))
   )
 }
 
 /**
- * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}.
+ * The organization-scoped counterpart of {@link isWorkspaceCapabilityWithheld}, answering for a
+ * member: with no user to resolve, it applies no organization-admin exemption.
  *
  * Outside the per-request memo on purpose. That memo is keyed by user and
  * workspace, and this decision is keyed by organization alone, so sharing it
