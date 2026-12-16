@@ -167,15 +167,20 @@ export function ZoomablePreview({
     )
   }, [applyZoom])
 
+  /**
+   * Measures the rendered child rather than its wrapper, which may fill the viewport around a
+   * smaller image, so panning stops at the content's own edges. Depends on `children` because a
+   * viewer can mount or swap its element after the first render.
+   */
   useLayoutEffect(() => {
+    const container = viewportRef.current
+    const child = contentRef.current?.firstElementChild
+    const content = child instanceof HTMLElement ? child : null
     const updateSizes = () => {
-      setContainerSize(getElementSize(viewportRef.current))
-      setContentSize(getElementSize(contentRef.current))
+      setContainerSize(getElementSize(container))
+      setContentSize(getElementSize(content))
     }
     updateSizes()
-
-    const container = viewportRef.current
-    const content = contentRef.current
     if (!container || !content) return
 
     const observer = new ResizeObserver(() => {
@@ -184,7 +189,7 @@ export function ZoomablePreview({
     observer.observe(container)
     observer.observe(content)
     return () => observer.disconnect()
-  }, [])
+  }, [children])
 
   useLayoutEffect(() => {
     if (

@@ -36,6 +36,11 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   const onRenderCompleteRef = useRef(onRenderComplete)
   const onRenderErrorRef = useRef(onRenderError)
   const zoomPercentRef = useRef(100)
+  /**
+   * Where the newest zoom leaves the scroll once its render is done, so the next one builds on it. A
+   * failed render leaves the deck empty and the scroll at the top, so this still holds the place.
+   */
+  const pendingScrollRef = useRef<{ left: number; top: number } | null>(null)
 
   onRenderStartRef.current = onRenderStart
   onRenderCompleteRef.current = onRenderComplete
@@ -83,6 +88,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
         const previousContainer = activeContainerRef.current
         activeHandleRef.current = handle
         activeContainerRef.current = nextContainer
+        pendingScrollRef.current = null
         setSlideCount(handle.viewer.slideCount)
         setCurrentSlide(handle.viewer.currentSlideIndex + 1)
         if (zoomPercentRef.current !== 100) {
@@ -126,20 +132,31 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     if (!container) return
 
     const clampedZoom = Math.round(Math.min(Math.max(nextZoom, ZOOM_MIN), ZOOM_MAX))
+    if (clampedZoom === zoomPercentRef.current) return
     const ratio = clampedZoom / zoomPercentRef.current
     const style = window.getComputedStyle(container)
     const paddingLeft = Number.parseFloat(style.paddingLeft) || 0
     const paddingTop = Number.parseFloat(style.paddingTop) || 0
-    const previousScrollLeft = container.scrollLeft
-    const previousScrollTop = container.scrollTop
+    const from = pendingScrollRef.current ?? {
+      left: container.scrollLeft,
+      top: container.scrollTop,
+    }
+    const target = {
+      left: Math.max(0, (from.left + anchorX - paddingLeft) * ratio + paddingLeft - anchorX),
+      top: Math.max(0, (from.top + anchorY - paddingTop) * ratio + paddingTop - anchorY),
+    }
 
+    pendingScrollRef.current = target
     zoomPercentRef.current = clampedZoom
     setZoomPercent(clampedZoom)
-    await activeHandleRef.current?.viewer.setZoom(clampedZoom)
-
-    container.scrollLeft =
-      (previousScrollLeft + anchorX - paddingLeft) * ratio + paddingLeft - anchorX
-    container.scrollTop = (previousScrollTop + anchorY - paddingTop) * ratio + paddingTop - anchorY
+    try {
+      await activeHandleRef.current?.viewer.setZoom(clampedZoom)
+      container.scrollLeft = target.left
+      container.scrollTop = target.top
+      if (pendingScrollRef.current === target) pendingScrollRef.current = null
+    } catch (error) {
+      logger.warn('PPTX zoom render failed', { error: toError(error).message })
+    }
   }, [])
 
   const applyZoomFromCenter = useCallback(

@@ -66,6 +66,7 @@ export class PptxViewer extends EventTarget {
   private _isRendering = false
   private zoomFactor = 1
   private renderChain: Promise<void> = Promise.resolve()
+  private pendingRender: Promise<void> | null = null
   private cleanupListMount?: () => void
   private cleanupScrollObserver?: () => void
   private suppressScrollChange = false
@@ -477,49 +478,62 @@ export class PptxViewer extends EventTarget {
     }
   }
 
-  private async queueRender(): Promise<void> {
-    this.renderChain = this.renderChain.then(async () => {
-      if (!this.presentation) return
-      this.emitRenderStart()
-      try {
-        const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
-
-        this.cleanupScrollObserver?.()
-        this.cleanupScrollObserver = undefined
-        this.cleanupListMount?.()
-        this.cleanupListMount = undefined
-        this.ensureListSlideMountedFn = undefined
-        this.mountedSlides.clear()
-        for (const handle of this.slideHandles.values()) {
-          handle.dispose()
-        }
-        this.slideHandles.clear()
-        this.disposeAllCharts()
-        this.container.innerHTML = ''
-        this.container.style.position = 'relative'
-
-        if (this.activeRenderMode === 'slide') {
-          this.renderSingleSlide(scale, displayWidth, displayHeight)
-        } else if (this.listOptions.windowed) {
-          await this.renderAllSlidesWindowed(scale, displayWidth, displayHeight)
-        } else {
-          await this.renderAllSlidesFull(scale, displayWidth, displayHeight)
-        }
-
-        // Post-render width correction: appending slides may cause a scrollbar
-        // to appear on the page, narrowing the container. If the measured width
-        // changed, patch wrapper sizes and scale transforms in-place so content
-        // is not clipped by the (now narrower) container.
-        if (this.activeRenderMode !== 'slide') {
-          this.correctListMetricsIfNeeded()
-        }
-
-        this.emitSlideChange(this.currentSlide)
-      } finally {
-        this.emitRenderComplete()
-      }
+  /**
+   * Runs a render after the one in progress. A render reads the current zoom, fit and mode when it
+   * starts, so requests made while one is waiting share it, and at most one ever waits. The caller
+   * sees its render's failure; the chain does not, so a failed render never blocks the next.
+   */
+  private queueRender(): Promise<void> {
+    if (this.pendingRender) return this.pendingRender
+    const render = this.renderChain.then(() => {
+      this.pendingRender = null
+      return this.render()
     })
-    return this.renderChain
+    this.pendingRender = render
+    this.renderChain = render.catch(() => {})
+    return render
+  }
+
+  private async render(): Promise<void> {
+    if (!this.presentation) return
+    this.emitRenderStart()
+    try {
+      const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
+
+      this.cleanupScrollObserver?.()
+      this.cleanupScrollObserver = undefined
+      this.cleanupListMount?.()
+      this.cleanupListMount = undefined
+      this.ensureListSlideMountedFn = undefined
+      this.mountedSlides.clear()
+      for (const handle of this.slideHandles.values()) {
+        handle.dispose()
+      }
+      this.slideHandles.clear()
+      this.disposeAllCharts()
+      this.container.innerHTML = ''
+      this.container.style.position = 'relative'
+
+      if (this.activeRenderMode === 'slide') {
+        this.renderSingleSlide(scale, displayWidth, displayHeight)
+      } else if (this.listOptions.windowed) {
+        await this.renderAllSlidesWindowed(scale, displayWidth, displayHeight)
+      } else {
+        await this.renderAllSlidesFull(scale, displayWidth, displayHeight)
+      }
+
+      // Post-render width correction: appending slides may cause a scrollbar
+      // to appear on the page, narrowing the container. If the measured width
+      // changed, patch wrapper sizes and scale transforms in-place so content
+      // is not clipped by the (now narrower) container.
+      if (this.activeRenderMode !== 'slide') {
+        this.correctListMetricsIfNeeded()
+      }
+
+      this.emitSlideChange(this.currentSlide)
+    } finally {
+      this.emitRenderComplete()
+    }
   }
 
   private handleContainerResize(): void {
@@ -536,7 +550,7 @@ export class PptxViewer extends EventTarget {
     }
     this.resizeRafId = requestAnimationFrame(() => {
       this.resizeRafId = null
-      void this.queueRender()
+      this.queueRender().catch((error) => this.emitSlideError(this.currentSlide, error))
     })
   }
 
@@ -608,7 +622,8 @@ export class PptxViewer extends EventTarget {
   ): { item: HTMLDivElement; wrapper: HTMLDivElement } {
     const item = document.createElement('div')
     item.dataset.slideIndex = String(index)
-    item.style.cssText = 'width: fit-content; margin: 0 auto 20px;'
+    // The gap scales with the slide, so a scroll offset scales by the zoom ratio alone.
+    item.style.cssText = `width: fit-content; margin: 0 auto ${displayWidth / 48}px;`
 
     const wrapper = document.createElement('div')
     Object.assign(wrapper.style, {
@@ -710,6 +725,7 @@ export class PptxViewer extends EventTarget {
         this.container.appendChild(batchFragment)
         batchFragment = document.createDocumentFragment()
         await this.yieldToNextFrame()
+        if (!this.presentation) return
       }
     }
 
@@ -739,6 +755,7 @@ export class PptxViewer extends EventTarget {
         this.container.appendChild(batchFragment)
         batchFragment = document.createDocumentFragment()
         await this.yieldToNextFrame()
+        if (!this.presentation) return
       }
     }
 
