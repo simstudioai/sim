@@ -7,7 +7,10 @@ import {
   ContentList,
   KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
-import { countItems } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import {
+  countItems,
+  describePrivacy,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
   blockedReason,
   sectionsOf,
@@ -53,7 +56,7 @@ export function ChooseView({
       <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <p className='text-[var(--text-muted)] text-caption'>
-          Everything you import is private to you. Nothing in Glean changes.
+          {describePrivacy(shown)} Nothing in Glean changes.
         </p>
         <Chip variant='primary' disabled={!canStart || !canImport} onClick={onImport}>
           {isStarting

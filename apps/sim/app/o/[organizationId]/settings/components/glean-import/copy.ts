@@ -14,6 +14,7 @@ export const IMPORTED_SECTIONS = [
   'meeting',
   'artifact',
   'shared_artifact',
+  'go_link',
 ] as const satisfies readonly GleanImportSection[]
 
 export type ImportedSection = (typeof IMPORTED_SECTIONS)[number]
@@ -37,6 +38,19 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
     detail: "Other people's documents. You get your own private copy.",
     landsIn: '“From Glean” folder',
   },
+  go_link: {
+    label: 'Go links',
+    reads: 'Your unlisted go links',
+    detail: 'Your unlisted links. An admin brings the links everyone can see.',
+    landsIn: 'Links',
+  },
+}
+
+/** Who can see what comes over. An unlisted link is in no list, but it is not private. */
+export function describePrivacy(sections: readonly ImportedSection[]): string {
+  return sections.includes('go_link')
+    ? 'Everything you import is private to you, except go links, which open for anyone who types the name.'
+    : 'Everything you import is private to you.'
 }
 
 /** Items Glean showed that can never come over, by type. */
@@ -58,7 +72,7 @@ export function describeUnopened(count: number): string {
 
 const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   already_in_sim: 'Already in Sim.',
-  name_conflict: 'Something else in Sim has this name.',
+  name_conflict: 'Something else in Sim has this name. Rename one, then retry.',
   not_owned: 'It belongs to someone else.',
   rate_limited: 'Glean asked Sim to slow down. Sim will try again.',
   glean_unavailable: "Glean didn't respond. Sim will try again.",
@@ -99,7 +113,13 @@ export function describeOutcome(item: GleanImportItem, wasKept: boolean): string
       ? "You changed it in Sim, so Glean's newer version came over as a separate copy."
       : ITEM_REASONS.edited_in_sim
   }
-  const reason = item.reason ? ITEM_REASONS[item.reason] : "It didn't come over."
+  /** Sim's own words are there for a link it refuses, which the person can then put right. */
+  const reason =
+    item.kind === 'go_link' && item.reason === 'rejected' && item.detail
+      ? `Sim can't take this link. ${item.detail}.`
+      : item.reason
+        ? ITEM_REASONS[item.reason]
+        : "It didn't come over."
   return item.simObject ? `An earlier version came over. ${reason}` : reason
 }
 

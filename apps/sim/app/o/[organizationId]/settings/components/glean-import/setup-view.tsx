@@ -22,6 +22,7 @@ import {
   IMPORT_INTERVALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
 import {
   SettingsEmptyState,
@@ -38,16 +39,18 @@ import { useRemoveOrganizationAccountMcpProvider } from '@/hooks/queries/organiz
 interface SetupViewProps {
   organizationId: string
   tabs: ReactNode
+  onOpenOwnImport: () => void
 }
 
 /** How an admin connects the organization's Glean, turns importing on and says how often it runs. */
-export function SetupView({ organizationId, tabs }: SetupViewProps) {
+export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
   if (query.data) {
     return (
       <LoadedSetup
         organizationId={organizationId}
         settings={query.data}
+        onOpenOwnImport={onOpenOwnImport}
         tabs={
           <>
             {tabs}
@@ -100,7 +103,7 @@ interface LoadedSetupProps extends SetupViewProps {
   settings: GleanImportSettings
 }
 
-function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
+function LoadedSetup({ organizationId, settings, tabs, onOpenOwnImport }: LoadedSetupProps) {
   const router = useRouter()
   const update = useUpdateGleanImportSettings(organizationId)
   const remove = useRemoveOrganizationAccountMcpProvider()
@@ -209,6 +212,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
             </SetupRow>
           </ul>
         </SettingsSection>
+        <OrganizationContent organizationId={organizationId} onOpenOwnImport={onOpenOwnImport} />
       </SettingsPanel>
       {dialog === 'register' && (
         <RegistrationModal

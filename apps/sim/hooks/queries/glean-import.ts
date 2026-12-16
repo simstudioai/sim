@@ -18,16 +18,24 @@ import {
   type GleanImportReport,
   type GleanImportRun,
   type GleanImportSettings,
+  type GleanOrganizationImport,
+  type GleanOrganizationRun,
   getGleanImportAdoptionContract,
   getGleanImportContract,
   getGleanImportReportContract,
   getGleanImportSettingsContract,
+  getGleanOrganizationImportContract,
   listGleanImportAdoptionMembersContract,
   listGleanImportItemsContract,
+  listGleanOrganizationItemsContract,
+  listGleanOrganizationResultsContract,
   remindGleanImportMembersContract,
   type StartGleanImportRunBody,
+  type StartGleanOrganizationImportBody,
   startGleanImportPreviewContract,
   startGleanImportRunContract,
+  startGleanOrganizationImportContract,
+  startGleanOrganizationListingContract,
   type UpdateGleanImportSelectionBody,
   type UpdateGleanImportSettingsBody,
   updateGleanImportSelectionContract,
@@ -74,6 +82,12 @@ const gleanImportKeys = {
     [...gleanImportKeys.organization(organizationId), 'adoption'] as const,
   adoptionMembers: (organizationId: string, state: AdoptionState | undefined) =>
     [...gleanImportKeys.adoption(organizationId), 'members', state ?? ''] as const,
+  organizationImport: (organizationId: string) =>
+    [...gleanImportKeys.organization(organizationId), 'organization-import'] as const,
+  organizationItems: (organizationId: string, listing: string) =>
+    [...gleanImportKeys.organization(organizationId), 'organization-items', listing] as const,
+  organizationResults: (organizationId: string, runId: string) =>
+    [...gleanImportKeys.organization(organizationId), 'organization-results', runId] as const,
   selection: (organizationId: string) =>
     [...gleanImportKeys.organization(organizationId), 'selection'] as const,
 }
@@ -490,5 +504,108 @@ export function useRemindGleanImportMembers(organizationId: string) {
     },
     onSettled: () =>
       client.invalidateQueries({ queryKey: gleanImportKeys.adoption(organizationId) }),
+  })
+}
+
+/** A listing takes seconds, and someone is waiting for it. */
+const GLEAN_LISTING_POLL_MS = 2 * 1000
+
+/** Where the organization's own import stands, kept current while it runs. For its admins. */
+export function useGleanOrganizationImport(organizationId: string) {
+  return useQuery({
+    queryKey: gleanImportKeys.organizationImport(organizationId),
+    queryFn: ({ signal }) =>
+      requestJson(getGleanOrganizationImportContract, { params: { id: organizationId }, signal }),
+    staleTime: GLEAN_IMPORT_STALE_TIME,
+    refetchInterval: ({ state }) => {
+      const run = state.data?.run
+      if (!run) return false
+      if (run.status === 'paused') return GLEAN_IMPORT_PAUSED_POLL_MS
+      return run.action === 'listing' ? GLEAN_LISTING_POLL_MS : GLEAN_IMPORT_POLL_MS
+    },
+    /** Another admin may have run it meanwhile. */
+    refetchOnWindowFocus: true,
+  })
+}
+
+/** Every page of a list that is searched, sorted and counted as a whole. */
+async function readAllPages<T>(
+  readPage: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null }>
+): Promise<T[]> {
+  const items: T[] = []
+  let cursor: string | undefined
+  do {
+    const page = await readPage(cursor)
+    items.push(...page.items)
+    cursor = page.nextCursor ?? undefined
+  } while (cursor)
+  return items
+}
+
+/** All there is to add from a listing. Null while there is no listing to read. */
+export function useGleanOrganizationItems(organizationId: string, listing: string | null) {
+  return useQuery({
+    queryKey: gleanImportKeys.organizationItems(organizationId, listing ?? ''),
+    queryFn: ({ signal }) =>
+      readAllPages((cursor) =>
+        requestJson(listGleanOrganizationItemsContract, {
+          params: { id: organizationId },
+          query: { section: 'go_link', cursor },
+          signal,
+        })
+      ),
+    enabled: listing !== null,
+    staleTime: GLEAN_IMPORT_STALE_TIME,
+  })
+}
+
+/** What became of everything the latest import was for. */
+export function useGleanOrganizationResults(organizationId: string, runId: string) {
+  return useQuery({
+    queryKey: gleanImportKeys.organizationResults(organizationId, runId),
+    queryFn: ({ signal }) =>
+      readAllPages((cursor) =>
+        requestJson(listGleanOrganizationResultsContract, {
+          params: { id: organizationId },
+          query: { section: 'go_link', cursor },
+          signal,
+        })
+      ),
+    staleTime: GLEAN_IMPORT_STALE_TIME,
+  })
+}
+
+/** Shows the run at once. Its start is what makes the listing before it out of date. */
+async function showOrganizationRun(
+  client: QueryClient,
+  organizationId: string,
+  run: GleanOrganizationRun
+) {
+  const queryKey = gleanImportKeys.organizationImport(organizationId)
+  await client.cancelQueries({ queryKey })
+  client.setQueryData<GleanOrganizationImport>(
+    queryKey,
+    (current) => current && { ...current, run, listing: null }
+  )
+  await client.invalidateQueries({ queryKey })
+}
+
+export function useStartGleanOrganizationListing(organizationId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      requestJson(startGleanOrganizationListingContract, { params: { id: organizationId } }),
+    onSuccess: ({ run }) => showOrganizationRun(client, organizationId, run),
+    onError: () =>
+      client.invalidateQueries({ queryKey: gleanImportKeys.organizationImport(organizationId) }),
+  })
+}
+
+export function useStartGleanOrganizationImport(organizationId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: StartGleanOrganizationImportBody) =>
+      requestJson(startGleanOrganizationImportContract, { params: { id: organizationId }, body }),
+    onSuccess: ({ run }) => showOrganizationRun(client, organizationId, run),
   })
 }

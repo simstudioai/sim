@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
 import {
+  describePrivacy,
   type ImportedSection,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
@@ -42,9 +43,7 @@ export function ConnectView({ sections, action, account }: ConnectViewProps) {
           ))}
         </dl>
       </SettingsSection>
-      <p className='text-[var(--text-muted)] text-caption'>
-        Everything you import is private to you.
-      </p>
+      <p className='text-[var(--text-muted)] text-caption'>{describePrivacy(sections)}</p>
     </>
   )
 }

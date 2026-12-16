@@ -2,11 +2,7 @@
 
 import { Badge, Chip, ChipLink, OverflowText } from '@sim/emcn'
 import { Loader } from '@sim/emcn/icons'
-import type {
-  GleanImport,
-  GleanImportItem,
-  GleanImportReport,
-} from '@/lib/api/contracts/glean-import'
+import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import {
@@ -15,6 +11,7 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
   describeOutcome,
+  describePrivacy,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
@@ -37,11 +34,6 @@ const PROBLEMS = [
 
 /** Glean has changed these since, and Sim left the person's own version alone. */
 const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
-
-/** Only what another run would take up again: still ticked, still in Glean, and not too large. */
-function canRetry({ reason, selected, gone }: GleanImportItem): boolean {
-  return selected && !gone && reason !== 'too_large'
-}
 
 interface ProblemItemsProps {
   organizationId: string
@@ -93,9 +85,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
                 Open in Glean
               </ChipLink>
             )}
-            {filter === 'failed' && canRetry(item) && onRetry && (
-              <Chip onClick={() => onRetry(item.id)}>Retry</Chip>
-            )}
+            {item.retryable && onRetry && <Chip onClick={() => onRetry(item.id)}>Retry</Chip>}
           </div>
         </li>
       ))}
@@ -138,7 +128,8 @@ export function ReportView({
   onRetry,
 }: ReportViewProps) {
   const { latestRun: run } = state
-  const sections = sectionsOf(state).flatMap((section) => {
+  const shown = sectionsOf(state)
+  const sections = shown.flatMap((section) => {
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
@@ -216,9 +207,7 @@ export function ReportView({
       {problems.length > 0 && (
         <SettingsSection
           label="Didn't come over"
-          action={
-            onRetry && retryable > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>
-          }
+          action={onRetry && retryable > 1 && <Chip onClick={() => onRetry()}>Retry all</Chip>}
         >
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
@@ -239,7 +228,7 @@ export function ReportView({
       <div className='flex items-start justify-between gap-4'>
         <p className='text-pretty text-[var(--text-muted)] text-caption'>
           {report.whatsLeft.some(({ action }) => action === 'share_again') &&
-            'Share again anything others need. Everything you imported is private to you.'}
+            `Share again anything others need. ${describePrivacy(shown)}`}
         </p>
         {account}
       </div>

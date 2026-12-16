@@ -523,6 +523,9 @@ export const getGleanOrganizationImportContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationImport = z.output<
+  typeof getGleanOrganizationImportContract.response.schema
+>
 
 const organizationRunResponse = {
   mode: 'json' as const,
@@ -585,6 +588,9 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationItem = z.output<
+  typeof listGleanOrganizationItemsContract.response.schema
+>['items'][number]
 
 /**
  * Adds what is ticked in a listing. `items` are the ticks that changed, saved only if the import
@@ -603,6 +609,9 @@ export const startGleanOrganizationImportContract = defineRouteContract({
   }),
   response: organizationRunResponse,
 })
+export type StartGleanOrganizationImportBody = z.input<
+  NonNullable<typeof startGleanOrganizationImportContract.body>
+>
 
 /** What became of each item the latest import was for. */
 export const listGleanOrganizationResultsContract = defineRouteContract({
@@ -630,3 +639,6 @@ export const listGleanOrganizationResultsContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationResult = z.output<
+  typeof listGleanOrganizationResultsContract.response.schema
+>['items'][number]

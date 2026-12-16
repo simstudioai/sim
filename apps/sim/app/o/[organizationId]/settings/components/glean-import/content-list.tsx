@@ -36,6 +36,13 @@ function Destination({ organizationId, destination, children }: DestinationProps
       </ChipLink>
     )
   }
+  if (destination?.type === 'sim_link') {
+    return (
+      <ChipLink className='-ml-2' href={organizationRoutes(organizationId).simLinks}>
+        Open Links
+      </ChipLink>
+    )
+  }
   if (destination?.id && destination.workspaceId) {
     return (
       <ChipLink
@@ -90,7 +97,10 @@ function SectionRow({
   /** With nothing found yet, the box says whether new items of the type will come over. */
   const isEmpty = blocked === null && found === 0 && counts !== undefined
   const takesNew = counts?.mode === 'all_except_excluded'
-  const canOpen = counts?.destination?.type === 'meeting' || Boolean(counts?.destination?.id)
+  const canOpen =
+    counts?.destination?.type === 'meeting' ||
+    counts?.destination?.type === 'sim_link' ||
+    Boolean(counts?.destination?.id)
 
   const describeCount = () => {
     if (found === 0) return 'None'

@@ -72,7 +72,11 @@ export function GleanImport({ organizationId }: GleanImportProps) {
     />
   )
   return isSetup ? (
-    <SetupView organizationId={organizationId} tabs={tabs} />
+    <SetupView
+      organizationId={organizationId}
+      tabs={tabs}
+      onOpenOwnImport={() => void setView(null)}
+    />
   ) : (
     <OwnImport organizationId={organizationId} tabs={tabs} />
   )

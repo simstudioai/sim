@@ -34,7 +34,7 @@ export function gleanImportScreen(state: GleanImport): GleanImportScreen {
   return listed ? 'choose' : 'start'
 }
 
-const kindOf = (section: ImportedSection) => (section === 'meeting' ? 'meeting' : 'artifact')
+const kindOf = (section: ImportedSection) => (section === 'shared_artifact' ? 'artifact' : section)
 
 /** The types to show. One the organization has turned off is not among the kinds at all. */
 export function sectionsOf({ kinds }: Pick<GleanImport, 'kinds'>): ImportedSection[] {
