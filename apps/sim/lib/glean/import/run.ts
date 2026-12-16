@@ -62,6 +62,8 @@ const PUT_OFF_BATCH_SIZE = 500
 const ITEM_CONCURRENCY = 3
 /** Items in a row Glean would not give before the run stops for a while. */
 const MAX_WAITS_IN_A_ROW = 3
+/** Removals a store may fail to answer before the others are left for the next run. */
+const MAX_UNANSWERED_REMOVALS = 3
 const COUNTS_EVERY_MS = 5_000
 
 /** Times a listing may begin again because Glean no longer knew the cursor it had given. */
@@ -262,16 +264,15 @@ class Slice {
   private async takeOut(kindImport: GleanRemoteKind): Promise<void> {
     const { kind } = kindImport
     const missingSince = await readMissingSince(this.held, kind)
-    for (let afterId = '', waitsInARow = 0; waitsInARow < MAX_WAITS_IN_A_ROW; ) {
+    for (let afterId = '', unanswered = 0; unanswered < MAX_UNANSWERED_REMOVALS; ) {
       this.checkTime()
-      /** No more at once than may fail, so that none is sent after that many have. */
-      const page = { afterId, limit: MAX_WAITS_IN_A_ROW }
+      const page = { afterId, limit: MAX_UNANSWERED_REMOVALS }
       const rows = await readTakeOuts(this.held, kind, missingSince, page)
       if (rows.length === 0) return
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
         removeRemotely(this.held, kindImport, missingSince, row, this.signal)
       )
-      for (const attempt of attempts) waitsInARow = attempt === 'waiting' ? waitsInARow + 1 : 0
+      unanswered += attempts.filter((attempt) => attempt === 'waiting').length
       await this.save({})
       afterId = rows[rows.length - 1].id
     }
