@@ -1677,11 +1677,14 @@ describe('documents', () => {
       item: { file: { fileName: 'a' } },
     })
 
-    glean.artifacts = [{ ...sheet, text: 'Extracted words', files: [] }]
-    expect(await session.read(ref)).toMatchObject({
-      status: 'unreadable',
-      reason: 'toolset_disabled',
-    })
+    for (const pageType of ['spreadsheet', 'paper']) {
+      glean.artifacts = [{ ...sheet, pageType, text: 'Extracted words', files: [] }]
+      expect(await session.read(ref)).toMatchObject({
+        status: 'unreadable',
+        reason: 'toolset_disabled',
+        detail: expect.stringContaining('spreadsheet'),
+      })
+    }
 
     glean.artifacts = [{ ...sheet, files: [{ ...file, id: 'f1', size: 60 * 1024 * 1024 }] }]
     expect(await session.read(ref)).toMatchObject({ status: 'unreadable', reason: 'too_large' })

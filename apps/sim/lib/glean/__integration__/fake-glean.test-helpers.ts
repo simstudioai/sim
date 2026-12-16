@@ -29,6 +29,8 @@ export interface FakeArtifact {
   unlisted?: boolean
   /** Set for one whose page is not found, though its history and text are there. */
   pageless?: boolean
+  /** What its page says its type is, where that differs. */
+  pageType?: string
   /** What search shows of its text, when that is not all of it. */
   snippet?: string
   /** Where its page is, when that is not the library. */
@@ -397,7 +399,7 @@ export class FakeGlean {
       }
       return [
         `  - artifactId: ${artifact.id}`,
-        `    docType: ${artifact.type.toUpperCase()}`,
+        `    docType: ${(artifact.pageType ?? artifact.type).toUpperCase()}`,
         `    snippets[1]: ${quote(artifact.text ?? 'Extracted words')}`,
         `    url: ${quote(url)}`,
       ]
