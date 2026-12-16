@@ -29,6 +29,9 @@ const otherMemberId = generateId()
 const leaverId = generateId()
 const earlierLeaverId = generateId()
 const teamWorkspaceId = generateId()
+/** Named past the 512 characters a cursor was once capped at, and first in name order. */
+const longNamedWorkspaceId = generateId()
+const LONG_NAME = `A${'x'.repeat(600)}`
 const managedWorkspaceId = generateId()
 const memberWorkspaceId = generateId()
 const otherMemberWorkspaceId = generateId()
@@ -36,6 +39,7 @@ const retiredWorkspaceId = generateId()
 const earlierRetiredWorkspaceId = generateId()
 const workspaceIds = [
   teamWorkspaceId,
+  longNamedWorkspaceId,
   managedWorkspaceId,
   memberWorkspaceId,
   otherMemberWorkspaceId,
@@ -95,6 +99,7 @@ beforeAll(async () => {
   )
   const rows = [
     { id: teamWorkspaceId, name: 'Team', ownerId: adminId },
+    { id: longNamedWorkspaceId, name: LONG_NAME, ownerId: adminId },
     { id: managedWorkspaceId, name: 'Managed', ownerId: adminId, managedByOrganization: true },
     { id: memberWorkspaceId, name: 'Member A', ownerId: memberId, memberUserId: memberId },
     {
@@ -120,7 +125,9 @@ beforeAll(async () => {
   ]
   await db
     .insert(project)
-    .values(rows.map((row) => ({ id: row.id, name: row.name, ownerId: adminId, organizationId })))
+    .values(
+      rows.map((row) => ({ id: row.id, name: 'Directory', ownerId: adminId, organizationId }))
+    )
   await db.insert(workspace).values(
     rows.map((row) => ({
       ...row,
@@ -152,6 +159,7 @@ describe('organization workspace directory route in PostgreSQL', () => {
     expect(
       body.workspaces.map(({ id, kind }: { id: string; kind: string }) => ({ id, kind }))
     ).toEqual([
+      { id: longNamedWorkspaceId, kind: 'team' },
       { id: managedWorkspaceId, kind: 'managed' },
       { id: teamWorkspaceId, kind: 'team' },
     ])
@@ -199,6 +207,14 @@ describe('organization workspace directory route in PostgreSQL', () => {
     const second = await directory({ group: 'retired', limit: '1', cursor: first.body.nextCursor })
     expect(second.body.workspaces.map(({ id }: { id: string }) => id)).toEqual([retiredWorkspaceId])
     expect(second.body.nextCursor).toBeNull()
+  })
+
+  it('resumes after a workspace whose name makes a long cursor', async () => {
+    const first = await directory({ group: 'team', limit: '1' })
+    expect(first.body.nextCursor.length).toBeGreaterThan(512)
+    const second = await directory({ group: 'team', limit: '1', cursor: first.body.nextCursor })
+    expect(second.status).toBe(200)
+    expect(second.body.workspaces.map(({ id }: { id: string }) => id)).toEqual([managedWorkspaceId])
   })
 
   it('refuses a cursor from another group, even one in the same order', async () => {

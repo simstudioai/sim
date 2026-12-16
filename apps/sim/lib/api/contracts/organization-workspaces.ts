@@ -38,7 +38,8 @@ export const listOrganizationWorkspaceDirectoryContract = defineRouteContract({
     /** Only the member workspace of this member. */
     memberUserId: z.string().min(1).max(128).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
-    cursor: z.string().min(1).max(512).optional(),
+    /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
+    cursor: z.string().min(1).optional(),
   }),
   response: {
     mode: 'json',
