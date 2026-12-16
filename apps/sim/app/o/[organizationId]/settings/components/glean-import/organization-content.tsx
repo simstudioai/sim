@@ -128,7 +128,8 @@ function GoLinksRow({ organizationId, state, onOpenOwnImport }: GoLinksRowProps)
           </p>
           <div className='flex items-center gap-1'>
             <Chip onClick={() => setDialog('results')}>See each link</Chip>
-            {blocked !== 'links_off' && (
+            {/* With imports off, the state does not say whether Sim Links is off too. */}
+            {blocked !== 'links_off' && blocked !== 'imports_off' && (
               <ChipLink href={organizationRoutes(organizationId).simLinks}>Open Links</ChipLink>
             )}
           </div>
