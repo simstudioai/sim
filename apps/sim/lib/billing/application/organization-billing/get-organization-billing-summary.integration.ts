@@ -171,7 +171,8 @@ async function readOverview(organizationId: string, memberOffset = 0) {
   const response = await getBilling(
     new NextRequest(
       `http://localhost:3000/api/billing?context=organization&id=${organizationId}&memberOffset=${memberOffset}`
-    )
+    ),
+    createRouteContext({})
   )
   return { status: response.status, body: await response.json() }
 }
@@ -187,13 +188,25 @@ async function saveLimit(organizationId: string, limit: number) {
   return { status: response.status, body: await response.json() }
 }
 
-/** Runs `read` while another session holds `usage_log` exclusively, so no ledger sum can start. */
-async function withLedgerLocked<T>(read: () => Promise<T>): Promise<T> {
+interface RouteAnswer {
+  status: number
+  body: unknown
+}
+
+/**
+ * Sends `request` while another session holds `usage_log` exclusively, so no ledger sum can start,
+ * and times how long the route took to answer.
+ */
+async function whileLedgerLocked(
+  request: () => Promise<RouteAnswer>
+): Promise<RouteAnswer & { elapsedMs: number }> {
   const blocker = postgres(readTestDatabaseUrl(), { max: 1, onnotice: () => undefined })
   try {
     return await blocker.begin(async (tx) => {
       await tx`LOCK TABLE usage_log IN ACCESS EXCLUSIVE MODE`
-      return read()
+      const startedAt = Date.now()
+      const answer = await request()
+      return { ...answer, elapsedMs: Date.now() - startedAt }
     })
   } finally {
     await blocker.end()
@@ -311,11 +324,7 @@ describe('organization billing overview usage', () => {
     async (kind) => {
       const organizationId = await createPayer(kind)
 
-      const { elapsedMs, status } = await withLedgerLocked(async () => {
-        const startedAt = Date.now()
-        const { status } = await readOverview(organizationId)
-        return { elapsedMs: Date.now() - startedAt, status }
-      })
+      const { elapsedMs, status } = await whileLedgerLocked(() => readOverview(organizationId))
 
       expect(elapsedMs).toBeLessThan(5_000)
       expect(status).toBe(503)
@@ -326,7 +335,7 @@ describe('organization billing overview usage', () => {
     const organizationId = await createPayer('stripe')
 
     // Past the only member, the page sums nobody, so the total is the one ledger read.
-    const { status } = await withLedgerLocked(() => readOverview(organizationId, 1))
+    const { status } = await whileLedgerLocked(() => readOverview(organizationId, 1))
 
     expect(status).toBe(503)
   })
@@ -334,11 +343,7 @@ describe('organization billing overview usage', () => {
   it('saves a limit inside five seconds while the ledger cannot be read, without its data', async () => {
     const organizationId = await createPayer('team')
 
-    const { elapsedMs, saved } = await withLedgerLocked(async () => {
-      const startedAt = Date.now()
-      const saved = await saveLimit(organizationId, 50_000)
-      return { elapsedMs: Date.now() - startedAt, saved }
-    })
+    const { elapsedMs, ...saved } = await whileLedgerLocked(() => saveLimit(organizationId, 50_000))
 
     expect(elapsedMs).toBeLessThan(5_000)
     expect(saved).toMatchObject({ status: 200, body: { success: true, data: null } })

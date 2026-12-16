@@ -72,13 +72,17 @@ async function loadOrganizationLimitData(
   executor: DbClient,
   pagination?: { limit: number; offset: number }
 ) {
-  // The member-limit counts sum every member's period; nothing on this surface needs them.
+  // The overview reads the usage total, so the summary skips its own; the member-limit counts sum
+  // every member's period and nothing on this surface needs them.
   const [data, summary] = await Promise.all([
     getOrganizationBillingData(organizationId, executor, {
       ...pagination,
       includeMemberUsageCounts: false,
     }),
-    getOrganizationBillingSummary.execute({ principal, input: { organizationId } }),
+    getOrganizationBillingSummary.execute({
+      principal,
+      input: { organizationId, includeUsage: false },
+    }),
   ])
   if (!data) return null
   return {

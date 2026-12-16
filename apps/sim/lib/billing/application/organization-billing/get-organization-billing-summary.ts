@@ -39,6 +39,11 @@ const logger = createLogger('OrganizationBillingSummary')
 
 export interface OrganizationBillingSummaryInput {
   organizationId: string
+  /**
+   * False for a caller that reads the usage total elsewhere: the summary then skips its ledger sum
+   * and reports `totalCurrentUsage` as `null`.
+   */
+  includeUsage?: boolean
 }
 
 export interface OrganizationBillingSummaryResult {
@@ -131,7 +136,7 @@ async function readPooledUsageOrUnknown(
 export const getOrganizationBillingSummary = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.read,
   organizationId: (input: OrganizationBillingSummaryInput) => input.organizationId,
-  async execute({ context }): Promise<OrganizationBillingSummaryResult> {
+  async execute({ input, context }): Promise<OrganizationBillingSummaryResult> {
     const { organizationId, actorUserId, userRole } = context
     const [
       organizationRows,
@@ -199,9 +204,11 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ? getEnterpriseSelfServeTerms(entitledSubscription)
       : null
     const [totalCurrentUsage, openWindow] = await Promise.all([
-      entitledSubscription && billingPeriod
-        ? readPooledUsageOrUnknown(organizationId, entitledSubscription, billingPeriod)
-        : 0,
+      input.includeUsage === false
+        ? null
+        : entitledSubscription && billingPeriod
+          ? readPooledUsageOrUnknown(organizationId, entitledSubscription, billingPeriod)
+          : 0,
       entitledSubscription && selfServeTerms ? getOpenTrueUpWindow(entitledSubscription.id) : null,
     ])
     // The open window bills at the rate it opened with, which a mid-window change does not move.

@@ -7,7 +7,7 @@ import { BILLING_DISPLAY_USAGE_BUDGET_MS } from '@/lib/billing/constants'
 import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
+import { readLedgerBounded, readWithinBudget } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/reporting-period'
 import {
   getBillingPeriodUsageCostByUser,
@@ -275,11 +275,18 @@ export async function getOrganizationBillingData(
     const memberIds = membersWithUsage.map((row) => row.userId)
     const ledgerBudgetMs = memberPage.ledgerBudgetMs ?? BILLING_DISPLAY_USAGE_BUDGET_MS
     const [usageByUser, totalCurrentUsage, memberUsageCounts, pendingSeats] = await Promise.all([
-      getOrgMemberLedgerByUser(organizationId, billingPeriod, db, memberIds, ledgerBudgetMs),
+      readWithinBudget(
+        () =>
+          getOrgMemberLedgerByUser(organizationId, billingPeriod, db, memberIds, ledgerBudgetMs),
+        ledgerBudgetMs
+      ),
       readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod, ledgerBudgetMs),
       memberPage.includeMemberUsageCounts === false
         ? null
-        : getOrganizationMemberUsageCounts(organizationId, billingPeriod, ledgerBudgetMs),
+        : readWithinBudget(
+            () => getOrganizationMemberUsageCounts(organizationId, billingPeriod, ledgerBudgetMs),
+            ledgerBudgetMs
+          ),
       countPendingSeatInvitations(organizationId, executor),
     ])
 

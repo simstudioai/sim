@@ -6,6 +6,7 @@ import { eq } from 'drizzle-orm'
 import { BILLING_DISPLAY_USAGE_BUDGET_MS, USAGE_UNAVAILABLE_MESSAGE } from '@/lib/billing/constants'
 import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
+import { readWithinBudget } from '@/lib/billing/core/ledger-read'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
@@ -28,8 +29,6 @@ import {
   isOrgScopedSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled, isHosted } from '@/lib/core/config/env-flags'
-import { DeadlineExceededError, withinDeadline } from '@/lib/core/utils/deadline'
-import { DatabaseReadDeadlineError } from '@/lib/db/read-retry'
 
 const logger = createLogger('UsageMonitor')
 
@@ -102,10 +101,9 @@ async function computePooledOrgUsage(
 }
 
 /**
- * {@link computePooledOrgUsage} for a billing display: the database ends a plain sum at
- * `budgetMs`, and the deadline also stops waiting on a pool slot or on the shared reporting
- * cache, whose cold fill keeps running so the next view finds it. Running out of time throws
- * {@link DatabaseReadDeadlineError}, which a billing read presents as temporarily unavailable.
+ * {@link computePooledOrgUsage} for a billing display, within `budgetMs` ({@link readWithinBudget}):
+ * the database ends a plain sum at the budget, and the deadline also stops waiting on a pool slot
+ * or on the shared reporting cache, whose cold fill keeps running so the next view finds it.
  * Floored at zero: a plain sum can net below it, and a display has always shown that as none.
  */
 export async function readPooledOrgUsageWithinBudget(
@@ -114,16 +112,11 @@ export async function readPooledOrgUsageWithinBudget(
   billingPeriod: UsageQueryPeriod,
   budgetMs: number = BILLING_DISPLAY_USAGE_BUDGET_MS
 ): Promise<number> {
-  try {
-    const usage = await withinDeadline(
-      () => computePooledOrgUsage(organizationId, sub, billingPeriod, budgetMs),
-      Date.now() + budgetMs
-    )
-    return Math.max(0, usage)
-  } catch (error) {
-    if (error instanceof DeadlineExceededError) throw new DatabaseReadDeadlineError()
-    throw error
-  }
+  const usage = await readWithinBudget(
+    () => computePooledOrgUsage(organizationId, sub, billingPeriod, budgetMs),
+    budgetMs
+  )
+  return Math.max(0, usage)
 }
 
 /**
