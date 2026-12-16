@@ -69,7 +69,7 @@ import { importWith } from '@/lib/glean/import/kinds'
 import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
-import { claimRun, startRun } from '@/lib/glean/import/runs'
+import { claimRun, recordLastCounts, startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { saveSettings } from '@/lib/glean/import/settings'
 import { GleanRegistrationError } from '@/lib/glean/import/source'
@@ -1251,6 +1251,30 @@ describe('an empty answer from Glean', () => {
 
     expect(await gone(person)).toEqual([])
     expect(glean.discoveries.at(-1)?.page.since).toBeInstanceOf(Date)
+  })
+})
+
+describe('what a stopped run came to', () => {
+  it('is counted until a later run begins, and never by a worker that was replaced', async () => {
+    const person = await addPerson()
+    glean.items = [document('a')]
+    await run(person, 'preview')
+    const { run: started } = await startRun(person, 'manual')
+    const claimed = await claimRun(started.id)
+    if (!claimed) throw new Error('The run was not claimed')
+    const { lease } = claimed
+    const cancel = { status: 'canceled', counts: {} } as const
+    await db.update(sourceImportRun).set(cancel).where(eq(sourceImportRun.id, started.id))
+
+    await recordLastCounts({ ...lease, lease: lease.lease - 1 })
+    expect((await runRow(started.id)).counts).toEqual({})
+    await recordLastCounts(lease)
+    expect((await runRow(started.id)).counts).toMatchObject({ artifact: { selected: 1 } })
+
+    await db.update(sourceImportRun).set(cancel).where(eq(sourceImportRun.id, started.id))
+    await startRun(person, 'manual')
+    await recordLastCounts(lease)
+    expect((await runRow(started.id)).counts).toEqual({})
   })
 })
 

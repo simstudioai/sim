@@ -8,8 +8,10 @@ import {
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
   type GleanImportActor,
+  itemDeletedInSim,
   itemFailed,
   itemHasObject,
+  itemInSim,
   itemKeptSimEdit,
   itemRetryable,
   itemWaiting,
@@ -38,6 +40,7 @@ export interface GleanReport {
     tickable: number
     tickableSelected: number
     importedSelected: number
+    deletedInSim: number
     retryable: number
     notSynced: number
     keptSimEdit: number
@@ -86,13 +89,14 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         section: sourceImportItem.section,
         found: sql<number>`count(*)::int`,
         selected: tally(sourceImportItem.selected),
-        imported: tally(itemHasObject),
+        imported: tally(itemInSim),
         skipped: tally(eq(sourceImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
         tickable: tally(tickedWithSection(actor.scope)),
         tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection(actor.scope))),
-        importedSelected: tally(and(sourceImportItem.selected, itemHasObject)),
+        importedSelected: tally(and(sourceImportItem.selected, itemInSim)),
+        deletedInSim: tally(and(sourceImportItem.selected, itemDeletedInSim)),
         retryable: tally(itemRetryable),
         notSynced: tally(
           and(
@@ -104,7 +108,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         keptSimEdit: tally(itemKeptSimEdit),
         separateCopies: tally(and(itemKeptSimEdit, isNotNull(sourceImportItem.conflictObjectId))),
         shareable: tally(
-          and(eq(sourceImportItem.status, 'imported'), sourceImportItem.ownedByCaller)
+          and(eq(sourceImportItem.status, 'imported'), itemInSim, sourceImportItem.ownedByCaller)
         ),
         nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
@@ -154,6 +158,7 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
       tickable: found?.tickable ?? 0,
       tickableSelected: found?.tickableSelected ?? 0,
       importedSelected: found?.importedSelected ?? 0,
+      deletedInSim: found?.deletedInSim ?? 0,
       retryable: found?.retryable ?? 0,
       notSynced: found?.notSynced ?? 0,
       keptSimEdit: found?.keptSimEdit ?? 0,

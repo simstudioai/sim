@@ -1,4 +1,13 @@
-import { type ImportSource, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
+import {
+  type ImportSource,
+  meeting,
+  type SourceImportItemStatus,
+  simLink,
+  sourceImport,
+  sourceImportItem,
+  sourceImportRun,
+  workspaceFiles,
+} from '@sim/db/schema'
 import {
   and,
   eq,
@@ -12,6 +21,7 @@ import {
   type SQLWrapper,
   sql,
 } from 'drizzle-orm'
+import type { AnyPgTable } from 'drizzle-orm/pg-core'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   GLEAN_EDITED_IN_SIM_REASON,
@@ -91,6 +101,32 @@ export const itemWaiting = sql<boolean>`(${or(
   )
 )}) IS TRUE`
 
+/** Whether its row in a table is there and not in the trash. */
+const stillIn = (table: AnyPgTable, live = sql`true`) =>
+  sql`EXISTS (SELECT 1 FROM ${table} AS object WHERE object.id = ${sourceImportItem.simObjectId} AND ${live})`
+const notTrashed = sql`object.deleted_at IS NULL`
+
+/**
+ * What it became is in Sim now. Looked up, since the record hears of a deletion only when an import
+ * next has something to write to it, and never hears that it was restored.
+ */
+export const itemInSim = sql<boolean>`(CASE ${sourceImportItem.simObjectType}
+  WHEN 'workspace_file' THEN ${stillIn(workspaceFiles, notTrashed)}
+  WHEN 'meeting' THEN ${stillIn(meeting, notTrashed)}
+  WHEN 'sim_link' THEN ${stillIn(simLink)}
+  ELSE ${sourceImportItem.simObjectId} IS NOT NULL AND ${sourceImportItem.status} <> 'deleted_in_sim'
+END)`
+
+/** It came over and was deleted in Sim since. */
+export const itemDeletedInSim = sql<boolean>`((${sourceImportItem.simObjectId} IS NOT NULL OR ${sourceImportItem.status} = 'deleted_in_sim') AND NOT ${itemInSim})`
+
+/** Its status, with what has been deleted or restored in Sim since it was recorded. */
+export const itemStatusNow = sql<SourceImportItemStatus>`(CASE
+  WHEN ${itemDeletedInSim} THEN 'deleted_in_sim'
+  WHEN ${sourceImportItem.status} = 'deleted_in_sim' THEN 'imported'
+  ELSE ${sourceImportItem.status}
+END)`
+
 /** It has a Sim object, whatever happened to it later. */
 export const itemHasObject = isNotNull(sourceImportItem.simObjectId)
 
@@ -99,7 +135,7 @@ export const itemHasObject = isNotNull(sourceImportItem.simObjectId)
  * that fails or waits takes the reason's place, but a copy beside it still tells.
  */
 export const itemKeptSimEdit = sql<boolean>`(${and(
-  eq(sourceImportItem.status, 'imported'),
+  eq(itemStatusNow, 'imported'),
   or(
     eq(sourceImportItem.reason, GLEAN_EDITED_IN_SIM_REASON),
     isNotNull(sourceImportItem.conflictObjectId)
@@ -128,7 +164,7 @@ export const runUnfinished = sql`${sourceImportRun.status} IN ('queued', 'runnin
 export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {
     case 'imported':
-      return itemHasObject
+      return itemInSim
     case 'failed':
       return itemFailed
     case 'waiting':
@@ -136,7 +172,7 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
     case 'skipped':
       return eq(sourceImportItem.status, 'skipped')
     case 'deleted_in_sim':
-      return eq(sourceImportItem.status, 'deleted_in_sim')
+      return itemDeletedInSim
     case 'kept_sim_edit':
       return itemKeptSimEdit
   }

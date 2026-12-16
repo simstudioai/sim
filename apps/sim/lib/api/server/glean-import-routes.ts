@@ -64,7 +64,7 @@ export function presentItem(row: ItemRow): GleanImportItem {
     title: row.title,
     sourceUrl: row.sourceUrl,
     selected: row.selected,
-    status: row.status,
+    status: row.statusNow,
     gone: row.goneAt !== null,
     failed: row.failed,
     retryable: row.retryable,
@@ -84,15 +84,14 @@ export function presentItem(row: ItemRow): GleanImportItem {
 }
 
 export function presentSettings({
-  registered,
   settings,
-}: {
-  registered: boolean
+  ...surroundings
+}: Pick<GleanImportSettings, 'registered' | 'personalWorkspacesEnabled'> & {
   settings: GleanImportSettingsRow | null
 }): { settings: GleanImportSettings } {
   return {
     settings: {
-      registered,
+      ...surroundings,
       ...effectiveSettings(settings),
     },
   }

@@ -18,6 +18,7 @@ import {
   itemFailed,
   itemMatches,
   itemRetryable,
+  itemStatusNow,
 } from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
@@ -35,6 +36,7 @@ const columns = {
   ownerEmail: sourceImportItem.ownerEmail,
   selected: sourceImportItem.selected,
   status: sourceImportItem.status,
+  statusNow: itemStatusNow,
   goneAt: sourceImportItem.goneAt,
   failed: itemFailed,
   retryable: sql<boolean>`(${itemRetryable}) IS TRUE`,
