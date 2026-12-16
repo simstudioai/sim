@@ -1633,7 +1633,15 @@ try {
           tokenRequested = true
           await tokenGate.promise
         }
-        return route.fulfill({ json: { token: 'synthetic-extension-voice' } })
+        return route.fulfill({
+          json: {
+            protocol: 'elevenlabs-realtime',
+            url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=synthetic-extension-voice&model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=vad',
+            sampleRate: 16_000,
+            maxDurationMs: 180_000,
+            token: 'synthetic-extension-voice',
+          },
+        })
       })
       await shell.routeWebSocket(
         'wss://api.elevenlabs.io/v1/speech-to-text/realtime*',
@@ -1653,6 +1661,8 @@ try {
             session.closed = true
           })
           if (sessions.length === 1) await connectionGate.promise
+          // ElevenLabs announces the session before it takes sound.
+          if (!session.closed) socket.send(JSON.stringify({ message_type: 'session_started' }))
         }
       )
       type VoiceCaptureWindow = typeof window & {
@@ -1765,7 +1775,8 @@ try {
         await expect(stop).toBeVisible()
         await expect.poll(() => sessions[1]?.chunks ?? 0).toBeGreaterThan(0)
         assert.equal(sessions.length, 2, 'Cancelled token request started another session')
-        assert.deepEqual((await captureState()).tracks, ['ended', 'live'])
+        // The microphone opens before the session is asked for; a start cancelled meanwhile releases it.
+        assert.deepEqual((await captureState()).tracks, ['ended', 'ended', 'live'])
         sessions[1].socket.send(
           JSON.stringify({ message_type: 'partial_transcript', text: 'first thought' })
         )

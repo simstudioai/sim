@@ -4,9 +4,9 @@ import { generateId, isValidUuid } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
 import { and, eq } from 'drizzle-orm'
 import {
+  checkActorUsageCaps,
   checkBillingBlocked,
   checkBillingEntityBlocked,
-  checkOrganizationMemberUsageLimit,
   checkUsageStatus,
 } from '@/lib/billing/calculations/usage-monitor'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
@@ -148,10 +148,13 @@ export interface ResolveWorkspaceBillingPayerOptions {
   onMissing?: 'throw' | 'return-null'
 }
 
+/** Which limit refused a usage check: the account, the payer pool, a member cap or a workspace budget. */
+export type UsageLimitScope = 'actor' | 'payer' | 'member' | 'workspace'
+
 export interface AttributedUsageLimitsResult {
   isExceeded: boolean
   message?: string
-  scope?: 'actor' | 'payer' | 'member'
+  scope?: UsageLimitScope
   /**
    * Why an `isExceeded` refusal is not a spent limit: the account is blocked (payment failed,
    * dispute), or the payer's usage could not be read and the gate failed closed.
@@ -161,9 +164,17 @@ export interface AttributedUsageLimitsResult {
     currentUsage: number
     limit: number
   }
+  /** The actor's member cap; absent where a workspace budget applies instead. */
   memberUsage?: {
     currentUsage: number
     limit: number | null
+  }
+  /** The workspace's credit budget for its budget month, when the workspace has one. */
+  workspaceUsage?: {
+    currentUsage: number
+    limit: number
+    /** When that budget month ends: the standing is void after it. */
+    monthEnd: Date
   }
 }
 
@@ -1097,8 +1108,9 @@ export async function checkAccountBillingBlocks(
 }
 
 /**
- * Applies hosted billing gates in canonical order: actor account, workspace
- * payer pool, then `(organizationId, actorUserId)` member cap.
+ * Applies hosted billing gates in canonical order: actor account, workspace payer pool, then the
+ * actor's secondary cap in an organization workspace: the workspace's credit budget when it has
+ * one, otherwise the `(organizationId, actorUserId)` member cap ({@link checkActorUsageCaps}).
  */
 export async function checkAttributedUsageLimits(
   attribution: BillingAttributionSnapshot
@@ -1146,9 +1158,10 @@ export async function checkAttributedUsageLimits(
   }
 
   if (validatedAttribution.organizationId) {
-    const memberUsage = await checkOrganizationMemberUsageLimit(
+    const cap = await checkActorUsageCaps(
       validatedAttribution.actorUserId,
       validatedAttribution.organizationId,
+      validatedAttribution.workspaceId,
       {
         start: new Date(validatedAttribution.billingPeriod.start),
         end: new Date(validatedAttribution.billingPeriod.end),
@@ -1157,27 +1170,27 @@ export async function checkAttributedUsageLimits(
           : {}),
       }
     )
-    if (memberUsage.isExceeded) {
+    const standing =
+      cap.kind === 'workspace'
+        ? {
+            workspaceUsage: {
+              currentUsage: cap.currentUsage,
+              limit: cap.limit,
+              monthEnd: cap.monthEnd,
+            },
+          }
+        : { memberUsage: { currentUsage: cap.currentUsage, limit: cap.limit } }
+    if (cap.isExceeded) {
       return {
         isExceeded: true,
-        message: memberUsage.message,
-        scope: 'member',
+        message: cap.message,
+        scope: cap.kind,
         payerUsage: payerSnapshot,
-        memberUsage: {
-          currentUsage: memberUsage.currentUsage,
-          limit: memberUsage.limit,
-        },
+        ...standing,
       }
     }
 
-    return {
-      isExceeded: false,
-      payerUsage: payerSnapshot,
-      memberUsage: {
-        currentUsage: memberUsage.currentUsage,
-        limit: memberUsage.limit,
-      },
-    }
+    return { isExceeded: false, payerUsage: payerSnapshot, ...standing }
   }
 
   return {

@@ -1,5 +1,5 @@
 {
-  "id": "cdfacabd-64d1-439b-a192-6f6d5217ff34",
+  "id": "eafd13d9-9789-473a-bcbc-164f517326a3",
   "prevId": "4e1ec5ef-c33c-4e3c-b585-3dfbdae653f5",
   "version": "7",
   "dialect": "postgresql",
@@ -19685,14 +19685,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         }
       },
       "indexes": {},
@@ -30265,6 +30257,40 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "usage_log_budget_member_created_at_idx": {
+          "name": "usage_log_budget_member_created_at_idx",
+          "columns": [
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -40160,14 +40186,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

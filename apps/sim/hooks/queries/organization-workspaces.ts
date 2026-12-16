@@ -1,22 +1,26 @@
 'use client'
 
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { listOrganizationMembersContract } from '@/lib/api/contracts/organization'
 import {
+  getInactiveWorkspaceReportContract,
   listOrganizationWorkspaceDirectoryContract,
   type OrganizationWorkspaceGroup,
+  updateInactiveWorkspaceReportContract,
 } from '@/lib/api/contracts/organization-workspaces'
 import {
   deleteRetiredWorkspaceContract,
   transferRetiredWorkspaceContract,
 } from '@/lib/api/contracts/retired-workspaces'
+import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
 import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
 const ORGANIZATION_WORKSPACE_DIRECTORY_STALE_TIME = 30 * 1000
 const ORGANIZATION_MEMBER_SEARCH_STALE_TIME = 30 * 1000
+const INACTIVE_WORKSPACE_REPORT_STALE_TIME = 60 * 1000
 const DIRECTORY_PAGE_SIZE = 50
 const MEMBER_SEARCH_PAGE_SIZE = 50
 
@@ -102,7 +106,7 @@ export function useOrganizationMemberSearch(
   })
 }
 
-interface RetiredWorkspaceVariables {
+interface OrganizationWorkspaceVariables {
   organizationId: string
   workspaceId: string
 }
@@ -115,7 +119,7 @@ export function useTransferRetiredWorkspace() {
       organizationId,
       workspaceId,
       userId,
-    }: RetiredWorkspaceVariables & { userId: string }) =>
+    }: OrganizationWorkspaceVariables & { userId: string }) =>
       requestJson(transferRetiredWorkspaceContract, {
         params: { id: organizationId, workspaceId },
         body: { userId },
@@ -132,12 +136,55 @@ export function useTransferRetiredWorkspace() {
 export function useDeleteRetiredWorkspace() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ organizationId, workspaceId }: RetiredWorkspaceVariables) =>
+    mutationFn: ({ organizationId, workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteRetiredWorkspaceContract, { params: { id: organizationId, workspaceId } }),
     onSuccess: (_data, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
       queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+    },
+  })
+}
+
+/** Whether the organization's owners and admins get the monthly inactive workspace report. */
+export function useInactiveWorkspaceReport(organizationId: string) {
+  return useQuery({
+    queryKey: organizationWorkspaceKeys.inactiveReport(organizationId),
+    queryFn: ({ signal }) =>
+      requestJson(getInactiveWorkspaceReportContract, { params: { id: organizationId }, signal }),
+    enabled: Boolean(organizationId),
+    staleTime: INACTIVE_WORKSPACE_REPORT_STALE_TIME,
+  })
+}
+
+/** Turns the monthly inactive workspace report on or off. */
+export function useSetInactiveWorkspaceReport() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ organizationId, enabled }: { organizationId: string; enabled: boolean }) =>
+      requestJson(updateInactiveWorkspaceReportContract, {
+        params: { id: organizationId },
+        body: { enabled },
+      }),
+    /** Returned, so the switch stays disabled until the refetched setting lands. */
+    onSuccess: (_data, { organizationId }) =>
+      queryClient.invalidateQueries({
+        queryKey: organizationWorkspaceKeys.inactiveReport(organizationId),
+      }),
+  })
+}
+
+/** Archives a workspace from the organization's list, the same archive its own settings offer. */
+export function useArchiveOrganizationWorkspace() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ workspaceId }: OrganizationWorkspaceVariables) =>
+      requestJson(deleteWorkspaceContract, { params: { id: workspaceId }, body: {} }),
+    onSuccess: (_data, { organizationId, workspaceId }) => {
+      queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
+      queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
     },
   })
 }

@@ -12,6 +12,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/ide
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import {
   recordWorkspaceMembershipAuditTx,
   type WorkspaceMembershipAuditSource,
@@ -214,7 +215,8 @@ export async function fileWorkspaceMembershipRequestTx(
 
 /**
  * The inviter is still an active admin of a live workspace in the organization. Locks the rows
- * their standing rests on, as sending an invitation does. Returns the workspace's name.
+ * their standing and the invitee's access rest on, in the documented order: both member rows,
+ * the workspace, then permissions. Returns the workspace's name.
  */
 async function assertInviterMayRequest(
   tx: DbTransaction,
@@ -223,11 +225,7 @@ async function assertInviterMayRequest(
   const { organizationId, workspaceId, inviterId } = input
   if (!(await hasActiveAccount(tx, inviterId, true)))
     throw new OrchestrationError('not_found', 'Workspace not found')
-  await tx
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.userId, inviterId), eq(member.organizationId, organizationId)))
-    .for('update')
+  await lockOrganizationMemberRows(tx, organizationId, [inviterId, input.invitee.id])
   const scope = await loadWorkspaceScope(tx, workspaceId, organizationId, { lock: 'share' })
   if (scope.state === 'gone' || !scope.name)
     throw new OrchestrationError(

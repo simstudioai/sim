@@ -108,11 +108,14 @@ describe('Project storage admission, transfer, and reconciliation in PostgreSQL'
         project_id text NOT NULL REFERENCES project(id), organization_id text, storage_used_bytes bigint NOT NULL DEFAULT 0,
         member_user_id text, retired_at timestamp, managed_by_organization boolean NOT NULL DEFAULT false,
         external_ref text, external_request_fingerprint text);
+      CREATE TABLE workspace_usage_budget (workspace_id text PRIMARY KEY, organization_id text);
       CREATE TABLE permissions (id text PRIMARY KEY, user_id text NOT NULL, entity_type text NOT NULL,
         entity_id text NOT NULL, permission_type text NOT NULL);
       CREATE TABLE permission_group (id text PRIMARY KEY, organization_id text,
         config jsonb, updated_at timestamp);
       CREATE TABLE "user" (id text PRIMARY KEY);
+      CREATE TABLE organization_webhook_endpoint (
+        LIKE public.organization_webhook_endpoint INCLUDING DEFAULTS);
       CREATE TABLE folder (LIKE public.folder INCLUDING DEFAULTS, PRIMARY KEY (id));
       CREATE TABLE workspace_files (LIKE public.workspace_files INCLUDING DEFAULTS, PRIMARY KEY (id));
       ALTER TABLE workspace_files

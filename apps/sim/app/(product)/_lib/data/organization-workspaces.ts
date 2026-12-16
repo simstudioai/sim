@@ -11,13 +11,18 @@ import {
 } from '@/lib/api/contracts/organization-workspaces'
 import { workspaceEntry } from '@/lib/navigation/paths'
 import { toast } from '@/lib/toast/sink'
+import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { usePlatformHref } from '@/app/(product)/_lib/platform-href'
+import { formatInstantDate } from '@/app/(product)/_lib/shared/time'
 import {
+  useArchiveOrganizationWorkspace,
   useDeleteRetiredWorkspace,
+  useInactiveWorkspaceReport,
   useMemberWorkspaceLookup,
   useOrganizationMemberSearch,
   useOrganizationWorkspaceDirectory,
+  useSetInactiveWorkspaceReport,
   useTransferRetiredWorkspace,
 } from '@/hooks/queries/organization-workspaces'
 import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
@@ -27,14 +32,25 @@ export type { OrganizationWorkspaceDirectoryEntry, OrganizationWorkspaceGroup }
 
 const GROUP_PARAM = parseAsStringLiteral(ORGANIZATION_WORKSPACE_GROUPS).withDefault('team')
 
+/** Groups that list member workspaces, offered only to an organization that has them. */
+const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired']
+
 function isWorkspaceGroup(value: string): value is OrganizationWorkspaceGroup {
   return ORGANIZATION_WORKSPACE_GROUPS.some((group) => group === value)
+}
+
+/** Whether an organization with or without member workspaces has anything under `group`. */
+export function offersWorkspaceGroup(
+  group: OrganizationWorkspaceGroup,
+  hasMemberWorkspaces: boolean
+) {
+  return hasMemberWorkspaces || !MEMBER_GROUPS.includes(group)
 }
 
 /**
  * One group of the organization's workspaces for its administrators, a page at a time and searched
  * on the server, with the group and search in the URL. An organization that never had member
- * workspaces has nothing under Member or Retired, so it stays on Team.
+ * workspaces has nothing under Member or Retired, so those fall back to Team.
  */
 export function useOrganizationWorkspaceList(organizationId: string, hasMemberWorkspaces: boolean) {
   const [search, setSearch] = useSettingsSearch()
@@ -43,7 +59,7 @@ export function useOrganizationWorkspaceList(organizationId: string, hasMemberWo
     history: 'replace',
     clearOnDefault: true,
   })
-  const shown = hasMemberWorkspaces ? group : 'team'
+  const shown = offersWorkspaceGroup(group, hasMemberWorkspaces) ? group : 'team'
   const term = useSearchFilterValue(search, SEARCH_DEBOUNCE_MS).trim()
   const directory = useOrganizationWorkspaceDirectory(organizationId, shown, term)
   const error = directory.error
@@ -90,6 +106,61 @@ export function useOpenMemberWorkspace(organizationId: string) {
       })
     }
   }
+}
+
+function plural(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** An inactive workspace's owner, last visit and run, and what it still holds, as table values. */
+export function inactiveWorkspaceValues(workspace: OrganizationWorkspaceDirectoryEntry) {
+  const activity = workspace.activity
+  if (!activity) return { owner: null, lastVisit: null, lastRun: null, holds: null }
+  return {
+    owner: activity.owner?.name ?? null,
+    lastVisit: activity.lastVisitAt ? formatInstantDate(activity.lastVisitAt) : 'No visits',
+    lastRun: activity.lastRunAt ? formatInstantDate(activity.lastRunAt) : 'Never run',
+    holds: [
+      plural(activity.memberCount, 'member'),
+      formatFileSize(activity.storageBytes),
+      plural(activity.deployedWorkflowCount, 'deployed workflow'),
+    ].join(' · '),
+  }
+}
+
+/**
+ * The monthly email of the Inactive list to the organization's owners and admins: the saved
+ * setting, which stays disabled until it loads and while a change saves, and its load error.
+ */
+export function useInactiveWorkspaceReportSetting(organizationId: string) {
+  const report = useInactiveWorkspaceReport(organizationId)
+  const update = useSetInactiveWorkspaceReport()
+  return {
+    checked: report.data?.enabled ?? false,
+    disabled: !report.data || update.isPending,
+    error:
+      report.error && !report.data
+        ? getErrorMessage(report.error, 'Failed to load the report setting')
+        : undefined,
+    retrying: report.isFetching,
+    retry: () => void report.refetch(),
+    set: (enabled: boolean) =>
+      update.mutate(
+        { organizationId, enabled },
+        {
+          onError: (error) =>
+            toast.error("Couldn't save the report setting", {
+              description: getErrorMessage(error, 'Please try again in a moment.'),
+            }),
+        }
+      ),
+  }
+}
+
+/** Deleting an inactive workspace, the same delete its own settings offer; rejects for its confirm. */
+export function useDeleteInactiveWorkspaceAction(organizationId: string) {
+  const archive = useArchiveOrganizationWorkspace()
+  return (workspaceId: string) => archive.mutateAsync({ organizationId, workspaceId })
 }
 
 /** Deleting a retired workspace now, before its retention window ends; rejects for its confirm. */

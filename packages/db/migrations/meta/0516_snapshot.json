@@ -1,6 +1,6 @@
 {
-  "id": "8e854d10-4cd6-48f8-a65e-239607289b03",
-  "prevId": "a492ecf4-fbcd-4581-812d-4c164e872369",
+  "id": "64008737-97b5-4487-9f21-dc3efe4f38fb",
+  "prevId": "41f8366a-cbf1-4335-81bf-ad6809032a18",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13089,6 +13089,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "restorable_until": {
+          "name": "restorable_until",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13104,6 +13110,22 @@
           ],
           "isUnique": false,
           "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kc_restorable_until_partial_idx": {
+          "name": "kc_restorable_until_partial_idx",
+          "columns": [
+            {
+              "expression": "restorable_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"knowledge_connector\".\"restorable_until\" IS NOT NULL",
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },
@@ -19685,14 +19707,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         }
       },
       "indexes": {},
@@ -21399,6 +21413,12 @@
         },
         "failing_since": {
           "name": "failing_since",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_failure_at": {
+          "name": "last_failure_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -30243,6 +30263,40 @@
             },
             {
               "expression": "billing_period_end",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_log_budget_member_created_at_idx": {
+          "name": "usage_log_budget_member_created_at_idx",
+          "columns": [
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -40160,14 +40214,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

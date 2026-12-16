@@ -56,6 +56,10 @@ vi.mock('@sim/db/schema', () => ({
     sizeBytes: 'workspaceFiles.sizeBytes',
     workspaceId: 'workspaceFiles.workspaceId',
   },
+  workspaceUsageBudget: {
+    __table: 'workspaceUsageBudget',
+    workspaceId: 'workspaceUsageBudget.workspaceId',
+  },
 }))
 
 vi.mock('drizzle-orm', () => ({
@@ -178,6 +182,13 @@ function createFakeTx(state: FakeTransferState) {
     return chain
   })
 
+  const deletes: Array<{ table: string; condition: unknown }> = []
+  const del = vi.fn((source: FakeTable) => ({
+    async where(condition: unknown) {
+      deletes.push({ table: source.__table, condition })
+    },
+  }))
+
   const execute = vi.fn(async (query: { strings: TemplateStringsArray; values: unknown[] }) => {
     executedQueries.push(query)
     return [
@@ -190,9 +201,10 @@ function createFakeTx(state: FakeTransferState) {
   })
 
   return {
+    deletes,
     executedQueries,
     locks,
-    tx: { execute, select, update } as unknown as DbOrTx,
+    tx: { delete: del, execute, select, update } as unknown as DbOrTx,
     updates,
   }
 }
@@ -303,10 +315,18 @@ function createFakeBatchTx(state: FakeBatchTransferState) {
     }),
   }))
 
+  const deletes: Array<{ table: string; condition: unknown }> = []
+  const del = vi.fn((source: FakeTable) => ({
+    async where(condition: unknown) {
+      deletes.push({ table: source.__table, condition })
+    },
+  }))
+
   return {
+    deletes,
     execute,
     locks,
-    tx: { execute, select, update } as unknown as DbTransaction,
+    tx: { delete: del, execute, select, update } as unknown as DbTransaction,
     updates,
   }
 }
@@ -348,6 +368,7 @@ describe('changeWorkspaceStoragePayerInTx', () => {
       organizationId: 'org-destination',
       storageUsedBytes: 150,
     })
+    expect(fake.deletes.map((row) => row.table)).toEqual(['workspaceUsageBudget'])
   })
 
   it('updates same-payer metadata without aggregate queries, payer locks, or ledger repair', async () => {

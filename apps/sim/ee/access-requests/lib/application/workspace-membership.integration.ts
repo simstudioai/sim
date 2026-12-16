@@ -379,6 +379,28 @@ async function accessRequestEvents(type: 'access_request.created' | 'access_requ
   )
 }
 
+/** Asserts the request closed as satisfied, naming `granter` as its decider on the row and event. */
+async function expectClosedBy(requestId: string, granter: UserName) {
+  expect(await requestsFor('target')).toMatchObject([
+    {
+      id: requestId,
+      status: 'closed',
+      decisionReason: SATISFIED_REASON,
+      decidedByKind: 'user',
+      decidedBy: f.users[granter],
+    },
+  ])
+  expect(await accessRequestEvents('access_request.resolved')).toEqual([
+    {
+      accessRequest: expect.objectContaining({
+        id: requestId,
+        status: 'closed',
+        resolvedBy: { kind: 'user', id: f.users[granter] },
+      }),
+    },
+  ])
+}
+
 async function setGroupConfig(config: Record<string, unknown>) {
   await db.update(permissionGroup).set({ config }).where(eq(permissionGroup.id, f.groupId))
 }
@@ -736,7 +758,103 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         principal: session('wsAdmin'),
         input: { invitationId: sent.invitations[0].id, workspaceId: f.workspaceIds.main },
       })
-    ).rejects.toThrow('Invitation approval for your permission group changed')
+    ).rejects.toThrow("This invitation's inviter now needs approval for this workspace")
+  })
+
+  it("resends an organization admin's invitation for a workspace admin who would need approval", async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    const sent = await insertPendingInvitation('orgAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+
+    await expect(
+      resendInvitation.execute({
+        principal: session('wsAdmin'),
+        input: { invitationId: sent.id, workspaceId: f.workspaceIds.main },
+      })
+    ).resolves.toBeDefined()
+  })
+
+  it('refuses an organization admin resending an invitation its inviter now needs approval for', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    const sent = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+
+    await expect(
+      resendInvitation.execute({
+        principal: session('orgAdmin'),
+        input: { invitationId: sent.id, workspaceId: f.workspaceIds.main },
+      })
+    ).rejects.toThrow("This invitation's inviter now needs approval for this workspace")
+  })
+
+  it('runs a role change and a membership request for the same person in one workspace without deadlocking', async () => {
+    await grantRole('target', 'read')
+    const deadlocks = async () => {
+      const [row] = await db.execute<{ deadlocks: number }>(
+        sql`select deadlocks::int as deadlocks from pg_stat_database where datname = current_database()`
+      )
+      return row.deadlocks
+    }
+    const deadlocksBefore = await deadlocks()
+    const blockedBy = async (pids: readonly number[]) => {
+      const rows = await db.execute<{ pid: number }>(sql`
+        select pid from pg_stat_activity
+        where datname = current_database()
+          and pg_blocking_pids(pid) && ${sql.raw(`array[${pids.map(Number).join(',')}]::int[]`)}
+      `)
+      return rows.map((row) => row.pid)
+    }
+    /** Holds the workspace row so the filing and the role change both queue behind it. */
+    const gate = { pid: 0, holding: () => {}, release: () => {} }
+    const held = new Promise<void>((resolve) => {
+      gate.holding = resolve
+    })
+    const released = new Promise<void>((resolve) => {
+      gate.release = resolve
+    })
+    const holder = db.transaction(async (tx) => {
+      const [backend] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`)
+      gate.pid = backend.pid
+      await tx
+        .select({ id: workspace.id })
+        .from(workspace)
+        .where(eq(workspace.id, f.workspaceIds.main))
+        .for('update')
+      gate.holding()
+      await released
+    })
+    await held
+
+    const filing = invite('wsAdmin', ['target'])
+    let roleChange: ReturnType<typeof updateWorkspacePermissionRecords> | undefined
+    try {
+      let filingPid = 0
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await blockedBy([gate.pid])
+          expect(waiting).toBeDefined()
+          filingPid = waiting
+        },
+        { timeout: 5_000, interval: 25 }
+      )
+      roleChange = updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
+        { userId: f.users.target, permissions: 'admin' },
+      ])
+      await vi.waitFor(async () => expect(await blockedBy([gate.pid, filingPid])).toHaveLength(2), {
+        timeout: 5_000,
+        interval: 25,
+      })
+    } finally {
+      gate.release()
+      await holder
+    }
+
+    expect(await filing).toMatchObject({ failed: [], requested: [{ email: emailOf('target') }] })
+    await expect(roleChange).resolves.toHaveLength(1)
+    expect(await roleOf('target')).toBe('admin')
+    expect(await deadlocks()).toBe(deadlocksBefore)
   })
 
   it('lets the inviter withdraw their request while they are still a workspace admin', async () => {
@@ -1410,7 +1528,8 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await roleOf('target')).toBe('read')
   })
 
-  it('closes the pending request once an organization admin sets that access', async () => {
+  it('closes the pending request once an organization admin sets that access, naming them its decider', async () => {
+    await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
 
     await setWorkspaceMember.execute({
@@ -1418,39 +1537,36 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       input: { workspaceId: f.workspaceIds.main, userId: f.users.target, role: 'write' },
     })
 
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
     expect(await decidedEvents(requestId)).toHaveLength(1)
   })
 
-  it('closes the pending request once an organization admin invites the member', async () => {
+  it('closes the pending request once an organization admin invites the member, naming them its decider', async () => {
+    await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
 
     const result = await invite('orgAdmin', ['target'])
 
     expect(result.added).toEqual([emailOf('target')])
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
     expect(await decidedEvents(requestId)).toHaveLength(1)
   })
 
-  it('closes the pending request once the role editor raises the member to it, and not before', async () => {
+  it('closes the pending request once the role editor raises the member to it, naming the editor its decider', async () => {
     await grantRole('target', 'read')
-    await fileForTarget()
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
 
     await updateWorkspacePermissionRecords(f.workspaceIds.main, f.users.orgAdmin, [
       { userId: f.users.target, permissions: 'write' },
     ])
 
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
   })
 
-  it('closes the pending request once the member accepts an invitation granting it', async () => {
-    await fileForTarget()
+  it('closes the pending request once the member accepts an invitation granting it, naming the inviter its decider', async () => {
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
     const sent = await insertPendingInvitation('orgAdmin', emailOf('target'), [
       { workspaceId: f.workspaceIds.main, permission: 'admin' },
     ])
@@ -1463,9 +1579,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     })
 
     expect(accepted).toMatchObject({ success: true, acceptedWorkspaceIds: [f.workspaceIds.main] })
-    expect(await requestsFor('target')).toMatchObject([
-      { status: 'closed', decisionReason: SATISFIED_REASON },
-    ])
+    await expectClosedBy(requestId, 'orgAdmin')
   })
 
   it('cancels the pending request when its workspace leaves the organization', async () => {

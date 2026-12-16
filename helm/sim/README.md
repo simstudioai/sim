@@ -332,9 +332,9 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.22; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first four items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.24; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first four items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
-* **SSO, SCIM, audit logs, permission groups, retention, data drains, session policies and usage monitoring need `app.env.SIM_LICENSE_KEY`** (from 1.25.22). `ENTERPRISE_ENABLED` now turns on only the free organization features (organizations, custom blocks, workspace forks and credential groups); without a license the others stay off. If you use them, get a license key from ee@sim.ai and set it before upgrading.
+* **SSO, SCIM, audit logs, permission groups, retention, data drains, session policies and usage monitoring need `app.env.SIM_LICENSE_KEY`** (from 1.25.24). `ENTERPRISE_ENABLED` now turns on only the free organization features (organizations, custom blocks, workspace forks and credential groups); without a license the others stay off. If you use them, get a license key from ee@sim.ai and set it before upgrading.
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
 * **On/off settings now also read `yes`, `on`, `no`, and `off`**, in any case and trimmed. A value one of these settings used to ignore now takes effect: `EMAIL_PASSWORD_SIGNUP_ENABLED: "no"` turns email/password and OTP sign-in off, `DISABLE_REGISTRATION: "yes"` closes sign-up, and `DISABLE_AUTH: "yes"` turns authentication off. Before upgrading, search your values and Secrets for those words and set what you mean as `true` or `false`.

@@ -273,7 +273,9 @@ Every row runs on live data through `_lib/data/organization-workspaces.ts`.
 | Capability | Legacy source | Status | Proof or reason |
 | --- | --- | --- | --- |
 | Section for administrators of a team organization, not plan-gated (#11237) | `O/settings/workspaces/organization-workspaces.tsx`, `O/settings/navigation.ts` | Unverified | No live check yet. Gate from `settingsSections` |
-| Team, Member and Retired as table tabs once the organization has member workspaces, group and search in the URL, server search over workspace and member names, load-more paging | `organization-workspaces.tsx`, `search-params.ts` | Unverified | No live check yet. Legacy keys `group` and `search` |
+| Team, Member, Retired and Inactive as table tabs (Member and Retired only once the organization has member workspaces), group and search in the URL, server search over workspace and member names, load-more paging | `organization-workspaces.tsx`, `search-params.ts` | Unverified | No live check yet. Legacy keys `group` and `search` |
+| Inactive row (#11261): type, owner, last visit, last run, members, storage and deployed workflows; Delete archives it | `organization-workspaces.tsx` | Unverified | No live check yet. Needs a workspace unused for 90 days. Legacy's activity line is split into columns |
+| Monthly report switch above the Inactive list, its load failure with Retry (#11261) | `inactive-report-toggle.tsx` | Unverified | No live check yet. `SwitchRow`; a personal organization has no Workspaces section, and the server refuses turning it on there |
 | A refetch failure over shown rows, with Retry | `organization-workspaces.tsx` | Unverified | No live check yet |
 | Retired row: Transfer to a member picked by server search, Delete before the retention window ends | `transfer-workspace-modal.tsx`, `organization-workspaces.tsx` | Unverified | No live check yet. Needs a retired workspace seed |
 | Browse all workspaces from the workspace switcher | `sidebar.tsx`, `workspace-header.tsx` | Declined | The sidebar lists workspaces with no switcher menu to hold it; administrators reach the section from Settings |

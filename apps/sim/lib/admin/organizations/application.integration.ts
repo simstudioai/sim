@@ -4,7 +4,18 @@
  * than only under load: the waiting request is released only once Postgres reports it blocked.
  */
 import { db } from '@sim/db'
-import { member, organization, subscription, user } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
+  permissions,
+  subscription,
+  user,
+  userStats,
+  workspace,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { generateId } from '@sim/utils/id'
@@ -26,9 +37,15 @@ const ADMIN_KEY = vi.hoisted(() => {
 })
 
 const userIds: string[] = []
+const workspaceIds: string[] = []
 
 afterAll(async () => {
+  if (workspaceIds.length > 0) {
+    await db.delete(permissions).where(inArray(permissions.entityId, workspaceIds))
+    await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+  }
   if (userIds.length === 0) return
+  await db.delete(userStats).where(inArray(userStats.userId, userIds))
   const memberships = await db
     .select({ organizationId: member.organizationId })
     .from(member)
@@ -183,5 +200,60 @@ describe('Admin organization races in PostgreSQL', () => {
     expect(
       await db.select().from(subscription).where(eq(subscription.id, subscriptionId))
     ).toMatchObject([{ referenceId: organizationId }])
+  })
+
+  it('records no webhook event while deleting an organization whose workspaces have members', async () => {
+    const ownerId = await createUser()
+    const memberId = await createUser()
+    await db.insert(userStats).values({ id: generateId(), userId: ownerId })
+    const slug = `delete-hooks-${generateId().slice(0, 8)}`
+    const { organizationId } = await createOrganizationWithOwner({
+      ownerUserId: ownerId,
+      name: 'Delete with webhooks',
+      slug,
+    })
+    const workspaceId = generateId()
+    workspaceIds.push(workspaceId)
+    await insertWorkspaceFixture(db, {
+      id: workspaceId,
+      name: 'Organization workspace',
+      ownerId,
+      billedAccountUserId: ownerId,
+      workspaceMode: 'organization',
+      organizationId,
+    })
+    await db.insert(permissions).values(
+      [ownerId, memberId].map((userId) => ({
+        id: generateId(),
+        userId,
+        entityType: 'workspace' as const,
+        entityId: workspaceId,
+        permissionType: 'admin' as const,
+      }))
+    )
+    await db.insert(organizationWebhookEndpoint).values({
+      id: generateId(),
+      organizationId,
+      url: 'https://hooks.example.test/sim',
+      eventTypes: ['workspace.member.added', 'workspace.member.removed', 'access_request.resolved'],
+      encryptedSecret: 'not-read-by-these-tests',
+    })
+
+    const response = await deleteOrganization(
+      adminRequest(
+        'DELETE',
+        `/api/v1/admin/organizations/${organizationId}?confirmSlug=${encodeURIComponent(slug)}`
+      ),
+      createRouteContext({ id: organizationId })
+    )
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({ data: { workspacesDetached: 1 } })
+    expect(
+      await db
+        .select({ id: organizationWebhookEvent.id })
+        .from(organizationWebhookEvent)
+        .where(eq(organizationWebhookEvent.organizationId, organizationId))
+    ).toEqual([])
   })
 })

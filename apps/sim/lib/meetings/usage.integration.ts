@@ -10,12 +10,29 @@ import { eq } from 'drizzle-orm'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const flags = vi.hoisted(() => ({ included: false as boolean | null }))
+/** Speech settings a test changes; the rest of the environment is read once, at load. */
+const speech = vi.hoisted(() => ({
+  provider: undefined as string | undefined,
+  openAIKey: undefined as string | undefined,
+}))
 const limits = vi.hoisted(() => ({ check: vi.fn() }))
 vi.hoisted(() => {
   vi.stubEnv('MEETINGS', 'true')
   vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
 })
 vi.mock('@/lib/auth', () => authMock)
+vi.mock('@/lib/core/config/env', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/core/config/env')>()
+  const changed: Record<string, () => string | undefined> = {
+    SPEECH_TO_TEXT_PROVIDER: () => speech.provider,
+    OPENAI_API_KEY: () => speech.openAIKey,
+  }
+  const env = new Proxy(actual.env, {
+    get: (target, key) =>
+      typeof key === 'string' && key in changed ? changed[key]() : Reflect.get(target, key),
+  })
+  return { ...actual, env }
+})
 /** Stopping starts a summary, which has a suite of its own. */
 vi.mock('@/lib/meetings/summary/start', () => ({ startSummary: vi.fn() }))
 vi.mock('@/lib/core/config/feature-flags', async (importOriginal) => {
@@ -50,7 +67,7 @@ import {
   outboxEvents,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
-import { endAbandonedRecordings } from '@/lib/meetings/recording'
+import { endAbandonedRecordings, recordSpeechModel } from '@/lib/meetings/recording'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { POST } from '@/app/api/organizations/[id]/meetings/[meetingId]/speech-session/route'
 
@@ -85,7 +102,7 @@ async function usageOf(meetingId: string) {
 
 function openSession(
   meetingId: string,
-  body: { capture?: number; track?: 'me' | 'others' } = {},
+  body: { capture?: number; track?: 'me' | 'others'; protocols?: string[] } = {},
   userId = owner
 ) {
   authMockFns.mockGetSession.mockResolvedValue({ user: { id: userId }, session: { id: 'session' } })
@@ -107,6 +124,8 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  speech.provider = undefined
+  speech.openAIKey = undefined
   vi.unstubAllGlobals()
   await db.delete(outboxEvent).where(eq(outboxEvent.eventType, MEETING_USAGE_EVENT))
   await removeFixtures()
@@ -175,6 +194,22 @@ describe('billing', () => {
       .set({ status: 'pending' })
       .where(eq(outboxEvent.eventType, MEETING_USAGE_EVENT))
     expect(await usageOf(id)).toHaveLength(1)
+  })
+
+  it('bills each stretch at the price of the model that heard it', async () => {
+    chooseOpenAI()
+    const id = await start()
+    expect((await meetingRow(id)).sttModel).toBe('gpt-4o-mini-transcribe')
+    await backdate(id, { recordedMs: HOUR_MS })
+    // The operator moves the deployment back to ElevenLabs mid-meeting.
+    speech.provider = undefined
+    expect((await openSession(id)).status).toBe(200)
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+    await backdate(id, { recordedMs: 2 * HOUR_MS, lastHeartbeatAt: new Date() })
+    await stop(id)
+    const costs = (await usageOf(id)).map(({ cost }) => Number(cost)).sort((a, b) => a - b)
+    expect(costs[0]).toBeCloseTo(0.36, 3)
+    expect(costs[1]).toBeCloseTo(0.44, 3)
   })
 
   it('bills only the new time of a capture that was closed, reopened and closed again', async () => {
@@ -304,7 +339,82 @@ describe('billing', () => {
   })
 })
 
+/** A deployment that chose OpenAI, and still has ElevenLabs for apps that speak nothing else. */
+function chooseOpenAI(): void {
+  speech.provider = 'openai'
+  speech.openAIKey = 'fixture'
+  vi.mocked(fetch).mockImplementation(async (url) =>
+    String(url).startsWith('https://api.openai.com/')
+      ? Response.json({ value: 'ek_fixture', expires_at: 0 })
+      : Response.json({ token: 'single-use' })
+  )
+}
+
+const BOTH = ['elevenlabs-realtime', 'openai-realtime']
+
 describe('speech sessions', () => {
+  it('gives an app the chosen provider, and refuses one too old to speak it', async () => {
+    chooseOpenAI()
+    const id = await start()
+    const current = await (await openSession(id, { protocols: [...BOTH, 'future'] })).json()
+    expect(current).toEqual({
+      protocol: 'openai-realtime',
+      url: 'wss://api.openai.com/v1/realtime?intent=transcription',
+      subprotocols: ['realtime', 'openai-insecure-api-key.ek_fixture'],
+      sampleRate: 24_000,
+      maxDurationMs: 15 * MINUTE_MS,
+    })
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toBe('https://api.openai.com/v1/realtime/client_secrets')
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      session: {
+        type: 'transcription',
+        audio: { input: { format: { type: 'audio/pcm', rate: 24_000 } } },
+      },
+    })
+
+    vi.mocked(fetch).mockClear()
+    const old = await openSession(id, { track: 'others' })
+    expect(old.status).toBe(503)
+    expect(await old.json()).toMatchObject({ error: expect.stringContaining('Update the app') })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('admits and bills nothing for an app it refuses', async () => {
+    const id = await start()
+    await backdate(id, { recordedMs: HOUR_MS })
+    chooseOpenAI()
+    expect((await openSession(id)).status).toBe(503)
+    expect(await usageEvents(id)).toEqual([])
+    expect((await meetingRow(id)).billedMs).toBe(0)
+  })
+
+  it('lets a session that opened late not undo the model chosen after it', async () => {
+    const id = await start()
+    await backdate(id, { sttModel: 'gpt-4o-mini-transcribe' })
+    // Admitted while the meeting was on ElevenLabs, and opened after it moved to OpenAI.
+    await recordSpeechModel(id, { from: 'scribe_v3_live', to: 'gpt-4o-transcribe' })
+    expect((await meetingRow(id)).sttModel).toBe('gpt-4o-mini-transcribe')
+    await recordSpeechModel(id, { from: 'gpt-4o-mini-transcribe', to: 'gpt-4o-transcribe' })
+    expect((await meetingRow(id)).sttModel).toBe('gpt-4o-transcribe')
+  })
+
+  it('keeps the model it had when the new provider gives no session', async () => {
+    const id = await start()
+    chooseOpenAI()
+    vi.mocked(fetch).mockImplementation(async () => Response.json({}, { status: 500 }))
+    expect((await openSession(id, { protocols: BOTH })).status).toBe(502)
+    expect((await meetingRow(id)).sttModel).toBe('scribe_v3_live')
+  })
+
+  it('refuses an app that speaks none of what is configured', async () => {
+    chooseOpenAI()
+    speech.provider = 'aws-transcribe'
+    const response = await openSession(await start(), { protocols: ['openai-realtime'] })
+    expect(response.status).toBe(503)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('opens one the desktop can use as it is, for a quarter of an hour', async () => {
     const id = await start()
     await backdate(id, { startedAt: ago(2 * HOUR_MS) })

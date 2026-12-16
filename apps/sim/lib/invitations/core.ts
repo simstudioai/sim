@@ -52,11 +52,7 @@ import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revoca
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
-import {
-  getOrganizationMemberRole,
-  getUserOrganization,
-  getUserTeamMembership,
-} from '@/lib/organizations/membership-read'
+import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -71,10 +67,10 @@ import { getInvitePlanCategoryForUser } from '@/lib/workspaces/policy'
 import { fileWorkspaceMembershipRequestTx } from '@/ee/access-requests/lib/application/membership-requests'
 import { closeSatisfiedMembershipRequestTx } from '@/ee/access-requests/lib/filing'
 import {
+  invitationNeedsApproval,
   lockInvitationApprovalGroups,
   needsInvitationApproval,
   readInvitationApproval,
-  workspaceRequiresInvitationApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
 
 const logger = createLogger('InvitationCore')
@@ -1447,8 +1443,7 @@ async function acceptLockedInvitation(
       if (
         raises &&
         approval.organizationId &&
-        (needsInvitationApproval(approval) ||
-          (await inviterLeftWorkspace(tx, inv.inviterId, grant.workspaceId, approval))) &&
+        (await invitationNeedsApproval(inv.inviterId, grant.workspaceId, tx, approval)) &&
         !permissionSatisfies(
           await resolveEffectiveWorkspacePermission(
             input.userId,
@@ -1494,6 +1489,7 @@ async function acceptLockedInvitation(
           workspaceId: grant.workspaceId,
           userId: input.userId,
           permission: raises ? newPermission : (keptPermission ?? newPermission),
+          grantedBy: { kind: 'user', userId: inv.inviterId },
         })
       acceptedWorkspaceIds.push(grant.workspaceId)
     }
@@ -1559,32 +1555,6 @@ async function acceptLockedInvitation(
     redirectPath,
     membershipAlreadyExists,
   }
-}
-
-/**
- * Whether the inviter has left the workspace's organization, holds no admin standing in the
- * workspace either, and a group there requires invitation approval. Leaving deletes their group
- * memberships, so their own group no longer says whether they need approval; where anyone in the
- * workspace would, their invitation adds no one until an organization admin does.
- */
-async function inviterLeftWorkspace(
-  tx: DbTransaction,
-  inviterId: string,
-  workspaceId: string,
-  approval: { organizationId: string | null; isApprover: boolean }
-): Promise<boolean> {
-  if (!approval.organizationId || approval.isApprover) return false
-  if (await getOrganizationMemberRole(approval.organizationId, inviterId, tx)) return false
-  if (
-    (await resolveEffectiveWorkspacePermission(
-      inviterId,
-      workspaceId,
-      approval.organizationId,
-      tx
-    )) === 'admin'
-  )
-    return false
-  return workspaceRequiresInvitationApproval(workspaceId, tx)
 }
 
 /**

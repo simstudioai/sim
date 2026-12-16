@@ -1,6 +1,6 @@
 {
-  "id": "5d3381aa-36ca-449c-9112-78b243696fa2",
-  "prevId": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "id": "cdfacabd-64d1-439b-a192-6f6d5217ff34",
+  "prevId": "2cd5f58b-9197-4784-b557-1467466ad4c0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13089,6 +13089,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "restorable_until": {
+          "name": "restorable_until",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13104,6 +13110,22 @@
           ],
           "isUnique": false,
           "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kc_restorable_until_partial_idx": {
+          "name": "kc_restorable_until_partial_idx",
+          "columns": [
+            {
+              "expression": "restorable_until",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"knowledge_connector\".\"restorable_until\" IS NOT NULL",
+          "concurrently": true,
           "method": "btree",
           "with": {}
         },
@@ -19621,6 +19643,19 @@
           "notNull": true,
           "default": false
         },
+        "inactive_workspace_report_enabled": {
+          "name": "inactive_workspace_report_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "inactive_workspace_report_sent_at": {
+          "name": "inactive_workspace_report_sent_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "data_retention_settings": {
           "name": "data_retention_settings",
           "type": "json",
@@ -21399,6 +21434,12 @@
         },
         "failing_since": {
           "name": "failing_since",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_failure_at": {
+          "name": "last_failure_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -30265,6 +30306,40 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "usage_log_budget_member_created_at_idx": {
+          "name": "usage_log_budget_member_created_at_idx",
+          "columns": [
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -35551,6 +35626,12 @@
           "notNull": true,
           "default": 0
         },
+        "last_run_at": {
+          "name": "last_run_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "allow_personal_api_keys": {
           "name": "allow_personal_api_keys",
           "type": "boolean",
@@ -35660,12 +35741,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "personal_chats_rehomed_at": {
-          "name": "personal_chats_rehomed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {

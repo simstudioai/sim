@@ -33,10 +33,7 @@ import {
   invitationOperations,
   workspaceInvitationOperations,
 } from '@/lib/invitations/application/operations'
-import {
-  DirectGrantContextChangedError,
-  type GrantWorkspaceAccessDirectlyInput,
-} from '@/lib/invitations/direct-grant'
+import type { GrantWorkspaceAccessDirectlyInput } from '@/lib/invitations/direct-grant'
 import { MAX_INVITE_EMAILS, MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
 import { prepareOrganizationInvitationContext } from '@/lib/invitations/organization-invitations'
 import {
@@ -380,13 +377,6 @@ async function executeInvitationBatch(
           error.status >= 500
             ? 'Unable to confirm invitation delivery. Check workspace members and invitations before retrying.'
             : error.message,
-      })
-      return
-    }
-    if (error instanceof DirectGrantContextChangedError) {
-      result.failed.push({
-        email: normalizedEmail,
-        error: 'Workspace access or organization membership changed. Refresh and try again.',
       })
       return
     }

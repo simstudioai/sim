@@ -5,7 +5,7 @@ export const settingsWorkspaces = [
   { id: 'd22aaa4d-3a8e-4b8b-abb4-17cc320707f6', name: 'Finance' },
 ]
 export async function organizationFixture(
-  _request: Request,
+  request: Request,
   path: string,
   state: SettingsFixtureState
 ): Promise<unknown> {
@@ -26,6 +26,8 @@ export async function organizationFixture(
       })),
     }
   if (base === '/workspaces') return { workspaces, nextCursor: null }
+  if (base === '/inactive-workspace-report')
+    return request.method === 'PUT' ? await request.json() : { enabled: false }
   if (base === '/workspaces/directory')
     return {
       workspaces: workspaces.map((workspace) => ({

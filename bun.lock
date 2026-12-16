@@ -48,6 +48,7 @@
         "@sim/desktop-bridge": "workspace:*",
         "@sim/logger": "workspace:*",
         "@sim/security": "workspace:*",
+        "@sim/speech-protocol": "workspace:*",
         "@sim/terminal-protocol": "workspace:*",
         "@sim/utils": "workspace:*",
         "@xterm/headless": "6.0.0",
@@ -331,6 +332,7 @@
         "@sim/runtime-secrets": "workspace:*",
         "@sim/sandbox-agent-protocol": "workspace:*",
         "@sim/security": "workspace:*",
+        "@sim/speech-protocol": "workspace:*",
         "@sim/table-cells": "workspace:*",
         "@sim/terminal-protocol": "workspace:*",
         "@sim/utils": "workspace:*",
@@ -340,7 +342,9 @@
         "@sim/workflow-sdk": "workspace:*",
         "@sim/workflow-types": "workspace:*",
         "@sim/workspace-code": "workspace:*",
+        "@smithy/core": "3.38.0",
         "@smithy/node-http-handler": "4.14.1",
+        "@smithy/signature-v4": "5.7.5",
         "@t3-oss/env-nextjs": "0.13.11",
         "@tanstack/react-query": "5.90.8",
         "@tanstack/react-virtual": "3.14.26",
@@ -893,6 +897,20 @@
         "@types/node": "24.19.2",
         "chalk": "5.6.2",
         "postgres": "^3.4.5",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.0",
+      },
+    },
+    "packages/speech-protocol": {
+      "name": "@sim/speech-protocol",
+      "version": "0.1.0",
+      "dependencies": {
+        "@sim/utils": "workspace:*",
+        "@smithy/core": "3.38.0",
+      },
+      "devDependencies": {
+        "@sim/tsconfig": "workspace:*",
+        "@types/node": "24.19.2",
         "typescript": "^7.0.2",
         "vitest": "^5.1.0",
       },
@@ -2263,6 +2281,8 @@
     "@sim/sandbox-agent-protocol": ["@sim/sandbox-agent-protocol@workspace:packages/sandbox-agent-protocol"],
 
     "@sim/security": ["@sim/security@workspace:packages/security"],
+
+    "@sim/speech-protocol": ["@sim/speech-protocol@workspace:packages/speech-protocol"],
 
     "@sim/table-cells": ["@sim/table-cells@workspace:packages/table-cells"],
 
@@ -4260,7 +4280,7 @@
 
     "prosemirror-view": ["prosemirror-view@1.42.6", "", { "dependencies": { "prosemirror-model": "^1.25.12", "prosemirror-state": "^1.0.0", "prosemirror-transform": "^1.1.0" } }, "sha512-3g25f6hKV2bBxo3puH3EcYWmmVNSH0iWmNsMVT7sugDSpA025jgpOLarcDWr39SdzPjYMaiYtRdNtXialPSjEQ=="],
 
-    "protobufjs": ["protobufjs@7.6.6", "", { "dependencies": { "@protobufjs/aspromise": "^1.1.2", "@protobufjs/base64": "^1.1.2", "@protobufjs/codegen": "^2.0.5", "@protobufjs/eventemitter": "^1.1.1", "@protobufjs/fetch": "^1.1.1", "@protobufjs/float": "^1.0.2", "@protobufjs/path": "^1.1.2", "@protobufjs/pool": "^1.1.0", "@protobufjs/utf8": "^1.1.1", "@types/node": ">=13.7.0", "long": "^5.3.2" }, "hasInstallScript": true }, "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg=="],
+    "protobufjs": ["protobufjs@7.6.6", "", { "dependencies": { "@protobufjs/aspromise": "^1.1.2", "@protobufjs/base64": "^1.1.2", "@protobufjs/codegen": "^2.0.5", "@protobufjs/eventemitter": "^1.1.1", "@protobufjs/fetch": "^1.1.1", "@protobufjs/float": "^1.0.2", "@protobufjs/path": "^1.1.2", "@protobufjs/pool": "^1.1.0", "@protobufjs/utf8": "^1.1.1", "@types/node": ">=13.7.0", "long": "^5.3.2" } }, "sha512-dYDWdjSl5RNb7SgPxGQcRU+GtvP7s2fpkrY0r432PcOIaZ0/rBcxEZnQN67iJhFuQiVw754JDoPruPCNdGsbjg=="],
 
     "proxy-addr": ["proxy-addr@2.0.8", "", { "dependencies": { "forwarded": "0.2.0", "ipaddr.js": "1.9.1" } }, "sha512-5nnx0yGyVUcY6t9RnWcARWtwT9F1D8O9rt08htPvnd49W1IgZtmLkhu9WfMzQj1cFxjHIO6connUNVW5k7AVyQ=="],
 

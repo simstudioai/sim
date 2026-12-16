@@ -15,12 +15,11 @@ import type { OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import type { MeetingActor } from '@/lib/meetings/access'
 import { areMeetingsIncluded, type MeetingUsage, meetingUsageSchema } from '@/lib/meetings/usage'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
+import { realtimeSpeechCostPerHour } from '@/lib/speech/realtime/catalog'
 
 const logger = createLogger('MeetingUsage')
 
 const HOUR_MS = 3_600_000
-/** ElevenLabs' published price for an hour of one track of realtime transcription, in dollars. */
-const TRACK_COST_PER_HOUR = 0.22
 /** Both are open for as long as a meeting records. */
 const TRACKS = 2
 
@@ -101,7 +100,10 @@ async function recordMeetingUsage(usage: MeetingUsage): Promise<void> {
         description: 'Meeting transcription',
         cost: included
           ? 0
-          : (recordedMs / HOUR_MS) * TRACK_COST_PER_HOUR * TRACKS * getCostMultiplier(),
+          : (recordedMs / HOUR_MS) *
+            realtimeSpeechCostPerHour(usage.sttModel) *
+            TRACKS *
+            getCostMultiplier(),
         eventKey: reference,
         sourceReference: reference,
         metadata: { meetingId: usage.meetingId, seconds: Math.round(recordedMs / 1_000) },

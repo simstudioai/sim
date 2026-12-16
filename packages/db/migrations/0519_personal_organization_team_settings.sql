@@ -1,7 +1,8 @@
 -- A personal organization bills nothing and has one member; team and Enterprise configuration
 -- (SSO, SCIM, permission groups, custom blocks, data drains, data retention, session policy,
--- required two-factor, member workspaces, a default member cap) never applies to it. Enforced here so every writer,
--- including self-hosted deployments without billing gates and the admin API, is refused.
+-- required two-factor, member workspaces, a default member cap, the inactive workspace report)
+-- never applies to it. Enforced here so every writer, including self-hosted deployments without
+-- billing gates and the admin API, is refused.
 CREATE OR REPLACE FUNCTION refuse_personal_organization_configuration() RETURNS trigger AS $$
 BEGIN
   IF EXISTS (
@@ -47,6 +48,7 @@ BEGIN
     OR NEW.require_two_factor
     OR NEW.member_workspaces_enabled
     OR NEW.default_member_usage_limit IS NOT NULL
+    OR NEW.inactive_workspace_report_enabled
   ) THEN
     RAISE EXCEPTION 'Personal organizations cannot hold team settings'
       USING ERRCODE = 'check_violation';

@@ -283,12 +283,12 @@ const UserInputImpl = forwardRef<UserInputHandle, UserInputProps>(function UserI
     !isSending &&
     !hasUploadingFiles
 
-  function handleUsageLimitExceeded(message?: string, isMemberLimit?: boolean) {
-    // A per-member cap can only be raised by an org admin, so don't offer Upgrade
-    // (the member can't act on it) — the message already tells them to ask an admin.
+  function handleUsageLimitExceeded(message?: string, adminMustRaise?: boolean) {
+    // A per-member cap or workspace budget can only be raised by an admin, so don't offer
+    // Upgrade (the member can't act on it) — the message already tells them whom to ask.
     toast.error(
       message || 'You are out of credits.',
-      isMemberLimit
+      adminMustRaise
         ? undefined
         : {
             action: {

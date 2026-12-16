@@ -5,7 +5,7 @@
 -- People directory sync and Slack identities, connected-account collection (credential groups and
 -- their resource policies), Slack Search apps and installations, permission-group memberships,
 -- organization API keys and webhook endpoints, and Team and Enterprise billing (sponsorships, seat
--- true-ups and AWS Marketplace usage tallies, whose licenses only a team may hold). Reuses 0515's
+-- true-ups and AWS Marketplace usage tallies, whose licenses only a team may hold). Reuses 0519's
 -- trigger function, so every writer, including self-hosted deployments without plan gates and the
 -- admin API, is refused.
 -- Additive: the previous release never writes these rows for a personal organization's id on hosted,

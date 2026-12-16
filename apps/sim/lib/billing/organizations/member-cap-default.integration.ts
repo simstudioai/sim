@@ -26,7 +26,7 @@ import {
   updateOrganizationDefaultMemberUsageLimit,
   updateOrganizationMemberUsageLimit,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
-import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/usage-monitor'
+import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
@@ -105,7 +105,7 @@ async function spend(userId: string, dollars: string) {
 }
 
 function check(userId: string) {
-  return checkOrganizationMemberUsageLimit(userId, f.orgId, period)
+  return checkActorUsageCaps(userId, f.orgId, null, period)
 }
 
 function setOwnLimit(userId: string, creditLimit: number | null) {
@@ -191,7 +191,12 @@ describe('default member credit cap on PostgreSQL', () => {
       usageLimit: null,
     })
 
-    expect(await check(f.memberId)).toEqual({ isExceeded: false, currentUsage: 0, limit: null })
+    expect(await check(f.memberId)).toEqual({
+      kind: 'member',
+      isExceeded: false,
+      currentUsage: 0,
+      limit: null,
+    })
   })
 
   it('refuses a default change by an admin demoted while the change waited', async () => {

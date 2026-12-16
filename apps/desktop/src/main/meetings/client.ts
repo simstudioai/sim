@@ -4,10 +4,10 @@
  * cannot import them.
  */
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { parseSpeechSession, SPEECH_PROTOCOLS, type SpeechSession } from '@sim/speech-protocol'
 import { getErrorMessage } from '@sim/utils/errors'
 import { isRecordLike, toRecord } from '@sim/utils/object'
 import { parseRetryAfter } from '@sim/utils/retry'
-import type { SpeechSession } from '@/shared/meeting-capture'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -160,24 +160,6 @@ function parseSeqs(value: unknown): number[] | null {
   return Array.isArray(value) && value.every((seq) => Number.isInteger(seq)) ? value : null
 }
 
-/** Speech leaves this Mac for the provider's own servers only, whatever the answer says. */
-function parseSpeechSession(body: unknown): SpeechSession | null {
-  if (
-    !isRecordLike(body) ||
-    body.protocol !== 'elevenlabs-realtime' ||
-    body.sampleRate !== 16_000 ||
-    typeof body.url !== 'string' ||
-    !URL.canParse(body.url) ||
-    typeof body.maxDurationMs !== 'number' ||
-    body.maxDurationMs <= 0
-  ) {
-    return null
-  }
-  const { protocol, hostname } = new URL(body.url)
-  if (protocol !== 'wss:' || !hostname.endsWith('.elevenlabs.io')) return null
-  return { protocol: body.protocol, url: body.url, maxDurationMs: body.maxDurationMs }
-}
-
 export interface MeetingTarget {
   organizationId: string
   id: string
@@ -297,9 +279,13 @@ export function createMeetingClient(options: {
       )
     },
     async openSpeechSession(meeting, body) {
+      // Speech leaves this Mac for the provider's own servers only, whatever the answer says.
       return understood(
         parseSpeechSession(
-          await post(meeting.organizationId, path(meeting, 'speech-session'), body)
+          await post(meeting.organizationId, path(meeting, 'speech-session'), {
+            ...body,
+            protocols: SPEECH_PROTOCOLS,
+          })
         )
       )
     },

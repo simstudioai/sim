@@ -1,6 +1,6 @@
 {
-  "id": "a492ecf4-fbcd-4581-812d-4c164e872369",
-  "prevId": "cdfacabd-64d1-439b-a192-6f6d5217ff34",
+  "id": "41f8366a-cbf1-4335-81bf-ad6809032a18",
+  "prevId": "eafd13d9-9789-473a-bcbc-164f517326a3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19685,14 +19685,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "kind": {
-          "name": "kind",
-          "type": "organization_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'team'"
         }
       },
       "indexes": {},
@@ -21399,6 +21391,12 @@
         },
         "failing_since": {
           "name": "failing_since",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_failure_at": {
+          "name": "last_failure_at",
           "type": "timestamp",
           "primaryKey": false,
           "notNull": false
@@ -30243,6 +30241,40 @@
             },
             {
               "expression": "billing_period_end",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cost",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"usage_log\".\"budget_workspace_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usage_log_budget_member_created_at_idx": {
+          "name": "usage_log_budget_member_created_at_idx",
+          "columns": [
+            {
+              "expression": "billing_entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -40160,14 +40192,6 @@
         "skill",
         "sandbox",
         "workflow"
-      ]
-    },
-    "public.organization_kind": {
-      "name": "organization_kind",
-      "schema": "public",
-      "values": [
-        "personal",
-        "team"
       ]
     }
   },

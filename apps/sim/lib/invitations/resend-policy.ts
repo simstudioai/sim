@@ -19,9 +19,9 @@ import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 import {
+  INVITER_NEEDS_APPROVAL_MESSAGE,
   InvitationApprovalChangedError,
-  needsInvitationApproval,
-  readInvitationApproval,
+  invitationNeedsApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
 
 /**
@@ -72,13 +72,12 @@ export async function lockInvitationResendPolicy(
     await validateInvitationsAllowed(actorUserId, { organizationId: admissionOrganizationId }, tx)
   for (const workspace of workspaces) {
     await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
-    /** An invitation sent before approval was required would otherwise skip the approval. */
-    if (
-      needsInvitationApproval(
-        await readInvitationApproval(actorUserId, workspace.id, { executor: tx })
-      )
-    )
-      throw new InvitationApprovalChangedError()
+    /**
+     * Acceptance honours an invitation by its inviter's approval, whoever resends it, so resending
+     * checks the same: an invitation its inviter could no longer send unapproved is not sent again.
+     */
+    if (await invitationNeedsApproval(invitation.inviterId, workspace.id, tx))
+      throw new InvitationApprovalChangedError(INVITER_NEEDS_APPROVAL_MESSAGE)
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

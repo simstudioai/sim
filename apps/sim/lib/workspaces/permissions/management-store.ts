@@ -17,6 +17,7 @@ import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
 import { isRetryableTransactionError, withTransactionRetry } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import type { WorkspacePermissionUpdate } from '@/lib/workspaces/permissions/input'
 import {
   getEffectiveWorkspacePermission,
@@ -381,17 +382,11 @@ export async function updateWorkspacePermissionRecords(
        */
       let orgAdminUserIds: ReadonlySet<string> = new Set()
       if (inheritedAdminOrganizationId) {
-        const lockedMembers = await tx
-          .select({ userId: member.userId, role: member.role })
-          .from(member)
-          .where(
-            and(
-              eq(member.organizationId, inheritedAdminOrganizationId),
-              inArray(member.userId, lockUserIds)
-            )
-          )
-          .orderBy(member.userId)
-          .for('update')
+        const lockedMembers = await lockOrganizationMemberRows(
+          tx,
+          inheritedAdminOrganizationId,
+          lockUserIds
+        )
         orgAdminUserIds = new Set(
           lockedMembers.filter((row) => isOrgAdminRole(row.role)).map((row) => row.userId)
         )
@@ -593,6 +588,7 @@ export async function updateWorkspacePermissionRecords(
             workspaceId,
             userId: update.userId,
             permission: update.permissions,
+            grantedBy: { kind: 'user', userId: actorId },
           })
         }
       }

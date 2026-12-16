@@ -14,7 +14,7 @@ interface UseVoiceInputProps {
   organizationId?: string
   getValue: () => string
   onChange: (value: string) => void
-  onUsageLimitExceeded?: (message?: string, isMemberLimit?: boolean) => void
+  onUsageLimitExceeded?: (message?: string, adminMustRaise?: boolean) => void
 }
 
 interface TextEdit {
