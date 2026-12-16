@@ -80,6 +80,7 @@ export const RESOLVED_SECRET_PROVENANCE_KEY = 'resolvedSecretTraceProvenance'
 const DISPLAY_OMITTED_SERVER_KEYS = [
   'executionState',
   'secretProjectionVersion',
+  'savedRunChanges',
   RESOLVED_SECRET_PROVENANCE_KEY,
 ] as const
 

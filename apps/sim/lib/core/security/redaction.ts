@@ -6,7 +6,7 @@ import { escapeRegExp } from '@sim/utils/string'
 import { filterUserFileForDisplay, isUserFile } from '@/lib/core/utils/user-file'
 
 export const REDACTED_MARKER = '[REDACTED]'
-const TRUNCATED_MARKER = '[TRUNCATED]'
+export const TRUNCATED_MARKER = '[TRUNCATED]'
 
 const BYPASS_REDACTION_KEYS = new Set(['nextpagetoken'])
 

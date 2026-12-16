@@ -11,7 +11,7 @@ import {
   Tooltip,
   Trash,
 } from '@sim/emcn'
-import { Download } from '@sim/emcn/icons'
+import { Download, Redo } from '@sim/emcn/icons'
 import type { MoveOptionNode } from '@/app/workspace/[workspaceId]/components/folders'
 import { renderMoveOptions } from '@/app/workspace/[workspaceId]/components/folders'
 
@@ -38,6 +38,8 @@ function ActionButton({ icon: Icon, label, onClick, disabled }: ActionButtonProp
 export interface ResourceActionBarProps {
   /** The bar is mounted only while this is above zero; it animates in and out on the edges. */
   selectedCount: number
+  /** Logs only: retries the selected runs. Leads the bar, as Retry leads the row menu. */
+  onRetry?: () => void
   /** Omit on lists with nothing to download (tables, knowledge bases). */
   onDownload?: () => void
   /** Both `onMove` and `moveOptions` are required for the move menu to appear. */
@@ -70,6 +72,7 @@ export interface ResourceActionBarProps {
  */
 export function ResourceActionBar({
   selectedCount,
+  onRetry,
   onDownload,
   onMove,
   moveOptions,
@@ -103,6 +106,9 @@ export function ResourceActionBar({
             : `${selectedCount} selected`}
         </span>
         <div className='flex items-center gap-[5px]'>
+          {onRetry && (
+            <ActionButton icon={Redo} label='Retry' onClick={onRetry} disabled={actionsDisabled} />
+          )}
           {onDownload && (
             <ActionButton
               icon={Download}

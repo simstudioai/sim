@@ -1,5 +1,6 @@
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
 import type { AsyncExecutionCorrelation } from '@/lib/core/async-jobs/types'
+import type { SavedRunChanges } from '@/lib/logs/execution/saved-run-changes'
 import type { ParentIteration, SerializableExecutionState } from '@/executor/execution/types'
 import type {
   BlockTokens,
@@ -135,6 +136,12 @@ export interface WorkflowExecutionLog {
     executionDataTruncationReason?: string
     finalOutput?: any
     workflowInput?: unknown
+    /**
+     * Where the saved copy differs from what the run used, recorded when the log
+     * is written: a retry may reuse only values that are the same. Absent on logs
+     * written before it was recorded.
+     */
+    savedRunChanges?: SavedRunChanges
     errorDetails?: {
       blockId: string
       blockName: string
