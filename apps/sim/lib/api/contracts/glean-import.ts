@@ -263,6 +263,10 @@ export const getGleanImportRunContract = defineRouteContract({
   response: runResponse,
 })
 
+/**
+ * What Glean stopped listing before it ever came over is in none of these counts, nor in the item
+ * list: there is nothing of it in Sim, and nothing left to pick.
+ */
 const reportSectionSchema = sectionCountsSchema.extend({
   /**
    * Items Glean has but did not open when they were last listed, so they may be missing or out of
