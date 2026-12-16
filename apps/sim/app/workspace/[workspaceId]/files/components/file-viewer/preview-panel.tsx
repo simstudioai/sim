@@ -25,6 +25,7 @@ import {
   PreviewError,
   PreviewLoadingFrame,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { useInlinedPreviewImages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-inlined-preview-images'
 import { ZoomablePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/zoomable-preview'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
 
@@ -237,63 +238,6 @@ function useStreamBatchedValue(value: string, streaming: boolean, intervalMs: nu
   return streaming ? batched : value
 }
 
-/**
- * The sandboxed frame carries no cookies, so a workspace image
- * (`/api/files/view/<id>`, what `![alt](sim:file/<id>)` compiles to) would
- * 401 inside it. The host fetches the bytes with its own session and hands
- * the frame blob: URLs, which the preview CSP already allows.
- */
-function useInlinedWorkspaceImages(content: string): string {
-  const [resolved, setResolved] = useState<Record<string, string>>({})
-  const cacheRef = useRef<Map<string, string> | null>(null)
-  cacheRef.current ??= new Map()
-  useEffect(() => {
-    const cache = cacheRef.current
-    if (!cache) return
-    const urls = [...content.matchAll(/src="(\/api\/files\/view\/[^"]+)"/g)].map((m) => m[1])
-    const missing = [...new Set(urls)].filter((url) => !cache.has(url))
-    if (missing.length === 0) return
-    let cancelled = false
-    for (const url of missing) {
-      // boundary-raw-fetch: binary image bytes for the cookie-less sandboxed preview
-      fetch(url)
-        .then((response) => (response.ok ? response.blob() : null))
-        .then(
-          (blob) =>
-            new Promise<string | null>((resolve) => {
-              if (!blob) return resolve(null)
-              // data: URIs, NOT blob: URLs — blob URLs are origin-bound and
-              // the sandboxed frame's origin is opaque, so Chromium refuses
-              // to render a parent-origin blob inside it. data: is
-              // origin-independent and already allowed by the preview CSP.
-              const reader = new FileReader()
-              reader.onload = () =>
-                resolve(typeof reader.result === 'string' ? reader.result : null)
-              reader.onerror = () => resolve(null)
-              reader.readAsDataURL(blob)
-            })
-        )
-        .then((dataUri) => {
-          if (!dataUri || cancelled) return
-          cache.set(url, dataUri)
-          setResolved((prev) => ({ ...prev, [url]: dataUri }))
-        })
-        .catch(() => {})
-    }
-    return () => {
-      cancelled = true
-    }
-  }, [content])
-  return useMemo(
-    () =>
-      content.replace(/src="(\/api\/files\/view\/[^"]+)"/g, (match, url: string) => {
-        const blobUrl = cacheRef.current?.get(url) ?? resolved[url]
-        return blobUrl ? `src="${blobUrl}"` : match
-      }),
-    [content, resolved]
-  )
-}
-
 const HtmlPreview = memo(function HtmlPreview({
   content,
   isStreaming,
@@ -332,9 +276,9 @@ const HtmlPreview = memo(function HtmlPreview({
   )
   // AFTER the build: workspace image srcs (/api/files/view/…) only exist in
   // the COMPILED document — the raw source says sim:file/… — so substituting
-  // the host-fetched blob: URLs must run on the built output, or the
+  // the host-fetched data: URIs must run on the built output, or the
   // sandboxed (cookie-less) frame 401s every image.
-  const wrappedContent = useInlinedWorkspaceImages(builtContent)
+  const wrappedContent = useInlinedPreviewImages(builtContent)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
 

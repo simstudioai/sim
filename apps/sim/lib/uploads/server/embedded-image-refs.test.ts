@@ -151,4 +151,17 @@ describe('hasEmbeddedFileRef', () => {
       expect(hasEmbeddedFileRef(content, { fileId })).toBe(false)
     }
   })
+
+  it('finds an image in an indented HTML document, which markdown reads as code', () => {
+    const html =
+      '<main>\n    <h1>t</h1>\n\n    <section>\n      <img src="/api/files/view/wf_a">\n    </section>\n</main>'
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(true)
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_b' }, undefined, 'html')).toBe(false)
+  })
+
+  it('does not count a reference an HTML document only mentions', () => {
+    const html =
+      '<!-- <img src="/api/files/view/wf_a"> --><script>"<img src=/api/files/view/wf_a>"</script><a href="/api/files/view/wf_a">a</a>'
+    expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(false)
+  })
 })

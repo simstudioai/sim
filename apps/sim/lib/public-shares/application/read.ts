@@ -545,7 +545,17 @@ export async function readPublicFileShareInline({
                     (snapshot.owner.entityType === 'project' &&
                       ref.projectId === snapshot.owner.entityId))
               )
-            : hasEmbeddedFileRef(source, reference, snapshot.owner))
+            : hasEmbeddedFileRef(
+                source,
+                reference,
+                snapshot.owner,
+                resolveEffectiveMimeType(
+                  snapshot.file.contentType,
+                  snapshot.file.originalName
+                ).startsWith('text/html')
+                  ? 'html'
+                  : 'markdown'
+              ))
         if (!embedded) throw new OrchestrationError('not_found', 'Embedded image not found')
         const [file] = await tx
           .select()

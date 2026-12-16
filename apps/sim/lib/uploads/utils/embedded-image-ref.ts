@@ -117,19 +117,63 @@ export function extractEmbeddedFileRef(src: string, owner?: EditableFileOwner): 
   return result.kind === 'file' ? result.reference : null
 }
 
+/** The start of an `<img>` tag, and one attribute of it with its double-, single- or unquoted value. */
+const IMG_TAG_RE = /<img(?=[\s/>])/gi
+const ATTRIBUTE_RE = /[\s/]*([^\s/>][^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/y
+
+interface ImgSrcMatch {
+  src: string
+  /** Offset of `src` in the scanned text, inside any quotes. */
+  start: number
+}
+
 /**
- * Matches `<img>` `src` attribute values: double-quoted, single-quoted, or (validly) unquoted per
- * the HTML spec — the browser's own clipboard serialization always quotes it, but other producers
- * of `text/html` are not obligated to.
+ * Finds each `<img>` tag's `src` by walking its attributes the way an HTML parser does: a `>` or a
+ * `src=` inside another attribute's value is skipped, `data-src` is a different attribute, and the
+ * first `src` wins. The scan never revisits text, so its cost stays linear on hostile input.
  */
-const IMG_SRC_RE = /<img\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi
+function findImgSrcs(html: string): ImgSrcMatch[] {
+  const matches: ImgSrcMatch[] = []
+  const tag = new RegExp(IMG_TAG_RE)
+  const attribute = new RegExp(ATTRIBUTE_RE)
+  while (tag.exec(html)) {
+    let position = tag.lastIndex
+    let found = false
+    while (true) {
+      attribute.lastIndex = position
+      const match = attribute.exec(html)
+      if (!match) break
+      position = attribute.lastIndex
+      if (found || match[1].toLowerCase() !== 'src') continue
+      found = true
+      const quoted = match[2] ?? match[3]
+      const src = quoted ?? match[4]
+      if (!src) continue
+      matches.push({ src, start: position - src.length - (quoted === undefined ? 0 : 1) })
+    }
+    tag.lastIndex = position
+  }
+  return matches
+}
 
 /** Every `<img>` `src` in `html`, in document order — duplicates included. */
 export function extractImgSrcs(html: string): string[] {
-  const srcs: string[] = []
-  for (const match of html.matchAll(IMG_SRC_RE)) {
-    const src = match[1] ?? match[2] ?? match[3]
-    if (src) srcs.push(src)
+  return findImgSrcs(html).map(({ src }) => src)
+}
+
+/**
+ * Rewrites the `<img>` `src` values {@link extractImgSrcs} finds and leaves all other text alone.
+ * `replace` returns the new value, or `undefined` to keep the original. The value is inserted as is,
+ * so it must hold no whitespace, quotes or angle brackets.
+ */
+export function replaceImgSrcs(html: string, replace: (src: string) => string | undefined): string {
+  let output = ''
+  let copied = 0
+  for (const { src, start } of findImgSrcs(html)) {
+    const next = replace(src)
+    if (next === undefined) continue
+    output += html.slice(copied, start) + next
+    copied = start + src.length
   }
-  return srcs
+  return output + html.slice(copied)
 }
