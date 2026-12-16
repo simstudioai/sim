@@ -365,9 +365,9 @@ export async function prepareWebhookRegistrationIntents(input: {
               .update(webhook)
               .set({ configFingerprint: action.desired.fingerprint, updatedAt: now })
               .where(and(eq(webhook.id, row.id), eq(webhook.registrationStatus, 'candidate')))
-              .returning()
+              .returning({ id: webhook.id })
             if (!upgraded) throw new StaleWebhookRegistrationOperationError()
-            row = upgraded
+            row = { ...row, configFingerprint: action.desired.fingerprint, updatedAt: now }
           }
           candidates.push({ desired, row })
           continue
