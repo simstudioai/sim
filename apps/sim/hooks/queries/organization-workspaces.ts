@@ -169,7 +169,7 @@ export function useSetInactiveWorkspaceReport() {
     onSuccess: (data, { organizationId }) => {
       queryClient.setQueryData(organizationWorkspaceKeys.inactiveReport(organizationId), data)
     },
-    onSettled: (_data, _error, { organizationId }) => {
+    onError: (_error, { organizationId }) => {
       queryClient.invalidateQueries({
         queryKey: organizationWorkspaceKeys.inactiveReport(organizationId),
       })
@@ -183,9 +183,10 @@ export function useArchiveOrganizationWorkspace() {
   return useMutation({
     mutationFn: ({ workspaceId }: OrganizationWorkspaceVariables) =>
       requestJson(deleteWorkspaceContract, { params: { id: workspaceId }, body: {} }),
-    onSettled: (_data, _error, { organizationId }) => {
+    onSettled: (_data, _error, { organizationId, workspaceId }) => {
       queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.lists(organizationId) })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(workspaceId) })
     },
   })
 }

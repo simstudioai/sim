@@ -42,7 +42,7 @@ import {
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
-import { readWorkspaceActivity, type WorkspaceActivity } from '@/lib/workspaces/inactivity'
+import { type WorkspaceActivity, withWorkspaceActivity } from '@/lib/workspaces/inactivity'
 
 type OrganizationWorkspaceRecord = Awaited<
   ReturnType<typeof listOrganizationWorkspaceRecords>
@@ -187,11 +187,7 @@ export const listOrganizationWorkspaces = defineAuthorizedOrganizationUseCase({
   }): Promise<KeysetPage<OrganizationWorkspaceRecord & { activity?: WorkspaceActivity | null }>> {
     const page = await listOrganizationWorkspaceRecords(input.organizationId, input)
     if (input.activity !== 'inactive') return page
-    const activity = await readWorkspaceActivity(page.data.map((row) => row.id))
-    return {
-      ...page,
-      data: page.data.map((row) => ({ ...row, activity: activity.get(row.id) ?? null })),
-    }
+    return { ...page, data: await withWorkspaceActivity(page.data) }
   },
 })
 

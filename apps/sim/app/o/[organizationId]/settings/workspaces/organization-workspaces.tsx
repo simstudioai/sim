@@ -6,9 +6,10 @@ import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type {
-  OrganizationWorkspaceDirectoryEntry,
-  OrganizationWorkspaceGroup,
+import {
+  ORGANIZATION_WORKSPACE_KIND_LABELS,
+  type OrganizationWorkspaceDirectoryEntry,
+  type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
 import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
@@ -53,8 +54,6 @@ const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   retired: 'No retired workspaces',
   inactive: 'No workspaces have gone unused for 90 days',
 }
-
-const KIND_LABELS = { team: 'Team', managed: 'Managed', member: 'Member' } as const
 
 type WorkspaceAction = {
   kind: 'transfer' | 'delete' | 'archive'
@@ -207,14 +206,15 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                 href={`/workspace/${workspace.id}`}
                 clickLabel={`Open ${workspace.name}`}
                 badge={
-                  workspace.kind === 'managed' ||
-                  (workspace.activity && workspace.kind !== 'team') ? (
-                    <ChipTag variant='gray'>{KIND_LABELS[workspace.kind]}</ChipTag>
+                  group === 'inactive' || workspace.kind === 'managed' ? (
+                    <ChipTag variant='gray'>
+                      {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
+                    </ChipTag>
                   ) : undefined
                 }
                 navigable={!workspace.retiredAt}
                 trailing={
-                  workspace.activity ? (
+                  group === 'inactive' ? (
                     <RowActionsMenu
                       label={`${workspace.name} actions`}
                       actions={[

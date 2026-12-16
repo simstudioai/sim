@@ -79,15 +79,11 @@ export const GET = defineInternalJsonRoute({
       deletesAt: workspace.retiredAt
         ? retiredWorkspaceDeletesAt(workspace.retiredAt).toISOString()
         : null,
-      ...(activity
-        ? {
-            activity: {
-              ...activity,
-              lastVisitAt: activity.lastVisitAt?.toISOString() ?? null,
-              lastRunAt: activity.lastRunAt?.toISOString() ?? null,
-            },
-          }
-        : {}),
+      activity: activity && {
+        ...activity,
+        lastVisitAt: activity.lastVisitAt?.toISOString() ?? null,
+        lastRunAt: activity.lastRunAt?.toISOString() ?? null,
+      },
     })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,

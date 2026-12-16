@@ -26,7 +26,7 @@ import {
 } from 'drizzle-orm'
 
 /** A workspace nobody has visited or run anything in for this many days is inactive. */
-export const INACTIVE_WORKSPACE_DAYS = 90
+const INACTIVE_WORKSPACE_DAYS = 90
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -57,15 +57,16 @@ const countedVisit = or(
 )
 
 /**
- * An inactive workspace: created before `cutoff`, not retired, with no counted visit and no run
+ * An inactive workspace: created before `cutoff`, not archived or retired, with no counted visit and no run
  * since. A run is any settled run of any trigger, read from `workflow.last_run_at`, which log
  * retention never touches, and from the hourly rollup, which still holds the runs of workflows
  * deleted since. A member workspace its member never opened is left out: it was provisioned for
- * them, not abandoned. Pair with `archived_at IS NULL`.
+ * them, not abandoned.
  */
 export function isInactiveWorkspace(cutoff: Date): SQL | undefined {
   return and(
     lt(workspace.createdAt, cutoff),
+    isNull(workspace.archivedAt),
     isNull(workspace.retiredAt),
     or(
       isNull(workspace.memberUserId),
@@ -125,8 +126,15 @@ export interface WorkspaceActivity {
   deployedWorkflowCount: number
 }
 
-/** The activity of each workspace in `workspaceIds`, for a page of the list at a time. */
-export async function readWorkspaceActivity(
+/** Each workspace in `rows` with its activity, for a page of the list at a time. */
+export async function withWorkspaceActivity<Row extends { id: string }>(
+  rows: readonly Row[]
+): Promise<Array<Row & { activity: WorkspaceActivity | null }>> {
+  const activity = await readWorkspaceActivity(rows.map((row) => row.id))
+  return rows.map((row) => ({ ...row, activity: activity.get(row.id) ?? null }))
+}
+
+async function readWorkspaceActivity(
   workspaceIds: readonly string[]
 ): Promise<Map<string, WorkspaceActivity>> {
   if (workspaceIds.length === 0) return new Map()
@@ -205,7 +213,6 @@ export async function countInactiveOrganizationWorkspaces(organizationId: string
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
         isInactiveWorkspace(inactiveWorkspaceCutoff())
       )
     )

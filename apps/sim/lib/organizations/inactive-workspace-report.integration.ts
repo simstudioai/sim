@@ -56,7 +56,8 @@ async function seedWorkspace(
   organizationId: string,
   workspaceOwnerId: string,
   name: string,
-  createdAt: Date
+  createdAt: Date,
+  archivedAt?: Date
 ) {
   const id = generateId()
   workspaceIds.push(id)
@@ -70,6 +71,7 @@ async function seedWorkspace(
     billedAccountUserId: workspaceOwnerId,
     workspaceMode: 'organization' as const,
     createdAt,
+    archivedAt,
   })
 }
 
@@ -159,6 +161,8 @@ beforeAll(async () => {
   for (let index = 0; index < INACTIVE_COUNT; index++) {
     await seedWorkspace(reportedOrganizationId, ownerId, inactiveName(index), longAgo)
   }
+  /** Archived, so neither listed nor counted. */
+  await seedWorkspace(reportedOrganizationId, ownerId, 'Archived unused', longAgo, new Date())
   await seedWorkspace(silentOrganizationId, silentOwnerId, 'Silent unused', longAgo)
   await seedWorkspace(busyOrganizationId, busyOwnerId, 'Busy and new', new Date())
 }, 60_000)
@@ -238,7 +242,8 @@ describe('the report email', () => {
     expect(html).toContain(inactiveName(0))
     expect(html).toContain(inactiveName(INACTIVE_WORKSPACE_REPORT_LIMIT - 1))
     expect(html).not.toContain(inactiveName(INACTIVE_WORKSPACE_REPORT_LIMIT))
-    expect(html).toContain('And 1 more')
+    expect(html).toContain('And 1 more.')
+    expect(html).not.toContain('Archived unused')
     expect(html).toContain(`/o/${reportedOrganizationId}/settings/workspaces?group=inactive`)
   })
 

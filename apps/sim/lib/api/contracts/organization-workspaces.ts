@@ -10,10 +10,19 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
 export const ORGANIZATION_WORKSPACE_GROUPS = ['team', 'member', 'retired', 'inactive'] as const
 export type OrganizationWorkspaceGroup = (typeof ORGANIZATION_WORKSPACE_GROUPS)[number]
 
+const organizationWorkspaceKindSchema = z.enum(['team', 'member', 'managed'])
+
+/** How each kind of workspace is named to administrators, on the page and in the report email. */
+export const ORGANIZATION_WORKSPACE_KIND_LABELS = {
+  team: 'Team',
+  member: 'Member',
+  managed: 'Managed',
+} as const satisfies Record<z.output<typeof organizationWorkspaceKindSchema>, string>
+
 const organizationWorkspaceDirectoryEntrySchema = z.object({
   id: z.string(),
   name: z.string(),
-  kind: z.enum(['team', 'member', 'managed']),
+  kind: organizationWorkspaceKindSchema,
   /** The member a member workspace belongs to; null for other workspaces and once their account is deleted. */
   member: z.object({ userId: z.string(), name: z.string(), email: z.string() }).nullable(),
   retiredAt: z.string().nullable(),
@@ -71,7 +80,6 @@ const inactiveWorkspaceReportSchema = z.object({
   /** Whether owners and admins get the monthly email of inactive workspaces. */
   enabled: z.boolean(),
 })
-export type InactiveWorkspaceReportSetting = z.output<typeof inactiveWorkspaceReportSchema>
 
 /** Whether the organization's owners and admins get the monthly inactive workspace report. */
 export const getInactiveWorkspaceReportContract = defineRouteContract({

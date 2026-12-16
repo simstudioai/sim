@@ -5,6 +5,7 @@ import { formatDate } from '@sim/utils/formatting'
 import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderInactiveWorkspacesEmail } from '@/components/emails'
+import { ORGANIZATION_WORKSPACE_KIND_LABELS } from '@/lib/api/contracts/organization-workspaces'
 import { isAccountBlocked } from '@/lib/auth/ban'
 import {
   continueOutboxHandler,
@@ -19,7 +20,7 @@ import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-wo
 import { listOrganizationWorkspaceRecords } from '@/lib/organizations/queries'
 import {
   countInactiveOrganizationWorkspaces,
-  readWorkspaceActivity,
+  withWorkspaceActivity,
 } from '@/lib/workspaces/inactivity'
 
 const logger = createLogger('InactiveWorkspaceReport')
@@ -32,8 +33,6 @@ const RECIPIENT_PAGE_SIZE = 50
 
 /** Inactive workspaces the email lists; the rest are on the Workspaces page it links to. */
 export const INACTIVE_WORKSPACE_REPORT_LIMIT = 25
-
-const KIND_LABELS = { team: 'Team', managed: 'Managed', member: 'Member' } as const
 
 interface InactiveWorkspaceReportPayload {
   organizationId: string
@@ -85,10 +84,6 @@ export async function claimInactiveWorkspaceReports(now: Date = new Date()): Pro
   }
 }
 
-function formatOptionalDate(date: Date | null): string | null {
-  return date ? formatDate(date) : null
-}
-
 /**
  * Emails the organization's owners and admins the workspaces nobody has visited or run anything in
  * for 90 days, the first {@link INACTIVE_WORKSPACE_REPORT_LIMIT} by name and a link to the rest.
@@ -134,31 +129,28 @@ async function sendInactiveWorkspaceReport(
     .limit(RECIPIENT_PAGE_SIZE)
   if (recipients.length === 0) return
 
-  const { data: workspaces } = await listOrganizationWorkspaceRecords(organizationId, {
-    activity: 'inactive',
-    sortBy: 'name',
-    sortOrder: 'asc',
-    limit: INACTIVE_WORKSPACE_REPORT_LIMIT,
-  })
-  if (workspaces.length === 0) return
-  const [total, activity] = await Promise.all([
+  const [page, total] = await Promise.all([
+    listOrganizationWorkspaceRecords(organizationId, {
+      activity: 'inactive',
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: INACTIVE_WORKSPACE_REPORT_LIMIT,
+    }),
     countInactiveOrganizationWorkspaces(organizationId),
-    readWorkspaceActivity(workspaces.map((row) => row.id)),
   ])
+  if (page.data.length === 0) return
+  const workspaces = await withWorkspaceActivity(page.data)
 
   const html = await renderInactiveWorkspacesEmail({
     organizationName: org.name,
-    total: Math.max(total, workspaces.length),
-    workspaces: workspaces.map((row) => {
-      const details = activity.get(row.id)
-      return {
-        name: row.name,
-        kindLabel: KIND_LABELS[row.kind],
-        ownerName: details?.owner?.name ?? null,
-        lastVisit: formatOptionalDate(details?.lastVisitAt ?? null),
-        lastRun: formatOptionalDate(details?.lastRunAt ?? null),
-      }
-    }),
+    total,
+    workspaces: workspaces.map(({ name, kind, activity }) => ({
+      name,
+      kindLabel: ORGANIZATION_WORKSPACE_KIND_LABELS[kind],
+      ownerName: activity?.owner?.name ?? null,
+      lastVisit: activity?.lastVisitAt ? formatDate(activity.lastVisitAt) : null,
+      lastRun: activity?.lastRunAt ? formatDate(activity.lastRunAt) : null,
+    })),
     reviewLink: `${getBaseUrl()}/o/${organizationId}/settings/workspaces?group=inactive`,
   })
   const subject = getEmailSubject('inactive-workspaces')
