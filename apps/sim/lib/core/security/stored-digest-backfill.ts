@@ -203,16 +203,20 @@ export async function convertSnapshotStateHashes({
         result.unmatched += 1
         continue
       }
-      const [twin] = await db
-        .select({ id: workflowExecutionSnapshots.id })
-        .from(workflowExecutionSnapshots)
-        .where(
-          and(
-            eq(workflowExecutionSnapshots.workflowId, row.workflowId),
-            eq(workflowExecutionSnapshots.stateHash, digest.value)
-          )
-        )
-        .limit(1)
+      const { workflowId } = row
+      const [twin] =
+        workflowId === null
+          ? []
+          : await db
+              .select({ id: workflowExecutionSnapshots.id })
+              .from(workflowExecutionSnapshots)
+              .where(
+                and(
+                  eq(workflowExecutionSnapshots.workflowId, workflowId),
+                  eq(workflowExecutionSnapshots.stateHash, digest.value)
+                )
+              )
+              .limit(1)
       if (twin) {
         result.duplicate += 1
         continue
