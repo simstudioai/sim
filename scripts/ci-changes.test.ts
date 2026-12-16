@@ -399,11 +399,63 @@ describe('CI task attribution through real Turborepo', () => {
       desktop_live: false,
     })
   })
-  it('selects platform docs for backend changes without site browser checks', () => {
-    const plan = classifyFiles(['apps/sim/lib/mothership/docs/search.ts'])
+  it.each([
+    'apps/sim/lib/mothership/docs/search.ts',
+    'apps/sim/lib/billing/constants.ts',
+    'apps/sim/providers/models.ts',
+    'packages/db/schema.ts',
+  ])('selects platform docs for a module the harness loads: %s', (file) => {
+    const plan = classifyFiles([file])
     expect(plan.fallback).toBeUndefined()
     expect(plan.flags).toMatchObject({ docs: true, docs_site: false, docs_platform: true })
     expect(plan.docsGroups).toEqual(['platform'])
+  })
+  it.each([
+    'apps/sim/app/api/workflows/route.ts',
+    'apps/sim/app/workspace/[workspaceId]/home/page.tsx',
+    'apps/sim/lib/server.ts',
+    'packages/db/src/index.ts',
+    'packages/security/src/index.ts',
+    'apps/sim/lib/mothership/docs/search.test.ts',
+  ])('skips docs for a change the harness cannot load: %s', (file) => {
+    const plan = classifyFiles([file])
+    expect(plan.fallback).toBeUndefined()
+    expect(plan.flags).toMatchObject({ docs: false, docs_site: false, docs_platform: false })
+    expect(plan.docsGroups).toEqual([])
+  })
+  it('selects platform docs when the regenerated harness inputs change', () => {
+    const { repo, base } = fixture()
+    const config = join(repo, 'apps/sim/turbo.json')
+    const current = readFileSync(config, 'utf8')
+    const anchor = '"$TURBO_ROOT$/packages/tsconfig/**"'
+    expect(current).toContain(anchor)
+    writeFileSync(config, current.replace(anchor, `${anchor}, "lib/new-docs-module.ts"`))
+    git(repo, 'commit', '--quiet', '-am', 'regenerate harness inputs')
+    const plan = classify(repo, base)
+    expect(plan.fallback).toBeUndefined()
+    expect(plan.flags).toMatchObject({ docs: true, docs_site: false, docs_platform: true })
+  })
+  it('skips docs for a test edit inside a harness package directory', () => {
+    const { repo } = fixture()
+    const config = join(repo, 'apps/sim/turbo.json')
+    const anchor = '"$TURBO_ROOT$/packages/tsconfig/**"'
+    writeFileSync(
+      config,
+      readFileSync(config, 'utf8').replace(
+        anchor,
+        `${anchor}, "$TURBO_ROOT$/packages/workflow-types/src/**"`
+      )
+    )
+    git(repo, 'commit', '--quiet', '-am', 'harness loads the whole package directory')
+    const base = git(repo, 'rev-parse', 'HEAD')
+    write(repo, 'packages/workflow-types/src/index.test.ts', 'export {}\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'package test edit')
+    expect(classify(repo, base).flags.docs_platform).toBe(false)
+    write(repo, 'packages/workflow-types/src/added.ts', 'export {}\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'package source edit')
+    expect(classify(repo, base).flags.docs_platform).toBe(true)
   })
   it('keeps desktop smoke weights out of live runtime attribution', () => {
     const plan = classifyFiles(['apps/desktop/e2e-durations.json'])
