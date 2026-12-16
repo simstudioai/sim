@@ -1312,7 +1312,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
   embeddings: {
     type: 'embeddings',
     name: 'Embeddings',
-    category: 'tools',
+    category: 'blocks',
     bgColor: '#7B4DFF',
     icon: EmbeddingsIcon,
   },

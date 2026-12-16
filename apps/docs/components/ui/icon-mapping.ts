@@ -883,6 +883,7 @@ export const coreBlockTypes = new Set([
   'credential',
   'credential_group',
   'deployments',
+  'embeddings',
   'enrichment',
   'evaluator',
   'file',

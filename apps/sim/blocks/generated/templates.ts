@@ -96,7 +96,6 @@ import {
   ElasticsearchIcon,
   ElevenLabsIcon,
   EmailBisonIcon,
-  EmbeddingsIcon,
   EnrichmentIcon,
   EnrichSoIcon,
   ExaAIIcon,
@@ -5282,75 +5281,6 @@ export const BLOCK_TEMPLATES: Readonly<Record<string, readonly BlockTemplate[]>>
       modules: ['scheduled', 'tables', 'agent', 'workflows'],
       category: 'sales',
       tags: ['sales', 'automation', 'analysis'],
-    },
-  ],
-  embeddings: [
-    {
-      icon: EmbeddingsIcon,
-      title: 'Document embedding pipeline',
-      prompt:
-        'Build a workflow that watches a files folder, chunks each new document, generates embeddings, and upserts vectors into Pinecone with rich metadata for retrieval.',
-      modules: ['files', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Knowledge base re-embedder',
-      prompt:
-        'Create a scheduled workflow that finds documents whose embeddings are stale, regenerates them, and re-upserts the vectors into Pinecone so retrieval stays current.',
-      modules: ['scheduled', 'knowledge-base', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['automation', 'sync', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic duplicate detector',
-      prompt:
-        'Build a workflow that reads new rows from a table, generates an embedding for each, compares them against existing rows by cosine similarity, and flags near-duplicates in an evaluation table.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'engineering',
-      tags: ['engineering', 'analysis', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Product catalog semantic search',
-      prompt:
-        'Create a workflow that embeds each product description from a table, upserts the vectors into Pinecone, and lets an incoming query return the closest matching products by similarity.',
-      modules: ['tables', 'agent', 'workflows'],
-      category: 'marketing',
-      tags: ['marketing', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Semantic ticket deduplication',
-      prompt:
-        'Build a workflow that embeds each new support ticket, searches a Pinecone index of past tickets for near-duplicates, and links the new ticket to the matching thread instead of opening a fresh one.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-      alsoIntegrations: ['pinecone'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'FAQ semantic router',
-      prompt:
-        'Create a workflow that embeds an incoming question, compares it against embedded FAQ entries to find the closest match, and returns the canned answer when similarity is high or escalates to an agent when it is not.',
-      modules: ['agent', 'workflows'],
-      category: 'support',
-      tags: ['support', 'automation', 'vector-search'],
-    },
-    {
-      icon: EmbeddingsIcon,
-      title: 'Embedding-based content clustering',
-      prompt:
-        'Build a scheduled workflow that pulls recent feedback from a table, generates embeddings for each entry, clusters them by semantic similarity, and writes the themed groups with representative quotes back to a summary table.',
-      modules: ['scheduled', 'tables', 'agent', 'workflows'],
-      category: 'operations',
-      tags: ['analysis', 'automation', 'vector-search'],
     },
   ],
   enrich: [
