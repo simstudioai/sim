@@ -94,7 +94,11 @@ afterEach(() => {
 })
 
 describe('rewriting webhook fingerprints', () => {
-  const providerConfig = { token: 'shared-token-0987654321', requireAuth: true }
+  const providerConfig = {
+    token: 'shared-token-0987654321',
+    webhookSecret: 'user-typed-signing-secret-0123',
+    requireAuth: true,
+  }
 
   /** An active registration stored with its unkeyed fingerprint, as releases before keying did. */
   async function insertLegacyRegistration(path: string) {
