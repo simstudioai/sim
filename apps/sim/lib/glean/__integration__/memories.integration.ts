@@ -225,6 +225,24 @@ describe('what is taken for deleted', () => {
     await expect(session.read(lost)).rejects.toThrow()
   })
 
+  it('is nothing that another session had already gone past', async () => {
+    glean.memories = Array.from({ length: 203 }, (_, at) => fromTool(`t${at}`))
+    const [{ nextCursor }] = await listAll(openSession())
+    glean.memories.reverse()
+
+    const session = openSession()
+    await session.discover('project_file', {})
+    await expect(session.discover('memory', { cursor: nextCursor })).rejects.toThrow()
+  })
+
+  it('is nothing when only other things are left in the answer', async () => {
+    glean.memories = [
+      saved('Profile', { id: 'p', category: 'ProfileSummary' }),
+      fromTool('native', { category: 'NativeMemories' }),
+    ]
+    await expect(openSession().read(lost)).rejects.toThrow()
+  })
+
   it('is one missing from a whole answer, and none when there are no memories at all', async () => {
     glean.memories = [fromTool('t1')]
     expect(await openSession().read(lost)).toEqual({ status: 'gone' })
@@ -233,6 +251,16 @@ describe('what is taken for deleted', () => {
     const session = openSession()
     expect((await listAll(session))[0]).toMatchObject({ refs: [], coverage: 'full' })
     await expect(session.read(lost)).rejects.toThrow()
+  })
+
+  it('takes one that comes twice in an answer as it came last', async () => {
+    const older = fromTool('t1', { content: 'Old', updatedAt: '2026-10-01T09:00:00Z' })
+    glean.memories = [older, fromTool('t1', { content: 'New' })]
+    const session = openSession()
+    const [{ refs }] = await listAll(session)
+
+    expect(refs).toHaveLength(1)
+    expect(await session.read(refs[0])).toMatchObject({ item: { text: 'New' } })
   })
 
   it('asks again later for a memory that Glean gives in an older state than it listed', async () => {

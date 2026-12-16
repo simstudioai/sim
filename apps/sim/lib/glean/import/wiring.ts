@@ -29,9 +29,10 @@ export const gleanImportWiring: {
   kinds: [
     importWith(gleanFileWriter),
     importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
-    memoryKind,
     importWith(projectFileWriter),
     importWith(agentFileWriter),
+    /** Last, since an outage of Sim's memory makes a run wait, and nothing else needs it. */
+    memoryKind,
   ],
   organizationKinds: [organizationLinkKind],
 }

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { gleanPersonIdOf } from '@/lib/glean/artifacts'
 import { GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { createGleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
+import { once } from '@/lib/glean/once'
 import { findOwnGleanId } from '@/lib/glean/own-id'
 import { createAgentReader } from '@/lib/glean/readers/agent'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
@@ -49,18 +50,6 @@ const EXTRA_SCOPES: { [K in GleanItemKind]?: string } = {
 /** Glean's metadata and its docs write the same scope in different case. */
 function lacksScope(granted: string[] | null, scope: string): boolean {
   return granted !== null && !granted.some((name) => name.toLowerCase() === scope)
-}
-
-/** Asks once and keeps the answer, but not a failure, which may pass. */
-function once<T>(ask: () => Promise<T>): () => Promise<T> {
-  let asked: Promise<T> | undefined
-  return () => {
-    asked ??= ask().catch((error: unknown) => {
-      asked = undefined
-      throw error
-    })
-    return asked
-  }
 }
 
 export interface GleanSessionOptions {

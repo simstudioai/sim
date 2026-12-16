@@ -2,6 +2,7 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
+import { once } from '@/lib/glean/once'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanMemoryItem, GleanOtherRef, GleanProjectFileItem } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
@@ -55,35 +56,23 @@ interface Entries {
   isWhole: boolean
 }
 
-export interface GleanMemoryEntries {
-  /** The same answer for as long as the session lasts. */
-  get(): Promise<Entries>
-}
+/** The same answer for as long as the session lasts. */
+export type GleanMemoryEntries = () => Promise<Entries>
 
 /** Asks Glean's memory tool once for everything in it, for each kind of item that is kept there. */
 export function createMemoryEntries(mcp: GleanMcp): GleanMemoryEntries {
-  let asked: Promise<Entries> | undefined
-  const ask = async (): Promise<Entries> => {
+  return once(async () => {
     const answer = await mcp.call('memory', { limit: LIMIT })
     const { memories = [] } = parseGleanAnswer('memory', answerSchema, answer)
     const entries = memories.flatMap((raw) => entrySchema.safeParse(raw).data ?? [])
     const isWhole = !POSSIBLE_CEILINGS.has(memories.length) && entries.length === memories.length
     return { entries, isWhole }
-  }
-  return {
-    get() {
-      asked ??= ask().catch((error: unknown) => {
-        asked = undefined
-        throw error
-      })
-      return asked
-    },
-  }
+  })
 }
 
 /** What an entry's metadata says under a name, which Glean may write with a prefix. */
 export function metadataOf({ metadata = {} }: GleanMemoryEntry, name: string): string | undefined {
-  const value = metadata[name] ?? metadata[`payload.${name}`]
+  const value = metadata[`payload.${name}`] ?? metadata[name]
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined
 }
 
@@ -92,7 +81,7 @@ export function toolOf(entry: GleanMemoryEntry): string {
   const said =
     entry.source === UNNAMED_TOOLS
       ? (metadataOf(entry, 'source') ?? metadataOf(entry, 'proposed_memory_source'))
-      : entry.source
+      : entry.source.trim()
   if (!said || said === UNNAMED_TOOLS) return 'another AI tool'
   return TOOL_NAMES[said] ?? truncateAtCodePoint(said, TOOL_NAME_MAX_LENGTH)
 }
@@ -106,7 +95,7 @@ interface Found<Item extends EntryItem> {
 
 /** Reads the items of one kind out of the memory tool's answer. */
 export function createEntryReader<Item extends EntryItem>(
-  source: GleanMemoryEntries,
+  ask: GleanMemoryEntries,
   {
     find,
     check,
@@ -118,18 +107,28 @@ export function createEntryReader<Item extends EntryItem>(
 ): Pick<GleanReader<never>, 'requiredTools' | 'discover'> & {
   read(ref: GleanOtherRef): Promise<Item>
 } {
+  const listing = once(async () => {
+    const { entries, isWhole } = await ask()
+    const { items, notImportable } = find(entries)
+    const byId = new Map(items.map((item) => [item.externalId, item]))
+    return { byId, notImportable, isWhole }
+  })
+  /** Whether this session has listed the kind from the start. */
+  let isListed = false
+
   return {
     requiredTools: ['memory'],
 
     async discover({ cursor }) {
-      const { entries, isWhole } = await source.get()
-      const { items, notImportable } = find(entries)
-      const start =
-        cursor === undefined ? 0 : items.findIndex(({ externalId }) => externalId === cursor) + 1
-      if (cursor !== undefined && start === 0) {
-        /** Another session's answer may not have had it, so the job has to start over. */
+      if (cursor !== undefined && !isListed) {
+        /** Another session's answer may have been in another order, so the job has to start over. */
         throw new ConnectorSourceError('The listing is no longer kept', 409, 'request_rejected')
       }
+      const { byId, notImportable, isWhole } = await listing()
+      isListed = true
+      const items = [...byId.values()]
+      const start =
+        cursor === undefined ? 0 : items.findIndex(({ externalId }) => externalId === cursor) + 1
       const page = items.slice(start, start + PAGE_SIZE)
       const hasMore = start + page.length < items.length
       return {
@@ -142,18 +141,17 @@ export function createEntryReader<Item extends EntryItem>(
     },
 
     async read(ref) {
-      const { entries, isWhole } = await source.get().catch((error: unknown) => {
+      const { byId, isWhole } = await listing().catch((error: unknown) => {
         /** Glean's answer was wrong as a whole, which says nothing lasting about this item. */
         if (error instanceof GleanUnreadableError) {
           throw createGleanTransientError('provider_unavailable')
         }
         throw error
       })
-      const { items } = find(entries)
-      const item = items.find(({ externalId }) => externalId === ref.externalId)
+      const item = byId.get(ref.externalId)
       if (!item) {
         /** Nothing at all is more often Glean's trouble than everything deleted. */
-        if (isWhole && entries.length > 0) throw new GleanGoneError()
+        if (isWhole && byId.size > 0) throw new GleanGoneError()
         throw createGleanTransientError('provider_unavailable')
       }
       /** For some minutes after a change Glean may answer with what it had before. */
