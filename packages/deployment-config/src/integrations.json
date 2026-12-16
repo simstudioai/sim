@@ -9771,54 +9771,6 @@
       "updatedAt": "2026-11-10"
     },
     {
-      "type": "embeddings",
-      "slug": "embeddings",
-      "name": "Embeddings",
-      "description": "Generate embeddings",
-      "longDescription": "Turn text into embedding vectors for semantic search, clustering, and similarity. Supports OpenAI, OpenRouter, Google Gemini, Cohere, Mistral, and AWS Bedrock embedding models, plus embedding models on a self-hosted Ollama.",
-      "bgColor": "#7B4DFF",
-      "iconName": "EmbeddingsIcon",
-      "docsUrl": "https://docs.sim.ai/integrations/embeddings",
-      "operations": [
-        {
-          "name": "OpenAI Embeddings",
-          "description": "Generate embeddings from text using OpenAI's embedding models"
-        },
-        {
-          "name": "OpenRouter Embeddings",
-          "description": "Generate embeddings through OpenRouter"
-        },
-        {
-          "name": "Gemini Embeddings",
-          "description": "Generate embeddings from text using Google's Gemini embedding models"
-        },
-        {
-          "name": "Cohere Embeddings",
-          "description": "Generate embeddings from text using Cohere's embedding models"
-        },
-        {
-          "name": "Mistral Embeddings",
-          "description": "Generate embeddings from text using Mistral's embedding models"
-        },
-        {
-          "name": "Ollama Embeddings",
-          "description": "Generate embeddings on a self-hosted Ollama server"
-        },
-        {
-          "name": "AWS Bedrock Embeddings",
-          "description": "Generate embeddings with Amazon Titan Text Embeddings V2 on AWS Bedrock"
-        }
-      ],
-      "operationCount": 7,
-      "triggers": [],
-      "triggerCount": 0,
-      "authType": "api-key",
-      "category": "tools",
-      "integrationType": "ai",
-      "tags": ["llm", "vector-search"],
-      "updatedAt": "2026-12-11"
-    },
-    {
       "type": "enrich_v2",
       "slug": "enrich",
       "name": "Enrich",
