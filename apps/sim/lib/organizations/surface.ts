@@ -19,6 +19,7 @@ import {
   type OrganizationChatAccess,
   projectOrganizationChatAccess,
 } from '@/lib/organizations/chat-access'
+import { hasOrganizationMemberWorkspace } from '@/lib/organizations/queries'
 import { getOrganizationSettingsAccess } from '@/lib/organizations/settings-access'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
@@ -33,6 +34,11 @@ interface OrganizationSurfaceOrganization {
   slug: string
   logo: string | null
   memberCount: number
+  /**
+   * Whether the organization gives members their own workspaces or still has some, retired ones
+   * included. Resolved for administrators only, who are the ones who browse them; false otherwise.
+   */
+  hasMemberWorkspaces: boolean
 }
 
 interface OrganizationSurfaceViewer {
@@ -90,6 +96,7 @@ async function resolveOrganizationSurfaceContext(
       name: organization.name,
       slug: organization.slug,
       logo: organization.logo,
+      memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
     })
     .from(organization)
     .where(eq(organization.id, organizationId))
@@ -105,6 +112,7 @@ async function resolveOrganizationSurfaceContext(
     searchAccess,
     hasEnterprisePlan,
     governanceActive,
+    hasMemberWorkspaces,
   ] = await Promise.all([
     getUserPermissionConfigForOrganization(organizationId),
     db
@@ -128,6 +136,9 @@ async function resolveOrganizationSurfaceContext(
     deployment.hosted && access.isAdmin
       ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
       : Promise.resolve(false),
+    access.isAdmin && !row.memberWorkspacesEnabled
+      ? hasOrganizationMemberWorkspace(organizationId)
+      : Promise.resolve(access.isAdmin),
   ])
   return {
     organization: {
@@ -136,6 +147,7 @@ async function resolveOrganizationSurfaceContext(
       slug: row.slug,
       logo: row.logo ?? null,
       memberCount,
+      hasMemberWorkspaces,
     },
     viewer: {
       role: access.role,

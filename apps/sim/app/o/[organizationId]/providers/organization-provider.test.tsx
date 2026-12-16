@@ -66,7 +66,14 @@ describe('OrganizationProvider', () => {
       features: { ...fallback.features, scim: !fallback.features.scim },
     }
     const context = {
-      organization: { id: 'org-1', name: 'Acme', slug: 'acme', logo: null, memberCount: 1 },
+      organization: {
+        id: 'org-1',
+        name: 'Acme',
+        slug: 'acme',
+        logo: null,
+        memberCount: 1,
+        hasMemberWorkspaces: false,
+      },
       searchAccess: { memberScoped: true, sourceMirrored: true },
       deployment,
     } as unknown as OrganizationSurfaceContext

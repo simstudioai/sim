@@ -56,7 +56,8 @@ export const retiredWorkspaceOperations = {
   }),
 } as const
 
-function deletesAt(retiredAt: Date): Date {
+/** When the daily sweep deletes a workspace retired at `retiredAt`. */
+export function retiredWorkspaceDeletesAt(retiredAt: Date): Date {
   return new Date(retiredAt.getTime() + RETENTION_MS)
 }
 
@@ -219,7 +220,7 @@ export const listRetiredWorkspaces = defineAuthorizedOrganizationUseCase({
                 name,
                 member,
                 retiredAt: retiredAt.toISOString(),
-                deletesAt: deletesAt(retiredAt).toISOString(),
+                deletesAt: retiredWorkspaceDeletesAt(retiredAt).toISOString(),
               },
             ]
           : []
