@@ -14,7 +14,7 @@ import {
 } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { usePathname, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { IdentityTile } from '@/components/identity-tile/identity-tile'
 import type { MyInvitation } from '@/lib/api/contracts/invitations'
 import { describeInvitationAcceptance } from '@/lib/invitations/acceptance-notice'
@@ -75,7 +75,6 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
   const acceptInvitation = useAcceptMyInvitation()
   const declineInvitation = useDeclineMyInvitation()
   const router = useRouter()
-  const pathname = usePathname()
 
   const isBusy = acceptInvitation.isPending || declineInvitation.isPending
 
@@ -237,7 +236,10 @@ export function ViewInvitationsModal({ open, onOpenChange }: ViewInvitationsModa
           onCancel={() => onOpenChange(false)}
           primaryAction={{
             label: 'Verify email',
-            onClick: () => router.push(buildVerifyEmailPath(pathname)),
+            onClick: () =>
+              router.push(
+                buildVerifyEmailPath(`${window.location.pathname}${window.location.search}`)
+              ),
           }}
         />
       ) : invitations.length === 0 ? (

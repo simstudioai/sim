@@ -233,7 +233,9 @@ describe('ViewInvitationsModal', () => {
     }
   )
 
-  it('sends an unverified email to verify and back to this page when invitations are withheld', async () => {
+  it('sends an unverified email to verify and back to this page, query included, when invitations are withheld', async () => {
+    const here = '/workspace/workspace-1/files?folderId=folder-1'
+    window.history.pushState(null, '', here)
     mocks.query.mockReturnValue({
       data: { invitations: [], withheldCount: 2 },
       isPending: false,
@@ -242,7 +244,7 @@ describe('ViewInvitationsModal', () => {
     await renderModal()
     await act(async () => button('Verify email')?.click())
     expect(mockPush).toHaveBeenCalledWith(
-      `/verify?sendCode=true&redirectAfter=${encodeURIComponent('/workspace/workspace-1/home')}`
+      `/verify?sendCode=true&redirectAfter=${encodeURIComponent(here)}`
     )
   })
 })
