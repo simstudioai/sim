@@ -31,7 +31,6 @@ import { CsvTablePreview } from './csv-table-preview'
 import { DocxPreview } from './docx-preview'
 import { type FileCategory, resolveFileCategory } from './file-category'
 import { ImagePreview } from './image-preview'
-import type { PdfDocumentSource } from './pdf-viewer'
 import { PptxPreview } from './pptx-preview'
 import { PreviewPanel } from './preview-panel'
 import {
@@ -58,7 +57,7 @@ const RichMarkdownEditor = dynamic(
 
 /** Formats whose viewer renders the fetched bytes, so a file holding none never renders. */
 const DOCUMENT_CATEGORIES: ReadonlySet<FileCategory> = new Set<FileCategory>([
-  'iframe-previewable',
+  'pdf-previewable',
   'docx-previewable',
   'pptx-previewable',
   'xlsx-previewable',
@@ -252,8 +251,8 @@ function FileViewerContent({
     return <PreviewEmpty />
   }
 
-  if (category === 'iframe-previewable') {
-    return <IframePreview key={file.id} file={file} workspaceId={workspaceId} />
+  if (category === 'pdf-previewable') {
+    return <PdfPreview key={file.id} file={file} workspaceId={workspaceId} />
   }
 
   if (category === 'image-previewable') {
@@ -332,7 +331,7 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   )
 })
 
-const IframePreview = memo(function IframePreview({
+const PdfPreview = memo(function PdfPreview({
   file,
   workspaceId,
 }: {
@@ -342,24 +341,18 @@ const IframePreview = memo(function IframePreview({
   const preview = useDocPreviewBinary(workspaceId, file)
 
   /** One id per buffer: new bytes remount the viewer and clear a caught error, equal bytes do not. */
-  const pdf = useMemo<{ id: string; source: PdfDocumentSource } | null>(
-    () =>
-      preview.data
-        ? { id: generateShortId(), source: { kind: 'buffer', buffer: preview.data } }
-        : null,
-    [preview.data]
-  )
+  const bufferId = useMemo(() => generateShortId(), [preview.data])
 
   const error = resolvePreviewError(preview.error, null)
   if (error) return <PreviewError label='PDF' error={error} />
 
-  if (!pdf) {
+  if (!preview.data) {
     return <div className='relative flex flex-1 overflow-hidden'>{PREVIEW_LOADING_OVERLAY}</div>
   }
 
   return (
-    <PreviewErrorBoundary key={pdf.id} label='PDF'>
-      <PdfViewerCore source={pdf.source} filename={file.name} />
+    <PreviewErrorBoundary key={bufferId} label='PDF'>
+      <PdfViewerCore buffer={preview.data} filename={file.name} />
     </PreviewErrorBoundary>
   )
 })

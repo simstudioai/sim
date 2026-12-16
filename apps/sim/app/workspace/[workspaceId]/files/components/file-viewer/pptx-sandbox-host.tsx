@@ -6,13 +6,19 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { openSimPptxViewer, type SimPptxViewerHandle } from '@/lib/pptx-renderer/sim-pptx-viewer'
 import { PreviewToolbar } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-toolbar'
+import {
+  PREVIEW_ZOOM_MAX,
+  PREVIEW_ZOOM_MIN,
+  zoomPreviewByWheel,
+  zoomPreviewIn,
+  zoomPreviewOut,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-zoom'
 
 const logger = createLogger('PptxSandboxHost')
 
-const ZOOM_MIN = 25
-const ZOOM_MAX = 400
-const ZOOM_STEP = 20
-const ZOOM_WHEEL_SENSITIVITY = 0.005
+/** The viewer takes its zoom in percent. */
+const ZOOM_MIN = PREVIEW_ZOOM_MIN * 100
+const ZOOM_MAX = PREVIEW_ZOOM_MAX * 100
 
 interface PptxSandboxHostProps {
   buffer: ArrayBuffer
@@ -178,7 +184,7 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
     return bindPreviewWheelZoom(container, (event) => {
       const rect = container.getBoundingClientRect()
       void applyZoomAt(
-        zoomPercentRef.current * (1 - event.deltaY * ZOOM_WHEEL_SENSITIVITY),
+        zoomPreviewByWheel(zoomPercentRef.current / 100, event) * 100,
         event.clientX - rect.left,
         event.clientY - rect.top
       )
@@ -188,9 +194,6 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
   async function goToSlide(slideNumber: number) {
     if (!activeHandleRef.current || slideCount <= 0) return
     const clampedSlide = Math.min(Math.max(slideNumber, 1), slideCount)
-    if (zoomPercentRef.current !== 100) {
-      await applyZoomFromCenter(100)
-    }
     setCurrentSlide(clampedSlide)
     await activeHandleRef.current.viewer.goToSlide(clampedSlide - 1)
   }
@@ -215,16 +218,16 @@ export const PptxSandboxHost = memo(function PptxSandboxHost({
             void applyZoomFromCenter(100)
           },
           onZoomOut: () => {
-            void applyZoomFromCenter(zoomPercent - ZOOM_STEP)
+            void applyZoomFromCenter(zoomPreviewOut(zoomPercent / 100) * 100)
           },
           onZoomIn: () => {
-            void applyZoomFromCenter(zoomPercent + ZOOM_STEP)
+            void applyZoomFromCenter(zoomPreviewIn(zoomPercent / 100) * 100)
           },
         }}
       />
       <div
         ref={scrollContainerRef}
-        className='relative flex min-h-0 flex-1 items-start overflow-auto bg-[var(--surface-1)] p-6'
+        className='relative flex min-h-0 flex-1 scroll-pt-6 items-start overflow-auto bg-[var(--surface-1)] p-6'
       >
         <div ref={stageRef} className='mx-auto w-full max-w-[960px]' />
       </div>

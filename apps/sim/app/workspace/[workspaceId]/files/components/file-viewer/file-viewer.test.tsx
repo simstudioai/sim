@@ -8,7 +8,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { FileViewer } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer'
-import type { PdfDocumentSource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-viewer'
 import { PreviewEmpty } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
 
 const { BROKEN_BYTE, pdfRendered, pdfMounted } = vi.hoisted(() => ({
@@ -19,8 +18,8 @@ const { BROKEN_BYTE, pdfRendered, pdfMounted } = vi.hoisted(() => ({
 
 /** pdf.js needs a canvas and a worker; this stand-in reports the bytes it gets and breaks on demand. */
 vi.mock('@/app/workspace/[workspaceId]/files/components/file-viewer/pdf-viewer', () => ({
-  PdfViewerCore: ({ source }: { source: PdfDocumentSource }) => {
-    const byte = source.kind === 'buffer' ? new Uint8Array(source.buffer)[0] : undefined
+  PdfViewerCore: ({ buffer }: { buffer: ArrayBuffer }) => {
+    const byte = new Uint8Array(buffer)[0]
     pdfRendered(byte)
     if (byte === BROKEN_BYTE) throw new Error('broken PDF')
     useEffect(() => {

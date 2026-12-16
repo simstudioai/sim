@@ -70,6 +70,8 @@ export class PptxViewer extends EventTarget {
   private cleanupListMount?: () => void
   private cleanupScrollObserver?: () => void
   private suppressScrollChange = false
+  /** Where the last jump to a slide left the scroll, until the reader moves it. */
+  private jumpScrollTop: number | null = null
   private ensureListSlideMountedFn?: (index: number) => void
   private resizeObserver?: ResizeObserver
   private windowResizeHandler?: () => void
@@ -275,6 +277,8 @@ export class PptxViewer extends EventTarget {
       const { scale, displayWidth, displayHeight } = this.getDisplayMetrics()
       this.renderSingleSlide(scale, displayWidth, displayHeight)
     } else {
+      /** A render in progress has taken the slides down, so there is nothing to scroll to yet. */
+      await this.renderChain
       this.suppressScrollChange = true
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => {
@@ -287,7 +291,8 @@ export class PptxViewer extends EventTarget {
         `[data-slide-index="${this.currentSlide}"]`
       )
       if (targetChild) {
-        targetChild.scrollIntoView(scrollOptions ?? { behavior: 'smooth', block: 'center' })
+        targetChild.scrollIntoView(scrollOptions ?? { behavior: 'instant', block: 'start' })
+        this.jumpScrollTop = this.viewerOptions.scrollContainer?.scrollTop ?? null
       }
     }
   }
@@ -836,6 +841,11 @@ export class PptxViewer extends EventTarget {
         }
 
         if (this.suppressScrollChange) return
+
+        // A slide jumped to near the end of the deck can be unable to fill the viewport, so it stays
+        // current until the reader scrolls.
+        if (ioRoot && ioRoot.scrollTop === this.jumpScrollTop) return
+        this.jumpScrollTop = null
 
         let bestIdx = -1
         let bestRatio = -1
