@@ -1,10 +1,10 @@
 import { createLogger } from '@sim/logger'
-import { isSealed, seal, sealedKeyId, sealingKeyId } from '@sim/security/encryption'
+import { isSealed, seal, sealedKeyId, sealingKeyId, unseal } from '@sim/security/encryption'
 import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
 import { account, mothershipInboxWebhook } from './schema'
-import { openText, sealedTextContext, sealText } from './sealed-text'
+import { sealedTextContext } from './sealed-text'
 
 const logger = createLogger('SealedTextBackfill', { enabled: true, logLevel: 'INFO' })
 
@@ -85,14 +85,16 @@ export async function backfillSealedTextColumn(
    * plaintext it is, so the shape alone never lets a value through.
    */
   const sealStored = (stored: string) => {
-    if (!isSealed(stored)) return sealText(stored, target.context)
-    try {
-      openText(stored, target.context)
-      return stored
-    } catch {
-      return seal(stored, key, target.context)
+    if (isSealed(stored)) {
+      try {
+        unseal(stored, key, target.context)
+        return stored
+      } catch {}
     }
+    return seal(stored, key, target.context)
   }
+  const openStored = (stored: string) =>
+    isSealed(stored) ? unseal(stored, key, target.context) : stored
   const result: SealedTextBackfillResult = {
     scanned: 0,
     pending: 0,
@@ -122,7 +124,7 @@ export async function backfillSealedTextColumn(
         result.foreignKey += 1
         continue
       }
-      const next = mode === 'seal' ? sealStored(row.stored) : openText(row.stored, target.context)
+      const next = mode === 'seal' ? sealStored(row.stored) : openStored(row.stored)
       if (next !== row.stored) changes.push({ id: row.id, stored: row.stored, next })
     }
     result.pending += changes.length

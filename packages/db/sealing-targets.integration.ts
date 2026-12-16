@@ -5,6 +5,7 @@ import { runScriptMigrations } from '@sim/db/script-migrations/index'
 import { runSealingTarget } from '@sim/db/sealing-targets'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { decrypt, sealingKeyId, unseal } from '@sim/security/encryption'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -123,6 +124,34 @@ describe('sealing targets standing in for key-requiring script migrations', () =
     expect(unseal(secret.secret, KEY, 'mothership_inbox_webhook.secret')).toBe('whsec_x')
     expect((await run('id_tokens_and_inbox_secrets', { dryRun: true })).pending).toBe(0)
   })
+
+  it('stops, resumable, when the Shopify domain update waits out its lock timeout', async () => {
+    const shop = generateId()
+    await sql`INSERT INTO account (id, account_id, provider_id, user_id, id_token, created_at, updated_at)
+      VALUES (${shop}, '1', 'shopify', 'u', 'held.myshopify.com', now(), now())`
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`SELECT 1 FROM account WHERE id = ${shop} FOR UPDATE`
+      locked.resolve()
+      await released.promise
+    })
+    try {
+      await locked.promise
+      const stopped = await run('id_tokens_and_inbox_secrets', { stopOnTimeout: true })
+      expect(stopped).toMatchObject({ done: false, stoppedBy: 'lock_timeout' })
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+    expect((await run('id_tokens_and_inbox_secrets', { stopOnTimeout: true })).done).toBe(true)
+  }, 20_000)
 
   it('a dry run may omit the key id and reports it; a write needs the right one', async () => {
     const options = { mode: 'seal' as const, pauseMs: 0 }

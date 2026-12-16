@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
+import { getPostgresCancellationReason, isPostgresBatchTimeout } from '@sim/utils/errors'
 import type { Sql } from 'postgres'
 import {
   encryptLegacyPasswords,
@@ -116,9 +117,16 @@ export async function runSealingTarget(
     result = { target, keyId, done: true, pending, counts }
   } else if (target === 'id_tokens_and_inbox_secrets') {
     const counts: Record<string, unknown> = {}
-    if (mode === 'seal') counts.shopifyDomains = await backfillShopifyTenantDomains(sql, { dryRun })
     result = { target, keyId, done: true, pending: 0, counts }
-    for (const column of [ID_TOKEN_COLUMN, INBOX_SECRET_COLUMN]) {
+    if (mode === 'seal') {
+      try {
+        counts.shopifyDomains = await backfillShopifyTenantDomains(sql, { dryRun })
+      } catch (error) {
+        if (!options.stopOnTimeout || !isPostgresBatchTimeout(error)) throw error
+        result = { ...result, done: false, stoppedBy: getPostgresCancellationReason(error) }
+      }
+    }
+    for (const column of result.done ? [ID_TOKEN_COLUMN, INBOX_SECRET_COLUMN] : []) {
       const columnResult = await backfillSealedTextColumn(sql, column, {
         mode,
         key,
