@@ -40,6 +40,7 @@ beforeAll(async () => {
       id text PRIMARY KEY, organization_id text REFERENCES organization(id) ON DELETE CASCADE
     );
     CREATE TABLE user_stats (user_id text PRIMARY KEY, storage_used_bytes bigint NOT NULL);
+    CREATE TABLE workspace_usage_budget (workspace_id text PRIMARY KEY, organization_id text);
     CREATE TABLE workspace (
       id text PRIMARY KEY, name text, owner_id text, organization_id text, workspace_mode text,
       project_id text NOT NULL REFERENCES project(id) ON DELETE RESTRICT,

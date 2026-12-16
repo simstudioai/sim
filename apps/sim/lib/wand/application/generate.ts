@@ -12,6 +12,7 @@ import {
   checkAttributedUsageLimits,
   resolveBillingAttribution,
   toBillingContext,
+  type UsageLimitScope,
 } from '@/lib/billing/core/attribution'
 import { HostedKeyRequiresPaidPlanError } from '@/lib/billing/core/hosted-key-access'
 import { recordUsage } from '@/lib/billing/core/usage-log'
@@ -349,7 +350,7 @@ export class WandNotConfiguredError extends Error {
 export class WandBillingRefusedError extends Error {
   constructor(
     message: string,
-    readonly scope?: 'actor' | 'payer' | 'member'
+    readonly scope?: UsageLimitScope
   ) {
     super(message)
     this.name = 'WandBillingRefusedError'

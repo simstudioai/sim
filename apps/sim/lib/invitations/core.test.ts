@@ -77,7 +77,7 @@ vi.mock('@/ee/access-requests/lib/invitation-approval', () => ({
   }),
   needsInvitationApproval: () => false,
   lockInvitationApprovalGroups: async () => undefined,
-  workspaceRequiresInvitationApproval: async () => false,
+  invitationNeedsApproval: async () => false,
 }))
 
 vi.mock('@sim/audit', () => auditMock)

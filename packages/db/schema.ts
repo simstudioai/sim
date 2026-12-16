@@ -7723,6 +7723,13 @@ export const usageLog = pgTable(
         table.cost
       )
       .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
+    /**
+     * The budgeted share of a member's usage over a reporting window, which matches rows by
+     * `created_at` rather than by period stamps.
+     */
+    budgetMemberCreatedAtIdx: index('usage_log_budget_member_created_at_idx')
+      .on(table.billingEntityId, table.userId, table.createdAt, table.cost)
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
   })
 )
 

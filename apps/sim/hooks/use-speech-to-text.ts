@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { speechTokenContract } from '@/lib/api/contracts/media/speech'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { arrayBufferToBase64, floatTo16BitPCM } from '@/lib/speech/audio'
 import {
   CHUNK_SEND_INTERVAL_MS,
@@ -43,9 +44,9 @@ interface UseSpeechToTextProps {
   onTranscript: (text: string) => void
   /**
    * Called on a 402 from the token endpoint, with the server's limit message and
-   * whether it was a per-member cap (which only an org admin can raise).
+   * whether only an admin can raise the limit (a per-member cap or a workspace credit budget).
    */
-  onUsageLimitExceeded?: (message?: string, isMemberLimit?: boolean) => void
+  onUsageLimitExceeded?: (message?: string, adminMustRaise?: boolean) => void
   /** Called when a session fails to start, so the click is never a silent no-op. */
   onError?: (error: SpeechToTextError) => void
   /** Attributes the voice-input cost to this workspace for per-member usage. */
@@ -236,9 +237,11 @@ export function useSpeechToText({
       } catch (err) {
         if (generation !== generationRef.current) return false
         if (isApiClientError(err) && err.status === 402) {
-          const isMemberLimit = (err.body as { scope?: string } | null)?.scope === 'member'
           setIsListening(false)
-          onUsageLimitExceededRef.current?.(err.message, isMemberLimit)
+          onUsageLimitExceededRef.current?.(
+            err.message,
+            isAdminRaisedScope((err.body as { scope?: string } | null)?.scope)
+          )
           return false
         }
         throw err instanceof Error ? err : new Error('Failed to get speech token')

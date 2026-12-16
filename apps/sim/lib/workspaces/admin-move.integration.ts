@@ -8,12 +8,14 @@ import {
   outboxEvent,
   permissionAccessRequest,
   permissions,
+  usageLog,
   user,
   userStats,
   workflow,
   workflowBlocks,
   workflowDeploymentVersion,
   workspace,
+  workspaceUsageBudget,
 } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
@@ -21,6 +23,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { recordUsage } from '@/lib/billing/core/usage-log'
 import {
   getWorkspaceMoveOperation,
   getWorkspaceMovePreflight,
@@ -164,6 +167,10 @@ afterAll(async () => {
     await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
   }
   if (organizationIds.length) {
+    await db.delete(usageLog).where(inArray(usageLog.billingEntityId, organizationIds))
+    await db
+      .delete(workspaceUsageBudget)
+      .where(inArray(workspaceUsageBudget.organizationId, organizationIds))
     await db
       .delete(organizationMemberUsageLimit)
       .where(inArray(organizationMemberUsageLimit.organizationId, organizationIds))
@@ -452,5 +459,44 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(capOf(ownCap)).toBe(3)
     expect(capOf(noCap)).toBeNull()
     expect(caps.at(-1)?.userId).toBe(noCap)
+  })
+
+  it('drops the moving workspace’s credit budget, so its usage after the move is unstamped', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const siblingId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    await db.insert(workspaceUsageBudget).values([
+      { workspaceId, organizationId: source.id, usageLimit: '5' },
+      { workspaceId: siblingId, organizationId: source.id, usageLimit: '5' },
+    ])
+
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      expectedOwnerId: source.ownerId,
+      durableOperationId: newOperationId(),
+    })
+
+    const budgets = await db
+      .select({ workspaceId: workspaceUsageBudget.workspaceId })
+      .from(workspaceUsageBudget)
+      .where(inArray(workspaceUsageBudget.workspaceId, [workspaceId, siblingId]))
+    expect(budgets).toEqual([{ workspaceId: siblingId }])
+
+    const now = Date.now()
+    await recordUsage({
+      userId: destination.ownerId,
+      workspaceId,
+      billingEntity: { type: 'organization', id: destination.id },
+      billingPeriod: { start: new Date(now - 86_400_000), end: new Date(now + 86_400_000) },
+      entries: [{ category: 'model', source: 'workflow', description: 'after move', cost: 1 }],
+    })
+    const [row] = await db
+      .select({ stamp: usageLog.budgetWorkspaceId })
+      .from(usageLog)
+      .where(eq(usageLog.workspaceId, workspaceId))
+    expect(row).toEqual({ stamp: null })
   })
 })

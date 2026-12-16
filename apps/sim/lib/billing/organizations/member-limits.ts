@@ -6,16 +6,18 @@ import {
   permissions,
   usageLog,
   workspace,
+  workspaceUsageBudget,
 } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm'
+import { and, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
+import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
-import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
+import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('OrgMemberLimits')
@@ -93,27 +95,7 @@ export async function getOrgMemberUsageLimit(
   executor: DbOrTx = db,
   options: { forUpdate?: boolean } = {}
 ): Promise<OrgMemberUsageLimit> {
-  const memberWhere = and(
-    eq(organizationMemberUsageLimit.organizationId, organizationId),
-    eq(organizationMemberUsageLimit.userId, userId)
-  )
-  let defaultValue: string | null = null
-  let memberRow: { usageLimit: string | null } | undefined
-  if (options.forUpdate) {
-    const [org] = await executor
-      .select({ defaultLimit: organization.defaultMemberUsageLimit })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-      .for('share')
-      .limit(1)
-    defaultValue = org?.defaultLimit ?? null
-    ;[memberRow] = await executor
-      .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
-      .from(organizationMemberUsageLimit)
-      .where(memberWhere)
-      .for('update')
-      .limit(1)
-  } else {
+  if (!options.forUpdate) {
     const [row] = await executor
       .select({
         defaultLimit: organization.defaultMemberUsageLimit,
@@ -121,13 +103,48 @@ export async function getOrgMemberUsageLimit(
         memberLimit: organizationMemberUsageLimit.usageLimit,
       })
       .from(organization)
-      .leftJoin(organizationMemberUsageLimit, memberWhere)
+      .leftJoin(
+        organizationMemberUsageLimit,
+        and(
+          eq(organizationMemberUsageLimit.organizationId, organization.id),
+          eq(organizationMemberUsageLimit.userId, userId)
+        )
+      )
       .where(eq(organization.id, organizationId))
       .limit(1)
-    defaultValue = row?.defaultLimit ?? null
-    memberRow = row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
+    return resolveOrgMemberUsageLimit(
+      row?.defaultLimit ?? null,
+      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
+    )
   }
+  const [org] = await executor
+    .select({ defaultLimit: organization.defaultMemberUsageLimit })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .for('share')
+    .limit(1)
+  const [memberRow] = await executor
+    .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
+    .from(organizationMemberUsageLimit)
+    .where(
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organizationId),
+        eq(organizationMemberUsageLimit.userId, userId)
+      )
+    )
+    .for('update')
+    .limit(1)
+  return resolveOrgMemberUsageLimit(org?.defaultLimit ?? null, memberRow)
+}
 
+/**
+ * The one place the member-cap rules live: the member's own row wins, a null limit on it being
+ * the explicit no-cap override; without a row the organization default applies.
+ */
+function resolveOrgMemberUsageLimit(
+  defaultValue: string | null,
+  memberRow: { usageLimit: string | null } | undefined
+): OrgMemberUsageLimit {
   const defaultLimit = readDollars(defaultValue)
   if (memberRow) {
     const memberLimit = readDollars(memberRow.usageLimit)
@@ -139,6 +156,86 @@ export async function getOrgMemberUsageLimit(
     memberLimit: null,
     defaultLimit,
   }
+}
+
+/** The caps an actor's usage in one workspace answers to (see {@link loadActorUsageCaps}). */
+interface ActorUsageCaps {
+  /** The workspace's monthly credit budget in dollars; null when the workspace has none. */
+  workspaceBudget: { workspaceId: string; limit: number } | null
+  member: OrgMemberUsageLimit
+}
+
+/**
+ * Everything that caps an actor's usage in an organization workspace, in one query: the
+ * workspace's credit budget, the actor's own member cap and the organization default (SIM-1156).
+ * Which budget counts is {@link budgetAppliesTo}, the rule the ledger stamps by. With a budget, the budget alone applies; otherwise the member cap does.
+ */
+export async function loadActorUsageCaps(
+  organizationId: string,
+  workspaceId: string | null,
+  userId: string,
+  executor: DbOrTx = db
+): Promise<ActorUsageCaps> {
+  const [row] = await executor
+    .select({
+      defaultLimit: organization.defaultMemberUsageLimit,
+      memberRowId: organizationMemberUsageLimit.id,
+      memberLimit: organizationMemberUsageLimit.usageLimit,
+      budgetWorkspaceId: workspaceUsageBudget.workspaceId,
+      budgetLimit: workspaceUsageBudget.usageLimit,
+    })
+    .from(organization)
+    .leftJoin(
+      workspaceUsageBudget,
+      workspaceId === null ? sql`false` : budgetAppliesTo(workspaceId, organization.id)
+    )
+    .leftJoin(
+      organizationMemberUsageLimit,
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organization.id),
+        eq(organizationMemberUsageLimit.userId, userId)
+      )
+    )
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+
+  const budgetLimit = readDollars(row?.budgetLimit ?? null)
+  return {
+    workspaceBudget:
+      row?.budgetWorkspaceId && budgetLimit !== null
+        ? { workspaceId: row.budgetWorkspaceId, limit: budgetLimit }
+        : null,
+    member: resolveOrgMemberUsageLimit(
+      row?.defaultLimit ?? null,
+      row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
+    ),
+  }
+}
+
+/**
+ * A workspace budget's usage in one budget month (dollars): the rows stamped with that workspace
+ * and billed to the organization, by creation time. Index-only over
+ * `usage_log_budget_workspace_created_at_idx`.
+ */
+export async function getWorkspaceBudgetUsage(
+  organizationId: string,
+  workspaceId: string,
+  month: { start: Date; end: Date }
+): Promise<number> {
+  const [row] = await readLedgerBounded(db, (tx) =>
+    tx
+      .select({ cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)` })
+      .from(usageLog)
+      .where(
+        and(
+          eq(usageLog.budgetWorkspaceId, workspaceId),
+          eq(usageLog.billingEntityId, organizationId),
+          gte(usageLog.createdAt, month.start),
+          lt(usageLog.createdAt, month.end)
+        )
+      )
+  )
+  return Number.parseFloat(row?.cost ?? '0')
 }
 
 /**
@@ -219,22 +316,47 @@ export async function setOrgDefaultMemberUsageLimit(
 }
 
 /**
- * Sums an actor's usage against an immutable organization attribution snapshot
+ * Sums an actor's member-cap usage against an immutable organization attribution snapshot
  * plus disjoint legacy rows that predate billing attribution.
  *
  * New rows use the captured organization and period directly. Legacy rows with
  * null billing attribution may use the workspace join only after that workspace
  * was assigned to the organization. The branches are disjoint, so an attributed
  * row can never be counted again through mutable workspace ownership.
+ *
+ * Rows stamped with a workspace budget counted against that budget, not the member cap, so their
+ * sum is subtracted (SIM-1156). Only organization-attributed rows are ever stamped, so they all
+ * fall in the first branch and are subtracted exactly once. Subtracting, rather than filtering
+ * the main sum on the stamp, keeps both sums index-only: the stamp is not in the main index, and
+ * the stamped sum reads `usage_log_budget_member_period_idx`.
  */
 export async function getOrgMemberUsageForBillingPeriod(
   organizationId: string,
   userId: string,
   billingPeriod: UsageQueryPeriod
 ): Promise<number> {
+  const periodMatch =
+    billingPeriod.source === 'reporting'
+      ? and(gte(usageLog.createdAt, billingPeriod.start), lt(usageLog.createdAt, billingPeriod.end))
+      : and(
+          eq(usageLog.billingPeriodStart, billingPeriod.start),
+          eq(usageLog.billingPeriodEnd, billingPeriod.end)
+        )
+  const budgetedCost = sql<string>`(
+    SELECT COALESCE(SUM(${usageLog.cost}), 0) FROM ${usageLog}
+    WHERE ${and(
+      eq(usageLog.billingEntityId, organizationId),
+      eq(usageLog.userId, userId),
+      periodMatch,
+      isNotNull(usageLog.budgetWorkspaceId)
+    )}
+  )`
   const [row] = await readLedgerBounded(db, (tx) =>
     tx
-      .select({ cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)` })
+      .select({
+        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        budgetedCost,
+      })
       .from(usageLog)
       .leftJoin(workspace, eq(workspace.id, usageLog.workspaceId))
       .where(
@@ -244,16 +366,14 @@ export async function getOrgMemberUsageForBillingPeriod(
             ? [
                 eq(usageLog.billingEntityType, 'organization'),
                 eq(usageLog.billingEntityId, organizationId),
-                gte(usageLog.createdAt, billingPeriod.start),
-                lt(usageLog.createdAt, billingPeriod.end),
+                periodMatch,
               ]
             : [
                 or(
                   and(
                     eq(usageLog.billingEntityType, 'organization'),
                     eq(usageLog.billingEntityId, organizationId),
-                    eq(usageLog.billingPeriodStart, billingPeriod.start),
-                    eq(usageLog.billingPeriodEnd, billingPeriod.end)
+                    periodMatch
                   ),
                   and(
                     isNull(usageLog.billingEntityType),
@@ -272,7 +392,9 @@ export async function getOrgMemberUsageForBillingPeriod(
       )
   )
 
-  return Number.parseFloat(row?.cost ?? '0')
+  return toNumber(
+    Decimal.max(0, toDecimal(row?.cost ?? '0').minus(toDecimal(row?.budgetedCost ?? '0')))
+  )
 }
 
 /**
