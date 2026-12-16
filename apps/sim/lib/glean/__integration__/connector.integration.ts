@@ -608,10 +608,10 @@ describe('meetings', () => {
   })
 
   it('does not take a page for empty when Glean leaves out the text it has', async () => {
-    glean.artifacts = [{ ...notesPart(), text: 'Paint. '.repeat(10), pageless: true }]
+    glean.artifacts = [{ ...notesPart(), text: '?', pageless: true }]
     glean.transcripts = [transcript([NOTES])]
     glean.overrides.set('get_artifact_version', () =>
-      toolText(`artifactId: ${NOTES}\ntype: scribe\nversion: 1`)
+      toolText(`artifactId: ${NOTES}\nname: Harbour review\ntype: scribe\nversion: 1`)
     )
     const session = openSession()
     const [ref] = (await session.discover('meeting', {})).refs

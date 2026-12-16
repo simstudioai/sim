@@ -79,6 +79,11 @@ export const toolText = (value: string, extra: object[] = []) => ({
 })
 export const toolFailure = (message: string) => ({ ...toolText(message), isError: true })
 
+function pageSize(title: string, text: string | undefined): number {
+  if (text === undefined) return 0
+  return title.length + 20 + (text === '' ? 0 : text.length + 2)
+}
+
 export class FakeGlean {
   artifacts: FakeArtifact[] = []
   transcripts: FakeTranscript[] = []
@@ -249,7 +254,7 @@ export class FakeGlean {
             `artifactId: ${artifact.id}`,
             `versions[${versions.length}]:`,
             ...versions.flatMap(({ created, updated, text, untouched }, index) => [
-              `  - contentSize: ${text === undefined ? 0 : text.length + artifact.title.length + 22}`,
+              `  - contentSize: ${pageSize(artifact.title, text)}`,
               `    createdAt: ${quote(created)}`,
               `    updatedAt: ${quote(updated)}`,
               '    createdBy:',

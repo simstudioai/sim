@@ -24,8 +24,11 @@ const TEXT_TYPES: ReadonlySet<string | undefined> = new Set([
   'podcast',
 ])
 
-/** Glean counts the title and a little more in a page's size. An empty page has no more than this. */
-const EMPTY_PAGE_OVERHEAD = 64
+/**
+ * A page's size is its title's, 20 more, and with any text that text's and 2 more. So this is less
+ * than a page with a single letter has, and losing a short note is worse than refusing a page.
+ */
+const EMPTY_PAGE_OVERHEAD = 21
 
 const ARTIFACT_ID = /^[\w-]+$/
 const ARTIFACT_PATH = /^\/library\/([\w-]+)\/?$/
@@ -190,7 +193,9 @@ async function readVersion(
     throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: artifactId')
   }
   const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
-  const emptySize = Buffer.byteLength(fields.name ?? '') + EMPTY_PAGE_OVERHEAD
+  // In JSON, since a size that counts escaped characters is larger.
+  const title = JSON.stringify(fields.name ?? '').slice(1, -1)
+  const emptySize = Buffer.byteLength(title) + EMPTY_PAGE_OVERHEAD
   const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= emptySize
   const withoutRule = isEmpty ? '' : undefined
   const content = rule === -1 ? withoutRule : text.slice(1, rule).replace(/\n$/, '')
