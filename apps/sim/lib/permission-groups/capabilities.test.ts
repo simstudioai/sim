@@ -55,6 +55,22 @@ describe('computer use capability rule', () => {
   })
 })
 
+describe('workspace invitation capability rule', () => {
+  const workspace = CAPABILITY_RULES['invitations.workspace']
+  const send = CAPABILITY_RULES['invitations.send']
+
+  it('lets a group that withholds invitations still invite when each one needs approval', () => {
+    const approval = configWith({ disableInvitations: true, invitationApproval: 'required' })
+    expect(workspace.deniedBy(approval)).toBe(false)
+    expect(send.deniedBy(approval)).toBe(true)
+  })
+
+  it('withholds workspace invitations when they are withheld and need no approval', () => {
+    expect(workspace.deniedBy(configWith({ disableInvitations: true }))).toBe(true)
+    expect(workspace.deniedBy(configWith({ invitationApproval: 'required' }))).toBe(false)
+  })
+})
+
 describe('OAuth app capability rule', () => {
   const client = CAPABILITY_RULES['oauth_apps.client']
   const claude = 'https://claude.ai/api/mcp/auth_callback'

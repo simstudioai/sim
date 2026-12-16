@@ -1,0 +1,994 @@
+import type { SessionPrincipal } from '@sim/auth/principal'
+import { db } from '@sim/db'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
+import {
+  apiKey,
+  auditLog,
+  invitation,
+  invitationWorkspaceGrant,
+  member,
+  organization,
+  organizationAccessRequestSettings,
+  organizationApiKey,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
+  outboxEvent,
+  permissionAccessRequest,
+  permissionGroup,
+  permissionGroupWorkspace,
+  permissions,
+  scimConnection,
+  scimGroupMapping,
+  scimUser,
+  user,
+  userStats,
+  workspace,
+} from '@sim/db/schema'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
+import { generateId, generateShortId } from '@sim/utils/id'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashApiKey } from '@/lib/api-key/crypto'
+import {
+  removeUserFromOrganization,
+  transferUserBetweenOrganizations,
+} from '@/lib/billing/organizations/membership'
+import { resendInvitation } from '@/lib/invitations/application/manage-invitation'
+import { sendInvitationBatch } from '@/lib/invitations/application/send-invitation-batch'
+import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
+import { POST as resolveRoute } from '@/app/api/v2/organizations/[organizationId]/access-requests/[requestId]/resolve/route'
+import { POST as inviteRoute } from '@/app/api/v2/workspaces/[workspaceId]/invitations/route'
+import {
+  cancelAccessRequest,
+  listOrganizationAccessRequests,
+} from '@/ee/access-requests/lib/application/requests'
+import {
+  previewAccessRequest,
+  resolveAccessRequest,
+} from '@/ee/access-requests/lib/application/review'
+import { expirePendingAccessRequests } from '@/ee/access-requests/lib/expiry'
+import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/lib/notification-events'
+import { addGroupMember, insertScimGroup } from '@/ee/scim/lib/repository/groups'
+
+const { sendEmail, groupRequiresInvitationApproval } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  groupRequiresInvitationApproval: vi.fn(),
+}))
+
+/** The batch's approval read, real unless a test stages a change between selection and write. */
+vi.mock('@/ee/access-requests/lib/application/membership-requests', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('@/ee/access-requests/lib/application/membership-requests')
+    >()
+  groupRequiresInvitationApproval.mockImplementation(original.groupRequiresInvitationApproval)
+  return { ...original, groupRequiresInvitationApproval }
+})
+
+/** Counts the invitation emails each test sends, delivering them as usual. */
+vi.mock('@/lib/messaging/email/mailer', async (importOriginal) => {
+  const mailer = await importOriginal<typeof import('@/lib/messaging/email/mailer')>()
+  sendEmail.mockImplementation(mailer.sendEmail)
+  return { ...mailer, sendEmail }
+})
+
+/** Self-hosted with Access Control on, so groups govern without a subscription. */
+vi.mock('@/lib/core/config/env-flags', () => ({
+  ...envFlagsMock,
+  isAccessControlEnabled: true,
+  isScimEnabled: true,
+}))
+
+const USER_NAMES = [
+  'orgOwner',
+  'orgAdmin',
+  'wsAdmin',
+  'wsAdmin2',
+  'target',
+  'managed',
+  'outsider',
+] as const
+type UserName = (typeof USER_NAMES)[number]
+const ORG_MEMBERS: readonly UserName[] = USER_NAMES.filter((name) => name !== 'outsider')
+const APPROVAL_CONFIG = {
+  disableInvitations: true,
+  invitationApproval: 'required',
+  deniedAccessRequests: ['feature:disableInvitations'],
+}
+
+function newFixture() {
+  return {
+    orgId: generateId(),
+    otherOrgId: generateId(),
+    groupId: generateId(),
+    openGroupId: generateId(),
+    scimConnectionId: generateId(),
+    workspaceIds: { main: generateId(), second: generateId() },
+    users: Object.fromEntries(USER_NAMES.map((name) => [name, generateId()])) as Record<
+      UserName,
+      string
+    >,
+    wsAdminKey: `sk-sim-fixture-${generateId()}`,
+    reviewKey: `sk-sim-org-${generateShortId(24)}`,
+    reviewKeyId: generateId(),
+  }
+}
+
+let f = newFixture()
+
+const emailOf = (name: UserName) => `${f.users[name]}@invite-approval.test`
+const session = (name: UserName): SessionPrincipal => ({
+  kind: 'session',
+  userId: f.users[name],
+  sessionId: `fixture-${f.users[name]}`,
+})
+
+async function seed() {
+  const { users, workspaceIds } = f
+  const now = new Date()
+  await db.insert(user).values(
+    USER_NAMES.map((name) => ({
+      id: users[name],
+      name: `Fixture ${name}`,
+      email: emailOf(name),
+      normalizedEmail: emailOf(name),
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db
+    .insert(userStats)
+    .values(Object.values(users).map((id) => ({ id: generateId(), userId: id })))
+  await db.insert(organization).values([
+    { id: f.orgId, name: 'Approval fixture', slug: `approval-${f.orgId}`, createdAt: now },
+    { id: f.otherOrgId, name: 'Other fixture', slug: `approval-${f.otherOrgId}`, createdAt: now },
+  ])
+  await db.insert(member).values(
+    ORG_MEMBERS.map((name) => ({
+      id: generateId(),
+      userId: users[name],
+      organizationId: f.orgId,
+      role: name === 'orgOwner' ? 'owner' : name === 'orgAdmin' ? 'admin' : 'member',
+    }))
+  )
+  await insertWorkspaceFixture(
+    db,
+    [workspaceIds.main, workspaceIds.second].map((id) => ({
+      id,
+      name: id === workspaceIds.main ? 'Main' : 'Second',
+      ownerId: users.orgOwner,
+      billedAccountUserId: users.orgOwner,
+      organizationId: f.orgId,
+      workspaceMode: 'organization' as const,
+      allowPersonalApiKeys: true,
+    }))
+  )
+  const grant = (name: UserName, scope: string) => ({
+    id: generateId(),
+    userId: users[name],
+    entityType: 'workspace',
+    entityId: scope,
+    permissionType: 'admin' as const,
+  })
+  await db
+    .insert(permissions)
+    .values([
+      grant('wsAdmin', workspaceIds.main),
+      grant('wsAdmin', workspaceIds.second),
+      grant('wsAdmin2', workspaceIds.main),
+    ])
+  await db.insert(permissionGroup).values({
+    id: f.groupId,
+    organizationId: f.orgId,
+    name: 'Everyone',
+    config: APPROVAL_CONFIG,
+    createdBy: users.orgOwner,
+    isDefault: true,
+  })
+  await db.insert(apiKey).values({
+    id: generateId(),
+    userId: users.wsAdmin,
+    name: 'Approval fixture',
+    key: f.wsAdminKey,
+    keyHash: hashApiKey(f.wsAdminKey),
+    type: 'personal',
+  })
+  await db.insert(organizationApiKey).values({
+    id: f.reviewKeyId,
+    organizationId: f.orgId,
+    name: 'Review bot',
+    keyHash: hashApiKey(f.reviewKey),
+    displayKey: 'sk-sim-org-...fixt',
+    scopes: ['access-requests:review'] satisfies OrganizationApiKeyScope[],
+  })
+}
+
+async function cleanup() {
+  const userIds = Object.values(f.users)
+  const workspaceIds = Object.values(f.workspaceIds)
+  const organizationIds = [f.orgId, f.otherOrgId]
+  await db.delete(auditLog).where(inArray(auditLog.workspaceId, workspaceIds))
+  await db
+    .delete(organizationWebhookEvent)
+    .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+  await db
+    .delete(permissionAccessRequest)
+    .where(inArray(permissionAccessRequest.organizationId, organizationIds))
+  await db.delete(invitation).where(inArray(invitation.organizationId, organizationIds))
+  await db.delete(apiKey).where(inArray(apiKey.userId, userIds))
+  await db
+    .delete(organizationApiKey)
+    .where(inArray(organizationApiKey.organizationId, organizationIds))
+  await db
+    .delete(permissions)
+    .where(
+      and(eq(permissions.entityType, 'workspace'), inArray(permissions.entityId, workspaceIds))
+    )
+  await db.delete(permissionGroup).where(inArray(permissionGroup.organizationId, organizationIds))
+  await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
+  await db.delete(scimConnection).where(eq(scimConnection.id, f.scimConnectionId))
+  await db
+    .delete(organizationAccessRequestSettings)
+    .where(inArray(organizationAccessRequestSettings.organizationId, organizationIds))
+  await db.delete(member).where(inArray(member.organizationId, organizationIds))
+  await db.delete(organization).where(inArray(organization.id, organizationIds))
+  await db.delete(userStats).where(inArray(userStats.userId, userIds))
+  await db.delete(user).where(inArray(user.id, userIds))
+}
+
+function invite(
+  inviter: UserName,
+  invitees: UserName[] | string[],
+  options: { workspaceIds?: string[]; permission?: 'admin' | 'write' | 'read' } = {}
+) {
+  return sendInvitationBatch.execute({
+    principal: session(inviter),
+    input: {
+      workspaceIds: options.workspaceIds ?? [f.workspaceIds.main],
+      emails: invitees.map((name) =>
+        (USER_NAMES as readonly string[]).includes(name) ? emailOf(name as UserName) : name
+      ),
+      permission: options.permission ?? 'write',
+    },
+  })
+}
+
+async function inviteViaV2(invitees: UserName[]) {
+  const request = new NextRequest(
+    `http://localhost/api/v2/workspaces/${f.workspaceIds.main}/invitations`,
+    {
+      method: 'POST',
+      headers: new Headers({
+        'x-forwarded-for': '127.0.0.1',
+        'X-API-Key': f.wsAdminKey,
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify({ emails: invitees.map(emailOf), permission: 'write' }),
+    }
+  )
+  const response = await inviteRoute(request, {
+    params: Promise.resolve({ workspaceId: f.workspaceIds.main }),
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+async function resolveWithKey(requestId: string, decision: Record<string, unknown>) {
+  const request = new NextRequest(
+    `http://localhost/api/v2/organizations/${f.orgId}/access-requests/${requestId}/resolve`,
+    {
+      method: 'POST',
+      headers: new Headers({
+        'x-forwarded-for': '127.0.0.1',
+        'X-API-Key': f.reviewKey,
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify(decision),
+    }
+  )
+  const response = await resolveRoute(request, {
+    params: Promise.resolve({ organizationId: f.orgId, requestId }),
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+function preview(requestId: string, reviewer: UserName = 'orgAdmin') {
+  return previewAccessRequest.execute({
+    principal: session(reviewer),
+    input: { organizationId: f.orgId, requestId },
+  })
+}
+
+function resolve(
+  requestId: string,
+  decision:
+    | { action: 'apply'; expectedFingerprint: string; permission?: 'admin' | 'write' | 'read' }
+    | { action: 'decline'; reason: string },
+  reviewer: UserName = 'orgAdmin'
+) {
+  return resolveAccessRequest.execute({
+    principal: session(reviewer),
+    input: { organizationId: f.orgId, requestId, decision },
+  })
+}
+
+async function requestsFor(name: UserName) {
+  return db
+    .select()
+    .from(permissionAccessRequest)
+    .where(
+      and(
+        eq(permissionAccessRequest.organizationId, f.orgId),
+        eq(permissionAccessRequest.requesterId, f.users[name])
+      )
+    )
+}
+
+async function roleOf(name: UserName, scope = f.workspaceIds.main) {
+  const [row] = await db
+    .select({ role: permissions.permissionType })
+    .from(permissions)
+    .where(
+      and(
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, scope),
+        eq(permissions.userId, f.users[name])
+      )
+    )
+  return row?.role ?? null
+}
+
+async function decidedEvents(requestId: string) {
+  const rows = await db
+    .select({ payload: outboxEvent.payload })
+    .from(outboxEvent)
+    .where(eq(outboxEvent.eventType, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT))
+  return rows.filter((row) => (row.payload as { requestId?: string }).requestId === requestId)
+}
+
+/** Subscribes an endpoint to the access request events, so emitting them records them. */
+async function subscribeToAccessRequestEvents() {
+  await db.insert(organizationWebhookEndpoint).values({
+    id: generateId(),
+    organizationId: f.orgId,
+    url: 'https://hooks.example.test/sim',
+    eventTypes: ['access_request.created', 'access_request.resolved'],
+    encryptedSecret: 'not-read-by-these-tests',
+  })
+}
+
+async function accessRequestEvents(type: 'access_request.created' | 'access_request.resolved') {
+  const rows = await db
+    .select({ payload: organizationWebhookEvent.payload })
+    .from(organizationWebhookEvent)
+    .where(
+      and(
+        eq(organizationWebhookEvent.organizationId, f.orgId),
+        eq(organizationWebhookEvent.type, type)
+      )
+    )
+  return rows.map(
+    ({ payload }) => (payload as { data: { accessRequest: Record<string, unknown> } }).data
+  )
+}
+
+async function setGroupConfig(config: Record<string, unknown>) {
+  await db.update(permissionGroup).set({ config }).where(eq(permissionGroup.id, f.groupId))
+}
+
+async function fileForTarget() {
+  const result = await invite('wsAdmin', ['target'])
+  expect(result.requested).toHaveLength(1)
+  return result.requested[0].requestId
+}
+
+describe('workspace invitations that need approval, against PostgreSQL', () => {
+  beforeEach(async () => {
+    f = newFixture()
+    await seed()
+  })
+
+  afterEach(cleanup)
+
+  afterAll(async () => {
+    await db.$client.end()
+  })
+
+  it('turns an invitation from the dialog into one pending request and no access', async () => {
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result).toMatchObject({
+      success: true,
+      successful: [],
+      added: [],
+      failed: [],
+      requested: [{ email: emailOf('target'), workspaceId: f.workspaceIds.main }],
+    })
+    const [request] = await requestsFor('target')
+    expect(request).toMatchObject({
+      status: 'pending',
+      workspaceId: f.workspaceIds.main,
+      targetKey: 'workspace_membership:member',
+      target: { kind: 'workspace_membership', id: 'member', permission: 'write' },
+      filedByKind: 'user',
+      filedByUserId: f.users.wsAdmin,
+    })
+    expect(request.expiresAt?.getTime()).toBeGreaterThan(Date.now() + 29 * 24 * 60 * 60 * 1000)
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('turns a v2 invitation into a pending request and no access', async () => {
+    const response = await inviteViaV2(['target'])
+
+    expect(response).toMatchObject({
+      status: 200,
+      body: { data: { requested: [{ email: emailOf('target'), alreadyPending: false }] } },
+    })
+    expect(await requestsFor('target')).toMatchObject([{ status: 'pending' }])
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('refuses someone outside the organization by address, with no invitation or request', async () => {
+    const result = await invite('wsAdmin', ['outsider', 'stranger@invite-approval.test'])
+
+    expect(result.failed).toEqual([
+      {
+        email: emailOf('outsider'),
+        error: `${emailOf('outsider')} isn't in your organization yet. Ask an organization admin to invite them.`,
+      },
+      {
+        email: 'stranger@invite-approval.test',
+        error:
+          "stranger@invite-approval.test isn't in your organization yet. Ask an organization admin to invite them.",
+      },
+    ])
+    expect(await requestsFor('outsider')).toHaveLength(0)
+    expect(
+      await db.select().from(invitation).where(eq(invitation.organizationId, f.orgId))
+    ).toHaveLength(0)
+  })
+
+  it('still refuses withheld invitations that need no approval, and organization-level invitations', async () => {
+    await setGroupConfig({ disableInvitations: true })
+
+    await expect(invite('wsAdmin', ['target'])).rejects.toThrow(
+      'not allowed based on your permission group'
+    )
+    await setGroupConfig(APPROVAL_CONFIG)
+    await expect(
+      sendInvitationBatch.execute({
+        principal: session('orgAdmin'),
+        input: { workspaceIds: [], organizationId: f.orgId, emails: [emailOf('outsider')] },
+      })
+    ).rejects.toThrow('not allowed based on your permission group')
+    expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('lets an organization admin add an existing member directly, without a request', async () => {
+    const result = await invite('orgAdmin', ['target'])
+
+    expect(result).toMatchObject({ added: [emailOf('target')], requested: [], failed: [] })
+    expect(result.invitations).toMatchObject([
+      {
+        email: emailOf('target'),
+        instantAdd: true,
+        outcome: 'added',
+        workspaceIds: [f.workspaceIds.main],
+      },
+    ])
+    expect(await roleOf('target')).toBe('write')
+    expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('refuses an organization admin adding a member once approval is turned off mid-batch', async () => {
+    await setGroupConfig({ disableInvitations: true })
+    /** Selection still sees approval; the write transaction reads the group as it now is. */
+    groupRequiresInvitationApproval.mockResolvedValueOnce(true)
+
+    const result = await invite('orgAdmin', ['target'])
+
+    expect(result).toMatchObject({
+      added: [],
+      requested: [],
+      failed: [
+        {
+          email: emailOf('target'),
+          error: "Sending invitations is not available under your organization's permission group",
+        },
+      ],
+    })
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('refuses a direct add through the dialog once approval is turned on mid-batch', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    /** Selection still sees no approval; the write transaction reads the group as it now is. */
+    groupRequiresInvitationApproval.mockResolvedValueOnce(false)
+
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result).toMatchObject({
+      added: [],
+      requested: [],
+      failed: [
+        {
+          email: emailOf('target'),
+          error:
+            'Your organization now requires approval for invitations. Send the invitation again.',
+        },
+      ],
+    })
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('stops a personal API key filing once the workspace stops allowing personal keys', async () => {
+    groupRequiresInvitationApproval.mockImplementationOnce(async () => {
+      await db
+        .update(workspace)
+        .set({ allowPersonalApiKeys: false })
+        .where(eq(workspace.id, f.workspaceIds.main))
+      return true
+    })
+
+    const response = await inviteViaV2(['target'])
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.requested).toEqual([])
+    expect(response.body.data.failed).toHaveLength(1)
+    expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('still refuses an organization admin inviting someone outside the organization', async () => {
+    const result = await invite('orgAdmin', ['outsider'])
+
+    expect(result).toMatchObject({
+      requested: [],
+      added: [],
+      successful: [],
+      failed: [
+        {
+          email: emailOf('outsider'),
+          error: 'Invitations are not allowed based on your permission group settings',
+        },
+      ],
+    })
+    expect(
+      await db.select().from(invitation).where(eq(invitation.organizationId, f.orgId))
+    ).toHaveLength(0)
+  })
+
+  it('sends an organization admin one invitation for an outsider across approval and other workspaces', async () => {
+    await setGroupConfig({ invitationApproval: 'required' })
+    await db.insert(permissionGroup).values({
+      id: f.openGroupId,
+      organizationId: f.orgId,
+      name: 'Open',
+      config: {},
+      createdBy: f.users.orgOwner,
+    })
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: f.openGroupId,
+      workspaceId: f.workspaceIds.second,
+      organizationId: f.orgId,
+    })
+    sendEmail.mockClear()
+
+    const result = await invite('orgAdmin', ['outsider'], {
+      workspaceIds: [f.workspaceIds.main, f.workspaceIds.second],
+    })
+
+    expect(result).toMatchObject({
+      successful: [emailOf('outsider')],
+      added: [],
+      failed: [],
+      requested: [],
+    })
+    expect(result.invitations).toHaveLength(1)
+    const sent = await db
+      .select({ id: invitation.id })
+      .from(invitation)
+      .where(eq(invitation.organizationId, f.orgId))
+    expect(sent).toHaveLength(1)
+    const grants = await db
+      .select({ workspaceId: invitationWorkspaceGrant.workspaceId })
+      .from(invitationWorkspaceGrant)
+      .where(eq(invitationWorkspaceGrant.invitationId, sent[0].id))
+    expect(grants.map((grant) => grant.workspaceId).sort()).toEqual(
+      [f.workspaceIds.main, f.workspaceIds.second].sort()
+    )
+    expect(sendEmail).toHaveBeenCalledOnce()
+  })
+
+  it('refuses resending an invitation sent before approval was required', async () => {
+    await setGroupConfig({})
+    const sent = await invite('wsAdmin', ['outsider'])
+    expect(sent.successful).toEqual([emailOf('outsider')])
+    await setGroupConfig({ invitationApproval: 'required' })
+
+    await expect(
+      resendInvitation.execute({
+        principal: session('wsAdmin'),
+        input: { invitationId: sent.invitations[0].id, workspaceId: f.workspaceIds.main },
+      })
+    ).rejects.toThrow('now need an organization admin’s approval')
+  })
+
+  it('lets the inviter withdraw their request while they are still a workspace admin', async () => {
+    const requestId = await fileForTarget()
+    const withdraw = (name: UserName) =>
+      cancelAccessRequest.execute({
+        principal: session(name),
+        input: { scope: { kind: 'workspace', workspaceId: f.workspaceIds.main }, requestId },
+      })
+    await db
+      .update(permissions)
+      .set({ permissionType: 'write' })
+      .where(
+        and(eq(permissions.userId, f.users.wsAdmin), eq(permissions.entityId, f.workspaceIds.main))
+      )
+
+    await expect(withdraw('wsAdmin')).rejects.toThrow('Only an admin of the workspace')
+    await db
+      .update(permissions)
+      .set({ permissionType: 'admin' })
+      .where(
+        and(eq(permissions.userId, f.users.wsAdmin), eq(permissions.entityId, f.workspaceIds.main))
+      )
+    const withdrawn = await withdraw('wsAdmin')
+
+    expect(withdrawn.request.status).toBe('cancelled')
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('closes an expired request as expired when an admin declines it', async () => {
+    const requestId = await fileForTarget()
+    await db
+      .update(permissionAccessRequest)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(permissionAccessRequest.id, requestId))
+
+    const declined = await resolve(requestId, { action: 'decline', reason: 'No' })
+
+    expect(declined.request).toMatchObject({
+      status: 'closed',
+      decisionReason: 'Expired after 30 days',
+    })
+  })
+
+  it('leaves expired requests out of the pending cap', async () => {
+    await db.insert(permissionAccessRequest).values(
+      Array.from({ length: 100 }, (_, index) => ({
+        id: generateId(),
+        organizationId: f.orgId,
+        requesterId: f.users.target,
+        workspaceId: f.workspaceIds.second,
+        scopeKey: `workspace:expired-${index}`,
+        targetKey: 'workspace_membership:member',
+        target: { kind: 'workspace_membership', id: 'member', permission: 'read' },
+        targetLabel: 'Join Second',
+        membershipId: 'stale',
+        createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() - 60_000),
+      }))
+    )
+
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result.failed).toEqual([])
+    expect(result.requested).toHaveLength(1)
+  })
+
+  it('leaves a request this version cannot read out of the queue instead of failing it', async () => {
+    const requestId = await fileForTarget()
+    await db.insert(permissionAccessRequest).values({
+      id: generateId(),
+      organizationId: f.orgId,
+      requesterId: f.users.wsAdmin2,
+      scopeKey: `organization:${f.orgId}`,
+      targetKey: 'future_kind:x',
+      target: { kind: 'future_kind', id: 'x' },
+      targetLabel: 'From a newer version',
+      membershipId: 'future',
+    })
+
+    const queue = await listOrganizationAccessRequests.execute({
+      principal: session('orgAdmin'),
+      input: { organizationId: f.orgId, limit: 10, offset: 0 },
+    })
+
+    expect(queue.requests.map((request) => request.id)).toEqual([requestId])
+  })
+
+  it('returns the pending request to a second admin inviting the same person, and to a concurrent one', async () => {
+    const [first, concurrent] = await Promise.all([
+      invite('wsAdmin', ['target']),
+      invite('wsAdmin2', ['target']),
+    ])
+    const again = await invite('wsAdmin2', ['target'], { permission: 'admin' })
+
+    const ids = [first, concurrent, again].map((result) => result.requested[0].requestId)
+    expect(new Set(ids).size).toBe(1)
+    expect([first, concurrent].map((result) => result.requested[0].alreadyPending).sort()).toEqual([
+      false,
+      true,
+    ])
+    expect(again.requested[0].alreadyPending).toBe(true)
+    expect(await requestsFor('target')).toHaveLength(1)
+  })
+
+  it('refuses the filer and the requester resolving the request', async () => {
+    const requestId = await fileForTarget()
+    await db
+      .update(member)
+      .set({ role: 'admin' })
+      .where(
+        and(
+          eq(member.organizationId, f.orgId),
+          inArray(member.userId, [f.users.wsAdmin, f.users.target])
+        )
+      )
+
+    const filerView = await preview(requestId, 'wsAdmin')
+    expect(filerView).toMatchObject({ canApply: false })
+    await expect(
+      resolve(requestId, { action: 'apply', expectedFingerprint: filerView.fingerprint }, 'wsAdmin')
+    ).rejects.toThrow('Another organization admin must resolve')
+    await expect(
+      resolve(requestId, { action: 'decline', reason: 'Mine' }, 'target')
+    ).rejects.toThrow('Another organization admin must resolve')
+    expect(await requestsFor('target')).toMatchObject([{ status: 'pending' }])
+  })
+
+  it('applies a lowered permission, refuses a raised one, and tells the invitee as an invitation would', async () => {
+    const requestId = await fileForTarget()
+    const view = await preview(requestId)
+    expect(view).toMatchObject({
+      resolutionKind: 'workspace_membership',
+      canApply: true,
+      membership: {
+        workspace: { id: f.workspaceIds.main, name: 'Main' },
+        requestedPermission: 'write',
+        currentPermission: null,
+      },
+    })
+
+    await expect(
+      resolve(requestId, {
+        action: 'apply',
+        expectedFingerprint: view.fingerprint,
+        permission: 'admin',
+      })
+    ).rejects.toThrow('never a higher one')
+    expect(await roleOf('target')).toBeNull()
+
+    const applied = await resolve(requestId, {
+      action: 'apply',
+      expectedFingerprint: view.fingerprint,
+      permission: 'read',
+    })
+
+    expect(applied.request.status).toBe('fulfilled')
+    expect(await roleOf('target')).toBe('read')
+    const fulfilled = await preview(requestId)
+    expect(fulfilled).toMatchObject({
+      resolutionKind: 'workspace_membership',
+      membership: { requestedPermission: 'write', appliedPermission: 'read' },
+    })
+    const added = await db
+      .select({ payload: outboxEvent.payload })
+      .from(outboxEvent)
+      .where(eq(outboxEvent.eventType, 'invitation.send-workspace-added'))
+    expect(
+      added.filter((row) => (row.payload as { email?: string }).email === emailOf('target'))
+    ).toHaveLength(1)
+  })
+
+  it('refuses a stale preview after the invitee gains access another way', async () => {
+    const requestId = await fileForTarget()
+    const view = await preview(requestId)
+    await db.insert(permissions).values({
+      id: generateId(),
+      userId: f.users.target,
+      entityType: 'workspace',
+      entityId: f.workspaceIds.main,
+      permissionType: 'read',
+    })
+
+    await expect(
+      resolve(requestId, { action: 'apply', expectedFingerprint: view.fingerprint })
+    ).rejects.toThrow('Review the updated preview')
+    expect(await roleOf('target')).toBe('read')
+  })
+
+  it('cancels the request when its workspace is deleted, and announces it', async () => {
+    const requestId = await fileForTarget()
+
+    await archiveWorkspace(f.workspaceIds.main, { requestId: 'fixture' })
+
+    expect(await requestsFor('target')).toMatchObject([
+      { status: 'cancelled', decisionReason: 'The workspace was deleted.' },
+    ])
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('cancels the request when the invitee moves to another organization', async () => {
+    const requestId = await fileForTarget()
+
+    const transfer = await transferUserBetweenOrganizations({
+      userId: f.users.target,
+      sourceOrganizationId: f.orgId,
+      destinationOrganizationId: f.otherOrgId,
+      role: 'member',
+    })
+
+    expect(transfer).toMatchObject({ success: true })
+    expect(await requestsFor('target')).toMatchObject([
+      { status: 'cancelled', decisionReason: 'They left the organization.' },
+    ])
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('cancels the request when the invitee leaves the organization, and announces it', async () => {
+    const requestId = await fileForTarget()
+    const [membership] = await db
+      .select({ id: member.id })
+      .from(member)
+      .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.target)))
+
+    const removal = await removeUserFromOrganization({
+      userId: f.users.target,
+      organizationId: f.orgId,
+      memberId: membership.id,
+      skipBillingLogic: true,
+    })
+
+    expect(removal.success).toBe(true)
+    expect(await requestsFor('target')).toMatchObject([
+      { status: 'cancelled', decisionReason: 'They left the organization.' },
+    ])
+    expect(await decidedEvents(requestId)).toHaveLength(1)
+  })
+
+  it('expires: preview says so, the sweep closes it, and inviting again files a new one', async () => {
+    const requestId = await fileForTarget()
+    await db
+      .update(permissionAccessRequest)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(permissionAccessRequest.id, requestId))
+
+    expect(await preview(requestId)).toMatchObject({
+      canApply: false,
+      unavailableReason: 'This request expired. Invite them again to send a new one.',
+    })
+    const refiled = await invite('wsAdmin', ['target'])
+    expect(refiled.requested[0]).toMatchObject({ alreadyPending: false })
+    expect(refiled.requested[0].requestId).not.toBe(requestId)
+    expect((await requestsFor('target')).find((request) => request.id === requestId)).toMatchObject(
+      { status: 'closed', decisionReason: 'Expired after 30 days' }
+    )
+
+    await db
+      .update(permissionAccessRequest)
+      .set({ expiresAt: sql`now() - interval '1 minute'` })
+      .where(eq(permissionAccessRequest.id, refiled.requested[0].requestId))
+    await expirePendingAccessRequests()
+    expect(await requestsFor('target')).toMatchObject([{ status: 'closed' }, { status: 'closed' }])
+    expect(await decidedEvents(refiled.requested[0].requestId)).toHaveLength(1)
+  })
+
+  it('leaves the request pending when adding the member fails', async () => {
+    const requestId = await fileForTarget()
+    await db.insert(scimConnection).values({
+      id: f.scimConnectionId,
+      organizationId: f.orgId,
+      status: 'active',
+      settings: { lockManualMembership: true },
+    })
+    const [managed] = await db
+      .insert(scimUser)
+      .values({
+        id: generateId(),
+        connectionId: f.scimConnectionId,
+        userId: f.users.target,
+        userName: emailOf('target'),
+        orderKey: f.users.target,
+        attributes: {
+          userName: emailOf('target'),
+          active: true,
+          displayName: 'Managed target',
+          name: { formatted: 'Managed target' },
+          emails: [{ value: emailOf('target'), primary: true, type: 'work' }],
+        },
+      })
+      .returning({ id: scimUser.id })
+    const group = await insertScimGroup(db, {
+      connectionId: f.scimConnectionId,
+      displayName: 'Mapped group',
+    })
+    await db.insert(scimGroupMapping).values({
+      id: generateId(),
+      groupId: group.id,
+      targetKind: 'workspace',
+      workspaceId: f.workspaceIds.main,
+      permissionType: 'read',
+    })
+    await addGroupMember(db, { groupId: group.id, scimUserId: managed.id })
+    const view = await preview(requestId)
+
+    await expect(
+      resolve(requestId, { action: 'apply', expectedFingerprint: view.fingerprint })
+    ).rejects.toMatchObject({ detailCode: 'SCIM_MANAGED_MEMBERSHIP' })
+    expect(await requestsFor('target')).toMatchObject([{ status: 'pending', decision: null }])
+    expect(await roleOf('target')).toBeNull()
+  })
+
+  it('refuses the invitation while the organization has requests turned off', async () => {
+    await db.insert(organizationAccessRequestSettings).values({
+      organizationId: f.orgId,
+      allowRequests: false,
+    })
+
+    const result = await invite('wsAdmin', ['target'])
+
+    expect(result.failed).toEqual([
+      { email: emailOf('target'), error: 'Access requests are turned off for this organization' },
+    ])
+    expect(await requestsFor('target')).toHaveLength(0)
+  })
+
+  it('announces a membership request with who filed it and when it expires', async () => {
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
+    const [request] = await requestsFor('target')
+
+    expect(await accessRequestEvents('access_request.created')).toEqual([
+      {
+        accessRequest: expect.objectContaining({
+          id: requestId,
+          filedBy: { kind: 'user', id: f.users.wsAdmin },
+          expiresAt: request.expiresAt?.toISOString(),
+        }),
+      },
+    ])
+  })
+
+  it('lets an organization key with access-requests:review resolve it, recording the key as its decider', async () => {
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
+    const view = await preview(requestId)
+
+    const response = await resolveWithKey(requestId, {
+      action: 'apply',
+      expectedFingerprint: view.fingerprint,
+      permission: 'read',
+    })
+
+    const decidedBy = { kind: 'organization_api_key', id: f.reviewKeyId, name: 'Review bot' }
+    expect(response).toMatchObject({
+      status: 200,
+      body: { data: { status: 'fulfilled', decidedBy } },
+    })
+    expect(await roleOf('target')).toBe('read')
+    expect(await requestsFor('target')).toMatchObject([
+      {
+        decidedBy: null,
+        decidedByKind: 'organization_api_key',
+        decidedByApiKeyId: f.reviewKeyId,
+        decidedByName: 'Review bot',
+      },
+    ])
+    expect(await accessRequestEvents('access_request.resolved')).toEqual([
+      {
+        accessRequest: expect.objectContaining({
+          id: requestId,
+          status: 'fulfilled',
+          resolvedBy: { kind: 'organization_api_key', id: f.reviewKeyId },
+          appliedPermission: 'read',
+        }),
+      },
+    ])
+  })
+})

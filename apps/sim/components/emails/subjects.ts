@@ -20,6 +20,7 @@ export type EmailSubjectType =
   | 'permission-access-request-created'
   | 'permission-access-request-decided'
   | 'permission-access-request-filed-decided'
+  | 'permission-access-request-invitation-decided'
   | 'enterprise-subscription'
   | 'usage-threshold'
   | 'trial-usage-threshold'
@@ -31,6 +32,7 @@ export type EmailSubjectType =
   | 'free-tier-exhausted'
   | 'schedule-disabled'
   | 'trigger-disabled'
+  | 'organization-webhook-disabled'
   | 'connection-needs-reconnect'
   | 'deprecated-model'
   | 'subprocessor-change'
@@ -80,6 +82,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `Your access request was updated on Sim`
     case 'permission-access-request-filed-decided':
       return `An access request you filed was updated on Sim`
+    case 'permission-access-request-invitation-decided':
+      return `An organization admin reviewed your invitation on Sim`
     case 'enterprise-subscription':
       return `Your Enterprise Plan is now active on Sim`
     case 'usage-threshold':
@@ -102,6 +106,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `A schedule was turned off on Sim`
     case 'trigger-disabled':
       return `A trigger was turned off on Sim`
+    case 'organization-webhook-disabled':
+      return `A webhook endpoint was turned off on Sim`
     case 'connection-needs-reconnect':
       return `A connected account stopped working on Sim`
     case 'deprecated-model':

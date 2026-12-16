@@ -33,6 +33,9 @@ const v2AccessRequestDiscoveryEntrySchema = accessRequestDiscoveryEntrySchema.me
 const v2AccessRequestPreviewSchema = z.discriminatedUnion('resolutionKind', [
   accessRequestPreviewResponseSchema.options[0].meta({ id: 'V2PermissionAccessRequestPreview' }),
   accessRequestPreviewResponseSchema.options[1].meta({ id: 'V2CreditLimitAccessRequestPreview' }),
+  accessRequestPreviewResponseSchema.options[2].meta({
+    id: 'V2WorkspaceMembershipAccessRequestPreview',
+  }),
 ])
 
 const v2OrganizationAccessRequestParamsSchema = z.object({
@@ -119,13 +122,18 @@ export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
   resolveAccessRequestBodySchema.options[0].extend({
     action: z
       .literal('apply')
-      .describe('Apply the reviewed change to the governing group or member credit cap.'),
+      .describe(
+        'Apply the reviewed change to the governing group, member credit cap, or workspace membership.'
+      ),
     expectedFingerprint:
       resolveAccessRequestBodySchema.options[0].shape.expectedFingerprint.describe(
         'Fingerprint from Preview Organization Access Request. Review its changes and impact before applying; a stale preview returns a conflict.'
       ),
     newLimitCredits: resolveAccessRequestBodySchema.options[0].shape.newLimitCredits.describe(
       'Required only for a usage-limit request: a whole-number credit cap greater than the current cap. Omit for permission requests.'
+    ),
+    permission: resolveAccessRequestBodySchema.options[0].shape.permission.describe(
+      'Only for a workspace membership request: the workspace permission to grant, at most the one requested and above any the requester holds. Omit to grant the requested permission.'
     ),
   }),
   resolveAccessRequestBodySchema.options[1].extend({

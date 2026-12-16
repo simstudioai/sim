@@ -268,11 +268,13 @@ process.stdout.write(JSON.stringify({
                                         if case == scenario and endpoint.endswith("/members/all")]
                             assert arrivals[1] - arrivals[0] >= 2, "Ignored provider Retry-After"
                     report["checks"].append({"name": scenario, "passed": True})
-                for scenario in ("group", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
+                for scenario in ("group", "group-compact", "group-subgroups", "group-empty-project", "group-outside", "group-failure", "group-member-failure", "group-duplicate-email", "group-changed"):
                     output = root / scenario
                     command = [sys.executable, str(SCRIPT), "--gitlab-url",
                                f"https://127.0.0.1:{server.server_port}/{scenario}", "--group", "engineering",
                                "--output-dir", str(output), "--requests-per-minute", "600000"]
+                    if scenario == "group-compact":
+                        command.append("--compact")
                     if scenario == "group-subgroups":
                         command.append("--include-subgroups")
                     result = subprocess.run(command, capture_output=True, text=True, timeout=20,
@@ -294,7 +296,10 @@ process.stdout.write(JSON.stringify({
                             expected_users.append(["2", "bob@example.com"])
                             path = "engineering/sub/backend" if scenario == "group-subgroups" else "engineering/backend"
                             expected_grants.extend([[path, "1"], [path, "2"]])
+                        if scenario == "group-compact":
+                            expected_grants = [["project_path", "user_ids"], ["engineering/platform", "1"], ["engineering/backend", "1 2"]]
                         assert users == expected_users, users
+                        assert grants[0] == expected_grants[0]
                         assert sorted(grants[1:]) == sorted(expected_grants[1:]), grants
                         profiles = [endpoint for case, endpoint, _, _ in GitLabFixture.calls
                                     if case == scenario and endpoint.startswith("users/")]
@@ -337,6 +342,8 @@ process.stdout.write(JSON.stringify({
                         with (output / "users.csv").open() as handle:
                             assert list(csv.reader(handle)) == [["user_id", "email"], ["1", "alice@example.com"]]
                         if scenario == "group-scale":
+                            assert len(result.stderr.splitlines()) > 1, "Large exports need periodic progress for GitLab CI"
+                            assert not any(value in result.stderr for value in (TOKEN, "alice@example.com", "engineering/"))
                             calls = [endpoint for case, endpoint, _, _ in GitLabFixture.calls if case == scenario]
                             assert sum(endpoint.endswith("/members/all") for endpoint in calls) == 50000
                             assert len(calls) <= 51005, "Group export repeated per-project identity requests"

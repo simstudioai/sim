@@ -191,6 +191,33 @@ describe('enqueueOrReschedulePendingOutboxEvent', () => {
 
     expect(dbChainMockFns.set).toHaveBeenCalledWith({ availableAt: existingAvailableAt })
   })
+
+  it('moves a pending event earlier when the caller keeps the earlier time', async () => {
+    const existingAvailableAt = new Date('2026-07-30T16:00:00.000Z')
+    const requestedAvailableAt = new Date('2026-07-30T12:00:00.000Z')
+    queueTableRows(outboxEvent, [
+      makePendingRow({
+        id: 'evt-existing',
+        payload: { endpointId: 'endpoint-1' },
+        availableAt: existingAvailableAt,
+      }),
+    ])
+    dbChainMockFns.returning.mockResolvedValueOnce([{ id: 'evt-existing' }])
+
+    await enqueueOrReschedulePendingOutboxEvent(
+      dbChainMock.db,
+      'organization-webhook.drain',
+      { endpointId: 'endpoint-1' },
+      {
+        availableAt: requestedAvailableAt,
+        coalesceOn: { payloadKey: 'endpointId', payloadValue: 'endpoint-1' },
+        keep: 'earlier',
+      }
+    )
+
+    expect(dbChainMockFns.insert).not.toHaveBeenCalled()
+    expect(dbChainMockFns.set).toHaveBeenCalledWith({ availableAt: requestedAvailableAt })
+  })
 })
 
 describe('processOutboxEvents — empty / no handler', () => {

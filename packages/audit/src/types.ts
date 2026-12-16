@@ -27,6 +27,11 @@ export const AuditAction = {
   PERSONAL_API_KEY_REVOKED: 'personal_api_key.revoked',
   ORGANIZATION_API_KEY_CREATED: 'organization_api_key.created',
   ORGANIZATION_API_KEY_REVOKED: 'organization_api_key.revoked',
+  ORGANIZATION_WEBHOOK_CREATED: 'organization_webhook.created',
+  ORGANIZATION_WEBHOOK_UPDATED: 'organization_webhook.updated',
+  ORGANIZATION_WEBHOOK_DELETED: 'organization_webhook.deleted',
+  ORGANIZATION_WEBHOOK_SECRET_ROTATED: 'organization_webhook.secret_rotated',
+  ORGANIZATION_WEBHOOK_REDELIVERY_REQUESTED: 'organization_webhook.redelivery_requested',
 
   // OAuth apps (Sim as the authorization server)
   OAUTH_APP_REVOKED: 'oauth_app.revoked',
@@ -342,6 +347,7 @@ export const AuditResourceType = {
   OAUTH: 'oauth',
   OAUTH_CLIENT: 'oauth_client',
   ORGANIZATION: 'organization',
+  ORGANIZATION_WEBHOOK: 'organization_webhook',
   PASSWORD: 'password',
   PERMISSION_GROUP: 'permission_group',
   PERMISSION_ACCESS_REQUEST: 'permission_access_request',

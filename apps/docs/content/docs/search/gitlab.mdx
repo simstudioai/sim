@@ -90,7 +90,7 @@ Use the full namespace path even if **Project** contains a numeric ID. Include i
 
 - Each file has exactly two columns in the shown order and at least one data row. Template headers or headerless data are accepted.
 - Use UTF-8 CSV. Manual uploads accept **8 MiB and 500,000 data rows per file**. The existing single-request API also requires the complete JSON body to fit **10 MiB**.
-- For larger files, use the [CI uploader](#automate-updates-with-gitlab-ci): up to **500,000 user records**, **5,000,000 project-permission records**, and **1 GiB across both CSVs**, uploaded in at most **4,096 parts**. Counts include duplicate data records; saved mappings and grants are deduplicated.
+- The [CI uploader](#automate-updates-with-gitlab-ci) accepts **500,000 user records** and **5 million project/user rows**, including duplicates. For larger groups, use [compact reader lists](#compact-reader-lists) for up to **50 million project/user grants**. Both formats allow **1 GiB** total across **4,096 parts**.
 - Identical rows are deduplicated. Conflicting user-ID/email mappings and malformed rows are rejected.
 
 In this example, Alice can search `engineering/platform` because the files link GitLab user `123` to both that project and `alice@example.com`. Sim checks that Alice is a current organization member and that her verified Sim email uniquely matches the grant. It checks again when she opens a result. GitLab receives the request under the source's read-only service account; Alice does not sign in to GitLab or authorize Sim individually.
@@ -124,7 +124,7 @@ python3 ci/export-gitlab-permissions.py \
   --output-dir gitlab-permissions
 ```
 
-For a group, replace `--project engineering/platform` with `--group engineering`. Add `--include-subgroups` only when the Sim source has the same setting. Both CSVs cover the whole group: users appear once in `users.csv`, and `project-permissions.csv` contains a row for each project/user grant. Projects without eligible readers contribute no grants. If the entire export has no readers, pause the source instead of uploading empty files.
+For a group, replace `--project engineering/platform` with `--group engineering`. Add `--include-subgroups` only when the Sim source has the same setting. Both CSVs cover the whole group: users appear once in `users.csv`, and by default `project-permissions.csv` contains a row for each project/user grant. Projects without eligible readers contribute no grants. If the entire export has no readers, pause the source instead of uploading empty files.
 
 This creates `gitlab-permissions/users.csv` and `gitlab-permissions/project-permissions.csv`. Numeric project IDs are also accepted. The output directory must not already exist. Both files are published together after the export completes and passes validation.
 
@@ -198,7 +198,7 @@ sync_gitlab_permissions:
         --project-permissions "$export_root/permissions/project-permissions.csv"
 ```
 
-Adjust the [job timeout](https://docs.gitlab.com/ci/yaml/#timeout) to the export's expected duration and ensure the [runner's maximum timeout](https://docs.gitlab.com/ci/runners/configure_runners/#set-the-maximum-job-timeout) permits it. Two days is an example, not a completion guarantee. Keep the default export ceiling of 60 requests per minute unless your GitLab administrator approves a different rate.
+Set the [job timeout](https://docs.gitlab.com/ci/yaml/#timeout) and [runner's maximum timeout](https://docs.gitlab.com/ci/runners/configure_runners/#set-the-maximum-job-timeout) high enough for the full export and upload. The two-day example is too short for large groups that need more than 172,800 requests at the default 60 requests per minute. Only increase the rate with your GitLab administrator's approval. Keep stderr visible so GitLab CI receives [progress during long jobs](https://docs.gitlab.com/ci/pipelines/settings/#set-a-limit-for-how-long-jobs-can-run).
 
 For a group source, keep the same revision/read/upload steps and replace only the exporter command above:
 
@@ -209,6 +209,19 @@ python3 ci/export-gitlab-permissions.py \
 ```
 
 Set `GITLAB_GROUP` to the configured group's full path or numeric ID. Add `--include-subgroups` if enabled in Sim. The existing `--project` command, CSV headers, source IDs, and revision checks are unchanged. The [single-request replacement API](/api-reference/organizations/replaceSearchSourcePermissions) remains available within its original limits. Grants for projects outside the configured group are rejected; a reused path with a different project ID requires a new connection.
+
+### Compact reader lists
+
+For a group with more than 5 million grants, update [the exporter](/static/examples/gitlab/export-permissions.py) and [the uploader](/static/examples/gitlab/upload-permissions.py). Use **one** of these options per group.
+
+- **New export** — add `--compact` to the group **export** command. The current Python uploader and Sim CLI recognize the compact header automatically.
+- **Existing pair CSV** — if you have a complete, current export with all rows for each project together, add `--compact` to the Python **upload** command instead. Keep the revision read before that export. This converts the file on the runner without fetching GitLab memberships again.
+
+Keep `users.csv`, the source ID and the upload sequence unchanged. Compact files start with `project_path,user_ids` and have one row per project, such as `engineering/platform,12 34 56`. List only explicitly authorized user IDs, separated by single spaces, with no duplicates. Sim counts project rows in the saved summary. Each group can have up to 50,000 projects, 50,000 readers per project and 50 million grants total, subject to the upload size limits. A fresh export still reads GitLab membership pages. At 100 members per page and 60 requests per minute, 50 million memberships take at least 139 hours. Adjust the example job timeout or use a current permission snapshot from your own pipeline.
+
+For direct staged imports set `projectPermissions.format` to `project-readers`, count project rows in `rowCount`, and repeat the header in each project part.
+
+### Direct API uploads
 
 If you call the API directly, send `POST /api/v2/organizations/{organizationId}/search/sources/discoveries` with `sourceId` and `expectedRevision`. Poll `GET /api/v2/organizations/{organizationId}/search/sources/discoveries/{discoveryId}` with the same credential every five seconds until `ready`. Include the returned `discoveryId` in the import creation or inline replacement body. After uploading all parts, start a **new** discovery with the same inputs plus `importId`, then pass its ready ID to import completion. A ready listing expires after ten minutes. Project sources return `ready` without an ID. Requests without a discovery ID retain synchronous validation with a five-minute limit.
 

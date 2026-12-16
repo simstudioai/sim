@@ -2,6 +2,10 @@
 
 import { useState } from 'react'
 import {
+  ORGANIZATION_API_KEY_SCOPES,
+  type OrganizationApiKeyScope,
+} from '@sim/db/organization-api-key-scopes'
+import {
   ChipCombobox,
   ChipModal,
   ChipModalBody,
@@ -11,10 +15,6 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  ORGANIZATION_API_KEY_SCOPES,
-  type OrganizationApiKeyScopeValue,
-} from '@/lib/api/contracts/api-keys'
 import { ApiKeyCreatedModal } from '@/app/workspace/[workspaceId]/settings/components/api-keys/components'
 import {
   DEFAULT_EXPIRY,
@@ -24,13 +24,14 @@ import {
 } from '@/app/workspace/[workspaceId]/settings/components/api-keys/utils'
 import { useCreateOrganizationApiKey } from '@/hooks/queries/organization-api-keys'
 
-export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScopeValue, string> = {
+export const ORGANIZATION_API_KEY_SCOPE_LABELS: Record<OrganizationApiKeyScope, string> = {
   'org-members:read': 'Read organization members',
   'workspaces:create': 'Create workspaces',
   'workspace-members:write': 'Manage workspace members',
   'usage:read': 'Read usage',
   'access-requests:create': 'File access requests for members',
   'access-requests:review': 'Review access requests',
+  'webhooks:manage': 'Manage webhooks',
 }
 
 const SCOPE_OPTIONS = ORGANIZATION_API_KEY_SCOPES.map((scope) => ({
@@ -50,7 +51,7 @@ export function CreateOrganizationApiKeyModal({
   onOpenChange,
 }: CreateOrganizationApiKeyModalProps) {
   const [name, setName] = useState('')
-  const [scopes, setScopes] = useState<OrganizationApiKeyScopeValue[]>([])
+  const [scopes, setScopes] = useState<OrganizationApiKeyScope[]>([])
   const [expiry, setExpiry] = useState<ExpiryOption>(DEFAULT_EXPIRY)
   const [createdKey, setCreatedKey] = useState<string | null>(null)
   const createKey = useCreateOrganizationApiKey()
@@ -126,7 +127,7 @@ export function CreateOrganizationApiKeyModal({
                 multiSelect
                 options={SCOPE_OPTIONS}
                 multiSelectValues={scopes}
-                onMultiSelectChange={(next) => setScopes(next as OrganizationApiKeyScopeValue[])}
+                onMultiSelectChange={(next) => setScopes(next as OrganizationApiKeyScope[])}
                 placeholder='Choose what this key can do'
               />
             )}

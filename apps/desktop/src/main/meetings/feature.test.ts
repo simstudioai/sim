@@ -86,10 +86,13 @@ vi.mock('@/main/meetings/pill', () => ({
     }
   },
 }))
-const floating = vi.hoisted(() => ({ visible: false }))
+/** As the real window does: showing, hiding and closing it, by any means, each report it. */
+const floating = vi.hoisted(() => ({ visible: false, closeWindow: () => {} }))
 vi.mock('@/main/meetings/window', () => ({
   MeetingWindow: class {
-    constructor(private readonly deps: { onShown(): void }) {}
+    constructor(private readonly deps: { onShown(): void; onHidden(): void; onClosed(): void }) {
+      floating.closeWindow = () => this.close()
+    }
     get visible() {
       return floating.visible
     }
@@ -99,9 +102,11 @@ vi.mock('@/main/meetings/window', () => ({
     }
     hide() {
       floating.visible = false
+      this.deps.onHidden()
     }
     close() {
       floating.visible = false
+      this.deps.onClosed()
     }
     webContents() {
       return null
@@ -340,6 +345,25 @@ describe('the pill', () => {
     expect(pill.visible).toBe(false)
     show({ phase: 'stopped', notice: 'call_ended' })
     expect(pill.visible).toBe(true)
+  })
+
+  it('makes way for the meeting window, and comes back when the window is closed', () => {
+    allow(true)
+    show({})
+    expect(pill.visible).toBe(true)
+    meetings.openWindow()
+    expect([floating.visible, pill.visible]).toEqual([true, false])
+    floating.closeWindow()
+    expect(pill.visible).toBe(true)
+  })
+
+  it('stays away when the window is closed once the recording has stopped', () => {
+    allow(true)
+    show({ phase: 'stopped', resumableUntil: new Date(Date.now() + 60_000).toISOString() })
+    meetings.openWindow()
+    expect(pill.visible).toBe(false)
+    floating.closeWindow()
+    expect(pill.visible).toBe(false)
   })
 
   it('goes once a stopped meeting can no longer be resumed', () => {

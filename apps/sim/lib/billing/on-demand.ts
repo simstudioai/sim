@@ -70,13 +70,14 @@ export function getOnDemandOffLimit(currentUsage: number, covered: number): numb
  * limit at current usage ({@link getOnDemandOffLimit}) and the control would
  * spring straight back on. The UI disables it with an explanatory tooltip rather
  * than accepting a no-op click. The state clears on its own once usage drops back
- * to or below covered (e.g. at the next billing reset).
+ * to or below covered (e.g. at the next billing reset). Usage that could not be
+ * read (`null`) disables it too: without it there is no limit that is safe to set.
  */
 export function isOnDemandOffDisabled(params: {
   isOnDemandActive: boolean
-  effectiveCurrentUsage: number
+  effectiveCurrentUsage: number | null
   covered: number
 }): boolean {
   const { isOnDemandActive, effectiveCurrentUsage, covered } = params
-  return isOnDemandActive && effectiveCurrentUsage > covered
+  return isOnDemandActive && (effectiveCurrentUsage === null || effectiveCurrentUsage > covered)
 }

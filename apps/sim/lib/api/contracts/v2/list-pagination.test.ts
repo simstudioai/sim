@@ -56,6 +56,7 @@ const PAGED_LISTS = [
   'GET /api/v2/organizations/[organizationId]/workspaces',
   'GET /api/v2/organizations/[organizationId]/permission-groups',
   'GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members',
+  'GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries',
 
   'GET /api/v2/audit-logs',
   'GET /api/v2/billing/logs',
@@ -121,6 +122,7 @@ const PAGED_LISTS = [
  * - A knowledge base has a fixed number of tag slots, so neither its tag
  *   vocabulary nor the usage counts derived from it can grow past them.
  * - A table's saved views and its dispatchable groups are capped per table.
+ * - An organization registers at most ten webhook endpoints.
  * - A table's ACTIVE run dispatches are capped by the dispatcher itself: it
  *   keeps at most a handful in flight per table and cancels the rest, so the
  *   set cannot grow with a workspace's size. Settled dispatches are read by id,
@@ -141,6 +143,7 @@ const FULL_SET_LISTS = [
   'GET /api/v2/tables/folders',
   'GET /api/v2/workflows/folders',
   'GET /api/v2/workflows/[workflowId]/triggers',
+  'GET /api/v2/organizations/[organizationId]/webhooks',
 ] as const
 
 /**
@@ -219,9 +222,21 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
     'sortBy',
     'sortOrder',
   ],
-  'GET /api/v2/organizations/[organizationId]/workspaces': ['search', 'sortBy', 'sortOrder'],
+  'GET /api/v2/organizations/[organizationId]/workspaces': [
+    'search',
+    'kind',
+    'status',
+    'memberUserId',
+    'sortBy',
+    'sortOrder',
+  ],
   'GET /api/v2/organizations/[organizationId]/permission-groups': ['search', 'sortBy', 'sortOrder'],
   'GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members': [
+    'sortBy',
+    'sortOrder',
+  ],
+  'GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries': [
+    'status',
     'sortBy',
     'sortOrder',
   ],

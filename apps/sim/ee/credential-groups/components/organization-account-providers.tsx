@@ -43,6 +43,7 @@ import {
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { CredentialGroupProviderTile } from '@/ee/credential-groups/components/credential-group-provider-tile'
 import { DatabricksMcpConnectorModal } from '@/ee/credential-groups/components/databricks-mcp-connector-modal'
+import { HexMcpConnectorModal } from '@/ee/credential-groups/components/hex-mcp-connector-modal'
 import {
   OrganizationAccountProviderCatalog,
   type OrganizationAccountProviderChoice,
@@ -96,6 +97,7 @@ export function OrganizationAccountProviders({
   const [removing, setRemoving] = useState<OrganizationAccountProviderChoice | null>(null)
   const [slackOpen, setSlackOpen] = useState(false)
   const [databricksOpen, setDatabricksOpen] = useState(false)
+  const [hexOpen, setHexOpen] = useState(false)
   const [reapplyOpen, setReapplyOpen] = useState(false)
   const update = useUpdateOrganizationAccounts()
   const addMcp = useAddOrganizationAccountMcpProvider()
@@ -119,6 +121,11 @@ export function OrganizationAccountProviders({
       if (choice.connectorId === 'databricks') {
         setCatalogOpen(false)
         setDatabricksOpen(true)
+        return
+      }
+      if (choice.connectorId === 'hex') {
+        setCatalogOpen(false)
+        setHexOpen(true)
         return
       }
       addMcp.mutate(
@@ -197,7 +204,11 @@ export function OrganizationAccountProviders({
             : MANAGED_MCP_CONNECTORS[server.managedConnectorId].name,
         icon: getManagedMcpConnectorIcon(server.managedConnectorId),
         configure:
-          server.managedConnectorId === 'databricks' ? () => setDatabricksOpen(true) : undefined,
+          server.managedConnectorId === 'databricks'
+            ? () => setDatabricksOpen(true)
+            : server.managedConnectorId === 'hex'
+              ? () => setHexOpen(true)
+              : undefined,
         copyLink: undefined,
         choice: { kind: 'mcp', connectorId: server.managedConnectorId } as const,
       })),
@@ -328,6 +339,15 @@ export function OrganizationAccountProviders({
             (server) => server.managedConnectorId === 'databricks'
           )}
           onOpenChange={setDatabricksOpen}
+        />
+      )}
+      {hexOpen && (
+        <HexMcpConnectorModal
+          key={organizationId}
+          open
+          organizationId={organizationId}
+          configured={group.mcpServers.some((server) => server.managedConnectorId === 'hex')}
+          onOpenChange={setHexOpen}
         />
       )}
       {slackOpen && (

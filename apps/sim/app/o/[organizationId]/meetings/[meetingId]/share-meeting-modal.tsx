@@ -13,14 +13,12 @@ import {
   ChipModalHeader,
   OverflowText,
   toast,
-  writeTextToClipboard,
 } from '@sim/emcn'
-import { createLogger } from '@sim/logger'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import type { listMeetingSharesContract } from '@/lib/api/contracts/meeting-shares'
 import type { Meeting } from '@/lib/api/contracts/meetings'
 import { MEETING_SHARE_BATCH_MAX } from '@/lib/meetings/constants'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
 import {
   useMeetingShares,
   useResendMeetingShareEmail,
@@ -28,8 +26,6 @@ import {
   useUnshareMeeting,
 } from '@/hooks/queries/meetings'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
-
-const logger = createLogger('ShareMeeting')
 
 type SharedPerson = ContractJsonResponse<typeof listMeetingSharesContract>['people'][number]
 
@@ -60,18 +56,6 @@ function SharedPersonRow({
       onError: (error) => toast.error(error.message),
     })
 
-  const copyLink = async () => {
-    try {
-      await writeTextToClipboard(
-        `${window.location.origin}${organizationRoutes(organizationId).meeting(meetingId)}`
-      )
-      toast.success('Link copied')
-    } catch (error) {
-      logger.error('Failed to copy meeting link', { error })
-      toast.error('Unable to copy link')
-    }
-  }
-
   return (
     <li className='flex flex-col gap-1'>
       <div className='flex items-center gap-2.5'>
@@ -99,7 +83,7 @@ function SharedPersonRow({
             <Chip disabled={resend.isPending} onClick={resendEmail}>
               {resend.isPending ? 'Sending...' : 'Resend email'}
             </Chip>
-            <Chip onClick={() => void copyLink()}>Copy link</Chip>
+            <Chip onClick={() => void copyMeetingLink(organizationId, meetingId)}>Copy link</Chip>
           </div>
         </div>
       )}

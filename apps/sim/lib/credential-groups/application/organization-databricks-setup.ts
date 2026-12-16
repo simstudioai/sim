@@ -1,10 +1,9 @@
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { requireOrganizationAccountsGroupId } from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
-import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import { loadOrganizationDatabricksSetup } from '@/lib/credential-groups/managed-mcp-service'
 
-export const getOrganizationDatabricksSetupOperation = defineOrganizationOperation({
+export const getOrganizationMcpSetupOperation = defineOrganizationOperation({
   id: 'organization_accounts.mcp.setup.read',
   minimumRole: 'admin',
   principalKinds: ['session'],
@@ -12,20 +11,11 @@ export const getOrganizationDatabricksSetupOperation = defineOrganizationOperati
 })
 
 export const getOrganizationDatabricksSetup = defineOrganizationAccountsUseCase({
-  operation: getOrganizationDatabricksSetupOperation,
+  operation: getOrganizationMcpSetupOperation,
   async execute({ context }) {
-    const group = await loadScopedAccountsCredentialListContext({
-      kind: 'organization',
-      organizationId: context.organizationId,
-    })
-    if (!group)
-      throw new OrchestrationError(
-        'not_found',
-        'Organization connected accounts are not configured'
-      )
     const server = await loadOrganizationDatabricksSetup(
       context.organizationId,
-      group.credentialGroupId
+      await requireOrganizationAccountsGroupId(context.organizationId)
     )
     return { server }
   },

@@ -15,7 +15,7 @@ Use [Hex](https://hex.tech/) to run analytics projects, inspect results and run 
 Hex offers two ways to connect:
 
 - **API token (this block):** save a Hex credential with a personal access token or a workspace token. Set **Workspace host** to the hex.tech address your workspace signs in at, such as `eu.hex.tech` or `your-company.hex.tech`; pasting the browser address works too. A workspace token can have any scope, but each action needs the scope Hex requires for it.
-- **OAuth through Hex's MCP server:** to sign in with each person's own Hex account instead of a shared token, [add an MCP server](/agents/mcp#add-a-server) with the URL `https://<your Hex host>/mcp`, such as `https://app.hex.tech/mcp`, and select **Authorize**. Hex's MCP server searches projects, runs Threads, and edits notebooks; it does not offer this block's admin actions. Hex requires the Explorer role or higher to use it.
+- **OAuth through Hex's MCP server:** to connect by signing in to Hex instead of pasting a token, [add an MCP server](/agents/mcp#add-a-server) with the URL `https://<your Hex host>/mcp`, such as `https://app.hex.tech/mcp`, and select **Authorize**. The sign-in is shared: everyone in the workspace who uses that server acts as the Hex account that authorized it. Hex's MCP server searches projects, runs Threads, and edits notebooks; it does not offer this block's admin actions. Hex requires the Explorer role or higher to use it.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

@@ -22,13 +22,14 @@ interface PrivacyViewProps {
  *
  * A detail sub-view rather than its own settings tab: the nav is already long,
  * and a tab a user opens once and never returns to is the wrong weight for it.
- * Telemetry shows everywhere; cookies only on the hosted service, which is the
- * only deployment that sets them.
+ * Telemetry shows everywhere, locked off when the organization turned it off;
+ * cookies only on the hosted service, which is the only deployment that sets them.
  */
 export function PrivacyView({ onBack }: PrivacyViewProps) {
   const { data: settings } = useGeneralSettings()
   const updateSetting = useUpdateGeneralSetting()
   const { hosted } = useDeploymentShape()
+  const managedByOrganization = settings?.telemetryManagedByOrganization === true
 
   const handleTelemetryToggle = async (checked: boolean) => {
     if (checked === settings?.telemetryEnabled || updateSetting.isPending) return
@@ -53,18 +54,17 @@ export function PrivacyView({ onBack }: PrivacyViewProps) {
       <SettingsSection label='Telemetry'>
         <div className='flex flex-col gap-3'>
           <div className='flex items-center justify-between'>
-            <Label htmlFor='telemetry'>Allow browser telemetry</Label>
+            <Label htmlFor='telemetry'>Share browser diagnostics with Sim</Label>
             <Switch
               id='telemetry'
               checked={settings?.telemetryEnabled ?? true}
-              disabled={!settings || updateSetting.isPending}
+              disabled={!settings || managedByOrganization || updateSetting.isPending}
               onCheckedChange={handleTelemetryToggle}
             />
           </div>
-          <p className='text-[var(--text-muted)] text-small'>
-            Share browser performance and error diagnostics to improve Sim. You can opt out at any
-            time. This does not control server operational logs.
-          </p>
+          {managedByOrganization && (
+            <p className='text-[var(--text-muted)] text-small'>Turned off by your organization.</p>
+          )}
         </div>
       </SettingsSection>
 
