@@ -61,4 +61,21 @@ describe('current-user reads', () => {
       expect(isWithheld).toHaveBeenCalledWith('user-1', 'telemetry.browser')
     }
   )
+
+  it('still returns settings with browser telemetry off when the policy lookup fails', async () => {
+    const session: SessionPrincipal = { kind: 'session', userId: 'user-1', sessionId: 's-1' }
+    mocks.getUserSettings.mockResolvedValueOnce({
+      ...defaultUserSettings,
+      theme: 'dark',
+      telemetryEnabled: true,
+    })
+    isWithheld.mockRejectedValueOnce(new Error('connection reset'))
+    await expect(
+      getCurrentUserSettingsUseCase.execute({ principal: session, input: {} })
+    ).resolves.toMatchObject({
+      theme: 'dark',
+      telemetryEnabled: false,
+      telemetryManagedByOrganization: false,
+    })
+  })
 })
