@@ -171,10 +171,6 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
     changeConnectOpen(false)
     await refresh()
     if (state.firstImportedAt === null) lookThrough()
-    /** Only a run finds out whether this is the right person now, and clears the notice if so. */ else if (
-      run?.error === 'different_glean_person'
-    )
-      startRun({ action: 'import' })
   }
 
   const openConnect = () => {
@@ -229,7 +225,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           icon={CircleAlert}
           action={
             canStart &&
-            run?.error !== 'different_glean_person' && (
+            /** On the report, only another run finds out whether this is the right person now. */
+            (run?.error !== 'different_glean_person' || screen === 'report') && (
               <Chip
                 variant='border'
                 onClick={() =>
