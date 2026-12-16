@@ -141,6 +141,7 @@ export function RetiredWorkspaceReport({
 
   const workspace = report.data?.workspace
   const counts = report.data?.counts
+  const notFound = isApiClientError(report.error) && report.error.status === 404
 
   return (
     <>
@@ -163,7 +164,16 @@ export function RetiredWorkspaceReport({
             : []
         }
       >
-        {isApiClientError(report.error) && report.error.status === 404 ? (
+        {report.error && report.data && !notFound && (
+          <SettingsQueryErrorState
+            error={report.error}
+            fallback='Failed to refresh the workspace'
+            isRetrying={report.isFetching}
+            onRetry={() => void report.refetch()}
+            variant='inline'
+          />
+        )}
+        {notFound ? (
           <SettingsEmptyState variant='inline'>
             This workspace is no longer retired. It was transferred, restored or deleted.
           </SettingsEmptyState>

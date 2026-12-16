@@ -71,7 +71,7 @@ const v2RetiredWorkspaceReportSchema = z
       .describe('User identifier of the departed member it belongs to, or null if unknown.'),
     retiredAt: v2TimestampSchema.describe('When the member left and the workspace was retired.'),
     deletesAt: v2TimestampSchema.describe(
-      'When the workspace and everything still in it are deleted, unless it is transferred first.'
+      'When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins.'
     ),
     counts: v2RetiredWorkspaceCountsSchema,
   })
@@ -99,7 +99,7 @@ const itemBase = {
   deletesAt: v2TimestampSchema
     .nullable()
     .describe(
-      'When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted.'
+      'When a pending item is due to be deleted with the workspace; null once it was moved or deleted.'
     ),
 }
 

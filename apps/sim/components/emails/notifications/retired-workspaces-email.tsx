@@ -24,7 +24,8 @@ const SECONDARY_TEXT = { ...baseStyles.paragraph, margin: '0 0 12px' } as const
 
 /**
  * Tells an organization's owners and admins that members left and their member workspaces were
- * retired: nothing in them runs, and {single ? 'it' : 'each'} is deleted on its date unless someone transfers it.
+ * retired: nothing in them runs, and each is deleted on its date unless someone deletes or transfers
+ * it, or the member rejoins, first.
  */
 export function RetiredWorkspacesEmail({
   organizationName,
@@ -46,8 +47,8 @@ export function RetiredWorkspacesEmail({
         <EmailStrong>{organizationName}</EmailStrong>.{' '}
         {single ? 'Their workspace is retired' : 'Their workspaces are retired'}: nothing in{' '}
         {single ? 'it' : 'them'} runs, and {single ? 'it' : 'each'} is deleted on the date shown
-        unless you transfer it first. Review what {single ? 'it holds' : 'they hold'} and keep what
-        your team needs.
+        unless you transfer it or the member rejoins first. Review what{' '}
+        {single ? 'it holds' : 'they hold'} and keep what your team needs.
       </Text>
       {workspaces.map((row) => (
         <Text key={row.reportLink} style={SECONDARY_TEXT}>

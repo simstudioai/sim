@@ -12942,7 +12942,7 @@
       "get": {
         "operationId": "getRetiredWorkspaceReport",
         "summary": "Get retired workspace report",
-        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days unless an Admin transfers it. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
+        "description": "When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "organization.retired_workspaces.report.read",
         "x-oauth-scope": "api:read",
         "tags": ["Organizations"],
@@ -31048,7 +31048,7 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$",
-            "description": "When the workspace and everything still in it are deleted, unless it is transferred first."
+            "description": "When the workspace and everything still in it are due to be deleted. An Admin can delete or transfer it sooner, and it is restored if the member rejoins."
           },
           "counts": {
             "type": "object",
@@ -31334,7 +31334,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "isDeployed": {
                 "type": "boolean",
@@ -31431,7 +31431,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "workflowId": {
                 "type": "string",
@@ -31544,7 +31544,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "deploymentType": {
                 "type": "string",
@@ -31650,7 +31650,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "documentCount": {
                 "type": "integer",
@@ -31735,7 +31735,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "rowCount": {
                 "type": "integer",
@@ -31813,7 +31813,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "When a pending item is deleted with the workspace, unless it is moved first; null once it was moved or deleted."
+                "description": "When a pending item is due to be deleted with the workspace; null once it was moved or deleted."
               },
               "sizeBytes": {
                 "anyOf": [

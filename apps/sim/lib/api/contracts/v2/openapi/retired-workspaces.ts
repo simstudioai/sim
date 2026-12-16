@@ -25,7 +25,7 @@ export const retiredWorkspaceOpenApiRoutes = [
       applicationOperation: retiredWorkspaceOperations.readReport,
       operationId: 'getRetiredWorkspaceReport',
       summary: 'Get retired workspace report',
-      description: `When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days unless an Admin transfers it. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. ${NOT_FOUND} ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
+      description: `When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. ${NOT_FOUND} ${ACCESS} ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: { description: 'The retired workspace report.', headers: RATE_LIMIT_HEADERS },

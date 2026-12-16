@@ -437,6 +437,10 @@ describe('retired workspace report in PostgreSQL', () => {
         )
       )
     }
+    /** No foreign key ties an event to its organization, so deleting that leaves its events. */
+    await db
+      .delete(organizationWebhookEvent)
+      .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
     for (const id of organizationIds) {
       await db.delete(outboxEvent).where(sql`${outboxEvent.payload}->>'organizationId' = ${id}`)
       await db.delete(subscription).where(eq(subscription.referenceId, id))
@@ -486,6 +490,52 @@ describe('retired workspace report in PostgreSQL', () => {
       expect(await listAllOneByOne('knowledge_base')).toEqual(['Playbooks'])
       expect(await listAllOneByOne('table')).toEqual(['Leads'])
       expect(await listAllOneByOne('file')).toEqual(['a-used.csv', 'b-unused.csv', 'c-older.csv'])
+    })
+
+    it('leaves out triggers the live deployment does not serve', async () => {
+      const [alpha] = await db
+        .select({ id: workflow.id })
+        .from(workflow)
+        .where(and(eq(workflow.workspaceId, workspaceId), eq(workflow.name, 'Alpha flow')))
+      const [live] = await db
+        .select({ id: workflowDeploymentVersion.id })
+        .from(workflowDeploymentVersion)
+        .where(eq(workflowDeploymentVersion.workflowId, alpha.id))
+      const [other] = await db
+        .select({ id: workflow.id })
+        .from(workflow)
+        .where(and(eq(workflow.workspaceId, workspaceId), eq(workflow.name, 'Beta flow')))
+      const otherVersionId = generateId()
+      await db.insert(workflowDeploymentVersion).values({
+        id: otherVersionId,
+        workflowId: other.id,
+        version: 1,
+        isActive: true,
+        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      const trigger = (deploymentVersionId: string, blockId: string | null) => ({
+        id: generateId(),
+        workflowId: alpha.id,
+        deploymentVersionId,
+        blockId,
+      })
+      const hook = { path: `report-${generateId()}`, provider: 'slack', providerConfig: {} }
+      const anotherWorkflows = trigger(otherVersionId, 'trigger')
+      const withoutBlock = trigger(live.id, null)
+      await db.insert(webhook).values([
+        { ...anotherWorkflows, ...hook },
+        { ...withoutBlock, ...hook },
+      ])
+      const schedule = { ...trigger(otherVersionId, 'schedule'), triggerType: 'schedule' }
+      await db.insert(workflowSchedule).values(schedule)
+
+      const deployments = (await listItems('deployment')).data.map((item) => item.id)
+      expect(deployments).toHaveLength(4)
+      expect(deployments).not.toContain(anotherWorkflows.id)
+      expect(deployments).not.toContain(withoutBlock.id)
+      const schedules = (await listItems('schedule')).data.map((item) => item.id)
+      expect(schedules).toHaveLength(1)
+      expect(schedules).not.toContain(schedule.id)
     })
 
     it('describes each kind', async () => {

@@ -39,10 +39,11 @@ function liveWorkflow(workspaceId: string): SQL {
   return sql`${workflow.workspaceId} = ${workspaceId} AND ${workflow.archivedAt} IS NULL`
 }
 
-/** Joins a trigger row to its workflow's live deployment, which is what serves it. */
+/** Joins a trigger row to the live deployment of its own workflow, which is what serves it. */
 function liveDeployment(deploymentVersionId: SQLWrapper): SQL {
   return sql`INNER JOIN ${workflowDeploymentVersion}
     ON ${workflowDeploymentVersion.id} = ${deploymentVersionId}
+    AND ${workflowDeploymentVersion.workflowId} = ${workflow.id}
     AND ${workflowDeploymentVersion.isActive} = true`
 }
 
@@ -108,7 +109,7 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
     INNER JOIN ${workflow} ON ${workflow.id} = ${webhook.workflowId}
     ${liveDeployment(webhook.deploymentVersionId)}
     WHERE ${liveWorkflow(workspaceId)} AND ${workflow.isDeployed} = true
-      AND ${webhook.archivedAt} IS NULL
+      AND ${webhook.archivedAt} IS NULL AND ${webhook.blockId} IS NOT NULL
     UNION ALL
     SELECT ${workflowMcpServer.id}, ${workflowMcpServer.name}, NULL::text,
       ${workflowMcpServer.createdAt}, ${NOT_TRACKED},
@@ -120,8 +121,8 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
 
   /**
    * Use counts over every document, including ones since excluded or archived. Recording is best
-   * effort and a removed document takes its record with it, so no record never means never used. The document reads are
-   * plain subqueries, which a count of the items skips.
+   * effort and a removed document takes its record with it, so no record never means never used.
+   * The document reads are plain subqueries, which a count of the items skips.
    */
   knowledge_base: (workspaceId) => {
     const uses = sql`FROM ${document} INNER JOIN ${documentLastUsed}
@@ -168,7 +169,7 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
   },
 }
 
-/** The live items of one kind as a parenthesized subquery; see {@link LIVE_ITEMS} for its columns. */
+/** The live items of one kind as a parenthesized subquery, with {@link LIVE_ITEMS}' columns. */
 export function liveItems(kind: RetiredWorkspaceReportKind, workspaceId: string): SQL {
   return sql`(${LIVE_ITEMS[kind](workspaceId)})`
 }
