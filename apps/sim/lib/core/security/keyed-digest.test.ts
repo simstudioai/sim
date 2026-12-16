@@ -1,12 +1,8 @@
 /**
  * @vitest-environment node
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { storedDigest } from '@/lib/core/security/keyed-digest'
-
-afterEach(() => {
-  vi.unstubAllEnvs()
-})
 
 describe('storedDigest', () => {
   it('is the unkeyed sha256 earlier releases stored while sealing is off or no key is usable', () => {
