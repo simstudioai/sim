@@ -985,8 +985,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         accessRequest: expect.objectContaining({
           id: requestId,
           status: 'fulfilled',
-          resolvedBy: null,
-          resolver: { kind: 'organization_api_key', id: f.reviewKeyId },
+          resolvedBy: { kind: 'organization_api_key', id: f.reviewKeyId },
           appliedPermission: 'read',
         }),
       },

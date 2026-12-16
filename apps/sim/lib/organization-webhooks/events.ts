@@ -50,10 +50,8 @@ export interface OrganizationWebhookEventData {
       requesterId: string
       workspaceId: string | null
       status: 'fulfilled' | 'declined' | 'cancelled' | 'closed'
-      /** The deciding user's id; null for an organization API key or when Sim closed it. */
-      resolvedBy: string | null
       /** Who decided, a person or an organization API key; null when the request ended on its own. */
-      resolver: AccessRequestPartyData | null
+      resolvedBy: AccessRequestPartyData | null
       /** The workspace permission a fulfilled membership request granted; null otherwise. */
       appliedPermission: 'admin' | 'write' | 'read' | null
       resolvedAt: string

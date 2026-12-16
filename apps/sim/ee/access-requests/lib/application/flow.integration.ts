@@ -808,7 +808,6 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
           id: accessRequest.id,
           status: accessRequest.status,
           resolvedBy: accessRequest.resolvedBy,
-          resolver: accessRequest.resolver,
         }
       })
       const created = (id: string) => ({
@@ -816,14 +815,12 @@ describe('access request member-to-admin flow on PostgreSQL', () => {
         id,
         status: 'pending',
         resolvedBy: undefined,
-        resolver: undefined,
       })
       const decided = (id: string, status: string, resolvedBy: string | null) => ({
         type: 'access_request.resolved',
         id,
         status,
-        resolvedBy,
-        resolver: resolvedBy && { kind: 'user', id: resolvedBy },
+        resolvedBy: resolvedBy && { kind: 'user', id: resolvedBy },
       })
       expect(summary).toHaveLength(8)
       expect(summary).toEqual(

@@ -118,7 +118,7 @@ async function accessRequestDecisionColumns(
 }
 
 /** The decider as the `access_request.resolved` event names them. */
-function webhookResolver(decider: AccessRequestActor | undefined) {
+function webhookResolvedBy(decider: AccessRequestActor | undefined) {
   if (!decider) return null
   return decider.kind === 'user'
     ? { kind: decider.kind, id: decider.userId }
@@ -156,7 +156,6 @@ async function decideAccessRequestsTx(
       requesterId: permissionAccessRequest.requesterId,
       workspaceId: permissionAccessRequest.workspaceId,
       status: permissionAccessRequest.status,
-      decidedBy: permissionAccessRequest.decidedBy,
     })
   const ids = decided.map(({ id }) => id)
   for (const batch of chunkArray(ids, MAX_BULK_ENQUEUE_EVENTS))
@@ -175,8 +174,7 @@ async function decideAccessRequestsTx(
           requesterId: row.requesterId,
           workspaceId: row.workspaceId,
           status: decision.status,
-          resolvedBy: row.decidedBy,
-          resolver: webhookResolver(decider),
+          resolvedBy: webhookResolvedBy(decider),
           appliedPermission: decision.decision?.membership?.appliedPermission ?? null,
           resolvedAt: now.toISOString(),
         },
