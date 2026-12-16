@@ -31,8 +31,10 @@ const samples = new Map<string, number[]>()
 let reports = 0
 for (const source of sources) {
   const entries = await readdir(path.resolve(source), { withFileTypes: true, recursive: true })
-  for (const entry of entries) {
-    if (!entry.isFile() || entry.name !== REPORT_NAME) continue
+  const found = entries.filter((entry) => entry.isFile() && entry.name === REPORT_NAME)
+  // A Turbo cache hit or a failed shard uploads no report, and its files fall back to the median.
+  logger.info(`${found.length} reports under ${source}`)
+  for (const entry of found) {
     reports++
     const report = JSON.parse(await readFile(path.join(entry.parentPath, entry.name), 'utf8'))
     for (const [file, seconds] of Object.entries(report as Record<string, unknown>)) {
