@@ -163,7 +163,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>
                 {settings.paused
-                  ? `Paused for everyone${settings.pausedAt ? ` since ${formatDay(settings.pausedAt)}` : ''}. If no admin paused it, Glean rejected the registration: register it again, then resume.`
+                  ? `Paused for everyone${settings.pausedAt ? ` since ${formatDay(settings.pausedAt)}` : ''}. If no admin paused it, Glean rejected the registration: remove it, register it again, then resume.`
                   : 'On for everyone.'}
               </p>
               {settings.paused ? (

@@ -1,4 +1,3 @@
-import { useRef } from 'react'
 import { GLEAN_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -241,6 +240,18 @@ function tickReport(
   }
 }
 
+/**
+ * Organizations with a change since the last reading whose effect on single items only the server
+ * knows. Kept beside the client, as its queue of changes is: any control may finish that queue.
+ */
+const unreadItems = new WeakMap<QueryClient, Set<string>>()
+
+function unreadItemsOf(client: QueryClient): Set<string> {
+  const unread = unreadItems.get(client) ?? new Set<string>()
+  unreadItems.set(client, unread)
+  return unread
+}
+
 interface UpdateGleanImportSelectionVariables {
   body: UpdateGleanImportSelectionBody
   /** The type the named items are in, whose count changes with them. */
@@ -254,8 +265,6 @@ interface UpdateGleanImportSelectionVariables {
  */
 export function useUpdateGleanImportSelection(organizationId: string) {
   const client = useQueryClient()
-  /** A change since the last reading whose effect on single items only the server knows. */
-  const mustReadItems = useRef(false)
   const mutationKey = gleanImportKeys.selection(organizationId)
   const detailKey = gleanImportKeys.detail(organizationId)
   const reportsKey = gleanImportKeys.reports(organizationId)
@@ -299,6 +308,11 @@ export function useUpdateGleanImportSelection(organizationId: string) {
     }
   }
 
+  const takeSnapshot = () => ({
+    reports: client.getQueriesData<GleanImportReport>({ queryKey: reportsKey }),
+    items: client.getQueriesData<ItemPages>({ queryKey: itemsKey }),
+  })
+
   const readItems = async (all: boolean) => {
     /** A first load that began before the save may bring the old choice, and only stops if told to. */
     await client.cancelQueries({
@@ -317,12 +331,20 @@ export function useUpdateGleanImportSelection(organizationId: string) {
     mutationFn: ({ body }: UpdateGleanImportSelectionVariables) =>
       requestJson(updateGleanImportSelectionContract, { params: { id: organizationId }, body }),
     onMutate: async (variables) => {
+      const snapshot = variables.body.sections ? takeSnapshot() : undefined
+      /** A reading cut short here still has to happen, once everything is saved. */
+      const isReadingItems = client.isFetching({
+        queryKey: itemsKey,
+        predicate: ({ state }) => state.data !== undefined,
+      })
+      if (isReadingItems > 0) unreadItemsOf(client).add(organizationId)
       await Promise.all([
         client.cancelQueries({ queryKey: detailKey }),
         client.cancelQueries({ queryKey: reportsKey }),
         client.cancelQueries({ queryKey: itemsKey }),
       ])
       show(variables)
+      return snapshot
     },
     /** A list loaded while this was being saved shows the choice from before it. */
     onSuccess: (_data, variables) => {
@@ -330,8 +352,14 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       if (items.length > 0) showItems({ items })
     },
     /** Here, not where it is called: a caller hears only of its latest change, and any can fail. */
-    onError: (error, variables) => {
+    onError: (error, variables, snapshot) => {
       toast.error(getErrorMessage(error, "Couldn't save your choice"))
+      /** With more waiting, the reading that follows them puts a type back instead. */
+      if (snapshot && client.isMutating({ mutationKey }) === 1) {
+        for (const [key, data] of [...snapshot.reports, ...snapshot.items]) {
+          client.setQueryData(key, data)
+        }
+      }
       const { items, keepImporting } = notReplaced(variables)
       if (keepImporting !== undefined) show({ body: { keepImporting: !keepImporting } })
       if (items.length === 0) return
@@ -341,11 +369,11 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       })
     },
     onSettled: async (_data, error, { body }) => {
-      if (error || body.sections) mustReadItems.current = true
+      const unread = unreadItemsOf(client)
+      if (error || body.sections) unread.add(organizationId)
       if (client.isMutating({ mutationKey }) > 1) return
       /** Not waited for: an import starts from what is saved, not from what the lists show. */
-      void readItems(mustReadItems.current)
-      mustReadItems.current = false
+      void readItems(unread.delete(organizationId))
       await Promise.all([
         client.invalidateQueries({ queryKey: detailKey }),
         client.invalidateQueries({ queryKey: reportsKey }),

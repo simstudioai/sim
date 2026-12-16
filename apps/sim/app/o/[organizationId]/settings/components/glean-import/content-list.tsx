@@ -85,6 +85,9 @@ function SectionRow({
   const canChoose = blocked === null && found > 0
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
   const isAll = tickableSelected === tickable
+  /** With nothing found yet, the box says whether new items of the type will come over. */
+  const isEmpty = blocked === null && found === 0 && counts !== undefined
+  const takesNew = counts?.mode === 'all_except_excluded'
   const canOpen = counts?.destination?.type === 'meeting' || Boolean(counts?.destination?.id)
 
   const describeCount = () => {
@@ -110,9 +113,9 @@ function SectionRow({
           <Checkbox
             className='mt-0.5'
             aria-label={`Import ${label}`}
-            checked={canChoose && selected > 0 ? (isAll ? true : 'indeterminate') : false}
-            disabled={!canChoose || isReadOnly || (tickable === 0 && selected === 0)}
-            onCheckedChange={() => onTickAll(!isAll)}
+            checked={isEmpty ? takesNew : canChoose && selected > 0 && (isAll || 'indeterminate')}
+            disabled={isReadOnly || !(isEmpty || (canChoose && (tickable > 0 || selected > 0)))}
+            onCheckedChange={() => onTickAll(isEmpty ? !takesNew : !isAll)}
           />
           <button
             type='button'
@@ -180,7 +183,7 @@ function SectionRow({
             label={label}
             asOf={asOf}
             found={found}
-            newComeOver={counts?.mode === 'all_except_excluded'}
+            newComeOver={takesNew}
             hasImported={hasImported}
             isReadOnly={isReadOnly}
             onTick={onTick}

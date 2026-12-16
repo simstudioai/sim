@@ -41,6 +41,8 @@ export function ChooseView({
     const imported = IMPORTED_SECTIONS.find((name) => name === section)
     return imported && blockedReason(state, imported) === null ? sum + selected : sum
   }, 0)
+  /** With nothing ticked there is still a reason to start: what is new comes over each day. */
+  const canImport = total > 0 || state.keepImporting
 
   return (
     <>
@@ -52,8 +54,14 @@ export function ChooseView({
         <p className='text-[var(--text-muted)] text-caption'>
           Everything you import is private to you. Nothing in Glean changes.
         </p>
-        <Chip variant='primary' disabled={!canStart || total === 0} onClick={onImport}>
-          {isStarting ? 'Starting' : total > 0 ? `Import ${countItems(total)}` : 'Import'}
+        <Chip variant='primary' disabled={!canStart || !canImport} onClick={onImport}>
+          {isStarting
+            ? 'Starting'
+            : total > 0
+              ? `Import ${countItems(total)}`
+              : state.keepImporting
+                ? 'Import only new items'
+                : 'Import'}
         </Chip>
       </div>
     </>

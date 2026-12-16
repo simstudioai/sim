@@ -35,16 +35,8 @@ export function ConnectModal({
   onConnect,
 }: ConnectModalProps) {
   return (
-    <ChipModal
-      open={open}
-      onOpenChange={onOpenChange}
-      dismissDisabled={isConnecting}
-      srTitle='Connect Glean'
-      size='sm'
-    >
-      <ChipModalHeader onClose={() => onOpenChange(false)} closeDisabled={isConnecting}>
-        Connect Glean
-      </ChipModalHeader>
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Connect Glean' size='sm'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Connect Glean</ChipModalHeader>
       <ChipModalBody>
         <div className='flex flex-col gap-4 px-2 text-[var(--text-body)] text-sm'>
           <p className='text-pretty'>
@@ -69,7 +61,6 @@ export function ConnectModal({
       </ChipModalBody>
       <ChipModalFooter
         onCancel={() => onOpenChange(false)}
-        cancelDisabled={isConnecting}
         primaryAction={{
           label: isConnecting ? 'Waiting for Glean...' : error ? 'Try again' : 'Continue to Glean',
           onClick: onConnect,

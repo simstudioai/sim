@@ -1,6 +1,6 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { Chip, ChipModalTabs, toast } from '@sim/emcn'
 import { CircleAlert, CirclePause } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -121,6 +121,12 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const start = useStartGleanImportRun(organizationId)
   const isSaving = useIsSavingGleanImportSelection(organizationId)
   const [isConnectOpen, setIsConnectOpen] = useState(false)
+  /** Read when a sign-in ends, which can be minutes after the dialog was closed. */
+  const isConnectOpenRef = useRef(false)
+  const changeConnectOpen = (open: boolean) => {
+    isConnectOpenRef.current = open
+    setIsConnectOpen(open)
+  }
 
   const now = new Date()
   const screen = gleanImportScreen(state, now)
@@ -147,23 +153,36 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
     })
 
   /** A lapsed account is signed in to again by name: Sim refuses a second one beside it. */
-  const signingIn = own ? reconnect : connectNew
+  const isConnecting = connectNew.isPending || reconnect.isPending
+  const connectError = connectNew.error ?? reconnect.error
   const signIn = async () => {
     if (!server) return
+    connectNew.reset()
+    reconnect.reset()
     try {
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
-    } catch {
+    } catch (error) {
+      if (!isConnectOpenRef.current) {
+        toast.error(getErrorMessage(error, "Glean didn't connect"))
+      }
       return
     }
-    setIsConnectOpen(false)
+    changeConnectOpen(false)
     await refresh()
     if (state.firstImportedAt === null) lookThrough()
+    /** Only a run finds out whether this is the right person now, and clears the notice if so. */ else if (
+      run?.error === 'different_glean_person'
+    )
+      startRun({ action: 'import' })
   }
 
   const openConnect = () => {
-    signingIn.reset()
-    setIsConnectOpen(true)
+    if (!isConnecting) {
+      connectNew.reset()
+      reconnect.reset()
+    }
+    changeConnectOpen(true)
   }
 
   const startRun = (body: Parameters<typeof start.mutate>[0]) =>
@@ -373,10 +392,10 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
       </SettingsPanel>
       <ConnectModal
         open={isConnectOpen}
-        onOpenChange={setIsConnectOpen}
+        onOpenChange={changeConnectOpen}
         shutoffAt={state.shutoffAt}
-        isConnecting={signingIn.isPending}
-        error={signingIn.error?.message}
+        isConnecting={isConnecting}
+        error={connectError?.message}
         onConnect={() => void signIn()}
       />
     </>
