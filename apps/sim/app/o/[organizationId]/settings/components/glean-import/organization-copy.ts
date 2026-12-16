@@ -77,7 +77,7 @@ const RUN_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error']>, string>
     'This is a different Glean than the one the links came from before, so nothing was added.',
   not_an_admin: 'Whoever started it is no longer an admin. Look again to bring the rest.',
   missing_permission:
-    "The Glean sign-in it used can't read go links. Look again to bring the rest.",
+    "The Glean sign-in it used doesn't let Sim read go links. Look again to bring the rest.",
   glean_unavailable: "Glean didn't answer. Look again to bring the rest.",
   stalled: 'It stopped partway. Look again to bring the rest.',
 }
@@ -91,7 +91,7 @@ export const LISTING_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error'
     'You are signed in to a different Glean than the one your organization brought links from before.',
   not_an_admin: 'Whoever started looking is no longer an admin. Look again to see the links.',
   missing_permission:
-    "Your Glean sign-in can't read go links. Disconnect Glean in My import and connect it again. If that doesn't help, ask your Glean admin to allow it.",
+    "Your Glean sign-in doesn't let Sim read go links. Ask your Glean admin to allow it, then disconnect Glean in My import and connect it again.",
   glean_unavailable: "Glean didn't answer. Look again in a few minutes.",
   stalled: 'Sim stopped before it had looked through every link. Look again.',
 }
