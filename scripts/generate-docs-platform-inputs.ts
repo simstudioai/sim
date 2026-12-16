@@ -91,24 +91,28 @@ async function harnessModules(): Promise<string[]> {
   })
 }
 
-function trackedFiles(...paths: string[]): string[] {
-  const listed = spawnSync('git', ['ls-files', '-z', '--', ...paths], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    maxBuffer: 64 * 1024 * 1024,
-  })
+function repoFiles(...paths: string[]): string[] {
+  const listed = spawnSync(
+    'git',
+    ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...paths],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    }
+  )
   if (listed.status !== 0) throw new Error(`git ls-files failed:\n${listed.stderr}`)
   return listed.stdout.split('\0').filter(Boolean)
 }
 
 /**
- * Replaces each directory whose every tracked file is an input with one `dir/**` glob, which
+ * Replaces each directory whose every file (committed or not yet staged) is an input with one `dir/**` glob, which
  * keeps the list reviewable and also selects the suite for a file added there. Test files never
  * load into the harness, so they neither block a directory nor count as inputs.
  */
-function collapse(files: Set<string>, tracked: string[]): string[] {
+function collapse(files: Set<string>, present: string[]): string[] {
   const missing = new Set<string>()
-  for (const file of tracked) {
+  for (const file of present) {
     if (TEST_FILE.test(file) || files.has(file)) continue
     const parts = file.split('/')
     for (let depth = 1; depth < parts.length; depth++) missing.add(parts.slice(0, depth).join('/'))
@@ -145,11 +149,11 @@ function taskInputs(modules: string[]): string[] {
       .filter((file) => existsSync(join(ROOT, file)))
   )
   // apps/sim's tsconfig extends the shared one, which sets how `@/` and packages resolve.
-  const sharedConfig = trackedFiles('packages/tsconfig')
+  const sharedConfig = repoFiles('packages/tsconfig')
   const globbed = [...modules, ...resolution].find((file) => /[[\]{}*?!]/.test(file))
   if (globbed) throw new Error(`Turborepo would read this input as a glob: ${globbed}`)
   const inputs = new Set([...modules, ...resolution, ...sharedConfig])
-  const collapsed = collapse(inputs, trackedFiles(...workspaces, 'packages/tsconfig'))
+  const collapsed = collapse(inputs, repoFiles(...workspaces, 'packages/tsconfig'))
   // `bun` reads a bunfig beside the harness's working directory before loading any module.
   return [
     'bunfig.toml',
