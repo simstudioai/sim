@@ -5,6 +5,7 @@ import { Loader } from '@sim/emcn/icons'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import { formatMoment } from '@/lib/core/utils/date-display'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
+import { AgentSteps } from '@/app/o/[organizationId]/settings/components/glean-import/agent-steps'
 import {
   ContentList,
   KeepImporting,
@@ -183,6 +184,8 @@ export function ReportView({
           )}
         </div>
       </SettingsSection>
+
+      <AgentSteps organizationId={organizationId} report={report} asOf={asOf} />
 
       {kept.length > 0 && (
         <SettingsSection label='Kept as you changed it'>

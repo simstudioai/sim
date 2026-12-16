@@ -13,6 +13,8 @@ import {
 } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
+  type FinishGleanImportStepBody,
+  finishGleanImportStepContract,
   type GleanImport,
   type GleanImportAdoptionMember,
   type GleanImportItem,
@@ -422,6 +424,27 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       await Promise.all([
         client.invalidateQueries({ queryKey: detailKey }),
         client.invalidateQueries({ queryKey: reportsKey }),
+      ])
+    },
+  })
+}
+
+/** Takes an agent off one of the lists of what is left to do, and reads both lists again. */
+export function useFinishGleanImportStep(organizationId: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: FinishGleanImportStepBody) =>
+      requestJson(finishGleanImportStepContract, { params: { id: organizationId }, body }),
+    onError: (error) => toast.error(getErrorMessage(error, "Couldn't save that")),
+    onSettled: async () => {
+      /** Reading now would undo a tick still being saved. Once saved, it is followed by the same. */
+      if (client.isMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) > 0) return
+      await Promise.all([
+        client.invalidateQueries({ queryKey: gleanImportKeys.reports(organizationId) }),
+        client.invalidateQueries({
+          queryKey: gleanImportKeys.itemLists(organizationId),
+          predicate: ({ queryKey }) => gleanImportKeys.hasFilter(queryKey),
+        }),
       ])
     },
   })

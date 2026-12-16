@@ -14,6 +14,7 @@ import {
   describeNotImportable,
   describeUnopened,
   type ImportedSection,
+  OWNERS_UNKNOWN,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
@@ -153,6 +154,7 @@ function SectionRow({
                   notImportable > 0 &&
                   ` ${describeNotImportable(section, notImportable)}`}
                 {blocked === null && unopened > 0 && ` ${describeUnopened(unopened)}`}
+                {blocked === null && found > 0 && counts?.ownersUnknown && ` ${OWNERS_UNKNOWN}`}
               </span>
             </span>
             <span

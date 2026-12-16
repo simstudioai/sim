@@ -357,6 +357,9 @@ export const finishGleanImportStepContract = defineRouteContract({
   body: z.strictObject({ itemId: id, step: z.enum(GLEAN_AGENT_STEPS) }),
   response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
+export type FinishGleanImportStepBody = z.input<
+  NonNullable<typeof finishGleanImportStepContract.body>
+>
 
 const settingsSchema = z.object({
   /** True once Glean is registered for the organization's members to sign in to. */
