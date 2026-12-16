@@ -1498,6 +1498,11 @@ export interface SimMeetingWindowApi {
   setDocked(docked: boolean): void
   /** Marks the pill until the window is next opened, because an answer came while it was hidden. */
   answerArrived(): void
+  /**
+   * Shows the meeting's page in Sim's main window, opening one if there is none, and closes this
+   * window. Optional so a new web deployment remains compatible with older desktop shells.
+   */
+  openMeeting?(): void
 }
 
 /** The operating systems a desktop shell runs on. */

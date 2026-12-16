@@ -38,6 +38,8 @@ import {
   SOURCE_IMPORT_UNFINISHED_RUN_STATUSES,
   TAG_SLOTS,
 } from './constants'
+import type { OrganizationApiKeyScope } from './organization-api-key-scopes'
+import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
 
 /**
@@ -227,7 +229,17 @@ export const account = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
-    idToken: text('id_token'),
+    /**
+     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
+     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     */
+    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    /**
+     * The provider tenant's host the account is bound to, for a provider that addresses each
+     * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
+     * lookups may compare it in SQL.
+     */
+    tenantDomain: text('tenant_domain'),
     accessTokenExpiresAt: timestamp('access_token_expires_at'),
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text('scope'),
@@ -1602,7 +1614,8 @@ export const webhook = pgTable(
     routingKey: text('routing_key'),
     /** e.g., "whatsapp", "github", etc. */
     provider: text('provider'),
-    providerConfig: json('provider_config'),
+    /** Secret leaves may be sealed at rest; reads open them (`sealedJson`). */
+    providerConfig: sealedJson('provider_config', { dataType: 'json' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Track consecutive failures */
     failedCount: integer('failed_count').default(0),
@@ -1737,16 +1750,6 @@ export const apiKey = pgTable(
     keyHashIdx: uniqueIndex('api_key_key_hash_idx').on(table.keyHash),
   })
 )
-
-/** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope =
-  | 'org-members:read'
-  | 'workspaces:create'
-  | 'workspace-members:write'
-  | 'usage:read'
-  | 'access-requests:create'
-  | 'access-requests:review'
-  | 'webhooks:manage'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -2351,7 +2354,7 @@ export const chat = pgTable(
 
     /** 'public', 'password', 'email', 'sso' */
     authType: text('auth_type').notNull().default('public'),
-    /** Stored hashed, populated when authType is 'password' */
+    /** AES-256-GCM encrypted (`encryptSecret`), populated when authType is 'password'. */
     password: text('password'),
     /** Array of allowed emails or domains when authType is 'email' or 'sso' */
     allowedEmails: json('allowed_emails').default('[]'),
@@ -3094,6 +3097,17 @@ export const permissionAccessRequest = pgTable(
       .notNull(),
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
+    /**
+     * Who decided the request: an organization owner or admin (`decided_by`), the requester or
+     * their filer cancelling it, or an organization API key. All null when it ended on its own,
+     * such as by expiry or a removal, and on requests decided before these columns existed.
+     * `decided_by_name` is snapshotted at the decision, like `filed_by_name`.
+     */
+    decidedByKind: text('decided_by_kind', { enum: ['user', 'organization_api_key'] }),
+    decidedByApiKeyId: text('decided_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    decidedByName: text('decided_by_name'),
     decision: jsonb('decision'),
     /**
      * Who filed the request for the requester: an organization owner or admin, or an organization
@@ -3141,6 +3155,10 @@ export const permissionAccessRequest = pgTable(
     filedByKindCheck: check(
       'permission_access_request_filed_by_kind_check',
       sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
+    ),
+    decidedByKindCheck: check(
+      'permission_access_request_decided_by_kind_check',
+      sql`${table.decidedByKind} IS NULL OR ${table.decidedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )
@@ -9835,7 +9853,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  secret: text('secret').notNull(),
+  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
+  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 

@@ -23,6 +23,12 @@ export type OrganizationWebhookEventType = (typeof ORGANIZATION_WEBHOOK_EVENT_TY
 /** What an access request names, as stored: its kind plus the ids or keys of what it asks for. */
 type AccessRequestTargetData = { kind: string } & Record<string, string>
 
+/** A person, or an organization API key, that filed or decided an access request. */
+interface AccessRequestPartyData {
+  kind: 'user' | 'organization_api_key'
+  id: string
+}
+
 export interface OrganizationWebhookEventData {
   'access_request.created': {
     accessRequest: {
@@ -31,7 +37,11 @@ export interface OrganizationWebhookEventData {
       workspaceId: string | null
       target: AccessRequestTargetData
       status: 'pending'
+      /** Who filed the request for the requester; null when the requester filed it. */
+      filedBy: AccessRequestPartyData | null
       createdAt: string
+      /** When the request lapses if nobody decides it; null for kinds that never expire. */
+      expiresAt: string | null
     }
   }
   'access_request.resolved': {
@@ -40,7 +50,10 @@ export interface OrganizationWebhookEventData {
       requesterId: string
       workspaceId: string | null
       status: 'fulfilled' | 'declined' | 'cancelled' | 'closed'
-      resolvedBy: string | null
+      /** Who decided, a person or an organization API key; null when the request ended on its own. */
+      resolvedBy: AccessRequestPartyData | null
+      /** The workspace permission a fulfilled membership request granted; null otherwise. */
+      appliedPermission: 'admin' | 'write' | 'read' | null
       resolvedAt: string
     }
   }
