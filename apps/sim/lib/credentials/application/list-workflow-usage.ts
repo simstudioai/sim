@@ -27,12 +27,18 @@ export const listCredentialWorkflowUsageUseCase = defineAuthorizedCredentialUseC
       assertedWorkspaceId: input.workspaceId,
     }),
   async execute({ input, context }) {
-    if (context.credential.type === 'env_workspace' || context.credential.type === 'env_personal') {
+    const { credential } = context
+    // Matches deleteCredentialRecord, which conceals a managed connection the same way.
+    if (credential.type === 'managed_oauth') {
+      throw new OrchestrationError('not_found', 'Credential not found')
+    }
+    if (credential.type === 'env_workspace' || credential.type === 'env_personal') {
       throw new OrchestrationError('validation', 'Secrets are not referenced by credential ID')
     }
     return listDeployedWorkflowsUsingCredential({
       workspaceId: context.workspaceId,
-      credentialId: context.credential.id,
+      credentialId: credential.id,
+      legacyAccountId: credential.type === 'oauth' ? credential.accountId : null,
       limit: input.limit,
     })
   },

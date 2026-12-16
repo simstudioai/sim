@@ -16,6 +16,10 @@ export interface CredentialWorkflowUsageResult {
   total: number
 }
 
+function likeNeedle(id: string) {
+  return `%${escapeLikePattern(id)}%`
+}
+
 interface UsageRow extends Record<string, unknown> {
   workflow_id: string
   workflow_name: string
@@ -31,18 +35,26 @@ interface UsageRow extends Record<string, unknown> {
  *
  * Same shape as the deletion path's scan: the workspace's rows are materialized before the text
  * match, so Postgres cannot push `LIKE` below the workspace join and detoast every tenant's
- * snapshots. Only the active version of each deployed, unarchived workflow is read; editor-only
+ * snapshots. Only the active version of each deployed, unarchived workflow is read, picked as
+ * the runtime picks it (newest active row) so a workflow is never counted twice; editor-only
  * references are left out because they do not run unattended.
+ *
+ * `legacyAccountId` also matches states that still hold an OAuth credential's `account.id`,
+ * which deployed-state loading remaps to the credential; disconnecting deletes that account, so
+ * those runs break as well.
  */
 export async function listDeployedWorkflowsUsingCredential(params: {
   workspaceId: string
   credentialId: string
+  legacyAccountId: string | null
   limit: number
 }): Promise<CredentialWorkflowUsageResult> {
-  const needle = `%${escapeLikePattern(params.credentialId)}%`
+  const matchesReference = params.legacyAccountId
+    ? sql`(state::text LIKE ${likeNeedle(params.credentialId)} OR state::text LIKE ${likeNeedle(params.legacyAccountId)})`
+    : sql`state::text LIKE ${likeNeedle(params.credentialId)}`
   const rows = await db.execute<UsageRow>(sql`
     WITH active_versions AS MATERIALIZED (
-      SELECT
+      SELECT DISTINCT ON (${schema.workflow.id})
         ${schema.workflow.id} AS workflow_id,
         ${schema.workflow.name} AS workflow_name,
         ${schema.workflowDeploymentVersion.id} AS version_id,
@@ -54,6 +66,10 @@ export async function listDeployedWorkflowsUsingCredential(params: {
       WHERE ${schema.workflow.workspaceId} = ${params.workspaceId}
         AND ${schema.workflow.isDeployed} = true
         AND ${schema.workflow.archivedAt} IS NULL
+      ORDER BY
+        ${schema.workflow.id},
+        ${schema.workflowDeploymentVersion.createdAt} DESC,
+        ${schema.workflowDeploymentVersion.id} DESC
     )
     SELECT
       workflow_id,
@@ -67,7 +83,7 @@ export async function listDeployedWorkflowsUsingCredential(params: {
       ) AS has_active_schedule,
       COUNT(*) OVER () AS total
     FROM active_versions
-    WHERE state::text LIKE ${needle}
+    WHERE ${matchesReference}
     ORDER BY has_active_schedule DESC, workflow_name, workflow_id
     LIMIT ${params.limit}
   `)

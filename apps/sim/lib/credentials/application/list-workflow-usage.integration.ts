@@ -37,6 +37,8 @@ const undeployedWorkflowId = generateId()
 const otherCredentialWorkflowId = generateId()
 const foreignWorkflowId = generateId()
 const extraWorkflowIds = [generateId(), generateId()]
+const legacyAccountWorkflowId = generateId()
+const twinActiveWorkflowId = generateId()
 
 const emptyState = { blocks: {}, edges: [], loops: {}, parallels: {} }
 
@@ -154,6 +156,8 @@ beforeAll(async () => {
     { id: foreignWorkflowId, name: 'Elsewhere', workspaceId: otherWorkspaceId },
     { id: extraWorkflowIds[0], name: 'Extra A' },
     { id: extraWorkflowIds[1], name: 'Extra B' },
+    { id: legacyAccountWorkflowId, name: 'Legacy account' },
+    { id: twinActiveWorkflowId, name: 'Twin actives' },
   ]
   await db.insert(workflow).values(
     workflows.map((row) => ({
@@ -172,12 +176,14 @@ beforeAll(async () => {
   const scheduledLiveVersionId = generateId()
   const usedTwiceOldVersionId = generateId()
   const extraVersionIds = extraWorkflowIds.map(() => generateId())
+  const newerTwinVersionId = generateId()
   const versions: Array<{
     id?: string
     workflowId: string
     version?: number
     isActive: boolean
     state: unknown
+    createdAt?: Date
   }> = [
     {
       id: scheduledLiveVersionId,
@@ -219,6 +225,22 @@ beforeAll(async () => {
       isActive: true,
       state: stateUsing(credentialId),
     })),
+    { workflowId: legacyAccountWorkflowId, isActive: true, state: stateUsing(accountId) },
+    {
+      workflowId: twinActiveWorkflowId,
+      version: 1,
+      isActive: true,
+      state: stateUsing(credentialId),
+      createdAt: new Date(now.getTime() - 60_000),
+    },
+    {
+      id: newerTwinVersionId,
+      workflowId: twinActiveWorkflowId,
+      version: 2,
+      isActive: true,
+      state: stateUsing(credentialId),
+      createdAt: now,
+    },
   ]
   await db
     .insert(workflowDeploymentVersion)
@@ -251,6 +273,7 @@ beforeAll(async () => {
       schedule(usedTwiceWorkflowId, usedTwiceOldVersionId, 'active'),
       schedule(extraWorkflowIds[0], extraVersionIds[0], 'disabled'),
       schedule(extraWorkflowIds[1], extraVersionIds[1], 'active', now),
+      schedule(twinActiveWorkflowId, newerTwinVersionId, 'active'),
     ])
 })
 
@@ -262,26 +285,45 @@ afterAll(async () => {
 describe('listCredentialWorkflowUsageUseCase', () => {
   it('lists each deployed workflow whose live version uses the credential, scheduled first', async () => {
     const usage = await listUsage(credentialAdminId)
-    expect(usage.total).toBe(4)
+    expect(usage.total).toBe(6)
     expect(usage.workflows).toEqual([
+      { workflowId: twinActiveWorkflowId, workflowName: 'Twin actives', hasActiveSchedule: true },
       { workflowId: scheduledWorkflowId, workflowName: 'Weekly digest', hasActiveSchedule: true },
       { workflowId: extraWorkflowIds[0], workflowName: 'Extra A', hasActiveSchedule: false },
       { workflowId: extraWorkflowIds[1], workflowName: 'Extra B', hasActiveSchedule: false },
       { workflowId: usedTwiceWorkflowId, workflowName: 'Follow-ups', hasActiveSchedule: false },
+      {
+        workflowId: legacyAccountWorkflowId,
+        workflowName: 'Legacy account',
+        hasActiveSchedule: false,
+      },
     ])
+  })
+
+  it('lists a workflow whose live version still holds the legacy account id', async () => {
+    const usage = await listUsage(credentialAdminId)
+    expect(usage.workflows.map((row) => row.workflowId)).toContain(legacyAccountWorkflowId)
+  })
+
+  it('counts a workflow with two active versions once, by its newest version', async () => {
+    const usage = await listUsage(credentialAdminId)
+    expect(usage.workflows.filter((row) => row.workflowId === twinActiveWorkflowId)).toEqual([
+      { workflowId: twinActiveWorkflowId, workflowName: 'Twin actives', hasActiveSchedule: true },
+    ])
+    expect(usage.total).toBe(6)
   })
 
   it('caps the list but still counts every workflow', async () => {
     const usage = await listUsage(credentialAdminId, { limit: 2 })
     expect(usage.workflows.map((row) => row.workflowId)).toEqual([
+      twinActiveWorkflowId,
       scheduledWorkflowId,
-      extraWorkflowIds[0],
     ])
-    expect(usage.total).toBe(4)
+    expect(usage.total).toBe(6)
   })
 
   it('answers a workspace admin who is not a member of the credential', async () => {
-    expect((await listUsage(workspaceAdminId)).total).toBe(4)
+    expect((await listUsage(workspaceAdminId)).total).toBe(6)
   })
 
   it('refuses a credential member who is not its admin', async () => {

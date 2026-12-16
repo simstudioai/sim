@@ -235,10 +235,41 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
 }
 
 /**
- * Deployments change outside this page (someone redeploys a workflow in another tab), so the
- * usage list is read fresh each time the disconnect dialog opens rather than served from a window.
+ * Deployments change outside this page (someone redeploys a workflow in another tab), so every
+ * dialog open refetches. A reopen still paints the cached list first while that refetch runs.
  */
 const CREDENTIAL_WORKFLOW_USAGE_STALE_TIME = 0
+
+/**
+ * The disconnect dialog holds Disconnect while this is pending, so a hung scan must end. One
+ * attempt, bounded: a failure shows "couldn't check" rather than retrying behind a disabled button.
+ */
+const CREDENTIAL_WORKFLOW_USAGE_TIMEOUT_MS = 15_000
+
+async function fetchCredentialWorkflowUsage(
+  credentialId: string,
+  workspaceId: string,
+  signal: AbortSignal
+) {
+  const controller = new AbortController()
+  const forwardAbort = () => controller.abort(signal.reason)
+  if (signal.aborted) forwardAbort()
+  signal.addEventListener('abort', forwardAbort, { once: true })
+  const timeout = setTimeout(
+    () => controller.abort(new Error('Timed out checking which workflows use this account')),
+    CREDENTIAL_WORKFLOW_USAGE_TIMEOUT_MS
+  )
+  try {
+    return await requestJson(getCredentialWorkflowUsageContract, {
+      params: { id: credentialId },
+      query: { workspaceId },
+      signal: controller.signal,
+    })
+  } finally {
+    clearTimeout(timeout)
+    signal.removeEventListener('abort', forwardAbort)
+  }
+}
 
 /**
  * Reads the deployed workflows in a workspace that use a credential, for the disconnect warning.
@@ -251,13 +282,10 @@ export function useCredentialWorkflowUsage(
   return useQuery({
     queryKey: workspaceCredentialKeys.workflowUsage(credentialId, workspaceId),
     queryFn: ({ signal }) =>
-      requestJson(getCredentialWorkflowUsageContract, {
-        params: { id: credentialId as string },
-        query: { workspaceId: workspaceId as string },
-        signal,
-      }),
+      fetchCredentialWorkflowUsage(credentialId as string, workspaceId as string, signal),
     enabled: Boolean(credentialId && workspaceId) && enabled,
     staleTime: CREDENTIAL_WORKFLOW_USAGE_STALE_TIME,
+    retry: false,
     // Each dialog open already refetches; a focus refetch would rerun the scan mid-decision.
     refetchOnWindowFocus: false,
   })

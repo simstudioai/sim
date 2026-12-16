@@ -148,11 +148,14 @@ export function ConnectedCredentialDetail({
   const expiryLabel = useSavedTokenExpiryLabel(credential?.expiresAt)
 
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false)
-  const { data: workflowUsage } = useCredentialWorkflowUsage(
+  const workflowUsage = useCredentialWorkflowUsage(
     { credentialId, workspaceId },
     showDeleteConfirmDialog
   )
-  const usage = showDeleteConfirmDialog && workflowUsage?.total ? workflowUsage : null
+  // `isLoading`, not `isPending`: a query that cannot run must never hold Disconnect.
+  const checkingUsage = showDeleteConfirmDialog && workflowUsage.isLoading
+  const usageCheckFailed = showDeleteConfirmDialog && workflowUsage.isError && !workflowUsage.data
+  const usage = showDeleteConfirmDialog && workflowUsage.data?.total ? workflowUsage.data : null
   const [isShareModalOpen, setIsShareModalOpen] = useState(false)
   const [reconnectOpen, setReconnectOpen] = useState(false)
 
@@ -418,8 +421,18 @@ export function ConnectedCredentialDetail({
           onClick: handleConfirmDelete,
           pending: deleteCredential.isPending,
           pendingLabel: 'Disconnecting...',
+          disabled: checkingUsage,
+          disabledTooltip: 'Checking which deployed workflows use this account',
         }}
       >
+        {checkingUsage && (
+          <p className='px-2 text-[var(--text-muted)] text-small'>Checking deployed workflows...</p>
+        )}
+        {usageCheckFailed && (
+          <p className='px-2 text-[var(--text-muted)] text-small'>
+            Couldn't check which deployed workflows use this account.
+          </p>
+        )}
         {usage && (
           <ChipModalField type='custom' title='Deployed workflows'>
             <WorkflowUsageList usage={usage} />

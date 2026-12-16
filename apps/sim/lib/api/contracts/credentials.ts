@@ -558,7 +558,7 @@ const credentialWorkflowUsageSchema = z.object({
  */
 export const getCredentialWorkflowUsageContract = defineRouteContract({
   method: 'GET',
-  path: '/api/credentials/[id]/usage',
+  path: '/api/credentials/[id]/workflow-usage',
   params: credentialIdParamsSchema,
   query: z.object({ workspaceId: workspaceIdSchema }),
   response: {

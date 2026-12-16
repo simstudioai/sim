@@ -14,7 +14,7 @@ import {
 import { listCredentialWorkflowUsageUseCase } from '@/lib/credentials/application/list-workflow-usage'
 import { credentialOperations } from '@/lib/credentials/application/operations'
 
-/** GET /api/credentials/[id]/usage — deployed workflows a disconnect would break. */
+/** GET /api/credentials/[id]/workflow-usage — deployed workflows a disconnect would break. */
 export const GET = defineInternalJsonRoute({
   contract: getCredentialWorkflowUsageContract,
   auth: internalSessionAuth,

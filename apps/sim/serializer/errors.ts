@@ -11,7 +11,7 @@ export class MissingRequiredFieldsError extends UserFailure {
   constructor(blockName: string, missingFields: string[], missingCredentialFields: string[] = []) {
     const fix =
       missingCredentialFields.length > 0
-        ? `. Connect an account for ${missingCredentialFields.join(', ')}, and redeploy the workflow if it is deployed.`
+        ? `. Choose an account for ${missingCredentialFields.join(', ')}, then redeploy if the workflow is deployed.`
         : ''
     super(`${blockName} is missing required fields: ${missingFields.join(', ')}${fix}`)
   }

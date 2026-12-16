@@ -344,7 +344,7 @@ describe('Serializer', () => {
           true
         )
       ).toThrow(
-        'Test Reddit Block is missing required fields: Reddit Account. Connect an account for Reddit Account, and redeploy the workflow if it is deployed.'
+        'Test Reddit Block is missing required fields: Reddit Account. Choose an account for Reddit Account, then redeploy if the workflow is deployed.'
       )
     })
 
