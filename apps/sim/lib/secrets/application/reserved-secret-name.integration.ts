@@ -35,7 +35,10 @@ import {
 } from '@/lib/credentials/application/crud'
 import { upsertCredentialMemberUseCase } from '@/lib/credentials/application/members'
 import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
-import { createWorkspaceEnvCredentials } from '@/lib/credentials/environment'
+import {
+  createWorkspaceEnvCredentials,
+  getUnsetWorkspaceEnvKeys,
+} from '@/lib/credentials/environment'
 import { setSecretUseCase } from '@/lib/secrets/application/use-cases'
 import { GET, PUT } from '@/app/api/workspaces/[id]/environment/route'
 
@@ -241,8 +244,13 @@ describe('workspace secret names reserved before they have a value', () => {
     expect((await environmentShownTo(writerId)).unsetWorkspace).toEqual([RESERVED])
     expect((await environmentShownTo(adminId)).unsetWorkspace).toEqual([RESERVED])
     expect((await environmentShownTo(teammateId)).unsetWorkspace).toEqual([])
+    const allUnset = () =>
+      getUnsetWorkspaceEnvKeys(workspaceId, adminId, { isWorkspaceAdmin: true })
+    expect(await allUnset()).toEqual([RESERVED])
 
     expect((await saveInSettings(writerId, { [RESERVED]: VALUE })).status).toBe(200)
+
+    expect(await allUnset()).toEqual([])
 
     for (const userId of [writerId, adminId]) {
       expect(await environmentShownTo(userId)).toMatchObject({

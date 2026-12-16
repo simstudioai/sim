@@ -536,15 +536,10 @@ describe('shared secrets editor', () => {
     }
 
     it('saves only a value typed for it, and an untouched one neither blocks Save nor is sent', async () => {
-      const persisted: Record<string, string> = { TOKEN: 'original' }
-      await render({
-        variables: { TOKEN: 'original' },
-        unsetNames: ['FILLED', 'UNTOUCHED'],
-        save: saveInto(persisted),
-      })
+      await render({ variables: { TOKEN: 'original' }, unsetNames: ['FILLED', 'UNTOUCHED'] })
       await change(input('input[name^="workspace_env_value_FILLED_"]'), 'first-value')
       await act(async () => button('Save').click())
-      expect(persisted).toEqual({ TOKEN: 'original', FILLED: 'first-value' })
+      expect(mocks.save.mock.calls).toEqual([[{ upsert: { FILLED: 'first-value' }, remove: [] }]])
       let left = false
       act(() =>
         useSettingsDirtyStore.getState().requestLeave(() => {

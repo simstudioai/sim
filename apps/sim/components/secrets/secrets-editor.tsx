@@ -206,7 +206,6 @@ interface WorkspaceVariableRowProps {
   onPendingKeyChange: (value: string) => void
   onRenameEnd: (key: string, value: string) => void
   onValueChange: (key: string, value: string) => void
-  /** Omit when the row can't be deleted. */
   onDelete?: (key: string) => void
   onViewDetails?: (envKey: string) => void
   placeholder?: string
@@ -413,6 +412,7 @@ export function SecretsEditor({
   }>(() => ({ variables: {}, rows: [createEmptyEnvVar()], unset: new Set() }))
   const workspaceVars = workspaceDraft.variables
   const newWorkspaceRows = workspaceDraft.rows
+  const unsetKeys = workspaceDraft.unset
   const [searchTerm, setSearchTerm] = useSettingsSearch()
   const [renamingKey, setRenamingKey] = useState<string | null>(null)
   const [pendingKeyValue, setPendingKeyValue] = useState<string>('')
@@ -477,13 +477,13 @@ export function SecretsEditor({
   /** A name with no value yet overrides no personal secret until a value is typed for it. */
   const allWorkspaceKeys = useMemo(() => {
     const keys = new Set(
-      Object.keys(workspaceVars).filter((key) => workspaceVars[key] || !loadedUnset.has(key))
+      Object.keys(workspaceVars).filter((key) => workspaceVars[key] || !unsetKeys.has(key))
     )
     for (const row of newWorkspaceRows) {
       if (row.key) keys.add(row.key)
     }
     return keys
-  }, [workspaceVars, newWorkspaceRows, loadedUnset])
+  }, [workspaceVars, newWorkspaceRows, unsetKeys])
 
   const hasChanges = useMemo(() => {
     const initialVars = initialVarsRef.current.filter((v) => v.key || v.value)
@@ -922,9 +922,7 @@ export function SecretsEditor({
         return {
           variables: applyVariableEdits(workspaceVars, current.variables, variables),
           rows: rows.length > 0 ? rows : [createEmptyEnvVar()],
-          unset: new Set(
-            [...current.unset, ...loadedUnset].filter((name) => savedWorkspaceVars[name] === '')
-          ),
+          unset: new Set([...loadedUnset].filter((name) => savedWorkspaceVars[name] === '')),
         }
       })
       if (mutations.length > 0) {
@@ -1075,7 +1073,7 @@ export function SecretsEditor({
                     : Object.entries(workspaceVars)
                   ).map(([key, value]) => {
                     const access = rowAccess?.get(key)
-                    const isUnset = workspaceDraft.unset.has(key)
+                    const isUnset = unsetKeys.has(key)
                     const canEditRow = canCreateWorkspaceSecret && (access?.canEdit ?? true)
                     const canRevealRow = isUnset || (access?.canReveal ?? true)
                     return (
