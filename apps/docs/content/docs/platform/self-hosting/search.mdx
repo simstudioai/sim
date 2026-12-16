@@ -9,8 +9,9 @@ import { Step, Steps } from '@/components/ui/steps'
 
 ## Before you start
 
-- Serve Sim at its public origin, with `NEXT_PUBLIC_APP_URL` set to it. Provider sign-in returns to this address.
-- Have an organization, with the people who will use Search as members. Search is not available in a personal workspace. To create one, see [Choose an organization model](/platform/enterprise/self-hosted#choose-an-organization-model).
+- **Public origin.** Serve Sim at its public origin, with `NEXT_PUBLIC_APP_URL` set to it. Provider sign-in returns to this address.
+- **Organization.** Search works only in an organization, not in a personal workspace. If you don't have one, [choose an organization model](/platform/enterprise/self-hosted#choose-an-organization-model) now; you create it in the steps below.
+- **Verified emails.** Members need a verified Sim email to connect an account or to search GitLab. Signing in with SSO, Google, or GitHub verifies it; signing in with Microsoft usually doesn't. If members sign in with a password, [configure email](/platform/self-hosting/email) and set `EMAIL_VERIFICATION_ENABLED=true`. Members who already have an account verify it the next time they sign in, and can select **Resend** if no code arrives.
 
 Search queries each provider when someone searches, so it needs no embedding provider.
 
@@ -20,7 +21,7 @@ Search queries each provider when someone searches, so it needs no embedding pro
 <Step>
 ### Set the variables
 
-Set these on the app, in `.env` on Compose or `app.env` in your Helm values:
+Set these on the app, in `.env` on Compose or through your [Helm values](/platform/self-hosting/kubernetes#secret-stores):
 
 ```bash
 KNOWLEDGE_MEMBER_ACCESS=true
@@ -28,34 +29,32 @@ CREDENTIAL_GROUPS=true
 ORGANIZATIONS_ENABLED=true
 ```
 
-`ENTERPRISE_ENABLED=true` covers the last two, but not `KNOWLEDGE_MEMBER_ACCESS`.
+`ENTERPRISE_ENABLED=true` covers the last two, but not `KNOWLEDGE_MEMBER_ACCESS`. If you are creating an organization, add the variables for its model too.
 </Step>
 
 <Step>
 ### Register provider apps
 
-Most sources need an OAuth app that you register with the provider. Set its credentials on the app and register its callback. [Integrations and OAuth](/platform/self-hosting/integrations-oauth) lists the variables and callbacks.
+Coda, Fireflies, Flow Engineering, Granola, Hex, Jama Connect, Lucid, and Notion need no app. [GitLab](/search/gitlab) uses an access token. To try Search quickly, start with one of these and skip to the next step.
 
-Each [source page](/search#supported-sources) covers that provider's requirements. Some differ from the usual OAuth app:
+Every other source needs an app that you register with the provider. Register its callback and set its credentials on the Sim app, as listed in [Integrations and OAuth](/platform/self-hosting/integrations-oauth). These need an app of their own, separate from any you use for sign-in or workflows:
 
 - [GitHub](/platform/self-hosting/integrations-oauth#github-search) uses a GitHub App.
-- [Slack](/search/slack#custom-app-and-self-hosted-setup) uses an app created from a manifest.
-- [HubSpot](/search/hubspot#self-hosted-setup-and-recovery) uses an app separate from the one for workflows.
-- [Zoom](/search/zoom) also needs `ZOOM_SEARCH=true`.
-- Coda, Fireflies, Granola, Hex, Lucid, and Notion need no app.
-- [GitLab](/search/gitlab) uses an access token.
+- [HubSpot](/search/hubspot#self-hosted-setup-and-recovery) uses an MCP app.
+- [Slack](/search/slack#custom-app-and-self-hosted-setup) uses a custom app, which an **Admin** creates from a manifest when adding the source. It needs no variables.
+- [Zoom](/search/zoom#self-hosted-operator-setup) uses its own app, and also needs `ZOOM_SEARCH=true`.
 </Step>
 
 <Step>
 ### Apply the changes
 
-On Compose, recreate the containers:
+Recreate the containers on Compose (`npx sim-setup start`, or `docker compose -f docker-compose.prod.yml up -d`), or run `helm upgrade` on Kubernetes.
+</Step>
 
-```bash
-docker compose -f docker-compose.prod.yml up -d
-```
+<Step>
+### Set up the organization
 
-On Kubernetes, run `helm upgrade` with your updated values.
+Skip this if the people who will use Search are already in an organization. Otherwise, follow your [organization model](/platform/enterprise/self-hosted#choose-an-organization-model) to create it and add them. Accounts that existed before you set `INSTANCE_ORG_NAME` need the [backfill](/platform/enterprise/self-hosted#backfill-existing-accounts-and-workspaces).
 </Step>
 
 <Step>
@@ -67,14 +66,16 @@ An organization **Admin** adds each source under **Settings → Sources → Add 
 
 ## Turn on Assistant
 
-Finding and reading documents works without the Chat service. These features need it:
+Finding and reading documents works without the Chat service. To use these features, [connect the Chat service](/platform/self-hosting/chat):
 
 - **Search → Assistant**, which answers questions with citations
 - **Summarize** on a search result
 - The `chat` tool in [Search MCP](/search/mcp)
-- [Sim Search in Slack](/search/slack#use-sim-search-in-slack)
+- [Sim Search in Slack](/search/slack#use-sim-search-in-slack), which also needs Slack to reach your Sim URL over public HTTPS
 
-Connect the [Chat service](/platform/self-hosting/chat) to use them. The **Assistant** tab appears without it, even with `NEXT_PUBLIC_CHAT_DISABLED=true`, but can't answer. If you [run your own Mothership](/platform/self-hosting/chat#run-the-mothership), also configure a model provider for its Search model, as described in the `ENTERPRISE.md` of your release bundle.
+**Assistant** and **Summarize** still appear without the Chat service, even with `NEXT_PUBLIC_CHAT_DISABLED=true`, but can't answer.
+
+If you [run your own Mothership](/platform/self-hosting/chat#run-the-mothership), its Search model needs a configured provider, as `ENTERPRISE.md` in the release bundle describes.
 
 ## Verify
 
@@ -84,17 +85,21 @@ Connect the [Chat service](/platform/self-hosting/chat) to use them. The **Assis
 
 | Symptom | Check |
 | --- | --- |
-| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. **Sources** is visible only to organization owners and **Admins**. |
-| **Add source** shows **Unavailable in this deployment**, or saving a source reports that authorization is not configured | Set the provider's credentials and recreate the app. |
+| **Search** or **Settings → Sources** is missing | Confirm `KNOWLEDGE_MEMBER_ACCESS` and `CREDENTIAL_GROUPS` are `true` in the running app, and that you opened the organization, not a workspace. Only organization owners and **Admins** see **Sources**. |
+| **Add source** shows **Unavailable in this deployment**, or adding the source reports that sign-in or authorization is not configured | Set the provider's credentials and recreate the app. |
 | Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
 | **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
-| The provider rejects the redirect | Register the full callback for that source. Its origin must match `NEXT_PUBLIC_APP_URL`, and its path must match the source's setup guide. |
+| Adding a source fails with an error that names `ALLOWED_MCP_DOMAINS` or `ALLOWED_MODEL_PROVIDERS` | Your allowlist blocks it. Add the domain in the error to `ALLOWED_MCP_DOMAINS`, or set `KB_EMBEDDING_MODEL` to a model from an allowed provider. Search does not embed anything, but setting up some sources checks it. |
+| GitLab or Jama Connect on your private network can't be reached | [Allow the host](/platform/self-hosting/security#the-ssrf-boundary) with `EGRESS_ALLOWED_HOSTS`. |
+| Connecting an account, or searching GitLab, asks for a verified email or identity | See [Before you start](#before-you-start). For Jama Connect and Flow Engineering, the provider account must also use the same email as the Sim account. |
+| The provider rejects the redirect | Register the source's exact callback. Its origin must match `NEXT_PUBLIC_APP_URL`. |
 | Search works but **Assistant** fails | Check the [Chat service](/platform/self-hosting/chat#verify). |
 
 For missing or incomplete results, see [Search troubleshooting](/search/troubleshooting).
 
 ## Related docs
 
-- [Sim Search](/search)
+- [Use Sim Search](/search)
+- [Integrations and OAuth](/platform/self-hosting/integrations-oauth)
+- [Chat service](/platform/self-hosting/chat)
 - [Self-hosted enterprise](/platform/enterprise/self-hosted)
-- [Environment variables](/platform/self-hosting/environment-variables)
