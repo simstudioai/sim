@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, user, workspace } from '@sim/db/schema'
-import { and, count, eq, inArray } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull } from 'drizzle-orm'
 import {
   type CursorKey,
   type KeysetKey,
@@ -154,6 +154,7 @@ export async function listPermissionGroupWorkspaceRecords(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
+        isNull(workspace.archivedAt),
         searchFilter(workspace.name, options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )

@@ -344,9 +344,6 @@ interface GroupDetailProps {
   unavailableFeatures: readonly string[]
   organizationId: string
   workspaceId?: string
-  workspaceOptions: { value: string; label: string }[]
-  organizationWorkspaces: PermissionGroupWorkspaceRef[]
-  workspacesLoading: boolean
   onBack: () => void
   onDeleted: () => void
 }
@@ -361,9 +358,6 @@ export function GroupDetail({
   unavailableFeatures,
   organizationId,
   workspaceId,
-  workspaceOptions,
-  organizationWorkspaces,
-  workspacesLoading,
   onBack,
   onDeleted,
 }: GroupDetailProps) {
@@ -795,24 +789,21 @@ export function GroupDetail({
   }, [guard.guardBack, onBack])
 
   const handleScopeChange = useCallback(
-    async (workspaceIds: string[]) => {
+    async (workspaces: PermissionGroupWorkspaceRef[]) => {
       const previous = viewingGroup
       const seq = ++scopeWriteSeqRef.current
 
-      setViewingGroup((prev) => ({
-        ...prev,
-        workspaces: organizationWorkspaces.filter((ws) => workspaceIds.includes(ws.id)),
-      }))
+      setViewingGroup((prev) => ({ ...prev, workspaces }))
       try {
         const result = await updatePermissionGroup.mutateAsync({
           id: viewingGroup.id,
           organizationId,
-          workspaceIds,
+          workspaceIds: workspaces.map((ws) => ws.id),
         })
         if (seq !== scopeWriteSeqRef.current) return
         setViewingGroup((prev) => ({
           ...prev,
-          workspaces: organizationWorkspaces.filter((ws) =>
+          workspaces: workspaces.filter((ws) =>
             result.permissionGroup.workspaceIds.includes(ws.id)
           ),
         }))
@@ -825,7 +816,7 @@ export function GroupDetail({
         })
       }
     },
-    [viewingGroup, organizationId, organizationWorkspaces, updatePermissionGroup]
+    [viewingGroup, organizationId, updatePermissionGroup]
   )
 
   const handleToggleDefault = useCallback(
@@ -843,9 +834,7 @@ export function GroupDetail({
           isDefault: result.permissionGroup.isDefault,
           workspaces: result.permissionGroup.isDefault
             ? []
-            : organizationWorkspaces.filter((ws) =>
-                result.permissionGroup.workspaceIds.includes(ws.id)
-              ),
+            : prev.workspaces.filter((ws) => result.permissionGroup.workspaceIds.includes(ws.id)),
         }))
       } catch (error) {
         logger.error('Failed to toggle default group', error)
@@ -854,7 +843,7 @@ export function GroupDetail({
         })
       }
     },
-    [viewingGroup.id, organizationId, organizationWorkspaces, updatePermissionGroup]
+    [viewingGroup.id, organizationId, updatePermissionGroup]
   )
 
   const handleRemoveMember = useCallback(
@@ -1011,10 +1000,10 @@ export function GroupDetail({
                         : 'Select the workspaces this group governs'}
                     </span>
                     <WorkspaceSelect
-                      workspaceIds={viewingGroup.workspaces.map((ws) => ws.id)}
+                      aria-label='Workspaces'
+                      organizationId={organizationId}
+                      selected={viewingGroup.workspaces}
                       onChange={handleScopeChange}
-                      options={workspaceOptions}
-                      isLoading={workspacesLoading}
                       allowAllWorkspaces={false}
                       className='shrink-0'
                     />

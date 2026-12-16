@@ -361,17 +361,24 @@ export const bulkAddPermissionGroupMembersContract = defineRouteContract({
 })
 
 /**
- * List the workspaces belonging to an organization, used to populate the
- * workspace multi-select when scoping a permission group to specific workspaces.
+ * The organization's live workspaces whose name matches `search`, for the permission-group
+ * workspace picker. Without `limit` every match comes back in one response, as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/workspaces',
   params: permissionGroupParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    cursor: z.string().min(1).max(512).optional(),
+  }),
   response: {
     mode: 'json',
     schema: z.object({
       workspaces: z.array(permissionGroupWorkspaceRefSchema),
+      /** Absent from a server that predates paging, which returned every workspace. */
+      nextCursor: z.string().nullable().optional(),
     }),
   },
 })
