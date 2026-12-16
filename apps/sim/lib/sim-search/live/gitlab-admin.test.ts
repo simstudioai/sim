@@ -123,7 +123,7 @@ describe('administrator-managed live GitLab authorization', () => {
     })
     const opening = session()
     await flushMacrotask()
-    expect(client.json).toHaveBeenCalledWith('/api/v4/projects/team%2Frepo')
+    expect(client.json.mock.calls.map(([path]) => path)).toContain('/api/v4/projects/team%2Frepo')
     membership.resolve()
     expect(await (await opening).verify(file)).toBe(true)
   })
@@ -383,6 +383,12 @@ describe('non-admin token and CSV permissions', () => {
       throw new NativeSearchError('unavailable', 'Project unavailable', undefined, 404)
     })
     await expect(session()).rejects.toMatchObject({ status: 'reconnect' })
+  })
+  it('reports an inactive token identity before a malformed project reference', async () => {
+    client.json.mockResolvedValue({ ...tokenUser, state: 'blocked' })
+    await expect(session({ ...source.config, project: '..' })).rejects.toMatchObject({
+      status: 'reconnect',
+    })
   })
   it('observes CSV revocation on the next operation', async () => {
     expect(await (await session()).verify(file)).toBe(true)

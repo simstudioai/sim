@@ -284,6 +284,9 @@ async function createProjectSession(
   const tokens = new Set([own])
   let project: string
   let projectPath: string
+  /** Starts the project read early; a malformed reference rejects it instead of throwing first. */
+  const readProject = async (options?: { memo: true }) =>
+    client.json(gitLabProjectPath(string(config.project)), options)
   if (csv) {
     /** Indexed ACL rewrites do not govern current CSV grants for provider-backed reads. */
     if (
@@ -298,7 +301,7 @@ async function createProjectSession(
         'This GitLab source is not available to your account.'
       )
     const viewerRead = client.json('/api/v4/user', { memo: true })
-    const recordRead = client.json(gitLabProjectPath(string(config.project)), { memo: true })
+    const recordRead = readProject({ memo: true })
     // Read together; the token's identity is still checked first.
     recordRead.catch(() => {})
     const viewer = object(await viewerRead)
@@ -322,7 +325,7 @@ async function createProjectSession(
     tokens.add(gitLabCsvGroupToken(source.id))
   } else {
     // Read alongside the membership checks, which still fail first.
-    const currentRead = client.json(gitLabProjectPath(string(config.project)))
+    const currentRead = readProject()
     currentRead.catch(() => {})
     const directory = await openGitLabDirectory(token, config, context, signal)
     for (const group of await directory.listGroups()) {
