@@ -104,7 +104,7 @@ export const retiredWorkspaceOpenApiRoutes = [
                 status: 'pending',
                 createdAt: RETIRED_AT,
                 lastUsedAt: null,
-                usage: 'never_used',
+                usage: 'not_tracked',
                 deletesAt: DELETES_AT,
                 sizeBytes: 48213,
                 contentType: 'text/csv',

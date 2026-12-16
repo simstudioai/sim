@@ -62,7 +62,7 @@ function total(counts: RetiredWorkspaceCounts[RetiredWorkspaceReportKind]): numb
 
 function usageText(item: RetiredWorkspaceItem): string {
   if (item.lastUsedAt) return `Last used ${formatDate(new Date(item.lastUsedAt))}`
-  return item.usage === 'never_used' ? 'Never used' : 'Usage not tracked'
+  return item.usage === 'never_used' ? 'No runs recorded' : 'No usage recorded'
 }
 
 /** What a row says about one item beside its name. */

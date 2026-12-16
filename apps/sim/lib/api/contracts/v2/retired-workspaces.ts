@@ -29,9 +29,9 @@ const RETIRED_WORKSPACE_ITEM_STATUSES = ['pending', 'moved', 'deleted'] as const
 export type RetiredWorkspaceItemStatus = (typeof RETIRED_WORKSPACE_ITEM_STATUSES)[number]
 
 /**
- * `used` with `lastUsedAt`; `never_used` when Sim has recorded use for the item's whole life and
- * found none; `not_tracked` when Sim cannot tell: use of this kind is not recorded, the item is older
- * than the recording, or the records it would be in may be gone.
+ * `used` with `lastUsedAt`. `never_used` only for a workflow or schedule with no run counted or
+ * logged. `not_tracked` when Sim cannot tell: it does not record use of this kind, or has no record
+ * of this item being used, which recording can miss.
  */
 const RETIRED_WORKSPACE_ITEM_USAGES = ['used', 'never_used', 'not_tracked'] as const
 
@@ -94,7 +94,7 @@ const itemBase = {
   usage: z
     .enum(RETIRED_WORKSPACE_ITEM_USAGES)
     .describe(
-      '`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed.'
+      '`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none.'
     ),
   deletesAt: v2TimestampSchema
     .nullable()

@@ -11,7 +11,6 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
-import { CONTENT_USE_TRACKER_ID } from '@/lib/content-use/usage'
 
 const logger = createLogger('ContentUse')
 
@@ -38,6 +37,7 @@ const MAX_PENDING = 10_000
 const DAY_MS = 24 * 60 * 60 * 1000
 /** How long an id or key that names no live document or workspace file is not looked up again. */
 const MISS_TTL_MS = 60 * 60 * 1000
+const TRACKER_ID = 'content-use'
 
 interface ContentUseState {
   pending: Record<Target, Set<string>>
@@ -201,7 +201,7 @@ export async function readContentUseTrackingStart(): Promise<Date | null> {
   const [row] = await db
     .select({ trackingStartedAt: contentUseTracking.trackingStartedAt })
     .from(contentUseTracking)
-    .where(eq(contentUseTracking.id, CONTENT_USE_TRACKER_ID))
+    .where(eq(contentUseTracking.id, TRACKER_ID))
     .limit(1)
   return row?.trackingStartedAt ?? null
 }
@@ -215,7 +215,7 @@ async function startTracking(current: ContentUseState): Promise<boolean> {
   try {
     await db
       .insert(contentUseTracking)
-      .values({ id: CONTENT_USE_TRACKER_ID, trackingStartedAt: sql`now()` })
+      .values({ id: TRACKER_ID, trackingStartedAt: sql`now()` })
       .onConflictDoNothing()
     current.trackingStarted = true
     return true

@@ -1,5 +1,5 @@
 import { outboxEvent } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, gt, sql } from 'drizzle-orm'
 import { enqueueOutboxEvent, patchOutboxEventPayload } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks/emit'
@@ -26,8 +26,9 @@ export interface RetiredWorkspaceNoticePayload {
  * Announces member workspaces that were just retired, in the transaction that retires them: a
  * `workspace.retired` webhook event for each, and the email to the organization's owners and
  * admins. Retirements within {@link RETIRED_WORKSPACE_NOTICE_DELAY_MS} of the first share one
- * email, as long as it has not started sending and lists fewer than
- * {@link RETIRED_WORKSPACE_NOTICE_LIMIT}.
+ * email, as long as it lists fewer than {@link RETIRED_WORKSPACE_NOTICE_LIMIT}. The window is
+ * measured from when the notice was queued, so one the worker is late to or is retrying takes no
+ * more.
  */
 export async function announceRetiredWorkspacesTx(
   tx: DbTransaction,
@@ -68,6 +69,11 @@ export async function announceRetiredWorkspacesTx(
       and(
         eq(outboxEvent.eventType, RETIRED_WORKSPACE_NOTICE_EVENT),
         eq(outboxEvent.status, 'pending'),
+        eq(outboxEvent.attempts, 0),
+        gt(
+          outboxEvent.createdAt,
+          sql`now() - ${RETIRED_WORKSPACE_NOTICE_DELAY_MS}::int * interval '1 millisecond'`
+        ),
         sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`,
         sql`${outboxEvent.payload} ->> 'afterMemberId' IS NULL`,
         sql`json_array_length(${outboxEvent.payload} -> 'workspaceIds') + ${ids.length}::int <= ${RETIRED_WORKSPACE_NOTICE_LIMIT}::int`

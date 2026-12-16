@@ -7,6 +7,7 @@ import {
   webhook,
   workflow,
   workflowDeploymentVersion,
+  workflowExecutionLogs,
   workflowMcpServer,
   workflowSchedule,
   workspaceFileLastUsed,
@@ -14,7 +15,6 @@ import {
 } from '@sim/db/schema'
 import { and, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
 import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
-import { contentUsage } from '@/lib/content-use/usage'
 import { ACTIVE_DOCUMENT_CONDITIONS } from '@/lib/knowledge/documents/active'
 import { fileOwnerCondition } from '@/lib/workspace-files/ownership-query'
 
@@ -23,10 +23,16 @@ export function isoText(timestamp: SQLWrapper): SQL {
   return sql`to_char(${timestamp}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
 }
 
-/** Whether something with a workflow's run history ran; an uncounted or untimed run is untracked. */
+/**
+ * Whether a workflow, or a schedule of it, ran. A run is counted and timed only once it settles, so
+ * one that is paused or whose count was lost shows only in the workflow's logs: `never_used` needs
+ * no count and no log. The log lookup is one index probe, for a workflow with no count alone.
+ */
 function runUsage(lastRunAt: SQLWrapper): SQL {
   return sql`CASE WHEN ${lastRunAt} IS NOT NULL THEN 'used'
-    WHEN ${workflow.runCount} = 0 THEN 'never_used' ELSE 'not_tracked' END`
+    WHEN ${workflow.runCount} = 0 AND NOT EXISTS (SELECT 1 FROM ${workflowExecutionLogs}
+      WHERE ${workflowExecutionLogs.workflowId} = ${workflow.id}) THEN 'never_used'
+    ELSE 'not_tracked' END`
 }
 
 function liveWorkflow(workspaceId: string): SQL {
@@ -113,8 +119,8 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
       AND ${workflowMcpServer.deletedAt} IS NULL`,
 
   /**
-   * Use counts over every document, including ones since excluded or archived. A removed document
-   * takes its use record with it, so no record never means never used. The document reads are
+   * Use counts over every document, including ones since excluded or archived. Recording is best
+   * effort and a removed document takes its record with it, so no record never means never used. The document reads are
    * plain subqueries, which a count of the items skips.
    */
   knowledge_base: (workspaceId) => {
@@ -142,14 +148,17 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
     WHERE ${userTableDefinitions.workspaceId} = ${workspaceId}
       AND ${userTableDefinitions.archivedAt} IS NULL`,
 
-  /** The workspace's own files, as its Files page lists them; chat uploads are not items. */
+  /**
+   * The workspace's own files, as its Files page lists them; chat uploads are not items. Recording
+   * their use is best effort, so a file without a record is untracked, not unused.
+   */
   file: (workspaceId) => {
     const lastUsedAt = sql`(${workspaceFileLastUsed.lastUsedAt} AT TIME ZONE 'UTC')`
     return sql`
     SELECT ${workspaceFiles.id} AS id, ${workspaceFiles.originalName} AS name,
       NULL::text AS parent_item_id, ${workspaceFiles.uploadedAt} AS created_at,
       ${lastUsedAt} AS last_used_at,
-      ${contentUsage(lastUsedAt, sql`${workspaceFiles.uploadedAt}`)} AS usage,
+      CASE WHEN ${lastUsedAt} IS NULL THEN 'not_tracked' ELSE 'used' END AS usage,
       jsonb_build_object('sizeBytes', ${workspaceFiles.sizeBytes},
         'contentType', ${workspaceFiles.contentType}) AS details
     FROM ${workspaceFiles}

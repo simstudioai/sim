@@ -25,6 +25,8 @@ import {
   webhook,
   workflow,
   workflowDeploymentVersion,
+  workflowExecutionLogs,
+  workflowExecutionSnapshots,
   workflowMcpServer,
   workflowSchedule,
   workspace,
@@ -505,11 +507,11 @@ describe('retired workspace report in PostgreSQL', () => {
       expect(tables.data[0]).toMatchObject({ rowCount: 7, usage: 'not_tracked' })
     })
 
-    it('tells a used file from one never used and one older than use tracking', async () => {
+    it('never calls a file unused, since a lost use stamp looks the same', async () => {
       const files = await listItems('file')
       expect(files.data.map((item) => [item.name, item.usage, item.lastUsedAt !== null])).toEqual([
         ['a-used.csv', 'used', true],
-        ['b-unused.csv', 'never_used', false],
+        ['b-unused.csv', 'not_tracked', false],
         ['c-older.csv', 'not_tracked', false],
       ])
     })
@@ -547,6 +549,59 @@ describe('retired workspace report in PostgreSQL', () => {
       await db.update(workflowSchedule).set({ lastRanAt: null, lastFailedAt: null }).where(row)
       await db.update(workflow).set({ runCount: 0 }).where(eq(workflow.id, schedule.workflowId))
       expect((await listItems('schedule')).data[0].usage).toBe('never_used')
+    })
+
+    it('does not call a workflow or its schedule unused while a run of it is paused', async () => {
+      const usageOf = async (kind: 'workflow' | 'schedule') =>
+        (await listItems(kind)).data.find((item) => item.name === 'Beta flow')?.usage
+      const [beta] = await db
+        .select({ id: workflow.id })
+        .from(workflow)
+        .where(and(eq(workflow.workspaceId, workspaceId), eq(workflow.name, 'Beta flow')))
+      const versionId = generateId()
+      await db.update(workflow).set({ isDeployed: true }).where(eq(workflow.id, beta.id))
+      await db.insert(workflowDeploymentVersion).values({
+        id: versionId,
+        workflowId: beta.id,
+        version: 1,
+        isActive: true,
+        state: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      await db.insert(workflowSchedule).values({
+        id: generateId(),
+        workflowId: beta.id,
+        deploymentVersionId: versionId,
+        blockId: 'schedule',
+        triggerType: 'schedule',
+      })
+      expect([await usageOf('workflow'), await usageOf('schedule')]).toEqual([
+        'never_used',
+        'never_used',
+      ])
+
+      /** A pause leaves the run's log open and the workflow's count and time untouched. */
+      const snapshotId = generateId()
+      await db.insert(workflowExecutionSnapshots).values({
+        id: snapshotId,
+        workflowId: beta.id,
+        stateHash: snapshotId,
+        stateData: { blocks: {}, edges: [], loops: {}, parallels: {} },
+      })
+      await db.insert(workflowExecutionLogs).values({
+        id: generateId(),
+        workflowId: beta.id,
+        workspaceId,
+        executionId: generateId(),
+        stateSnapshotId: snapshotId,
+        level: 'info',
+        status: 'pending',
+        trigger: 'api',
+        startedAt: new Date(),
+      })
+      expect([await usageOf('workflow'), await usageOf('schedule')]).toEqual([
+        'not_tracked',
+        'not_tracked',
+      ])
     })
 
     it('keeps a knowledge base’s use from a document since removed, and never calls one unused', async () => {
@@ -727,6 +782,26 @@ describe('retired workspace report in PostgreSQL', () => {
         await holder
       }
       expect(await notices()).toHaveLength(2)
+    })
+
+    it.each([
+      ['is still waiting after its window', { createdAt: sql`now() - interval '11 minutes'` }],
+      ['is waiting to retry a run that reached no one', { attempts: 1 }],
+    ])('starts another notice when the pending one %s', async (_why, state) => {
+      const [first] = await notices()
+      await db.update(outboxEvent).set(state).where(eq(outboxEvent.id, first.id))
+      const secondWorkspaceId = await memberWorkspaceOf(secondLeaverId)
+      await removeMember(secondLeaverId)
+      const listed = await db
+        .select({ id: outboxEvent.id, payload: outboxEvent.payload })
+        .from(outboxEvent)
+        .where(noticeOfOrganization())
+      const idsOf = (match: (id: string) => boolean) =>
+        listed
+          .filter((row) => match(row.id))
+          .map((row) => (row.payload as RetiredWorkspaceNoticePayload).workspaceIds)
+      expect(idsOf((id) => id === first.id)).toEqual([[workspaceId]])
+      expect(idsOf((id) => id !== first.id)).toEqual([[secondWorkspaceId]])
     })
 
     it('resumes at the recipient whose send failed, gives up on them, and reaches the next', async () => {

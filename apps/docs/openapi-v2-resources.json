@@ -13202,7 +13202,7 @@
                           "status": "pending",
                           "createdAt": "2026-06-01T09:00:00.000Z",
                           "lastUsedAt": null,
-                          "usage": "never_used",
+                          "usage": "not_tracked",
                           "deletesAt": "2026-08-30T09:00:00.000Z",
                           "sizeBytes": 48213,
                           "contentType": "text/csv"
@@ -31321,7 +31321,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31418,7 +31418,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31531,7 +31531,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31637,7 +31637,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31722,7 +31722,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31800,7 +31800,7 @@
               "usage": {
                 "type": "string",
                 "enum": ["used", "never_used", "not_tracked"],
-                "description": "`used` when `lastUsedAt` is set; `never_used` when use was recorded for the item’s whole life and there was none; `not_tracked` when use is not recorded for it, or may have been missed."
+                "description": "`used` when `lastUsedAt` is set. `never_used` when a workflow has no run counted or in its logs; only workflows and schedules return it. `not_tracked` otherwise: use of this kind is not recorded, or no use of this item was, which does not prove there was none."
               },
               "deletesAt": {
                 "anyOf": [
@@ -31886,7 +31886,7 @@
                 "status": "pending",
                 "createdAt": "2026-06-01T09:00:00.000Z",
                 "lastUsedAt": null,
-                "usage": "never_used",
+                "usage": "not_tracked",
                 "deletesAt": "2026-08-30T09:00:00.000Z",
                 "sizeBytes": 48213,
                 "contentType": "text/csv"
