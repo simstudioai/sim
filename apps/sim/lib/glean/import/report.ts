@@ -98,7 +98,14 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         tickable: tally(tickedWithSection()),
         tickableSelected: tally(and(gleanImportItem.selected, tickedWithSection())),
         importedSelected: tally(and(gleanImportItem.selected, itemHasObject)),
-        retryable: tally(and(itemFailed, gleanImportItem.selected, isNull(gleanImportItem.goneAt))),
+        retryable: tally(
+          and(
+            itemFailed,
+            sql`${gleanImportItem.reason} IS DISTINCT FROM 'too_large'`,
+            gleanImportItem.selected,
+            isNull(gleanImportItem.goneAt)
+          )
+        ),
         notSynced: tally(
           and(
             gleanImportItem.selected,
@@ -133,40 +140,37 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
   const notImportable = (section: GleanImportSection) =>
     state.reduce((sum, kind) => sum + (kind.notImportable[section] ?? 0), 0)
 
-  const sections = GLEAN_IMPORT_SECTIONS.flatMap((section): GleanReport['sections'] => {
+  const sections = GLEAN_IMPORT_SECTIONS.map((section): GleanReport['sections'][number] => {
     const found = counts.find((count) => count.section === section)
     const left = notImportable(section)
-    if (!found && left === 0) return []
     const { type, folder } = GLEAN_LANDINGS[section]
     const folderId = folder && row.destinations[folder]
     const workspaceId = (folderId && workspaceOf.get(folderId)) || null
     /** Named only where it can be opened, so a page never links to a folder that is gone. */
     const id = (workspaceId && folderId) || null
-    return [
-      {
-        section,
-        found: found?.found ?? 0,
-        selected: found?.selected ?? 0,
-        imported: found?.imported ?? 0,
-        skipped: found?.skipped ?? 0,
-        waiting: found?.waiting ?? 0,
-        failed: found?.failed ?? 0,
-        notImportable: left,
-        mode: modeOf(section),
-        tickable: found?.tickable ?? 0,
-        tickableSelected: found?.tickableSelected ?? 0,
-        importedSelected: found?.importedSelected ?? 0,
-        retryable: found?.retryable ?? 0,
-        notSynced: found?.notSynced ?? 0,
-        keptSimEdit: found?.keptSimEdit ?? 0,
-        separateCopies: found?.separateCopies ?? 0,
-        destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
-        notes: GLEAN_IMPORT_NOTES.flatMap((note) => {
-          const match = noted.find((entry) => entry.section === section && entry.note === note)
-          return match ? [{ note, count: match.count }] : []
-        }),
-      },
-    ]
+    return {
+      section,
+      found: found?.found ?? 0,
+      selected: found?.selected ?? 0,
+      imported: found?.imported ?? 0,
+      skipped: found?.skipped ?? 0,
+      waiting: found?.waiting ?? 0,
+      failed: found?.failed ?? 0,
+      notImportable: left,
+      mode: modeOf(section),
+      tickable: found?.tickable ?? 0,
+      tickableSelected: found?.tickableSelected ?? 0,
+      importedSelected: found?.importedSelected ?? 0,
+      retryable: found?.retryable ?? 0,
+      notSynced: found?.notSynced ?? 0,
+      keptSimEdit: found?.keptSimEdit ?? 0,
+      separateCopies: found?.separateCopies ?? 0,
+      destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
+      notes: GLEAN_IMPORT_NOTES.flatMap((note) => {
+        const match = noted.find((entry) => entry.section === section && entry.note === note)
+        return match ? [{ note, count: match.count }] : []
+      }),
+    }
   })
   const of = (section: GleanImportSection) => counts.find((count) => count.section === section)
   const whatsLeft: GleanReport['whatsLeft'] = [

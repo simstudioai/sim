@@ -35,6 +35,7 @@ import {
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
+import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
 import type { GleanReport } from '@/lib/glean/import/report'
 import type { GleanMeetingItem } from '@/lib/glean/types'
 import { addMember } from '@/lib/meetings/fixtures.test-helpers'
@@ -334,6 +335,31 @@ describe('the report', () => {
     })
   })
 
+  it('has every section, so one with nothing in it can be turned off beforehand', async () => {
+    await preview()
+    const { report } = await ok<{ report: { sections: GleanReport['sections'] } }>(
+      call(person.userId, reportRoute.GET)
+    )
+    expect(report.sections.map(({ section }) => section)).toEqual([...GLEAN_IMPORT_SECTIONS])
+    expect(await section('artifact')).toMatchObject({
+      found: 0,
+      tickable: 0,
+      mode: 'all_except_excluded',
+      destination: null,
+    })
+
+    await ok(
+      call(person.userId, selectionRoute.PATCH, {
+        method: 'PATCH',
+        body: { sections: [{ section: 'artifact', mode: 'only_selected' }] },
+      })
+    )
+    expect(await section('artifact')).toMatchObject({ found: 0, mode: 'only_selected' })
+    glean.items = [document('later')]
+    await preview()
+    expect(await section('artifact')).toMatchObject({ found: 1, selected: 0 })
+  })
+
   it('turns a section off with its last tick, and not before', async () => {
     const change = (body: unknown) =>
       ok<{ sections: { section: string; mode: string; selected: number }[] }>(
@@ -450,7 +476,9 @@ describe('the report', () => {
         .where(eq(gleanImportItem.id, b))
     await fail({})
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 1 })
-    await fail({ selected: false })
+    await fail({ reason: 'too_large' })
+    expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
+    await fail({ reason: null, selected: false })
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
     await fail({ goneAt: new Date() })
     expect(await section('artifact')).toMatchObject({ failed: 1, retryable: 0 })
