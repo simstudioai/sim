@@ -1,0 +1,163 @@
+import type { GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
+import type { GleanImportSection } from '@/lib/glean/import/ledger'
+
+interface SectionCopy {
+  label: string
+  /** How it is named in the list of what Sim reads, before signing in. */
+  reads: string
+  detail: string
+  landsIn: string
+}
+
+/** The types this release brings over, in the order they are shown. */
+export const IMPORTED_SECTIONS = [
+  'meeting',
+  'artifact',
+  'shared_artifact',
+  'go_link',
+] as const satisfies readonly GleanImportSection[]
+
+export type ImportedSection = (typeof IMPORTED_SECTIONS)[number]
+
+export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
+  meeting: {
+    label: 'Meeting notes',
+    reads: 'Your meeting notes',
+    detail: "Glean's summary and your notes for each meeting. Transcripts don't come over.",
+    landsIn: 'Meetings',
+  },
+  artifact: {
+    label: 'Library and Canvas documents',
+    reads: 'Your Library and Canvas documents',
+    detail: 'The latest version of each, with comments at the end.',
+    landsIn: '“From Glean” folder',
+  },
+  shared_artifact: {
+    label: 'Shared with you',
+    reads: 'Documents shared with you',
+    detail: "Other people's documents. You get your own private copy.",
+    landsIn: '“From Glean” folder',
+  },
+  go_link: {
+    label: 'Go links',
+    reads: 'Your unlisted go links',
+    detail: 'Your unlisted links. An admin brings the links everyone can see.',
+    landsIn: 'Links',
+  },
+}
+
+/** Who can see what comes over. An unlisted link is in no list, but it is not private. */
+export function describePrivacy(sections: readonly ImportedSection[]): string {
+  return sections.includes('go_link')
+    ? 'Everything you import is private to you, except go links, which open for anyone who types the name.'
+    : 'Everything you import is private to you.'
+}
+
+/** Items Glean showed that can never come over, by type. */
+export function describeNotImportable(section: ImportedSection, count: number): string {
+  if (section === 'meeting') {
+    return count === 1
+      ? "1 more has only a transcript, so it can't come over."
+      : `${count.toLocaleString()} more have only a transcript, so they can't come over.`
+  }
+  return `${count.toLocaleString()} more can't come over.`
+}
+
+/** Meetings Glean listed but did not open. Sim asks for them again on each import. */
+export function describeUnopened(count: number): string {
+  return count === 1
+    ? "Glean didn't open 1 meeting, so it may be missing or out of date here. Sim checks again on each import."
+    : `Glean didn't open ${count.toLocaleString()} meetings, so they may be missing or out of date here. Sim checks again on each import.`
+}
+
+const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
+  already_in_sim: 'Already in Sim.',
+  name_conflict: 'Something else in Sim has this name. Rename one, then retry.',
+  not_owned: 'It belongs to someone else.',
+  rate_limited: 'Glean asked Sim to slow down. Sim will try again.',
+  glean_unavailable: "Glean didn't respond. Sim will try again.",
+  no_personal_workspace: 'It needs your personal workspace, which is not ready yet.',
+  missing_scope: "Your Glean sign-in doesn't allow reading it.",
+  toolset_disabled: "Reading it is turned off in your company's Glean.",
+  unexpected_shape: 'Glean sent something Sim could not read.',
+  too_large: "It's larger than Sim's file limit.",
+  missing_date: "Glean didn't say when it happened.",
+  rejected: "Sim couldn't save it.",
+  edited_in_sim: "You changed it in Sim, so Glean's newer version was left out.",
+}
+
+/** How far an item has come, in a word or two beside its title. */
+export function describeProgress({ status, selected, failed }: GleanImportItem): string {
+  /** An item that came over before stays `imported` when its latest update fails. */
+  if (failed) return 'Failed'
+  switch (status) {
+    case 'imported':
+      return 'Imported'
+    case 'failed':
+      return 'Failed'
+    case 'skipped':
+      return 'Skipped'
+    case 'waiting':
+      return 'Waiting'
+    case 'deleted_in_sim':
+      return 'Deleted'
+    case 'found':
+      return selected ? 'Not synced' : ''
+  }
+}
+
+/** What became of an item the report singles out, and why. */
+export function describeOutcome(item: GleanImportItem, wasKept: boolean): string {
+  if (wasKept) {
+    return item.conflictObjectId
+      ? "You changed it in Sim, so Glean's newer version came over as a separate copy."
+      : ITEM_REASONS.edited_in_sim
+  }
+  /** Sim's own words are there for a link it refuses, which the person can then put right. */
+  const reason =
+    item.kind === 'go_link' && item.reason === 'rejected' && item.detail
+      ? `Sim can't take this link. ${item.detail}.`
+      : item.reason
+        ? ITEM_REASONS[item.reason]
+        : "It didn't come over."
+  return item.simObject ? `An earlier version came over. ${reason}` : reason
+}
+
+/** Why an import stopped, by the code its run carries. */
+const RUN_ERRORS: Record<string, string> = {
+  not_registered: "Glean isn't set up for your organization any more. Ask an admin to check it.",
+  different_glean_person:
+    'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
+  glean_unavailable:
+    "Glean didn't answer for part of your content, so some of it may be missing here.",
+  stalled: 'This stopped before it finished. Nothing that came over is lost.',
+}
+
+/** Null for a lost sign-in, which has its own notice with a button to fix it. */
+export function describeRunError(run: GleanImportRun | null): string | null {
+  if (run?.status !== 'failed' || !run.error) return null
+  if (run.error === 'not_signed_in' || run.error === 'needs_reauth') return null
+  return RUN_ERRORS[run.error] ?? RUN_ERRORS.stalled
+}
+
+/** How often an organization's imports can run. Daily is the most Glean's limits leave room for. */
+export const IMPORT_INTERVALS = [
+  { minutes: 24 * 60, label: 'Every day' },
+  { minutes: 3 * 24 * 60, label: 'Every 3 days' },
+  { minutes: 7 * 24 * 60, label: 'Every week' },
+  { minutes: 14 * 24 * 60, label: 'Every 2 weeks' },
+] as const
+
+/** `Every day`, also for a schedule set outside this page. */
+export function describeInterval(minutes: number): string {
+  const offered = IMPORT_INTERVALS.find((interval) => interval.minutes === minutes)
+  if (offered) return offered.label
+  if (minutes % (24 * 60) === 0) return `Every ${minutes / (24 * 60)} days`
+  return minutes % 60 === 0
+    ? `Every ${minutes / 60} hours`
+    : `Every ${minutes.toLocaleString()} minutes`
+}
+
+export function countItems(count: number): string {
+  return count === 1 ? '1 item' : `${count.toLocaleString()} items`
+}

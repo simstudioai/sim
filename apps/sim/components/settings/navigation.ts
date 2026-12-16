@@ -4,6 +4,7 @@ import {
   ClipboardList,
   Credit,
   Database,
+  Download,
   Globe,
   GridOffset,
   HexSimple,
@@ -68,6 +69,7 @@ export type OrganizationSettingsSection =
   | 'data-drains'
   | 'meetings'
   | 'api-keys'
+  | 'glean-import'
 
 export type WorkspaceSettingsSection =
   | 'requests'
@@ -911,6 +913,7 @@ const ORGANIZATION_SECTION_GROUPS: Record<OrganizationSettingsSection, Organizat
     integrations: 'sim-search',
     'search-mcp': 'sim-search',
     'search-slack': 'sim-search',
+    'glean-import': 'sim-search',
   }
 
 export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSettingsSection>[] = (
@@ -978,6 +981,15 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
       description: 'Search your sources from other apps.',
       docsLink: 'https://docs.sim.ai/search/mcp',
       icon: Server,
+      group,
+    }
+  }
+  if (id === 'glean-import') {
+    return {
+      id,
+      label: 'Import',
+      description: 'Bring what you have in Glean into Sim.',
+      icon: Download,
       group,
     }
   }
@@ -1049,7 +1061,12 @@ export function resolveOrganizationSectionAccess({
   isTargetOrganizationAdmin,
 }: ResolveOrganizationSectionAccessOptions): OrganizationSectionAccess {
   if (!isTargetOrganizationMember) return 'unavailable'
-  if (section === 'search-mcp' || section === 'recently-deleted' || section === 'knowledge-graphs')
+  if (
+    section === 'search-mcp' ||
+    section === 'recently-deleted' ||
+    section === 'knowledge-graphs' ||
+    section === 'glean-import'
+  )
     return 'view'
   if (section === 'members' || section === 'requests')
     return isTargetOrganizationAdmin ? 'manage' : 'view'
@@ -1109,7 +1126,8 @@ export function isOrganizationSettingsSectionAvailable(
     section === 'knowledge-graphs' ||
     section === 'recently-deleted' ||
     section === 'requests' ||
-    section === 'meetings'
+    section === 'meetings' ||
+    section === 'glean-import'
   )
     return true
   if (section === 'billing') return features.billingEnabled

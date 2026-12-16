@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest'
+import type { GleanImport, GleanImportRun } from '@/lib/api/contracts/glean-import'
+import {
+  blockedReason,
+  gleanImportScreen,
+  sectionsOf,
+} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+
+function run(changes: Partial<GleanImportRun>): GleanImportRun {
+  return {
+    id: 'run',
+    trigger: 'preview',
+    status: 'completed',
+    sections: [],
+    error: null,
+    createdAt: '2026-05-31T00:00:00Z',
+    startedAt: null,
+    completedAt: null,
+    ...changes,
+  }
+}
+
+function importOf(changes: Partial<GleanImport>): GleanImport {
+  return {
+    enabled: true,
+    syncIntervalMinutes: 1440,
+    connection: 'connected',
+    kinds: [],
+    keepImporting: true,
+    hasPersonalWorkspace: true,
+    personalWorkspacesEnabled: true,
+    latestRun: null,
+    firstImportedAt: null,
+    ...changes,
+  }
+}
+
+const screenOf = (changes: Partial<GleanImport>) => gleanImportScreen(importOf(changes))
+
+describe('which screen a person’s import calls for', () => {
+  it('keeps the report through anything that happens after an import', () => {
+    const firstImportedAt = '2026-05-01T00:00:00Z'
+    const going = run({ trigger: 'preview', status: 'running' })
+    expect(screenOf({ firstImportedAt, latestRun: going })).toBe('report')
+    expect(screenOf({ firstImportedAt, connection: 'not_signed_in' })).toBe('report')
+    expect(screenOf({ firstImportedAt, enabled: false })).toBe('report')
+  })
+
+  it('leaves someone whose first import brought nothing a way to start again', () => {
+    const failed = run({ trigger: 'manual', status: 'failed', error: 'glean_unavailable' })
+    expect(screenOf({ latestRun: failed })).toBe('choose')
+  })
+
+  it('does not offer a choice from a preview that listed nothing', () => {
+    expect(screenOf({ latestRun: run({ status: 'failed', error: 'stalled' }) })).toBe('start')
+  })
+
+  it('keeps the screen of a run that stopped when imports were turned off', () => {
+    expect(screenOf({ latestRun: run({ status: 'paused' }), enabled: false })).toBe('scanning')
+    const paused = run({ trigger: 'manual', status: 'paused' })
+    expect(screenOf({ latestRun: paused, enabled: false })).toBe('importing')
+  })
+
+  it('offers nothing to start while imports are off, whatever was chosen before', () => {
+    expect(screenOf({ enabled: false, latestRun: run({}) })).toBe('off')
+    expect(screenOf({ enabled: false, connection: 'not_signed_in' })).toBe('off')
+  })
+
+  it('asks for the sign-in again before an old preview can be chosen from', () => {
+    expect(screenOf({ connection: 'needs_reauth', latestRun: run({}) })).toBe('connect')
+  })
+})
+
+describe('which types a person is shown', () => {
+  const shown = (kinds: GleanImport['kinds']) => sectionsOf({ kinds })
+  const unreadable = { readable: false, reason: 'Glean refused it' }
+
+  it('leaves out a type the organization has turned off, but not one Glean refuses', () => {
+    expect(shown([{ kind: 'artifact', readable: true, reason: null }])).toEqual([
+      'artifact',
+      'shared_artifact',
+    ])
+    expect(shown([{ kind: 'meeting', ...unreadable }])).toEqual(['meeting'])
+  })
+})
+
+describe('why documents cannot come over', () => {
+  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), 'artifact')
+
+  it('promises a workspace only where one is coming', () => {
+    const none = { hasPersonalWorkspace: false }
+    expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
+    expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
+    expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
+  })
+})

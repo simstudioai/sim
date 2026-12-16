@@ -30,7 +30,7 @@ const GLEAN_IMPORT_MAX_NAMED_ITEMS = 500
 /** The window searches and counts across every link, so it loads them all. */
 const GLEAN_ORGANIZATION_MAX_PAGE_SIZE = 500
 /** An admin looks through a whole company's links before starting, and can untick most of them. */
-const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
+export const GLEAN_ORGANIZATION_MAX_CHANGED_ITEMS = 10_000
 
 const params = z.object({ id: organizationIdSchema })
 const cursor = z.string().min(1).max(1024).optional()
@@ -189,6 +189,7 @@ export const listGleanImportItemsContract = defineRouteContract({
     }),
   },
 })
+export type GleanImportItemsQuery = z.input<NonNullable<typeof listGleanImportItemsContract.query>>
 
 const nonEmpty = (body: Record<string, unknown>) =>
   Object.values(body).some((value) => value !== undefined)
@@ -233,6 +234,9 @@ export const updateGleanImportSelectionContract = defineRouteContract({
     }),
   },
 })
+export type UpdateGleanImportSelectionBody = z.input<
+  NonNullable<typeof updateGleanImportSelectionContract.body>
+>
 
 /**
  * Starts an import of everything ticked, or tries again the items whose last attempt failed or whose
@@ -252,6 +256,7 @@ export const startGleanImportRunContract = defineRouteContract({
   ]),
   response: runResponse,
 })
+export type StartGleanImportRunBody = z.input<NonNullable<typeof startGleanImportRunContract.body>>
 
 export const getGleanImportRunContract = defineRouteContract({
   method: 'GET',
@@ -337,6 +342,9 @@ export const getGleanImportReportContract = defineRouteContract({
     }),
   },
 })
+export type GleanImportReport = z.output<
+  typeof getGleanImportReportContract.response.schema
+>['report']
 
 /**
  * Takes an agent off one of the lists in the report's `whatsLeft`, because the person is done with
@@ -383,6 +391,9 @@ export const updateGleanImportSettingsContract = defineRouteContract({
     .refine(nonEmpty, 'Provide at least one setting'),
   response: settingsResponse,
 })
+export type UpdateGleanImportSettingsBody = z.input<
+  NonNullable<typeof updateGleanImportSettingsContract.body>
+>
 
 /** Who has connected and imported. Counts only, never anyone's items. */
 export const getGleanImportAdoptionContract = defineRouteContract({
@@ -398,6 +409,8 @@ export const getGleanImportAdoptionContract = defineRouteContract({
         connected: count,
         imported: count,
         enabled: z.boolean(),
+        /** Whether Glean is set up. Nobody can connect, or be reminded to, until it is. */
+        registered: z.boolean(),
       }),
     }),
   },
@@ -578,6 +591,9 @@ export const getGleanOrganizationImportContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationImport = z.output<
+  typeof getGleanOrganizationImportContract.response.schema
+>
 
 const organizationRunResponse = {
   mode: 'json' as const,
@@ -642,6 +658,9 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationItem = z.output<
+  typeof listGleanOrganizationItemsContract.response.schema
+>['items'][number]
 
 /**
  * Adds what is ticked in a listing. `items` are the ticks that changed, saved only if the import
@@ -660,6 +679,9 @@ export const startGleanOrganizationImportContract = defineRouteContract({
   }),
   response: organizationRunResponse,
 })
+export type StartGleanOrganizationImportBody = z.input<
+  NonNullable<typeof startGleanOrganizationImportContract.body>
+>
 
 /** What became of each item the latest import was for. Empty while another is going. */
 export const listGleanOrganizationResultsContract = defineRouteContract({
@@ -692,3 +714,6 @@ export const listGleanOrganizationResultsContract = defineRouteContract({
     }),
   },
 })
+export type GleanOrganizationResult = z.output<
+  typeof listGleanOrganizationResultsContract.response.schema
+>['items'][number]

@@ -34,6 +34,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
     viewer,
     connectedAccountsAvailable,
     meetingsAvailable,
+    gleanImportAvailable,
     searchAccess,
     settingsFeatures,
   } = useOrganizationContext()
@@ -85,6 +86,7 @@ export function OrganizationSettingsSidebar(props: OrganizationSettingsSidebarPr
           connectedAccounts: connectedAccountsAvailable,
           search: searchAccess.memberScoped,
           meetings: meetingsAvailable,
+          gleanImport: gleanImportAvailable,
           knowledgeGraphs,
           desktopSettings: hydrated && hasDesktopSettings(),
         },
