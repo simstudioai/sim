@@ -93,9 +93,9 @@ function DefaultMemberLimitForm({
   onClose,
 }: DefaultMemberLimitFormProps) {
   const updateLimit = useUpdateOrganizationDefaultMemberUsageLimit()
-  const [draft, setDraft] = useState(
-    savedLimit === null || savedLimit === undefined ? '' : String(savedLimit)
-  )
+  /** The default the draft was seeded from: a later refetch never makes an untouched draft dirty. */
+  const [seededLimit] = useState(savedLimit ?? null)
+  const [draft, setDraft] = useState(seededLimit === null ? '' : String(seededLimit))
   const [error, setError] = useState<string | null>(null)
 
   const isLoading = savedLimit === undefined
@@ -103,7 +103,7 @@ function DefaultMemberLimitForm({
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
     trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
-  const isDirty = parsedLimit !== (savedLimit ?? null)
+  const isDirty = parsedLimit !== seededLimit
   const isSaving = updateLimit.isPending
 
   const handleSave = () => {

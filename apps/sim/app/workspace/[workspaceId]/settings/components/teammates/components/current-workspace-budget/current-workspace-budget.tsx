@@ -16,7 +16,21 @@ export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetPr
   const { data, error, isError, isFetching, refetch } = useWorkspaceBudget(workspaceId, {
     enabled: hosted,
   })
-  if (!hosted || !data || data.creditLimit === null) return null
+  if (!hosted) return null
+  if (!data && isError) {
+    return (
+      <SettingsSection label='Workspace budget'>
+        <SettingsQueryErrorState
+          variant='inline'
+          error={error}
+          fallback='Failed to load the budget'
+          isRetrying={isFetching}
+          onRetry={() => void refetch()}
+        />
+      </SettingsSection>
+    )
+  }
+  if (!data || data.creditLimit === null) return null
 
   return (
     <SettingsSection label='Workspace budget'>

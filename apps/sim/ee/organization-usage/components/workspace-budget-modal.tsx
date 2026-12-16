@@ -12,6 +12,7 @@ import {
   Info,
 } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
+import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
 import {
   useOrganizationWorkspaceBudget,
   useUpdateWorkspaceBudget,
@@ -117,16 +118,18 @@ function WorkspaceBudgetForm({
   onClose,
 }: WorkspaceBudgetFormProps) {
   const updateBudget = useUpdateWorkspaceBudget()
-  const [draft, setDraft] = useState(
-    savedLimit === null || savedLimit === undefined ? '' : String(savedLimit)
-  )
+  const [seededLimit] = useState(savedLimit ?? null)
+  const [draft, setDraft] = useState(seededLimit === null ? '' : String(seededLimit))
+  /** Only an edited draft can save: a poll that changes the live budget never turns Save on. */
+  const [edited, setEdited] = useState(false)
 
   const isLoading = savedLimit === undefined
   const trimmed = draft.trim()
   const parsedLimit = trimmed === '' ? null : Number(trimmed)
   const isValid =
     trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
-  const isDirty = parsedLimit !== (savedLimit ?? null)
+  const isDirty = edited && parsedLimit !== (savedLimit ?? null)
+  const changedUnderneath = !isLoading && savedLimit !== seededLimit
   const isSaving = updateBudget.isPending
 
   const validationError = isValid
@@ -180,9 +183,16 @@ function WorkspaceBudgetForm({
             </span>
           }
           value={draft}
-          onChange={setDraft}
+          onChange={(value) => {
+            setEdited(true)
+            setDraft(value)
+          }}
           placeholder='No budget'
-          hint='Leave blank for no budget.'
+          hint={
+            changedUnderneath
+              ? `Changed to ${savedLimit === null ? 'no budget' : formatCreditsLabel(savedLimit)} since you opened this.`
+              : 'Leave blank for no budget.'
+          }
           disabled={isLoading || isSaving}
         />
         <ChipModalError>{validationError ?? saveError ?? loadError}</ChipModalError>
