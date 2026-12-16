@@ -3585,6 +3585,13 @@
       "when": 1797392720164,
       "tag": "0512_access_request_decided_by",
       "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1797397217925,
+      "tag": "0513_default_member_cap_workspace_budgets",
+      "breakpoints": true
     }
   ]
 }
