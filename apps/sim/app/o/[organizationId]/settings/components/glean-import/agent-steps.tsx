@@ -63,9 +63,10 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
           /** Once saved, it goes away as soon as the list is read again. */
           disabled={finish.isPending || finish.isSuccess}
           onClick={(event) => {
+            if (!item.version) return
             onPress(event.currentTarget)
             /** Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed. */
-            finish.mutateAsync({ itemId: item.id, step }).then(
+            finish.mutateAsync({ itemId: item.id, step, version: item.version }).then(
               () => onDone(title),
               () => {}
             )
