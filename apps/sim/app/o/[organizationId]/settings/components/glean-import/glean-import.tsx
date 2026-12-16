@@ -187,7 +187,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       if (own) await reconnect.mutateAsync(own.credentialId)
       else await connectNew.mutateAsync({ organizationId, mcpServerId: server.id })
     } catch (error) {
-      if (!isCanceled() && !isConnectOpenRef.current) {
+      /** Glean may have let them in just before. */
+      if (isCanceled()) void refresh()
+      else if (!isConnectOpenRef.current) {
         toast.error(getErrorMessage(error, "Glean didn't connect"))
       }
       return

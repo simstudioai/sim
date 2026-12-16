@@ -53,6 +53,7 @@ import {
   updateOrganizationAccountWorkspaceAccessContract,
   updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
+import { waitWithAbort } from '@/lib/core/utils/concurrency'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
 import { isDesktopApp } from '@/lib/desktop'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
@@ -114,11 +115,11 @@ function useAccountConnectionMutation<Variables>(
         )
       }
     },
-    onSettled: () => {
-      const refreshed = refreshConnectedAccounts(client)
-      /** Waited for, it would hold up the next attempt, and one that was cut short connected nothing. */
-      return pending.current?.signal.aborted ? undefined : refreshed
-    },
+    /** Not waited for once the attempt is cut short, or it would hold up the next one. */
+    onSettled: () =>
+      waitWithAbort(refreshConnectedAccounts(client), pending.current?.signal).catch(
+        () => undefined
+      ),
   })
   /** Ends the attempt and closes its window, and forgets it, so that the next can start at once. */
   const cancel = () => {

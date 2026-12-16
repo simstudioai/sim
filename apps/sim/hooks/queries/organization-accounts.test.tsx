@@ -18,6 +18,7 @@ vi.mock('@sim/emcn', () => emcnMock)
 
 import { ApiClientError } from '@/lib/api/client/errors'
 import { resourceScopeKey } from '@/lib/core/resource-scope'
+import { credentialGroupOAuthCompletionChannel } from '@/lib/credential-groups/oauth-completion'
 import {
   useConnectOrganizationAccount,
   useOrganizationAccountPeople,
@@ -208,5 +209,17 @@ describe('organization accounts', () => {
     await start()
     expect(popups.map(({ closed }) => closed)).toEqual([true, false])
     expect(connect.isPending).toBe(true)
+
+    /** This one connects, and is canceled while the lists that show it still load. */
+    const [, request] = mockRequestJson.mock.calls[1]
+    const completed = new BroadcastChannel(
+      credentialGroupOAuthCompletionChannel(request.body.oauthCompletionId)
+    )
+    completed.postMessage('connected')
+    await act(async () => sleep(50))
+    completed.close()
+    act(() => connect.cancel())
+    await start()
+    expect(popups).toHaveLength(3)
   })
 })
