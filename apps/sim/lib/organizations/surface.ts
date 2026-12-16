@@ -174,46 +174,44 @@ async function resolveOrganizationSurfaceContext(
   if (!gate) return null
 
   const { deployment, viewer } = gate
-  const [
-    [{ memberCount, memberWorkspacesEnabled }],
-    hasEnterprisePlan,
-    governanceActive,
-    memberWorkspacePresence,
-  ] = await Promise.all([
-    db
-      .select({
-        memberCount: count(member.id),
-        memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
-      })
-      .from(organization)
-      .leftJoin(member, eq(member.organizationId, organization.id))
-      .where(eq(organization.id, organizationId))
-      .groupBy(organization.id),
-    (deployment.hosted || deployment.billingEnabled) && viewer.isAdmin
-      ? isOrganizationOnEnterprisePlan(organizationId)
-      : Promise.resolve(false),
-    /**
-     * Access Control stays listed while a payment is failing, because its rules still apply.
-     *
-     * Resolved rather than rejected on a read failure: this value only decides whether a nav item
-     * is drawn, and it is shared by every organization page — letting it throw would take home,
-     * chat and search down with the billing table. The page and the management API read the same
-     * regime and still fail closed, so a listed item cannot be used to reach anything.
-     */
-    deployment.hosted && viewer.isAdmin
-      ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
-      : Promise.resolve(false),
-    viewer.isAdmin
-      ? readOrganizationMemberWorkspacePresence(organizationId)
-      : Promise.resolve({ any: false, active: false }),
-  ])
+  const [[counts], hasEnterprisePlan, governanceActive, memberWorkspacePresence] =
+    await Promise.all([
+      db
+        .select({
+          memberCount: count(member.id),
+          memberWorkspacesEnabled: organization.memberWorkspacesEnabled,
+        })
+        .from(organization)
+        .leftJoin(member, eq(member.organizationId, organization.id))
+        .where(eq(organization.id, organizationId))
+        .groupBy(organization.id),
+      (deployment.hosted || deployment.billingEnabled) && viewer.isAdmin
+        ? isOrganizationOnEnterprisePlan(organizationId)
+        : Promise.resolve(false),
+      /**
+       * Access Control stays listed while a payment is failing, because its rules still apply.
+       *
+       * Resolved rather than rejected on a read failure: this value only decides whether a nav item
+       * is drawn, and it is shared by every organization page — letting it throw would take home,
+       * chat and search down with the billing table. The page and the management API read the same
+       * regime and still fail closed, so a listed item cannot be used to reach anything.
+       */
+      deployment.hosted && viewer.isAdmin
+        ? isOrganizationPermissionRegimeActive(organizationId).catch(() => false)
+        : Promise.resolve(false),
+      /** A personal organization never holds member workspaces. */
+      viewer.isAdmin && gate.organization.kind === 'team'
+        ? readOrganizationMemberWorkspacePresence(organizationId)
+        : Promise.resolve({ any: false, active: false }),
+    ])
+  if (!counts) return null
   return {
     ...gate,
     organization: {
       ...gate.organization,
-      memberCount,
+      memberCount: counts.memberCount,
       hasMemberWorkspaces:
-        viewer.isAdmin && (memberWorkspacesEnabled || memberWorkspacePresence.any),
+        viewer.isAdmin && (counts.memberWorkspacesEnabled || memberWorkspacePresence.any),
       hasActiveMemberWorkspaces: memberWorkspacePresence.active,
     },
     settingsFeatures: getOrganizationSettingsFeatures(

@@ -61,9 +61,8 @@ vi.mock('@sim/db', async (importOriginal) => {
 vi.mock('@/lib/auth', () => authMock)
 
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
-import { GET as getBilling } from '@/app/api/billing/route'
 import { GET } from '@/app/api/organizations/[id]/billing-summary/route'
-import { PUT as putUsageLimit } from '@/app/api/usage/route'
+import { GET as getUsage, PUT as putUsageLimit } from '@/app/api/usage/route'
 
 const DAY_MS = 86_400_000
 const organizationIds: string[] = []
@@ -210,9 +209,9 @@ async function addMember(
 }
 
 async function readOverview(organizationId: string, memberOffset = 0) {
-  const response = await getBilling(
+  const response = await getUsage(
     new NextRequest(
-      `http://localhost:3000/api/billing?context=organization&id=${organizationId}&memberOffset=${memberOffset}`
+      `http://localhost:3000/api/usage?context=organization&organizationId=${organizationId}&memberOffset=${memberOffset}`
     ),
     createRouteContext({})
   )
@@ -422,9 +421,9 @@ describe('organization billing overview usage', () => {
     await addMember(organizationId, 'Member Near', '4.8', '6')
     await addMember(organizationId, 'Member Over', '20', '10')
 
-    const response = await getBilling(
+    const response = await getUsage(
       new NextRequest(
-        `http://localhost:3000/api/billing?context=organization&id=${organizationId}&memberLimit=1&memberOffset=1`
+        `http://localhost:3000/api/usage?context=organization&organizationId=${organizationId}&memberLimit=1&memberOffset=1`
       ),
       createRouteContext({})
     )

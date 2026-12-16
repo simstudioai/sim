@@ -1,6 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import { authorizeOrganizationOperation } from '@/lib/core/application/organization-authorization'
 import {
   CAPABILITY_RULES,
@@ -36,7 +37,9 @@ export const listOrganizationWorkspaces = {
     const rows = await listOrganizationWorkspacePageForUser({
       userId: context.userId,
       organizationId: context.organizationId,
-      isOrganizationAdmin: isOrgAdminRole(context.role),
+      /** Only a team's owners and admins inherit its workspaces; a personal organization grants none. */
+      isOrganizationAdmin:
+        isOrgAdminRole(context.role) && (await isTeamOrganization(context.organizationId)),
       workspaceId: input.workspaceId,
       search: input.query || undefined,
       afterId: input.cursor,
