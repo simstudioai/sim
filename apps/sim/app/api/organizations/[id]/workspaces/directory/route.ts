@@ -23,6 +23,7 @@ const GROUP_QUERIES = {
   team: { filters: { kind: ['team', 'managed'] }, sortBy: 'name' },
   member: { filters: { kind: 'member', status: 'active' }, sortBy: 'name' },
   retired: { filters: { status: 'retired' }, sortBy: 'retiredAt' },
+  inactive: { filters: { activity: 'inactive' }, sortBy: 'name' },
 } as const satisfies Record<
   OrganizationWorkspaceGroup,
   { filters: OrganizationWorkspaceFilters; sortBy: 'name' | 'retiredAt' }
@@ -41,6 +42,7 @@ function cursorScope(
     {
       kind: filters.kind,
       status: filters.status,
+      activity: filters.activity,
       search: filters.search,
       memberUserId: filters.memberUserId,
     }
@@ -71,12 +73,21 @@ export const GET = defineInternalJsonRoute({
   },
   useCase: listOrganizationWorkspaces,
   present: ({ data, nextCursorKeys }, { input }) => ({
-    workspaces: data.map((workspace) => ({
+    workspaces: data.map(({ activity, ...workspace }) => ({
       ...workspace,
       retiredAt: workspace.retiredAt?.toISOString() ?? null,
       deletesAt: workspace.retiredAt
         ? retiredWorkspaceDeletesAt(workspace.retiredAt).toISOString()
         : null,
+      ...(activity
+        ? {
+            activity: {
+              ...activity,
+              lastVisitAt: activity.lastVisitAt?.toISOString() ?? null,
+              lastRunAt: activity.lastRunAt?.toISOString() ?? null,
+            },
+          }
+        : {}),
     })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,

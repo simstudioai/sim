@@ -1,0 +1,263 @@
+/**
+ * The monthly inactive workspace report against real PostgreSQL: the setting's route, the cron's
+ * claim that sends each organization one report a month, and the email job that sends it.
+ */
+import { db } from '@sim/db'
+import { member, organization, outboxEvent, project, user, workspace } from '@sim/db/schema'
+import { emailMailerMock, emailMailerMockFns } from '@sim/testing/mocks/email-mailer.mock'
+import { generateId } from '@sim/utils/id'
+import { and, eq, inArray, sql } from 'drizzle-orm'
+import { NextRequest } from 'next/server'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const state = vi.hoisted(() => ({ userId: '' }))
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
+  getSession: async () => ({ user: { id: state.userId }, session: { id: 'session-fixture' } }),
+}))
+vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+
+import { enqueueOutboxEvent, processOutboxEventById } from '@/lib/core/outbox/service'
+import {
+  claimInactiveWorkspaceReports,
+  INACTIVE_WORKSPACE_REPORT_LIMIT,
+  inactiveWorkspaceReportOutboxHandlers,
+} from '@/lib/organizations/inactive-workspace-report'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
+import {
+  GET as readSetting,
+  PUT as updateSetting,
+} from '@/app/api/organizations/[id]/inactive-workspace-report/route'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Has the report on and more inactive workspaces than the email lists. */
+const reportedOrganizationId = generateId()
+/** Has the report off. */
+const silentOrganizationId = generateId()
+/** Has the report on, and every workspace is in use. */
+const busyOrganizationId = generateId()
+const organizationIds = [reportedOrganizationId, silentOrganizationId, busyOrganizationId]
+
+const ownerId = generateId()
+const adminId = generateId()
+const bannedAdminId = generateId()
+const memberId = generateId()
+const silentOwnerId = generateId()
+const busyOwnerId = generateId()
+const userIds = [ownerId, adminId, bannedAdminId, memberId, silentOwnerId, busyOwnerId]
+const emailOf = (userId: string) => `${userId}@inactive-report.test`
+
+const workspaceIds: string[] = []
+const INACTIVE_COUNT = INACTIVE_WORKSPACE_REPORT_LIMIT + 1
+const inactiveName = (index: number) => `Unused ${String(index).padStart(2, '0')}`
+
+async function seedWorkspace(
+  organizationId: string,
+  workspaceOwnerId: string,
+  name: string,
+  createdAt: Date
+) {
+  const id = generateId()
+  workspaceIds.push(id)
+  await db.insert(project).values({ id, name: 'Report', ownerId: workspaceOwnerId, organizationId })
+  await db.insert(workspace).values({
+    id,
+    name,
+    ownerId: workspaceOwnerId,
+    projectId: id,
+    organizationId,
+    billedAccountUserId: workspaceOwnerId,
+    workspaceMode: 'organization' as const,
+    createdAt,
+  })
+}
+
+/** The report jobs queued for `organizationId`. */
+async function queuedReports(organizationId: string) {
+  return db
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, INACTIVE_WORKSPACE_REPORT_EVENT),
+        sql`${outboxEvent.payload} ->> 'organizationId' = ${organizationId}`
+      )
+    )
+}
+
+/** Queues and runs one report job, returning the emails it sent. */
+async function runReport(organizationId: string) {
+  const id = await enqueueOutboxEvent(db, INACTIVE_WORKSPACE_REPORT_EVENT, { organizationId })
+  // The row takes the database's clock, which can run a moment ahead of this process's.
+  await db
+    .update(outboxEvent)
+    .set({ availableAt: new Date(Date.now() - 1_000) })
+    .where(eq(outboxEvent.id, id))
+  expect(await processOutboxEventById(id, inactiveWorkspaceReportOutboxHandlers)).toBe('completed')
+  return emailMailerMockFns.mockSendEmail.mock.calls.map(
+    ([options]) => options as { to: string; html: string; emailType: string }
+  )
+}
+
+type Handler = (
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) => Promise<Response>
+
+async function callSetting(handler: unknown, userId: string, body?: { enabled: boolean }) {
+  state.userId = userId
+  const response = await (handler as Handler)(
+    new NextRequest(
+      `http://localhost:3000/api/organizations/${reportedOrganizationId}/inactive-workspace-report`,
+      body ? { method: 'PUT', body: JSON.stringify(body) } : undefined
+    ),
+    { params: Promise.resolve({ id: reportedOrganizationId }) }
+  )
+  return { status: response.status, body: await response.json() }
+}
+
+beforeAll(async () => {
+  const now = new Date()
+  await db.insert(user).values(
+    userIds.map((id, index) => ({
+      id,
+      name: `Report person ${index}`,
+      email: emailOf(id),
+      emailVerified: true,
+      banned: id === bannedAdminId,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  )
+  await db.insert(organization).values([
+    {
+      id: reportedOrganizationId,
+      name: 'Reported',
+      slug: reportedOrganizationId,
+      inactiveWorkspaceReportEnabled: true,
+    },
+    { id: silentOrganizationId, name: 'Silent', slug: silentOrganizationId },
+    {
+      id: busyOrganizationId,
+      name: 'Busy',
+      slug: busyOrganizationId,
+      inactiveWorkspaceReportEnabled: true,
+    },
+  ])
+  await db.insert(member).values(
+    [
+      { organizationId: reportedOrganizationId, userId: ownerId, role: 'owner' },
+      { organizationId: reportedOrganizationId, userId: adminId, role: 'admin' },
+      { organizationId: reportedOrganizationId, userId: bannedAdminId, role: 'admin' },
+      { organizationId: reportedOrganizationId, userId: memberId, role: 'member' },
+      { organizationId: silentOrganizationId, userId: silentOwnerId, role: 'owner' },
+      { organizationId: busyOrganizationId, userId: busyOwnerId, role: 'owner' },
+    ].map((row) => ({ id: generateId(), ...row }))
+  )
+  const longAgo = new Date(Date.now() - 200 * DAY_MS)
+  for (let index = 0; index < INACTIVE_COUNT; index++) {
+    await seedWorkspace(reportedOrganizationId, ownerId, inactiveName(index), longAgo)
+  }
+  await seedWorkspace(silentOrganizationId, silentOwnerId, 'Silent unused', longAgo)
+  await seedWorkspace(busyOrganizationId, busyOwnerId, 'Busy and new', new Date())
+}, 60_000)
+
+afterAll(async () => {
+  await db.delete(outboxEvent).where(
+    and(
+      eq(outboxEvent.eventType, INACTIVE_WORKSPACE_REPORT_EVENT),
+      sql`${outboxEvent.payload} ->> 'organizationId' IN (${sql.join(
+        organizationIds.map((id) => sql`${id}`),
+        sql`, `
+      )})`
+    )
+  )
+  await db.delete(workspace).where(inArray(workspace.id, workspaceIds))
+  await db.delete(project).where(inArray(project.id, workspaceIds))
+  await db.delete(member).where(inArray(member.organizationId, organizationIds))
+  await db.delete(organization).where(inArray(organization.id, organizationIds))
+  await db.delete(user).where(inArray(user.id, userIds))
+}, 60_000)
+
+beforeEach(() => {
+  emailMailerMockFns.mockHasEmailService.mockReturnValue(true)
+  emailMailerMockFns.mockSendEmail.mockReset()
+  emailMailerMockFns.mockSendEmail.mockResolvedValue({ success: true, message: 'sent' })
+})
+
+describe('the inactive workspace report setting', () => {
+  it('is read and changed only by organization owners and admins', async () => {
+    expect((await callSetting(readSetting, memberId)).status).toBe(403)
+    expect((await callSetting(updateSetting, memberId, { enabled: false })).status).toBe(403)
+    const [row] = await db
+      .select({ enabled: organization.inactiveWorkspaceReportEnabled })
+      .from(organization)
+      .where(eq(organization.id, reportedOrganizationId))
+    expect(row.enabled).toBe(true)
+
+    expect(await callSetting(updateSetting, adminId, { enabled: false })).toEqual({
+      status: 200,
+      body: { enabled: false },
+    })
+    expect(await callSetting(readSetting, ownerId)).toEqual({
+      status: 200,
+      body: { enabled: false },
+    })
+    expect((await callSetting(updateSetting, ownerId, { enabled: true })).status).toBe(200)
+  })
+})
+
+describe('the monthly claim', () => {
+  it('queues one report a month for each organization with it on, and none with it off', async () => {
+    const now = new Date()
+    await claimInactiveWorkspaceReports(now)
+    expect(await queuedReports(reportedOrganizationId)).toHaveLength(1)
+    expect(await queuedReports(busyOrganizationId)).toHaveLength(1)
+    expect(await queuedReports(silentOrganizationId)).toHaveLength(0)
+
+    await claimInactiveWorkspaceReports(now)
+    expect(await queuedReports(reportedOrganizationId)).toHaveLength(1)
+
+    const nextMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 2))
+    await claimInactiveWorkspaceReports(nextMonth)
+    expect(await queuedReports(reportedOrganizationId)).toHaveLength(2)
+    expect(await queuedReports(silentOrganizationId)).toHaveLength(0)
+  })
+})
+
+describe('the report email', () => {
+  it('goes to owners and admins only, never a banned one, as a notification', async () => {
+    const sent = await runReport(reportedOrganizationId)
+    expect(sent.map(({ to }) => to).sort()).toEqual([emailOf(ownerId), emailOf(adminId)].sort())
+    expect(sent.every(({ emailType }) => emailType === 'notifications')).toBe(true)
+  })
+
+  it('lists the first workspaces by name and counts the rest', async () => {
+    const [{ html }] = await runReport(reportedOrganizationId)
+    expect(html).toContain(inactiveName(0))
+    expect(html).toContain(inactiveName(INACTIVE_WORKSPACE_REPORT_LIMIT - 1))
+    expect(html).not.toContain(inactiveName(INACTIVE_WORKSPACE_REPORT_LIMIT))
+    expect(html).toContain('And 1 more')
+    expect(html).toContain(`/o/${reportedOrganizationId}/settings/workspaces?group=inactive`)
+  })
+
+  it('sends nothing once the report is turned off after it was queued', async () => {
+    await db
+      .update(organization)
+      .set({ inactiveWorkspaceReportEnabled: false })
+      .where(eq(organization.id, reportedOrganizationId))
+    try {
+      expect(await runReport(reportedOrganizationId)).toEqual([])
+    } finally {
+      await db
+        .update(organization)
+        .set({ inactiveWorkspaceReportEnabled: true })
+        .where(eq(organization.id, reportedOrganizationId))
+    }
+  })
+
+  it('sends nothing when no workspace is inactive', async () => {
+    expect(await runReport(busyOrganizationId)).toEqual([])
+  })
+})

@@ -152,8 +152,13 @@ export const DELETE = withRouteHandler(
           ),
       ])
 
-      /** Counts all workspace memberships (any role), not just admin — prevents the user from reaching a zero-workspace state. */
-      if (totalWorkspaces.length <= 1) {
+      /**
+       * Counts all workspace memberships (any role), not just admin — prevents the user from
+       * reaching a zero-workspace state. Only their own membership counts: an organization admin
+       * archiving a workspace they are not a member of keeps every workspace they have.
+       */
+      const callerWorkspaceIds = totalWorkspaces.map((row) => row.id)
+      if (callerWorkspaceIds.includes(workspaceId) && callerWorkspaceIds.length <= 1) {
         return NextResponse.json({ error: 'Cannot delete the only workspace' }, { status: 400 })
       }
 

@@ -13,6 +13,8 @@ export const organizationWorkspaceKeys = {
     [...organizationWorkspaceKeys.all(organizationId), 'list'] as const,
   list: (organizationId: string, group: OrganizationWorkspaceGroup, search: string) =>
     [...organizationWorkspaceKeys.lists(organizationId), group, search] as const,
+  inactiveReport: (organizationId: string) =>
+    [...organizationWorkspaceKeys.all(organizationId), 'inactive-report'] as const,
   memberWorkspace: (organizationId: string, memberUserId: string) =>
     [...organizationWorkspaceKeys.all(organizationId), 'member-workspace', memberUserId] as const,
 }

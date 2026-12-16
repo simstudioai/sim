@@ -578,6 +578,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'requireSso',
     'requireTwoFactor',
     'memberWorkspacesEnabled',
+    'inactiveWorkspaceReportEnabled',
+    'inactiveWorkspaceReportSentAt',
     'dataRetentionSettings',
     'meetingSettings',
     'orgUsageLimit',

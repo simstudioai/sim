@@ -130,6 +130,7 @@ Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/cront
 | `cleanup-credential-group-links` | `/api/cron/cleanup-credential-group-links` | `20 * * * *` | Deletes Credential Group connection-request logs and expired connect links |
 | `cleanup-activity-history` | `/api/cron/cleanup-activity-history` | `45 4 * * *` | Deletes organization activity history past its 400-day retention |
 | `archive-retired-workspaces` | `/api/cron/archive-retired-workspaces` | `50 4 * * *` | Archives member workspaces retired more than 90 days ago |
+| `inactive-workspace-report` | `/api/cron/inactive-workspace-report` | `0 15 1 * *` | Emails organization admins the workspaces nobody has used in 90 days, once a month |
 | `expire-access-requests` | `/api/cron/expire-access-requests` | `55 * * * *` | Closes workspace membership requests left pending for 30 days |
 | `cleanup-source-staging` | `/api/cron/cleanup-source-staging` | `30 * * * *` | Deletes files staged for a workspace source apply a day after last use |
 | `cleanup-sandbox-images` | `/api/cron/cleanup-sandbox-images` | `30 4 * * *` | Deletes unused prebuilt sandbox images past their retention window |

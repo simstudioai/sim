@@ -1,5 +1,6 @@
 import type { InvitationStatus } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import type { KeysetPage } from '@/lib/api/list-query'
 import {
   getOrganizationSeatAnalytics,
   getOrganizationSeatInfo,
@@ -41,6 +42,11 @@ import {
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUserPermissionConfigForOrganization } from '@/lib/permission-groups/resolve.server'
+import { readWorkspaceActivity, type WorkspaceActivity } from '@/lib/workspaces/inactivity'
+
+type OrganizationWorkspaceRecord = Awaited<
+  ReturnType<typeof listOrganizationWorkspaceRecords>
+>['data'][number]
 
 export interface OrganizationInput {
   organizationId: string
@@ -166,15 +172,27 @@ export const listOrganizationMembers = defineAuthorizedOrganizationUseCase({
   },
 })
 
+/**
+ * A page of the organization's workspaces. The inactive ones also carry their activity, so an
+ * administrator can see who owns each one and how long it has gone unused before archiving it.
+ */
 export const listOrganizationWorkspaces = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.listWorkspaces,
-  execute: ({
+  async execute({
     input,
   }: {
     input: OrganizationInput &
       OrganizationListOptions<OrganizationWorkspaceListSortBy> &
       OrganizationWorkspaceFilters
-  }) => listOrganizationWorkspaceRecords(input.organizationId, input),
+  }): Promise<KeysetPage<OrganizationWorkspaceRecord & { activity?: WorkspaceActivity | null }>> {
+    const page = await listOrganizationWorkspaceRecords(input.organizationId, input)
+    if (input.activity !== 'inactive') return page
+    const activity = await readWorkspaceActivity(page.data.map((row) => row.id))
+    return {
+      ...page,
+      data: page.data.map((row) => ({ ...row, activity: activity.get(row.id) ?? null })),
+    }
+  },
 })
 
 export const listOrganizationInvitations = defineAuthorizedOrganizationUseCase({

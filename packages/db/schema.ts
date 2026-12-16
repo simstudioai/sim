@@ -2528,6 +2528,15 @@ export const organization = pgTable('organization', {
    * more and leaves existing member workspaces in place.
    */
   memberWorkspacesEnabled: boolean('member_workspaces_enabled').notNull().default(false),
+  /**
+   * Whether owners and admins get a monthly email listing the workspaces nobody has visited or
+   * run anything in for 90 days. Nothing is changed automatically.
+   */
+  inactiveWorkspaceReportEnabled: boolean('inactive_workspace_report_enabled')
+    .notNull()
+    .default(false),
+  /** When the monthly report was last claimed for sending, so each month sends it once. */
+  inactiveWorkspaceReportSentAt: timestamp('inactive_workspace_report_sent_at'),
   dataRetentionSettings: json('data_retention_settings').$type<DataRetentionSettings>(),
   meetingSettings: jsonb('meeting_settings').$type<MeetingSettings>(),
   orgUsageLimit: decimal('org_usage_limit'),

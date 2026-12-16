@@ -1634,6 +1634,14 @@ cronjobs:
       path: "/api/cron/archive-retired-workspaces"
       requestTimeoutSeconds: 120
 
+    inactiveWorkspaceReport:
+      enabled: true
+      name: inactive-workspace-report
+      description: "Emails organization admins the workspaces nobody has used in 90 days, once a month"
+      schedule: "0 15 1 * *"
+      path: "/api/cron/inactive-workspace-report"
+      requestTimeoutSeconds: 120
+
     expireAccessRequests:
       enabled: true
       name: expire-access-requests
