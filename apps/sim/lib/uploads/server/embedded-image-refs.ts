@@ -62,20 +62,51 @@ export function extractEmbeddedFileRefs(
   return { keys: [...keys], ids: [...ids] }
 }
 
-/** Matches one stored image reference without imposing a bulk export's asset-count limit. */
+/**
+ * Matches one stored image reference without imposing a bulk export's asset-count limit. `format`
+ * is how the document is displayed: HTML is parsed as HTML, because the markdown lexer would read
+ * its indented lines as code blocks and miss the images in them.
+ */
 export function hasEmbeddedFileRef(
   content: string,
   target: NonNullable<EmbeddedFileRef>,
+  owner?: EditableFileOwner,
+  format: 'markdown' | 'html' = 'markdown'
+): boolean {
+  const matches = (ref: NonNullable<EmbeddedFileRef>) =>
+    'fileId' in target
+      ? 'fileId' in ref && storedFileId(ref.fileId) === target.fileId
+      : 'key' in ref && ref.key === target.key
+  return format === 'html'
+    ? visitHtmlFileRefs(content, matches, owner)
+    : visitEmbeddedFileRefs(content, matches, owner)
+}
+
+/** How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. */
+export function embedScanFormat(mimeType: string): 'markdown' | 'html' {
+  const type = mimeType.split(';')[0].trim().toLowerCase()
+  return type === 'text/html' || type === 'application/xhtml+xml' ? 'html' : 'markdown'
+}
+
+/** Stops at the first accepted `<img>` reference in an HTML document. */
+function visitHtmlFileRefs(
+  content: string,
+  visit: (ref: NonNullable<EmbeddedFileRef>) => boolean,
   owner?: EditableFileOwner
 ): boolean {
-  return visitEmbeddedFileRefs(
-    content,
-    (ref) =>
-      'fileId' in target
-        ? 'fileId' in ref && storedFileId(ref.fileId) === target.fileId
-        : 'key' in ref && ref.key === target.key,
-    owner
-  )
+  let matched = false
+  const parser = new Parser({
+    onopentag(name, attributes) {
+      if (name !== 'img' || !attributes.src) return
+      const ref = extractEmbeddedFileRef(attributes.src, owner)
+      if (ref === null || !visit(ref)) return
+      matched = true
+      parser.pause()
+    },
+  })
+  parser.write(content)
+  if (!matched) parser.end()
+  return matched
 }
 
 /** Stops at the first accepted reference; callers bound document bytes before parsing. */
