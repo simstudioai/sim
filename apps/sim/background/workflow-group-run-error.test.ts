@@ -26,7 +26,9 @@ import {
 } from '@sim/testing/mocks/workflows-persistence-utils.mock'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RUN_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
+import { EXECUTION_MEMORY_LIMIT_ERROR } from '@/lib/core/execution-limits/memory'
 import type { RowExecutionMetadata } from '@/lib/table/types'
+import { RUN_RESULT_NOT_SAVED_REASON } from '@/lib/table/workflow-cell-result'
 
 const hoisted = vi.hoisted(() => ({
   writeWorkflowGroupState: vi.fn(),
@@ -167,6 +169,40 @@ describe('a failed workflow cell run', () => {
 
   it.each([
     {
+      when: 'reading the row fails before the run starts',
+      fail: () =>
+        tableRowsServiceMockFns.mockGetRowSummaryById.mockRejectedValueOnce(
+          new Error('Connection terminated unexpectedly')
+        ),
+      shows: 'Connection terminated unexpectedly',
+    },
+    {
+      when: 'the deadline passes before the run starts',
+      fail: (carrier: AbortController) =>
+        tableRowsServiceMockFns.mockGetRowSummaryById.mockImplementationOnce(async () => {
+          carrier.abort(new DOMException('timeout', 'AbortError'))
+          throw new Error('This operation was aborted')
+        }),
+      shows: 'Execution timed out after 10 seconds',
+    },
+    {
+      when: 'the run throws an error no block recorded',
+      fail: () =>
+        executeWorkflowMockFns.mockExecuteWorkflow.mockRejectedValueOnce(
+          new Error(`Request to ${SECRET} failed`)
+        ),
+      shows: RUN_FAILED_REASON,
+    },
+    {
+      when: 'the memory guard stops the run',
+      fail: (carrier: AbortController) =>
+        executeWorkflowMockFns.mockExecuteWorkflow.mockImplementationOnce(async () => {
+          carrier.abort(new DOMException('memory_limit', 'AbortError'))
+          throw new Error(`Request to ${SECRET} failed`)
+        }),
+      shows: EXECUTION_MEMORY_LIMIT_ERROR,
+    },
+    {
       when: 'saving the finished run fails with text that repeats its output',
       fail: () => {
         executeWorkflowMockFns.mockExecuteWorkflow.mockResolvedValueOnce({
@@ -178,22 +214,15 @@ describe('a failed workflow cell run', () => {
           new Error(`Failed query: params ${SECRET}`)
         )
       },
-      shows: RUN_FAILED_REASON,
-    },
-    {
-      when: 'reading the row fails before the run starts',
-      fail: () =>
-        tableRowsServiceMockFns.mockGetRowSummaryById.mockRejectedValueOnce(
-          new Error('Connection terminated unexpectedly')
-        ),
-      shows: 'Connection terminated unexpectedly',
+      shows: RUN_RESULT_NOT_SAVED_REASON,
     },
   ])(
     'shows "$shows" when $when',
     async ({ fail, shows }) => {
-      fail()
+      const carrier = new AbortController()
+      fail(carrier)
 
-      await runRowCascadeLoop(PAYLOAD)
+      await runRowCascadeLoop(PAYLOAD, carrier.signal)
 
       const states = writtenStates()
       expect(JSON.stringify(states.at(-1))).not.toContain(SECRET)
