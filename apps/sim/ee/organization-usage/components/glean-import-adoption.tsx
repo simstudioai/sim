@@ -117,6 +117,15 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
       }
     >
       <div className='flex flex-col gap-5'>
+        {adoption.isError && (
+          <SettingsQueryErrorState
+            variant='inline'
+            error={adoption.error}
+            fallback='Failed to refresh the Glean import'
+            isRetrying={adoption.isFetching}
+            onRetry={() => void adoption.refetch()}
+          />
+        )}
         <p className='text-[var(--text-body)] text-sm'>
           {isOver
             ? `Glean shut off on ${formatDay(data.shutoffAt)}.`
@@ -276,6 +285,15 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
           </TableBody>
         </Table>
       </div>
+      {list.isError && !list.isFetchNextPageError && (
+        <SettingsQueryErrorState
+          variant='inline'
+          error={list.error}
+          fallback='Failed to refresh members'
+          isRetrying={list.isFetching}
+          onRetry={() => void list.refetch()}
+        />
+      )}
       <SettingsListPagination {...list} fallback='Failed to load more members' />
     </>
   )

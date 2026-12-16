@@ -61,7 +61,9 @@ const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
 }
 
 /** How far an item has come, in a word or two beside its title. */
-export function describeProgress({ status, selected }: GleanImportItem): string {
+export function describeProgress({ status, selected, failed }: GleanImportItem): string {
+  /** An item that came over before stays `imported` when its latest update fails. */
+  if (failed) return 'Failed'
   switch (status) {
     case 'imported':
       return 'Imported'

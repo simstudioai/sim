@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
-import { cn } from '@sim/emcn'
+import { Chip, cn } from '@sim/emcn'
+import { CircleAlert } from '@sim/emcn/icons'
 
 const TONES = {
   warning:
@@ -29,5 +30,39 @@ export function Notice({ tone, icon: Icon, children, action }: NoticeProps) {
         {action}
       </div>
     </div>
+  )
+}
+
+interface RefreshFailedProps {
+  queries: {
+    data: unknown
+    isError: boolean
+    isFetching: boolean
+    refetch: () => Promise<unknown>
+  }[]
+}
+
+/** Says that what is shown was loaded earlier and could not be brought up to date. */
+export function RefreshFailed({ queries }: RefreshFailedProps) {
+  const failed = queries.filter(({ data, isError }) => isError && data !== undefined)
+  if (failed.length === 0) return null
+  return (
+    <Notice
+      tone='error'
+      icon={CircleAlert}
+      action={
+        <Chip
+          variant='border'
+          disabled={failed.some(({ isFetching }) => isFetching)}
+          onClick={() => {
+            for (const query of failed) void query.refetch()
+          }}
+        >
+          Try again
+        </Chip>
+      }
+    >
+      Couldn't refresh this page, so it may be out of date.
+    </Notice>
   )
 }

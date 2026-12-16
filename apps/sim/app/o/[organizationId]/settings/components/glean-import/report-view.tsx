@@ -106,6 +106,17 @@ function ProblemItems({
           </div>
         </li>
       ))}
+      {list.isError && !list.isFetchNextPageError && (
+        <li>
+          <SettingsQueryErrorState
+            variant='inline'
+            error={list.error}
+            fallback="Couldn't refresh these items"
+            isRetrying={list.isFetching}
+            onRetry={() => void list.refetch()}
+          />
+        </li>
+      )}
       {(list.hasNextPage || list.isFetchNextPageError) && (
         <li>
           <SettingsListPagination {...list} fallback="Couldn't load more items" />

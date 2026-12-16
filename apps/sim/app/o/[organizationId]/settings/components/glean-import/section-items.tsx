@@ -131,13 +131,15 @@ export function SectionItems({
           })}
         </ul>
       )}
-      {list.isFetchNextPageError && (
+      {list.isError && items.length > 0 && (
         <SettingsQueryErrorState
           variant='inline'
           error={list.error}
-          fallback="Couldn't load more items"
-          isRetrying={list.isFetchingNextPage}
-          onRetry={() => void list.fetchNextPage()}
+          fallback={
+            list.isFetchNextPageError ? "Couldn't load more items" : "Couldn't refresh these items"
+          }
+          isRetrying={list.isFetching}
+          onRetry={() => void (list.isFetchNextPageError ? list.fetchNextPage() : list.refetch())}
         />
       )}
       <div className='flex flex-wrap items-center justify-between gap-2'>

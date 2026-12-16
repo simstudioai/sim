@@ -15,7 +15,10 @@ import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean
 import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-import/connect-view'
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
-import { Notice } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import {
+  Notice,
+  RefreshFailed,
+} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   ImportingView,
   ScanningView,
@@ -86,7 +89,9 @@ interface OwnImportProps extends GleanImportProps {
 function OwnImport({ organizationId, tabs }: OwnImportProps) {
   const query = useGleanImport(organizationId)
   if (query.data) {
-    return <LoadedImport organizationId={organizationId} state={query.data} tabs={tabs} />
+    return (
+      <LoadedImport organizationId={organizationId} query={query} state={query.data} tabs={tabs} />
+    )
   }
   return (
     <SettingsPanel>
@@ -107,10 +112,11 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
 }
 
 interface LoadedImportProps extends OwnImportProps {
+  query: ReturnType<typeof useGleanImport>
   state: GleanImportState
 }
 
-function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
+function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps) {
   const { latestRun: run } = state
   const asOf = itemsAsOf(run)
   const accounts = useOrganizationAccounts(organizationId)
@@ -130,9 +136,8 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
 
   const now = new Date()
   const screen = gleanImportScreen(state, now)
-  const reportQuery = useGleanImportReport(organizationId, asOf, {
-    enabled: screen === 'choose' || screen === 'importing' || screen === 'report',
-  })
+  const showsReport = screen === 'choose' || screen === 'importing' || screen === 'report'
+  const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
   const isOver = hasShutOff(state, now)
   const isGoing = isRunGoing(run)
   /** What needs Glean works only for someone signed in to a Glean that is on and not paused. */
@@ -199,6 +204,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
   const runError = describeRunError(run)
   const notices = (
     <>
+      <RefreshFailed queries={showsReport ? [query, accounts, reportQuery] : [query, accounts]} />
       {state.paused && !isOver && (
         <Notice tone='neutral' icon={CirclePause}>
           An admin has paused importing from Glean. Yours goes on by itself when they resume it.

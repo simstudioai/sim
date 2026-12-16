@@ -15,7 +15,11 @@ interface ProgressRow {
   state: 'done' | 'going' | 'waiting'
 }
 
-function ProgressRows({ rows }: { rows: ProgressRow[] }) {
+interface ProgressRowsProps {
+  rows: ProgressRow[]
+}
+
+function ProgressRows({ rows }: ProgressRowsProps) {
   return (
     <ul className='rounded-lg border border-[var(--border)]'>
       {rows.map(({ label, value, state }) => (
@@ -27,7 +31,7 @@ function ProgressRows({ rows }: { rows: ProgressRow[] }) {
           )}
         >
           {state === 'done' ? (
-            <CircleCheck className='size-[14px] shrink-0 text-[var(--badge-success-text)]' />
+            <CircleCheck className='size-[14px] shrink-0 text-[var(--brand-blue)]' />
           ) : (
             <Loader
               animate={state === 'going'}
@@ -114,7 +118,7 @@ export function ImportingView({ run, report, account }: ImportingViewProps) {
             className='h-1.5 overflow-hidden rounded-full bg-[var(--surface-active)]'
           >
             <div
-              className='size-full origin-left rounded-full bg-[var(--text-primary)] transition-transform duration-500'
+              className='size-full origin-left rounded-full bg-[var(--brand-blue)] transition-transform duration-500'
               style={{ transform: `scaleX(${total > 0 ? done / total : 0})` }}
             />
           </div>

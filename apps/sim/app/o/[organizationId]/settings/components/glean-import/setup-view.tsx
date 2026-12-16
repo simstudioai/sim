@@ -10,6 +10,7 @@ import { SettingsPanel } from '@/components/settings/settings-panel'
 import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
 import type { GleanImportSettings } from '@/lib/api/contracts/glean-import'
 import { formatDay, formatDaysLeft, formatMoment } from '@/lib/core/utils/date-display'
+import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
 import { hasShutOff } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import {
@@ -36,7 +37,18 @@ interface SetupViewProps {
 export function SetupView({ organizationId, tabs }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
   if (query.data) {
-    return <LoadedSetup organizationId={organizationId} settings={query.data} tabs={tabs} />
+    return (
+      <LoadedSetup
+        organizationId={organizationId}
+        settings={query.data}
+        tabs={
+          <>
+            {tabs}
+            <RefreshFailed queries={[query]} />
+          </>
+        }
+      />
+    )
   }
   return (
     <SettingsPanel>

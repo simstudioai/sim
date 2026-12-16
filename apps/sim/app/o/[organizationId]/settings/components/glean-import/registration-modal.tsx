@@ -10,7 +10,10 @@ import {
   ChipModalHeader,
   toast,
 } from '@sim/emcn'
-import { useAddOrganizationAccountMcpProvider } from '@/hooks/queries/organization-accounts'
+import {
+  useAddOrganizationAccountMcpProvider,
+  useEnsureOrganizationAccounts,
+} from '@/hooks/queries/organization-accounts'
 
 interface RegistrationModalProps {
   organizationId: string
@@ -24,30 +27,40 @@ export function RegistrationModal({
   onClose,
   onRegistered,
 }: RegistrationModalProps) {
+  const ensureAccounts = useEnsureOrganizationAccounts()
   const register = useAddOrganizationAccountMcpProvider()
   const [url, setUrl] = useState('')
   const [clientId, setClientId] = useState('')
   const [clientSecret, setClientSecret] = useState('')
-  const pending = register.isPending
+  const pending = ensureAccounts.isPending || register.isPending
   const canSave = Boolean(url.trim() && clientId.trim() && clientSecret.trim()) && !pending
 
-  const submit = () =>
-    register.mutate(
+  const submit = () => {
+    register.reset()
+    /** Glean joins the organization's connected accounts, which this may be the first use of. */
+    ensureAccounts.mutate(
+      { organizationId },
       {
-        organizationId,
-        connectorId: 'glean',
-        url: url.trim(),
-        oauthClientId: clientId.trim(),
-        oauthClientSecret: clientSecret.trim(),
-      },
-      {
-        onSuccess: () => {
-          toast.success('Glean registered')
-          onRegistered()
-          onClose()
-        },
+        onSuccess: () =>
+          register.mutate(
+            {
+              organizationId,
+              connectorId: 'glean',
+              url: url.trim(),
+              oauthClientId: clientId.trim(),
+              oauthClientSecret: clientSecret.trim(),
+            },
+            {
+              onSuccess: () => {
+                toast.success('Glean registered')
+                onRegistered()
+                onClose()
+              },
+            }
+          ),
       }
     )
+  }
 
   return (
     <ChipModal
@@ -94,7 +107,7 @@ export function RegistrationModal({
           maxLength={2048}
           required
         />
-        <ChipModalError>{register.error?.message}</ChipModalError>
+        <ChipModalError>{(ensureAccounts.error ?? register.error)?.message}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}
