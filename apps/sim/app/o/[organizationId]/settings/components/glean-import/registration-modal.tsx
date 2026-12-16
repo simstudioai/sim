@@ -52,7 +52,7 @@ export function RegistrationModal({
             },
             {
               onSuccess: () => {
-                toast.success('Glean registered')
+                toast.success('Glean is set up')
                 onRegistered()
                 onClose()
               },
@@ -69,11 +69,11 @@ export function RegistrationModal({
         if (!open && !pending) onClose()
       }}
       dismissDisabled={pending}
-      srTitle='Register Glean'
+      srTitle='Set up Glean'
       size='md'
     >
       <ChipModalHeader onClose={onClose} closeDisabled={pending}>
-        Register Glean
+        Set up Glean
       </ChipModalHeader>
       <ChipModalBody>
         <ChipModalField
@@ -113,7 +113,7 @@ export function RegistrationModal({
         onCancel={onClose}
         cancelDisabled={pending}
         primaryAction={{
-          label: pending ? 'Registering...' : 'Register',
+          label: pending ? 'Setting up...' : 'Set up',
           onClick: submit,
           disabled: !canSave,
         }}

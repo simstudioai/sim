@@ -131,7 +131,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
     if (enabled) return 'On. Each member chooses what to bring over from their own Glean.'
     return registered
       ? 'Off. Nobody can import, and what came over before stays in Sim.'
-      : 'Off. Register Glean first.'
+      : 'Off. Set up Glean first.'
   }
 
   const closeDialog = () => {
@@ -148,8 +148,8 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
               title='Connection'
               detail={
                 registered
-                  ? 'Registered. Members can sign in to Glean from Sim.'
-                  : "Register the OAuth client your Glean admin made for Sim. Members can't sign in until you do."
+                  ? 'Glean is set up. Members can sign in with their own account.'
+                  : "Add the details your Glean admin created for Sim. Members can't sign in until you do."
               }
             >
               {registered ? (
@@ -163,7 +163,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
                 </Chip>
               ) : (
                 <Chip variant='primary' onClick={() => setDialog('register')}>
-                  Register Glean
+                  Set up Glean
                 </Chip>
               )}
             </SetupRow>
@@ -218,7 +218,7 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
         open={dialog === 'remove'}
         onOpenChange={closeDialog}
         title='Remove the Glean connection'
-        text='Everyone is signed out of Glean, and importing stops until you register it again and they reconnect. What they imported stays.'
+        text='Everyone is signed out of Glean, and importing stops until you set it up again and they reconnect. What they imported stays.'
         confirm={{
           label: 'Remove',
           pendingLabel: 'Removing',
