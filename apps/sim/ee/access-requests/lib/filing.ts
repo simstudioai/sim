@@ -13,6 +13,7 @@ import {
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
+import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
 import type { AccessRequestActor } from '@/ee/access-requests/lib/application/principal'
 import {
   ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS,
@@ -90,7 +91,7 @@ export async function findPendingAccessRequest(
  * The workspace's pending request for a higher credit budget, whoever filed it: a workspace has
  * at most one, which filing serializes under the organization's filing lock.
  */
-export function findPendingWorkspaceBudgetRequest(
+function findPendingWorkspaceBudgetRequest(
   executor: DbOrTx,
   organizationId: string,
   workspaceId: string
@@ -100,6 +101,39 @@ export function findPendingWorkspaceBudgetRequest(
     scopeKey: accessRequestScopeKey({ kind: 'workspace', workspaceId }),
     targetKey: WORKSPACE_BUDGET_TARGET_KEY,
   })
+}
+
+/**
+ * Whether a workspace budget request's requester, whoever they are, is still the admin of its
+ * workspace who filed it, so the request can still be approved and later filers share it.
+ */
+export async function isStillWorkspaceAdminWhoFiled(
+  executor: DbOrTx,
+  pending: Pick<StoredAccessRequest, 'requesterId' | 'organizationId' | 'membershipId'>,
+  workspaceId: string
+): Promise<boolean> {
+  const membership = await loadAccessRequestMembership(
+    executor,
+    pending.requesterId,
+    { kind: 'workspace', workspaceId },
+    pending.organizationId
+  )
+  return membership?.membershipId === pending.membershipId && membership.role === 'admin'
+}
+
+/**
+ * The workspace's pending budget request while it can still be approved; one whose requester is
+ * no longer the admin who filed it is not pending in effect, since the next filing replaces it.
+ */
+export async function findLivePendingWorkspaceBudgetRequest(
+  executor: DbOrTx,
+  organizationId: string,
+  workspaceId: string
+): Promise<StoredAccessRequest | undefined> {
+  const pending = await findPendingWorkspaceBudgetRequest(executor, organizationId, workspaceId)
+  return pending && (await isStillWorkspaceAdminWhoFiled(executor, pending, workspaceId))
+    ? pending
+    : undefined
 }
 
 export function isAccessRequestExpired(

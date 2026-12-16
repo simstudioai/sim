@@ -94,6 +94,8 @@ export interface AccessRequestDiscovery {
     state: 'allowed' | 'requestable' | 'unavailable'
     reason: string | null
     pendingRequestId: string | null
+    /** Whether the pending request is another member's, which the subject cannot open. */
+    pendingRequestByAnother: boolean
   }[]
   total: number
   hasMore: boolean

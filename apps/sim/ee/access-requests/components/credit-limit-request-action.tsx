@@ -32,6 +32,7 @@ export function CreditLimitRequestAction({ scope, targetKind }: CreditLimitReque
       target={entry.target}
       label={entry.label}
       pendingRequestId={entry.pendingRequestId}
+      pendingRequestByAnother={entry.pendingRequestByAnother}
     />
   )
 }

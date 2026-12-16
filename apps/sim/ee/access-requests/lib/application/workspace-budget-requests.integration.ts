@@ -18,6 +18,7 @@ import {
   outboxEvent,
   permissionAccessRequest,
   permissions,
+  project,
   subscription,
   usageLog,
   user,
@@ -72,6 +73,7 @@ const BUDGET_TARGET = { kind: 'workspace_usage_limit', id: 'workspace' } as cons
 function newFixture() {
   return {
     orgId: generateId(),
+    otherOrgId: generateId(),
     ownerId: generateId(),
     adminId: generateId(),
     otherAdminId: generateId(),
@@ -103,13 +105,15 @@ async function seed() {
       updatedAt: now,
     }))
   )
-  await db.insert(organization).values({
-    id: f.orgId,
-    name: 'Budget requests fixture',
-    slug: `budget-requests-${f.orgId}`,
-    orgUsageLimit: '1000',
-    createdAt: now,
-  })
+  await db.insert(organization).values(
+    [f.orgId, f.otherOrgId].map((id) => ({
+      id,
+      name: 'Budget requests fixture',
+      slug: `budget-requests-${id}`,
+      orgUsageLimit: '1000',
+      createdAt: now,
+    }))
+  )
   await db.insert(member).values([
     { id: generateId(), userId: f.ownerId, organizationId: f.orgId, role: 'owner' },
     { id: generateId(), userId: f.adminId, organizationId: f.orgId, role: 'member' },
@@ -190,6 +194,28 @@ function fileBudgetRequest(userId: string, requesterUserId?: string) {
       ...(requesterUserId ? { requesterUserId } : {}),
     },
   })
+}
+
+function discoverBudget(userId: string) {
+  return discoverAccessRequests.execute({
+    principal: session(userId),
+    input: { ...workspaceScope(), targetKind: 'workspace_usage_limit', limit: 5, offset: 0 },
+  })
+}
+
+function readBudget() {
+  return getWorkspaceBudget.execute({
+    principal: session(f.writerId),
+    input: { workspaceId: f.team },
+  })
+}
+
+async function requestStatus(requestId: string) {
+  const [row] = await db
+    .select({ status: permissionAccessRequest.status })
+    .from(permissionAccessRequest)
+    .where(eq(permissionAccessRequest.id, requestId))
+  return row?.status
 }
 
 function preview(requestId: string) {
@@ -317,10 +343,11 @@ afterEach(async () => {
     .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
   await db.delete(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
   await deleteWorkspaceFixture(db, inArray(workspace.id, [f.team, f.plain]))
+  await db.delete(project).where(inArray(project.organizationId, [f.orgId, f.otherOrgId]))
   await db.delete(organizationApiKey).where(eq(organizationApiKey.organizationId, f.orgId))
   await db.delete(subscription).where(eq(subscription.referenceId, f.orgId))
   await db.delete(member).where(eq(member.organizationId, f.orgId))
-  await db.delete(organization).where(eq(organization.id, f.orgId))
+  await db.delete(organization).where(inArray(organization.id, [f.orgId, f.otherOrgId]))
   await db.delete(user).where(inArray(user.id, people()))
 })
 
@@ -332,11 +359,7 @@ afterAll(async () => {
 
 describe('workspace credit budget requests on PostgreSQL and Redis', () => {
   it('lets only a workspace admin discover and file one, and only while the workspace has a budget', async () => {
-    const discover = (userId: string) =>
-      discoverAccessRequests.execute({
-        principal: session(userId),
-        input: { ...workspaceScope(), targetKind: 'workspace_usage_limit', limit: 5, offset: 0 },
-      })
+    const discover = discoverBudget
     expect((await discover(f.adminId)).entries).toMatchObject([
       { target: BUDGET_TARGET, label: 'Workspace credit budget', state: 'requestable' },
     ])
@@ -362,6 +385,12 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
 
   it('keeps one pending request per workspace, whichever admin files, and reports it on the budget', async () => {
     const first = await fileBudgetRequest(f.adminId)
+    expect((await discoverBudget(f.adminId)).entries).toMatchObject([
+      { pendingRequestId: first.request.id, pendingRequestByAnother: false },
+    ])
+    expect((await discoverBudget(f.otherAdminId)).entries).toMatchObject([
+      { pendingRequestId: first.request.id, pendingRequestByAnother: true },
+    ])
     expect(first).toMatchObject({
       changed: true,
       request: { status: 'pending', workspaceId: f.team, targetLabel: 'Workspace credit budget' },
@@ -394,6 +423,10 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
       canApply: false,
       unavailableReason: 'The requester is no longer an admin of this workspace.',
     })
+    expect(await readBudget()).toMatchObject({ pendingRequestId: null })
+    expect((await discoverBudget(f.otherAdminId)).entries).toMatchObject([
+      { state: 'requestable', pendingRequestId: null, pendingRequestByAnother: false },
+    ])
     const fresh = await fileBudgetRequest(f.otherAdminId)
     expect(fresh).toMatchObject({ changed: true, request: { requester: { id: f.otherAdminId } } })
     const [closed] = await db
@@ -402,6 +435,48 @@ describe('workspace credit budget requests on PostgreSQL and Redis', () => {
       .where(eq(permissionAccessRequest.id, stale.request.id))
     expect(closed.status).toBe('closed')
   })
+
+  it('leaves an admin’s pending request in place when a non-admin files, for themselves or named by another', async () => {
+    const { request } = await fileBudgetRequest(f.adminId)
+    await expect(fileBudgetRequest(f.writerId)).rejects.toMatchObject({ code: 'conflict' })
+    await expect(fileBudgetRequest(f.ownerId, f.writerId)).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    expect(await requestStatus(request.id)).toBe('pending')
+    expect(await readBudget()).toMatchObject({ pendingRequestId: request.id })
+  })
+
+  it.each(['archived', 'moved to another organization'] as const)(
+    'refuses an apply once the workspace is %s, leaving the budget unchanged',
+    async (change) => {
+      const { request } = await fileBudgetRequest(f.adminId)
+      const before = await preview(request.id)
+      if (change === 'archived') {
+        await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, f.team))
+      } else {
+        /** A workspace's project belongs to its organization, so a move takes one of the new one's. */
+        const projectId = generateId()
+        await db.insert(project).values({
+          id: projectId,
+          name: 'Moved project',
+          ownerId: f.ownerId,
+          organizationId: f.otherOrgId,
+        })
+        await db
+          .update(workspace)
+          .set({ organizationId: f.otherOrgId, projectId })
+          .where(eq(workspace.id, f.team))
+      }
+      await expect(
+        apply(request.id, {
+          expectedFingerprint: before.fingerprint,
+          newWorkspaceLimitCredits: 500,
+        })
+      ).rejects.toMatchObject({ code: 'conflict' })
+      expect(await budgetCredits()).toBe(200)
+      expect(await requestStatus(request.id)).toBe('pending')
+    }
+  )
 
   it('files on behalf of a workspace admin, and refuses naming someone who is not one', async () => {
     const filed = await fileBudgetRequest(f.ownerId, f.adminId)

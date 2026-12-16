@@ -67,7 +67,10 @@ import { useWorkflowExecution } from '@/app/workspace/[workspaceId]/w/[workflowI
 import { getWorkflowLockToggleIds } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils'
 import { useDeleteWorkflow } from '@/app/workspace/[workspaceId]/w/hooks'
 import { creditLimitTargetKind } from '@/ee/access-requests/components/credit-limit-request-action'
-import { RequestAccessModal } from '@/ee/access-requests/components/request-access-action'
+import {
+  REQUESTED_BY_ANOTHER_ADMIN,
+  RequestAccessModal,
+} from '@/ee/access-requests/components/request-access-action'
 import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
 import { useCopilotChatSelection } from '@/hooks/queries/copilot-chat-selection'
@@ -289,7 +292,9 @@ export const Panel = memo(function Panel() {
 
     if (usageExceeded) {
       if (creditLimitTarget) {
-        if (creditLimitTarget.pendingRequestId) {
+        if (creditLimitTarget.pendingRequestByAnother) {
+          toast.error(REQUESTED_BY_ANOTHER_ADMIN)
+        } else if (creditLimitTarget.pendingRequestId) {
           router.push(
             getMyAccessRequestHref(
               { kind: 'workspace', workspaceId },

@@ -40,8 +40,10 @@ import {
   accessRequestScopeKey,
   beginAccessRequestFiling,
   decideAccessRequest,
+  findLivePendingWorkspaceBudgetRequest,
   findPendingAccessRequest,
   insertAccessRequest,
+  isStillWorkspaceAdminWhoFiled,
 } from '@/ee/access-requests/lib/filing'
 import {
   evaluateAccessRequestTarget,
@@ -122,24 +124,6 @@ async function hasCurrentMemberLimitMembership(
   return membership?.membershipId === pending.membershipId
 }
 
-/**
- * Whether a workspace budget request's requester, whoever they are, is still the admin of its
- * workspace who filed it, so the request can still be approved and later filers share it.
- */
-async function isStillWorkspaceAdminWhoFiled(
-  executor: DbOrTx,
-  pending: { requesterId: string; organizationId: string; membershipId: string },
-  workspaceId: string
-): Promise<boolean> {
-  const membership = await loadAccessRequestMembership(
-    executor,
-    pending.requesterId,
-    { kind: 'workspace', workspaceId },
-    pending.organizationId
-  )
-  return membership?.membershipId === pending.membershipId && membership.role === 'admin'
-}
-
 export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
   operation: accessRequestOperations.discover,
   scope: (input: DiscoverAccessRequestsInput) => input,
@@ -205,13 +189,17 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         .filter((row) =>
           row.targetKey === 'usage_limit:member'
             ? memberLimitMembershipMatches
-            : row.targetKey === WORKSPACE_BUDGET_TARGET_KEY
-              ? row.membershipId === context.membershipId
-              : row.membershipId === context.membershipId &&
-                row.groupId === (policy.group?.permissionGroupId ?? null)
+            : row.targetKey !== WORKSPACE_BUDGET_TARGET_KEY &&
+              row.membershipId === context.membershipId &&
+              row.groupId === (policy.group?.permissionGroupId ?? null)
         )
         .map((row) => [row.targetKey, row.id])
     )
+    /** A workspace shares one budget request among its admins, whoever filed it. */
+    const pendingBudget =
+      context.workspaceId && targets.some((target) => target.kind === 'workspace_usage_limit')
+        ? await findLivePendingWorkspaceBudgetRequest(executor, organizationId, context.workspaceId)
+        : undefined
     const entries: AccessRequestDiscovery['entries'] = []
     for (const target of targets) {
       const result = await evaluateAccessRequestTarget(
@@ -230,7 +218,17 @@ export const discoverAccessRequests = defineAuthorizedAccessRequestUseCase({
         label: describeAccessRequestTarget(target, catalog)!.label,
         state: result.state,
         reason: result.reason,
-        pendingRequestId: pendingByTarget.get(getAccessRequestTargetKey(target)) ?? null,
+        ...(target.kind === 'workspace_usage_limit'
+          ? {
+              pendingRequestId: pendingBudget?.id ?? null,
+              pendingRequestByAnother: Boolean(
+                pendingBudget && pendingBudget.requesterId !== subjectUserId
+              ),
+            }
+          : {
+              pendingRequestId: pendingByTarget.get(getAccessRequestTargetKey(target)) ?? null,
+              pendingRequestByAnother: false,
+            }),
       })
     }
     if (input.sortOrder) {

@@ -26,7 +26,7 @@ import { isHosted } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { findPendingWorkspaceBudgetRequest } from '@/ee/access-requests/lib/filing'
+import { findLivePendingWorkspaceBudgetRequest } from '@/ee/access-requests/lib/filing'
 
 interface OrganizationWorkspaceBudgetInput {
   organizationId: string
@@ -64,7 +64,7 @@ const WORKSPACE_NOT_FOUND = 'Workspace not found'
 
 async function readPendingRequestId(organizationId: string | null, workspaceId: string) {
   if (organizationId === null) return null
-  const pending = await findPendingWorkspaceBudgetRequest(db, organizationId, workspaceId)
+  const pending = await findLivePendingWorkspaceBudgetRequest(db, organizationId, workspaceId)
   return pending?.id ?? null
 }
 

@@ -259,6 +259,11 @@ export const accessRequestDiscoveryEntrySchema = z.object({
   pendingRequestId: requestIdSchema
     .nullable()
     .describe('Existing pending request for this item; null when none exists.'),
+  pendingRequestByAnother: z
+    .boolean()
+    .describe(
+      'Whether the pending request is another member’s. A workspace has one credit budget request at a time, shared by its admins; only its requester sees it among their requests.'
+    ),
 })
 export type AccessRequestDiscoveryEntry = z.output<typeof accessRequestDiscoveryEntrySchema>
 

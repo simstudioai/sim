@@ -7182,6 +7182,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
   state: 'allowed' | 'requestable' | 'unavailable'
   reason: string | null
   pendingRequestId: string | null
+  pendingRequestByAnother: boolean
 }
 
 export type DiscoverOrganizationAccessRequestsResponse = {
@@ -7298,6 +7299,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
   state: 'allowed' | 'requestable' | 'unavailable'
   reason: string | null
   pendingRequestId: string | null
+  pendingRequestByAnother: boolean
 }
 
 export type DiscoverWorkspaceAccessRequestsResponse = {

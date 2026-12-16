@@ -10,7 +10,6 @@ import {
 } from '@/lib/billing/organizations/workspace-budgets'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
-import { permissionKind } from '@/ee/access-requests/lib/application/kinds/permission'
 import {
   decisionFromPreview,
   fingerprintOf,
@@ -206,16 +205,17 @@ export const workspaceUsageLimitKind: AccessRequestKindResolver = {
       },
     }
   },
-  presentFulfilled: (decision, common) =>
-    decision.workspaceBudget
-      ? {
-          ...common,
-          resolutionKind: 'workspace_usage_limit',
-          group: null,
-          currentLimitCredits: null,
-          workspaceBudget: decision.workspaceBudget,
-        }
-      : permissionKind.presentFulfilled(decision, common),
+  presentFulfilled(decision, common) {
+    if (!decision.workspaceBudget)
+      throw new OrchestrationError('internal', 'Fulfilled budget request has no stored budget')
+    return {
+      ...common,
+      resolutionKind: 'workspace_usage_limit',
+      group: null,
+      currentLimitCredits: null,
+      workspaceBudget: decision.workspaceBudget,
+    }
+  },
   projectAudit: (decision, request) =>
     decision.workspaceBudget
       ? [
