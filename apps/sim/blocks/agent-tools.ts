@@ -15,6 +15,7 @@ const CORE_AGENT_TOOL_TYPES = new Set([
   'function',
   'table',
   'file',
+  'organization',
 ])
 
 /**
