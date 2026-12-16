@@ -68,7 +68,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
   const { data } = adoption
   if (isSetUp && !data && adoption.isError) {
     return (
-      <SettingsSection label='Import from Glean'>
+      <SettingsSection label='Import'>
         <SettingsQueryErrorState
           variant='inline'
           error={adoption.error}
@@ -94,7 +94,7 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
 
   return (
     <SettingsSection
-      label='Import from Glean'
+      label='Import'
       action={
         <div className='flex items-center gap-1'>
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>

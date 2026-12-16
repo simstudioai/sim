@@ -987,8 +987,8 @@ export const ORGANIZATION_SETTINGS_ITEMS: SettingsNavigationItem<OrganizationSet
   if (id === 'glean-import') {
     return {
       id,
-      label: 'Import from Glean',
-      description: 'Bring your meeting notes and documents into Sim.',
+      label: 'Import',
+      description: 'Bring your Glean notes and documents into Sim.',
       icon: Download,
       group,
     }

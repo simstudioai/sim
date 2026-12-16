@@ -107,7 +107,7 @@ export const settingsSections: Record<MothershipSettingsScope, readonly Settings
     },
     {
       id: 'glean-import',
-      label: 'Import from Glean',
+      label: 'Import',
       uiSection: 'glean-import',
       userSetup: 'Each person signs in to their own Glean and chooses what comes over.',
     },

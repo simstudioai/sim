@@ -62,7 +62,7 @@ export function GleanImport({ organizationId }: GleanImportProps) {
   const isSetup = viewer.isAdmin && view === 'setup'
   const tabs = viewer.isAdmin && (
     <ChipModalTabs
-      aria-label='Import from Glean'
+      aria-label='Import'
       tabs={ADMIN_TABS}
       value={isSetup ? 'setup' : 'import'}
       onChange={(value) => void setView(value === 'setup' ? 'setup' : null)}
