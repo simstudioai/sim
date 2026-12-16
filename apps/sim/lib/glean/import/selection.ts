@@ -14,6 +14,7 @@ import { nextRunAfter } from '@/lib/glean/import/schedule'
 import { holdSettings } from '@/lib/glean/import/settings'
 import { readModes, tickedWithSection, ticks } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { holdMembership } from '@/lib/meetings/access'
 
 export interface GleanSelectionChange {
   sections?: { section: GleanImportSection; mode: SourceImportChoiceMode }[]
@@ -41,9 +42,12 @@ export async function changeSelection(
 ): Promise<GleanSelection> {
   return db.transaction(async (tx) => {
     const now = new Date()
-    const settings = await holdSettings(tx, person.organizationId)
+    /** Stopping keeps runs from starting meanwhile, or one could slip past being canceled. */
+    const stops = keepImporting === false
+    const settings = await holdSettings(tx, person.organizationId, stops ? 'update' : 'share')
+    await holdMembership(tx, person)
     /** Before the import is locked: a worker takes its run first too. */
-    if (keepImporting === false) await cancelOwnRun(tx, person, now)
+    if (stops) await cancelOwnRun(tx, person, now)
     const [row] = await tx.select().from(sourceImport).where(ownImport(person)).for('update')
     if (!row || !settings) {
       throw new OrchestrationError('conflict', 'Look at what is in Glean before choosing from it')

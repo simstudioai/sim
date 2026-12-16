@@ -1267,6 +1267,15 @@ describe('the records of someone who left', () => {
     return person
   }
 
+  it('are not scheduled again by a change that was on its way when they left', async () => {
+    const person = await someoneWhoLeft()
+
+    await expect(changeSelection(person, { keepImporting: true })).rejects.toMatchObject({
+      code: 'not_found',
+    })
+    expect(await importOf(person)).toMatchObject({ keepImporting: false, nextRunAt: null })
+  })
+
   it('are kept for 30 days and then deleted, with nothing of what came over', async () => {
     const person = await someoneWhoLeft()
 
