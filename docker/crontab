@@ -79,6 +79,9 @@ SHELL=/bin/sh
 # Archives member workspaces retired more than 90 days ago
 50 4 * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/archive-retired-workspaces"
 
+# Closes workspace membership requests left pending for 30 days
+55 * * * * curl -fsS -m 120 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/expire-access-requests"
+
 # Deletes workspace source blobs staged for an apply that never came
 30 * * * * curl -fsS -m 60 -o /dev/null -H "Authorization: Bearer $CRON_SECRET" "$SIM_URL/api/cron/cleanup-source-staging"
 

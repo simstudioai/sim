@@ -31,6 +31,12 @@ import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
 import { createAccessRequestCatalog } from '@/ee/access-requests/lib/targets'
 
+/** A decision's update returns the request id, and the request is read back decided. */
+function queueDecided(rows: unknown[]) {
+  dbChainMockFns.returning.mockResolvedValueOnce(rows)
+  queueTableRows(permissionAccessRequest, rows)
+}
+
 const hoistedMocks = vi.hoisted(() => ({
   authorize: vi.fn(),
   membership: vi.fn(),
@@ -143,6 +149,7 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     decidedAt: null,
+    expiresAt: null,
     filedByKind: null,
     filedByUserId: null,
     filedByApiKeyId: null,
@@ -374,7 +381,7 @@ describe('cancel access requests', () => {
           : {}),
       })
       mocks.stored.mockResolvedValue(row)
-      dbChainMockFns.returning.mockResolvedValueOnce([{ ...row, status: 'cancelled' }])
+      queueDecided([{ ...row, status: 'cancelled' }])
       await cancelAccessRequest.execute({ principal, input: { scope, requestId: row.id } })
       expect(mocks.audit.mock.calls[0][4]).toEqual([
         expect.objectContaining({ workspaceId, resourceId: row.id }),

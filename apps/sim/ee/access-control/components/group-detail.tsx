@@ -15,6 +15,7 @@ import {
   ChipModalFooter,
   ChipModalHeader,
   ChipModalTabs,
+  Label,
   OverflowText,
   Skeleton,
   Switch,
@@ -726,6 +727,21 @@ export function GroupDetail({
         }
         disabled={editingConfig.disableOAuthAppAccess}
       />
+    ),
+    'disable-invitations': (
+      <div className='flex items-center justify-between gap-3'>
+        <Label htmlFor='invitation-approval'>Invites need approval</Label>
+        <Switch
+          id='invitation-approval'
+          checked={editingConfig.invitationApproval === 'required'}
+          onCheckedChange={(checked) =>
+            setEditingConfig((previous) => ({
+              ...previous,
+              invitationApproval: checked ? 'required' : 'none',
+            }))
+          }
+        />
+      </div>
     ),
     'hide-knowledge-base': (
       <PermissionGrid

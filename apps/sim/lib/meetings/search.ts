@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import {
-  type MeetingImportSource,
+  type ImportSource,
   meeting,
   meetingAttendee,
   meetingNote,
@@ -51,7 +51,7 @@ export interface MeetingMatch {
   startedAt: Date
   updatedAt: Date
   timeZone: string
-  importSource: MeetingImportSource | null
+  importSource: ImportSource | null
   kind: 'summary' | 'note' | 'transcript'
   /** The first line of a transcript passage. */
   seq: number | null
@@ -64,7 +64,7 @@ interface MatchRow extends Record<string, unknown> {
   started_at: string
   updated_at: string
   time_zone: string
-  import_source: MeetingImportSource | null
+  import_source: ImportSource | null
   kind: MeetingMatch['kind']
   seq: number | null
   gist: string | null

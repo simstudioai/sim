@@ -4,7 +4,7 @@ import { createLogger } from '@sim/logger'
 import { describeError, toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { truncate } from '@sim/utils/string'
-import { and, asc, desc, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, lte, ne, sql } from 'drizzle-orm'
 import {
   dueOutboxWorkQuery,
   isStuckProcessing,
@@ -268,6 +268,12 @@ export interface CoalescedOutboxEnqueueOptions extends EnqueueOptions {
     payloadKey: string
     payloadValue: string
   }
+  /**
+   * Which time a pending event keeps when it already has one: the later (default), so a burst of
+   * mutations settles before the side effect runs, or the earlier, so new information that the
+   * work is ready now cuts a wait short.
+   */
+  keep?: 'later' | 'earlier'
 }
 
 /**
@@ -309,8 +315,11 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   }
 
   const requestedAvailableAt = options.availableAt ?? new Date()
-  const availableAt =
-    existing.availableAt > requestedAvailableAt ? existing.availableAt : requestedAvailableAt
+  const keepExisting =
+    options.keep === 'earlier'
+      ? existing.availableAt < requestedAvailableAt
+      : existing.availableAt > requestedAvailableAt
+  const availableAt = keepExisting ? existing.availableAt : requestedAvailableAt
   const [rescheduled] = await executor
     .update(outboxEvent)
     .set({ availableAt })
@@ -329,6 +338,32 @@ export async function enqueueOrReschedulePendingOutboxEvent<T>(
   // A worker won the status transition before this row lock was acquired.
   // Preserve the requested side effect with a fresh event rather than losing it.
   return enqueueOutboxEvent(executor, eventType, payload, options)
+}
+
+/**
+ * Whether a `pending` event of the type for the same subject exists other than `excludeId`,
+ * matching a subject the way {@link enqueueOrReschedulePendingOutboxEvent} coalesces on it. Lets
+ * the handler of a coalesced event stand down when another pending event will do its work.
+ */
+export async function hasOtherPendingOutboxEvent(
+  executor: Pick<typeof db, 'select'>,
+  eventType: string,
+  coalesceOn: OutboxPayloadSubject,
+  excludeId: string
+): Promise<boolean> {
+  const [other] = await executor
+    .select({ id: outboxEvent.id })
+    .from(outboxEvent)
+    .where(
+      and(
+        eq(outboxEvent.eventType, eventType),
+        eq(outboxEvent.status, 'pending'),
+        ne(outboxEvent.id, excludeId),
+        sql`${outboxEvent.payload} ->> ${coalesceOn.payloadKey} = ${coalesceOn.payloadValue}`
+      )
+    )
+    .limit(1)
+  return Boolean(other)
 }
 
 /**

@@ -104,6 +104,8 @@ const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'project_issues.use': 'the server leaves out the Issues a viewer may not open',
   'computer_use.use': 'the server reports computer use availability to the desktop app',
   'meetings.record': 'the server sends the recording policy the record button reads',
+  'telemetry.browser':
+    'the account settings response sends the telemetry policy the Privacy switch reads',
 }
 
 /**

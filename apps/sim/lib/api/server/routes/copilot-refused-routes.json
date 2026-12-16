@@ -296,6 +296,46 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks",
+    "operation": "organizations.webhooks.create"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.read"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.update"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]",
+    "operation": "organizations.webhooks.delete"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries",
+    "operation": "organizations.webhooks.deliveries.list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver",
+    "operation": "organizations.webhooks.deliveries.redeliver"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret",
+    "operation": "organizations.webhooks.rotate_secret"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/workspaces",
     "operation": "organizations.workspaces.list"
   },

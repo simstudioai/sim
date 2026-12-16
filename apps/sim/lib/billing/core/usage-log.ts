@@ -235,7 +235,8 @@ export async function getBillingPeriodUsageCost(
   billingEntity: BillingEntity,
   billingPeriod: UsageQueryPeriod,
   source?: UsageLogSource | UsageLogSource[],
-  executor: DbClient = db
+  executor: DbClient = db,
+  budgetMs?: number
 ): Promise<number> {
   const conditions = [
     eq(usageLog.billingEntityType, billingEntity.type),
@@ -253,13 +254,16 @@ export async function getBillingPeriodUsageCost(
     )
   }
 
-  const [row] = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-      })
-      .from(usageLog)
-      .where(and(...conditions))
+  const [row] = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        })
+        .from(usageLog)
+        .where(and(...conditions)),
+    budgetMs
   )
 
   return Number.parseFloat(row?.cost ?? '0')
@@ -395,7 +399,8 @@ export async function getBillingPeriodUsageCostByUser(
   billingPeriod: UsageQueryPeriod,
   source?: UsageLogSource | UsageLogSource[],
   executor: DbClient = db,
-  userIds?: readonly string[]
+  userIds?: readonly string[],
+  budgetMs?: number
 ): Promise<Map<string, number>> {
   if (userIds?.length === 0) return new Map()
   if (userIds && userIds.length > 1_000) {
@@ -418,15 +423,18 @@ export async function getBillingPeriodUsageCostByUser(
   }
   if (userIds) conditions.push(inArray(usageLog.userId, [...userIds]))
 
-  const rows = await readLedgerBounded(executor, (tx) =>
-    tx
-      .select({
-        userId: usageLog.userId,
-        cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
-      })
-      .from(usageLog)
-      .where(and(...conditions))
-      .groupBy(usageLog.userId)
+  const rows = await readLedgerBounded(
+    executor,
+    (tx) =>
+      tx
+        .select({
+          userId: usageLog.userId,
+          cost: sql<string>`COALESCE(SUM(${usageLog.cost}), 0)`,
+        })
+        .from(usageLog)
+        .where(and(...conditions))
+        .groupBy(usageLog.userId),
+    budgetMs
   )
 
   return new Map(rows.map((row) => [row.userId, Number.parseFloat(row.cost ?? '0')]))

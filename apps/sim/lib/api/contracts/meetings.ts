@@ -1,4 +1,4 @@
-import { MEETING_IMPORT_SOURCES } from '@sim/db/constants'
+import { IMPORT_SOURCES } from '@sim/db/constants'
 import { toWellFormed } from '@sim/utils/string'
 import { isValidTimezone } from '@sim/utils/timezone'
 import { z } from 'zod'
@@ -224,7 +224,7 @@ const meetingDetailSchema = z.object({
   isOwner: z.boolean(),
   summary: z.object({ gist: z.string(), body: z.string() }).nullable(),
   /** The product it was imported from; null for one recorded in Sim. */
-  importSource: z.enum(MEETING_IMPORT_SOURCES).nullable(),
+  importSource: z.enum(IMPORT_SOURCES).nullable(),
   /** Its owner's notes, for now only ones that were imported; null for everyone else. */
   notes: z.string().nullable(),
   /** Why this reader cannot open the transcript; null when they can. */

@@ -5,8 +5,7 @@
  */
 import { db } from '@sim/db'
 import {
-  gleanImport,
-  gleanImportItem,
+  type ImportSource,
   meeting,
   meetingAttendee,
   meetingNote,
@@ -14,6 +13,8 @@ import {
   organization,
   outboxEvent,
   settings,
+  sourceImport,
+  sourceImportItem,
 } from '@sim/db/schema'
 import { createDeferred } from '@sim/testing/helpers/deferred'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
@@ -50,7 +51,7 @@ import {
   meetingRow,
   removeFixtures,
 } from '@/lib/meetings/fixtures.test-helpers'
-import { gleanMeetingWriter } from '@/lib/meetings/import'
+import { meetingWriter } from '@/lib/meetings/import'
 import { readMeetingReference } from '@/lib/meetings/live-reference'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { endAbandonedRecordings } from '@/lib/meetings/recording'
@@ -59,6 +60,14 @@ import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
 
 vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
+/** With a second source, made up, to import the same IDs from. */
+vi.mock('@sim/db/constants', async (importOriginal) => {
+  const constants = await importOriginal<typeof import('@sim/db/constants')>()
+  return { ...constants, IMPORT_SOURCES: [...constants.IMPORT_SOURCES, 'made_up'] }
+})
+
+/** A source the types do not know, as a value from anywhere but the code could be. */
+const sourceNamed = (name: string) => name as ImportSource
 
 const STARTED = new Date('2026-03-04T17:00:00.000Z')
 const ENDED = new Date('2026-03-04T17:30:00.000Z')
@@ -106,11 +115,11 @@ function glean(
 }
 
 /** The import's record of a meeting it has listed and not yet written. */
-async function listed(item: GleanMeetingItem): Promise<string> {
+async function listed(item: GleanMeetingItem, listedBy = importId): Promise<string> {
   const id = generateId()
-  await db.insert(gleanImportItem).values({
+  await db.insert(sourceImportItem).values({
     id,
-    importId,
+    importId: listedBy,
     kind: 'meeting',
     section: 'meeting',
     externalId: item.externalId,
@@ -126,7 +135,7 @@ async function listed(item: GleanMeetingItem): Promise<string> {
 }
 
 async function recordOf(id: string) {
-  const [row] = await db.select().from(gleanImportItem).where(eq(gleanImportItem.id, id))
+  const [row] = await db.select().from(sourceImportItem).where(eq(sourceImportItem.id, id))
   return row
 }
 
@@ -134,16 +143,17 @@ async function recordOf(id: string) {
 function importOnce(
   recordId: string,
   item: GleanMeetingItem,
-  after: (tx: DbTransaction) => Promise<void> = async () => {}
+  after: (tx: DbTransaction) => Promise<void> = async () => {},
+  source: ImportSource = 'glean'
 ) {
   return db.transaction(async (tx) => {
     const [record] = await tx
       .select()
-      .from(gleanImportItem)
-      .where(eq(gleanImportItem.id, recordId))
+      .from(sourceImportItem)
+      .where(eq(sourceImportItem.id, recordId))
       .for('update')
     const { simObjectType: type, simObjectId: id, simRevision: revision } = record
-    const result = await gleanMeetingWriter.write(tx, {
+    const result = await meetingWriter(source).write(tx, {
       person: { organizationId, userId: owner },
       ledgerItemId: recordId,
       item: { ...item, externalId: record.externalId },
@@ -160,7 +170,7 @@ function importOnce(
       now: new Date(),
       status: record.status,
     })
-    await tx.update(gleanImportItem).set(update).where(eq(gleanImportItem.id, recordId))
+    await tx.update(sourceImportItem).set(update).where(eq(sourceImportItem.id, recordId))
     await after(tx)
     return result
   })
@@ -228,7 +238,9 @@ beforeEach(async () => {
   owner = await addMember(organizationId)
   colleague = await addMember(organizationId)
   importId = generateId()
-  await db.insert(gleanImport).values({ id: importId, organizationId, userId: owner })
+  await db
+    .insert(sourceImport)
+    .values({ id: importId, organizationId, userId: owner, source: 'glean' })
 })
 afterAll(removeFixtures)
 
@@ -425,14 +437,80 @@ describe('a past meeting comes over', () => {
   it('once, even when the record of its import is gone and Glean lists it by its other part', async () => {
     const { id, key, recordId } = await imported({ notes: NOTES })
     const parts = { summary: SUMMARY, notes: NOTES }
-    await db.delete(gleanImportItem).where(eq(gleanImportItem.id, recordId))
+    await db.delete(sourceImportItem).where(eq(sourceImportItem.id, recordId))
     const skipped = { outcome: 'skipped', reason: 'already_in_sim' }
 
     expect(await importOnce(await listed(glean(key, parts)), glean(key, parts))).toEqual(skipped)
-    await db.delete(gleanImportItem).where(eq(gleanImportItem.importId, importId))
+    await db.delete(sourceImportItem).where(eq(sourceImportItem.importId, importId))
     await remove(id)
     expect(await importOnce(await listed(glean(key, parts)), glean(key, parts))).toEqual(skipped)
     expect(await meetingsOf(owner)).toBe(1)
+  })
+
+  it('as its own meeting when another source gives one the same ID, and stays its own', async () => {
+    const source = sourceNamed('made_up')
+    const otherImport = generateId()
+    await db.insert(sourceImport).values({ id: otherImport, organizationId, userId: owner, source })
+    const first = await imported({ summary: SUMMARY })
+    const item = glean(first.key, { summary: 'From elsewhere.' })
+    const recordId = await listed(item, otherImport)
+    const result = await importOnce(recordId, item, undefined, source)
+    if (result.outcome !== 'created') throw new Error(`The meeting was ${result.outcome}`)
+    const { id } = result.object
+
+    expect(id).not.toBe(first.id)
+    expect(await meetingRow(id)).toMatchObject({
+      importSource: source,
+      importExternalId: item.externalId,
+    })
+    const revised = glean(first.key, { summary: 'It moved.' })
+    expect(await importOnce(recordId, revised, undefined, source)).toMatchObject({
+      outcome: 'updated',
+      object: { id },
+    })
+    expect((await page(first.id)).summary).toMatchObject({
+      gist: 'The halyard launch moves to May.',
+    })
+    expect(await first.again({ summary: SUMMARY })).toBe('unchanged')
+    expect(await meetingsOf(owner)).toBe(2)
+  })
+
+  it('never from a source Sim has no name for, which the database would take', async () => {
+    const item = glean(generateId(), { summary: SUMMARY })
+    const recordId = await listed(item)
+
+    await expect(importOnce(recordId, item, undefined, sourceNamed('unknown'))).rejects.toThrow(
+      'Meetings are not imported from this source'
+    )
+    expect(await meetingsOf(owner)).toBe(0)
+  })
+
+  it('with both texts when Glean keeps them under the ID of the notes', async () => {
+    const key = generateId()
+    const one = glean(key, { notes: NOTES })
+    const recordId = await listed(one)
+    const item = glean(key, { summary: SUMMARY, notes: NOTES })
+    const notesId = one.externalId
+    if (!item.parts.summary) throw new Error('The meeting has no summary')
+    item.parts.summary.externalId = notesId
+    const result = await importOnce(recordId, item)
+    if (result.outcome !== 'created') throw new Error(`The meeting was ${result.outcome}`)
+
+    expect(await page(result.object.id)).toMatchObject({
+      summary: { gist: 'The halyard launch moves to May.' },
+      notes: NOTES,
+    })
+    expect(await recordOf(recordId)).toMatchObject({
+      summaryExternalId: null,
+      notesExternalId: notesId,
+    })
+    expect((await importOnce(recordId, item)).outcome).toBe('unchanged')
+    item.parts.summary.markdown = 'It moves to June.'
+    expect((await importOnce(recordId, item)).outcome).toBe('updated')
+    expect(await page(result.object.id)).toMatchObject({
+      summary: { gist: 'It moves to June.' },
+      notes: NOTES,
+    })
   })
 })
 
