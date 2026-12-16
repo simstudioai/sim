@@ -15,6 +15,7 @@ import {
   documentReviewDigest,
   knowledgeBase,
   knowledgeConnector,
+  member,
   organization,
   outboxEvent,
   permissions,
@@ -65,6 +66,8 @@ const WEEK_HOURS = 7 * 24
 
 const organizationOn = generateId()
 const organizationOff = generateId()
+/** Its only admin is an organization admin with no permission row on the workspace. */
+const organizationInherited = generateId()
 const userIds: string[] = []
 const workspaceIds: string[] = []
 /** Each pass runs in its own UTC week, so the week's digest claim never hides a later test's. */
@@ -242,6 +245,12 @@ beforeAll(async () => {
       dataRetentionSettings: onSettings,
     },
     { id: organizationOff, name: 'Review off', slug: organizationOff },
+    {
+      id: organizationInherited,
+      name: 'Review inherited',
+      slug: organizationInherited,
+      dataRetentionSettings: onSettings,
+    },
   ])
   await setTrackingStart(60)
 })
@@ -264,7 +273,9 @@ afterAll(async () => {
     .where(inArray(documentReviewDigest.workspaceId, workspaceIds))
   await db.delete(knowledgeBase).where(inArray(knowledgeBase.workspaceId, workspaceIds))
   await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds))
-  await db.delete(organization).where(inArray(organization.id, [organizationOn, organizationOff]))
+  await db
+    .delete(organization)
+    .where(inArray(organization.id, [organizationOn, organizationOff, organizationInherited]))
   await db.delete(user).where(inArray(user.id, userIds))
   await db.$client.end()
 })
@@ -626,5 +637,65 @@ describe('unused document review', () => {
     expect((await reviewOf(doc))?.requestedAt).toBeInstanceOf(Date)
     expect(await post(uploader)).toBe(200)
     expect((await reviewOf(doc))?.requestedAt).toBeNull()
+  })
+  it('sends an inherited organization admin the documents of an uploader who left', async () => {
+    const orgAdmin = await seedUser()
+    const departed = await seedUser()
+    const owner = await seedUser()
+    await db.insert(member).values({
+      id: generateId(),
+      organizationId: organizationInherited,
+      userId: orgAdmin,
+      role: 'admin',
+    })
+    const { knowledgeBaseId } = await seedWorkspace(organizationInherited, { [owner]: 'read' })
+    const orphan = await seedDocument(knowledgeBaseId, { uploadedBy: departed })
+
+    await runWeek()
+
+    expect(digestsByRecipient().get(orgAdmin)).toContain(`unused-${orphan}`)
+    expect((await reviewOf(orphan))?.requestedAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps documents nobody can be asked about from crowding out ones somebody can', async () => {
+    const uploader = await seedUser()
+    const unsubscribedAdmin = await seedUser({ unsubscribed: true })
+    const departed = await seedUser()
+    const { knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [unsubscribedAdmin]: 'admin',
+      [uploader]: 'write',
+    })
+    const orphanIds = await Promise.all(
+      Array.from({ length: 1_000 }, () =>
+        seedDocument(knowledgeBaseId, { uploadedBy: departed, ageDays: 300 })
+      )
+    )
+    const reachable = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+
+    await runWeek()
+
+    expect(digestsByRecipient().get(uploader)).toContain(`unused-${reachable}`)
+    expect(await reviewOf(orphanIds[0])).toBeUndefined()
+  })
+
+  it('stops asking about an awaiting document once it is used', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    await runWeek()
+    await db.insert(documentLastUsed).values({ documentId: doc, lastUsedAt: new Date() })
+
+    emailMailerMockFns.mockSendEmail.mockClear()
+    await runWeek()
+
+    expect((await reviewOf(doc))?.requestedAt).toBeNull()
+    expect(digestsByRecipient().get(uploader) ?? '').not.toContain(`unused-${doc}`)
+    const listed = await listDocumentReview.execute({
+      principal: session(uploader),
+      input: { workspaceId },
+    })
+    expect(listed.awaiting).toEqual([])
   })
 })

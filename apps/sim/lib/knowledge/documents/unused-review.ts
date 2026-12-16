@@ -7,7 +7,6 @@ import {
   documentReviewDigest,
   knowledgeBase,
   organization,
-  permissions,
   settings,
   user,
   workspace,
@@ -16,7 +15,7 @@ import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
 import { chunkArray } from '@sim/utils/helpers'
-import { and, asc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, lt, notInArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderUnusedDocumentsEmail } from '@/components/emails'
 import { isAccountBlocked } from '@/lib/auth/ban'
@@ -36,6 +35,7 @@ import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-r
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
+import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('UnusedDocumentReview')
 
@@ -170,8 +170,17 @@ export const reviewDocumentColumns = {
   requestedAt: documentReview.requestedAt,
 }
 
-/** Uploaded documents of a workspace unused for `hours` and not yet asked about, oldest first. */
-function listNewCandidates(workspaceId: string, hours: number, trackingStartedAt: Date) {
+/**
+ * Uploaded documents of a workspace unused for `hours` and not yet asked about, oldest first;
+ * only those `uploaders` uploaded when given, so documents nobody can be asked about never fill
+ * the page ahead of those somebody can.
+ */
+function listNewCandidates(
+  workspaceId: string,
+  hours: number,
+  trackingStartedAt: Date,
+  uploaders?: string[]
+) {
   return db
     .select(reviewDocumentColumns)
     .from(document)
@@ -184,6 +193,7 @@ function listNewCandidates(workspaceId: string, hours: number, trackingStartedAt
         ...reviewableDocumentConditions(),
         inArray(document.processingStatus, ['completed', 'failed']),
         isNull(documentReview.requestedAt),
+        uploaders ? inArray(document.uploadedBy, uploaders) : undefined,
         unusedForCondition(hours, trackingStartedAt)
       )
     )
@@ -228,70 +238,78 @@ interface RecipientDigest {
 }
 
 /**
- * Who in the workspace can be sent a digest and act on it: members with write access who have an
- * email address, are not suspended or banned, and take notification emails. Admins among them
- * receive the documents whose uploader is not one of these.
+ * Who in the workspace can be sent a digest and act on it: members whose effective role is write
+ * or admin (an inherited organization admin included), who have an email address, are not
+ * suspended or banned, and take notification emails. Admins among them receive the documents whose
+ * uploader is not one of these.
  */
-async function loadReachableMembers(workspaceId: string, uploaderIds: string[]) {
-  const rows = await db
+async function loadReachableMembers(workspaceId: string) {
+  const members = (await getUsersWithPermissions(workspaceId)).filter(
+    (member) => member.permissionType === 'admin' || member.permissionType === 'write'
+  )
+  const reachable = new Map<string, DigestRecipient & { isAdmin: boolean }>()
+  if (members.length === 0) return reachable
+  const accounts = await db
     .select({
       userId: user.id,
-      email: user.email,
-      name: user.name,
       banned: user.banned,
       banExpires: user.banExpires,
       suspendedAt: user.suspendedAt,
-      permissionType: permissions.permissionType,
       emailPreferences: settings.emailPreferences,
     })
-    .from(permissions)
-    .innerJoin(user, eq(user.id, permissions.userId))
+    .from(user)
     .leftJoin(settings, eq(settings.userId, user.id))
     .where(
-      and(
-        eq(permissions.entityType, 'workspace'),
-        eq(permissions.entityId, workspaceId),
-        or(
-          eq(permissions.permissionType, 'admin'),
-          uploaderIds.length > 0
-            ? and(eq(permissions.permissionType, 'write'), inArray(permissions.userId, uploaderIds))
-            : undefined
-        )
+      inArray(
+        user.id,
+        members.map((member) => member.userId)
       )
     )
-    .orderBy(asc(user.id))
-  const reachable = new Map<string, DigestRecipient & { isAdmin: boolean }>()
-  for (const row of rows) {
-    const preferences = row.emailPreferences as EmailPreferences | null
-    if (!row.email || isAccountBlocked(row) || isUnsubscribedFrom(preferences, 'notifications'))
-      continue
-    const isAdmin = row.permissionType === 'admin' || reachable.get(row.userId)?.isAdmin === true
-    reachable.set(row.userId, { userId: row.userId, email: row.email, name: row.name, isAdmin })
+  const accountById = new Map(accounts.map((account) => [account.userId, account]))
+  for (const member of members) {
+    const account = accountById.get(member.userId)
+    const preferences = (account?.emailPreferences ?? null) as EmailPreferences | null
+    if (!member.email || !account || isAccountBlocked(account)) continue
+    if (isUnsubscribedFrom(preferences, 'notifications')) continue
+    reachable.set(member.userId, {
+      userId: member.userId,
+      email: member.email,
+      name: member.name,
+      isAdmin: member.permissionType === 'admin',
+    })
   }
   return reachable
 }
 
 /**
- * Who each document's digest goes to: its uploader if they can be reached and act on it,
- * otherwise every admin who can. A document nobody can be reached about is left out, so it is
- * never asked about, and so never archived without notice.
+ * Every digest due in the workspace now, awaiting documents first, then new candidates. Each
+ * document goes to its uploader if they can be reached and act on it, otherwise to every admin who
+ * can. A document nobody can be reached about is left out, so it is never asked about, and so
+ * never archived without notice.
  */
-async function assignDigests(
+async function planWorkspaceDigests(
   workspaceId: string,
-  documents: ReviewDocument[]
+  hours: number,
+  trackingStartedAt: Date
 ): Promise<Map<string, RecipientDigest>> {
-  const uploaderIds = [
-    ...new Set(documents.map((doc) => doc.uploadedBy).filter((id): id is string => id !== null)),
-  ]
-  const reachable = await loadReachableMembers(workspaceId, uploaderIds)
+  const reachable = await loadReachableMembers(workspaceId)
   const admins = [...reachable.values()].filter((member) => member.isAdmin)
+  const [awaiting, candidates] = await Promise.all([
+    listAwaitingDocuments(workspaceId),
+    listNewCandidates(
+      workspaceId,
+      hours,
+      trackingStartedAt,
+      admins.length > 0 ? undefined : [...reachable.keys()]
+    ),
+  ])
   const digests = new Map<string, RecipientDigest>()
   const add = (recipient: DigestRecipient, doc: ReviewDocument) => {
     const digest = digests.get(recipient.userId) ?? { recipient, documents: [] }
     digest.documents.push(doc)
     digests.set(recipient.userId, digest)
   }
-  for (const doc of documents) {
+  for (const doc of [...awaiting, ...candidates]) {
     const uploader = doc.uploadedBy ? reachable.get(doc.uploadedBy) : undefined
     if (uploader) add(uploader, doc)
     else for (const admin of admins) add(admin, doc)
@@ -299,23 +317,28 @@ async function assignDigests(
   return digests
 }
 
-/** Every digest due in the workspace now: awaiting documents first, then new candidates. */
-async function planWorkspaceDigests(
-  workspaceId: string,
-  hours: number,
-  trackingStartedAt: Date
-): Promise<Map<string, RecipientDigest>> {
-  const [awaiting, candidates] = await Promise.all([
-    listAwaitingDocuments(workspaceId),
-    listNewCandidates(workspaceId, hours, trackingStartedAt),
-  ])
-  return assignDigests(workspaceId, [...awaiting, ...candidates])
-}
-
 /** Monday 00:00 UTC of the week `now` falls in. */
 function digestWeekStart(now: Date): Date {
   const day = (now.getUTCDay() + 6) % 7
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day))
+}
+
+/**
+ * Stops awaiting an answer for documents used since they were asked about, so a later digest
+ * no longer lists them. The archive sweep would release them anyway, but only on day 30.
+ */
+async function releaseUsedRequests(): Promise<number> {
+  const released = await db
+    .update(documentReview)
+    .set({ requestedAt: null })
+    .where(
+      and(
+        isNotNull(documentReview.requestedAt),
+        sql`EXISTS (SELECT 1 FROM ${documentLastUsed} WHERE ${documentLastUsed.documentId} = ${documentReview.documentId} AND ${documentLastUsed.lastUsedAt} >= ${documentReview.requestedAt})`
+      )
+    )
+    .returning({ documentId: documentReview.documentId })
+  return released.length
 }
 
 /**
@@ -500,7 +523,7 @@ async function claimDigests(
 export async function runUnusedDocumentReview(signal?: AbortSignal, now: Date = new Date()) {
   const policies = await listUnusedDocumentReviewPolicies()
   const enabledWorkspaceIds = [...policies.keys()]
-  const dropped = await dropRequestsOutside(enabledWorkspaceIds)
+  const dropped = (await dropRequestsOutside(enabledWorkspaceIds)) + (await releaseUsedRequests())
   const archived = await archiveExpiredDocuments(enabledWorkspaceIds, signal)
   const trackingStartedAt = await readContentUseTrackingStart()
   const claimed = trackingStartedAt
@@ -527,10 +550,12 @@ async function sendUnusedDocumentDigest(
   ])
   const hours = policies.get(workspaceId)
   if (hours === undefined || !trackingStartedAt || !ws) return
+  /** A review counts from the plan, so a use while the email is sent still keeps the document. */
+  const plannedAt = new Date()
   const digest = (await planWorkspaceDigests(workspaceId, hours, trackingStartedAt)).get(userId)
   if (!digest) return
 
-  const defaultArchiveOn = archiveDateFor(new Date())
+  const defaultArchiveOn = archiveDateFor(plannedAt)
   const listed = digest.documents.slice(0, UNUSED_DOCUMENT_DIGEST_LIMIT)
   const html = await renderUnusedDocumentsEmail({
     workspaceName: ws.name,
@@ -568,14 +593,23 @@ async function sendUnusedDocumentDigest(
 
   const newIds = digest.documents.filter((doc) => doc.requestedAt === null).map((doc) => doc.id)
   if (newIds.length === 0) return
-  await db
-    .insert(documentReview)
-    .values(newIds.map((documentId) => ({ documentId, workspaceId, requestedAt: sql`now()` })))
-    .onConflictDoUpdate({
-      target: documentReview.documentId,
-      set: { requestedAt: sql`now()`, workspaceId },
-      setWhere: and(isNull(documentReview.requestedAt), isNull(documentReview.archivedAt)),
+  try {
+    await db
+      .insert(documentReview)
+      .values(newIds.map((documentId) => ({ documentId, workspaceId, requestedAt: plannedAt })))
+      .onConflictDoUpdate({
+        target: documentReview.documentId,
+        set: { requestedAt: plannedAt, workspaceId },
+        setWhere: and(isNull(documentReview.requestedAt), isNull(documentReview.archivedAt)),
+      })
+  } catch (error) {
+    // Not retried: the email is out, and a retry would send it again. The next digest asks again.
+    logger.error('Failed to open reviews after an unused document digest', {
+      workspaceId,
+      userId,
+      error: toError(error),
     })
+  }
 }
 
 const payloadSchema = z.object({

@@ -83,7 +83,7 @@ Off by default. When set, documents uploaded to a knowledge base that nobody has
 
 On the review page, **Keep** restarts the period and **Remove** archives the document. A document without an answer 30 days after its first email is archived. An archived document is hidden from search, agents, and lists, still counts toward storage, and can be restored from the review page by its uploader or a workspace admin.
 
-When the uploader has left the workspace, has read-only access, or cannot be emailed (no address, suspended, or unsubscribed from notifications), workspace admins receive the document instead. A document nobody can be emailed about is never asked about, so it is never archived. With no email service configured, nothing is asked about or archived.
+A document added with a workspace API key or by a workflow run is attributed to the workspace's billing account, so that account receives it. When the uploader has left the workspace, has read-only access, or cannot be emailed (no address, suspended, or unsubscribed from notifications), workspace admins receive the document instead. A document nobody can be emailed about is never asked about, so it is never archived. With no email service configured, nothing is asked about or archived.
 
 ## PII redaction
 
