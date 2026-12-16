@@ -39,6 +39,14 @@ export class GleanSignInError extends GleanRunStoppedError {
   }
 }
 
+/** The sign-in cannot read what the organization's import is for, so there is nothing to list. */
+export class GleanPermissionError extends GleanRunStoppedError {
+  constructor() {
+    super('The Glean sign-in cannot read what is to be imported')
+    this.name = 'GleanPermissionError'
+  }
+}
+
 /** The organization's registration no longer works with its Glean. Signing in again cannot help. */
 export class GleanRegistrationError extends GleanRunStoppedError {
   constructor() {

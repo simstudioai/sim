@@ -31,6 +31,7 @@ import {
   withRun,
 } from '@/lib/glean/import/runs'
 import {
+  GleanPermissionError,
   GleanRegistrationError,
   GleanSignInError,
   gleanTrouble,
@@ -113,7 +114,10 @@ class Slice {
       const { kind } = kindImport
       if (this.progress.done.includes(kind)) continue
       const available = await kindImport.isAvailable(this.held.person.organizationId)
-      if (available && this.capabilities.readable[kind].ok) {
+      const readable = this.capabilities.readable[kind].ok
+      /** A person is told of each kind they cannot read. An admin looks for nothing else. */
+      if (available && !readable && ofOrganization) throw new GleanPermissionError()
+      if (available && readable) {
         if (this.held.trigger !== 'retry' && this.progress.listed !== kind) await this.list(kind)
         if (this.held.trigger !== 'preview') await this.bring(kindImport)
       }
@@ -368,6 +372,7 @@ async function workOn(
     }
     if (error instanceof GleanSignInError) return fail(error.reason)
     if (error instanceof GleanAdminLostError) return fail('not_an_admin')
+    if (error instanceof GleanPermissionError) return fail('missing_permission')
     if (slice) throw error
     if (isSignInLost(error)) return fail('needs_reauth')
     logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })

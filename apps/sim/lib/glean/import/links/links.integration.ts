@@ -560,6 +560,13 @@ describe('a later run', () => {
   })
 })
 
+it('finishes without links where Glean does not let them be read', async () => {
+  shortcuts = [own(1, 'plan')]
+  ;(await gleanOf(person)).shortcutsStatus = 403
+  expect(await runFor(person)).toMatchObject({ status: 'completed', error: null })
+  expect(await items()).toEqual({})
+})
+
 describe('someone who leaves', () => {
   async function leave(who = person) {
     const [row] = await db

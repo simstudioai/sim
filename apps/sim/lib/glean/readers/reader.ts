@@ -19,6 +19,8 @@ type GleanRefOf<K extends GleanItemKind> = K extends 'meeting'
 export interface GleanReader<K extends GleanItemKind> {
   /** Without one of these the kind cannot be read at all. */
   requiredTools: readonly GleanReadTool[]
+  /** For a kind read past those tools: why Glean refuses it, or null if it does not say it does. */
+  refusal?(): Promise<string | null>
   discover(page: GleanDiscoverPage): Promise<GleanDiscoverResult>
   read(ref: GleanRefOf<K>): Promise<GleanItemOf<K>>
 }

@@ -5,6 +5,7 @@
  */
 import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun, user } from '@sim/db/schema'
+import { sleep } from '@sim/utils/helpers'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -39,7 +40,13 @@ import type { GleanImportRunTrigger } from '@/lib/glean/import/ledger'
 import { listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
-import { claimRun, GleanAdminLostError, startRun } from '@/lib/glean/import/runs'
+import {
+  claimRun,
+  failRun,
+  GleanAdminLostError,
+  type GleanRunLease,
+  startRun,
+} from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
 import { saveSettings } from '@/lib/glean/import/settings'
 import { sweepGleanImports } from '@/lib/glean/import/sweep'
@@ -79,6 +86,7 @@ const link = (externalId: string, values: Partial<GleanGoLinkItem> = {}): GleanG
   alias: externalId,
   destinationUrl: 'https://example.test/',
   unlisted: false,
+  editableByEveryone: true,
   ...values,
 })
 
@@ -217,6 +225,33 @@ describe('what the admin confirmed', () => {
     expect(names()).toEqual(['c'])
   })
 
+  it('undoes the staging of an item whose outcome could not be recorded', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = [link('a')]
+    await run(admin, 'preview')
+    const { a } = await itemsOf(admin)
+    let discarded = 0
+    const impossible: GleanItemWriter<'go_link', null> = {
+      kind: 'go_link',
+      stage: async () => null,
+      /** Only an item that was imported before can be, so the record refuses it. */
+      write: async () => ({ outcome: 'deleted_in_sim' }),
+      discard: async () => {
+        discarded++
+      },
+    }
+    const { run: started } = await startRun(admin, 'manual')
+    const claimed = await claimRun(started.id)
+    if (!claimed) throw new Error('The run was not claimed')
+    const { session } = await glean.open(admin)
+
+    const attempt = await importItem(claimed.lease, session, importWith(impossible), a, {})
+
+    expect(attempt).toBe('unfinished')
+    expect(discarded).toBe(1)
+    expect((await itemsOf(admin)).a).toMatchObject({ status: 'found', simObjectId: null })
+  })
+
   it('brings an item that changed in Glean again, and retries only the one that is named', async () => {
     const [admin] = await admins()
     await run(admin, 'preview')
@@ -261,14 +296,15 @@ describe('whose a link is and where it leads', () => {
     expect(await itemsOf(admin)).toMatchObject({ a: { ownerEmail: 'next@example.test' }, b: kept })
   })
 
-  it('is forgotten once a complete listing no longer has the link, but its title is not', async () => {
+  it('is forgotten once a listing that got to its end no longer has the link, but its title is not', async () => {
     const [admin] = await admins()
     glean.organizationItems = [owned('a'), owned('b')]
     await run(admin, 'preview')
     glean.organizationItems = [owned('b')]
     glean.changeDiscovery = (result) => ({ ...result, coverage: 'since' })
     await run(admin, 'preview')
-    expect((await itemsOf(admin)).a, 'that listing did not cover everything').toMatchObject(kept)
+    /** It did not cover everything, so the link may still be there, but it may have been hidden. */
+    expect((await itemsOf(admin)).a).toMatchObject({ ...forgotten, goneAt: null })
 
     glean.changeDiscovery = (result) => result
     await run(admin, 'preview')
@@ -385,6 +421,34 @@ describe('who may run it', () => {
     expect(written).toEqual([])
   })
 
+  it.each([
+    ['its worker', async (lease: GleanRunLease) => failRun(lease, 'glean_unavailable')],
+    [
+      'another admin',
+      async ({ person }: GleanRunLease, other: GleanImportActor) => {
+        await setRole({ ...person, scope: 'organization' }, 'member')
+        await startRun(other, 'preview')
+      },
+    ],
+  ])('has its last counts as soon as %s has ended it as failed', async (_, end) => {
+    const [first, second] = await admins(2)
+    await run(first, 'preview')
+    const { run: started } = await startRun(first, 'manual')
+    const claimed = await claimRun(started.id)
+    if (!claimed) throw new Error('The run was not claimed')
+    const { lease, progress } = claimed
+    const [row] = await readQueue(lease, progress, 'go_link', { afterId: '', limit: 1 })
+    const { session } = await glean.open(first)
+    await importItem(lease, session, importWith(linkWriter), row, {})
+
+    await end(lease, second)
+
+    expect(await runRow(started.id)).toMatchObject({
+      status: 'failed',
+      counts: { go_link: { selected: 3, imported: 1 } },
+    })
+  })
+
   it.each(['another starts one', 'it is taken up'])(
     'is kept when the role is given back as %s',
     async (when) => {
@@ -406,9 +470,9 @@ describe('who may run it', () => {
           )
         await held
       })
-      await new Promise((resolve) => setTimeout(resolve, 100))
+      await sleep(100)
       const asked = when === 'it is taken up' ? claimRun(waiting.id) : startRun(second, 'preview')
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      await sleep(300)
       release()
       await Promise.all([giving, asked])
 
@@ -437,7 +501,7 @@ describe('who may run it', () => {
     })
     beforeWrite = async () => {
       writing()
-      await new Promise((resolve) => setTimeout(resolve, 200))
+      await sleep(200)
       goneDuring.push(gone)
     }
     /** Started out here, since a transaction may not wait for another. */

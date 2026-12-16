@@ -56,6 +56,7 @@ export type GleanRunError =
   | 'different_glean_person'
   | 'different_glean_host'
   | 'not_an_admin'
+  | 'missing_permission'
   | 'glean_unavailable'
   | 'stalled'
 
@@ -83,6 +84,11 @@ export interface GleanRunLease {
   /** For the organization's import, the admin who started the run. */
   person: GleanImportActor
   trigger: GleanImportRunTrigger
+}
+
+/** A run and whose import it is of, whoever works on it. */
+type RunInImport = Pick<GleanRunLease, 'runId' | 'importId'> & {
+  person: Pick<GleanImportActor, 'scope'>
 }
 
 /** Holds the membership that lets the actor change the import: an admin's for the organization's. */
@@ -193,7 +199,7 @@ export const isConfirmed = ({ runId }: Pick<GleanRunLease, 'runId'>) =>
  * An item the run still has to deal with. A person's follows their ticks as they change. The
  * organization's follows what its admin confirmed and nothing ticked or found since.
  */
-export function itemDue(held: GleanRunLease): SQL | undefined {
+export function itemDue(held: RunInImport): SQL | undefined {
   if (held.person.scope !== 'organization') return itemPending
   return and(isConfirmed(held), itemStillDue(held))
 }
@@ -202,7 +208,7 @@ export function itemDue(held: GleanRunLease): SQL | undefined {
  * The same of an item taken from the queue a moment ago. It is not looked for again among those
  * confirmed, which never change and can be thousands.
  */
-export function itemStillDue(held: GleanRunLease): SQL | undefined {
+export function itemStillDue(held: RunInImport): SQL | undefined {
   if (held.person.scope !== 'organization') return itemPending
   return and(
     itemLive,
@@ -211,12 +217,15 @@ export function itemStillDue(held: GleanRunLease): SQL | undefined {
 }
 
 /**
- * What is recorded of an item Glean no longer has. The organization's forgets whose it was and
- * where it led: it may only have been hidden, and other admins read the record. Its title stays.
+ * What the organization's import forgets of an item as soon as Glean does not list it: whose it was
+ * and where it led. It may only have been hidden, and other admins read the record. Its title stays.
  */
+export const UNLISTED_VALUES = { ownerEmail: null, sourceUrl: null }
+
+/** What is recorded of an item Glean no longer has. */
 export function goneValues({ person }: GleanRunLease, now: Date) {
-  const hidden = person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null } : {}
-  return { ...hidden, goneAt: now, updatedAt: now }
+  const forgotten = person.scope === 'organization' ? UNLISTED_VALUES : {}
+  return { ...forgotten, goneAt: now, updatedAt: now }
 }
 
 /** Saves what the organization's run may write, while ticking and listing wait for the import. */
@@ -353,8 +362,13 @@ export async function startRun(
       }
     }
     await tickItems(tx, row.id, items, now)
+    /** Nothing the listing did not have: the admin was not shown it. */
+    const confirmed = and(
+      isTicked,
+      listing === undefined ? undefined : eq(sourceImportItem.lastSeenRunId, listing)
+    )
     if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
-    else if (confirms) await reopen(tx, row.id, and(isTicked, itemLeftOut), now)
+    else if (confirms) await reopen(tx, row.id, and(confirmed, itemLeftOut), now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
       await tx
@@ -375,7 +389,7 @@ export async function startRun(
       })
       .returning()
     if (confirms) {
-      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : isTicked)
+      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : confirmed)
     }
     return { run, started: true }
   })
@@ -539,7 +553,7 @@ export async function saveProgressInTx(
 /** What each section of the run has come to, counted from the items themselves. */
 async function countRun(
   tx: DbTransaction,
-  held: GleanRunLease,
+  held: RunInImport,
   progress: GleanRunProgress
 ): Promise<GleanRunCounts> {
   const settled = eq(sourceImportItem.settledRunId, held.runId)
@@ -594,7 +608,7 @@ export async function saveCounts(held: GleanRunLease, progress: GleanRunProgress
 }
 
 /**
- * Saves what the run came to when it was stopped from outside, since counts are saved only now and
+ * Saves what the run came to when it was paused or canceled, since counts are saved only now and
  * then while it works. Whoever stops it does not wait for this. A worker that has taken the run
  * over since does its own counting, and once a later run has begun the items tell of that one.
  */
@@ -603,7 +617,7 @@ export async function recordLastCounts(held: GleanRunLease): Promise<void> {
     const ours = and(
       eq(sourceImportRun.id, held.runId),
       eq(sourceImportRun.lease, held.lease),
-      notInArray(sourceImportRun.status, ['running', 'completed'])
+      notInArray(sourceImportRun.status, ['running', 'completed', 'failed'])
     )
     const [run] = await tx
       .select({ progress: sourceImportRun.progress })
@@ -671,9 +685,7 @@ async function totalsOfPerson(tx: DbTransaction, importId: string, now: Date, fi
  */
 async function endRun(
   tx: DbTransaction,
-  run: Pick<GleanRunLease, 'runId' | 'importId' | 'trigger'> & {
-    person: Pick<GleanImportActor, 'scope'>
-  },
+  run: RunInImport & Pick<GleanRunLease, 'trigger'>,
   error: GleanRunError | null,
   {
     settings,
@@ -681,10 +693,17 @@ async function endRun(
     finished = false,
   }: { settings: GleanImportSettingsRow; now: Date; finished?: boolean }
 ): Promise<void> {
-  await tx
+  const ofRun = eq(sourceImportRun.id, run.runId)
+  const [{ progress }] = await tx
     .update(sourceImportRun)
     .set({ status: error ? 'failed' : 'completed', error, heartbeatAt: now, completedAt: now })
-    .where(eq(sourceImportRun.id, run.runId))
+    .where(ofRun)
+    .returning({ progress: sourceImportRun.progress })
+  if (!finished) {
+    /** With the end itself, since whoever watches the run looks no further once it has ended. */
+    const counts = await countRun(tx, run, readProgress(progress))
+    await tx.update(sourceImportRun).set({ counts }).where(ofRun)
+  }
   if (run.person.scope === 'organization') {
     if (run.trigger === 'preview') return
     /** Nobody is reminded of it, and only an admin starts the next one. */

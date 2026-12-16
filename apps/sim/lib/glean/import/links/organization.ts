@@ -7,8 +7,13 @@ import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import { revisionOf, toSimLinkFields } from '@/lib/glean/import/links/fields'
 import { findCreators } from '@/lib/glean/import/links/owners'
 import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
-import { dealtWithBy, outcomeOf, readLastImport } from '@/lib/glean/import/organization'
-import { readImport } from '@/lib/glean/import/runs'
+import {
+  dealtWithBy,
+  type OrganizationPerson,
+  outcomeOf,
+  readLastImport,
+} from '@/lib/glean/import/organization'
+import { readImport, readLastListing } from '@/lib/glean/import/runs'
 import {
   isVariableSimLinkUrl,
   normalizeSimLinkName,
@@ -35,7 +40,7 @@ async function simLinksOf(organizationId: string, rows: ItemRow[]) {
     .where(and(eq(simLink.organizationId, organizationId), inArray(simLink.id, ids)))
   return new Map(found.map(({ link, owner }) => [link.id, { ...link, owner }] as const))
 }
-type ImportedLink = Awaited<ReturnType<typeof simLinksOf>> extends Map<string, infer V> ? V : never
+type ImportedLink = typeof simLink.$inferSelect & { owner: OrganizationPerson | null }
 
 /** The links that have these names in Sim, by normalized name. Only compared, never shown. */
 async function linksNamed(organizationId: string, rows: ItemRow[]) {
@@ -64,7 +69,7 @@ function problemOf(
   const url = row.sourceUrl ?? ''
   const wanted = toSimLinkFields({
     alias: aliasOf(row),
-    ...(isVariableSimLinkUrl(url) ? { urlTemplate: url } : { destinationUrl: url }),
+    destinationUrl: url,
     unlisted: false,
     editableByEveryone: false,
   })
@@ -77,11 +82,15 @@ function problemOf(
 }
 
 /**
- * One page of the links there are to add, newest first: those not in Sim yet, and those Glean has
- * changed since. Each says who it will belong to, or belongs to, and what is in its way.
+ * One page of the links there are to add from the listing that can be confirmed, newest first: those
+ * not in Sim yet, and those Glean has changed since. Each says who it will belong to, or belongs to,
+ * and what is in its way.
  */
 export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = {}) {
   const { organizationId } = actor
+  const row = await readImport(actor)
+  const listing = row && (await readLastListing(db, row.id)).confirmable
+  if (!listing) return { links: [], nextCursorKeys: null }
   /** In Sim at this version, or left there as someone changed it. */
   const isDone = and(
     eq(sourceImportItem.status, 'imported'),
@@ -91,7 +100,7 @@ export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = 
   const { data, nextCursorKeys } = await listItems(actor, {
     ...page,
     section: SECTION,
-    where: and(itemLive, sql`(${isDone}) IS NOT TRUE`),
+    where: and(itemLive, eq(sourceImportItem.lastSeenRunId, listing), sql`(${isDone}) IS NOT TRUE`),
   })
   const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
   const [creators, own, named] = await Promise.all([

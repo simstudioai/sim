@@ -238,8 +238,8 @@ export type UpdateGleanImportSelectionBody = z.input<
 
 /**
  * Starts an import of everything ticked, or tries again the items whose last attempt failed or whose
- * name was taken in Sim: all of them, or the ones named. A retry never touches an unticked item or one deleted in Sim. Returns
- * the run already going, if one is.
+ * name was taken in Sim: all of them, or the ones named. A retry never touches an unticked item or
+ * one deleted in Sim. Returns the run already going, if one is.
  */
 export const startGleanImportRunContract = defineRouteContract({
   method: 'POST',
@@ -465,7 +465,8 @@ const memberSchema = z.object({ userId: z.string(), name: z.string() })
 
 /**
  * Why the organization's run ended as failed. `different_glean_host` is a Glean at another address
- * than before, and `not_an_admin` that whoever started it lost the role or left.
+ * than before, `not_an_admin` that whoever started it lost the role or left, and
+ * `missing_permission` that their Glean sign-in cannot read what there is to import.
  */
 const organizationRunError = z.enum([
   'not_registered',
@@ -473,6 +474,7 @@ const organizationRunError = z.enum([
   'needs_reauth',
   'different_glean_host',
   'not_an_admin',
+  'missing_permission',
   'glean_unavailable',
   'stalled',
 ])
@@ -597,7 +599,10 @@ const organizationPage = {
   }),
 }
 
-/** What is not in Sim yet, or has changed in Glean since, newest first. */
+/**
+ * What is not in Sim yet, or has changed in Glean since, newest first. It is all from the state's
+ * `listing`, and empty while there is none.
+ */
 export const listGleanOrganizationItemsContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/glean-import/organization/items',
@@ -616,7 +621,10 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
             selected: z.boolean(),
             /** It was brought before, and this is Glean's newer version. */
             isInSim: z.boolean(),
-            /** Who it belongs to in Sim, or will. Null when that is the admin who starts the import. */
+            /**
+             * Who it belongs to in Sim, or will. Null for one not in Sim yet that will be the admin's
+             * who starts the import, and for one in Sim whose owner's account is gone.
+             */
             owner: memberSchema.nullable(),
             /** Why adding it would not work now. It may be tried all the same. */
             problem: organizationProblem.nullable(),

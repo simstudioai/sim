@@ -95,11 +95,11 @@ export function createGleanSession({
     go_link: createGoLinkReader(rest, caller, scope),
   }
 
-  const readabilityOf = (
+  const readabilityOf = async (
     kind: GleanItemKind,
     tools: ReadonlySet<string>,
     grantedScopes: string[] | null
-  ): GleanKindReadability => {
+  ): Promise<GleanKindReadability> => {
     const scope = EXTRA_SCOPES[kind]
     if (scope && lacksScope(grantedScopes, scope)) {
       return { ok: false, why: `The Glean sign-in lacks the ${scope} permission` }
@@ -107,9 +107,11 @@ export function createGleanSession({
     const reader = readers[kind]
     if (!reader) return { ok: false, why: 'Sim does not import these yet' }
     const missing = reader.requiredTools.filter((tool) => !tools.has(tool))
-    return missing.length === 0
-      ? { ok: true }
-      : { ok: false, why: `Glean's MCP server does not offer ${missing.join(' or ')}` }
+    if (missing.length > 0) {
+      return { ok: false, why: `Glean's MCP server does not offer ${missing.join(' or ')}` }
+    }
+    const why = (await reader.refusal?.()) ?? null
+    return why === null ? { ok: true } : { ok: false, why }
   }
 
   const readerOf = <K extends GleanItemKind>(kind: K): GleanReader<K> => {
@@ -132,7 +134,11 @@ export function createGleanSession({
       const tools = await mcp.toolNames()
       const person = await caller()
       const readable = Object.fromEntries(
-        GLEAN_ITEM_KINDS.map((kind) => [kind, readabilityOf(kind, tools, grantedScopes)])
+        await Promise.all(
+          GLEAN_ITEM_KINDS.map(
+            async (kind) => [kind, await readabilityOf(kind, tools, grantedScopes)] as const
+          )
+        )
       ) as Record<GleanItemKind, GleanKindReadability>
       return { person, grantedScopes: grantedScopes ?? [], mcpTools: [...tools], readable }
     },
