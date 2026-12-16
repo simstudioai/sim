@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { GLEAN_IMPORT_UNFINISHED_RUN_STATUSES } from '@sim/db/constants'
 import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
@@ -239,16 +240,23 @@ interface UpdateGleanImportSelectionVariables {
 
 /**
  * Changes what comes over. Changes show at once and are saved one after another, in the order they
- * were made; the last to finish reads back what the server now holds.
+ * were made; the last to finish reads back what the server now holds, so a reading never replaces a
+ * choice still waiting to be saved.
  */
 export function useUpdateGleanImportSelection(organizationId: string) {
   const client = useQueryClient()
+  /** A change since the last reading whose effect on single items only the server knows. */
+  const mustReadItems = useRef(false)
   const mutationKey = gleanImportKeys.selection(organizationId)
   const detailKey = gleanImportKeys.detail(organizationId)
   const reportsKey = gleanImportKeys.reports(organizationId)
   const itemsKey = gleanImportKeys.itemLists(organizationId)
-  const show = ({ body, section }: UpdateGleanImportSelectionVariables) => {
+
+  const showItems = (body: UpdateGleanImportSelectionBody) =>
     client.setQueriesData<ItemPages>({ queryKey: itemsKey }, (data) => tickItems(data, body))
+
+  const show = ({ body, section }: UpdateGleanImportSelectionVariables) => {
+    showItems(body)
     client.setQueriesData<GleanImportReport>({ queryKey: reportsKey }, (report) =>
       tickReport(report, body, section)
     )
@@ -259,28 +267,80 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       (current) => current && { ...current, keepImporting }
     )
   }
+
+  /** What of a finished change no change still waiting replaces. */
+  const notReplaced = (variables: UpdateGleanImportSelectionVariables) => {
+    const waiting = client
+      .getMutationCache()
+      .findAll({ mutationKey, status: 'pending' })
+      .map(({ state }) => state.variables as UpdateGleanImportSelectionVariables | undefined)
+      .filter((other) => other !== undefined && other !== variables)
+      .map((other) => other?.body)
+    const named = new Set(waiting.flatMap((body) => body?.items?.map(({ id }) => id) ?? []))
+    const isSectionReplaced = waiting.some((body) =>
+      body?.sections?.some(({ section }) => section === variables.section)
+    )
+    return {
+      items: isSectionReplaced
+        ? []
+        : (variables.body.items ?? []).filter(({ id }) => !named.has(id)),
+      keepImporting: waiting.some((body) => body?.keepImporting !== undefined)
+        ? undefined
+        : variables.body.keepImporting,
+    }
+  }
+
+  const readItems = async (all: boolean) => {
+    /** A first load that began before the save may bring the old choice, and only stops if told to. */
+    await client.cancelQueries({
+      queryKey: itemsKey,
+      predicate: ({ state }) => state.data === undefined,
+    })
+    await client.invalidateQueries({
+      queryKey: itemsKey,
+      predicate: ({ state }) => all || state.data === undefined || state.fetchStatus === 'fetching',
+    })
+  }
+
   return useMutation({
     mutationKey,
     scope: { id: mutationKey.join(':') },
     mutationFn: ({ body }: UpdateGleanImportSelectionVariables) =>
       requestJson(updateGleanImportSelectionContract, { params: { id: organizationId }, body }),
     onMutate: async (variables) => {
-      await client.cancelQueries({ queryKey: gleanImportKeys.organization(organizationId) })
+      await Promise.all([
+        client.cancelQueries({ queryKey: detailKey }),
+        client.cancelQueries({ queryKey: reportsKey }),
+        client.cancelQueries({ queryKey: itemsKey }),
+      ])
       show(variables)
     },
-    /** Here, not where it is called: a caller hears only of its latest change, and any can fail. */
-    onError: (error, { body, section }) => {
-      toast.error(getErrorMessage(error, "Couldn't save your choice"))
-      if (body.keepImporting !== undefined) {
-        show({ body: { keepImporting: !body.keepImporting } })
-      }
-      if (!body.items) return
-      const items = body.items.map(({ id, selected }) => ({ id, selected: !selected }))
-      show({ body: { items }, section })
+    /** A list loaded while this was being saved shows the choice from before it. */
+    onSuccess: (_data, variables) => {
+      const { items } = notReplaced(variables)
+      if (items.length > 0) showItems({ items })
     },
-    onSettled: (_data, error) => {
-      if (!error && client.isMutating({ mutationKey }) > 1) return
-      return client.invalidateQueries({ queryKey: gleanImportKeys.organization(organizationId) })
+    /** Here, not where it is called: a caller hears only of its latest change, and any can fail. */
+    onError: (error, variables) => {
+      toast.error(getErrorMessage(error, "Couldn't save your choice"))
+      const { items, keepImporting } = notReplaced(variables)
+      if (keepImporting !== undefined) show({ body: { keepImporting: !keepImporting } })
+      if (items.length === 0) return
+      show({
+        body: { items: items.map(({ id, selected }) => ({ id, selected: !selected })) },
+        section: variables.section,
+      })
+    },
+    onSettled: async (_data, error, { body }) => {
+      if (error || body.sections) mustReadItems.current = true
+      if (client.isMutating({ mutationKey }) > 1) return
+      /** Not waited for: an import starts from what is saved, not from what the lists show. */
+      void readItems(mustReadItems.current)
+      mustReadItems.current = false
+      await Promise.all([
+        client.invalidateQueries({ queryKey: detailKey }),
+        client.invalidateQueries({ queryKey: reportsKey }),
+      ])
     },
   })
 }
