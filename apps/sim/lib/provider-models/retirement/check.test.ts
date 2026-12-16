@@ -1,0 +1,537 @@
+import { jsonResponse } from '@sim/testing/helpers/http'
+import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { checkModelRetirements } from '@/lib/provider-models/retirement/check'
+import { resolveFireworksWireModel } from '@/providers/fireworks/utils'
+import { getModelSunsetStatus, getStaticProviderModels } from '@/providers/models'
+
+const PLATFORM_KEYS = {
+  OPENAI_API_KEY_1: 'sk-openai-platform-key',
+  ANTHROPIC_API_KEY_1: 'sk-ant-platform-key',
+  GEMINI_API_KEY_1: 'gemini-platform-key',
+  ZAI_API_KEY_1: 'zai-platform-key',
+  XAI_API_KEY_1: 'xai-platform-key',
+  KIMI_API_KEY_1: 'kimi-platform-key',
+  FIREWORKS_API_KEY_1: 'fireworks-platform-key',
+  MISTRAL_API_KEY: 'mistral-platform-key',
+}
+
+const TODAY = new Date('2026-12-16T12:00:00Z')
+
+/** The catalog models the check reads for a provider: every one not already marked retired. */
+function liveModels(provider: string): string[] {
+  return getStaticProviderModels(provider)
+    .filter((model) => model.sunset?.status !== 'deprecated')
+    .map((model) => model.id)
+}
+
+function retiredModels(provider: string): string[] {
+  return getStaticProviderModels(provider)
+    .filter((model) => model.sunset?.status === 'deprecated')
+    .map((model) => model.id)
+}
+
+/** A live model of `provider` in the given sunset tier (`undefined` for a current one). */
+function liveModel(provider: string, tier: 'legacy' | undefined): string {
+  const model = liveModels(provider).find((id) => getModelSunsetStatus(id) === tier)
+  if (!model) throw new Error(`the catalog has no ${tier ?? 'current'} ${provider} model`)
+  return model
+}
+
+interface ProviderRequest {
+  url: URL
+  method: string
+  body: Record<string, unknown> | undefined
+}
+
+type ProviderHandler = (request: ProviderRequest) => Response | Promise<Response>
+
+const listing = (ids: string[], fields: (id: string) => object = () => ({})) =>
+  jsonResponse({ object: 'list', data: ids.map((id) => ({ id, ...fields(id) })) })
+
+/** Answers a list read with `list`, and a lookup of one model with that model. */
+const listedProvider =
+  (list: () => Response): ProviderHandler =>
+  ({ url }) => {
+    const lookup = /^\/v1\/models\/(.+)$/.exec(url.pathname)
+    return lookup ? jsonResponse({ id: decodeURIComponent(lookup[1]) }) : list()
+  }
+
+/** Every provider serving every live catalog model, with nothing announced. */
+const SERVING: Record<string, ProviderHandler> = {
+  'api.openai.com': listedProvider(() =>
+    listing(liveModels('openai'), () => ({ shutdown_date: null }))
+  ),
+  'api.anthropic.com': ({ url }) =>
+    jsonResponse({ id: decodeURIComponent(url.pathname.split('/').at(-1) ?? '') }),
+  'api.x.ai': listedProvider(() => listing(liveModels('xai'))),
+  'api.moonshot.ai': listedProvider(() => listing(liveModels('kimi'))),
+  'api.mistral.ai': listedProvider(() =>
+    listing(liveModels('mistral'), () => ({ deprecation: null }))
+  ),
+  'generativelanguage.googleapis.com': () =>
+    jsonResponse({ candidates: [], usageMetadata: { promptTokenCount: 2 } }),
+  'api.z.ai': () => jsonResponse({ choices: [] }),
+  'api.fireworks.ai': ({ url }) =>
+    jsonResponse({ name: url.pathname.slice('/v1/'.length), supportsServerless: true }),
+}
+
+let requests: ProviderRequest[] = []
+
+/** Stubs every provider host, `overrides` replacing the serving default per host. */
+function serve(overrides: Record<string, ProviderHandler> = {}) {
+  const handlers = { ...SERVING, ...overrides }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = new URL(String(input))
+      const request = {
+        url,
+        method: init?.method ?? 'GET',
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      }
+      requests.push(request)
+      const handler = handlers[url.host]
+      if (!handler) throw new Error(`unexpected request to ${url.host}`)
+      return handler(request)
+    })
+  )
+}
+
+/** The model a Gemini probe asked about. */
+const geminiModel = (url: URL) => /\/models\/([^:]+):generateContent$/.exec(url.pathname)?.[1]
+
+const timedOut = () => {
+  throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+}
+
+describe('checkModelRetirements', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(TODAY)
+    requests = []
+    setEnv(PLATFORM_KEYS)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    resetEnvMock()
+  })
+
+  it('reports nothing while every provider still serves every catalog model', async () => {
+    serve()
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([])
+    expect(report.alert).toBeNull()
+    expect(report.checkedModels).toBeGreaterThan(50)
+  })
+
+  it('lists a hosted provider it has no way to read as unread, instead of skipping it', async () => {
+    serve()
+
+    const { unread } = await checkModelRetirements()
+
+    expect(unread).toEqual([
+      { provider: 'typesafe', evidence: 'no retirement source', lasting: false },
+    ])
+  })
+
+  it.each([
+    [
+      'OpenAI no longer lists or resolves',
+      'openai',
+      (gone: string): ProviderHandler =>
+        ({ url }) =>
+          url.pathname === '/v1/models'
+            ? listing(liveModels('openai').filter((id) => id !== gone))
+            : url.pathname.endsWith(`/${encodeURIComponent(gone)}`)
+              ? jsonResponse({ error: { code: 'model_not_found' } }, 404)
+              : jsonResponse({ id: 'served' }),
+    ],
+    [
+      'Anthropic no longer resolves',
+      'anthropic',
+      (gone: string): ProviderHandler =>
+        ({ url }) =>
+          url.pathname.endsWith(`/${encodeURIComponent(gone)}`)
+            ? jsonResponse({ error: { type: 'not_found_error' } }, 404)
+            : jsonResponse({ id: 'served' }),
+    ],
+  ])('reports a model %s as retired', async (_case, provider, handler) => {
+    const gone = liveModel(provider, undefined)
+    serve({ [`api.${provider}.com`]: handler(gone) })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([
+      expect.objectContaining({ provider, model: gone, reason: 'retired' }),
+    ])
+    expect(report.alert?.subject).toContain('1 catalog model')
+    expect(report.alert?.message).toContain(gone)
+    expect(report.alert?.message).toContain('deprecated')
+  })
+
+  it('keeps a model the list omits but the provider still resolves, as for an alias', async () => {
+    const alias = liveModels('xai')[0]
+    serve({
+      'api.x.ai': listedProvider(() => listing(liveModels('xai').filter((id) => id !== alias))),
+    })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([])
+    expect(requests.map((request) => request.url.pathname)).toContain(
+      `/v1/models/${encodeURIComponent(alias)}`
+    )
+  })
+
+  it('trusts no lookup 404 from a provider whose lookup does not resolve its own listed ids', async () => {
+    const unlisted = liveModels('kimi')[0]
+    serve({
+      'api.moonshot.ai': ({ url }) =>
+        url.pathname === '/v1/models'
+          ? listing(liveModels('kimi').filter((id) => id !== unlisted))
+          : jsonResponse({ error: { type: 'resource_not_found_error' } }, 404),
+    })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([])
+    expect(report.unread).toContainEqual({
+      provider: 'kimi',
+      model: unlisted,
+      evidence: 'lookup unavailable, HTTP 404',
+      lasting: true,
+    })
+  })
+
+  describe('an announced shutdown date', () => {
+    const shutdownOn = (model: string, date: string) =>
+      serve({
+        'api.openai.com': listedProvider(() =>
+          listing(liveModels('openai'), (id) => ({ shutdown_date: id === model ? date : null }))
+        ),
+      })
+
+    it.each([
+      ['a current model, months out', 'retirement-announced', undefined, '2027-04-01'],
+      ['a current model, within two weeks', 'retires-soon', undefined, '2026-12-28'],
+      ['a legacy model, within two weeks', 'retires-soon', 'legacy', '2026-12-30'],
+      ['a legacy model, already past', 'retires-soon', 'legacy', '2026-12-10'],
+    ] as const)('flags %s as %s', async (_case, reason, tier, date) => {
+      const model = liveModel('openai', tier)
+      shutdownOn(model, date)
+
+      const report = await checkModelRetirements()
+
+      expect(report.findings).toEqual([
+        expect.objectContaining({ provider: 'openai', model, reason, retiresOn: date }),
+      ])
+      expect(report.alert?.message).toContain(date)
+    })
+
+    it('stays quiet about a model already marked legacy until two weeks out', async () => {
+      shutdownOn(liveModel('openai', 'legacy'), '2027-01-15')
+
+      expect((await checkModelRetirements()).findings).toEqual([])
+    })
+  })
+
+  describe('a one-token Gemini probe', () => {
+    const answerFor = (model: string, reply: () => Response): ProviderHandler => {
+      return ({ url }) => (geminiModel(url) === model ? reply() : jsonResponse({ candidates: [] }))
+    }
+
+    it('reports a 404 as retired', async () => {
+      const model = liveModels('google')[0]
+      serve({
+        'generativelanguage.googleapis.com': answerFor(model, () =>
+          jsonResponse({ error: { code: 404, status: 'NOT_FOUND' } }, 404)
+        ),
+      })
+
+      expect((await checkModelRetirements()).findings).toEqual([
+        expect.objectContaining({ provider: 'google', model, reason: 'retired' }),
+      ])
+    })
+
+    it('reports the retirement time the response carries', async () => {
+      const model = liveModel('google', undefined)
+      serve({
+        'generativelanguage.googleapis.com': answerFor(model, () =>
+          jsonResponse({
+            candidates: [],
+            modelStatus: { modelStage: 'LEGACY', retirementTime: '2027-03-01T00:00:00Z' },
+          })
+        ),
+      })
+
+      expect((await checkModelRetirements()).findings).toEqual([
+        expect.objectContaining({
+          provider: 'google',
+          model,
+          reason: 'retirement-announced',
+          retiresOn: '2027-03-01',
+        }),
+      ])
+    })
+
+    it.each([
+      ['a 503', () => jsonResponse({ error: { status: 'UNAVAILABLE' } }, 503), 'HTTP 503'],
+      ['a 429', () => jsonResponse({ error: { status: 'RESOURCE_EXHAUSTED' } }, 429), 'HTTP 429'],
+      ['a timeout', timedOut, 'timed out'],
+    ])(
+      'treats %s as a passing failure: unread, not retired, no alert',
+      async (_case, reply, evidence) => {
+        const model = liveModels('google')[0]
+        serve({ 'generativelanguage.googleapis.com': answerFor(model, reply) })
+
+        const report = await checkModelRetirements()
+
+        expect(report.findings).toEqual([])
+        expect(report.alert).toBeNull()
+        expect(report.unread).toContainEqual({
+          provider: 'google',
+          model,
+          evidence,
+          lasting: false,
+        })
+      }
+    )
+
+    it.each([
+      [
+        'a 404 that is not the API answering',
+        () => new Response('<html>Not Found</html>', { status: 404 }),
+        'HTTP 404',
+      ],
+      [
+        'a refused request',
+        () => jsonResponse({ error: { status: 'INVALID_ARGUMENT' } }, 400),
+        'HTTP 400',
+      ],
+    ])(
+      'treats %s as a blind spot: unread, not retired, alerted',
+      async (_case, reply, evidence) => {
+        const model = liveModels('google')[0]
+        serve({ 'generativelanguage.googleapis.com': answerFor(model, reply) })
+
+        const report = await checkModelRetirements()
+
+        expect(report.findings).toEqual([])
+        expect(report.unread).toContainEqual({ provider: 'google', model, evidence, lasting: true })
+        expect(report.alert?.subject).toBe('Retired-model check cannot read 1 source')
+        expect(report.alert?.message).toContain(model)
+      }
+    )
+  })
+
+  describe('a one-token Z.ai probe', () => {
+    const zaiAnswers =
+      (model: string, reply: () => Response): ProviderHandler =>
+      ({ body }) =>
+        body?.model === model ? reply() : jsonResponse({ choices: [] })
+
+    it('reports an unknown-model refusal as retired', async () => {
+      const model = liveModels('zai')[0]
+      serve({
+        'api.z.ai': zaiAnswers(model, () =>
+          jsonResponse({ error: { code: '1211', message: 'Unknown Model' } }, 400)
+        ),
+      })
+
+      expect((await checkModelRetirements()).findings).toEqual([
+        expect.objectContaining({ provider: 'zai', model, reason: 'retired' }),
+      ])
+    })
+
+    it.each([
+      ['an overload', () => jsonResponse({ error: { code: '1305' } }, 429), false],
+      ['another 400', () => jsonResponse({ error: { code: '1214' } }, 400), true],
+    ])('treats %s as unread', async (_case, reply, lasting) => {
+      const model = liveModels('zai')[0]
+      serve({ 'api.z.ai': zaiAnswers(model, reply) })
+
+      const report = await checkModelRetirements()
+
+      expect(report.findings).toEqual([])
+      expect(report.unread).toContainEqual(
+        expect.objectContaining({ provider: 'zai', model, lasting })
+      )
+    })
+  })
+
+  describe('a Fireworks model record', () => {
+    const model = liveModels('fireworks')[0]
+    const wireName = resolveFireworksWireModel(model.replace(/^fireworks\//, ''))
+    const fireworksAnswers =
+      (model: string, reply: () => Response): ProviderHandler =>
+      ({ url }) =>
+        url.pathname === `/v1/${model}`
+          ? reply()
+          : jsonResponse({ name: url.pathname, supportsServerless: true })
+
+    it.each([
+      ['a 404', () => jsonResponse({ code: 5, message: 'not found' }, 404)],
+      ['a model no longer served serverless', () => jsonResponse({ supportsServerless: false })],
+    ])('reports %s as retired', async (_case, reply) => {
+      serve({ 'api.fireworks.ai': fireworksAnswers(wireName, reply) })
+
+      expect((await checkModelRetirements()).findings).toEqual([
+        expect.objectContaining({ provider: 'fireworks', model, reason: 'retired' }),
+      ])
+    })
+
+    it('reports its deprecation date', async () => {
+      serve({
+        'api.fireworks.ai': fireworksAnswers(wireName, () =>
+          jsonResponse({
+            supportsServerless: true,
+            deprecationDate: { year: 2026, month: 12, day: 21 },
+          })
+        ),
+      })
+
+      expect((await checkModelRetirements()).findings).toEqual([
+        expect.objectContaining({
+          model,
+          reason: 'retires-soon',
+          retiresOn: '2026-12-21',
+        }),
+      ])
+    })
+  })
+
+  it('names the replacement Mistral announces with a deprecation', async () => {
+    const model = liveModel('mistral', undefined)
+    serve({
+      'api.mistral.ai': listedProvider(() =>
+        listing(liveModels('mistral'), (id) =>
+          id === model
+            ? { deprecation: '2027-02-28T00:00:00Z', deprecation_replacement_model: 'mistral-next' }
+            : { deprecation: null }
+        )
+      ),
+    })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([
+      expect.objectContaining({
+        provider: 'mistral',
+        model,
+        reason: 'retirement-announced',
+        retiresOn: '2027-02-28',
+        replacement: 'mistral-next',
+      }),
+    ])
+    expect(report.alert?.message).toContain('mistral-next')
+  })
+
+  it("never lets one Mistral card's alias stand in for another model's own card", async () => {
+    const current = liveModel('mistral', undefined)
+    serve({
+      'api.mistral.ai': listedProvider(() =>
+        jsonResponse({
+          data: [
+            { id: 'retiring-card', aliases: [current], deprecation: '2026-12-20T00:00:00Z' },
+            ...liveModels('mistral').map((id) => ({ id, deprecation: null })),
+          ],
+        })
+      ),
+    })
+
+    expect((await checkModelRetirements()).findings).toEqual([])
+  })
+
+  it('still reports other providers when one cannot be read at all', async () => {
+    const gone = liveModels('google')[0]
+    serve({
+      'api.openai.com': () => jsonResponse({ error: { type: 'server_error' } }, 503),
+      'generativelanguage.googleapis.com': ({ url }) =>
+        geminiModel(url) === gone
+          ? jsonResponse({ error: { status: 'NOT_FOUND' } }, 404)
+          : jsonResponse({ candidates: [] }),
+    })
+
+    const report = await checkModelRetirements()
+
+    expect(report.findings).toEqual([
+      expect.objectContaining({ provider: 'google', model: gone, reason: 'retired' }),
+    ])
+    expect(report.unread).toContainEqual({
+      provider: 'openai',
+      evidence: 'HTTP 503',
+      lasting: false,
+    })
+    expect(report.alert?.message).toContain('openai')
+  })
+
+  it('skips a provider this deployment holds no key for, without calling it', async () => {
+    setEnv({ XAI_API_KEY_1: undefined })
+    serve()
+
+    const report = await checkModelRetirements()
+
+    expect(requests.some((request) => request.url.host === 'api.x.ai')).toBe(false)
+    expect(report.unread).toContainEqual({
+      provider: 'xai',
+      evidence: 'no platform key',
+      lasting: true,
+    })
+    expect(report.alert?.subject).toBe('Retired-model check cannot read 1 source')
+  })
+
+  it('probes only models not yet retired, each for at most one output token', async () => {
+    serve()
+
+    await checkModelRetirements()
+
+    const geminiProbes = requests.filter((request) => request.url.host.startsWith('generative'))
+    const zaiProbes = requests.filter((request) => request.url.host === 'api.z.ai')
+    expect(geminiProbes.map((probe) => geminiModel(probe.url)).sort()).toEqual(
+      liveModels('google').sort()
+    )
+    expect(zaiProbes.map((probe) => probe.body?.model).sort()).toEqual(liveModels('zai').sort())
+    const probed = new Set([
+      ...geminiProbes.map((probe) => geminiModel(probe.url)),
+      ...zaiProbes.map((probe) => probe.body?.model),
+    ])
+    const retired = retiredModels('google')
+    expect(retired.length).toBeGreaterThan(0)
+    expect(retired.filter((model) => probed.has(model))).toEqual([])
+    for (const probe of geminiProbes) {
+      expect(probe.body?.generationConfig).toEqual({ maxOutputTokens: 1 })
+    }
+    for (const probe of zaiProbes) expect(probe.body?.max_tokens).toBe(1)
+  })
+
+  it('never copies a key or provider error text into the report', async () => {
+    const echo = (key: string) => () =>
+      jsonResponse({ error: { message: `Incorrect API key provided: ${key}` } }, 401)
+    serve({
+      'api.openai.com': echo(PLATFORM_KEYS.OPENAI_API_KEY_1),
+      'generativelanguage.googleapis.com': ({ url }) =>
+        geminiModel(url) === liveModels('google')[0]
+          ? jsonResponse(
+              {
+                error: {
+                  status: 'NOT_FOUND',
+                  message: `key ${PLATFORM_KEYS.GEMINI_API_KEY_1} not found`,
+                },
+              },
+              404
+            )
+          : jsonResponse({ candidates: [] }),
+    })
+
+    const report = await checkModelRetirements()
+    const serialized = JSON.stringify(report)
+
+    expect(report.findings).toHaveLength(1)
+    for (const key of Object.values(PLATFORM_KEYS)) expect(serialized).not.toContain(key)
+    expect(serialized).not.toContain('Incorrect API key')
+  })
+})

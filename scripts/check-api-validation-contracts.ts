@@ -118,6 +118,7 @@ const INDIRECT_ZOD_ROUTES = new Set([
   'apps/sim/app/api/cron/archive-retired-workspaces/route.ts',
   'apps/sim/app/api/cron/inactive-workspace-report/route.ts',
   'apps/sim/app/api/cron/expire-access-requests/route.ts',
+  'apps/sim/app/api/cron/retired-model-check/route.ts',
   'apps/sim/app/api/cron/cleanup-meetings/route.ts',
   'apps/sim/app/api/cron/meetings-watchdog/route.ts',
   'apps/sim/app/api/cron/cleanup-source-staging/route.ts',
