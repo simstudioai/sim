@@ -153,9 +153,10 @@ export function ReportView({
     ).map((problem) => ({ section, problem }))
   )
   /** Ticked since the last sync, so nothing has become of them yet. */
-  const isBehind = sections.some(
-    ({ counts }) =>
-      counts.selected > counts.imported + counts.failed + counts.skipped + counts.waiting
+  const notSynced = sections.reduce(
+    (total, { section, counts }) =>
+      blockedReason(state, section) === null ? total + counts.notSynced : total,
+    0
   )
   const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
   const leftToDo = report.whatsLeft.flatMap(({ action }) => describeLeftToDo(action) ?? [])
@@ -209,9 +210,11 @@ export function ReportView({
             asOf={asOf}
             isReadOnly={isOver}
           />
-          {isBehind && !activity && !isOver && (
+          {notSynced > 0 && !activity && !isOver && (
             <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
-              Some of what you selected hasn't come over yet. Sync to bring it in.
+              {notSynced === 1
+                ? "1 selected item hasn't come over yet. Sync to bring it in."
+                : `${notSynced.toLocaleString()} selected items haven't come over yet. Sync to bring them in.`}
             </p>
           )}
         </div>
