@@ -945,6 +945,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       sourceOrganizationId: f.orgId,
       destinationOrganizationId: f.otherOrgId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
 
     expect(transfer).toMatchObject({ success: true })
@@ -966,6 +967,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
       organizationId: f.orgId,
       memberId: membership.id,
       skipBillingLogic: true,
+      actor: { type: 'system', name: 'Test' },
     })
 
     expect(removal.success).toBe(true)

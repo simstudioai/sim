@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 import {
   memberEmail,
   organizationId,
@@ -24,11 +24,22 @@ async function openMembers(page: Page) {
   await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible()
 }
 
+/**
+ * Pastes `text` into `input` as a browser paste event: the live origin is plain HTTP, where
+ * `navigator.clipboard` does not exist.
+ */
+async function paste(input: Locator, text: string) {
+  await input.evaluate((element, value) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', value)
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+    )
+  }, text)
+}
+
 function memberRow(page: Page, email: string) {
-  return page
-    .getByText(email)
-    .first()
-    .locator('xpath=ancestor::div[.//button[starts-with(@aria-label, "Actions for")]][1]')
+  return page.getByRole('row').filter({ hasText: email })
 }
 
 test('a partial invite failure keeps only the refused address, with its reason', async ({
@@ -54,9 +65,7 @@ test('a partial invite failure keeps only the refused address, with its reason',
 
 test('invite recipients can be typed, pasted, corrected and removed by keyboard or pointer', async ({
   page,
-  context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.setViewportSize({ width: 360, height: 640 })
   await signInAsAdmin(page, liveRoute('/home'))
   const expand = page.getByRole('button', { name: 'Expand sidebar' })
@@ -74,12 +83,7 @@ test('invite recipients can be typed, pasted, corrected and removed by keyboard 
   await page.keyboard.press('Backspace')
   await expect(remove('second@example.test')).toHaveCount(0)
   const longAddress = 'warehouse-reconciliation-and-customer-operations@example.test'
-  await page.evaluate(
-    (address) =>
-      navigator.clipboard.writeText(`first@example.test;${address}\nthird@example.test,typo`),
-    longAddress
-  )
-  await page.keyboard.press('ControlOrMeta+v')
+  await paste(input, `first@example.test;${longAddress}\nthird@example.test,typo`)
   await expect(modal.getByRole('button', { name: /^Remove / })).toHaveCount(4)
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await page.keyboard.press('Backspace')
@@ -124,12 +128,10 @@ test('invite recipients can be typed, pasted, corrected and removed by keyboard 
   await expect(input).toHaveValue('draf')
   await expect(remove('third@example.test')).toBeAttached()
   await input.fill('')
-  await page.evaluate(() =>
-    navigator.clipboard.writeText(
-      Array.from({ length: 50 }, (_, index) => `member${index}@example.test`).join('\n')
-    )
+  await paste(
+    input,
+    Array.from({ length: 50 }, (_, index) => `member${index}@example.test`).join('\n')
   )
-  await page.keyboard.press('ControlOrMeta+v')
   await expect(remove('member49@example.test')).toBeAttached()
   await expect(input).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
@@ -231,7 +233,7 @@ test('a plain member sees no controls the server would refuse', async ({ page })
   await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible()
   // The section and its roster have painted, so the absences below are read from them.
   await expect(page.getByRole('button', { name: 'Leave organization' })).toBeVisible()
-  await expect(page.getByRole('main').getByText(memberEmail()).first()).toBeVisible()
+  await expect(page.getByRole('main').getByRole('cell', { name: memberEmail() })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Invite', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Role for/ })).toHaveCount(0)
 })

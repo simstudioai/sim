@@ -8,7 +8,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'

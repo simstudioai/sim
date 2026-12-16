@@ -137,9 +137,7 @@ test('a plan read on the server stands when the browser’s own read fails', asy
     .poll(() => failedReads.length, 'the browser never gave up on its read')
     .toBeGreaterThanOrEqual(2)
   // The page is a region named Subscription, and its plan's section another inside it.
-  await expect(
-    page.getByRole('region', { name: 'Subscription' }).getByRole('region', { name: 'Subscription' })
-  ).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Subscription' })).toHaveCount(2)
   await expect(page.getByText('Enterprise plan')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
 })
@@ -149,13 +147,13 @@ test('Insights keeps its window in the URL and carries it to the events ledger',
 }) => {
   const response = await page.goto(settings('/usage'))
   expect(response?.status(), 'hosted Enterprise serves Insights').toBe(200)
-  const activity = page.getByRole('radio', { name: 'Activity' })
+  const activity = page.getByRole('tab', { name: 'Activity' })
   await activity.click()
   // The tab commits to the URL once React has taken the choice; a URL read first can race it.
-  await expect(activity).toBeChecked()
+  await expect(activity).toHaveAttribute('aria-selected', 'true')
   await expect(page).toHaveURL(/tab=activity/)
   await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
-  await page.getByRole('radio', { name: 'Overview' }).click()
+  await page.getByRole('tab', { name: 'Overview' }).click()
   await page.getByRole('button', { name: /Period/ }).click()
   await page.getByRole('menuitemradio', { name: 'Last 7 days' }).click()
   await expect(page).toHaveURL(/preset=7d/)

@@ -90,7 +90,7 @@ export default function DesktopSection({ organization }: SettingsSectionProps) {
   const { pending: fullFileAccessPending, mutate: setFullFileAccess } =
     useDesktopPreferenceMutation(
       async (bridge, enabled: boolean) => bridge.settings.setFullFileAccess?.(enabled),
-      'Failed to save file access settings. Your previous setting may return after restarting Sim.',
+      'Could not save file access settings. Your previous setting may return after restarting Sim.',
       setPreferences
     )
 

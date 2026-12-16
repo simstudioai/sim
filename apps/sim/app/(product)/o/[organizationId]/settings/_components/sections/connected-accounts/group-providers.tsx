@@ -23,9 +23,10 @@ import {
   SettingsRow,
   SettingsSurface,
 } from '@/app/(product)/_components/settings-parts/settings-section'
-import type {
-  CredentialGroupActions,
-  DatabricksDraft,
+import {
+  type CredentialGroupActions,
+  type DatabricksDraft,
+  HEX_SETUP_DEFAULT_HOST,
 } from '@/app/(product)/_lib/data/credential-group-actions'
 import {
   type CredentialGroupsData,
@@ -34,7 +35,6 @@ import {
   type DatabricksConfiguration,
 } from '@/app/(product)/_lib/data/models/connected-accounts'
 import { copyLink } from '@/app/(product)/_lib/shared/row-links'
-import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 /**
  * Who an integration's stable connect link works for. It carries no secret: whoever opens it signs
@@ -138,7 +138,7 @@ interface HexFormProps {
 function HexForm({ configured, host: savedHost, onSave, onClose }: HexFormProps) {
   const [host, setHost] = useState<string | null>(null)
   const loading = configured && savedHost === undefined
-  const value = host ?? savedHost ?? (configured ? '' : DEFAULT_HEX_HOST)
+  const value = host ?? savedHost ?? (configured ? '' : HEX_SETUP_DEFAULT_HOST)
   return (
     <Dialog
       open
@@ -158,7 +158,7 @@ function HexForm({ configured, host: savedHost, onSave, onClose }: HexFormProps)
         maxLength={2048}
         required
         disabled={loading}
-        placeholder={DEFAULT_HEX_HOST}
+        placeholder={HEX_SETUP_DEFAULT_HOST}
         value={value}
         onChange={setHost}
       />

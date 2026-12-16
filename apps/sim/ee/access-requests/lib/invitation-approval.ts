@@ -3,9 +3,9 @@ import { member, workspace } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray } from 'drizzle-orm'
-import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   resolveVerifiedUserAccessControlContext,
@@ -48,7 +48,7 @@ export async function readInvitationApproval(
   const organizationId = row?.organizationId ?? null
   if (!organizationId) return { organizationId, groupRequires: false, isApprover: false }
   const isApprover = isOrgAdminRole(
-    await readOrganizationRole(userId, organizationId, { executor })
+    await getOrganizationMemberRole(organizationId, userId, executor)
   )
   if (row?.memberUserId) return { organizationId, groupRequires: false, isApprover }
   const { config } = await resolveVerifiedUserAccessControlContext(

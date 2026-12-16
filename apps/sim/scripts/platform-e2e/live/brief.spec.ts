@@ -317,17 +317,24 @@ test.describe('Sidebar (L103–250)', () => {
     }
   })
 
-  test('L205–209: Help offers Download apps and Documentation, and macOS wears the Sim logo', async ({
-    page,
-  }) => {
-    await open(page, liveRoute('/home'))
-    await sidebar(page).getByRole('button', { name: 'Help' }).click()
-    await expectMenu(page, 'Help', ['Download apps', 'Documentation'])
-    await page.getByRole('menuitem', { name: 'Download apps' }).hover()
-    const mac = page.getByRole('menuitem', { name: 'Sim for macOS' })
-    const logo = await box(mac.locator('svg').first())
-    expect(logo.width).toBeGreaterThan(logo.height)
-    near(logo.height, await token(page, '--size-icon'), 'logo height')
+  test.describe('on a Mac, where the desktop app is offered', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
+    })
+
+    test('L205–209: Help offers Download apps and Documentation, and macOS wears the Sim logo', async ({
+      page,
+    }) => {
+      await open(page, liveRoute('/home'))
+      await sidebar(page).getByRole('button', { name: 'Help' }).click()
+      await expectMenu(page, 'Help', ['Download apps', 'Documentation'])
+      await page.getByRole('menuitem', { name: 'Download apps' }).hover()
+      const mac = page.getByRole('menuitem', { name: 'Sim for macOS' })
+      const logo = await box(mac.locator('svg').first())
+      expect(logo.width).toBeGreaterThan(logo.height)
+      near(logo.height, await token(page, '--size-icon'), 'logo height')
+    })
   })
 
   test('L211–249: the invite modal: header, Close, its fields, Cancel and a primary send', async ({
@@ -510,17 +517,21 @@ test.describe('Home (L251–352)', () => {
     await expectMenu(page, 'Calendar options', ['Hide calendar'])
   })
 
-  test('L331: the connect screen is unboxed, centered, with border-shadow buttons', async ({
+  test('L331: the connect screen is a bordered box in its widget, centered, with border-shadow buttons', async ({
     page,
   }) => {
     await open(page, liveRoute('/home'))
     const widget = main(page).getByRole('region', { name: 'Calendar' })
     const prompt = widget.getByText('Connect your calendar')
-    expect(
-      await prompt
-        .locator('xpath=..')
-        .evaluate((element) => getComputedStyle(element).borderTopWidth)
-    ).toBe('0px')
+    near(
+      Number.parseFloat(
+        await prompt
+          .locator('xpath=..')
+          .evaluate((element) => getComputedStyle(element).borderTopWidth)
+      ),
+      await token(page, '--stroke-border'),
+      'connect border'
+    )
     for (const name of ['Google Calendar', 'Outlook'])
       await expect(widget.getByRole('button', { name })).toHaveAttribute('data-variant', 'outline')
     const frame = await box(widget)
@@ -801,7 +812,7 @@ test.describe('Chat (L493–560)', () => {
     for (const name of ['New panel tab', 'Expand panel', 'Close chat panel'])
       await expect(panel.getByRole('button', { name })).toBeVisible()
     await expect(panel.getByRole('region', { name: 'Recents', exact: true })).toBeVisible()
-    await expect(panel.getByRole('list', { name: 'Workspaces' })).toBeVisible()
+    await expect(panel.getByRole('region', { name: 'Workspaces', exact: true })).toBeVisible()
     await expect(panel.getByText(/^(Terminal|Browser)$/)).toHaveCount(0)
   })
 })

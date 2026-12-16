@@ -178,6 +178,10 @@ export const deleteWorkspaceApiKeysContract = defineRouteContract({
 
 const organizationApiKeyScopeSchema = z.enum(ORGANIZATION_API_KEY_SCOPES)
 
+/** Every scope an organization API key can carry, in the order a key's form lists them. */
+export const ORGANIZATION_API_KEY_SCOPE_VALUES = organizationApiKeyScopeSchema.options
+export type OrganizationApiKeyScopeValue = z.output<typeof organizationApiKeyScopeSchema>
+
 /** The known scopes in a stored value: a retired or malformed one grants nothing. */
 export function parseOrganizationApiKeyScopes(value: unknown): OrganizationApiKeyScope[] {
   return Array.isArray(value)

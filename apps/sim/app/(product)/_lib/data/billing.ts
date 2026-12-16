@@ -256,7 +256,8 @@ export function useBillingSection(organization: PlatformOrganization) {
     onDemand: {
       active: onDemandActive,
       locked: onDemandLocked,
-      usageUnavailable: current === null,
+      /** Why the switch is locked when the usage read did not finish, or null. */
+      unavailableReason: current === null ? USAGE_UNAVAILABLE_MESSAGE : null,
       disabled: onDemandLocked || updateLimit.isPending || !canEditLimit,
       toggle: async () => {
         if (!canEditLimit || onDemandLocked || updateLimit.isPending) return

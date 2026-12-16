@@ -408,9 +408,6 @@ export const configureOrganizationHexContract = defineRouteContract({
     .strict(),
   response: { mode: 'json', schema: z.object({ mcpServer: credentialGroupMcpServerSchema }) },
 })
-export type ConfigureOrganizationHexBody = z.input<
-  NonNullable<typeof configureOrganizationHexContract.body>
->
 
 export const getWorkspaceOrganizationAccountsContract = defineRouteContract({
   method: 'GET',

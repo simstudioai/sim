@@ -44,7 +44,6 @@ import {
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
-import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
@@ -53,7 +52,11 @@ import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revoca
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
-import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
+import {
+  getOrganizationMemberRole,
+  getUserOrganization,
+  getUserTeamMembership,
+} from '@/lib/organizations/membership-read'
 import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
@@ -1571,7 +1574,7 @@ async function inviterLeftWorkspace(
   approval: { organizationId: string | null; isApprover: boolean }
 ): Promise<boolean> {
   if (!approval.organizationId || approval.isApprover) return false
-  if (await readOrganizationRole(inviterId, approval.organizationId, { executor: tx })) return false
+  if (await getOrganizationMemberRole(approval.organizationId, inviterId, tx)) return false
   if (
     (await resolveEffectiveWorkspacePermission(
       inviterId,

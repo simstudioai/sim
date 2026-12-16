@@ -47,7 +47,7 @@ export type {
   AccessRequestTarget,
   PermissionGroupAccessState,
 } from '@/ee/access-requests/lib/targets'
-export { useOrganizationRoster, useOrganizationWorkspaces } from '@/hooks/queries/organization'
+export { useOrganizationRoster } from '@/hooks/queries/organization'
 export { useProjectList } from '@/hooks/queries/project-list'
 export { useProviderModelLists, useProviderModels } from '@/hooks/queries/providers'
 export { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'

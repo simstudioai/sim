@@ -183,8 +183,8 @@ export function PlatformTab({
                     label='Invites need approval'
                     description={
                       invitationApproval.required && invitationApproval.requestsOff
-                        ? 'Access requests are turned off, so only organization admins can add people.'
-                        : undefined
+                        ? 'Access requests are turned off, so only organization admins can add people'
+                        : 'Invites from this group go to an organization admin to approve'
                     }
                     checked={invitationApproval.required}
                     onCheckedChange={invitationApproval.onChange}

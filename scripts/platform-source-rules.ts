@@ -376,6 +376,7 @@ export const PROPER_NOUNS: ReadonlySet<string> = new Set([
   'Apple',
   'Okta',
   'Databricks',
+  'Hex',
   'Lucid',
   'Airtable',
   'Asana',

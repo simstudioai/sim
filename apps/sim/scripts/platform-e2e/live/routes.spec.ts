@@ -33,15 +33,10 @@ const settingsHeading = pageHeading
 
 const composer: Landmark = (main) => main.getByRole('textbox').first()
 
-/**
- * A route that paints nothing inside the shell by design. People is blank until its design pass
- * (Emir, 2026-11-12: "Delete all the UI for now and keep the logic"): its route and access gate
- * stay, so it opens on the shell with no `main`, where a not-found, error or unavailable state
- * would paint one.
- */
-const BLANK = null
+/** A person's profile opens on its subject, whose action moves the org chart to them. */
+const profileActions: Landmark = (main) => main.getByRole('link', { name: 'View in org chart' })
 
-const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
+const ADMIN_ROUTES: readonly (readonly [string, string, Landmark])[] = [
   ['home', liveRoute('/home'), pageHeading(/\S/)],
   ['chat-new', liveRoute('/chat'), composer],
   [
@@ -56,7 +51,7 @@ const ADMIN_ROUTES: readonly (readonly [string, string, Landmark | null])[] = [
     liveRoute('/chat/22222222-2222-4222-8222-222222222222'),
     (main) => main.getByRole('region', { name: 'Conversation' }),
   ],
-  ['people', liveRoute('/people'), BLANK],
+  ['people', liveRoute('/people'), pageHeading('People')],
   ['connect', liveRoute('/connect'), pageHeading('Connect')],
   ['settings-preferences', liveRoute('/settings'), settingsHeading('Preferences')],
   ['settings-notifications', liveRoute('/settings/notifications'), settingsHeading('Preferences')],
@@ -132,28 +127,18 @@ function watchForBreakage(page: Page) {
 /**
  * The page has rendered its own content and holds no loading state, so its screenshot is of it. The
  * route's landmark sits inside its `main`, so a shell painted around an empty page does not pass.
- * A {@link BLANK} route instead paints the shell, whose sidebar toggle shows at every width, and
- * no `main` at all.
  */
-async function settle(page: Page, route: string, landmark: Landmark | null) {
+async function settle(page: Page, route: string, landmark: Landmark) {
   const main = page.getByRole('main')
-  if (landmark === BLANK) {
-    await expect(
-      page.getByRole('button', { name: /^(Collapse|Expand) sidebar$/ }).filter({ visible: true }),
-      `${route} painted no shell`
-    ).toBeVisible()
-    await expect(main, `${route} painted a page where it should be blank`).toHaveCount(0)
-  } else {
-    await expect(main, `${route} rendered no main content`).toHaveText(/\S/)
-    await expect(landmark(main), `${route} rendered an empty shell`).toBeVisible()
-  }
+  await expect(main, `${route} rendered no main content`).toHaveText(/\S/)
+  await expect(landmark(main), `${route} rendered an empty shell`).toBeVisible()
   await expect(
     page.getByRole('status', { name: /Loading/i }),
     `${route} is still loading`
   ).toHaveCount(0)
 }
 
-async function visitEverywhere(page: Page, name: string, route: string, landmark: Landmark | null) {
+async function visitEverywhere(page: Page, name: string, route: string, landmark: Landmark) {
   for (const viewport of VIEWPORTS) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height })
     for (const colorScheme of THEMES) {
@@ -194,7 +179,12 @@ test('people-profile renders healthy in both themes at both widths', async ({ pa
   const { people: rows } = (await people.json()) as { people: { memberId: string }[] }
   const first = rows[0]
   if (!first) throw new Error('The seeded directory is empty')
-  await visitEverywhere(page, 'people-profile', liveRoute(`/people/${first.memberId}`), BLANK)
+  await visitEverywhere(
+    page,
+    'people-profile',
+    liveRoute(`/people/${first.memberId}`),
+    profileActions
+  )
   expect(problems).toEqual([])
 })
 

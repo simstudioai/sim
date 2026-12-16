@@ -106,11 +106,9 @@ async function seedBranch(tag: string) {
   return { head, lead, reports, people }
 }
 
-/** A person beside the focus: the button that moves the chart to them, named by its first line. */
+/** A person beside the focus: the button that moves the chart to them, which their name names. */
 const chartNode = (page: Page, person: ChartPerson) =>
-  page
-    .getByRole('region', { name: 'Org chart' })
-    .getByRole('button', { name: new RegExp(`^${person.name}`) })
+  page.getByRole('region', { name: 'Org chart' }).getByRole('button', { name: person.name })
 
 /** The person in focus, as the heading the chart moves keyboard focus to. */
 const focusHeading = (page: Page, person: ChartPerson) =>

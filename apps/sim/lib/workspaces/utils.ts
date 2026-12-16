@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
+import { permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'

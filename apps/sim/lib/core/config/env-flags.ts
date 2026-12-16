@@ -3,8 +3,7 @@
  * config-boundary dependencies use workspace packages or relative imports.
  */
 
-import { LICENSED_FEATURES, verifyLicenseKey } from '@sim/deployment-config/ee/license-key'
-import { LICENSE_PUBLIC_KEYS } from '@sim/deployment-config/ee/license-public-keys'
+import { LICENSED_FEATURES } from '@sim/deployment-config/ee/license-key'
 import {
   ENTERPRISE_FEATURE_KEYS,
   ENTERPRISE_FEATURES,
@@ -28,6 +27,7 @@ import {
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { isSimHostedHostname } from '@sim/utils/site'
 import { resolveCostMultiplier } from './cost-multiplier'
+import { deploymentLicense } from './deployment-license'
 import {
   readProjectedBoolean,
   readProjectedEnterpriseFeatures,
@@ -320,18 +320,6 @@ export const isSlackExtendedScopesEnabled = resolveServerSwitch(
  */
 export const isTriggerDevEnabled = isTruthyEnv(env.TRIGGER_DEV_ENABLED)
 
-/**
- * The deployment's Sim Enterprise license, checked once at load on the server
- * (see `@sim/deployment-config/ee/license-key`). Self-hosted, a licensed feature runs only when
- * this key grants it; its own flag can then switch it off but never on, and
- * `ENTERPRISE_ENABLED` no longer reaches it. The browser cannot check the key:
- * it learns the result through the deployment shape.
- */
-export const deploymentLicense =
-  typeof window === 'undefined' && env.SIM_LICENSE_KEY
-    ? verifyLicenseKey(env.SIM_LICENSE_KEY, LICENSE_PUBLIC_KEYS, new Date())
-    : null
-
 const licensedFeatures: ReadonlySet<string> = new Set(
   deploymentLicense?.valid ? deploymentLicense.claims.features : []
 )
@@ -347,7 +335,7 @@ const LICENSED_FEATURE_BY_ENV_VAR: ReadonlyMap<string, EnterpriseFeature> = new 
 
 /**
  * Reads one enterprise feature's own flag on the server. Without billing, a
- * licensed feature resolves to whether {@link deploymentLicense} grants it, which
+ * licensed feature resolves to whether the deployment's license grants it, which
  * its flag can switch off but never on; every other feature reads its flag as-is.
  */
 function readServerEnterpriseFlag(envVar: string): boolean | undefined {

@@ -22,7 +22,7 @@ import {
 import {
   ORGANIZATION_API_KEY_SCOPE_OPTIONS,
   type OrganizationApiKey,
-  type OrganizationApiKeyScope,
+  type OrganizationApiKeyScopeValue,
   organizationApiKeyScopeLabel,
   useCreateOrganizationApiKey,
   useDeleteOrganizationApiKey,
@@ -46,10 +46,10 @@ interface CreateKeyModalProps {
 function CreateKeyModal({ organizationId, onClose }: CreateKeyModalProps) {
   const create = useCreateOrganizationApiKey()
   const [name, setName] = useState('')
-  const [scopes, setScopes] = useState<OrganizationApiKeyScope[]>([])
+  const [scopes, setScopes] = useState<OrganizationApiKeyScopeValue[]>([])
   const [expiry, setExpiry] = useState<ApiKeyExpiry>('never')
   const [created, setCreated] = useState<string | null>(null)
-  const toggleScope = (scope: OrganizationApiKeyScope, checked: boolean) =>
+  const toggleScope = (scope: OrganizationApiKeyScopeValue, checked: boolean) =>
     setScopes((current) =>
       checked ? [...current, scope] : current.filter((existing) => existing !== scope)
     )

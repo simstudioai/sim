@@ -360,6 +360,9 @@ const seamHelpers: ReasonedAllowlist = {
   ...granted('Saved-token expiry captions: pure date math the credential views show', [
     'lib/credentials/expiry-label',
   ]),
+  ...granted("Hex's default workspace host, which the Hex setup form starts from", [
+    'tools/hex/utils',
+  ]),
   ...granted(
     "The viewer's integration access, which the editor's credential picker checks before Connect",
     ['hooks/use-integration-access']

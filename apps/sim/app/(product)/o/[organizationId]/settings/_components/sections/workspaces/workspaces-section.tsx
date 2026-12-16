@@ -109,14 +109,16 @@ export default function WorkspacesSection({ organization }: SettingsSectionProps
             <DataTable
               title='Workspaces'
               titleHidden
-              {...(hasMemberWorkspaces && {
-                tabs: {
-                  label: 'Workspaces shown',
-                  items: GROUPS,
-                  current: list.group,
-                  onSelect: list.setGroup,
-                },
-              })}
+              tabs={
+                hasMemberWorkspaces
+                  ? {
+                      label: 'Workspaces shown',
+                      items: GROUPS,
+                      current: list.group,
+                      onSelect: list.setGroup,
+                    }
+                  : undefined
+              }
               toolbar={
                 <SearchField
                   variant='quiet'

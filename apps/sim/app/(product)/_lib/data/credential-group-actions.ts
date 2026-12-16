@@ -34,6 +34,7 @@ import {
   useUpdateOrganizationAccounts,
 } from '@/hooks/queries/organization-accounts'
 import { useDebounce } from '@/hooks/use-debounce'
+import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 interface CredentialProviderChoice {
   key: string
@@ -147,6 +148,9 @@ export function useDatabricksConfiguration(organizationId: string, configured: b
       }
     : undefined
 }
+
+/** The workspace host the Hex setup form starts from before Hex is added. */
+export const HEX_SETUP_DEFAULT_HOST = DEFAULT_HEX_HOST
 
 /** The host Hex is connected on, once it is added; undefined until that loads. */
 export function useHexHost(organizationId: string, configured: boolean) {
