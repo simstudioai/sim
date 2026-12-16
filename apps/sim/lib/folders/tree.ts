@@ -1,36 +1,7 @@
 import type { FolderExportData } from '@/lib/workflows/operations/import-export'
-import type { FolderTreeNode, WorkflowFolder } from '@/stores/folders/types'
+import type { WorkflowFolder } from '@/stores/folders/types'
 
-export function buildFolderTree(
-  folders: Record<string, WorkflowFolder>,
-  workspaceId: string
-): FolderTreeNode[] {
-  const workspaceFolders = Object.values(folders).filter(
-    (folder) => folder.workspaceId === workspaceId
-  )
-
-  const buildTree = (parentId: string | null, level = 0): FolderTreeNode[] => {
-    return workspaceFolders
-      .filter((folder) => folder.parentId === parentId)
-      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
-      .map((folder) => ({
-        ...folder,
-        children: buildTree(folder.id, level + 1),
-        level,
-      }))
-  }
-
-  return buildTree(null)
-}
-
-export function getFolderById(
-  folders: Record<string, WorkflowFolder>,
-  folderId: string
-): WorkflowFolder | undefined {
-  return folders[folderId]
-}
-
-export function getChildFolders(
+function getChildFolders(
   folders: Record<string, WorkflowFolder>,
   parentId: string | null
 ): WorkflowFolder[] {
@@ -75,32 +46,6 @@ export function folderAncestorChain<T extends FolderAncestorNode>(
   }
 
   return chain
-}
-
-/**
- * Root-first ancestor chain as folder objects — callers need the ids (cycle checks, expanding
- * each ancestor), not just the names, which is why this is distinct from the string-returning
- * `getFolderPath` in `@/hooks/queries/utils/folder-tree`.
- */
-export function getFolderPath(
-  folders: Record<string, WorkflowFolder>,
-  folderId: string
-): WorkflowFolder[] {
-  return folderAncestorChain(folderId, (id) => folders[id])
-}
-
-/**
- * Ancestor folder names, root-first — `undefined` at the workspace root. Search
- * rows key their memo comparison on this, so the empty case must be `undefined`
- * rather than an empty array.
- */
-export function getFolderPathNames(
-  folders: Record<string, WorkflowFolder>,
-  folderId: string | null | undefined
-): string[] | undefined {
-  if (!folderId) return undefined
-  const names = getFolderPath(folders, folderId).map((folder) => folder.name)
-  return names.length > 0 ? names : undefined
 }
 
 interface CollectedWorkflow {
@@ -152,7 +97,7 @@ export function collectSelectedFolders(
   }
 
   for (const folderId of selectedFolderIds) {
-    const folder = getFolderById(folders, folderId)
+    const folder = folders[folderId]
     if (!folder) continue
     const ancestors = folderAncestorChain(folder.parentId, (id) => folders[id])
     if (ancestors.some((ancestor) => selected.has(ancestor.id))) continue

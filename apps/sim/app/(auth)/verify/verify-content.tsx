@@ -1,7 +1,7 @@
 'use client'
 
 import { Suspense } from 'react'
-import { AuthCodeEntry } from '@sim/auth-ui'
+import { AuthCodeEntry } from '@sim/emcn-auth/code-entry'
 import { POST_AUTH_REDIRECT_STORAGE_KEY } from '@/app/(auth)/auth-redirect'
 import { AuthHeader, AuthNavPrompt } from '@/app/(auth)/components'
 import VerifyLoading from '@/app/(auth)/verify/loading'
@@ -37,14 +37,14 @@ function VerificationForm({
   const isVerified = status === 'verified'
 
   return (
-    <div className='au:space-y-[var(--auth-group-gap)]'>
+    <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
       <AuthHeader
         title={isVerified ? 'Email verified' : 'Verify your email'}
         description={
           isVerified
-            ? 'Redirecting...'
+            ? 'Redirecting…'
             : !isEmailVerificationEnabled
-              ? 'Email verification is disabled. Redirecting...'
+              ? 'Email verification is disabled. Redirecting…'
               : hasEmailService
                 ? `We sent a verification code to ${email || 'your email'}`
                 : !isProduction
@@ -54,7 +54,7 @@ function VerificationForm({
       />
 
       {!isVerified && isEmailVerificationEnabled && (
-        <div className='au:space-y-[var(--auth-group-gap)]'>
+        <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
           <AuthCodeEntry
             value={otp}
             onChange={handleOtpChange}

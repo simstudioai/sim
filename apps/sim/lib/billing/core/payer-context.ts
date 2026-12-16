@@ -1,6 +1,7 @@
-import { db, dbReplica } from '@sim/db'
+import { dbReplica } from '@sim/db'
 import { member, userStats, workspace } from '@sim/db/schema'
-import { and, asc, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import type { DbClient } from '@/lib/db/types'
 
 export interface BillingBlockState {
@@ -15,24 +16,10 @@ type PayerTarget = { type: 'user'; id: string } | { type: 'organization'; id: st
 export function workspacesPaidBy(payer: PayerTarget) {
   return payer.type === 'organization'
     ? eq(workspace.organizationId, payer.id)
-    : and(eq(workspace.billedAccountUserId, payer.id), isNull(workspace.organizationId))
-}
-
-/** Finds an active workspace whose host billing identity is the requested payer. */
-export async function getUpgradeWorkspaceId(
-  target: PayerTarget,
-  executor: DbClient = db
-): Promise<string | null> {
-  const targetPredicate = workspacesPaidBy(target)
-
-  const [record] = await executor
-    .select({ id: workspace.id })
-    .from(workspace)
-    .where(and(targetPredicate, isNull(workspace.archivedAt)))
-    .orderBy(asc(workspace.createdAt), asc(workspace.id))
-    .limit(1)
-
-  return record?.id ?? null
+    : and(
+        eq(workspace.billedAccountUserId, payer.id),
+        isNull(payerOrganizationIdSql(workspace.organizationId))
+      )
 }
 
 /** Reads the organization's payer block from its owner, never from the viewer. */

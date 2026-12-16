@@ -36,14 +36,13 @@ const { inheritedEnv, worker } = await vi.hoisted(async () => {
 vi.mock('@/lib/auth', () => authMock)
 
 import { db } from '@sim/db'
-import { copilotAsyncToolCalls, copilotChats, copilotRuns, idempotencyKey } from '@sim/db/schema'
+import { copilotChats, copilotRuns, idempotencyKey } from '@sim/db/schema'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
-import { getRedisClient } from '@/lib/core/config/redis'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { admitChatTurn } from '@/lib/mothership/chat/application/admit-turn'
-import { deleteCopilotChat, softDeleteMothershipChat } from '@/lib/mothership/chat/deletion'
+import { softDeleteMothershipChat } from '@/lib/mothership/chat/deletion'
 import {
   admitHeadlessRun,
   hasStop,
@@ -127,39 +126,6 @@ describe('removing a run’s chat, owner or access stops the run', () => {
     expect(await runControl(run)).toEqual(STOPPED)
     expect(await hasStop(sibling)).toBe(false)
     expect(await runControl(sibling)).toEqual(LIVE)
-  })
-
-  it('stops a permanently deleted copilot chat’s run', async () => {
-    const ownerId = await seedUser()
-    const run = await seedRun(
-      { userId: ownerId, workspaceId: await seedWorkspace(ownerId) },
-      'copilot'
-    )
-
-    expect(await deleteCopilotChat({ chatId: run.chatId, userId: ownerId })).not.toBeNull()
-
-    await expect.poll(pushedStops).toEqual([run.streamId])
-    expect(await runControl(run)).toEqual(STOPPED)
-  })
-
-  it('cancels the client workflow a permanently deleted chat’s run started', async () => {
-    const ownerId = await seedUser()
-    const run = await seedRun(
-      { userId: ownerId, workspaceId: await seedWorkspace(ownerId) },
-      'copilot'
-    )
-    const executionId = generateId()
-    await db.insert(copilotAsyncToolCalls).values({
-      runId: run.runId,
-      toolCallId: generateId(),
-      toolName: 'run_workflow',
-      clientWorkflowExecutionId: executionId,
-      executionStartedAt: new Date(),
-    })
-
-    expect(await deleteCopilotChat({ chatId: run.chatId, userId: ownerId })).not.toBeNull()
-
-    await expect.poll(() => getRedisClient().exists(`execution:cancel:${executionId}`)).toBe(1)
   })
 
   it('still stops the run when the worker cannot take the pushed Stop', async () => {

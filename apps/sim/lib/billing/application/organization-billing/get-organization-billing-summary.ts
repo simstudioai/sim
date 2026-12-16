@@ -11,12 +11,10 @@ import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
 import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
+import { getOrganizationSubscription, getPersonalBillingSummary } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import {
-  getOrganizationBillingBlockState,
-  getUpgradeWorkspaceId,
-} from '@/lib/billing/core/payer-context'
+import { getOrganizationBillingBlockState } from '@/lib/billing/core/payer-context'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import {
   type ResolvedUsagePeriod,
   resolveSubscriptionUsagePeriodOrDefault,
@@ -48,6 +46,7 @@ export interface OrganizationBillingSummaryInput {
 
 export interface OrganizationBillingSummaryResult {
   organizationId: string
+  billingScope: 'organization' | 'personal'
   subscriptionState: 'active' | 'free' | 'lapsed'
   subscriptionPlan: string
   subscriptionStatus: string | null
@@ -63,7 +62,6 @@ export interface OrganizationBillingSummaryResult {
   billingBlocked: boolean
   billingBlockedReason: 'payment_failed' | 'dispute' | null
   blockedByOrgOwner: boolean
-  upgradeWorkspaceId: string | null
   userRole: 'admin' | 'owner'
   /** Whether a live sponsorship governs the organization now; false once it ended or continued. */
   sponsored: boolean
@@ -138,12 +136,14 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
   organizationId: (input: OrganizationBillingSummaryInput) => input.organizationId,
   async execute({ input, context }): Promise<OrganizationBillingSummaryResult> {
     const { organizationId, actorUserId, userRole } = context
+    if (!(await isTeamOrganization(organizationId, db))) {
+      return getPersonalOrganizationBillingSummary(organizationId, actorUserId, userRole)
+    }
     const [
       organizationRows,
       entitledSubscription,
       latestSubscriptionRows,
       billingStatus,
-      upgradeWorkspaceId,
       governing,
     ] = await Promise.all([
       db
@@ -170,7 +170,6 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         .orderBy(desc(subscriptionTable.periodStart), desc(subscriptionTable.id))
         .limit(1),
       getOrganizationBillingBlockState(organizationId, actorUserId, db),
-      getUpgradeWorkspaceId({ type: 'organization', id: organizationId }, db),
       // A sponsorship governs only while it is live: never an ended or continued one.
       getOrganizationBillingPolicy(db, organizationId),
     ])
@@ -238,6 +237,7 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
         : Math.max(configuredLimit, minimumBillingAmount)
     return {
       organizationId,
+      billingScope: 'organization',
       subscriptionState,
       subscriptionPlan: displayedSubscription?.plan ?? 'free',
       subscriptionStatus: displayedSubscription?.status ?? null,
@@ -251,10 +251,46 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       billingPeriodEnd:
         (billingPeriod?.end ?? displayedSubscription?.periodEnd)?.toISOString() ?? null,
       ...billingStatus,
-      upgradeWorkspaceId,
       userRole,
       sponsored: governing.policy.sponsorship !== null,
       enterpriseSelfServe,
     }
   },
 })
+
+/**
+ * A personal organization's billing is its owner's own, exactly as their personal workspaces have
+ * always been billed: their personal subscription, usage limit, credits and blocked state, read
+ * through the same summary the account billing page uses. Only the owner ever reads it, since a
+ * personal organization has no other member. A failed read throws, so it is never shown as Free.
+ */
+async function getPersonalOrganizationBillingSummary(
+  organizationId: string,
+  ownerId: string,
+  userRole: 'admin' | 'owner'
+): Promise<OrganizationBillingSummaryResult> {
+  const personal = await getPersonalBillingSummary(ownerId, dbReplica)
+  const paid = personal.isPaid
+  return {
+    organizationId,
+    billingScope: 'personal',
+    subscriptionState: paid ? 'active' : 'free',
+    subscriptionPlan: personal.plan,
+    subscriptionStatus: personal.status,
+    creditBalance: personal.creditBalance,
+    billingInterval: personal.billingInterval,
+    cancelAtPeriodEnd: personal.cancelAtPeriodEnd,
+    totalSeats: paid ? 1 : 0,
+    totalCurrentUsage: roundCurrency(personal.currentUsage),
+    totalUsageLimit: roundCurrency(personal.usageLimit),
+    /** The plan's included usage as the account page reads it: a trial's allowance while trialing. */
+    minimumBillingAmount: paid ? roundCurrency(personal.includedUsage) : 0,
+    billingPeriodEnd: personal.periodEnd?.toISOString() ?? null,
+    billingBlocked: personal.billingBlocked,
+    billingBlockedReason: personal.billingBlockedReason,
+    blockedByOrgOwner: false,
+    userRole,
+    sponsored: false,
+    enterpriseSelfServe: null,
+  }
+}

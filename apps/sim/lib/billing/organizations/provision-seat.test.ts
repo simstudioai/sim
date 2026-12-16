@@ -1,12 +1,13 @@
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
+import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
 import { billingOutboxHandlersMock } from '@sim/testing/mocks/billing-outbox-handlers.mock'
 import { billingPlanMock, billingPlanMockFns } from '@sim/testing/mocks/billing-plan.mock'
 import { billingSubscriptionSyncMock } from '@sim/testing/mocks/billing-subscription-sync.mock'
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing/mocks/database.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { outboxServiceMock } from '@sim/testing/mocks/outbox-service.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -35,6 +36,7 @@ vi.mock('@/lib/billing/enterprise-outbox', () => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/plans', () => ({
   getPlanByName: mockGetPlanByName,
@@ -48,7 +50,7 @@ vi.mock('@/lib/billing/webhooks/outbox-handlers', () => billingOutboxHandlersMoc
 
 import { ensureTeamOrganizationForAcceptance } from '@/lib/billing/organizations/provision-seat'
 
-const { mockAcquireOrganizationMutationLock } = organizationMembershipMockFns
+const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
 const mockGetOrganizationSubscription = billingCoreMockFns.mockGetOrganizationSubscription
 const mockGetHighestPriorityPersonalSubscription =
   billingPlanMockFns.mockGetHighestPriorityPersonalSubscription
@@ -76,6 +78,8 @@ function testExecutor(onSubscriptionLock: () => void = () => {}) {
   } as never
 }
 
+const ACCEPTOR = { type: 'user', userId: 'acceptor-1' } as const
+
 describe('ensureTeamOrganizationForAcceptance', () => {
   beforeEach(() => {
     resetDbChainMock()
@@ -102,6 +106,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
 
     const executor = testExecutor()
     const result = await ensureTeamOrganizationForAcceptance({
+      actor: ACCEPTOR,
       billingOwnerUserId: 'owner-1',
       workspaceOrganizationId: 'org-1',
       executor,
@@ -121,7 +126,6 @@ describe('ensureTeamOrganizationForAcceptance', () => {
             toPlan: 'team_6000',
           },
         ],
-        usageLimitUserIds: [],
       },
     })
     expect(updateCalls.value).toContainEqual(expect.objectContaining({ plan: 'team_6000' }))
@@ -139,6 +143,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
 
     await expect(
       ensureTeamOrganizationForAcceptance({
+        actor: ACCEPTOR,
         billingOwnerUserId: 'owner-1',
         workspaceOrganizationId: 'org-1',
         executor: testExecutor(),
@@ -155,6 +160,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
 
     const executor = testExecutor()
     const result = await ensureTeamOrganizationForAcceptance({
+      actor: ACCEPTOR,
       billingOwnerUserId: 'owner-1',
       workspaceOrganizationId: null,
       executor,
@@ -176,11 +182,12 @@ describe('ensureTeamOrganizationForAcceptance', () => {
     })
     mockEnsureOrganizationForTeamSubscriptionTx.mockImplementationOnce(async () => {
       lockOrder.push('organization')
-      return { referenceId: 'org-new', usageLimitUserIds: [] }
+      return { referenceId: 'org-new' }
     })
 
     const executor = testExecutor(() => lockOrder.push('subscription'))
     const result = await ensureTeamOrganizationForAcceptance({
+      actor: ACCEPTOR,
       billingOwnerUserId: 'owner-1',
       workspaceOrganizationId: null,
       executor,
@@ -205,10 +212,6 @@ describe('ensureTeamOrganizationForAcceptance', () => {
     expect(updateCalls.value).toContainEqual(
       expect.objectContaining({ plan: 'team_6000', cancelAtPeriodEnd: false })
     )
-    expect(mockEnsureOrganizationForTeamSubscriptionTx).toHaveBeenCalledWith(
-      executor,
-      expect.objectContaining({ plan: 'team_6000', referenceId: 'owner-1' })
-    )
     expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
     expect(lockOrder).toEqual(['organization', 'subscription'])
   })
@@ -221,16 +224,14 @@ describe('ensureTeamOrganizationForAcceptance', () => {
       stripeSubscriptionId: 'stripe_sub',
       cancelAtPeriodEnd: false,
     })
-    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({
-      referenceId: 'org-reused',
-      usageLimitUserIds: [],
-    })
+    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({ referenceId: 'org-reused' })
     mockAssertNoUnresolvedEnterpriseIssuance.mockRejectedValueOnce(
       new Error('Enterprise issuance is unfinished')
     )
 
     await expect(
       ensureTeamOrganizationForAcceptance({
+        actor: ACCEPTOR,
         billingOwnerUserId: 'owner-1',
         workspaceOrganizationId: null,
         executor: testExecutor(),
@@ -247,12 +248,10 @@ describe('ensureTeamOrganizationForAcceptance', () => {
       status: 'active',
       stripeSubscriptionId: 'stripe_sub',
     })
-    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({
-      referenceId: 'org-new',
-      usageLimitUserIds: [],
-    })
+    mockEnsureOrganizationForTeamSubscriptionTx.mockResolvedValue({ referenceId: 'org-new' })
 
     const result = await ensureTeamOrganizationForAcceptance({
+      actor: ACCEPTOR,
       billingOwnerUserId: 'owner-1',
       workspaceOrganizationId: null,
       executor: testExecutor(),
@@ -260,10 +259,6 @@ describe('ensureTeamOrganizationForAcceptance', () => {
     })
 
     expect(result).toEqual({ success: true, organizationId: 'org-new', fixedSeats: false })
-    expect(mockEnsureOrganizationForTeamSubscriptionTx).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ plan: 'team', referenceId: 'owner-1' })
-    )
   })
 
   it('returns upgrade-required (no downgrade) when no eligible Team tier exists', async () => {
@@ -277,6 +272,7 @@ describe('ensureTeamOrganizationForAcceptance', () => {
     mockGetPlanByName.mockReturnValue(undefined)
 
     const result = await ensureTeamOrganizationForAcceptance({
+      actor: ACCEPTOR,
       billingOwnerUserId: 'owner-1',
       workspaceOrganizationId: null,
       executor: testExecutor(),

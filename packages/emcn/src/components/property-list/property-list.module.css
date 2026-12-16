@@ -1,0 +1,70 @@
+.list,
+.rows {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+
+.list {
+  container-type: inline-size;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control);
+}
+
+.row dd {
+  overflow-wrap: anywhere;
+}
+
+.row dt,
+.row dd[data-kind="metadata"] {
+  color: var(--color-text-muted);
+}
+
+@container (width < 20rem) {
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row {
+    gap: var(--gap-item);
+  }
+}
+
+.row dd[data-kind="person"] {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+}
+
+.row :is(dt, dd) {
+  min-inline-size: 0;
+  white-space: pre-wrap;
+}
+
+.row a {
+  color: var(--color-text);
+}
+
+.row a:hover {
+  text-decoration: underline;
+}
+
+@media (pointer: coarse) {
+  .row a {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--size-touch);
+  }
+}

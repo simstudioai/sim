@@ -1,0 +1,72 @@
+/* The chart's own layout; its colors, type and strokes are registry tokens (L337). */
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+}
+
+.scale {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inset like the widget title, so the axis starts on the shared text edge. */
+.grid {
+  display: grid;
+  grid-template-columns: calc(var(--size-control-lg) + var(--gap-icon)) minmax(0, 1fr);
+  row-gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+}
+
+.scale,
+.lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.scale,
+.ticks {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+
+.plot {
+  position: relative;
+  min-inline-size: 0;
+  block-size: calc(var(--size-widget) / 2 + var(--size-control) + var(--gap-item));
+}
+
+.plot > svg {
+  position: relative;
+}
+
+.lines {
+  position: absolute;
+  inset: calc(var(--leading-sm) / 2 - var(--gap-item)) 0;
+  pointer-events: none;
+}
+
+.lines i {
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
+}
+
+.ticks {
+  grid-column: 2;
+}
+
+.ticks li {
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.tooltipPosition {
+  column-gap: var(--gap-form);
+  inline-size: min(100%, calc(var(--size-menu) * 0.75));
+  position: absolute;
+  z-index: var(--layer-raised);
+  translate: 0 calc(-50% - calc(2 * var(--gap-item)));
+  inset-block-start: 0;
+  max-inline-size: 100%;
+  pointer-events: none;
+}

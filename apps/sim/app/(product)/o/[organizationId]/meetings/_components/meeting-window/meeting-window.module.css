@@ -1,0 +1,59 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The floating window has no product chrome:
+ * its header and notices stay put, and the open view fills the rest and scrolls itself. */
+.window {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  padding-block-start: var(--padding-control);
+  gap: var(--gap-section);
+}
+.header {
+  display: grid;
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+}
+.titleRow,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+.title {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
+}
+.controls {
+  padding-inline-start: var(--padding-control);
+}
+.elapsed {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  margin-inline-start: auto;
+}
+.views {
+  display: flex;
+  padding-inline: var(--padding-control);
+}
+.panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+/* Ask stays mounted once opened, so reading the transcript keeps its draft and a running answer. */
+.panel[data-hidden] {
+  display: none;
+}

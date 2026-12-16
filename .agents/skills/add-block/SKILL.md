@@ -99,7 +99,7 @@ Before writing a subBlock type you haven't used, or a compound `condition`, `dep
 
 **Service accounts:** a plain `oauth-input` already lists existing service accounts in its picker (outside trigger mode). `credentialKind` changes both which credentials the picker lists and which connect actions it offers: `'service-account'` lists only service accounts, `'any'` lists both kinds with a connect action for each. Before writing a service-account-only picker (`credentialKind: 'service-account'`, `mode: 'basic'`, an advanced twin) or using `credentialLabels` / `allowServiceAccounts`, read `references/credentials.md` → Service-account pickers.
 
-**Deployment availability (every OAuth integration block):** a visible tools-category block with OAuth is deployment-gated through its `serviceId`. Before adding or changing an OAuth integration block, read `references/credentials.md` → OAuth deployment availability: one distinct OAuth `serviceId` per block; for browser OAuth (or a service-account path with `deploymentRequirement: 'oauth-client'`) it must resolve to an `OAUTH_CLIENT_CAPABILITIES` entry, while an independent service-account path needs none; new capabilities need env and `OAUTH_CLIENT_SETUP_FIELDS` entries, and a service with `serviceAccountProviderId` needs `bun run generate:deployment-config` (never hand-edit the generated map). Missing capability metadata is a runtime configuration error, not a reason to make the integration silently available.
+**Deployment availability (every OAuth integration block):** a visible tools-category block with OAuth is deployment-gated through its `serviceId`. Before adding or changing an OAuth integration block, read `references/credentials.md` → OAuth deployment availability: one distinct OAuth `serviceId` per block; for browser OAuth (or a service-account path with `deploymentRequirement: 'oauth-client'`) it must resolve to an `OAUTH_CLIENT_CAPABILITIES` entry, while an independent service-account path needs none; new capabilities need env entries, and a service with `serviceAccountProviderId` needs `bun run generate:deployment-config` (never hand-edit the generated map). Missing capability metadata is a runtime configuration error, not a reason to make the integration silently available.
 
 ### Credential-only successor (replacing inline secrets)
 
@@ -238,7 +238,7 @@ A V2 block replaces a V1 block that stays registered for existing workflows. The
 
 Register the block in `apps/sim/blocks/registry-maps.ts` — add the import and an entry to each map alphabetically:
 
-```typescript
+```typescript illustrative
 import { ServiceBlock, ServiceBlockMeta } from '@/blocks/blocks/{service}'
 
 export const BLOCK_REGISTRY: Record<string, BlockConfig> = {
@@ -360,7 +360,8 @@ But if the same change also adds, edits **or removes** a tool, run `bun run gene
 
 A visible integration block does require the generated integration catalog and docs to be refreshed:
 `bun run generate:tool-metadata` (only when a tool changed), `bun run generate:docs`,
-`bun run generate:deployment-config`, then `bun run check:audits`. Also run
+`bun run generate:deployment-config`, `bun run generate:platform-integration-metadata` (the
+Platform integration catalog), then `bun run check:audits`. Also run
 `bun run apps/sim/scripts/check-block-registry.ts origin/staging` (CI runs it outside `check:audits`). Commit the
 full generator output. For what each check verifies, see the `validate-integration` skill →
 Regenerate Derived Artifacts.
@@ -386,6 +387,7 @@ Regenerate Derived Artifacts.
 - [ ] If any tool was added, changed or removed alongside the block: ran `bun run generate:tool-metadata` and committed the artifacts
 - [ ] Ran `bun run generate:docs`, reviewed the generated diff, and committed the integration catalog changes
 - [ ] `bun run check:integration-catalog` passes
+- [ ] Ran `bun scripts/sync-platform-integration-metadata.ts` and committed its output; `bun run check:platform-integration-metadata` passes
 - [ ] `bun run check:docs` passes (CI gate — fails on any stale generated docs page)
 - [ ] If icon missing: asked user to provide SVG
 - [ ] If triggers exist: `triggers` config set, trigger subBlocks spread

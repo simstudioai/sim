@@ -1,11 +1,12 @@
-import { db } from '@sim/db'
-import { member, permissions, workspace } from '@sim/db/schema'
+import { permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq } from 'drizzle-orm'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { lockProjectsForResourceDepartureTx } from '@/lib/projects/resource-handoff'
 import { revokeWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 import {
@@ -40,7 +41,11 @@ export async function removeWorkspaceMemberRecord(
         .select({
           ownerId: workspace.ownerId,
           billedAccountUserId: workspace.billedAccountUserId,
-          organizationId: workspace.organizationId,
+          /**
+           * Only a team's admins inherit workspace admin, and only a team membership holds a seat:
+           * a workspace can sit in someone's personal organization while billed to another person.
+           */
+          teamOrganizationId: payerOrganizationIdSql(workspace.organizationId),
           memberUserId: workspace.memberUserId,
         })
         .from(workspace)
@@ -52,7 +57,7 @@ export async function removeWorkspaceMemberRecord(
       if (
         !workspaceRow ||
         (actor.kind === 'organization_api_key' &&
-          workspaceRow.organizationId !== actor.organizationId)
+          workspaceRow.teamOrganizationId !== actor.organizationId)
       ) {
         throw new OrchestrationError('not_found', 'Workspace not found')
       }
@@ -82,14 +87,14 @@ export async function removeWorkspaceMemberRecord(
        * replaced — while the seat reconciliation below counts rows only, so
        * that no-op could still drop the admin's organization membership.
        *
-       * Mirrored by `workspaceMemberRemovalLockReason` on the client, and by the
+       * Mirrored by the workspace teammates section's removal lock reason, and by the
        * same guard on `PATCH /api/workspaces/[id]/permissions`, which refuses to
        * re-role an organization admin for the same reason. The role is read under a
        * shared lock, so a concurrent promotion waits for this removal or is seen by it.
        */
       if (
-        workspaceRow.organizationId &&
-        (await isOrganizationAdminOrOwner(userId, workspaceRow.organizationId, tx, 'share'))
+        workspaceRow.teamOrganizationId &&
+        (await isOrganizationAdminOrOwner(userId, workspaceRow.teamOrganizationId, tx, 'share'))
       ) {
         throw new OrchestrationError(
           'validation',
@@ -128,7 +133,7 @@ export async function removeWorkspaceMemberRecord(
       return { workspaceRow, userPermission, revocation }
     }
   )
-  const organizationId = workspaceRow.organizationId
+  const organizationId = workspaceRow.teamOrganizationId
   const { ownershipTransferred } = revocation
   deliverRunStops(revocation.stoppedRuns)
 
@@ -145,13 +150,9 @@ export async function removeWorkspaceMemberRecord(
   let reconciliationPending = false
   try {
     if (organizationId && userId !== workspaceRow.billedAccountUserId) {
-      const [orgMembership] = await db
-        .select({ id: member.id })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-        .limit(1)
+      const teamMembership = await getUserTeamMembership(userId)
 
-      if (orgMembership) {
+      if (teamMembership?.organizationId === organizationId) {
         /**
          * Remove the org membership + seat only when this is the member's last
          * access to any org workspace. The remaining-access check and the
@@ -163,7 +164,11 @@ export async function removeWorkspaceMemberRecord(
         const removal = await removeUserFromOrganization({
           userId,
           organizationId,
-          memberId: orgMembership.id,
+          memberId: teamMembership.memberId,
+          actor:
+            actor.kind === 'user'
+              ? { type: 'user', userId: actor.userId }
+              : { type: 'system', name: 'Organization API key' },
           requireNoOrgWorkspaceAccess: true,
           /** Leaving a workspace must not sign the leaver out of Sim. */
           ...(spareSessionId ? { spareSessionId } : {}),

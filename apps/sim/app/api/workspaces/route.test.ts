@@ -16,18 +16,18 @@ import {
 } from '@sim/testing/mocks/workspaces-policy.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockCreateWorkspace, mockResolveRolledOutOrganizationId } = vi.hoisted(() => ({
+const { mockCreateWorkspace, mockListWorkspacesEnsuringDefault } = vi.hoisted(() => ({
   mockCreateWorkspace: vi.fn(),
-  mockResolveRolledOutOrganizationId: vi.fn(),
+  mockListWorkspacesEnsuringDefault: vi.fn(),
 }))
 
-vi.mock('@/lib/auth/session-response', () => ({
-  getActiveOrganizationId: () => null,
+vi.mock('@/lib/organizations/application/viewer-organization', () => ({
+  ensureViewerOrganization: { execute: vi.fn().mockResolvedValue('org-landing') },
 }))
 
 vi.mock('@/lib/workspaces/create', () => ({
   createWorkspace: mockCreateWorkspace,
-  defaultWorkspaceName: (userName: string) => `${userName}'s Workspace`,
+  listWorkspacesEnsuringDefault: mockListWorkspacesEnsuringDefault,
 }))
 
 vi.mock('@/lib/workspaces/member-workspaces/provision', () => ({
@@ -35,11 +35,7 @@ vi.mock('@/lib/workspaces/member-workspaces/provision', () => ({
 }))
 
 vi.mock('@/lib/workspaces/list', () => ({
-  listWorkspacesForViewer: vi.fn(),
-}))
-
-vi.mock('@/lib/navigation/resolve-app-entry', () => ({
-  resolveRolledOutOrganizationId: mockResolveRolledOutOrganizationId,
+  listWorkspacesForViewer: vi.fn().mockResolvedValue({ workspaces: [] }),
 }))
 
 vi.mock('@/lib/posthog/server', () => posthogServerMock)
@@ -48,7 +44,6 @@ vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
 
-import { listWorkspacesForViewer } from '@/lib/workspaces/list'
 import { WorkspaceOwnerMissingError } from '@/lib/workspaces/policy'
 import { GET, POST } from '@/app/api/workspaces/route'
 
@@ -71,6 +66,7 @@ describe('POST /api/workspaces capability refusal', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue({
       user: { id: 'user-1', name: 'A', email: 'a@example.com' },
+      session: { id: 'session-1' },
     })
   })
 
@@ -92,14 +88,11 @@ describe('POST /api/workspaces capability refusal', () => {
    * exists.
    */
   it('answers a default-workspace insert for a deleted user with 401', async () => {
-    mockGetSession.mockResolvedValue({ user: { id: 'user-1', name: 'Gone' } })
-    vi.mocked(listWorkspacesForViewer).mockResolvedValue({
-      workspaces: [],
-      lastActiveWorkspaceId: null,
-      pinnedWorkspaceIds: [],
-      creationPolicy: { canCreate: true, organizationId: null, billedAccountUserId: 'user-1' },
-    } as never)
-    mockCreateWorkspace.mockRejectedValue(new WorkspaceOwnerMissingError('user-1'))
+    mockGetSession.mockResolvedValue({
+      user: { id: 'user-1', name: 'Gone' },
+      session: { id: 'session-1' },
+    })
+    mockListWorkspacesEnsuringDefault.mockRejectedValue(new WorkspaceOwnerMissingError('user-1'))
 
     const response = await GET(
       createMockRequest('GET', undefined, undefined, 'http://localhost/api/workspaces?scope=active')
@@ -107,33 +100,5 @@ describe('POST /api/workspaces capability refusal', () => {
 
     expect(response.status).toBe(401)
     await expect(response.json()).resolves.toEqual({ error: 'Unauthorized' })
-  })
-})
-
-describe('GET /api/workspaces blocked viewer forwarding', () => {
-  const blockedList = {
-    workspaces: [],
-    lastActiveWorkspaceId: null,
-    pinnedWorkspaceIds: [],
-    creationPolicy: { canCreate: false },
-  }
-  const routeContext = { params: Promise.resolve({}) }
-  const listRequest = () =>
-    createMockRequest('GET', undefined, {}, 'http://localhost/api/workspaces')
-
-  beforeEach(() => {
-    mockGetSession.mockResolvedValue({
-      user: { id: 'user-1', name: 'A', email: 'a@example.com' },
-    })
-    vi.mocked(listWorkspacesForViewer).mockResolvedValue(
-      blockedList as unknown as Awaited<ReturnType<typeof listWorkspacesForViewer>>
-    )
-  })
-
-  it('still returns the list when the organization lookup fails', async () => {
-    mockResolveRolledOutOrganizationId.mockRejectedValue(new Error('down'))
-    const response = await GET(listRequest(), routeContext)
-    expect(response.status).toBe(200)
-    expect(await response.json()).not.toHaveProperty('forwardOrganizationId')
   })
 })

@@ -1,16 +1,24 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
+import {
+  getOrganizationTransferCredentialDependencies,
+  transferOrganizationOwnership,
+  transferOwnershipAndLeave,
+} from '@/lib/billing/organizations/membership'
 import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { organizationOperations } from '@/lib/organizations/application/operations'
 import {
+  reconcileSeatsAfterMemberRemoval,
   removeOrganizationMemberRecord,
   updateOrganizationMemberRecord,
 } from '@/lib/organizations/member-manager'
+import { findOrganizationMemberRecord } from '@/lib/organizations/queries'
 
 export const updateOrganizationMember = defineAuthorizedOrganizationUseCase({
   operation: organizationOperations.updateMember,
@@ -103,4 +111,81 @@ export const previewOrganizationMemberRemoval = defineAuthorizedOrganizationUseC
       input.organizationId
     ),
   }),
+})
+
+/**
+ * The owner hands the organization to another member and, when asked, leaves it in the same
+ * transaction: if leaving is refused, ownership stays where it was.
+ */
+export const transferOrganizationOwner = defineAuthorizedOrganizationUseCase({
+  operation: organizationOperations.transferOwnership,
+  authorizeResource: ({ context }) => {
+    if (context.role !== 'owner')
+      throw new OrchestrationError('forbidden', 'Only the current owner can transfer ownership')
+  },
+  async execute({
+    input,
+    context,
+    principal,
+  }: OrganizationUseCaseContext<{
+    organizationId: string
+    newOwnerUserId: string
+    alsoLeave: boolean
+  }>) {
+    const { organizationId, newOwnerUserId } = input
+    if (newOwnerUserId === context.userId)
+      throw new OrchestrationError('validation', 'New owner must differ from current owner')
+    const target = await findOrganizationMemberRecord(organizationId, newOwnerUserId)
+    if (!target)
+      throw new OrchestrationError('validation', 'Target user is not a member of this organization')
+    const newOwner = { email: target.userEmail, name: target.userName }
+    const params = { organizationId, currentOwnerUserId: context.userId, newOwnerUserId }
+
+    if (!input.alsoLeave) {
+      const transfer = await transferOrganizationOwnership(params)
+      if (!transfer.success) throw new Error(transfer.error ?? 'Failed to transfer ownership')
+      return { transfer, newOwner, left: false as const }
+    }
+
+    const { transfer, billingActions, stoppedRuns } = await transferOwnershipAndLeave({
+      ...params,
+      ...(principal.kind === 'session' ? { spareSessionId: principal.sessionId } : {}),
+    })
+    deliverRunStops(stoppedRuns)
+    const seatReduction = await reconcileSeatsAfterMemberRemoval(organizationId, context.userId)
+    return { transfer, newOwner, left: true as const, billingActions, seatReduction }
+  },
+  projectAudit: ({ input, context, result }) => [
+    {
+      action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
+      resourceType: AuditResourceType.ORGANIZATION,
+      resourceId: input.organizationId,
+      description: `Transferred ownership to ${result.newOwner.email}`,
+      metadata: {
+        targetUserId: input.newOwnerUserId,
+        targetEmail: result.newOwner.email,
+        targetName: result.newOwner.name,
+        workspacesReassigned: result.transfer.workspacesReassigned,
+        billedAccountReassigned: result.transfer.billedAccountReassigned,
+        overageMigrated: result.transfer.overageMigrated,
+        billingBlockInherited: result.transfer.billingBlockInherited,
+      },
+    },
+    ...(result.left
+      ? [
+          {
+            action: AuditAction.ORG_MEMBER_REMOVED,
+            resourceType: AuditResourceType.ORGANIZATION,
+            resourceId: input.organizationId,
+            description: 'Left the organization after transferring ownership',
+            metadata: {
+              targetUserId: context.userId,
+              wasSelfRemoval: true,
+              followedOwnershipTransfer: true,
+              seatReduction: result.seatReduction,
+            },
+          },
+        ]
+      : []),
+  ],
 })

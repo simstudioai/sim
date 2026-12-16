@@ -29,14 +29,10 @@ export function getAccessCatalogHref(
   return `${getAccessRequestsSettingsHref(scope)}${serializeSettingsSearchParams({ view: 'catalog', kind })}`
 }
 
-/** Organization links use the entry resolver so they also work outside the Search rollout. */
+/** The viewer's own request, open in its scope's Requests. */
 export function getMyAccessRequestHref(scope: AccessRequestScope, requestId: string): string {
-  const pathname =
-    scope.kind === 'workspace' ? getAccessRequestsSettingsHref(scope) : '/access-requests'
   const query = serializeSettingsSearchParams({ view: 'requests', requestId })
-  const params = new URLSearchParams(query)
-  if (scope.kind === 'organization') params.set('organizationId', scope.organizationId)
-  return `${pathname}?${params}`
+  return `${getAccessRequestsSettingsHref(scope)}${query}`
 }
 
 /** Moves requester and email links into settings without changing their selected view or scope. */
@@ -55,6 +51,20 @@ export function getLegacyAccessRequestsSettingsQuery(
     'request-page': params['request-page'],
     'request-status': params['request-status'],
   })
+}
+
+/**
+ * The organization Settings URL an old access-requests link now opens, with its requester or
+ * reviewer view carried over from the link's query.
+ */
+export function accessRequestsSettingsUrl(
+  organizationId: string,
+  query: Record<string, string | string[] | undefined>
+): string {
+  return (
+    getAccessRequestsSettingsHref({ kind: 'organization', organizationId }) +
+    getLegacyAccessRequestsSettingsQuery(query)
+  )
 }
 
 const loadReviewSearchParams = createLoader(accessReviewSearchParams)

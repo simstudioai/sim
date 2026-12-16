@@ -8,6 +8,10 @@ import {
   authorizedWorkspaceUseCaseMockFns,
 } from '@sim/testing/mocks/authorized-workspace-use-case.mock'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
@@ -16,10 +20,7 @@ import {
   organizationMemberLimitsMock,
   organizationMemberLimitsMockFns,
 } from '@sim/testing/mocks/organization-member-limits.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { outboxServiceMock, outboxServiceMockFns } from '@sim/testing/mocks/outbox-service.mock'
 import { permissionGroupLocksMock } from '@sim/testing/mocks/permission-group-locks.mock'
 import {
@@ -54,6 +55,7 @@ vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
   loadAccessRequestMembership: hoistedMocks.membership,
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock
@@ -87,7 +89,7 @@ import { PERMISSION_ACCESS_REQUEST_DECIDED_EVENT } from '@/ee/access-requests/li
 
 const mocks = {
   ...hoistedMocks,
-  organizationLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  organizationLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   enterprise: billingSubscriptionMockFns.mockIsOrganizationOnEnterprisePlan,
   group: permissionGroupsResolveMockFns.mockResolveWorkspaceGroup,
   audit: authorizedWorkspaceUseCaseMockFns.mockRecordProjectedUseCaseAuditEntries,

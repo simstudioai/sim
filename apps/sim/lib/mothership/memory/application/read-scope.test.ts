@@ -1,5 +1,5 @@
 /** @vitest-environment node */
-import { copilotChats, member, settings, user, workspace } from '@sim/db/schema'
+import { copilotChats, member, organization, settings, user, workspace } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock, setEnvFlags } from '@sim/testing'
 import { authBanMock, authBanMockFns } from '@sim/testing/mocks/auth-ban.mock'
 import {
@@ -36,6 +36,7 @@ function queueChat(mode = 'plan', membership = true) {
     { userId: 'actor', organizationId: 'org-1', workspaceId: null, type: 'mothership', mode },
   ])
   queueTableRows(member, membership ? [{ role: 'member' }] : [])
+  queueTableRows(organization, [{ id: 'org-1' }])
 }
 describe('private memory scope', () => {
   beforeEach(() => {
@@ -72,6 +73,7 @@ describe('private memory scope', () => {
       },
     ])
     queueTableRows(member, [{ role: 'member' }])
+    queueTableRows(organization, [{ id: 'org-1' }])
     expect(await readMemoryScope.execute({ principal: principal(), input })).toEqual({
       enabled: false,
       userId: 'actor',
@@ -128,6 +130,7 @@ describe('private memory scope', () => {
           billedAccountUserId: 'billing-owner',
         },
       ])
+      queueTableRows(organization, [{ id: 'canonical-org' }])
     }
     const caller = createTrustedCopilotPrincipal(
       { userId: 'actor', workspaceId: 'workspace', chatId: 'chat-1', delegationId: 'memory' },

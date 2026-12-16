@@ -15,7 +15,7 @@ import {
 
 /** Rows one import may carry; larger organizations import in several files. */
 export const PEOPLE_IMPORT_MAX_ROWS = 10_000
-export const PEOPLE_IMPORT_MAX_COLUMNS = 100
+const PEOPLE_IMPORT_MAX_COLUMNS = 100
 
 const params = z.object({ id: organizationIdSchema })
 const departmentKey = z.string().regex(PEOPLE_DEPARTMENT_KEY_PATTERN)
@@ -59,7 +59,6 @@ const personSchema = personSummarySchema.extend({
   joinedAt: z.iso.datetime().nullable(),
 })
 export type Person = z.output<typeof personSchema>
-export type PersonBody = z.input<typeof memberProfileFieldsSchema>
 
 export const listPeopleContract = defineRouteContract({
   method: 'GET',
@@ -107,7 +106,7 @@ export const listDepartmentsContract = defineRouteContract({
 })
 
 /** The most direct reports one chart request returns; larger teams page through the rest. */
-export const CHART_REPORTS_PAGE_SIZE = 50
+const CHART_REPORTS_PAGE_SIZE = 50
 
 export const getPeopleChartContract = defineRouteContract({
   method: 'GET',

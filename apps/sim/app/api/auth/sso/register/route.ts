@@ -7,8 +7,8 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { internalSsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
-import { saveSsoProvider } from '@/lib/auth/sso/application/provider-registration'
+import { ssoProviderOperations } from '@/ee/sso/lib/application/operations'
+import { saveSsoProvider } from '@/ee/sso/lib/application/provider-registration'
 
 export const POST = defineInternalJsonRoute({
   contract: ssoRegistrationContract,

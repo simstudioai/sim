@@ -34,6 +34,7 @@ import {
 } from '@/lib/mothership/auth/application-delegation'
 import { admitChatTurn } from '@/lib/mothership/chat/application/admit-turn'
 import { ChatSendSupersededError } from '@/lib/mothership/chat/application/send-superseded'
+import { settleSteeringFallback } from '@/lib/mothership/chat/application/steering-fallback'
 import {
   type AssistantImageContent,
   prepareOrganizationChatAttachments,
@@ -53,6 +54,7 @@ import {
   loadChatMcpServerIds,
   resolveOrCreateChat,
 } from '@/lib/mothership/chat/lifecycle'
+import { normalizeContexts } from '@/lib/mothership/chat/normalize-contexts'
 import { authorizeOrganizationChat } from '@/lib/mothership/chat/organization-chats'
 import { buildCopilotRequestPayload } from '@/lib/mothership/chat/payload'
 import { checkTurn, loadChatPolicy, restrictTurn } from '@/lib/mothership/chat/policy'
@@ -77,7 +79,11 @@ import { resolveMothershipModelSettings } from '@/lib/mothership/model-options'
 import { CopilotTransport } from '@/lib/mothership/observability/trace-attribute-values'
 import { TraceAttr } from '@/lib/mothership/observability/trace-attributes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
-import { createBadRequestResponse, createUnauthorizedResponse } from '@/lib/mothership/request/http'
+import {
+  createBadRequestResponse,
+  createNotFoundResponse,
+  createUnauthorizedResponse,
+} from '@/lib/mothership/request/http'
 import { durableResourceAuthoringVersion } from '@/lib/mothership/request/lifecycle/recovery-config'
 import { createSSEStream, SSE_RESPONSE_HEADERS } from '@/lib/mothership/request/lifecycle/start'
 import { startCopilotOtelRoot, withCopilotSpan } from '@/lib/mothership/request/otel'
@@ -135,6 +141,8 @@ const ChatMessageSchema = z
      a client-supplied id longer than the btree entry limit would throw there.
      A generated id is 36 chars. */
     userMessageId: z.string().max(128).optional(),
+    /** This turn is a steering message going out on its own; its disposition settles first. */
+    steeringFallback: z.boolean().optional(),
     chatId: z.string().optional(),
     workflowId: z.string().optional(),
     workspaceId: z.string().optional(),
@@ -355,21 +363,6 @@ type UnifiedChatBranch =
         messageId: string
       }) => Promise<ExecutionContext>
     })
-
-function normalizeContexts(contexts: UnifiedChatRequest['contexts']) {
-  if (!Array.isArray(contexts)) {
-    return contexts
-  }
-
-  return contexts.map((ctx) => {
-    if (ctx.kind === 'table' && ctx.currentView)
-      return { ...ctx, viewId: ctx.currentView.viewId ?? undefined }
-    if (ctx.kind !== 'blocks') return ctx
-    if (Array.isArray(ctx.blockIds) && ctx.blockIds.length > 0) return ctx
-    if (ctx.blockId) return { ...ctx, blockIds: [ctx.blockId] }
-    return ctx
-  })
-}
 
 /**
  * An MCP server tagged with `/name` stays tagged for the rest of the chat, not
@@ -672,7 +665,7 @@ async function resolveBranch(params: {
   )
 
   if (workspacePermission === null) {
-    return createBadRequestResponse('Workspace not found or access denied')
+    return createNotFoundResponse('Workspace not found or access denied')
   }
 
   return {
@@ -1025,6 +1018,35 @@ export async function handleUnifiedChatPost(req: NextRequest) {
             body.mode === 'plan'
           )
         )
+
+      /* A turn under a steering message's id is that message going out on its own
+         after its run did not apply it. The worker's disposition settles it first,
+         so the message never runs twice. */
+      if (actualChatId && currentChat && !chatIsNew && body.steeringFallback) {
+        const fallback = await settleSteeringFallback.execute({
+          principal: {
+            kind: 'session',
+            userId: authenticatedUserId,
+            sessionId: session.session.id,
+          },
+          input: { chatId: actualChatId, messageId: userMessageId },
+        })
+        if (fallback.kind !== 'send') {
+          activeOtelRoot.finish('success')
+          return NextResponse.json(
+            fallback.kind === 'applied'
+              ? {
+                  error: 'This message was already included in the response it steered.',
+                  code: 'input_applied',
+                }
+              : {
+                  error: 'A response is already in progress for this chat.',
+                  activeStreamId: fallback.streamId,
+                },
+            { status: 409 }
+          )
+        }
+      }
 
       let pendingStreamWaitMs = 0
       if (actualChatId) {

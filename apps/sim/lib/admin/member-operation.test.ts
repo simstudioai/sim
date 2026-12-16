@@ -1,7 +1,10 @@
 import { member, organization, outboxEvent, user } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
-import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
 import { organizationMemberLimitsMock } from '@sim/testing/mocks/organization-member-limits.mock'
 import {
@@ -29,7 +32,10 @@ vi.mock('@/lib/workspaces/admin-move', () => ({
   moveWorkspaceToOrganization: hoisted.moveWorkspace,
 }))
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
-  ownedAttachableWorkspacesWhere: vi.fn(() => undefined),
+  joinAttachableWorkspacesWhere: vi.fn(async () => undefined),
+}))
+vi.mock('@/lib/organizations/personal', () => ({
+  acquirePersonalOrganizationWorkspaceLocksTx: vi.fn(async () => undefined),
 }))
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 
@@ -43,7 +49,7 @@ const mocks = {
   reconcileSeats: organizationSeatsMockFns.mockReconcileOrganizationSeats,
   syncUsageLimits: billingUsageMockFns.mockSyncUsageLimitsFromSubscription,
   enqueue: outboxServiceMockFns.mockEnqueueOutboxEvent,
-  acquireOrganizationLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireOrganizationLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   ensureMembership: organizationMembershipMockFns.mockEnsureUserInOrganizationTx,
   transferMembership: organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
   recordAuditOnce: auditMockFns.mockRecordAuditOnce,
@@ -165,7 +171,9 @@ describe('durable admin member operation', () => {
   })
 
   it('checkpoints a bounded workspace batch and defers without consuming an attempt', async () => {
-    queueTableRows(member, [{ id: 'member-new', role: 'member', organizationId: 'org-new' }])
+    queueTableRows(member, [
+      { memberId: 'member-new', role: 'member', organizationId: 'org-new', kind: 'team' },
+    ])
     const checkpointPayload = vi.fn()
     const workspaceIds = Array.from({ length: 12 }, (_, index) => `workspace-${index + 1}`)
 
@@ -193,7 +201,9 @@ describe('durable admin member operation', () => {
   })
 
   it('checkpoints the active workspace before attempting its move', async () => {
-    queueTableRows(member, [{ id: 'member-new', role: 'member', organizationId: 'org-new' }])
+    queueTableRows(member, [
+      { memberId: 'member-new', role: 'member', organizationId: 'org-new', kind: 'team' },
+    ])
     mocks.moveWorkspace.mockRejectedValueOnce(new Error('Move failed'))
     const checkpointPayload = vi.fn()
 

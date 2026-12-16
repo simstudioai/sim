@@ -1,9 +1,7 @@
-import type { ComboboxOption } from '@sim/emcn'
 import {
   ORGANIZATION_USAGE_BREAKDOWN_DEFAULT_LIMIT,
   ORGANIZATION_USAGE_BREAKDOWN_MAX_LIMIT,
   type OrganizationUsageSource,
-  USAGE_WINDOW_PRESETS,
   type UsageBreakdownDimension,
   type UsageWindowPreset,
 } from '@/lib/api/contracts/organization-usage'
@@ -20,11 +18,6 @@ export const PERIOD_LABELS: Record<UsageWindowPreset, string> = {
   custom: 'Custom range',
 }
 
-export const PERIOD_OPTIONS: ComboboxOption[] = USAGE_WINDOW_PRESETS.map((preset) => ({
-  value: preset,
-  label: PERIOD_LABELS[preset],
-}))
-
 export const USAGE_OVERVIEW_TAB = 'overview' as const
 export type UsageTab =
   | typeof USAGE_OVERVIEW_TAB
@@ -39,6 +32,9 @@ export type UsageTab =
  * Activity ranks retained executions; the member, workspace, and model tabs rank
  * ledger spend. Workflow spend remains within the workspace drill-down because
  * charges from other sources do not carry workflow attribution.
+ *
+ * BYOK is withheld, not removed: its tab has nothing to show yet. Its dimension, labels, token
+ * unit and query work.
  */
 export const USAGE_TAB_ORDER: readonly UsageTab[] = [
   USAGE_OVERVIEW_TAB,
@@ -47,12 +43,6 @@ export const USAGE_TAB_ORDER: readonly UsageTab[] = [
   'member',
   'workspace',
   'model',
-  /*
-    'byok' is withheld, not removed: no usage has been recorded against a
-    bring-your-own-key provider yet, so the tab could only show its empty state.
-    Re-add it here once the ledger carries BYOK rows — the dimension, its labels,
-    its token unit, and the breakdown query all still work.
-  */
 ]
 
 export const USAGE_TAB_LABELS: Record<UsageTab, string> = {
@@ -98,19 +88,11 @@ export const EXPANDED_ROW_COUNT = ORGANIZATION_USAGE_BREAKDOWN_MAX_LIMIT
 export const DEFAULT_USAGE_PRESET = '30d' as const
 export const DEFAULT_USAGE_TAB = USAGE_OVERVIEW_TAB
 
-/**
- * The Insights chart palette, declared on each chart's root so a layer, its legend
- * dot, and its tooltip swatch resolve to one color. Muted hues in light mode and
- * soft pastels in dark mode keep dense daily series legible.
- */
-export const USAGE_PALETTE_CLASS =
-  '[--usage-workflow:#6476c7] [--usage-chat:#268967] [--usage-enrichment:#b66d99] [--usage-knowledge:#268f97] [--usage-agent:#8d68c9] [--usage-other:#77848f] [--usage-failed:#c46b6b] dark:[--usage-workflow:#a3adf7] dark:[--usage-chat:#7bdcb5] dark:[--usage-enrichment:#e9a0cc] dark:[--usage-knowledge:#6bcbd0] dark:[--usage-agent:#bd9aee] dark:[--usage-other:#8c9ba9] dark:[--usage-failed:#e69494]'
-
 /** Sim Chat's color, shared by its credit layer and the chat-runs chart. */
-export const USAGE_CHAT_COLOR = 'var(--usage-chat)'
+const USAGE_CHAT_COLOR = 'var(--usage-chat)'
 
 /** The neutral remainder, shared by the credit and outcome stacks. */
-export const USAGE_OTHER_COLOR = 'var(--usage-other)'
+const USAGE_OTHER_COLOR = 'var(--usage-other)'
 
 /**
  * The credit chart's layers, bottom-up. Each one owns a fixed color, so a layer keeps
@@ -144,3 +126,16 @@ export const USAGE_SOURCE_CATEGORY: Record<OrganizationUsageSource, UsageSourceC
   'voice-output': 'other',
   'api-tool': 'other',
 }
+
+export const ACTIVITY_DIMENSION_OPTIONS = [
+  { value: 'workspace', label: 'Workspaces' },
+  { value: 'workflow', label: 'Workflows' },
+  { value: 'member', label: 'Members' },
+  { value: 'trigger', label: 'Triggers' },
+] as const
+
+export const ACTIVITY_SORT_OPTIONS = [
+  { value: 'runs', label: 'Most runs' },
+  { value: 'failures', label: 'Most failures' },
+  { value: 'duration', label: 'Longest duration' },
+] as const

@@ -1,0 +1,97 @@
+.envFrame {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-inline-size: 0;
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.envFrame:not([data-disabled]):hover {
+  border-color: var(--color-subtle);
+}
+
+.envFrame[data-invalid] {
+  border-color: var(--color-destructive);
+}
+
+.envFrame[data-disabled] {
+  cursor: not-allowed;
+}
+
+.envInput,
+.envOverlay {
+  grid-row: 1;
+  grid-column: 1;
+  min-inline-size: 0;
+  block-size: calc(var(--size-control) - 2 * var(--stroke-border));
+  padding-inline: var(--gap-icon);
+}
+
+.envInput {
+  display: block;
+  inline-size: 100%;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--color-text);
+  outline: none;
+  scrollbar-width: none;
+}
+
+.envInput::-webkit-scrollbar,
+.envOverlay::-webkit-scrollbar {
+  display: none;
+}
+
+.envInput::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.envInput:disabled {
+  cursor: not-allowed;
+}
+
+.envOverlay {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: none;
+  pointer-events: none;
+  white-space: pre;
+}
+
+.envOverlayText {
+  min-inline-size: max-content;
+}
+
+.headers {
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(7 * var(--leading-base));
+  gap: var(--gap-icon);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.headerRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  flex: none;
+  gap: var(--gap-icon);
+}
+
+.advanced {
+  display: flex;
+  flex-direction: column;
+  padding-block-start: var(--gap-form);
+  gap: var(--gap-form);
+}
+
+.reference {
+  color: var(--color-accent);
+}

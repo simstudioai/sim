@@ -4,7 +4,7 @@ import { admin } from 'better-auth/plugins'
 import { describe, expect, it } from 'vitest'
 import { DISPOSABLE_EMAIL_ERROR_CODE } from '@/lib/auth/constants'
 import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
-import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
+import { configuredSsoPlugin } from '@/ee/sso/lib/plugin'
 
 /**
  * A real Better Auth instance wired the way `auth.ts` wires the gate, so the endpoint path each

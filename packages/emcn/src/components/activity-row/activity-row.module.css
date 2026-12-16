@@ -1,0 +1,146 @@
+/* Every value here is a registry token (styles/system.css). The activity row (L143, L329, L347):
+ * a button's inset, radius and type, the mark on the title's line, and two lines `--gap-item` apart. */
+
+.entry {
+  position: relative;
+  display: flex;
+  min-inline-size: 0;
+  border-radius: var(--radius-control);
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  flex: 1;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  padding: var(--padding-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.row[data-density="comfortable"] {
+  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
+}
+/* A non-selectable row never lights up (L347); a disabled one shows only the cursor (L449). */
+.row[data-read-only] {
+  cursor: default;
+}
+.row:disabled {
+  cursor: not-allowed;
+}
+.entry:hover:not(:has(.row:disabled, .row[data-read-only])) {
+  background: var(--color-subtle);
+}
+.row:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
+}
+
+.body {
+  display: flex;
+  align-items: start;
+  flex: 1;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+/* The mark is centered on the title's line, as a button's icon is on its label. */
+.leading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--size-icon);
+  block-size: var(--leading-base);
+}
+.leading > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.copy {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+.title {
+  display: flex;
+  min-inline-size: 0;
+  color: var(--color-text);
+}
+/* Separates the title from the detail in the row's accessible name, without taking a grid track. */
+.space {
+  position: absolute;
+  inline-size: var(--stroke-border);
+  block-size: var(--stroke-border);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: pre;
+}
+.detail,
+.meta {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.detail {
+  display: flex;
+  min-inline-size: 0;
+}
+.detail strong {
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+}
+.meta {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-icon);
+  max-inline-size: 45%;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+}
+/* A subject row drops its buttons below, wrapping them as they need, only once its mark and title
+ * would get less than `--width-sm`, rather than pushing the page wider. Until then they sit on the
+ * title's line, centered against both lines, as Invite does in the 240px org menu. */
+.row[data-read-only] {
+  flex-wrap: wrap;
+}
+.row[data-read-only] > .body {
+  flex-basis: var(--width-sm);
+}
+.row[data-read-only] > .actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+/* The "…" sits over the row's end, outside its target; the row keeps room for it (L121). */
+.entry[data-options] > .row {
+  padding-inline-end: calc(var(--size-control) + var(--padding-control));
+}
+.options {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
+  display: flex;
+  opacity: 0;
+  translate: 0 -50%;
+}
+.entry:hover .options,
+.entry:has(:focus-visible) .options,
+.options:has([aria-expanded="true"]) {
+  opacity: 1;
+}

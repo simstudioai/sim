@@ -1,4 +1,3 @@
-import type { QueryClient } from '@tanstack/react-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
@@ -20,46 +19,20 @@ import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
 
 export type { SubscriptionApiResponse }
 
-const USAGE_LIMIT_STALE_TIME = 30 * 1000
 const INVOICES_STALE_TIME = 5 * 60 * 1000
 
 interface UseSubscriptionDataOptions {
-  /** Include organization membership and role data */
-  includeOrg?: boolean
   /** Whether to enable the query (defaults to true) */
   enabled?: boolean
-  /** Override default staleTime (defaults to 30s) */
+  /** Override default staleTime (defaults to 5 minutes) */
   staleTime?: number
 }
 
-/**
- * Hook to fetch user subscription data
- * @param options - Optional configuration
- */
+/** The viewer's own billing: their personal subscription, usage and trial eligibility. */
 export function useSubscriptionData(options: UseSubscriptionDataOptions = {}) {
-  const { includeOrg = false, enabled = true, staleTime = SUBSCRIPTION_DATA_STALE_TIME } = options
+  const { enabled = true, staleTime = SUBSCRIPTION_DATA_STALE_TIME } = options
 
-  return useQuery({ ...subscriptionDataQueryOptions(includeOrg, staleTime), enabled })
-}
-
-/**
- * Prefetch the billing queries the Upgrade page gates on: the
- * organization-scoped subscription variant (`includeOrg: true`, a different
- * cache key than the credits chip's `false` variant) and the usage-limit
- * metadata. Use on hover to warm both before navigating to `/upgrade`.
- *
- * Org-scoped subscribers additionally gate on the organization-billing query,
- * which is intentionally not prewarmed here: its key depends on the resolved
- * billing organization id, which is only derivable after the subscription and
- * workspace queries land, so it cannot be warmed at hover time.
- */
-export function prefetchUpgradeBillingData(queryClient: QueryClient) {
-  queryClient.prefetchQuery(subscriptionDataQueryOptions(true))
-  queryClient.prefetchQuery({
-    queryKey: subscriptionKeys.usage(),
-    queryFn: ({ signal }) => fetchUsageLimitData(signal),
-    staleTime: USAGE_LIMIT_STALE_TIME,
-  })
+  return useQuery({ ...subscriptionDataQueryOptions(staleTime), enabled })
 }
 
 /**
@@ -132,8 +105,7 @@ export function useUpdateUsageLimit() {
     onMutate: async ({ limit }) => {
       await queryClient.cancelQueries({ queryKey: subscriptionKeys.all })
 
-      const previousSubscriptionData = queryClient.getQueryData(subscriptionKeys.user(false))
-      const previousSubscriptionDataWithOrg = queryClient.getQueryData(subscriptionKeys.user(true))
+      const previousSubscriptionData = queryClient.getQueryData(subscriptionKeys.user())
       const previousUsageData = queryClient.getQueryData(subscriptionKeys.usage())
 
       const updateSubscriptionData = (old: SubscriptionApiResponse | undefined) => {
@@ -155,11 +127,7 @@ export function useUpdateUsageLimit() {
       }
 
       queryClient.setQueryData<SubscriptionApiResponse | undefined>(
-        subscriptionKeys.user(false),
-        updateSubscriptionData
-      )
-      queryClient.setQueryData<SubscriptionApiResponse | undefined>(
-        subscriptionKeys.user(true),
+        subscriptionKeys.user(),
         updateSubscriptionData
       )
 
@@ -177,17 +145,11 @@ export function useUpdateUsageLimit() {
         }
       )
 
-      return { previousSubscriptionData, previousSubscriptionDataWithOrg, previousUsageData }
+      return { previousSubscriptionData, previousUsageData }
     },
     onError: (_err, _variables, context) => {
       if (context?.previousSubscriptionData) {
-        queryClient.setQueryData(subscriptionKeys.user(false), context.previousSubscriptionData)
-      }
-      if (context?.previousSubscriptionDataWithOrg) {
-        queryClient.setQueryData(
-          subscriptionKeys.user(true),
-          context.previousSubscriptionDataWithOrg
-        )
+        queryClient.setQueryData(subscriptionKeys.user(), context.previousSubscriptionData)
       }
       if (context?.previousUsageData) {
         queryClient.setQueryData(subscriptionKeys.usage(), context.previousUsageData)
@@ -203,21 +165,46 @@ export function useUpdateUsageLimit() {
   })
 }
 
-/**
- * Open billing portal mutation
- */
 type OpenBillingPortalParams = ContractBodyInput<typeof createBillingPortalContract>
 
-export function useOpenBillingPortal() {
-  return useMutation({
-    mutationFn: async (body: OpenBillingPortalParams) => {
-      const data = await requestJson(createBillingPortalContract, {
-        body,
-      })
+interface OpenBillingPortalVariables {
+  body: OpenBillingPortalParams
+  portalWindow: Window | null
+  onError: (error: Error) => void
+}
 
-      return data
+/**
+ * Opens the billing portal in a new tab. The tab opens before the request so a popup blocker still
+ * treats it as the viewer's click, and it reaches the portal or closes even if the page that asked
+ * has gone, so it is never stranded blank. If a blocker stops the tab, the portal takes the current
+ * tab, but only while that page is still mounted: a viewer who moved on is not pulled away.
+ */
+export function useOpenBillingPortal() {
+  const portal = useMutation({
+    mutationFn: ({ body }: OpenBillingPortalVariables) =>
+      requestJson(createBillingPortalContract, { body }),
+    onSuccess: (data, { portalWindow }) => {
+      if (portalWindow) portalWindow.location.href = data.url
+    },
+    onError: (error, { portalWindow, onError }) => {
+      portalWindow?.close()
+      onError(error)
     },
   })
+  return {
+    isPending: portal.isPending,
+    open: (body: OpenBillingPortalParams, onError: (error: Error) => void) => {
+      const portalWindow = window.open('', '_blank')
+      portal.mutate(
+        { body, portalWindow, onError },
+        {
+          onSuccess: (data) => {
+            if (!portalWindow) window.location.href = data.url
+          },
+        }
+      )
+    },
+  }
 }
 
 /**

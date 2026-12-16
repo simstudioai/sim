@@ -9,6 +9,10 @@ import {
   setEnvFlags,
 } from '@sim/testing'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingOrganizationMock,
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
@@ -25,6 +29,10 @@ import {
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
 import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
+import {
   permissionCheckMock,
   permissionCheckMockFns,
 } from '@sim/testing/mocks/permission-check.mock'
@@ -38,6 +46,8 @@ vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: hoisted.seats,
 }))
@@ -58,8 +68,8 @@ const mocks = {
   cancel: invitationsSendMockFns.mockCancelPendingInvitation,
   plan: billingSubscriptionMockFns.mockResolveOrganizationPlan,
   policy: permissionCheckMockFns.mockValidateInvitationsAllowed,
-  membership: organizationMembershipMockFns.mockGetUserOrganization,
-  lockOrg: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  membership: organizationMembershipReadMockFns.mockGetUserOrganization,
+  lockOrg: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   lockUser: organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
 }
 
@@ -165,6 +175,7 @@ describe('organization-only invitations', () => {
         organizationId,
         role: 'member',
         memberId: 'existing-member',
+        kind: 'team',
       })
       await expect(create()).rejects.toThrow(
         organizationId === 'org-target' ? 'already a member' : 'already belongs'
@@ -178,7 +189,7 @@ describe('organization-only invitations', () => {
     queueTableRows(member, [{ role: 'owner' }])
     mocks.membership
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ organizationId: 'org-other' })
+      .mockResolvedValueOnce({ organizationId: 'org-other', kind: 'team' })
     await expect(create()).rejects.toThrow('invitee joined an organization')
     expect(mocks.lockUser).toHaveBeenCalledWith(db, {
       userId: 'existing-user',

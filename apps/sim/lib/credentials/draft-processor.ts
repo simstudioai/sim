@@ -19,7 +19,6 @@ import { resumeConnectorsAfterCredentialReconnect } from '@/lib/knowledge/connec
 import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
 import { clearOAuthRefreshFailure } from '@/lib/oauth/credential-service'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
-import type { OAuthProvider } from '@/lib/oauth/types'
 import { parseProvider } from '@/lib/oauth/utils'
 
 const logger = createLogger('CredentialDraftProcessor')
@@ -243,7 +242,7 @@ export async function refuseConflictingCredentialReconnect(
 }
 
 function providerDisplayName(providerId: string): string {
-  const { baseProvider } = parseProvider(providerId as OAuthProvider)
+  const { baseProvider } = parseProvider(providerId)
   return OAUTH_PROVIDERS[baseProvider]?.name ?? 'provider'
 }
 

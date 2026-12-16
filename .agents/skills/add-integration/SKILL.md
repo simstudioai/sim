@@ -41,7 +41,7 @@ supported paths and choose the simplest supported setup for the intended user:
 | Customer-owned client credentials | Saved `service_account` credential with a client ID and secret | Internal-app eligibility, grant activation, scope syntax, token lifetime and revocation behavior |
 | API token or personal access token | Saved token service account when reusable connections are useful | Token permissions, identity verification, expiry and rotation |
 | Private key, certificate, or service-account JSON | Existing key-based service-account framework | Signing algorithm, audience, subject, tenant binding and key rotation |
-| Cloud workload identity (AWS role, Databricks/Snowflake/Entra/GCP federation) | Keyless saved credential: Sim signs a short-lived OIDC token the customer's cloud trusts. Add the provider to every table in `lib/credentials/workload-identity/audiences.ts` (`WORKLOAD_IDENTITY_PROVIDERS`, its service-account provider ID map, `WORKLOAD_IDENTITY_KEYLESS_CONFIGS`, `WORKLOAD_IDENTITY_AUDIENCES`) and to `MIXED_MODE_PROVIDERS` in `lib/credentials/application/prepare-workload-identity.ts` | Issuer and audience the provider accepts, how the trust pins the subject, token lifetime |
+| Cloud workload identity (AWS role, Databricks/Snowflake/Entra/GCP federation) | Keyless saved credential: Sim signs a short-lived OIDC token the customer's cloud trusts. Add the provider to every table in `lib/credentials/workload-identity/audiences.ts` (`WORKLOAD_IDENTITY_PROVIDERS`, its service-account provider ID map, `WORKLOAD_IDENTITY_KEYLESS_CONFIGS`, `WORKLOAD_IDENTITY_AUDIENCES`) | Issuer and audience the provider accepts, how the trust pins the subject, token lifetime |
 
 When the service supports anything beyond a pasted token, when pairing a saved credential with a
 resource selector, or when changing auth on an existing integration, read
@@ -288,7 +288,7 @@ Import the triggers from `@/triggers/{service}` and add each to `TRIGGER_REGISTR
 
 Do this for every integration that uses the shared credential picker. Before setting the block's
 `authMode` or `oauth-input.serviceId`, or adding OAuth scopes, read `references/deployment-availability.md`:
-it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` and `OAUTH_CLIENT_SETUP_FIELDS` for browser OAuth, every file a new browser OAuth provider touches (type unions, v2 provider list, refresh case, Better Auth connector and its `getUserInfo`),
+it covers `authMode` per auth type (token-only blocks may keep `AuthMode.ApiKey`), `OAUTH_CLIENT_CAPABILITIES` for browser OAuth, every file a new browser OAuth provider touches (type unions, v2 provider list, refresh case, Better Auth connector and its `getUserInfo`),
 `service-account-metadata.ts` `deploymentRequirement`, and the centralized scope system
 (`getCanonicalScopesForProvider`, `getScopesForService`). Never add a permissive fallback for
 missing capability metadata, and never hardcode scope arrays.
@@ -296,7 +296,8 @@ missing capability metadata, and never hardcode scope arrays.
 ## Step 8: Generate and Validate the Catalog
 
 Run `bun run generate:tool-metadata`, `bun run generate:docs`,
-`bun run generate:deployment-config`, then `bun run check:audits` (see the `validate-integration`
+`bun run generate:deployment-config`, `bun run generate:platform-integration-metadata` (the
+Platform integration catalog), then `bun run check:audits` (see the `validate-integration`
 skill → Regenerate Derived Artifacts for the full list and what each check verifies).
 
 The docs generator creates `apps/docs/content/docs/integrations/{service}.mdx` — one page per service carrying the block's Actions and, if it has one, its Triggers section. Never hand-edit generated pages; the only editable region is the `{/* MANUAL-CONTENT */}` block (see `scripts/README.md`).

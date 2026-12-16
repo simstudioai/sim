@@ -14,7 +14,7 @@ import type { BlockTemplate } from '@/blocks/types'
  * the integrations to render alongside the viewer in the icon cluster.
  * Includes the template's owner block whenever the viewer is not the owner.
  */
-export interface ScopedBlockTemplate extends BlockTemplate {
+interface ScopedBlockTemplate extends BlockTemplate {
   /** Block types (base form) to render alongside the viewing block in the icon cluster. */
   otherBlockTypes: readonly string[]
   /** Whether the viewing block owns this template, vs matching only via `alsoIntegrations`. */

@@ -8,11 +8,8 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { TraceSpan } from '@/lib/mothership/observability/trace-spans'
-import {
-  runControlOperations,
-  SteeringNotQueuedError,
-  steerRun,
-} from '@/lib/mothership/request/application/controls'
+import { runControlOperations } from '@/lib/mothership/request/application/controls'
+import { SteeringNotQueuedError, steerRun } from '@/lib/mothership/request/application/steer-run'
 import { withIncomingWorkerSpan } from '@/lib/mothership/request/otel'
 
 const handler = defineInternalJsonRoute({
@@ -26,7 +23,10 @@ const handler = defineInternalJsonRoute({
   errorPolicy: {
     project: (error) =>
       error instanceof SteeringNotQueuedError
-        ? internalErrorResponse(409, { ok: false, queued: false, workerStatus: error.workerStatus })
+        ? internalErrorResponse(409, {
+            error: 'No running turn accepted this message.',
+            workerStatus: error.workerStatus,
+          })
         : internalOrchestrationErrorPolicy.project(error),
   },
   mapInput: ({ body }) => body,

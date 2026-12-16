@@ -1,0 +1,37 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap-block);
+}
+.nameCell {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+}
+.summary {
+  display: none;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+  margin-block-start: var(--gap-item);
+  color: var(--color-text-muted);
+}
+.summaryDestination {
+  display: none;
+  min-inline-size: 0;
+}
+/* The breakpoints where the table hides its columns: what leaves the row joins the name's cell. */
+@container (width < 48rem) {
+  .summary {
+    display: grid;
+  }
+}
+@container (width < 30rem) {
+  .summaryDestination {
+    display: grid;
+  }
+}
+.access {
+  display: grid;
+  gap: var(--gap-icon);
+}

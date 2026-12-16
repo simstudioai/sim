@@ -73,10 +73,6 @@ vi.mock('@/lib/mothership/chat/persisted-message', () => ({
   buildPersistedUserMessage: vi.fn().mockReturnValue({ id: 'user-message' }),
 }))
 
-vi.mock('@/lib/mothership/chat/workspace-context', () => ({
-  generateWorkspaceContext: vi.fn().mockResolvedValue({}),
-}))
-
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 
 vi.mock('@/lib/mothership/entitlements', () => ({

@@ -59,7 +59,7 @@ A block that takes a secret inline keeps running for existing workflows; the sav
 version is a new block type that spreads it. Keep the successor an object literal with the picker
 written inline, because the docs generator reads the source text:
 
-```typescript
+```typescript illustrative
 export const ServiceV2Block: BlockConfig = {
   ...ServiceBlock,
   type: 'service_v2',
@@ -102,10 +102,8 @@ When adding or changing an OAuth integration block:
    Microsoft service IDs intentionally share their provider-level capability; do not add duplicate
    entries for those aliases.
 3. For a new capability, add its required client fields to `OAUTH_CLIENT_CAPABILITIES` and ensure
-   every referenced field exists in the env schema in `apps/sim/lib/core/config/env.ts`. Then add
-   the matching `text` or `secret` input modes to `OAUTH_CLIENT_SETUP_FIELDS` in
-   `packages/sim-setup/src/capability-config.ts`. The CLI catalog is exhaustively typed and checked
-   against the runtime field list; do not infer secrecy from the field name.
+   every referenced field exists in the env schema in `apps/sim/lib/core/config/env.ts`. The setup
+   CLI asks for those fields from that list: a `*_CLIENT_ID` in the clear, every other value hidden.
 4. If the canonical OAuth service declares `serviceAccountProviderId`, run
    `bun run generate:deployment-config`; this regenerates the provider-ID facts in
    `packages/deployment-config/src/service-account-providers.generated.ts`. Never hand-edit that

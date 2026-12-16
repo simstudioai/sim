@@ -1,0 +1,132 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.trigger:hover:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+  border-color: var(--color-subtle);
+}
+
+.trigger[aria-invalid="true"] {
+  border-color: var(--color-destructive);
+}
+
+.trigger:is(:disabled, [data-disabled], [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
+.value {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+.empty:not(:empty) {
+  display: block;
+  padding: var(--padding-control);
+}
+
+.inlineControl {
+  display: inline-flex;
+  min-inline-size: 0;
+}
+
+.detachedPopup {
+  inline-size: min(var(--size-popover), var(--available-width));
+}
+
+.searchField {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text-muted);
+}
+
+.searchField input {
+  flex: 1;
+  min-inline-size: 0;
+  background: transparent;
+  color: var(--color-text);
+  outline: none;
+}
+
+.searchField input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.results {
+  max-block-size: var(--size-popover);
+}
+
+.result {
+  align-items: flex-start;
+}
+
+.resultCopy {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+  overflow-wrap: anywhere;
+}
+
+.resultDetail,
+.hints {
+  color: var(--color-text-muted);
+}
+
+.resultEnter {
+  flex: none;
+  color: var(--color-text-muted);
+  visibility: hidden;
+}
+
+.result[data-highlighted] .resultEnter {
+  visibility: visible;
+}
+
+.hints {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-form);
+  padding: var(--padding-control) var(--padding-control) var(--gap-item);
+}
+
+@media (pointer: coarse) {
+  .hints,
+  .resultEnter {
+    display: none;
+  }
+}
+
+.trigger[data-empty] .value,
+.value[data-placeholder] {
+  color: var(--color-text-muted);
+}
+
+.trigger[data-block] {
+  inline-size: 100%;
+}

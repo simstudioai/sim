@@ -69,7 +69,6 @@ export const knowledgeDocumentsServiceMockFns = {
  * ```
  */
 export const knowledgeDocumentsServiceMock = {
-  KnowledgeBaseFileOwnershipError: MockKnowledgeBaseFileOwnershipError,
   ConnectorSyncDeletionGuardError: MockConnectorSyncDeletionGuardError,
   getProcessingConfig: knowledgeDocumentsServiceMockFns.mockGetProcessingConfig,
   processDocumentsWithQueue: knowledgeDocumentsServiceMockFns.mockProcessDocumentsWithQueue,

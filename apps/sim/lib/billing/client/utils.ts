@@ -1,50 +1,32 @@
-/**
- * Helper functions for subscription-related computations
- * These are pure functions that compute values from subscription data
- */
-
+import type { WorkspaceOwnerBilling } from '@/lib/api/contracts/workspaces'
 import { isMaxTier } from '@/lib/billing/plan-helpers'
 import { hasUsableSubscriptionAccess } from '@/lib/billing/subscriptions/utils'
-import type { SubscriptionData } from './types'
 
 /**
- * Get subscription status flags from subscription data
+ * What a subscription unlocks, from its billed account's plan fields. Only an active, unblocked
+ * subscription grants access.
  */
-function getSubscriptionStatus(subscriptionData: Partial<SubscriptionData> | null | undefined) {
-  return {
-    isPaid: subscriptionData?.isPaid ?? false,
-    isPro: subscriptionData?.isPro ?? false,
-    isTeam: subscriptionData?.isTeam ?? false,
-    isEnterprise: subscriptionData?.isEnterprise ?? false,
-    isOrgScoped: subscriptionData?.isOrgScoped ?? false,
-    organizationId: subscriptionData?.organizationId ?? null,
-    isFree: !(subscriptionData?.isPaid ?? false),
-    plan: subscriptionData?.plan ?? 'free',
-    status: subscriptionData?.status ?? null,
-    seats: subscriptionData?.seats ?? null,
-    metadata: subscriptionData?.metadata ?? null,
-  }
-}
-
 export function getSubscriptionAccessState(
-  subscriptionData: Partial<SubscriptionData> | null | undefined
+  subscription: Partial<WorkspaceOwnerBilling> | null | undefined
 ) {
-  const status = getSubscriptionStatus(subscriptionData)
-  const billingBlocked = Boolean(subscriptionData?.billingBlocked)
-  const hasUsablePaidAccess = hasUsableSubscriptionAccess(status.status, billingBlocked)
+  const billingBlocked = Boolean(subscription?.billingBlocked)
+  const hasUsablePaidAccess = hasUsableSubscriptionAccess(
+    subscription?.status ?? null,
+    billingBlocked
+  )
   // Team-management features (invitations, seats, roles) are available on
   // any paid subscription attached to an organization — including `pro_*`
   // plans that have been transferred to an org. Plan-name gating would
   // miss those.
   const hasUsableTeamAccess =
-    hasUsablePaidAccess && (status.isOrgScoped || status.isTeam || status.isEnterprise)
-  const hasUsableEnterpriseAccess = hasUsablePaidAccess && status.isEnterprise
+    hasUsablePaidAccess &&
+    Boolean(subscription?.isOrgScoped || subscription?.isTeam || subscription?.isEnterprise)
+  const hasUsableEnterpriseAccess = hasUsablePaidAccess && Boolean(subscription?.isEnterprise)
   // isMaxTier is the same predicate the server gates use, so a Max-gated surface
   // can never render unlocked against an API that will refuse it.
-  const hasUsableMaxAccess = hasUsablePaidAccess && isMaxTier(status.plan)
+  const hasUsableMaxAccess = hasUsablePaidAccess && isMaxTier(subscription?.plan ?? 'free')
 
   return {
-    ...status,
     billingBlocked,
     hasUsablePaidAccess,
     hasUsableTeamAccess,

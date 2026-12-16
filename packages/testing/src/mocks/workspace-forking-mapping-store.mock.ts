@@ -60,7 +60,7 @@ function resourceTypeToForkKind(resourceType: string): string | null {
 }
 
 /**
- * Controllable mock functions for `@/ee/workspace-forking/lib/mapping/mapping-store`.
+ * Controllable mock functions for `@/lib/workspace-forking/mapping/store`.
  *
  * The persistence functions (`getEdgeMappingRows`, `deleteWorkflowIdentityByIds`,
  * `seedEdgeMappings`, `upsertEdgeMappings`, `persistCopiedResourceMappings`,
@@ -151,12 +151,12 @@ export const workspaceForkingMappingStoreMockFns = {
 }
 
 /**
- * Static mock module for `@/ee/workspace-forking/lib/mapping/mapping-store`. Covers every runtime
+ * Static mock module for `@/lib/workspace-forking/mapping/store`. Covers every runtime
  * export.
  *
  * @example
  * ```ts
- * vi.mock('@/ee/workspace-forking/lib/mapping/mapping-store', () => workspaceForkingMappingStoreMock)
+ * vi.mock('@/lib/workspace-forking/mapping/store', () => workspaceForkingMappingStoreMock)
  * ```
  */
 export const workspaceForkingMappingStoreMock = {

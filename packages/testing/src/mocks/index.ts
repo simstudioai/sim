@@ -331,6 +331,10 @@ export {
   featureFlagsMock,
   featureFlagsMockFns,
 } from './feature-flags.mock'
+export {
+  featureFlagsContextMock,
+  featureFlagsContextMockFns,
+} from './feature-flags-context.mock'
 // Isolated VM mocks (for @/lib/execution/isolated-vm)
 export {
   isolatedVmMock,
@@ -415,10 +419,6 @@ export {
   MockConflictingPendingInvitationError,
   MockGrantlessInvitationError,
 } from './invitations-send.mock'
-export {
-  kbConnectorsQueriesMock,
-  kbConnectorsQueriesMockFns,
-} from './kb-connectors-queries.mock'
 export {
   knowledgeAccessScopeMock,
   knowledgeAccessScopeMockFns,
@@ -621,6 +621,10 @@ export {
   organizationMembershipMockFns,
 } from './organization-membership.mock'
 export {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from './organization-membership-read.mock'
+export {
   organizationProviderMock,
   organizationProviderMockFns,
 } from './organization-provider.mock'
@@ -632,6 +636,10 @@ export {
   outboxServiceMock,
   outboxServiceMockFns,
 } from './outbox-service.mock'
+export {
+  payerOrganizationMock,
+  payerOrganizationMockFns,
+} from './payer-organization.mock'
 export {
   MockCustomToolsNotAllowedError,
   MockIntegrationNotAllowedError,

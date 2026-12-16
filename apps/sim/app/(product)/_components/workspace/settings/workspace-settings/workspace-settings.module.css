@@ -1,0 +1,7 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The Settings tab's groups, each a Section
+ * `--gap-section` apart, as Connect's groups are (docs/platform-brief.md L379, L619). */
+.groups {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-section);
+}

@@ -1,8 +1,8 @@
 import { v2GetSsoPolicyContract, v2UpdateSsoPolicyContract } from '@/lib/api/contracts/v2/sso'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
-import { readSsoRequirement, setSsoRequirement } from '@/lib/auth/sso/application/requirement'
+import { ssoSettingsOperations } from '@/ee/sso/lib/application/operations'
+import { readSsoRequirement, setSsoRequirement } from '@/ee/sso/lib/application/requirement'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetSsoPolicyContract,

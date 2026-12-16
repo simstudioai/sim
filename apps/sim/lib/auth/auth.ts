@@ -52,7 +52,10 @@ import {
   TWO_FACTOR_ISSUER,
 } from '@/lib/auth/constants'
 import { getAuthDatabase } from '@/lib/auth/database-context'
-import { refuseDisposableAccountEmail } from '@/lib/auth/disposable-email-gate'
+import {
+  isOrganizationProvisioned,
+  refuseDisposableAccountEmail,
+} from '@/lib/auth/disposable-email-gate'
 import {
   type AuthenticationSecurityAuditSnapshot,
   captureAuthenticationSecurityAudit,
@@ -81,10 +84,6 @@ import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { getActiveOrganizationId } from '@/lib/auth/session-response'
 import { assertSignInNotLocked, clearFailedSignIns } from '@/lib/auth/sign-in-lockout'
 import { createSimAuthAdapter } from '@/lib/auth/sim-auth-adapter'
-import { admitSsoUser } from '@/lib/auth/sso/application/admit-sso-user'
-import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/lib/auth/sso/callback-email-domain'
-import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/lib/auth/sso/callback-provider'
-import { configuredSsoPlugin } from '@/lib/auth/sso/plugin'
 import { pendingSecondFactor, twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
 import {
   getTwoFactorState,
@@ -111,7 +110,10 @@ import {
   writeBillingInterval,
 } from '@/lib/billing/core/subscription'
 import { handleNewSignInAccount, handleNewUser } from '@/lib/billing/core/usage'
-import { ensureOrganizationForTeamSubscription } from '@/lib/billing/organization'
+import {
+  ensureOrganizationForTeamSubscription,
+  isTeamSubscriptionMembershipConflict,
+} from '@/lib/billing/organization'
 import { isEnterprise, isTeam } from '@/lib/billing/plan-helpers'
 import {
   didSubscriptionPriceChange,
@@ -120,6 +122,7 @@ import {
 } from '@/lib/billing/plans'
 import {
   activateSubscription,
+  BILLING_WEBHOOK_ACTOR,
   logUnresolvedStripePlan,
   sendCheckoutEmailAfterRetry,
 } from '@/lib/billing/subscriptions/activation'
@@ -199,7 +202,6 @@ import {
 import { fetchSalesforceInstanceUrl } from '@/lib/oauth/salesforce-instance.server'
 import { extractSlackTeamId, fanOutSlackTokenChain } from '@/lib/oauth/slack'
 import { getCanonicalScopesForProvider } from '@/lib/oauth/utils'
-import { joinInstanceOrganization } from '@/lib/organizations/instance-org'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
 import { capabilityRefusal } from '@/lib/permission-groups/capability-assertions'
 import {
@@ -209,6 +211,10 @@ import {
 import { captureServerEvent, getPostHogClient } from '@/lib/posthog/server'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
 import { SSO_TRUSTED_PROVIDERS } from '@/ee/sso/constants'
+import { admitSsoUser } from '@/ee/sso/lib/application/admit-sso-user'
+import { refuseSsoCallbackEmailOutsideProviderDomain } from '@/ee/sso/lib/callback-email-domain'
+import { isSsoCallbackPath, resolveSsoCallbackProviderId } from '@/ee/sso/lib/callback-provider'
+import { configuredSsoPlugin } from '@/ee/sso/lib/plugin'
 
 const logger = createLogger('Auth')
 
@@ -431,13 +437,30 @@ export const auth = betterAuth({
           }
 
           /**
-           * Places the user in the instance organization before they reach the
-           * workspace list, so their first workspace is created org-owned and
-           * org-scoped enterprise settings apply to it from the start. No-ops
-           * unless `INSTANCE_ORG_NAME` is set, and swallows its own failures so
-           * organization setup can never block a signup.
+           * Everyone belongs to an organization before they reach the workspace
+           * list, so their first workspace is created inside it. With
+           * `INSTANCE_ORG_NAME` set that is the instance organization, so
+           * org-scoped enterprise settings apply from the start; otherwise it is
+           * their own personal organization, except for an account SCIM or an
+           * SSO callback creates, which joins its team next. Neither may block a
+           * signup: a failure is logged, and the next product page they open
+           * provisions the personal organization they are still missing. The
+           * provisioning module is imported lazily to keep the billing graph out
+           * of the auth module's load path.
            */
-          await joinInstanceOrganization(user.id)
+          try {
+            const { ensureSignupOrganization } = await import(
+              '@/lib/organizations/provision-personal'
+            )
+            await ensureSignupOrganization(user.id, {
+              createPersonal: !isOrganizationProvisioned(context?.path),
+            })
+          } catch (error) {
+            logger.error('[databaseHooks.user.create.after] Failed to provision an organization', {
+              userId: user.id,
+              error,
+            })
+          }
 
           if (isHosted && user.email && user.emailVerified) {
             try {
@@ -496,12 +519,18 @@ export const auth = betterAuth({
        * discarded, and when the runs the cascade orphaned are stopped: in-flight ones at once,
        * queued ones by the outbox worker, since this module cannot load that delivery. The cleanup
        * of the chats the cascade erases is queued, delayed, before the delete instead, and a
-       * failure to queue it refuses the removal.
+       * failure to queue it refuses the removal. The personal organization, which the membership
+       * cascade would leave behind with no member, is deleted before it too, as account deletion
+       * deletes it (imported lazily to keep the organization graph out of this module's load path).
        */
       delete: {
         before: async (user) => {
           await holdAdminRemovalStops(user)
           await enqueueAdminRemovedChatCleanup(user)
+          const { deletePersonalOrganizationOfRemovedUser } = await import(
+            '@/lib/organizations/deletion'
+          )
+          await deletePersonalOrganizationOfRemovedUser(user.id)
         },
         after: async (user) => {
           await stopAdminRemovedRuns(user)
@@ -1667,11 +1696,31 @@ export const auth = betterAuth({
                 stripeSubscription: Stripe.Subscription
                 subscription: any
               }) => {
-                await activateSubscription({
-                  idempotencyKey: event.id,
-                  stripeSubscription,
-                  subscription,
-                })
+                try {
+                  await activateSubscription({
+                    idempotencyKey: event.id,
+                    stripeSubscription,
+                    subscription,
+                  })
+                } catch (error) {
+                  /**
+                   * The buyer joined a team that cannot take this subscription while it was
+                   * created: no retry can succeed, so the event is acknowledged rather than
+                   * retried forever, and left for an operator to settle.
+                   */
+                  if (!isTeamSubscriptionMembershipConflict(error)) throw error
+                  logger.error(
+                    '[onSubscriptionComplete] Team subscription buyer is in another team; acknowledged for manual handling',
+                    {
+                      manualHandlingRequired: true,
+                      subscriptionId: subscription.id,
+                      stripeSubscriptionId: stripeSubscription.id,
+                      eventId: event.id,
+                      userId: error.userId,
+                      conflictingOrganizationId: error.organizationId,
+                    }
+                  )
+                }
               },
               onSubscriptionUpdate: async ({
                 event,
@@ -1732,8 +1781,10 @@ export const auth = betterAuth({
 
                 let resolvedSubscription = subscription
                 try {
-                  resolvedSubscription =
-                    await ensureOrganizationForTeamSubscription(subscriptionForOrg)
+                  resolvedSubscription = await ensureOrganizationForTeamSubscription(
+                    subscriptionForOrg,
+                    BILLING_WEBHOOK_ACTOR
+                  )
 
                   if (isUpgradeToTeam) {
                     logger.info(
@@ -1747,6 +1798,21 @@ export const auth = betterAuth({
                     )
                   }
                 } catch (orgError) {
+                  /** As in onSubscriptionComplete: unretryable, acknowledged for manual handling. */
+                  if (isTeamSubscriptionMembershipConflict(orgError)) {
+                    logger.error(
+                      '[onSubscriptionUpdate] Team subscription buyer is in another team; acknowledged for manual handling',
+                      {
+                        manualHandlingRequired: true,
+                        subscriptionId: subscription.id,
+                        stripeSubscriptionId: stripeSubscription.id,
+                        eventId: event.id,
+                        userId: orgError.userId,
+                        conflictingOrganizationId: orgError.organizationId,
+                      }
+                    )
+                    return
+                  }
                   logger.error(
                     '[onSubscriptionUpdate] Failed to ensure organization for team subscription',
                     {

@@ -19,6 +19,7 @@ import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-per
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { Decimal, toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import type { DbOrTx } from '@/lib/db/types'
+import { requireTeamOrganization } from '@/lib/organizations/team-only'
 
 const logger = createLogger('OrgMemberLimits')
 
@@ -263,6 +264,7 @@ export async function setOrgMemberUsageLimit(
     return
   }
 
+  await requireTeamOrganization(organizationId, 'per-member usage limits', executor)
   await executor
     .insert(organizationMemberUsageLimit)
     .values({
@@ -305,6 +307,8 @@ export async function setOrgDefaultMemberUsageLimit(
   limitDollars: number | null,
   executor: DbOrTx = db
 ): Promise<void> {
+  if (limitDollars !== null)
+    await requireTeamOrganization(organizationId, 'a default member usage limit', executor)
   await executor
     .update(organization)
     .set({

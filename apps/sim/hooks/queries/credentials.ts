@@ -4,6 +4,7 @@ import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput, ContractQueryInput } from '@/lib/api/contracts'
 import {
+  addWorkspaceCredentialMembersContract,
   createCredentialDraftContract,
   createWorkspaceCredentialContract,
   deleteWorkspaceCredentialContract,
@@ -15,6 +16,7 @@ import {
   listWorkspaceCredentialMembersContract,
   removeWorkspaceCredentialMemberContract,
   type SecretUsageScope,
+  setWorkspaceCredentialMembersContract,
   updateWorkspaceCredentialContract,
   upsertWorkspaceCredentialMemberContract,
   type WorkspaceCredential,
@@ -26,7 +28,6 @@ import {
   createOrganizationCredentialDraftContract,
 } from '@/lib/api/contracts/organization-credentials'
 import { environmentKeys } from '@/hooks/queries/environment'
-import { oauthConnectionsKeys } from '@/hooks/queries/oauth/connections'
 import { personalCredentialKeys } from '@/hooks/queries/personal-credentials'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
 import { workspaceCredentialListQueryOptions } from '@/hooks/queries/utils/fetch-workspace-credentials'
@@ -112,6 +113,7 @@ export function useCreateWorkspaceCredential() {
         queryClient.invalidateQueries({
           queryKey: OAUTH_CREDENTIALS_KEY,
         }),
+        queryClient.invalidateQueries({ queryKey: environmentKeys.all }),
         invalidateSelectorQueries(queryClient),
       ]),
   })
@@ -211,6 +213,7 @@ export function useUpdateWorkspaceCredential(workspaceId?: string) {
   })
 }
 
+/** Deletes a workspace credential, disconnecting the account from every workflow that uses it. */
 export function useDeleteWorkspaceCredential(workspaceId?: string) {
   const queryClient = useQueryClient()
 
@@ -228,7 +231,6 @@ export function useDeleteWorkspaceCredential(workspaceId?: string) {
         queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: OAUTH_CREDENTIALS_KEY }),
         queryClient.invalidateQueries({ queryKey: environmentKeys.all }),
-        queryClient.invalidateQueries({ queryKey: oauthConnectionsKeys.connections() }),
         invalidateSelectorQueries(queryClient),
       ]),
   })
@@ -338,6 +340,33 @@ export function useUpsertWorkspaceCredentialMember() {
   })
 }
 
+/** Grants several people one role in one request; the result names who was refused and why. */
+export function useAddWorkspaceCredentialMembers() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (
+      payload: {
+        credentialId: string
+      } & ContractBodyInput<typeof addWorkspaceCredentialMembersContract>
+    ) =>
+      requestJson(addWorkspaceCredentialMembersContract, {
+        params: { id: payload.credentialId },
+        body: { userIds: payload.userIds, role: payload.role },
+      }),
+    onSettled: (_data, _error, variables) =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: workspaceCredentialKeys.members(variables.credentialId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: workspaceCredentialKeys.detail(variables.credentialId),
+        }),
+        invalidateSelectorQueries(queryClient),
+      ]),
+  })
+}
+
 export function useRemoveWorkspaceCredentialMember() {
   const queryClient = useQueryClient()
 
@@ -365,6 +394,35 @@ export function useRemoveWorkspaceCredentialMember() {
   })
 }
 
+/** Replaces a credential's explicit grants in one request, which applies all of them or none. */
+export function useSetWorkspaceCredentialMembers() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (
+      payload: {
+        credentialId: string
+      } & ContractBodyInput<typeof setWorkspaceCredentialMembersContract>
+    ) =>
+      requestJson(setWorkspaceCredentialMembersContract, {
+        params: { id: payload.credentialId },
+        body: { members: payload.members },
+      }),
+    onSettled: (_data, _error, variables) =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: workspaceCredentialKeys.members(variables.credentialId),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: workspaceCredentialKeys.detail(variables.credentialId),
+        }),
+        // List rows carry the viewer's own role and status, which a member change can rewrite.
+        queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.lists() }),
+        invalidateSelectorQueries(queryClient),
+      ]),
+  })
+}
+
 /**
  * Revokes the viewer's own membership of a credential. The caller navigates
  * away from a credential the viewer can no longer read, so the affected caches
@@ -383,7 +441,6 @@ export function useLeaveCredential() {
         workspaceCredentialKeys.detail(credentialId),
         OAUTH_CREDENTIALS_KEY,
         environmentKeys.all,
-        oauthConnectionsKeys.connections(),
       ]
       for (const queryKey of staleKeys) {
         queryClient.invalidateQueries({ queryKey, refetchType: 'none' })

@@ -172,7 +172,7 @@ const workflowVariableWriteSchema = z.object({
  *
  * Routes stamping this field:
  * - `apps/sim/app/api/workflows/[id]/route.ts` (GET) on `data.variables`
- * - `apps/sim/app/api/workflows/[id]/state/route.ts` (GET) on `variables`
+ * - `apps/sim/app/api/workflows/[id]/variables/route.ts` (GET) on `data`
  */
 const workflowVariableReadSchema = workflowVariableWriteSchema.extend({
   workflowId: z.string(),
@@ -211,8 +211,8 @@ export const workflowIdParamsSchema = z.object({
   id: z.string().min(1, 'Invalid workflow ID'),
 })
 
-export const workflowListQuerySchema = z.object({
-  workspaceId: z.string().min(1).optional(),
+const workflowListQuerySchema = z.object({
+  workspaceId: z.string().min(1),
   scope: workflowScopeSchema.default('active'),
 })
 
@@ -710,24 +710,6 @@ export const getWorkflowStateContract = defineRouteContract({
     schema: z.object({
       data: getWorkflowResponseDataSchema,
     }),
-  },
-})
-
-const workflowStateResponseSchema = z.object({
-  blocks: z.record(z.string(), workflowBlockStateSchema),
-  edges: z.array(workflowEdgeSchema),
-  loops: z.record(z.string(), workflowLoopSchema),
-  parallels: z.record(z.string(), workflowParallelSchema),
-  variables: z.record(z.string(), workflowVariableReadSchema),
-})
-
-export const getWorkflowNormalizedStateContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workflows/[id]/state',
-  params: workflowIdParamsSchema,
-  response: {
-    mode: 'json',
-    schema: workflowStateResponseSchema,
   },
 })
 

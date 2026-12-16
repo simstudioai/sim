@@ -1,6 +1,5 @@
 import { resolvePrincipalSubjectUserId } from '@sim/auth/principal'
 import { z } from 'zod'
-import { ORGANIZATION_SETTINGS_ITEMS } from '@/components/settings/navigation'
 import {
   type MothershipSettingsInput,
   mothershipSettingsInputSchema,
@@ -19,10 +18,9 @@ import { listWorkspaceApiKeys } from '@/lib/api-key/application/workspace-api-ke
 import { listWorkspaceByokKeys } from '@/lib/api-key/application/workspace-byok-keys'
 import { getOrganizationBillingSummary } from '@/lib/billing/application/organization-billing/get-organization-billing-summary'
 import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
-import { projectDataDrainForTool } from '@/lib/data-drains/application/tool-projection'
-import { listDataDrains } from '@/lib/data-drains/application/use-cases'
 import { isKnowledgeMemberAccessAvailable } from '@/lib/knowledge/access/availability'
 import { listSlackSearchInstallations } from '@/lib/knowledge/application/slack-search/installations'
 import { projectSlackSearchSettingsForTool } from '@/lib/knowledge/application/slack-search/settings-projection'
@@ -47,7 +45,7 @@ import {
 import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
 import { readSettingsDomains } from '@/lib/mothership/tools/server/settings-security'
 import { readSettingsSimLinks } from '@/lib/mothership/tools/server/settings-sim-links'
-import { organizationRoutes } from '@/lib/navigation/paths'
+import { organizationRoutes, WORKSPACE_API_KEYS_PATH, workspacePath } from '@/lib/navigation/paths'
 import {
   getOrganizationDataRetention,
   getOrganizationSessionPolicy,
@@ -59,7 +57,9 @@ import {
   readOrganizationSettings,
   updateOrganizationSettings,
 } from '@/lib/organizations/application/settings'
+import { getViewerOrganizationId } from '@/lib/organizations/membership-read'
 import { authorizeOrganizationSettingsSection } from '@/lib/settings/application/organization-section-access'
+import { isOrganizationSettingsSection } from '@/lib/settings/section-availability'
 import { type SettingsSection, settingsSections } from '@/lib/settings/sections'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 import {
@@ -79,6 +79,8 @@ import {
   updateWorkspaceIdentity,
   workspaceIdentityPatchSchema,
 } from '@/lib/workspaces/application/update-workspace'
+import { projectDataDrainForTool } from '@/ee/data-drains/lib/application/tool-projection'
+import { listDataDrains } from '@/ee/data-drains/lib/application/use-cases'
 
 interface SettingAdapter {
   get(context: SettingsContext): Promise<unknown>
@@ -301,6 +303,22 @@ const adapters: Record<string, SettingAdapter> = {
   },
 }
 
+/**
+ * Where an account section opens in the product: personal API keys in the viewer's most recent
+ * workspace, their own plan where they manage it, the rest in their organization's Settings.
+ */
+async function accountSetupUrl(
+  sectionId: string,
+  uiSection: string,
+  userId: string | undefined
+): Promise<string | undefined> {
+  if (sectionId === 'api-keys') return WORKSPACE_API_KEYS_PATH
+  if (!userId) return undefined
+  if (sectionId === 'billing') return personalBillingPath(userId)
+  const organizationId = await getViewerOrganizationId(userId)
+  return organizationId ? organizationRoutes(organizationId).settingsSection(uiSection) : undefined
+}
+
 async function describeSection(context: SettingsContext, section: SettingsSection) {
   if (
     context.scope === 'organization' &&
@@ -319,15 +337,14 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
       ? 'integrations'
       : section.uiSection
   if (context.scope === 'organization' && uiSection) {
-    const knownSection = ORGANIZATION_SETTINGS_ITEMS.find((item) => item.id === uiSection)
     const userId = resolvePrincipalSubjectUserId(context.principal)
     if (
-      knownSection &&
+      isOrganizationSettingsSection(uiSection) &&
       (!userId ||
         !(await authorizeOrganizationSettingsSection({
           organizationId: organizationInput(context).organizationId,
           userId,
-          section: knownSection.id,
+          section: uiSection,
         })))
     )
       return null
@@ -337,8 +354,12 @@ async function describeSection(context: SettingsContext, section: SettingsSectio
     : context.scope === 'organization'
       ? organizationRoutes(organizationInput(context).organizationId).settingsSection(uiSection)
       : context.scope === 'workspace'
-        ? `/workspace/${context.workspaceId}/settings/${uiSection}`
-        : `/account/settings/${uiSection}`
+        ? workspacePath(settingsWorkspaceId(context), `settings/${uiSection}`)
+        : await accountSetupUrl(
+            section.id,
+            uiSection,
+            resolvePrincipalSubjectUserId(context.principal)
+          )
   return {
     ...section,
     ...(setupUrl ? { setupUrl } : {}),

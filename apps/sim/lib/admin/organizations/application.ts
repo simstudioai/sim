@@ -7,27 +7,31 @@ import {
   recordAuditBatch,
 } from '@sim/audit'
 import { db, dbReplica } from '@sim/db'
-import { member, organization, subscription, user } from '@sim/db/schema'
+import { member, type OrganizationKind, organization, subscription, user } from '@sim/db/schema'
 import { slugify } from '@sim/utils/string'
 import { and, count, eq, getTableColumns, inArray, isNull, not, or } from 'drizzle-orm'
+import { toMembershipActor } from '@/lib/admin/actor'
 import {
   AdminOperationFailedError,
   type AdminUseCaseArgs,
   defineAdminUseCase,
 } from '@/lib/admin/operation'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
+import {
+  PERSONAL_ORGANIZATION_EDIT_REFUSAL,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import { toAdminOrganization } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { toAdminSubscription } from '@/lib/admin/subscriptions/views'
 import {
-  createOrganizationWithOwnerTx,
+  createOrganizationWithOwner,
   ensureOrganizationSlugAvailable,
-  OrganizationSlugInvalidError,
-  OrganizationSlugTakenError,
+  OrganizationOwnerAlreadyInTeamError,
   validateOrganizationSlugOrThrow,
 } from '@/lib/billing/organizations/create-organization'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { transferOrganizationOwnership } from '@/lib/billing/organizations/membership'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
@@ -36,35 +40,23 @@ import {
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx } from '@/lib/db/types'
 import { deleteOrganizationWebhookEndpointsTx } from '@/lib/organization-webhooks/application'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { enqueueOrganizationResourceCleanup } from '@/lib/organizations/resource-cleanup'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getOrganizationOwnerId } from '@/lib/workspaces/policy'
 
-/** Classifies the slug failures the create and update paths answer with a 400. */
-function classifySlugError(error: unknown): unknown {
-  if (error instanceof OrganizationSlugInvalidError) {
-    return new OrchestrationError(
-      'validation',
-      'Organization slug can only contain lowercase letters, numbers, hyphens, and underscores.'
-    )
-  }
-  if (error instanceof OrganizationSlugTakenError) {
-    return new OrchestrationError('validation', 'This slug is already taken')
-  }
-  return error
-}
-
 export const listAdminOrganizations = defineAdminUseCase(
   adminOrganizationOperations.list,
-  async ({ input }: AdminUseCaseArgs<AdminPageInput>) => {
-    const { limit, offset } = input
+  async ({ input }: AdminUseCaseArgs<AdminPageInput & { kind: OrganizationKind }>) => {
+    const { limit, offset, kind } = input
     const [[{ total }], organizations] = await Promise.all([
-      dbReplica.select({ total: count() }).from(organization),
+      dbReplica.select({ total: count() }).from(organization).where(eq(organization.kind, kind)),
       dbReplica
         .select({
           id: organization.id,
           name: organization.name,
           slug: organization.slug,
+          kind: organization.kind,
           logo: organization.logo,
           orgUsageLimit: organization.orgUsageLimit,
           storageUsedBytes: organization.storageUsedBytes,
@@ -72,6 +64,7 @@ export const listAdminOrganizations = defineAdminUseCase(
           updatedAt: organization.updatedAt,
         })
         .from(organization)
+        .where(eq(organization.kind, kind))
         .orderBy(organization.name)
         .limit(limit)
         .offset(offset),
@@ -88,6 +81,7 @@ export const createAdminOrganization = defineAdminUseCase(
   async ({
     input,
     request,
+    actor,
   }: AdminUseCaseArgs<{ name: string; ownerId: string; slug?: string }>) => {
     const { name, ownerId, slug: requestedSlug } = input
 
@@ -95,31 +89,26 @@ export const createAdminOrganization = defineAdminUseCase(
     if (!owner) throw new OrchestrationError('not_found', 'Owner user not found')
 
     const slug = requestedSlug?.trim() || slugify(name)
+    const recordedBy = await actor()
 
     /**
-     * The membership check runs under the owner's billing identity lock, which every membership
-     * insert takes, so of two concurrent creates for one owner the second sees the first's
-     * membership here instead of failing on the `member.user_id` unique index.
+     * The team-membership check runs under the owner's billing identity lock, which every
+     * membership insert takes, so of two concurrent creates for one owner the second is refused
+     * instead of failing on the `member.user_id` unique index. A personal organization is no
+     * obstacle: it becomes the new team in place.
      */
-    const { organizationId, memberId } = await db
-      .transaction(async (tx) => {
-        await acquireUserBillingIdentityLock(tx, ownerId)
-        const [existingMembership] = await tx
-          .select({ organizationId: member.organizationId })
-          .from(member)
-          .where(eq(member.userId, ownerId))
-          .limit(1)
-        if (existingMembership) {
-          throw new OrchestrationError(
-            'validation',
-            'User is already a member of another organization. Users can only belong to one organization at a time.'
-          )
-        }
-        return createOrganizationWithOwnerTx(tx, { ownerUserId: ownerId, name, slug })
-      })
-      .catch((error: unknown) => {
-        throw classifySlugError(error)
-      })
+    const { organizationId, memberId } = await createOrganizationWithOwner({
+      ownerUserId: ownerId,
+      name,
+      slug,
+      actor: toMembershipActor(recordedBy),
+    }).catch((error: unknown) => {
+      /** The Admin API has always answered this refusal with a 400. */
+      if (error instanceof OrganizationOwnerAlreadyInTeamError) {
+        throw new OrchestrationError('validation', error.message)
+      }
+      throw error
+    })
 
     const [createdOrg] = await db
       .select()
@@ -129,12 +118,14 @@ export const createAdminOrganization = defineAdminUseCase(
 
     recordAudit({
       workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
+      actorId: recordedBy.id,
+      actorName: recordedBy.name,
+      actorEmail: recordedBy.email,
       action: AuditAction.ORGANIZATION_CREATED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
       resourceName: name,
-      description: `Admin API created organization "${name}"`,
+      description: `Admin created organization "${name}"`,
       metadata: { slug, ownerId, memberId },
       request,
     })
@@ -173,54 +164,71 @@ export const getAdminOrganization = defineAdminUseCase(
   }
 )
 
+/**
+ * Renames an organization or changes its slug, for the v1 API and the dashboard alike. A personal
+ * organization follows its owner's account and is refused; an unchanged value writes and records
+ * nothing.
+ */
 export const updateAdminOrganization = defineAdminUseCase(
   adminOrganizationOperations.update,
   async ({
     input,
     request,
+    actor,
   }: AdminUseCaseArgs<{ organizationId: string; name?: string; slug?: string }>) => {
-    const { organizationId } = input
-    await requireAdminOrganization(organizationId)
-    if (input.name === undefined && input.slug === undefined) {
+    const { organizationId, name, slug } = input
+    await requireAdminTeamOrganization(organizationId, PERSONAL_ORGANIZATION_EDIT_REFUSAL)
+    if (name === undefined && slug === undefined) {
       throw new OrchestrationError(
         'validation',
         'No valid fields to update. Use /billing endpoint for orgUsageLimit.'
       )
     }
-
-    const updateData: Partial<typeof organization.$inferInsert> = { updatedAt: new Date() }
-    if (input.name !== undefined) updateData.name = input.name
-    if (input.slug !== undefined) {
-      const nextSlug = input.slug
-      try {
-        validateOrganizationSlugOrThrow(nextSlug)
-        await ensureOrganizationSlugAvailable({
-          slug: nextSlug,
-          excludeOrganizationId: organizationId,
-        })
-      } catch (error) {
-        throw classifySlugError(error)
-      }
-      updateData.slug = nextSlug
+    if (slug !== undefined) {
+      validateOrganizationSlugOrThrow(slug)
+      await ensureOrganizationSlugAvailable({ slug, excludeOrganizationId: organizationId })
     }
 
-    const [updated] = await db
-      .update(organization)
-      .set(updateData)
-      .where(eq(organization.id, organizationId))
-      .returning()
-
-    recordAudit({
-      workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
-      action: AuditAction.ORGANIZATION_UPDATED,
-      resourceType: AuditResourceType.ORGANIZATION,
-      resourceId: organizationId,
-      resourceName: updated.name,
-      description: `Admin API updated organization "${updated.name}"`,
-      metadata: { updatedFields: auditUpdatedFields(updateData) },
-      request,
+    const { previous, updated, changes } = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      const [current] = await tx
+        .select()
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .for('update')
+        .limit(1)
+      if (!current) throw new OrchestrationError('not_found', 'Organization not found')
+      const changed: Partial<typeof organization.$inferInsert> = {}
+      if (name !== undefined && name !== current.name) changed.name = name
+      if (slug !== undefined && slug !== current.slug) changed.slug = slug
+      if (Object.keys(changed).length === 0) {
+        return { previous: current, updated: current, changes: changed }
+      }
+      const [row] = await tx
+        .update(organization)
+        .set({ ...changed, updatedAt: new Date() })
+        .where(eq(organization.id, organizationId))
+        .returning()
+      return { previous: current, updated: row, changes: changed }
     })
+
+    const updatedFields = auditUpdatedFields(changes)
+    if (updatedFields.length > 0) {
+      const recordedBy = await actor()
+      recordAudit({
+        workspaceId: null,
+        actorId: recordedBy.id,
+        actorName: recordedBy.name,
+        actorEmail: recordedBy.email,
+        action: AuditAction.ORGANIZATION_UPDATED,
+        resourceType: AuditResourceType.ORGANIZATION,
+        resourceId: organizationId,
+        resourceName: updated.name,
+        description: `Admin updated organization "${updated.name}"`,
+        metadata: { updatedFields, previousName: previous.name, previousSlug: previous.slug },
+        request,
+      })
+    }
 
     return { data: toAdminOrganization(updated) }
   }
@@ -268,7 +276,11 @@ export const deleteAdminOrganization = defineAdminUseCase(
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
+      kind: organization.kind,
     })
+    if (existing.kind === 'personal') {
+      throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_EDIT_REFUSAL)
+    }
 
     if (confirmSlug !== existing.slug) {
       throw new OrchestrationError(
@@ -335,44 +347,37 @@ export const deleteAdminOrganization = defineAdminUseCase(
   }
 )
 
+/**
+ * Moves a team's ownership to one of its members, for the v1 API and the dashboard alike. The
+ * current owner becomes an admin and the team's workspaces are billed to the new owner.
+ */
 export const transferAdminOrganizationOwnership = defineAdminUseCase(
   adminOrganizationOperations.transferOwnership,
   async ({
     input,
     request,
+    actor,
   }: AdminUseCaseArgs<{
     organizationId: string
     newOwnerUserId: string
     currentOwnerUserId?: string
   }>) => {
     const { organizationId, newOwnerUserId } = input
-    await requireAdminOrganization(organizationId)
+    await requireAdminTeamOrganization(organizationId)
 
-    let currentOwnerUserId: string
-    if (input.currentOwnerUserId) {
-      currentOwnerUserId = input.currentOwnerUserId
-    } else {
-      const ownerUserId = await getOrganizationOwnerId(organizationId)
-      if (!ownerUserId) {
-        throw new OrchestrationError(
-          'validation',
-          'Organization has no owner; provide currentOwnerUserId explicitly to seed ownership'
-        )
-      }
-      currentOwnerUserId = ownerUserId
+    const currentOwnerUserId =
+      input.currentOwnerUserId ?? (await getOrganizationOwnerId(organizationId))
+    if (!currentOwnerUserId) {
+      throw new OrchestrationError(
+        'validation',
+        'Organization has no owner; provide currentOwnerUserId explicitly to seed ownership'
+      )
     }
-
     if (currentOwnerUserId === newOwnerUserId) {
       throw new OrchestrationError('validation', 'New owner must differ from current owner')
     }
 
-    const [newOwnerMember] = await db
-      .select({ id: member.id })
-      .from(member)
-      .innerJoin(user, eq(member.userId, user.id))
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
-      .limit(1)
-    if (!newOwnerMember) {
+    if (!(await getOrganizationMemberRole(organizationId, newOwnerUserId))) {
       throw new OrchestrationError('validation', 'Target user is not a member of this organization')
     }
 
@@ -385,13 +390,16 @@ export const transferAdminOrganizationOwnership = defineAdminUseCase(
       throw new AdminOperationFailedError(result.error ?? 'Failed to transfer ownership')
     }
 
+    const recordedBy = await actor()
     recordAudit({
       workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
+      actorId: recordedBy.id,
+      actorName: recordedBy.name,
+      actorEmail: recordedBy.email,
       action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
-      description: 'Admin API transferred organization ownership',
+      description: 'Admin transferred organization ownership',
       metadata: {
         currentOwnerUserId,
         newOwnerUserId,

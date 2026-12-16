@@ -31,6 +31,7 @@ class MockOrganizationDelegationAuthorizationError extends Error {
 /**
  * Controllable mock functions for `@/lib/core/application/organization-authorization`.
  * All are bare `vi.fn()`s (resolve `undefined`); set the membership context per test.
+ * `mockAuthorizeOrganizationAuthority` is what `defineAuthorizedOrganizationUseCase` calls.
  *
  * @example
  * ```ts

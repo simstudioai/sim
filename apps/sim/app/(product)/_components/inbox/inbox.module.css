@@ -1,0 +1,25 @@
+.inbox {
+  inline-size: min(
+    calc(var(--shell-inbox) - var(--padding-control) - var(--gap-item)),
+    calc(100vw - var(--size-control-sm))
+  );
+  padding: var(--padding-control);
+}
+.inboxHeader {
+  display: flex;
+  align-items: center;
+  padding: var(--padding-control-block) var(--padding-control);
+  gap: var(--gap-icon);
+  justify-content: space-between;
+}
+.list {
+  display: grid;
+  gap: var(--gap-item);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.empty {
+  color: var(--color-text-muted);
+  padding: var(--gap-form) var(--padding-control);
+}

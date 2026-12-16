@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
-import { AuthReadonlyInput } from '@sim/auth-ui'
+import { useId, useState } from 'react'
+import { useClipboard } from '@sim/emcn/feedback/use-clipboard'
+import { AuthReadonlyInput } from '@sim/emcn-auth/input'
 import {
   BACKUP_CODES_HINT,
   readTotpSecret,
@@ -16,27 +17,17 @@ interface SetupDetailsProps {
 
 /** The QR code, setup key and backup codes for a required enrollment, in the Auth look. */
 export function SetupDetails({ enrollment }: SetupDetailsProps) {
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const { copied, copy } = useClipboard()
+  const [copyFailed, setCopyFailed] = useState(false)
   const labelId = useId()
   const secret = readTotpSecret(enrollment.totpURI)
 
-  useEffect(() => {
-    if (copyStatus !== 'copied') return
-    const timer = setTimeout(() => setCopyStatus('idle'), 2000)
-    return () => clearTimeout(timer)
-  }, [copyStatus])
-
   const copyBackupCodes = async () => {
-    try {
-      await navigator.clipboard.writeText(enrollment.backupCodes.join('\n'))
-      setCopyStatus('copied')
-    } catch {
-      setCopyStatus('failed')
-    }
+    setCopyFailed(!(await copy(enrollment.backupCodes.join('\n'))))
   }
 
   return (
-    <div className='au:space-y-[var(--auth-group-gap)]'>
+    <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
       <div className='au:flex au:justify-center'>
         <TwoFactorQrCode
           uri={enrollment.totpURI}
@@ -44,9 +35,9 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
         />
       </div>
 
-      {secret && <AuthReadonlyInput value={secret} label='Setup key' copyLabel='Copy setup key' />}
+      {secret && <AuthReadonlyInput value={secret} label='Setup key' />}
 
-      <div className='au:space-y-2'>
+      <div className='au:flex au:flex-col au:gap-2'>
         <div className='au:flex au:items-center au:justify-between au:gap-2'>
           <span id={labelId} className='au:text-[var(--auth-primary)] au:text-control'>
             Backup codes
@@ -68,9 +59,9 @@ export function SetupDetails({ enrollment }: SetupDetailsProps) {
         </div>
         <p className='au:text-[var(--auth-secondary)] au:text-caption'>{BACKUP_CODES_HINT}</p>
         <p role='status' className='au:text-[var(--auth-secondary)] au:text-caption'>
-          {copyStatus === 'copied'
+          {copied
             ? 'Copied'
-            : copyStatus === 'failed'
+            : copyFailed
               ? 'Failed to copy. Select the codes and copy them manually.'
               : null}
         </p>

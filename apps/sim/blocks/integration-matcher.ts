@@ -1,5 +1,4 @@
 import { escapeRegExp } from '@sim/utils/string'
-import { LandingPromptStorage } from '@/lib/core/utils/browser-storage'
 import { getCanonicalBlockDisplaysByCategory } from '@/blocks/display'
 import type { BlockIcon } from '@/blocks/types'
 import { registerBlockCacheInvalidator } from '@/blocks/visibility/context'
@@ -112,29 +111,12 @@ export function mentionifyIntegrations(text: string): string {
 }
 
 /**
- * Stores a CURATED prompt (a suggested action, template, or showcase CTA — never
- * free-form user prose) for the home chat input to consume after navigation,
- * running it through {@link mentionifyIntegrations} first so its integration
- * names chip with brand icons on arrival.
- *
- * This is the single seam every curated-prompt producer that hands off via
- * {@link LandingPromptStorage} must use — it pairs the rewrite with the store so
- * a new producer cannot forget the rewrite (the regression class this guards
- * against). User-typed prose intentionally bypasses this and calls {@link LandingPromptStorage.store} directly, since
- * bare integration names in prose must never be auto-chipped (the scunthorpe
- * problem).
- */
-export function storeCuratedPrompt(prompt: string): boolean {
-  return LandingPromptStorage.store(mentionifyIntegrations(prompt))
-}
-
-/**
  * Lazily builds (once per session) and returns all known integrations sorted
  * alphabetically by display name for menu rendering. Shares the underlying
  * scan with {@link getIntegrationMatcher} so the block catalog is iterated at most
  * once per call site.
  */
-export function listIntegrations(): readonly IntegrationDescriptor[] {
+function listIntegrations(): readonly IntegrationDescriptor[] {
   if (cachedList) return cachedList
   const { byName } = getIntegrationMatcher()
   cachedList = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name))

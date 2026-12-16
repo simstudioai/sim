@@ -15,7 +15,7 @@ apps/sim/lib/webhooks/polling/
 
 ## Polling Handler (`apps/sim/lib/webhooks/polling/{service}.ts`)
 
-```typescript
+```typescript illustrative
 import { getErrorMessage } from '@sim/utils/errors'
 import { pollingIdempotency } from '@/lib/core/idempotency/service'
 import { outboundFetch } from '@/lib/core/network/outbound-fetch.server'
@@ -121,7 +121,7 @@ export const {service}PollingHandler: PollingProviderHandler = {
 
 ## Trigger Config (`apps/sim/triggers/{service}/poller.ts`)
 
-```typescript
+```typescript illustrative
 import { {Service}Icon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
 import type { TriggerConfig } from '@/triggers/types'
@@ -168,7 +168,7 @@ Then wire it into the block like any trigger (see `apps/sim/blocks/blocks/rss.ts
 
 Add to `helm/sim/values.yaml` under `cronjobs.jobs`, next to the existing polling cron jobs. Keep the indentation exact: the job key at 4 spaces and its fields at 6, or `check:cron-parity` (which parses the file line by line) does not see the job:
 
-```yaml
+```yaml illustrative
     {service}WebhookPoll:
       enabled: true
       name: {service}-webhook-poll

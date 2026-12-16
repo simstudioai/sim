@@ -252,6 +252,26 @@ export const credentialOperations = {
     }),
     'admin'
   ),
+  addMembers: defineCredentialOperation(
+    defineWorkspaceOperation({
+      id: 'credentials.members.add',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'integrations.manage',
+      principalKinds: ['session'],
+    }),
+    'admin'
+  ),
+  setMembers: defineCredentialOperation(
+    defineWorkspaceOperation({
+      id: 'credentials.members.set',
+      minimumRole: 'read',
+      workspaceApiKey: 'deny',
+      capability: 'integrations.manage',
+      principalKinds: ['session'],
+    }),
+    'admin'
+  ),
   removeMember: defineCredentialOperation(
     defineWorkspaceOperation({
       oauthScope: 'api:write',
@@ -391,10 +411,6 @@ export const credentialUserOperations = {
   ),
   leaveMembership: defineCredentialUserOperation(
     'credentials.memberships.leave',
-    'integrations.manage'
-  ),
-  listOAuthConnections: defineCredentialUserOperation(
-    'credentials.oauth_connections.list',
     'integrations.manage'
   ),
   listConnectedAccounts: defineCredentialUserOperation(

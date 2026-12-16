@@ -5,8 +5,14 @@
   "apps/sim/app/(interfaces)/chat/components/message/components/file-download.test.tsx": {
     "TS2683": 1
   },
-  "apps/sim/app/.well-known/oauth-protected-resource/api/mcp/search/organizations/[organizationId]/route.ts": {
-    "TS18048": 1
+  "apps/sim/app/(site)/credential-groups/enroll/[token]/page.test.tsx": {
+    "TS2322": 1
+  },
+  "apps/sim/app/(site)/desktop/auth/page.test.tsx": {
+    "TS2345": 1
+  },
+  "apps/sim/app/(site)/desktop/connect/page.test.tsx": {
+    "TS2345": 1
   },
   "apps/sim/app/api/auth/[...all]/route.test.ts": {
     "TS2554": 8
@@ -48,7 +54,7 @@
     "TS2554": 4
   },
   "apps/sim/app/api/billing/route.test.ts": {
-    "TS2554": 4
+    "TS2554": 1
   },
   "apps/sim/app/api/billing/update-cost/route.test.ts": {
     "TS2554": 50
@@ -130,7 +136,7 @@
   },
   "apps/sim/app/api/folders/route.test.ts": {
     "TS2352": 1,
-    "TS2554": 5
+    "TS2554": 4
   },
   "apps/sim/app/api/guardrails/mask-batch/route.test.ts": {
     "TS2554": 2
@@ -143,9 +149,6 @@
   },
   "apps/sim/app/api/invitations/[id]/resend/route.test.ts": {
     "TS2345": 1
-  },
-  "apps/sim/app/api/invitations/route.test.ts": {
-    "TS2554": 1
   },
   "apps/sim/app/api/knowledge/connectors/directory-sync/route.test.ts": {
     "TS2554": 1
@@ -197,14 +200,11 @@
   "apps/sim/app/api/mothership/chats/read/route.test.ts": {
     "TS2554": 3
   },
-  "apps/sim/app/api/mothership/events/route.test.ts": {
-    "TS2554": 10
-  },
   "apps/sim/app/api/organizations/[id]/permission-groups/[groupId]/route.test.ts": {
     "TS2550": 2
   },
   "apps/sim/app/api/organizations/route.test.ts": {
-    "TS2554": 2
+    "TS2769": 1
   },
   "apps/sim/app/api/pinned-items/route.test.ts": {
     "TS2352": 1,
@@ -409,148 +409,6 @@
   "apps/sim/app/api/workspace-events/poll/route.test.ts": {
     "TS2554": 2
   },
-  "apps/sim/app/api/workspaces/invitations/route.test.ts": {
-    "TS2322": 1,
-    "TS2554": 1
-  },
-  "apps/sim/app/api/workspaces/route.test.ts": {
-    "TS2554": 2
-  },
-  "apps/sim/app/credential-groups/enroll/[token]/page.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/app/desktop/auth/page.test.tsx": {
-    "TS2345": 1
-  },
-  "apps/sim/app/desktop/connect/page.test.tsx": {
-    "TS2345": 1
-  },
-  "apps/sim/app/o/[organizationId]/settings/components/integrations/search-source-setup.test.tsx": {
-    "TS2339": 26,
-    "TS2345": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown.test.ts": {
-    "TS2353": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/collab-streaming-integration.test.ts": {
-    "TS2353": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/collaboration/file-doc-provider.test.ts": {
-    "TS2550": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/dirty-on-open.test.ts": {
-    "TS2578": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/field-lifecycle.test.tsx": {
-    "TS2550": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/field-upload.test.tsx": {
-    "TS2322": 2,
-    "TS2550": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image-collaboration.test.tsx": {
-    "TS2345": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/image-resize.test.tsx": {
-    "TS2345": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/keymap.test.ts": {
-    "TS2345": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/link-input-rule.test.ts": {
-    "TS2554": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/list-input-rules.test.ts": {
-    "TS2339": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-paste.test.ts": {
-    "TS2739": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/markdown-storage.test.ts": {
-    "TS2339": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/rich-markdown-editor/paste-admission.test.ts": {
-    "TS2684": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/use-editable-file-conflicts.test.tsx": {
-    "TS2550": 6
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/components/knowledge-search-results/search-transitions.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/components/message-content/message-content.test.ts": {
-    "TS18048": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion.test.ts": {
-    "TS2493": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-session.test.ts": {
-    "TS2769": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/components/user-input/components/prompt-editor/use-prompt-editor.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/hooks/preview/apply-file-preview-phase.test.ts": {
-    "TS2322": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/hooks/stream/handle-resource-event.test.ts": {
-    "TS2741": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/home/hooks/use-chat.dom.test.tsx": {
-    "TS2304": 1,
-    "TS2322": 4,
-    "TS2550": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/knowledge/[id]/components/edit-connector-modal/use-connector-settings-form.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/knowledge/hooks/use-knowledge-upload.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/providers/workspace-scope-sync.test.tsx": {
-    "TS2345": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/settings/components/browser/components/password-detail/password-detail.test.tsx": {
-    "TS2322": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/settings/components/browser/components/passwords-view/passwords-view.test.tsx": {
-    "TS2322": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/settings/components/byok/byok.test.tsx": {
-    "TS2339": 4
-  },
-  "apps/sim/app/workspace/[workspaceId]/settings/components/general/components/privacy-view.test.tsx": {
-    "TS2550": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/components/table-filter/table-filter.test.tsx": {
-    "TS7017": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/hooks/use-table-event-stream.test.ts": {
-    "TS2739": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/tables/[tableId]/utils.test.ts": {
-    "TS2345": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/components/panel/components/editor/components/sub-block/components/slack-setup-wizard/slack-setup-wizard.test.tsx": {
-    "TS2339": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-node-utilities.test.tsx": {
-    "TS2339": 2,
-    "TS2739": 3
-  },
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/hooks/use-workflow-execution.test.tsx": {
-    "TS2322": 4,
-    "TS2345": 5,
-    "TS2353": 1,
-    "TS2554": 1,
-    "TS7006": 2
-  },
-  "apps/sim/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution.test.ts": {
-    "TS2739": 1
-  },
-  "apps/sim/app/workspace/[workspaceId]/w/components/workflow-diff/utils.test.ts": {
-    "TS2322": 2
-  },
   "apps/sim/background/async-execution-correlation.test.ts": {
     "TS2345": 2
   },
@@ -644,20 +502,82 @@
   "apps/sim/blocks/visibility/visibility.test.ts": {
     "TS2352": 1
   },
-  "apps/sim/components/settings/navigation.test.ts": {
-    "TS2741": 1
+  "apps/sim/components/file-viewer/rich-markdown-editor/collaboration/apply-streamed-markdown.test.ts": {
+    "TS2353": 2
   },
-  "apps/sim/components/ui/generated-password-input.test.tsx": {
-    "TS2339": 12
+  "apps/sim/components/file-viewer/rich-markdown-editor/collaboration/collab-streaming-integration.test.ts": {
+    "TS2353": 2
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/collaboration/file-doc-provider.test.ts": {
+    "TS2550": 3
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/dirty-on-open.test.ts": {
+    "TS2578": 2
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/keymap.test.ts": {
+    "TS2345": 1
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/link-input-rule.test.ts": {
+    "TS2554": 2
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/list-input-rules.test.ts": {
+    "TS2339": 1
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/markdown-paste.test.ts": {
+    "TS2739": 2
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/markdown-storage.test.ts": {
+    "TS2339": 2
+  },
+  "apps/sim/components/file-viewer/rich-markdown-editor/paste-admission.test.ts": {
+    "TS2684": 1
+  },
+  "apps/sim/components/file-viewer/use-editable-file-conflicts.test.tsx": {
+    "TS2550": 6
+  },
+  "apps/sim/components/mothership-chat/message-content/message-content.test.ts": {
+    "TS18048": 1
+  },
+  "apps/sim/components/mothership-chat/user-input/components/prompt-editor/use-prompt-editor.test.tsx": {
+    "TS2322": 1
+  },
+  "apps/sim/components/tables/hooks/use-table-event-stream.test.ts": {
+    "TS2739": 3
+  },
+  "apps/sim/components/tables/utils.test.ts": {
+    "TS2345": 3
+  },
+  "apps/sim/components/workflow-editor/hooks/use-node-utilities.test.tsx": {
+    "TS2339": 2,
+    "TS2739": 3
+  },
+  "apps/sim/components/workflow-editor/hooks/use-workflow-execution.test.tsx": {
+    "TS2322": 4,
+    "TS2345": 5,
+    "TS2353": 1,
+    "TS2554": 1,
+    "TS7006": 2
+  },
+  "apps/sim/components/workflow-editor/utils/workflow-execution.test.ts": {
+    "TS2739": 1
+  },
+  "apps/sim/components/workflow-editor/workflow-diff/utils.test.ts": {
+    "TS2322": 2
+  },
+  "apps/sim/components/workspace-forking/fork-sync/copy-reconciliation.test.ts": {
+    "TS2322": 1
+  },
+  "apps/sim/components/workspace-forking/fork-sync/use-fork-sync.test.tsx": {
+    "TS2322": 1
+  },
+  "apps/sim/components/workspace-providers/workspace-scope-sync.test.tsx": {
+    "TS2345": 1
   },
   "apps/sim/connectors/coda/coda.live.test.ts": {
     "TS2339": 1
   },
   "apps/sim/connectors/sharepoint/sharepoint.test.ts": {
     "TS2339": 4
-  },
-  "apps/sim/ee/access-control/components/group-detail.test.tsx": {
-    "TS2345": 1
   },
   "apps/sim/ee/access-control/hooks/permission-groups.test.tsx": {
     "TS2741": 3
@@ -668,6 +588,36 @@
   "apps/sim/ee/access-requests/lib/catalog.test.ts": {
     "TS2345": 1,
     "TS2740": 17
+  },
+  "apps/sim/ee/data-drains/lib/destinations/azure-blob.test.ts": {
+    "TS2345": 2,
+    "TS2352": 1
+  },
+  "apps/sim/ee/data-drains/lib/destinations/bigquery.test.ts": {
+    "TS2345": 1,
+    "TS2352": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/datadog.test.ts": {
+    "TS2352": 3,
+    "TS2493": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/gcs.test.ts": {
+    "TS2345": 1,
+    "TS2352": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/s3-transport.test.ts": {
+    "TS2322": 1,
+    "TS2739": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/s3.test.ts": {
+    "TS2345": 3
+  },
+  "apps/sim/ee/data-drains/lib/destinations/snowflake.test.ts": {
+    "TS2352": 2,
+    "TS2493": 2
+  },
+  "apps/sim/ee/data-drains/lib/destinations/webhook.test.ts": {
+    "TS2741": 7
   },
   "apps/sim/ee/scim/lib/identity/resolve-user.test.ts": {
     "TS18046": 2
@@ -680,33 +630,6 @@
   },
   "apps/sim/ee/scim/lib/reconcile/job.test.ts": {
     "TS2345": 6
-  },
-  "apps/sim/ee/sso/components/sso-settings.test.tsx": {
-    "TS2339": 2
-  },
-  "apps/sim/ee/workspace-forking/components/fork-sync/copy-reconciliation.test.ts": {
-    "TS2322": 1
-  },
-  "apps/sim/ee/workspace-forking/components/fork-sync/use-fork-sync.test.tsx": {
-    "TS2322": 1
-  },
-  "apps/sim/ee/workspace-forking/lib/copy/copy-files.test.ts": {
-    "TS2345": 1,
-    "TS2554": 1
-  },
-  "apps/sim/ee/workspace-forking/lib/copy/copy-workflows.test.ts": {
-    "TS2322": 1,
-    "TS2345": 1,
-    "TS2739": 1
-  },
-  "apps/sim/ee/workspace-forking/lib/copy/workflow-mcp-attachments.test.ts": {
-    "TS2322": 4
-  },
-  "apps/sim/ee/workspace-forking/lib/promote/promote.test.ts": {
-    "TS2322": 2
-  },
-  "apps/sim/ee/workspace-forking/lib/promote/rollback.test.ts": {
-    "TS2345": 1
   },
   "apps/sim/executor/dag/construction/edges.test.ts": {
     "TS18048": 1
@@ -814,6 +737,20 @@
   "apps/sim/executor/variables/resolvers/parallel.test.ts": {
     "TS2345": 17
   },
+  "apps/sim/hooks/knowledge/use-knowledge-upload.test.tsx": {
+    "TS2322": 1
+  },
+  "apps/sim/hooks/mothership-chat/preview/apply-file-preview-phase.test.ts": {
+    "TS2322": 3
+  },
+  "apps/sim/hooks/mothership-chat/stream/handle-resource-event.test.ts": {
+    "TS2741": 1
+  },
+  "apps/sim/hooks/mothership-chat/use-chat.dom.test.tsx": {
+    "TS2304": 1,
+    "TS2322": 2,
+    "TS2550": 1
+  },
   "apps/sim/hooks/queries/credential-groups.test.tsx": {
     "TS2741": 1
   },
@@ -839,7 +776,6 @@
     "TS2741": 1
   },
   "apps/sim/hooks/queries/tables.test.ts": {
-    "TS2339": 1,
     "TS2345": 3,
     "TS2352": 1,
     "TS2551": 4
@@ -906,9 +842,6 @@
   "apps/sim/lib/auth/principal.test.ts": {
     "TS2345": 3
   },
-  "apps/sim/lib/auth/session-hooks.test.ts": {
-    "TS2345": 9
-  },
   "apps/sim/lib/auth/session-policy.test.ts": {
     "TS2345": 2
   },
@@ -939,9 +872,6 @@
     "TS2345": 2,
     "TS2739": 16
   },
-  "apps/sim/lib/billing/organization.test.ts": {
-    "TS2345": 1
-  },
   "apps/sim/lib/billing/organizations/lock-order.test.ts": {
     "TS2345": 2,
     "TS2352": 1,
@@ -956,9 +886,6 @@
   },
   "apps/sim/lib/billing/webhooks/outbox-handlers.test.ts": {
     "TS2739": 4
-  },
-  "apps/sim/lib/billing/workspace-permissions.test.ts": {
-    "TS2741": 1
   },
   "apps/sim/lib/catalog/application/reads.test.ts": {
     "TS2345": 1
@@ -1080,9 +1007,6 @@
   "apps/sim/lib/credential-groups/oauth.test.ts": {
     "TS2345": 8
   },
-  "apps/sim/lib/credential-groups/organization-account-options.test.ts": {
-    "TS18048": 1
-  },
   "apps/sim/lib/credential-groups/organization-provider-setup.test.ts": {
     "TS2345": 5,
     "TS2769": 1
@@ -1121,41 +1045,8 @@
     "TS2352": 2,
     "TS2493": 2
   },
-  "apps/sim/lib/credentials/secret-mount-options.test.ts": {
-    "TS2322": 1
-  },
   "apps/sim/lib/custom-tools/application/use-cases.test.ts": {
     "TS2322": 2
-  },
-  "apps/sim/lib/data-drains/destinations/azure-blob.test.ts": {
-    "TS2345": 2,
-    "TS2352": 1
-  },
-  "apps/sim/lib/data-drains/destinations/bigquery.test.ts": {
-    "TS2345": 1,
-    "TS2352": 2
-  },
-  "apps/sim/lib/data-drains/destinations/datadog.test.ts": {
-    "TS2352": 3,
-    "TS2493": 2
-  },
-  "apps/sim/lib/data-drains/destinations/gcs.test.ts": {
-    "TS2345": 1,
-    "TS2352": 3
-  },
-  "apps/sim/lib/data-drains/destinations/s3-transport.test.ts": {
-    "TS2322": 1,
-    "TS2739": 3
-  },
-  "apps/sim/lib/data-drains/destinations/s3.test.ts": {
-    "TS2345": 3
-  },
-  "apps/sim/lib/data-drains/destinations/snowflake.test.ts": {
-    "TS2352": 2,
-    "TS2493": 2
-  },
-  "apps/sim/lib/data-drains/destinations/webhook.test.ts": {
-    "TS2741": 7
   },
   "apps/sim/lib/desktop/preferences-loading.test.ts": {
     "TS2550": 1,
@@ -1887,10 +1778,6 @@
   "apps/sim/lib/selectors/server/integration-access.test.ts": {
     "TS2345": 2
   },
-  "apps/sim/lib/settings/application/workspace-section-access.test.ts": {
-    "TS2345": 1,
-    "TS2739": 3
-  },
   "apps/sim/lib/sim-search/live/application.test.ts": {
     "TS2345": 1,
     "TS2353": 1
@@ -2271,6 +2158,24 @@
   "apps/sim/lib/workspace-files/search/repository.test.ts": {
     "TS2493": 1,
     "TS2550": 1
+  },
+  "apps/sim/lib/workspace-forking/copy/files.test.ts": {
+    "TS2345": 1,
+    "TS2554": 1
+  },
+  "apps/sim/lib/workspace-forking/copy/workflow-mcp-attachments.test.ts": {
+    "TS2322": 4
+  },
+  "apps/sim/lib/workspace-forking/copy/workflows.test.ts": {
+    "TS2322": 1,
+    "TS2345": 1,
+    "TS2739": 1
+  },
+  "apps/sim/lib/workspace-forking/promote/promote.test.ts": {
+    "TS2322": 2
+  },
+  "apps/sim/lib/workspace-forking/promote/rollback.test.ts": {
+    "TS2345": 1
   },
   "apps/sim/lib/workspaces/application/manage-permissions.test.ts": {
     "TS2345": 1

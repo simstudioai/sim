@@ -87,11 +87,8 @@ import type {
   StreamEvent,
   StreamingContext,
 } from '@/lib/mothership/request/types'
-import {
-  createTurnModel,
-  reduceEvent,
-} from '@/app/workspace/[workspaceId]/home/hooks/stream/turn-model'
 import { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
+import { createTurnModel, reduceEvent } from '@/hooks/mothership-chat/stream/turn-model'
 
 const {
   mockUpsertAsyncToolCall: upsertAsyncToolCall,
@@ -2591,6 +2588,20 @@ describe('sse-handlers tool lifecycle', () => {
     expect(context.completionStatus).toBe(MothershipStreamV1CompletionStatus.complete)
     expect(context.streamComplete).toBe(true)
     expect(context.errors).toEqual(['subagent build failed'])
+  })
+
+  it('notes when the worker refuses a turn because a run already applied its message', async () => {
+    await sseHandlers.error(
+      {
+        type: MothershipStreamV1EventType.error,
+        payload: { code: 'input_applied', message: 'Already included.' },
+      } satisfies StreamEvent,
+      context,
+      execContext,
+      { interactive: false, timeout: 1000 }
+    )
+
+    expect(context.inputApplied).toBe(true)
   })
 
   it('records the worker error copy the live view showed, not its diagnostic message', async () => {

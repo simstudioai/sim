@@ -129,6 +129,7 @@ describe('organization member managers', () => {
     mocks.external.mockResolvedValue({
       success: false,
       error: 'User is an organization member',
+      errorCode: 'conflict',
       stoppedRuns: [],
     })
 

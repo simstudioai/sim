@@ -6,6 +6,7 @@ import {
   resetEnvFlagsMock,
   setEnvFlags,
 } from '@sim/testing'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import {
   billingSubscriptionMock,
   billingSubscriptionMockFns,
@@ -19,6 +20,10 @@ import {
   organizationMembershipMock,
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import {
   organizationSeatsMock,
   organizationSeatsMockFns,
@@ -41,6 +46,8 @@ const {
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/organizations/provision-seat', () => ({
   ensureTeamOrganizationForAcceptance: mockEnsureTeamOrganizationForAcceptance,
@@ -61,9 +68,26 @@ vi.mock('@/lib/billing/core/usage', () => billingUsageMock)
 
 vi.mock('@/lib/credentials/environment', () => credentialsEnvironmentMock)
 
+/** The joiner's attachable workspaces, read from the queued rows the way the real helpers read them. */
+async function queuedWorkspaceIds(executor: {
+  select: () => { from: () => { where: () => Promise<Array<{ id: string }>> } }
+}) {
+  return (await executor.select().from().where()).map((row) => row.id).sort()
+}
+
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
   attachOwnedWorkspacesToOrganizationTx: mockAttachOwnedWorkspacesToOrganizationTx,
   ownedAttachableWorkspacesWhere: vi.fn(),
+  joinAttachableWorkspacesWhere: vi.fn(),
+  joinAttachableWorkspaceIds: queuedWorkspaceIds,
+  joinAttachSetUnchangedTx: async (
+    tx: Parameters<typeof queuedWorkspaceIds>[0],
+    { plannedWorkspaceIds }: { plannedWorkspaceIds: string[] }
+  ) => (await queuedWorkspaceIds(tx)).join() === [...plannedWorkspaceIds].sort().join(),
+}))
+
+vi.mock('@/lib/organizations/personal', () => ({
+  personalOrganizationWorkspaceIdsTx: vi.fn(async () => []),
 }))
 
 vi.mock('@/lib/workspaces/policy', () => workspacesPolicyMock)
@@ -90,8 +114,9 @@ import {
   updateInvitation,
 } from '@/lib/invitations/core'
 
-const { mockEnsureUserInOrganizationTx: mockEnsureUserInOrganization, mockGetUserOrganization } =
+const { mockEnsureUserInOrganizationTx: mockEnsureUserInOrganization } =
   organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
 const { mockGetWorkspaceWithOwner } = permissionsMockFns
 const mockReconcileOrganizationSeats = organizationSeatsMockFns.mockReconcileOrganizationSeats
 const mockSyncUsageLimitsFromSubscription = billingUsageMockFns.mockSyncUsageLimitsFromSubscription
@@ -149,9 +174,7 @@ describe('acceptInvitation', () => {
     })
     mockAttachOwnedWorkspacesToOrganizationTx.mockResolvedValue({
       attachedWorkspaceIds: [],
-      addedMemberIds: [],
       skippedMembers: [],
-      usageLimitUserIds: [],
     })
   })
 
@@ -225,6 +248,7 @@ describe('acceptInvitation', () => {
       organizationId: 'org-2',
       role: 'member',
       memberId: 'member-2',
+      kind: 'team',
     })
     queueWhereResponses([
       [
@@ -338,6 +362,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: null,
+      teamOrganizationId: null,
       workspaceMode: 'personal',
       billedAccountUserId: 'owner-1',
     })
@@ -407,6 +432,7 @@ describe('acceptInvitation', () => {
         organizationId: 'org-2',
         role: 'member',
         memberId: 'member-2',
+        kind: 'team',
       })
 
       queueWhereResponses([
@@ -457,6 +483,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -478,9 +505,7 @@ describe('acceptInvitation', () => {
     })
     mockAttachOwnedWorkspacesToOrganizationTx.mockResolvedValueOnce({
       attachedWorkspaceIds: ['joiner-ws-1'],
-      addedMemberIds: [],
       skippedMembers: [],
-      usageLimitUserIds: [],
     })
 
     queueWhereResponses([
@@ -545,6 +570,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -598,13 +624,14 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
     // Invitee joined a different organization after the preview rendered.
     mockGetUserOrganization.mockImplementation(async (userId: string) =>
       userId === 'invitee-user'
-        ? { organizationId: 'org-2', role: 'member', memberId: 'member-2' }
+        ? { organizationId: 'org-2', role: 'member', memberId: 'member-2', kind: 'team' }
         : null
     )
 
@@ -659,6 +686,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -721,6 +749,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -785,6 +814,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'org-owner',
     })
@@ -792,7 +822,7 @@ describe('acceptInvitation', () => {
     // workspace), so the stale-stamped invite must not escalate to membership.
     mockGetUserOrganization.mockImplementation(async (userId: string) =>
       userId === 'inviter-1'
-        ? { organizationId: 'org-1', role: 'member', memberId: 'member-inviter' }
+        ? { organizationId: 'org-1', role: 'member', memberId: 'member-inviter', kind: 'team' }
         : null
     )
 
@@ -862,6 +892,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -869,6 +900,7 @@ describe('acceptInvitation', () => {
       organizationId: 'org-1',
       role: 'member',
       memberId: 'member-1',
+      kind: 'team',
     })
     mockEnsureUserInOrganization.mockResolvedValueOnce({
       success: true,
@@ -928,6 +960,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -993,6 +1026,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -1009,7 +1043,6 @@ describe('acceptInvitation', () => {
             toPlan: 'team_6000',
           },
         ],
-        usageLimitUserIds: ['collaborator-1'],
       },
     })
 
@@ -1077,6 +1110,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -1135,6 +1169,7 @@ describe('acceptInvitation', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       workspaceMode: 'organization',
       billedAccountUserId: 'owner-1',
     })
@@ -1234,6 +1269,7 @@ describe('locked invitation mutations', () => {
       name: 'Workspace',
       ownerId: 'owner-1',
       organizationId: null,
+      teamOrganizationId: null,
       workspaceMode: 'personal',
       billedAccountUserId: 'owner-1',
     })
@@ -1396,6 +1432,7 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({
       id: 'workspace-1',
       organizationId: 'organization-1',
+      teamOrganizationId: 'organization-1',
       billedAccountUserId: 'owner-1',
     })
   })
@@ -1413,11 +1450,13 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({
       id: 'workspace-1',
       organizationId: 'organization-2',
+      teamOrganizationId: 'organization-2',
       billedAccountUserId: 'owner-1',
     })
     mockGetUserOrganization.mockResolvedValue({
       organizationId: 'organization-2',
       role: 'admin',
+      kind: 'team',
     })
 
     expect(await resolveInvitationAdmissionOrganizationId(invitation)).toBe('organization-2')
@@ -1427,11 +1466,13 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({
       id: 'workspace-1',
       organizationId: 'organization-2',
+      teamOrganizationId: 'organization-2',
       billedAccountUserId: 'owner-1',
     })
     mockGetUserOrganization.mockResolvedValue({
       organizationId: 'organization-2',
       role: 'member',
+      kind: 'team',
     })
 
     expect(await resolveInvitationAdmissionOrganizationId(invitation)).toBeNull()
@@ -1446,6 +1487,7 @@ describe('resolveInvitationAdmissionOrganizationId', () => {
     mockGetWorkspaceWithOwner.mockResolvedValue({
       id: 'workspace-1',
       organizationId: 'organization-2',
+      teamOrganizationId: 'organization-2',
       billedAccountUserId: 'owner-1',
     })
 

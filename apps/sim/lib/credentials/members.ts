@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { credential, credentialMember, member, permissions, user } from '@sim/db/schema'
+import type { PermissionType } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { and, eq, exists, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import {
@@ -19,9 +20,12 @@ import {
 } from '@/lib/credentials/access'
 import type { CredentialAuthorizationContext } from '@/lib/credentials/application/authorized-credential-use-case'
 import type { CredentialRow } from '@/lib/credentials/queries'
+import type { DbTransaction } from '@/lib/db/types'
+import { inheritsOrganizationAdmin } from '@/lib/organizations/team-only'
 import {
   getUserEntityPermissions,
   getUsersWithPermissions,
+  getWorkspaceWithOwner,
 } from '@/lib/workspaces/permissions/utils'
 
 export interface CredentialMemberView {
@@ -141,7 +145,7 @@ export async function listCredentialMembersPage(
             and(
               eq(member.userId, user.id),
               eq(member.organizationId, context.workspaceOrganizationId),
-              inArray(member.role, ['owner', 'admin'])
+              inheritsOrganizationAdmin()
             )
           )
       )
@@ -197,6 +201,80 @@ export async function listCredentialMembersPage(
   return { members: page.data, nextCursorKeys: page.nextCursorKeys }
 }
 
+/**
+ * Each person's effective role on the credential's workspace (an explicit grant, or admin when
+ * they administer the workspace's team), read in two set-based queries inside the caller's
+ * transaction after it locked the credential, so a person removed or demoted meanwhile is seen as
+ * they are now.
+ */
+async function readWorkspaceRolesTx(
+  tx: DbTransaction,
+  workspaceId: string,
+  userIds: Iterable<string>
+): Promise<Map<string, PermissionType | null>> {
+  const ids = [...new Set(userIds)]
+  const roles = new Map<string, PermissionType | null>(ids.map((userId) => [userId, null]))
+  const ws = await getWorkspaceWithOwner(workspaceId, { executor: tx })
+  if (!ws || ids.length === 0) return roles
+  const explicit = await tx
+    .select({ userId: permissions.userId, permissionType: permissions.permissionType })
+    .from(permissions)
+    .where(
+      and(
+        inArray(permissions.userId, ids),
+        eq(permissions.entityType, 'workspace'),
+        eq(permissions.entityId, workspaceId)
+      )
+    )
+  const organizationAdmins = ws.organizationId
+    ? await tx
+        .select({ userId: member.userId })
+        .from(member)
+        .where(
+          and(
+            inArray(member.userId, ids),
+            eq(member.organizationId, ws.organizationId),
+            inheritsOrganizationAdmin()
+          )
+        )
+    : []
+  for (const row of explicit) roles.set(row.userId, row.permissionType)
+  for (const row of organizationAdmins) roles.set(row.userId, 'admin')
+  return roles
+}
+
+/**
+ * Locks the credential for a membership write and re-checks, under that lock, that the actor is
+ * still one of its admins (`lockCredentialForAdminWrite`).
+ */
+async function lockAsCredentialAdmin(tx: DbTransaction, credentialId: string, actorUserId: string) {
+  const access = await lockCredentialForAdminWrite(tx, { credentialId, userId: actorUserId })
+  if (access === 'not_found') throw new OrchestrationError('not_found', 'Credential not found')
+  if (access === 'not_admin')
+    throw new OrchestrationError('forbidden', 'Credential admin permission required')
+}
+
+/** Why a grant is refused: to someone outside the workspace, or below admin to a workspace admin. */
+function grantRefusal(
+  workspaceRole: PermissionType | null,
+  role: 'admin' | 'member'
+): string | null {
+  if (workspaceRole === null) return 'Target user must belong to the credential workspace'
+  if (workspaceRole === 'admin' && role !== 'admin')
+    return 'Workspace admins are automatically credential admins and cannot be demoted'
+  return null
+}
+
+function assertGrantsAllowed(
+  grants: Iterable<readonly [string, 'admin' | 'member']>,
+  roles: ReadonlyMap<string, PermissionType | null>
+) {
+  for (const [userId, role] of grants) {
+    const refusal = grantRefusal(roles.get(userId) ?? null, role)
+    if (refusal) throw new OrchestrationError('validation', refusal)
+  }
+}
+
 export interface UpsertCredentialMemberParams {
   credential: CredentialRow
   actorUserId: string
@@ -212,40 +290,18 @@ export interface UpsertCredentialMemberResult {
 export async function upsertCredentialMember(
   params: UpsertCredentialMemberParams
 ): Promise<UpsertCredentialMemberResult> {
-  if (!params.credential.workspaceId)
-    throw new OrchestrationError('not_found', 'Credential not found')
+  const workspaceId = params.credential.workspaceId
+  if (!workspaceId) throw new OrchestrationError('not_found', 'Credential not found')
   if (!isSharedCredentialType(params.credential.type)) {
     throw new OrchestrationError('validation', 'Personal credentials cannot be shared')
   }
-  const targetWorkspacePermission = await getUserEntityPermissions(
-    params.targetUserId,
-    'workspace',
-    params.credential.workspaceId
-  )
-  if (targetWorkspacePermission === null) {
-    throw new OrchestrationError(
-      'validation',
-      'Target user must belong to the credential workspace'
-    )
-  }
-  if (targetWorkspacePermission === 'admin' && params.role !== 'admin') {
-    throw new OrchestrationError(
-      'validation',
-      'Workspace admins are automatically credential admins and cannot be demoted'
-    )
-  }
 
   return db.transaction(async (tx) => {
-    const actorAccess = await lockCredentialForAdminWrite(tx, {
-      credentialId: params.credential.id,
-      userId: params.actorUserId,
-    })
-    if (actorAccess === 'not_found') {
-      throw new OrchestrationError('not_found', 'Credential not found')
-    }
-    if (actorAccess === 'not_admin') {
-      throw new OrchestrationError('forbidden', 'Credential admin permission required')
-    }
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
+    assertGrantsAllowed(
+      [[params.targetUserId, params.role]],
+      await readWorkspaceRolesTx(tx, workspaceId, [params.targetUserId])
+    )
     const [existing] = await tx
       .select({ id: credentialMember.id, role: credentialMember.role })
       .from(credentialMember)
@@ -277,6 +333,207 @@ export async function upsertCredentialMember(
       updatedAt: now,
     })
     return { created: true }
+  })
+}
+
+export interface AddCredentialMembersResult {
+  added: string[]
+  roleChanged: { userId: string; fromRole: 'admin' | 'member'; toRole: 'admin' | 'member' }[]
+  /** People who already held this role; nothing was written for them. */
+  unchanged: string[]
+  /** People refused one by one, with why; the rest were still granted. */
+  refused: { userId: string; reason: string }[]
+}
+
+/**
+ * Grants several people the same role on a shared credential in one transaction. Each person is
+ * judged on their own: someone outside the workspace, or a workspace admin offered less than admin,
+ * is reported in `refused` while everyone else is granted, so one bad address never blocks the rest.
+ * Anything else that fails rolls the whole change back.
+ */
+export async function addCredentialMembers(params: {
+  credential: CredentialRow
+  actorUserId: string
+  userIds: readonly string[]
+  role: 'admin' | 'member'
+}): Promise<AddCredentialMembersResult> {
+  const workspaceId = params.credential.workspaceId
+  if (!workspaceId) throw new OrchestrationError('not_found', 'Credential not found')
+  if (!isSharedCredentialType(params.credential.type))
+    throw new OrchestrationError('validation', 'Personal credentials cannot be shared')
+  const userIds = [...new Set(params.userIds)]
+
+  return db.transaction(async (tx) => {
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
+    const workspaceRoles = await readWorkspaceRolesTx(tx, workspaceId, userIds)
+    const existing = await tx
+      .select({
+        id: credentialMember.id,
+        userId: credentialMember.userId,
+        role: credentialMember.role,
+        status: credentialMember.status,
+      })
+      .from(credentialMember)
+      .where(
+        and(
+          eq(credentialMember.credentialId, params.credential.id),
+          inArray(credentialMember.userId, userIds)
+        )
+      )
+      .for('update')
+    const current = new Map(existing.map((row) => [row.userId, row]))
+    const now = new Date()
+    const result: AddCredentialMembersResult = {
+      added: [],
+      roleChanged: [],
+      unchanged: [],
+      refused: [],
+    }
+    for (const userId of userIds) {
+      const refusal = grantRefusal(workspaceRoles.get(userId) ?? null, params.role)
+      if (refusal) {
+        result.refused.push({ userId, reason: refusal })
+        continue
+      }
+      const row = current.get(userId)
+      if (row && row.status === 'active' && row.role === params.role) {
+        result.unchanged.push(userId)
+        continue
+      }
+      if (row) {
+        await tx
+          .update(credentialMember)
+          .set({ role: params.role, status: 'active', updatedAt: now })
+          .where(eq(credentialMember.id, row.id))
+        if (row.status === 'active')
+          result.roleChanged.push({ userId, fromRole: row.role, toRole: params.role })
+        else result.added.push(userId)
+        continue
+      }
+      await tx.insert(credentialMember).values({
+        id: generateId(),
+        credentialId: params.credential.id,
+        userId,
+        role: params.role,
+        status: 'active',
+        joinedAt: now,
+        invitedBy: params.actorUserId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      result.added.push(userId)
+    }
+    return result
+  })
+}
+
+export interface CredentialMemberGrant {
+  userId: string
+  role: 'admin' | 'member'
+}
+
+export interface SetCredentialMembersResult {
+  added: CredentialMemberGrant[]
+  roleChanged: { userId: string; fromRole: 'admin' | 'member'; toRole: 'admin' | 'member' }[]
+  removed: string[]
+}
+
+/**
+ * Makes a shared credential's explicit grants exactly `members` in one transaction: grants the
+ * people it names, changes the roles that differ, and revokes everyone else's active or pending
+ * grant. Every target is validated before anything is written, so one invalid person applies
+ * nothing. Workspace admins are credential admins by inheritance: they cannot be demoted, and a
+ * grant of theirs the list leaves out stays as it is. A credential that had an active explicit
+ * admin keeps one.
+ */
+export async function setCredentialMembers(params: {
+  credential: CredentialRow
+  actorUserId: string
+  members: readonly CredentialMemberGrant[]
+}): Promise<SetCredentialMembersResult> {
+  const workspaceId = params.credential.workspaceId
+  if (!workspaceId) throw new OrchestrationError('not_found', 'Credential not found')
+  if (!isSharedCredentialType(params.credential.type))
+    throw new OrchestrationError('validation', 'Personal credentials cannot be shared')
+  const desired = new Map(params.members.map((grant) => [grant.userId, grant.role]))
+  if (desired.size !== params.members.length)
+    throw new OrchestrationError('validation', 'Each person can be listed only once')
+
+  return db.transaction(async (tx) => {
+    await lockAsCredentialAdmin(tx, params.credential.id, params.actorUserId)
+    const existing = await tx
+      .select({
+        id: credentialMember.id,
+        userId: credentialMember.userId,
+        role: credentialMember.role,
+        status: credentialMember.status,
+      })
+      .from(credentialMember)
+      .where(eq(credentialMember.credentialId, params.credential.id))
+      .for('update')
+    const workspaceRoles = await readWorkspaceRolesTx(
+      tx,
+      workspaceId,
+      new Set([...desired.keys(), ...existing.map((row) => row.userId)])
+    )
+    assertGrantsAllowed(desired, workspaceRoles)
+    const current = new Map(existing.map((row) => [row.userId, row]))
+    const retained = existing.filter((row) => row.status !== 'revoked')
+    const unlisted = retained.filter((row) => !desired.has(row.userId))
+    const inherited = unlisted.filter((row) => workspaceRoles.get(row.userId) === 'admin')
+    const removed = unlisted.filter((row) => workspaceRoles.get(row.userId) !== 'admin')
+    const isActiveAdmin = (row: (typeof existing)[number]) =>
+      row.status === 'active' && row.role === 'admin'
+    const keepsAdmin =
+      inherited.some(isActiveAdmin) ||
+      [...desired].some(([userId, role]) => {
+        const row = current.get(userId)
+        return role === 'admin' && (!row || row.status !== 'pending' || row.role !== 'admin')
+      })
+    const hadAdmin = retained.some(isActiveAdmin)
+    if (hadAdmin && !keepsAdmin)
+      throw new OrchestrationError('validation', 'Cannot remove the last admin')
+
+    const now = new Date()
+    const result: SetCredentialMembersResult = { added: [], roleChanged: [], removed: [] }
+    for (const [userId, role] of desired) {
+      const row = current.get(userId)
+      if (row && row.status !== 'revoked' && row.role === role) continue
+      if (row) {
+        await tx
+          .update(credentialMember)
+          .set({ role, status: 'active', updatedAt: now })
+          .where(eq(credentialMember.id, row.id))
+        if (row.status === 'revoked') result.added.push({ userId, role })
+        else result.roleChanged.push({ userId, fromRole: row.role, toRole: role })
+        continue
+      }
+      await tx.insert(credentialMember).values({
+        id: generateId(),
+        credentialId: params.credential.id,
+        userId,
+        role,
+        status: 'active',
+        joinedAt: now,
+        invitedBy: params.actorUserId,
+        createdAt: now,
+        updatedAt: now,
+      })
+      result.added.push({ userId, role })
+    }
+    if (removed.length) {
+      await tx
+        .update(credentialMember)
+        .set({ status: 'revoked', updatedAt: now })
+        .where(
+          inArray(
+            credentialMember.id,
+            removed.map((row) => row.id)
+          )
+        )
+      result.removed = removed.map((row) => row.userId)
+    }
+    return result
   })
 }
 

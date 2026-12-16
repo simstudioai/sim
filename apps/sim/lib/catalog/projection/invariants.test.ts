@@ -27,7 +27,7 @@ import {
   getApiKeyRequiredCondition,
 } from '@/blocks/utils'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
-import { SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 import { getToolMetadata } from '@/tools/metadata'
 import { getToolOutputsMetadata } from '@/tools/metadata-outputs'
 

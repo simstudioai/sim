@@ -1,0 +1,108 @@
+/* Adds no box, so the chat page's landmark leaves the conversation filling the shell's pane. */
+.screen {
+  display: contents;
+}
+.chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  container: conversation / inline-size;
+}
+/* The header row is the sidebar's top row (L495–501): `--padding-control` around a control's height,
+ * so the title centers on the sidebar toggles' line; the panel toggle sits as far from the right as
+ * the sidebar's toggle does from its edge. */
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  block-size: calc(var(--size-control) + 2 * var(--padding-control));
+  padding-block: var(--padding-control);
+}
+.title {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.panelToggle {
+  position: absolute;
+  inset-block-start: var(--padding-control);
+  inset-inline-end: var(--padding-control);
+  display: flex;
+}
+.reading {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+/* Turns are a chat's blocks, `--gap-block` apart; a turn's message and reply are a section apart. */
+.thread,
+.turn {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.thread {
+  gap: var(--gap-block);
+}
+.turn {
+  gap: var(--gap-section);
+}
+.turn:last-child {
+  margin-block-end: var(--gap-block);
+}
+/* The composer ends on the sidebar's bottom padding line (L495). */
+.dock {
+  flex: none;
+  position: relative;
+  min-inline-size: 0;
+  padding-block-end: var(--padding-control);
+}
+/* Quick asks sit `--gap-item` above the composer, on its edge. */
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-item);
+  margin-block-end: var(--gap-item);
+}
+.jump {
+  position: absolute;
+  display: flex;
+  inset-block-end: calc(100% + var(--gap-form));
+  inset-inline: 0;
+  inline-size: max-content;
+  margin-inline: auto;
+}
+.automated {
+  justify-self: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.automated strong {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+/* Places the shared find bar over the top of the thread, beneath the header. */
+.find {
+  position: absolute;
+  inset-block-start: calc(var(--size-control) + 2 * var(--padding-control));
+  inset-inline-end: var(--padding-dialog);
+  z-index: var(--layer-raised);
+  max-inline-size: calc(100% - calc(var(--size-control) + var(--gap-item)));
+}
+/* Find matches: every hit tinted, the active one underlined in the same hue. */
+.chat ::highlight(chat-find) {
+  background-color: var(--color-warning-soft);
+}
+.chat ::highlight(chat-find-active) {
+  background-color: var(--color-warning-soft);
+  text-decoration: underline var(--gap-item) var(--color-warning);
+}

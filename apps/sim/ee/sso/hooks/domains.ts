@@ -10,13 +10,13 @@ import {
   removeOrganizationDomainContract,
   verifyOrganizationDomainContract,
 } from '@/lib/api/contracts/organization'
-import { ssoKeys } from '@/ee/sso/hooks/sso'
+import { ssoKeys } from '@/hooks/queries/utils/sso-keys'
 
 export type DomainsResponse = OrganizationDomains
 
 const DOMAINS_STALE_TIME = 60 * 1000
 
-export const domainKeys = {
+const domainKeys = {
   all: ['orgDomains'] as const,
   lists: () => [...domainKeys.all, 'list'] as const,
   list: (orgId: string) => [...domainKeys.lists(), orgId] as const,

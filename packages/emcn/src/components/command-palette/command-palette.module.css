@@ -1,0 +1,90 @@
+/* Registry tokens (styles/system.css). Command K (L155–157): the `lg` search above, the list and the
+ * `sm` footer below each sit `--padding-control` inside the dialog, so the top band mirrors the
+ * bottom one; the rows are default buttons, and the search and footer put their icons on the rows'
+ * icon line, a button's inset in from that edge. */
+.field,
+.footer,
+.hint {
+  display: flex;
+  align-items: center;
+}
+.field {
+  flex: none;
+  gap: var(--gap-icon);
+  block-size: var(--size-control-lg);
+  margin: var(--padding-control);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.field > svg {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.field input {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+}
+.field input::placeholder {
+  color: var(--color-text-muted);
+}
+.results {
+  min-block-size: 0;
+  max-block-size: var(--size-popover);
+  padding-inline: var(--padding-control);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.results:empty {
+  display: none;
+}
+.group {
+  display: grid;
+  gap: var(--gap-item);
+}
+.group + .group {
+  padding-block-start: var(--gap-section);
+}
+.empty:not(:empty) {
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.footer {
+  flex: none;
+  flex-wrap: wrap;
+  padding: var(--padding-control);
+  gap: var(--gap-item);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+/* Each hint is set as an sm button would be: its height and inset, the key where its icon sits. */
+.hint {
+  block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+}
+.hint kbd {
+  font: inherit;
+}
+/* A search result is a default row whose buttons stay exposed at its end, nested in from it as a
+ * row's options are (L311); its label fades before them. */
+.result {
+  composes: item from "../menu/popup.shared.module.css";
+  padding-inline-end: var(--inset-control-nested);
+}
+.resultActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+}

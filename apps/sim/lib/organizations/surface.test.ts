@@ -23,7 +23,7 @@ vi.mock('@/lib/knowledge/access/availability', () => knowledgeAvailabilityMock)
 
 import {
   getOrganizationSurfaceContext,
-  resolveOrganizationLanding,
+  getOrganizationSurfaceGate,
 } from '@/lib/organizations/surface'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
 
@@ -39,6 +39,22 @@ permissionGroupsResolveMockFns.mockIsOrganizationPermissionRegimeActive.mockImpl
 
 afterAll(resetDbChainMock)
 afterAll(resetEnvFlagsMock)
+
+describe('getOrganizationSurfaceGate', () => {
+  beforeEach(() => {
+    resetDbChainMock()
+    mockSearchAccess.mockReset().mockResolvedValue({ memberScoped: true, sourceMirrored: false })
+    mockPermissionConfig.mockReset().mockResolvedValue(null)
+    mockEnterprisePlan.mockReset().mockResolvedValue(true)
+    setEnvFlags({ isInvitationsDisabled: false, isHosted: true, isBillingEnabled: true })
+  })
+
+  it('denies a non-member the same as the full context', async () => {
+    queueTableRows(member, [])
+    queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
+    await expect(getOrganizationSurfaceGate('org-1', 'viewer')).resolves.toBeNull()
+  })
+})
 
 describe('getOrganizationSurfaceContext', () => {
   beforeEach(() => {
@@ -71,33 +87,95 @@ describe('getOrganizationSurfaceContext', () => {
   )
 
   it.each([
-    { role: 'owner', billing: true, denied: false, expected: true },
-    { role: 'admin', billing: true, denied: true, expected: false },
-    { role: 'member', billing: true, denied: false, expected: false },
-    { role: 'member', billing: false, denied: false, expected: true },
-    { role: 'member', billing: false, denied: true, expected: false },
+    {
+      role: 'member',
+      workspaceCreationDenied: false,
+      chatDenied: false,
+      chatOff: false,
+      expected: true,
+    },
+    {
+      role: 'member',
+      workspaceCreationDenied: true,
+      chatDenied: false,
+      chatOff: false,
+      expected: true,
+    },
+    {
+      role: 'owner',
+      workspaceCreationDenied: false,
+      chatDenied: false,
+      chatOff: false,
+      expected: true,
+    },
+    {
+      role: 'member',
+      workspaceCreationDenied: false,
+      chatDenied: true,
+      chatOff: false,
+      expected: false,
+    },
+    {
+      role: 'owner',
+      workspaceCreationDenied: false,
+      chatDenied: true,
+      chatOff: false,
+      expected: false,
+    },
+    {
+      role: 'owner',
+      workspaceCreationDenied: false,
+      chatDenied: false,
+      chatOff: true,
+      expected: false,
+    },
   ])(
-    'projects Build permission for $role with billing=$billing and denied=$denied',
-    async ({ role, billing, denied, expected }) => {
-      setEnvFlags({ isBillingEnabled: billing })
+    'projects chat access from the permission group and deployment alone: %o',
+    async ({ role, workspaceCreationDenied, chatDenied, chatOff, expected }) => {
+      setEnvFlags({ isBillingEnabled: true, isChatEnabled: !chatOff })
       queueTableRows(member, [{ role }])
       queueTableRows(organization, [{ id: 'org-1', name: 'Acme', slug: 'acme', logo: null }])
       queueTableRows(member, [{ memberCount: 1 }])
       mockPermissionConfig.mockResolvedValue({
         ...DEFAULT_PERMISSION_GROUP_CONFIG,
-        disableWorkspaceCreation: denied,
+        disableWorkspaceCreation: workspaceCreationDenied,
+        hideCopilot: chatDenied,
       })
-      expect(await getOrganizationSurfaceContext('org-1', 'viewer')).toMatchObject({
-        canBuild: expected,
-      })
+      try {
+        expect(await getOrganizationSurfaceContext('org-1', 'viewer')).toMatchObject({
+          mothershipAvailable: expected,
+        })
+      } finally {
+        setEnvFlags({ isChatEnabled: true })
+      }
     }
   )
 
   it.each([
-    { role: 'owner', policyDisabled: false, deploymentDisabled: false, allowed: true },
-    { role: 'admin', policyDisabled: true, deploymentDisabled: false, allowed: false },
-    { role: 'admin', policyDisabled: false, deploymentDisabled: true, allowed: false },
-    { role: 'member', policyDisabled: false, deploymentDisabled: false, allowed: false },
+    {
+      role: 'owner',
+      policyDisabled: false,
+      deploymentDisabled: false,
+      allowed: true,
+    },
+    {
+      role: 'admin',
+      policyDisabled: true,
+      deploymentDisabled: false,
+      allowed: false,
+    },
+    {
+      role: 'admin',
+      policyDisabled: false,
+      deploymentDisabled: true,
+      allowed: false,
+    },
+    {
+      role: 'member',
+      policyDisabled: false,
+      deploymentDisabled: false,
+      allowed: false,
+    },
   ])(
     'projects invitation policy for $role: $allowed',
     async ({ role, policyDisabled, deploymentDisabled, allowed }) => {
@@ -116,6 +194,20 @@ describe('getOrganizationSurfaceContext', () => {
       expect(mockPermissionConfig).toHaveBeenCalledWith('org-1')
     }
   )
+
+  it('offers no Invite to the owner of a personal organization, which the server refuses', async () => {
+    queueTableRows(member, [{ role: 'owner' }])
+    queueTableRows(organization, [
+      { id: 'org-1', name: 'Ada', slug: 'ada', logo: null, kind: 'personal' },
+    ])
+    queueTableRows(member, [{ memberCount: 1 }])
+    setEnvFlags({ isInvitationsDisabled: false })
+    mockPermissionConfig.mockResolvedValue(DEFAULT_PERMISSION_GROUP_CONFIG)
+
+    await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toMatchObject({
+      viewer: { isAdmin: true, canInviteMembers: false },
+    })
+  })
 
   it.each([
     { disablePersonalApiKeys: false, disableOAuthAppAccess: false, allowed: true },
@@ -164,17 +256,5 @@ describe('getOrganizationSurfaceContext', () => {
     queueTableRows(member, [{ role: 'member' }])
 
     await expect(getOrganizationSurfaceContext('org-1', 'viewer')).resolves.toBeNull()
-  })
-})
-
-describe('resolveOrganizationLanding', () => {
-  beforeEach(() => {
-    resetDbChainMock()
-  })
-
-  it('falls back to the earliest membership when the active organization is foreign', async () => {
-    queueTableRows(member, [{ organizationId: 'org-1' }, { organizationId: 'org-2' }])
-
-    await expect(resolveOrganizationLanding('viewer', 'org-other')).resolves.toBe('org-1')
   })
 })

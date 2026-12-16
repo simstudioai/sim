@@ -6,10 +6,8 @@ import {
   organizationAccountAccessPolicyCodec,
   organizationAccountPolicyAllowsWorkspace,
 } from '@/lib/credential-groups/application/workspace-access-policy'
-import {
-  getOrganizationCredentialTypeCatalog,
-  type OrganizationCredentialType,
-} from '@/lib/credential-groups/credential-types'
+import { getOrganizationCredentialTypeCatalog } from '@/lib/credential-groups/credential-type-catalog'
+import type { OrganizationCredentialType } from '@/lib/credential-groups/credential-types'
 import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
 import { requireResourcePolicy } from '@/lib/resource-policies/repository'

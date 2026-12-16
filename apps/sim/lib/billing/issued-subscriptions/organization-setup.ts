@@ -3,12 +3,14 @@ import {
   invitation,
   invitationWorkspaceGrant,
   member,
+  organization,
   user,
   workspace,
 } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, eq, gt, inArray, isNull, ne, or } from 'drizzle-orm'
 import { z } from 'zod'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import {
   ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE,
   ENTERPRISE_WORKSPACE_MOVE_EVENT_TYPE,
@@ -212,7 +214,8 @@ export async function assertIssuanceStillHolds({
 /**
  * Seats the organization needs once the selected workspaces move in and the invitations go out:
  * current members, pending seat invitations, internal invitations the moved workspaces carry, and
- * new invitees, each person counted once.
+ * new invitees, each person counted once. An invitee already in a team takes no new seat; one in
+ * only their personal organization does, since joining retires it.
  */
 export async function getIssuanceSeatRequirement({
   executor,
@@ -277,6 +280,10 @@ export async function getIssuanceSeatRequirement({
           .select({ email: user.email })
           .from(user)
           .innerJoin(member, eq(member.userId, user.id))
+          .innerJoin(
+            organization,
+            and(eq(organization.id, member.organizationId), eq(organization.kind, 'team'))
+          )
           .where(inArray(foldedEmail(user.email), relevantEmails)),
     !organizationId || relevantEmails.length === 0
       ? Promise.resolve([])
@@ -347,7 +354,10 @@ export async function assertInvitationEligibility({
 }): Promise<void> {
   if (invitationEmails.length === 0) return
   const existingInvitees = await executor
-    .select({ email: user.email, organizationId: member.organizationId })
+    .select({
+      email: user.email,
+      organizationId: payerOrganizationIdSql(member.organizationId),
+    })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
     .where(inArray(foldedEmail(user.email), invitationEmails.map(normalizeEmail)))

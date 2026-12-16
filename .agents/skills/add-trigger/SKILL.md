@@ -51,7 +51,7 @@ apps/sim/lib/webhooks/
 
 This file contains all service-specific helpers used by triggers.
 
-```typescript
+```typescript illustrative
 import type { SubBlockConfig } from '@/blocks/types'
 import type { TriggerOutput } from '@/triggers/types'
 
@@ -104,7 +104,7 @@ export function build{Service}Outputs(): Record<string, TriggerOutput> {
 
 **Primary trigger** — MUST include `includeDropdown: true`:
 
-```typescript
+```typescript illustrative
 import { {Service}Icon } from '@/components/icons'
 import { buildTriggerSubBlocks } from '@/triggers/subblocks'
 import { build{Service}ExtraFields, build{Service}Outputs, {service}SetupInstructions, {service}TriggerOptions } from '@/triggers/{service}/utils'
@@ -131,7 +131,7 @@ export const {service}EventATrigger: TriggerConfig = {
 
 **Secondary triggers** — NO `includeDropdown` (it's already in the primary):
 
-```typescript
+```typescript illustrative
 export const {service}EventBTrigger: TriggerConfig = {
   // Same as above but: id: '{service}_event_b', no includeDropdown
 }
@@ -141,14 +141,14 @@ export const {service}EventBTrigger: TriggerConfig = {
 
 ### `apps/sim/triggers/{service}/index.ts`
 
-```typescript
+```typescript illustrative
 export { {service}EventATrigger } from './event_a'
 export { {service}EventBTrigger } from './event_b'
 ```
 
 ### `apps/sim/triggers/registry.ts`
 
-```typescript
+```typescript illustrative
 import { {service}EventATrigger, {service}EventBTrigger } from '@/triggers/{service}'
 
 export const TRIGGER_REGISTRY: TriggerRegistry = {
@@ -215,7 +215,7 @@ If none apply, you don't need a handler. The default handler provides bearer tok
 
 ### Example Handler
 
-```typescript
+```typescript illustrative
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { hmacSha256Hex } from '@sim/security/hmac'
@@ -419,7 +419,7 @@ registered `InternalToolConfig.operation`; a `directExecution` property fails
 - [ ] Added provider to `POLLING_PROVIDER_IDS` in `triggers/constants.ts`
 - [ ] Added handler to `POLLING_HANDLERS` in `lib/webhooks/polling/registry.ts`
 - [ ] Each item has its own try/catch; item failures never reach `recordPollSourceFailure`
-- [ ] Runs per poll are capped (`MAX_ITEMS_PER_POLL`), and the cursor never passes an item that was cut off or failed
+- [ ] Runs per poll are capped (a constant like `MAX_EVENTS_PER_POLL`), and the cursor never passes an item that was cut off or failed
 - [ ] Log and `recordPollSourceFailure` messages are static; ids go in metadata
 - [ ] Added cron job to `helm/sim/values.yaml` and the matching `docker/crontab` line; `bun run check:cron-parity` passes
 - [ ] Ran `bun run generate:self-hosting-docs` and committed the result

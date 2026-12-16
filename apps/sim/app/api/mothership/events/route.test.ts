@@ -27,8 +27,9 @@ vi.mock('@/lib/mothership/chat/organization-chats', () => mothershipOrganization
 vi.mock('@/lib/mothership/chat-status', () => mothershipChatStatusMock)
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
 
-import { GET } from '@/app/api/mothership/events/route'
+import { GET as routeGET } from '@/app/api/mothership/events/route'
 
+const GET = (req: NextRequest) => routeGET(req, { params: Promise.resolve({}) })
 const authorize = mothershipOrganizationChatsMockFns.mockAuthorizeOrganizationChatEvents
 const subscribe = mothershipChatStatusMockFns.mockOnStatusChanged
 
@@ -42,6 +43,11 @@ function emit(event: ChatStatusEvent) {
 }
 
 /** Every chunk after the stream's opening comment. */
+function bodyOf(response: Response): ReadableStream<Uint8Array> {
+  if (!response.body) throw new Error('The events response has no body')
+  return response.body
+}
+
 async function collect(body: ReadableStream<Uint8Array>, chunks: string[]) {
   const reader = body.getReader()
   const decoder = new TextDecoder()
@@ -62,7 +68,12 @@ describe('Mothership owner-scoped event stream', () => {
       session: { id: 'session-1' },
     })
     permissionsMockFns.mockGetUserEntityPermissions.mockResolvedValue('read')
-    authorize.mockResolvedValue({ organizationId: 'org-1', userId: 'user-1', role: 'member' })
+    authorize.mockResolvedValue({
+      organizationId: 'org-1',
+      userId: 'user-1',
+      role: 'member',
+      workspaceIds: new Set(['openable-ws']),
+    })
     subscribe.mockReturnValue(unsubscribe)
     mothershipChatStatusMockFns.mockReady.mockReset().mockResolvedValue(undefined)
   })
@@ -100,7 +111,7 @@ describe('Mothership owner-scoped event stream', () => {
     const response = await GET(request('organizationId=org-1', abort.signal))
     expect(response.status).toBe(200)
     const chunks: string[] = []
-    const collected = collect(response.body!, chunks)
+    const collected = collect(bodyOf(response), chunks)
     emit({
       organizationId: 'org-1',
       userId: 'other-user',
@@ -131,10 +142,37 @@ describe('Mothership owner-scoped event stream', () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1)
   })
 
+  it('carries the viewer’s own chats on workspaces their organization’s list holds, and no one else’s', async () => {
+    const abort = new AbortController()
+    const response = await GET(request('organizationId=org-1', abort.signal))
+    const chunks: string[] = []
+    const collected = collect(bodyOf(response), chunks)
+    emit({
+      workspaceId: 'openable-ws',
+      userId: 'other-user',
+      chatId: 'hidden-shared',
+      type: 'created',
+    })
+    emit({ workspaceId: 'closed-ws', userId: 'user-1', chatId: 'hidden-closed', type: 'created' })
+    emit({ workspaceId: 'openable-ws', chatId: 'hidden-unowned', type: 'created' })
+    emit({
+      workspaceId: 'openable-ws',
+      userId: 'user-1',
+      chatId: 'visible-ws-chat',
+      type: 'renamed',
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    abort.abort()
+    await collected
+    expect(chunks).toHaveLength(1)
+    expect(chunks[0]).toContain('visible-ws-chat')
+    expect(chunks[0]).not.toMatch(/hidden|userId|workspaceId/)
+  })
+
   it('drops a pending event and closes immediately when current authorization fails', async () => {
     const response = await GET(request('organizationId=org-1'))
     const chunks: string[] = []
-    const collected = collect(response.body!, chunks)
+    const collected = collect(bodyOf(response), chunks)
     authorize.mockRejectedValueOnce(new OrchestrationError('not_found', 'Organization not found'))
     emit({ organizationId: 'org-1', userId: 'user-1', chatId: 'revoked-chat', type: 'renamed' })
     await collected
@@ -145,7 +183,7 @@ describe('Mothership owner-scoped event stream', () => {
   it('rechecks membership and rollout while idle and releases a revoked connection', async () => {
     const response = await GET(request('organizationId=org-1'))
     const chunks: string[] = []
-    const collected = collect(response.body!, chunks)
+    const collected = collect(bodyOf(response), chunks)
     authorize.mockRejectedValueOnce(new OrchestrationError('forbidden', 'Search is disabled'))
     await vi.advanceTimersByTimeAsync(HEARTBEAT_INTERVAL_MS)
     await collected
@@ -156,12 +194,18 @@ describe('Mothership owner-scoped event stream', () => {
   it('bounds publications waiting on slow authorization and reconciles through reconnect', async () => {
     const response = await GET(request('organizationId=org-1'))
     const chunks: string[] = []
-    const collected = collect(response.body!, chunks)
+    const collected = collect(bodyOf(response), chunks)
     await vi.advanceTimersByTimeAsync(0)
     let authorizeDone: (() => void) | undefined
     authorize.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        authorizeDone = resolve
+      new Promise((resolve) => {
+        authorizeDone = () =>
+          resolve({
+            organizationId: 'org-1',
+            userId: 'user-1',
+            role: 'member',
+            workspaceIds: new Set(),
+          })
       })
     )
     for (let index = 0; index < 17; index += 1) {
@@ -207,7 +251,7 @@ describe('Mothership owner-scoped event stream', () => {
     const abort = new AbortController()
     const response = await GET(request('workspaceId=ws-1', abort.signal))
     const chunks: string[] = []
-    const collected = collect(response.body!, chunks)
+    const collected = collect(bodyOf(response), chunks)
     await vi.advanceTimersByTimeAsync(0)
     emit({ organizationId: 'org-1', userId: 'user-1', chatId: 'org-chat', type: 'created' })
     emit({ workspaceId: 'ws-2', chatId: 'other-workspace-chat', type: 'created' })

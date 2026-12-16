@@ -1,0 +1,86 @@
+.fileDrop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  padding: var(--padding-dialog);
+  gap: var(--gap-icon);
+  border: var(--stroke-border) dashed var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.fileDrop[data-kind="image"] {
+  inline-size: var(--width-xs);
+  min-block-size: var(--width-xs);
+  padding: var(--padding-control);
+  border-style: solid;
+}
+
+.fileDrop:where(:not([data-disabled]):is(:hover, [data-dragging])) {
+  border-color: var(--color-subtle);
+}
+
+.fileDrop[data-invalid] {
+  border-color: var(--color-destructive);
+}
+
+.fileDrop[data-disabled] {
+  cursor: not-allowed;
+}
+
+.fileInput {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.fileInput:disabled {
+  cursor: not-allowed;
+}
+
+.fileDrop:has(.fileInput:focus-visible) {
+  outline: var(--stroke-focus) solid var(--color-text-muted);
+}
+
+.fileCopy {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+
+.fileCopy > [data-selected] {
+  color: var(--color-text);
+}
+
+.filePreview {
+  inline-size: auto;
+  max-inline-size: 100%;
+  block-size: calc(var(--width-xs) - 2 * var(--padding-control) - 2 * var(--stroke-border));
+  border-radius: var(--radius-control);
+  object-fit: contain;
+}
+
+.fileDrop[data-kind="image"] .filePreview {
+  block-size: calc(
+    var(--padding-page-block) -
+    2 *
+    var(--padding-control) -
+    2 *
+    var(--stroke-border)
+  );
+}
+
+.fileRemove {
+  position: absolute;
+  inset-block-start: var(--gap-item);
+  inset-inline-end: var(--gap-item);
+}

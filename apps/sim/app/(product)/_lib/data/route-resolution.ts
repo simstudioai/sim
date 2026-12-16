@@ -1,0 +1,219 @@
+import 'server-only'
+import { headers } from 'next/headers'
+import { permanentRedirect, redirect } from 'next/navigation'
+import { resourceParam } from '@/lib/mothership/chat/search-params'
+import { mapLegacyWorkspaceUrl } from '@/lib/navigation/legacy-redirects'
+import {
+  APP_ENTRY_PATH,
+  decodePathSegments,
+  organizationRoutes,
+  searchParamsQuery,
+  withQuery,
+} from '@/lib/navigation/paths'
+import { settingsAliasHref } from '@/lib/navigation/settings-aliases'
+import { SHELL_PATH_HEADER } from '@/lib/navigation/shell-scope'
+import { resolveLegacyRequestLink } from '@/app/(product)/_lib/data/legacy-request-link'
+import {
+  type PlatformOrganization,
+  surfaceHref,
+} from '@/app/(product)/_lib/data/organization-model'
+import { readWorkspaceShellOrganizationId } from '@/app/(product)/_lib/data/shell-scope'
+import { readLandingOrganizationSurface } from '@/app/(product)/_lib/data/surface'
+import { workspaceRootHref } from '@/app/(product)/_lib/workspace-navigation'
+
+/**
+ * The product's route resolution: every redirect a product URL answers from its shape and the
+ * viewer's organization surface, in one table. The live shell runs it for a document request,
+ * before anything streams, so the viewer gets one HTTP redirect; each page runs it for its own
+ * location, so a client navigation lands in the same place. A redirect that depends on a record (a
+ * chat's mode, an integration's links) stays in its page.
+ */
+
+/** The path and query a request opens. */
+export interface ProductLocation {
+  pathname: string
+  query: URLSearchParams
+}
+
+/** What the rules read besides the URL. */
+export interface RouteContext {
+  /** The viewer's surface in the shell's organization. */
+  organization: PlatformOrganization
+  /** The organization a `/workspace/<id>` path's workspace opens in, `null` when the viewer cannot. */
+  workspaceOrganizationId: string | null
+}
+
+export interface ProductRedirect {
+  href: string
+  /** A moved legacy URL, which answers 308 so saved links update. */
+  permanent: boolean
+}
+
+/** A page's search params as the query the rules read. */
+export function productLocation(
+  pathname: string,
+  searchParams: Record<string, string | string[] | undefined>
+): ProductLocation {
+  return { pathname, query: searchParamsQuery(searchParams) }
+}
+
+/** The query in the shape Next hands a page: a repeated key's values as an array, in order. */
+function queryRecord(query: URLSearchParams): Record<string, string | string[]> {
+  const record: Record<string, string | string[]> = {}
+  for (const key of new Set(query.keys())) {
+    const values = query.getAll(key)
+    record[key] = values.length === 1 ? values[0] : values
+  }
+  return record
+}
+
+/**
+ * The first organization page the viewer has, in the legacy organization root's priority order,
+ * ending in Connect, which every organization offers. The root's landing, Home and chat without
+ * chat, and the workspace entry's hand-off all read this one answer, so none of them can send the
+ * viewer to a page that sends them on again.
+ */
+function organizationLandingHref(organization: PlatformOrganization): string {
+  const { mothershipAvailable, navFlags } = organization
+  const routes = organizationRoutes(organization.organization.id)
+  if (mothershipAvailable) return routes.home
+  if (navFlags.meetings) return routes.meetings
+  if (navFlags.people) return routes.people
+  return navFlags.simLinks ? routes.simLinks : routes.connect
+}
+
+/**
+ * Where the bare `/workspace` entry sends a viewer who has no workspace and may not create one: the
+ * organization's Settings when the entry asked for them, else its landing page. Never `/workspace`
+ * itself.
+ */
+export function blockedWorkspaceEntryHref(
+  organization: PlatformOrganization,
+  redirect: string | null
+): string {
+  return redirect === 'settings' || redirect === 'api-keys'
+    ? surfaceHref(organization, '/settings')
+    : organizationLandingHref(organization)
+}
+
+/**
+ * Where a page sends a viewer whose organization surface is denied. From an organization that no
+ * longer exists (a personal organization retired when its owner joined a team, whose chats and
+ * settings moved with them): the same page in the organization they land in now, else the app
+ * entry. `null` (not found) from one that excludes them.
+ */
+export async function deniedSurfaceHref(retired: boolean): Promise<string | null> {
+  if (!retired) return null
+  const [location, landing] = await Promise.all([
+    readDocumentLocation(),
+    readLandingOrganizationSurface(),
+  ])
+  const [, root, , ...rest] = location?.pathname.split('/') ?? []
+  if (!location || root !== 'o' || landing.status !== 'ok') return APP_ENTRY_PATH
+  return withQuery([landing.organization.routePrefix, ...rest].join('/'), location.query)
+}
+
+/**
+ * The legacy Home page's gate (a member without chat goes to the organization's landing), then its
+ * resource panel: Home with `?resource=` was a new chat with that panel, which the new chat owns.
+ */
+function resolveHomeEntry(organization: PlatformOrganization, query: URLSearchParams) {
+  if (!organization.mothershipAvailable) return organizationLandingHref(organization)
+  if (!query.get(resourceParam.key)) return null
+  return `${surfaceHref(organization, '/chat')}?${query}`
+}
+
+/**
+ * A saved access-request link into a Settings section lands on Requests, whose own gate then
+ * decides: a viewer who may not open Requests gets not found there.
+ */
+function resolveSettingsEntry(
+  organization: PlatformOrganization,
+  [key = 'general', ...subpath]: readonly string[],
+  query: URLSearchParams
+): string | null {
+  if (subpath.length) return null
+  return resolveLegacyRequestLink(organization, key, queryRecord(query))
+}
+
+const temporary = (href: string | null): ProductRedirect | null =>
+  href ? { href, permanent: false } : null
+
+/**
+ * The redirect `location` answers, or `null` to render it. Pure: the caller reads the context. The
+ * organization's rules apply only under its own prefix, and none sends a `/workspace` URL to the
+ * workspace entry, which is itself a `/workspace` URL.
+ */
+export function resolveProductRedirect(
+  { pathname, query }: ProductLocation,
+  { organization, workspaceOrganizationId }: RouteContext
+): ProductRedirect | null {
+  const [, root, id, ...rest] = pathname.split('/')
+  const segments = decodePathSegments(rest)
+  if (!id || !segments) return null
+
+  if (root === 'o') {
+    if (`/o/${id}` !== organization.routePrefix) return null
+    const [section, ...subpath] = segments
+    const landing = organizationLandingHref(organization)
+    if (section === undefined) return temporary(withQuery(landing, query))
+    if (section === 'home' && !subpath.length)
+      return temporary(resolveHomeEntry(organization, query))
+    if (section === 'chat') return temporary(organization.mothershipAvailable ? null : landing)
+    if (section === 'settings') {
+      const alias = settingsAliasHref(organization.routePrefix, subpath, query)
+      if (alias) return { href: alias, permanent: true }
+      return temporary(resolveSettingsEntry(organization, subpath, query))
+    }
+    return null
+  }
+
+  if (root === 'workspace') {
+    const workspaceId = decodePathSegments([id])?.[0]
+    if (!workspaceId) return null
+    if (!segments.length) return temporary(workspaceRootHref(workspaceId, 'live', query))
+    /** Who manages the workspace's plan is a record its page reads before it redirects. */
+    if (segments[0] === 'upgrade') return null
+    const href = mapLegacyWorkspaceUrl({
+      workspaceId,
+      segments,
+      query,
+      organizationId: workspaceOrganizationId,
+    })
+    return href ? { href, permanent: true } : null
+  }
+  return null
+}
+
+/**
+ * Answers `location` with its redirect, if the table has one. A page calls it for its own location
+ * on every render; the live shell calls it for the document's.
+ */
+export async function followProductRoute(
+  organization: PlatformOrganization,
+  location: ProductLocation
+): Promise<void> {
+  const [, root, id] = location.pathname.split('/')
+  const workspaceId = root === 'workspace' && id ? decodePathSegments([id])?.[0] : undefined
+  const workspaceOrganizationId = workspaceId
+    ? await readWorkspaceShellOrganizationId(workspaceId)
+    : null
+  const target = resolveProductRedirect(location, { organization, workspaceOrganizationId })
+  if (!target) return
+  if (target.permanent) permanentRedirect(target.href)
+  redirect(target.href)
+}
+
+/**
+ * The path and query this document request opens, as the proxy names it; `null` outside the proxy.
+ * The shell renders above the page's Suspense boundary and without route params, so this is how it
+ * learns the location to resolve before anything streams.
+ */
+export async function readDocumentLocation(): Promise<ProductLocation | null> {
+  const location = (await headers()).get(SHELL_PATH_HEADER)
+  if (location === null) return null
+  const url = new URL(location, 'https://product.invalid')
+  // A refresh's RSC request carries Next's cache-busting key, which no destination should keep.
+  url.searchParams.delete('_rsc')
+  return { pathname: url.pathname, query: url.searchParams }
+}

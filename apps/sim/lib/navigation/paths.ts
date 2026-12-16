@@ -12,12 +12,10 @@
  */
 export const APP_ENTRY_PATH = '/home'
 
-/**
- * The public homepage, even for a signed-in viewer (Sim Cloud serves the website there;
- * self-hosted has none and sends the viewer to the app). `/` is answered outside the app
- * router, so navigate to it with a document navigation, never `router.push`.
- */
-export const LANDING_HREF = '/?home'
+/** Login, returning to `callbackUrl` (a same-origin path and query) once the viewer signs in. */
+export function loginHref(callbackUrl: string): string {
+  return `/login?${new URLSearchParams({ callbackUrl })}`
+}
 
 /**
  * The workspace picker: resolves to the viewer's most recent workspace. Use it only
@@ -28,6 +26,18 @@ export const WORKSPACES_PATH = '/workspace'
 
 /** Opens full settings in the viewer's most recent accessible workspace. */
 export const WORKSPACE_SETTINGS_PATH = `${WORKSPACES_PATH}?redirect=settings`
+
+/** Opens API keys, personal ones beside the workspace's, in the viewer's most recent workspace. */
+export const WORKSPACE_API_KEYS_PATH = `${WORKSPACES_PATH}?redirect=api-keys`
+
+/** A workspace itself; its route opens the page `workspaceHome` names for the server's data. */
+export function workspaceEntry(workspaceId: string) {
+  return `${WORKSPACES_PATH}/${encodeURIComponent(workspaceId)}`
+}
+
+export function workspacePath(workspaceId: string, section: string) {
+  return `${WORKSPACES_PATH}/${encodeURIComponent(workspaceId)}/${section}`
+}
 
 /** Root of the organization surface; `/o` alone resolves like {@link APP_ENTRY_PATH}. */
 const ORGANIZATIONS_PATH = '/o'
@@ -41,27 +51,30 @@ export function organizationRoutes(organizationId: string) {
   return {
     root,
     home: `${root}/home`,
-    search: `${root}/search`,
-    searchChat: (chatId: string) => `${root}/search/chat/${chatId}`,
-    integrations: `${root}/integrations`,
-    accountToolPermissions: (credentialId: string) =>
-      `${root}/integrations/accounts/${encodeURIComponent(credentialId)}`,
-    benchmark: `${root}/benchmark`,
-    memberSecrets: `${root}/integrations/secrets`,
-    simLinks: `${root}/links`,
+    /** Connect (docs/platform-brief.md L353–355): apps, skills, MCPs and credentials. */
+    connect: `${root}/connect`,
+    integration: (providerId: string) => `${root}/connect/${encodeURIComponent(providerId)}`,
+    /** A connected account's own page: its tool permissions. */
+    account: (credentialId: string) =>
+      `${root}/connect/accounts/${encodeURIComponent(credentialId)}`,
+    accessRequests: `${root}/access-requests`,
+    memberSecrets: `${root}/connect/secrets`,
+    simLinks: `${root}/settings/links`,
     meetings: `${root}/meetings`,
     meeting: (meetingId: string) => `${root}/meetings/${encodeURIComponent(meetingId)}`,
     people: `${root}/people`,
     person: (memberId: string) => `${root}/people/${encodeURIComponent(memberId)}`,
     organizationSecrets: `${root}/settings/integrations/secrets`,
-    skills: `${root}/skills`,
+    skills: `${root}/connect?tab=skills`,
     settings: `${root}/settings`,
     searchProvider: (connectorType: string) =>
       `${root}/settings/integrations/providers/${encodeURIComponent(connectorType)}`,
     searchSource: (connectorId: string) =>
       `${root}/settings/integrations/sources/${encodeURIComponent(connectorId)}`,
     settingsSection: (section: string) => `${root}/settings/${section}`,
-    chat: (chatId: string) => `${root}/chat/${chatId}`,
+    /** A new chat; `chat` opens an existing one. */
+    newChat: `${root}/chat`,
+    chat: (chatId: string) => `${root}/chat/${encodeURIComponent(chatId)}`,
   } as const
 }
 
@@ -94,8 +107,8 @@ export function isAppSurfacePath(pathname: string): boolean {
 
 /**
  * Non-app routes that must never appear in search results: deployed chats,
- * paused-run resume links, invitations, unsubscribe links, shared files, the
- * legacy `/w` redirects, and account, self-host, and upgrade utility pages.
+ * paused-run resume links, invitations, unsubscribe links, shared files, and
+ * account, self-host, and upgrade utility pages.
  */
 const NOINDEX_PATH_ROOTS = [
   '/sim',
@@ -105,7 +118,6 @@ const NOINDEX_PATH_ROOTS = [
   '/invite',
   '/unsubscribe',
   '/f',
-  '/w',
   '/account',
   '/selfhost',
   '/upgrade',
@@ -117,4 +129,47 @@ export function isNoindexPath(pathname: string): boolean {
     isAppSurfacePath(pathname) ||
     NOINDEX_PATH_ROOTS.some((root) => isPathOrDescendant(pathname, root))
   )
+}
+
+/** Each URL path segment decoded, or `null` when one is not valid percent-encoding (`%ZZ`). */
+export function decodePathSegments(segments: readonly string[]): string[] | null {
+  try {
+    return segments.map(decodeURIComponent)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The `:name` values `pattern` (`members/:id`) captures from `segments`, or `null` when it does not
+ * match: a `:name` part matches any one segment, every other part only itself.
+ */
+export function matchPathPattern(
+  pattern: string,
+  segments: readonly string[]
+): Record<string, string> | null {
+  const parts = pattern.split('/')
+  if (parts.length !== segments.length) return null
+  const params: Record<string, string> = {}
+  for (const [index, part] of parts.entries()) {
+    if (part.startsWith(':')) params[part.slice(1)] = segments[index]
+    else if (part !== segments[index]) return null
+  }
+  return params
+}
+
+/** `href` with `query` appended, after any query it already has. */
+export function withQuery(href: string, query: URLSearchParams): string {
+  if (!query.size) return href
+  return `${href}${href.includes('?') ? '&' : '?'}${query}`
+}
+
+/** A page's search params as a query: a repeated key's values in order, an absent one dropped. */
+export function searchParamsQuery(
+  searchParams: Readonly<Record<string, string | string[] | undefined>>
+): URLSearchParams {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(searchParams))
+    for (const entry of [value ?? []].flat()) query.append(key, entry)
+  return query
 }

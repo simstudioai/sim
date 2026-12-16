@@ -1,0 +1,47 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A meeting fills the pane: Back, the meeting
+ * and its tabs stay put on the page frame, and the open tab's panel scrolls itself below them. */
+.record {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  padding-block-start: var(--padding-page-block);
+  gap: var(--gap-section);
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-block);
+}
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+.panel {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+}
+/* Ask stays mounted once opened, so another tab keeps its draft and a running answer. */
+.panel[data-hidden] {
+  display: none;
+}
+/* A narrow pane shows one tab at a time. */
+@container (width < 75rem) {
+  .panel[data-beside] {
+    display: none;
+  }
+}
+/* A wide pane keeps the summary beside the transcript or Ask, both within the page's text width,
+ * each half keeping its own page gutter. */
+@container (width >= 75rem) {
+  .panes[data-split] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    inline-size: min(100%, calc(var(--size-page) + 2 * var(--padding-page-inline)));
+    margin-inline: auto;
+  }
+}

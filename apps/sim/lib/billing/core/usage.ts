@@ -23,6 +23,7 @@ import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
 import { type BillingEntity, getBillingPeriodUsageCost } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeWeeklyRefreshConsumed } from '@/lib/billing/credits/weekly-refresh'
+import { personalBillingPath } from '@/lib/billing/personal-billing-link'
 import { isEnterprise, isFree, isPaid, isTeam } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import type { OrgAllowanceInput } from '@/lib/billing/subscriptions/utils'
@@ -45,7 +46,7 @@ import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
-import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
 import { isDeletedAccountIdentity } from '@/lib/users/deleted-identity'
 import { identityHadFreeAllowance } from '@/lib/users/free-allowance'
 import { acquireGmailInboxLock, laterGmailAliasesWithAllowance } from '@/lib/users/gmail-alias'
@@ -763,18 +764,15 @@ export async function maybeSendUsageThresholdEmail(params: {
     const trialEndsOn = params.trialEnd ? formatTrialEndDate(params.trialEnd) : undefined
 
     const upgradeCreditsLink = params.workspaceId
-      ? `${baseUrl}${buildUpgradeHref(params.workspaceId, 'credits')}`
+      ? `${baseUrl}${buildUpgradeHref('credits')}`
       : `${baseUrl}${APP_ENTRY_PATH}`
-    /**
-     * Organization billing is reached through the workspace the usage occurred in
-     * — that is the only plane that serves it. Without a workspace there is no such
-     * link to build, so the account page is the honest fallback rather than a guess
-     * at which workspace the recipient would want.
-     */
+    /** Organization usage is billed in the organization's Subscription; a user's in their own. */
     const billingSettingsLink =
-      params.scope === 'organization' && params.workspaceId
-        ? `${baseUrl}/workspace/${params.workspaceId}/settings/billing`
-        : `${baseUrl}/account/settings/billing`
+      params.scope === 'organization' && params.organizationId
+        ? `${baseUrl}${organizationRoutes(params.organizationId).settingsSection('billing')}`
+        : params.userId
+          ? `${baseUrl}${await personalBillingPath(params.userId)}`
+          : `${baseUrl}${APP_ENTRY_PATH}`
 
     if (threshold === 80 && !isFreeUser) {
       const ctaLink = billingSettingsLink

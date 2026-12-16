@@ -9,6 +9,11 @@ import {
 
 afterAll(resetDbChainMock)
 
+/** The row the team-membership read selects. */
+function teamMembershipRow(organizationId: string) {
+  return { organizationId, memberId: 'member-1', role: 'member', kind: 'team' }
+}
+
 describe('membershipCacheTtlMs', () => {
   /**
    * The asymmetry is a security property: a cached `null` lets a user dodge a
@@ -29,7 +34,7 @@ describe('getMemberOrganizationId', () => {
   })
 
   it('serves a repeat lookup from cache instead of re-reading membership', async () => {
-    dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org-1' }])
+    dbChainMockFns.limit.mockResolvedValue([teamMembershipRow('org-1')])
 
     await expect(getMemberOrganizationId('user-1')).resolves.toBe('org-1')
     await expect(getMemberOrganizationId('user-1')).resolves.toBe('org-1')
@@ -48,11 +53,11 @@ describe('getMemberOrganizationId', () => {
   })
 
   it('re-reads after an explicit invalidation', async () => {
-    dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org-1' }])
+    dbChainMockFns.limit.mockResolvedValue([teamMembershipRow('org-1')])
     await expect(getMemberOrganizationId('user-1')).resolves.toBe('org-1')
 
     invalidateMembershipCache('user-1')
-    dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org-2' }])
+    dbChainMockFns.limit.mockResolvedValue([teamMembershipRow('org-2')])
 
     await expect(getMemberOrganizationId('user-1')).resolves.toBe('org-2')
     expect(dbChainMockFns.limit).toHaveBeenCalledTimes(2)
@@ -62,7 +67,7 @@ describe('getMemberOrganizationId', () => {
     dbChainMockFns.limit.mockRejectedValueOnce(new Error('database unavailable'))
     await expect(getMemberOrganizationId('user-1')).resolves.toBeNull()
 
-    dbChainMockFns.limit.mockResolvedValue([{ organizationId: 'org-1' }])
+    dbChainMockFns.limit.mockResolvedValue([teamMembershipRow('org-1')])
     await expect(getMemberOrganizationId('user-1')).resolves.toBe('org-1')
   })
 

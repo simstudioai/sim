@@ -3,10 +3,10 @@ import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
 import { presentSsoProvider } from '@/lib/api/server/sso-presenters'
-import { ssoProviderOperations } from '@/lib/auth/sso/application/operations'
-import { saveSsoProvider } from '@/lib/auth/sso/application/provider-registration'
-import { listSsoProviders } from '@/lib/auth/sso/application/provider-settings'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+import { ssoProviderOperations } from '@/ee/sso/lib/application/operations'
+import { saveSsoProvider } from '@/ee/sso/lib/application/provider-registration'
+import { listSsoProviders } from '@/ee/sso/lib/application/provider-settings'
 
 export const GET = defineV2JsonRoute({
   contract: v2ListSsoProvidersContract,

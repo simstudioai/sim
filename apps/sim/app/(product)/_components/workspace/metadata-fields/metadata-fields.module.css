@@ -1,0 +1,44 @@
+/* Paper's metadata fields in shared columns, so captions and values line up from row to row. */
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--width-sm), 1fr));
+  min-inline-size: 0;
+  gap: var(--gap-form) var(--gap-section);
+}
+.field {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.field dt {
+  color: var(--color-text-muted);
+}
+.field dd {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.link {
+  display: flex;
+  min-inline-size: 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-text);
+  outline-offset: var(--gap-item);
+  border-radius: var(--radius-control);
+}
+/* The copy action extends into the row's block margin, so it adds no height to the value line. */
+.action {
+  display: inline-flex;
+  flex: none;
+  margin-block: calc((var(--leading-base) - var(--size-control-sm)) / 2);
+}

@@ -1,0 +1,40 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The list and its overlays share one frame,
+ * so a desktop drop anywhere on it uploads. */
+.browser {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+/* Find in list sits above the list's trailing edge and stays in view while the list scrolls under it. */
+.findFrame {
+  position: sticky;
+  inset-block-start: var(--gap-icon);
+  z-index: var(--layer-overlay);
+  display: flex;
+  justify-content: flex-end;
+  padding-block-end: var(--gap-icon);
+}
+.dropOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-overlay);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-item);
+  border: var(--stroke-border) dashed var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  pointer-events: none;
+}
+.dropHint {
+  color: var(--color-text-muted);
+}
+.fileInput {
+  display: none;
+}

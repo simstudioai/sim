@@ -1,6 +1,6 @@
 import type { PageSnapshot } from '@sim/browser-extension-protocol'
 import { generateId } from '@sim/utils/id'
-import { filterUndefined, isPlainRecord, isRecordLike } from '@sim/utils/object'
+import { filterUndefined, isPlainRecord, isRecordLike, toRecord } from '@sim/utils/object'
 import { truncateAtCodePoint } from '@sim/utils/string'
 import type {
   PersistedContentBlock,
@@ -15,6 +15,7 @@ import {
   redactSensitiveContent,
   redactToolCallResult,
 } from '@/lib/mothership/chat/sim-key-redaction'
+import type { SteeringMessageMarker } from '@/lib/mothership/chat/steering'
 import type { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
 import {
   MothershipStreamV1CompletionStatus,
@@ -155,6 +156,8 @@ export interface PersistedMessage {
   timestamp: string
   /** Automation opened this turn, not the user (rendered as a system chip). */
   origin?: TurnOrigin
+  /** Sent into a running turn as steering, not as a turn of its own. */
+  steering?: SteeringMessageMarker
   requestId?: string
   contentBlocks?: PersistedContentBlock[]
   fileAttachments?: PersistedFileAttachment[]
@@ -356,6 +359,8 @@ function mapContentBlockBody(block: ContentBlock): PersistedContentBlock {
   switch (block.type) {
     case 'task':
       return { type: 'task', ...(block.task ? { task: block.task } : {}) }
+    case 'steering':
+      return { type: 'steering', ...(block.steering ? { steering: block.steering } : {}) }
     case 'text':
       return {
         type: MothershipStreamV1EventType.text,
@@ -623,6 +628,7 @@ interface RawBlock {
   type: string
   lane?: string
   task?: import('@/lib/mothership/request/types').TaskBlockInfo
+  steering?: { steeringId?: unknown }
   agent?: string
   /** Orchestrator-chosen subagent display name (legacy blocks store it as `subagentName`). */
   name?: string
@@ -820,6 +826,15 @@ function normalizeLegacyBlock(block: RawBlock): PersistedContentBlock {
     return { type: 'task', ...(block.task ? { task: block.task } : {}) }
   }
 
+  if (block.type === 'steering') {
+    return {
+      type: 'steering',
+      ...(typeof block.steering?.steeringId === 'string'
+        ? { steering: { steeringId: block.steering.steeringId } }
+        : {}),
+    }
+  }
+
   return {
     type: MothershipStreamV1EventType.text,
     channel: MothershipStreamV1TextChannel.assistant,
@@ -915,20 +930,22 @@ export function normalizeMessage(raw: Record<string, unknown>): PersistedMessage
   if (typeof raw.streamId === 'string') msg.streamId = raw.streamId
   const origin = TurnOrigin.safeParse(raw.origin)
   if (origin.success) msg.origin = origin.data
+  const steering = toRecord(raw.steering)
+  if (msg.role === 'user' && typeof steering.streamId === 'string' && steering.streamId) {
+    msg.steering = { streamId: steering.streamId }
+  }
 
   const rawBlocks = raw.contentBlocks as RawBlock[] | undefined
   const rawToolCalls = raw.toolCalls as LegacyToolCall[] | undefined
-  const hasBlocks = Array.isArray(rawBlocks) && rawBlocks.length > 0
-  const hasToolCalls = Array.isArray(rawToolCalls) && rawToolCalls.length > 0
+  const toolCalls = Array.isArray(rawToolCalls) && rawToolCalls.length > 0 ? rawToolCalls : null
 
-  if (hasBlocks) {
-    msg.contentBlocks = normalizeBlocks(rawBlocks!, msg.content)
-    const contentBlocksAlreadyContainTools = blocksContainTools(rawBlocks!)
-    if (hasToolCalls && !contentBlocksAlreadyContainTools) {
-      msg.contentBlocks.push(...rawToolCalls!.map(normalizeLegacyToolCall))
+  if (Array.isArray(rawBlocks) && rawBlocks.length > 0) {
+    msg.contentBlocks = normalizeBlocks(rawBlocks, msg.content)
+    if (toolCalls && !blocksContainTools(rawBlocks)) {
+      msg.contentBlocks.push(...toolCalls.map(normalizeLegacyToolCall))
     }
-  } else if (hasToolCalls) {
-    msg.contentBlocks = rawToolCalls!.map(normalizeLegacyToolCall)
+  } else if (toolCalls) {
+    msg.contentBlocks = toolCalls.map(normalizeLegacyToolCall)
     if (msg.content.trim()) {
       msg.contentBlocks.push({
         type: MothershipStreamV1EventType.text,

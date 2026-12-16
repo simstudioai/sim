@@ -1,0 +1,254 @@
+/* Every value here is a registry token (styles/system.css); a button never defines its own. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button[data-width="full"] {
+  display: flex;
+  inline-size: 100%;
+}
+.button[data-width="wrap"]:not([data-icon-only]) {
+  max-inline-size: var(--size-menu);
+}
+
+/* A small button is smaller throughout: its height, its icon, the inset round that icon and, in
+ * proportion, its corner (L137). */
+.button[data-size="sm"] {
+  block-size: var(--size-control-sm);
+  border-radius: var(--radius-control-sm);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+/* An icon-only button is square at its size and never shrinks; its tooltip's host keeps it whole. */
+.button[data-icon-only] {
+  flex: none;
+  justify-content: center;
+  inline-size: var(--size-control);
+  padding: 0;
+}
+.button[data-icon-only][data-size="sm"] {
+  inline-size: var(--size-control-sm);
+}
+.button[data-shape="round"] {
+  border-radius: var(--radius-full);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+.icon > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.button[data-size="sm"] .icon > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.icon > svg[data-wide] {
+  inline-size: auto;
+}
+
+.label {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}
+
+/* Variants (L121, L143, L243, L475). A press holds the hover paint, whether by pointer or by key, as a
+ * row's does: the registry has one hover color per intent and no separate pressed step. */
+.button:is(:enabled, a):is(:hover, :active),
+.button[aria-pressed="true"],
+.button[aria-current="page"],
+.button[aria-selected="true"],
+.button[aria-expanded="true"] {
+  background: var(--color-subtle);
+}
+.button[data-variant="outline"] {
+  background: var(--color-background);
+  box-shadow: var(--shadow-outline);
+}
+.button[data-variant="primary"] {
+  background: var(--color-primary);
+  color: var(--color-background);
+}
+.button[data-variant="primary"]:is(:enabled, a):is(:hover, :active) {
+  background: var(--color-primary-hover);
+}
+/* A destructive button (Delete, Archive, Disconnect, Remove) rests exactly as a default button does
+ * and turns red only on hover (L123, L475); a primary button's icon always takes its text color. */
+.button[data-variant="primary"] .icon > svg,
+.button[data-variant="destructive"]:is(:enabled, a):is(:hover, :active) .icon > svg {
+  color: inherit;
+}
+.button[data-variant="destructive"]:is(:enabled, a):is(:hover, :active) {
+  background: var(--color-destructive-hover);
+  color: var(--color-destructive);
+}
+.button[data-variant="destructive"][data-solid],
+.button[data-variant="destructive"][data-solid]:is(:enabled, a):is(:hover, :active) {
+  background: var(--color-destructive);
+  color: var(--color-background);
+}
+
+/* Disabled shows only the cursor (L449); a primary send or submit also dims. */
+.button:disabled {
+  cursor: not-allowed;
+}
+.button:disabled:hover {
+  background: transparent;
+}
+.button[data-variant="primary"]:disabled {
+  background: var(--color-primary);
+  opacity: var(--opacity-disabled);
+}
+
+.button:focus-visible {
+  outline: var(--stroke-focus) solid var(--color-accent);
+  outline-offset: calc(-1 * var(--stroke-focus));
+}
+
+/* A button with an options, indicator or remove slot (L121, L195, L311, L535). */
+.frame {
+  position: relative;
+  display: inline-grid;
+  grid-template-areas: "button";
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.frame[data-width="full"] {
+  display: grid;
+}
+/* Pointing at a row's options or remove button keeps the row lit, so that button reads a shade darker. */
+.frame:hover > .button:is(:enabled, a) {
+  background: var(--color-subtle);
+}
+.frame > * {
+  grid-area: button;
+}
+.frame[data-slot] > .button {
+  padding-inline-end: var(--size-control);
+}
+.frame[data-size="sm"][data-slot] > .button {
+  padding-inline-end: var(--size-control-sm);
+}
+
+/* A row's own small controls (its options, remove and indicator) nest inside it: inset 1.5 item gaps
+ * from the row's edge, with the row's radius less that inset, so their corners follow the row's. A
+ * field's reveal and copy are nested the same way (L445), and so is an email chip's ×, a size smaller
+ * in its small chip and round in its round one. */
+.slot {
+  display: inline-grid;
+  grid-template-areas: "slot";
+  justify-self: end;
+  place-items: center;
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+}
+.frame .options .button[data-icon-only],
+.button[data-nested][data-icon-only],
+.removeEnd {
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  padding: 0;
+  border-radius: var(--radius-control-sm);
+}
+.frame[data-size="sm"] :is(.options .button[data-icon-only], .removeEnd),
+.button[data-nested="sm"][data-icon-only] {
+  inline-size: var(--size-control-sm-nested);
+  block-size: var(--size-control-sm-nested);
+}
+.button[data-nested][data-shape="round"] {
+  border-radius: var(--radius-full);
+}
+.frame[data-size="sm"] .slot {
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+}
+.slot > * {
+  grid-area: slot;
+}
+.indicator {
+  display: inline-flex;
+  pointer-events: none;
+}
+.indicator > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.options {
+  display: inline-flex;
+  opacity: 0;
+}
+.frame:hover .options,
+.frame:has(:focus-visible) .options,
+.options:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.frame:hover .indicator[data-hide-on-hover],
+.frame:has(:focus-visible) .indicator[data-hide-on-hover],
+.frame:has([aria-expanded="true"]) .indicator[data-hide-on-hover] {
+  visibility: hidden;
+}
+
+.unread {
+  inline-size: var(--size-dot);
+  block-size: var(--size-dot);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.removeIcon,
+.removeEnd {
+  display: inline-flex;
+  place-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.removeIcon:hover,
+.removeEnd:hover {
+  background: var(--color-subtle);
+}
+.removeIcon > svg,
+.removeEnd > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+/* The x takes the icon's place: the options button's target, inset from the row's start edge as the
+ * options button is from its end (L311). */
+.removeIcon {
+  justify-self: start;
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  margin-inline-start: var(--inset-control-nested);
+  border-radius: var(--radius-control-sm);
+  opacity: 0;
+}
+.frame:hover .removeIcon,
+.removeIcon:focus-visible {
+  opacity: 1;
+}
+.frame:hover > .button[data-removable] > .icon:first-child {
+  visibility: hidden;
+}

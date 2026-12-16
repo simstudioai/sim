@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { createMockRequest } from '@sim/testing'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import {
   permissionGroupsResolveMock,
   permissionGroupsResolveMockFns,
@@ -20,6 +21,7 @@ const { mockCreateApproval } = vi.hoisted(() => ({
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 vi.mock('@/lib/cli-auth/approval-store', () => ({
   createApproval: mockCreateApproval,
@@ -36,7 +38,7 @@ const mockGetUserPermissionConfig = permissionGroupsResolveMockFns.mockGetUserPe
 const mockGetOrgPermissionConfig =
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
 const mockGetPermissions = permissionsMockFns.mockGetUserEntityPermissions
-const mockGetUserOrganization = organizationMembershipMockFns.mockGetUserOrganization
+const mockGetUserOrganization = organizationMembershipReadMockFns.mockGetUserOrganization
 const mockGetSession = authMockFns.mockGetSession
 
 const REQUEST = 'a'.repeat(43)

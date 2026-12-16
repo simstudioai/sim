@@ -7,6 +7,7 @@ import {
   meetingSummary,
   user,
 } from '@sim/db/schema'
+import { formatOffset } from '@sim/utils/formatting'
 import { and, asc, desc, eq, gte, isNull, lte, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { type MeetingReader, readableMeetings, transcriptUnavailable } from '@/lib/meetings/access'
@@ -16,7 +17,6 @@ import {
 } from '@/lib/meetings/constants'
 import { MeetingNotFoundError } from '@/lib/meetings/errors'
 import { lineColumns } from '@/lib/meetings/lines'
-import { formatOffset } from '@/lib/meetings/offset'
 
 /** Characters shown of what a person can write without limit. */
 const SUMMARY_CHARACTERS = 100_000

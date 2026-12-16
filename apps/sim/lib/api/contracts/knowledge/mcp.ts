@@ -16,10 +16,14 @@ import {
 import { organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
+export const organizationKnowledgeMcpParamsSchema = z.object({
+  organizationId: organizationIdSchema,
+})
+
 export const organizationKnowledgeMcpContract = defineRouteContract({
   method: 'POST',
   path: '/api/mcp/search/organizations/[organizationId]',
-  params: z.object({ organizationId: organizationIdSchema }),
+  params: organizationKnowledgeMcpParamsSchema,
   body: mcpJsonRpcMessageSchema,
   response: { mode: 'json', schema: mcpJsonRpcMessageSchema },
 })

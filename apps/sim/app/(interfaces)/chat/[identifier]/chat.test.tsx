@@ -14,7 +14,7 @@ vi.mock('@/hooks/queries/chats', () => ({
 vi.mock('@/hooks/queries/github-stars', () => ({ useGitHubStars: () => ({ data: 0 }) }))
 vi.mock('@/ee/sso/components/sso-auth', () => ({ default: () => null }))
 
-import { Tooltip } from '@sim/emcn'
+import { Tooltip } from '@sim/emcn-legacy'
 import ChatClient from '@/app/(interfaces)/chat/[identifier]/chat'
 
 let container: HTMLDivElement

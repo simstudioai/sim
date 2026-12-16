@@ -1,12 +1,17 @@
 import { dbChainMockFns, resetDbChainMock } from '@sim/testing'
 import { billingPayerTransferMock } from '@sim/testing/mocks/billing-payer-transfer.mock'
 import { billingSubscriptionSyncMock } from '@sim/testing/mocks/billing-subscription-sync.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { outboxServiceMock } from '@sim/testing/mocks/outbox-service.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)
 vi.mock('@/lib/core/outbox/service', () => outboxServiceMock)
 vi.mock('@/lib/billing/webhooks/subscription-sync', () => billingSubscriptionSyncMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 import { pauseProSubscriptionForOrgCoverage } from '@/lib/billing/organizations/membership'
 
@@ -20,9 +25,8 @@ const ACTIVE_PERSONAL_PRO = {
 }
 
 /**
- * Queues per-`where()` results for the three reads in the pause path:
- * personal sub (`.for('update').limit(1)`), memberships (awaited where),
- * and org subscriptions (awaited where).
+ * Queues per-`where()` results for the reads in the pause path after the team membership:
+ * org subscriptions (awaited where) and the personal sub (`.for('update').limit(1)`).
  */
 function queueWhereResponses(responses: unknown[][]) {
   const queue = [...responses]
@@ -44,11 +48,16 @@ function queueWhereResponses(responses: unknown[][]) {
 describe('pauseProSubscriptionForOrgCoverage', () => {
   beforeEach(() => {
     resetDbChainMock()
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValue({
+      organizationId: 'org-1',
+      memberId: 'member-1',
+      role: 'member',
+      kind: 'team',
+    })
   })
 
   it('pauses the personal Pro when an entitled paid org covers the user', async () => {
     queueWhereResponses([
-      [{ organizationId: 'org-1' }],
       [{ plan: 'team_6000', referenceId: 'org-1' }],
       [ACTIVE_PERSONAL_PRO],
       // update ... set ... where consumes one more where() call
@@ -67,11 +76,7 @@ describe('pauseProSubscriptionForOrgCoverage', () => {
   })
 
   it('reports covered even when no entitled personal Pro row exists', async () => {
-    queueWhereResponses([
-      [{ organizationId: 'org-1' }],
-      [{ plan: 'team_6000', referenceId: 'org-1' }],
-      [],
-    ])
+    queueWhereResponses([[{ plan: 'team_6000', referenceId: 'org-1' }], []])
 
     const result = await pauseProSubscriptionForOrgCoverage('user-1')
 
@@ -85,7 +90,6 @@ describe('pauseProSubscriptionForOrgCoverage', () => {
 
   it('reports covered without pausing again when the personal Pro is already pausing', async () => {
     queueWhereResponses([
-      [{ organizationId: 'org-1' }],
       [{ plan: 'team_6000', referenceId: 'org-1' }],
       [{ ...ACTIVE_PERSONAL_PRO, cancelAtPeriodEnd: true }],
     ])

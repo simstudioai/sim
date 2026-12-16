@@ -1,0 +1,70 @@
+'use client'
+
+import { Select } from '@sim/emcn/select'
+import { SettingsRow } from '@/app/(product)/_components/settings-parts/settings-section'
+import { isMacPlatform } from '@/app/(product)/_lib/data/desktop'
+
+const OFF = 'off'
+
+/** A Mac's own symbol for each modifier, in the order a Mac writes them. */
+const MAC_MODIFIERS = [
+  ['Control', '⌃'],
+  ['Alt', '⌥'],
+  ['Shift', '⇧'],
+  ['CommandOrControl', '⌘'],
+  ['Command', '⌘'],
+] as const
+
+/** An Electron accelerator as this computer's keyboard shows it. */
+function shortcutLabel(shortcut: string): string {
+  if (!isMacPlatform()) return shortcut.replace('CommandOrControl', 'Ctrl')
+  const parts = shortcut.split('+')
+  const key = parts.at(-1) ?? ''
+  const modifiers = MAC_MODIFIERS.filter(([name]) => parts.includes(name)).map(
+    ([, symbol]) => symbol
+  )
+  return `${modifiers.join('')}${key.length > 1 ? ' ' : ''}${key}`
+}
+
+interface ShortcutRowProps<Shortcut extends string> {
+  label: string
+  description: string
+  value: Shortcut | null
+  options: readonly Shortcut[]
+  /** False when another app already holds the shortcut. */
+  available?: boolean
+  disabled?: boolean
+  onChange: (value: Shortcut | null) => void
+}
+
+/** Picks a desktop-wide shortcut, or turns it off. */
+export function ShortcutRow<Shortcut extends string>({
+  label,
+  description,
+  value,
+  options,
+  available = true,
+  disabled,
+  onChange,
+}: ShortcutRowProps<Shortcut>) {
+  return (
+    <SettingsRow
+      label={label}
+      description={value && !available ? 'Another app is using this shortcut' : description}
+      field
+    >
+      <Select
+        label={label}
+        options={[
+          { value: OFF, label: 'Off' },
+          ...options.map((shortcut) => ({ value: shortcut, label: shortcutLabel(shortcut) })),
+        ]}
+        value={value ?? OFF}
+        disabled={disabled}
+        onValueChange={(next) =>
+          onChange(next === OFF ? null : (options.find((shortcut) => shortcut === next) ?? null))
+        }
+      />
+    </SettingsRow>
+  )
+}

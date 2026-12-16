@@ -1,0 +1,4 @@
+/* Catches link clicks for a chat that opens Sim's pages outside, without a box of its own. */
+.outside {
+  display: contents;
+}

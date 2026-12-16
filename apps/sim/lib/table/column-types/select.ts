@@ -1,4 +1,4 @@
-import { TagIcon } from '@sim/emcn/icons'
+import { TagIcon } from '@sim/emcn-legacy/icons'
 import { CELL_RULES } from '@sim/table-cells/rules'
 import { resolveSelectOptionId, splitMultiSelectInput } from '@sim/table-cells/select'
 import type { ColumnTypeDefinition } from '@/lib/table/column-types/types'

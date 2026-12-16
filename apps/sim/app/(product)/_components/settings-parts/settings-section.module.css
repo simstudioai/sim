@@ -1,0 +1,121 @@
+.section {
+  display: grid;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.surface {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container: settings-rows / inline-size;
+  padding: 0 var(--padding-dialog);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-section);
+  min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
+  padding-block: var(--padding-control);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+
+.identity {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+}
+
+.identity:has(.detail) {
+  align-items: flex-start;
+}
+
+.leading {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-logo);
+}
+
+.detail {
+  color: var(--color-text-muted);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  max-inline-size: 52%;
+  text-align: end;
+}
+
+.row[data-field] .control {
+  inline-size: var(--width-md);
+}
+
+.row[data-field] .control > * {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* The control slot keeps the field width, so descriptions wrap on one edge across a surface's rows. */
+@container settings-rows (min-width: 30rem) {
+  .control {
+    min-inline-size: var(--width-md);
+  }
+}
+
+@container settings-rows (max-width: 30rem) {
+  .row {
+    gap: var(--gap-form);
+    min-block-size: calc(2 * var(--leading-base) + 2 * var(--padding-control));
+    row-gap: var(--gap-icon);
+  }
+  .row:not([data-field]) {
+    flex-wrap: wrap;
+  }
+  /* Actions that do not fit beside the copy take their own line, flush with the column's end. */
+  .row:not([data-field]) > :is(.copy, .identity) {
+    flex: 1 1 55%;
+  }
+  .row:not([data-field]) .control {
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+    margin-inline-start: auto;
+  }
+  .row[data-field] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--gap-icon);
+  }
+  .row[data-field] .control {
+    inline-size: 100%;
+    max-inline-size: none;
+    min-block-size: var(--size-touch);
+    align-items: stretch;
+  }
+}
+
+.saveActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+}

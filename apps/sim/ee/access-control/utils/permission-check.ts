@@ -32,7 +32,8 @@ import {
   mergeEnvAllowlist,
 } from '@/lib/permission-groups/resolve.server'
 import type { ExecutionContext } from '@/executor/types'
-import { getModelSuccessor, isAutoModel } from '@/providers/models'
+import { isAutoModel } from '@/providers/model-lookup'
+import { getModelSuccessor } from '@/providers/models'
 import { getProviderFromModel } from '@/providers/utils'
 
 /**

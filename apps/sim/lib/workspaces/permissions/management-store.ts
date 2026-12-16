@@ -9,6 +9,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { getPostgresErrorCode } from '@sim/utils/errors'
 import { and, eq, inArray, notInArray, sql } from 'drizzle-orm'
+import { resolvePayerOrganizationId } from '@/lib/billing/core/payer-organization'
 import { ForbiddenOperationError } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { HttpError } from '@/lib/core/utils/http-error'
@@ -298,7 +299,9 @@ export async function updateWorkspacePermissionRecords(
 
   const emailByUserId = new Map(existingPerms.map((row) => [row.userId, row.email]))
 
-  const orgAdminUserIds = await loadOrgAdminTargets(db, organizationId, targetUserIds)
+  /** Only a team organization's admins inherit workspace admin; a personal organization's owner does not. */
+  const inheritedAdminOrganizationId = await resolvePayerOrganizationId(db, organizationId)
+  const orgAdminUserIds = await loadOrgAdminTargets(db, inheritedAdminOrganizationId, targetUserIds)
 
   /**
    * Membership is checked before anything else about the target, so the
@@ -378,8 +381,12 @@ export async function updateWorkspacePermissionRecords(
        * admin able to land between the guard and the write.
        */
       let orgAdminUserIds: ReadonlySet<string> = new Set()
-      if (organizationId) {
-        const lockedMembers = await lockOrganizationMemberRows(tx, organizationId, lockUserIds)
+      if (inheritedAdminOrganizationId) {
+        const lockedMembers = await lockOrganizationMemberRows(
+          tx,
+          inheritedAdminOrganizationId,
+          lockUserIds
+        )
         orgAdminUserIds = new Set(
           lockedMembers.filter((row) => isOrgAdminRole(row.role)).map((row) => row.userId)
         )
@@ -390,7 +397,7 @@ export async function updateWorkspacePermissionRecords(
          */
         for (const userId of targetUserIds) {
           await assertWorkspaceAccessNotScimManaged({
-            organizationId,
+            organizationId: inheritedAdminOrganizationId,
             userId,
             workspaceIds: [workspaceId],
             executor: tx,

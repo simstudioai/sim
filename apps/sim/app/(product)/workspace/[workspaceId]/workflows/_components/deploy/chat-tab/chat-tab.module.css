@@ -1,0 +1,9 @@
+.status,
+.available {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--spacing-24);
+  block-size: var(--spacing-24);
+  color: var(--ui-secondary);
+}

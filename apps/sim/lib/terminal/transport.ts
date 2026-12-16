@@ -13,7 +13,6 @@ import {
   type DesktopZoomPercent,
   isPendingDesktopScopeId,
   type SimDesktopTerminalApi,
-  type TerminalPasteResult,
   type TerminalShortcutCommand,
 } from '@sim/desktop-bridge'
 import type {
@@ -238,7 +237,7 @@ export function writeToTerminal(
 export async function pasteIntoTerminal(
   terminalId: string,
   scopeId = currentTerminalScopeId()
-): Promise<TerminalPasteResult> {
+): Promise<boolean | 'too-large'> {
   return (await bridge()?.paste(terminalId, scopeId)) ?? false
 }
 
@@ -273,15 +272,6 @@ export async function switchTerminal(
   options?: { claim?: boolean }
 ): Promise<void> {
   await bridge()?.switchTerminal(terminalId, scopeId, options)
-}
-
-/** Moves a terminal tab when the installed shell supports ordering. */
-export async function reorderTerminal(
-  terminalId: string,
-  targetIndex: number,
-  scopeId = currentTerminalScopeId()
-): Promise<void> {
-  await bridge()?.reorderTerminal?.(terminalId, targetIndex, scopeId)
 }
 
 export async function closeTerminal(

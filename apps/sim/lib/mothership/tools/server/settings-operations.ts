@@ -19,19 +19,6 @@ import { updateWorkspacePermissionsBodySchema } from '@/lib/api/contracts/worksp
 import { getOrganizationUsageBreakdown } from '@/lib/billing/application/organization-usage/get-organization-usage-breakdown'
 import { getOrganizationUsageSummary } from '@/lib/billing/application/organization-usage/get-organization-usage-summary'
 import { listOrganizationUsageEvents } from '@/lib/billing/application/organization-usage/list-organization-usage-events'
-import {
-  dataDrainToolPatchSchema,
-  projectDataDrainForTool,
-  projectDataDrainRunForTool,
-} from '@/lib/data-drains/application/tool-projection'
-import {
-  deleteDataDrain,
-  getDataDrain,
-  listDataDrainRuns,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/lib/data-drains/application/use-cases'
 import { listWorkspaceInvitations } from '@/lib/invitations/application/list-workspace-invitations'
 import {
   cancelInvitation,
@@ -98,6 +85,19 @@ import {
 } from '@/lib/permission-groups/application/use-cases'
 import { updateWorkspacePermissions } from '@/lib/workspaces/application/manage-permissions'
 import { removeWorkspaceMember } from '@/lib/workspaces/application/remove-member'
+import {
+  dataDrainToolPatchSchema,
+  projectDataDrainForTool,
+  projectDataDrainRunForTool,
+} from '@/ee/data-drains/lib/application/tool-projection'
+import {
+  deleteDataDrain,
+  getDataDrain,
+  listDataDrainRuns,
+  runDataDrain,
+  testDataDrain,
+  updateDataDrain,
+} from '@/ee/data-drains/lib/application/use-cases'
 
 function dates<T extends { startDate?: string; endDate?: string }>(input: T) {
   return {

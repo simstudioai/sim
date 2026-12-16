@@ -1,4 +1,4 @@
-import { BookOpen } from '@sim/emcn/icons'
+import { BookOpen } from '@sim/emcn-legacy/icons'
 import { omit } from '@sim/utils/object'
 import { GoogleDriveIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'

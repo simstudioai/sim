@@ -1,3 +1,4 @@
+import { escapeHtml } from '@sim/utils/string'
 import { ErrorExtractorId } from '@/tools/error-extractors'
 import type {
   OneNoteCreatePageParams,
@@ -11,7 +12,6 @@ import {
   oneNoteIdSegment,
   PAGE_OUTPUT_PROPERTIES,
 } from '@/tools/microsoft_onenote/utils'
-import { escapeHtml } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const FULL_DOCUMENT_PATTERN = /^\s*(<!doctype\s|<html[\s>])/i

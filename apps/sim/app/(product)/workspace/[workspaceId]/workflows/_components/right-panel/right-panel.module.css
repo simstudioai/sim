@@ -1,0 +1,37 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-block-size: 0;
+  border-inline-start: var(--spacing-stroke-hairline) solid var(--ui-border);
+  background: var(--ui-canvas);
+}
+.tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-list-gap);
+  padding: var(--spacing-12) var(--spacing-8) var(--spacing-8);
+}
+.pane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+}
+.pane[hidden] {
+  display: none;
+}
+/*
+ * Too narrow for a canvas beside the panel: the panel follows the canvas, each taking half the
+ * height. The stored width stays on the element; the full-width floor outranks it here.
+ */
+@media (max-width: 48rem) {
+  .panel {
+    flex: 1;
+    min-inline-size: 100%;
+    border-inline-start: none;
+    border-block-start: var(--spacing-stroke-hairline) solid var(--ui-border);
+  }
+}

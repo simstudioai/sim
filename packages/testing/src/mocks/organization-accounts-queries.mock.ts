@@ -7,15 +7,15 @@ const mutationHook = () => vi.fn((..._args: unknown[]): unknown => createMutatio
 /**
  * Controllable mock functions for `@/hooks/queries/organization-accounts`.
  *
- * Query hooks (`useOrganizationAccounts`, `useOrganizationDatabricksSetup`,
- * `useWorkspaceOrganizationAccounts`, `useOrganizationAccountWorkspaceAccess`,
- * `useOrganizationAccountWorkspaceSearch`,
- * `usePersonalOrganizationAccounts`, `useOrganizationConnectionRequestPolicy`,
- * `useOrganizationAccountPeople`) return a fresh {@link createQueryResultMock} (not-yet-fetched:
- * `data: undefined`, `isPending: true`). Every mutation hook returns a fresh
- * {@link createMutationResultMock} (`idle`, no-op `mutate`/`reset`, `mutateAsync` resolves
- * `undefined`). Results are fresh per call, so to assert on `mutate` give the hook a stable
- * return: `mockUseUpdateOrganizationAccounts.mockReturnValue({ mutate, isPending: false })`.
+ * Query hooks (`usePersonalOrganizationAccounts`, `useOrganizationAccounts`,
+ * `useWorkspaceOrganizationAccounts`, `useOrganizationConnectionRequestPolicy`) return a fresh
+ * {@link createQueryResultMock} (not-yet-fetched: `data: undefined`, `isPending: true`). Every
+ * mutation hook returns a fresh {@link createMutationResultMock} (`idle`, no-op `mutate`/`reset`,
+ * `mutateAsync` resolves `undefined`). Results are fresh per call, so to assert on `mutate` give the
+ * hook a stable return:
+ * `mockUseUpdateOrganizationAccounts.mockReturnValue({ mutate, isPending: false })`.
+ * `organizationAccountsQueryOptions` returns the real detail key with a query function that resolves
+ * `undefined`; `invalidateOrganizationAccounts` and `refreshConnectedAccounts` resolve.
  *
  * @example
  * ```ts
@@ -28,29 +28,28 @@ export const organizationAccountsQueriesMockFns = {
   mockUseReconnectPersonalOrganizationAccount: mutationHook(),
   mockUsePersonalOrganizationAccounts: queryHook(),
   mockUseDisconnectPersonalOrganizationAccount: mutationHook(),
+  mockOrganizationAccountsQueryOptions: vi.fn((organizationId?: string) => ({
+    queryKey: ['organization-accounts', 'detail', organizationId ?? ''],
+    queryFn: async (): Promise<unknown> => undefined,
+  })),
   mockUseOrganizationAccounts: queryHook(),
   mockUseEnsureOrganizationAccounts: mutationHook(),
-  mockUseOrganizationDatabricksSetup: queryHook(),
-  mockUseConfigureOrganizationMcp: mutationHook(),
   mockUseUpdateOrganizationAccounts: mutationHook(),
+  mockInvalidateOrganizationAccounts: vi.fn(
+    async (_queryClient: unknown, _organizationId: string): Promise<unknown> => undefined
+  ),
+  mockRefreshConnectedAccounts: vi.fn(async (_client: unknown): Promise<void> => undefined),
   mockUseConnectOrganizationAccount: mutationHook(),
   mockUseWorkspaceOrganizationAccounts: queryHook(),
-  mockUseOrganizationAccountWorkspaceAccess: queryHook(),
-  mockUseOrganizationAccountWorkspaceSearch: queryHook(),
-  mockUseUpdateOrganizationAccountWorkspaceAccess: mutationHook(),
   mockUseOrganizationConnectionRequestPolicy: queryHook(),
   mockUseUpdateOrganizationConnectionRequestPolicy: mutationHook(),
-  mockUseOrganizationAccountPeople: queryHook(),
-  mockUseInviteOrganizationAccountPeople: mutationHook(),
-  mockUseResendOrganizationAccountInvitation: mutationHook(),
-  mockUseRevokeOrganizationAccountEnrollment: mutationHook(),
-  mockUseAddOrganizationAccountMcpProvider: mutationHook(),
-  mockUseRemoveOrganizationAccountMcpProvider: mutationHook(),
 }
 
 /**
- * Static mock module for `@/hooks/queries/organization-accounts`. Covers every runtime hook; its keys
- * and stale time live in `@/hooks/queries/utils/organization-accounts-keys`, which stays real.
+ * Static mock module for `@/hooks/queries/organization-accounts`. Covers every runtime export; its
+ * keys and stale time live in `@/hooks/queries/utils/organization-accounts-keys`, which stays real.
+ * The management hooks (workspace access, people, MCP providers, Databricks setup) live in
+ * `@/hooks/queries/organization-account-management`.
  *
  * @example
  * ```ts
@@ -58,44 +57,28 @@ export const organizationAccountsQueriesMockFns = {
  * ```
  */
 export const organizationAccountsQueriesMock = {
-  refreshConnectedAccounts: vi.fn(async () => undefined),
   useReconnectPersonalOrganizationAccount:
     organizationAccountsQueriesMockFns.mockUseReconnectPersonalOrganizationAccount,
   usePersonalOrganizationAccounts:
     organizationAccountsQueriesMockFns.mockUsePersonalOrganizationAccounts,
   useDisconnectPersonalOrganizationAccount:
     organizationAccountsQueriesMockFns.mockUseDisconnectPersonalOrganizationAccount,
+  organizationAccountsQueryOptions:
+    organizationAccountsQueriesMockFns.mockOrganizationAccountsQueryOptions,
   useOrganizationAccounts: organizationAccountsQueriesMockFns.mockUseOrganizationAccounts,
   useEnsureOrganizationAccounts:
     organizationAccountsQueriesMockFns.mockUseEnsureOrganizationAccounts,
-  useOrganizationDatabricksSetup:
-    organizationAccountsQueriesMockFns.mockUseOrganizationDatabricksSetup,
-  useConfigureOrganizationMcp: organizationAccountsQueriesMockFns.mockUseConfigureOrganizationMcp,
   useUpdateOrganizationAccounts:
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccounts,
+  invalidateOrganizationAccounts:
+    organizationAccountsQueriesMockFns.mockInvalidateOrganizationAccounts,
+  refreshConnectedAccounts: organizationAccountsQueriesMockFns.mockRefreshConnectedAccounts,
   useConnectOrganizationAccount:
     organizationAccountsQueriesMockFns.mockUseConnectOrganizationAccount,
   useWorkspaceOrganizationAccounts:
     organizationAccountsQueriesMockFns.mockUseWorkspaceOrganizationAccounts,
-  useOrganizationAccountWorkspaceAccess:
-    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceAccess,
-  useOrganizationAccountWorkspaceSearch:
-    organizationAccountsQueriesMockFns.mockUseOrganizationAccountWorkspaceSearch,
-  useUpdateOrganizationAccountWorkspaceAccess:
-    organizationAccountsQueriesMockFns.mockUseUpdateOrganizationAccountWorkspaceAccess,
   useOrganizationConnectionRequestPolicy:
     organizationAccountsQueriesMockFns.mockUseOrganizationConnectionRequestPolicy,
   useUpdateOrganizationConnectionRequestPolicy:
     organizationAccountsQueriesMockFns.mockUseUpdateOrganizationConnectionRequestPolicy,
-  useOrganizationAccountPeople: organizationAccountsQueriesMockFns.mockUseOrganizationAccountPeople,
-  useInviteOrganizationAccountPeople:
-    organizationAccountsQueriesMockFns.mockUseInviteOrganizationAccountPeople,
-  useResendOrganizationAccountInvitation:
-    organizationAccountsQueriesMockFns.mockUseResendOrganizationAccountInvitation,
-  useRevokeOrganizationAccountEnrollment:
-    organizationAccountsQueriesMockFns.mockUseRevokeOrganizationAccountEnrollment,
-  useAddOrganizationAccountMcpProvider:
-    organizationAccountsQueriesMockFns.mockUseAddOrganizationAccountMcpProvider,
-  useRemoveOrganizationAccountMcpProvider:
-    organizationAccountsQueriesMockFns.mockUseRemoveOrganizationAccountMcpProvider,
 }

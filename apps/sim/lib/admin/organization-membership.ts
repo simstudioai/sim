@@ -1,15 +1,15 @@
 import { db } from '@sim/db'
-import { workspace } from '@sim/db/schema'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import {
-  acquireOrganizationMutationLock,
-  ensureUserInOrganizationTx,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { ensureUserInOrganizationTx } from '@/lib/billing/organizations/membership'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import {
   attachOwnedWorkspacesToOrganizationTx,
-  ownedAttachableWorkspacesWhere,
+  joinAttachableWorkspaceIds,
+  joinAttachSetUnchangedTx,
 } from '@/lib/workspaces/organization-workspaces'
 
 /**
@@ -30,31 +30,36 @@ export class WorkspaceSetChangedDuringAddError extends Error {
  * every workspace the new member owns follows them into the org
  * (collaborators stay external), and an attach failure aborts the whole
  * add instead of leaving a member whose workspaces escaped the sweep.
- * Lock order mirrors invitation acceptance: workspace advisory locks
- * first, then the organization lock inside ensureUserInOrganizationTx.
+ * Lock order mirrors invitation acceptance: the personal organization's
+ * workspace locks, then the swept workspaces' locks, then the organization
+ * lock.
  */
 export async function addOrganizationMemberAsAdmin({
   userId,
   organizationId,
   role,
+  actor,
 }: {
   userId: string
   organizationId: string
   role: Parameters<typeof ensureUserInOrganizationTx>[1]['role']
+  actor: PersonalOrganizationAuditActor
 }) {
   return db.transaction(async (tx) => {
-    const ownedWorkspaceIds = (
-      await tx
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(ownedAttachableWorkspacesWhere({ userId, includeArchived: true }))
-    ).map((row) => row.id)
-    if (ownedWorkspaceIds.length > 0) {
-      await acquireInvitationMutationLocks(tx, {
-        invitationIds: [],
-        workspaceIds: ownedWorkspaceIds,
-      })
-    }
+    /** The workspace that will hold their moved personal-organization chats stays out. */
+    const ownedWorkspaceIds = await joinAttachableWorkspaceIds(tx, userId)
+    /**
+     * The add retires their personal organization, so its workspace locks (the chat destination
+     * the sweep leaves out included) come first, the order every join takes, in one sorted batch
+     * with the workspaces that follow them in.
+     */
+    await acquireInvitationMutationLocks(tx, {
+      invitationIds: [],
+      workspaceIds: [
+        ...(await personalOrganizationWorkspaceIdsTx(tx, userId)),
+        ...ownedWorkspaceIds,
+      ],
+    })
 
     // Decided under the organization lock a sponsorship issue also takes, so an issue in
     // flight (its row still incomplete) is seen here rather than after the add commits.
@@ -75,6 +80,7 @@ export async function addOrganizationMemberAsAdmin({
       userId,
       organizationId,
       role,
+      actor,
       skipBillingLogic: !isBillingEnabled,
       skipSeatValidation: isBillingEnabled && !organizationHasFixedSeats,
     })
@@ -82,7 +88,7 @@ export async function addOrganizationMemberAsAdmin({
       return {
         membership,
         attachedWorkspaceIds: [],
-        usageLimitUserIds: [],
+        skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
     }
@@ -93,23 +99,21 @@ export async function addOrganizationMemberAsAdmin({
      * owned set here is race-free. A set that changed since the pre-lock
      * capture means a workspace escaped the advisory-lock plan: abort the
      * whole add (rolling back the membership) rather than committing a
-     * member whose workspace dodged the sweep.
+     * member whose workspace dodged the sweep. The workspace the retirement moved the chats into,
+     * possibly created by it, is neither compared nor attached.
      */
-    const currentOwnedIds = (
-      await tx
-        .select({ id: workspace.id })
-        .from(workspace)
-        .where(ownedAttachableWorkspacesWhere({ userId, includeArchived: true }))
-    ).map((row) => row.id)
-    if ([...currentOwnedIds].sort().join() !== [...ownedWorkspaceIds].sort().join()) {
-      throw new WorkspaceSetChangedDuringAddError()
-    }
+    const unchanged = await joinAttachSetUnchangedTx(tx, {
+      userId,
+      plannedWorkspaceIds: ownedWorkspaceIds,
+      chatWorkspaceId: membership.retirement?.chatWorkspaceId ?? null,
+    })
+    if (!unchanged) throw new WorkspaceSetChangedDuringAddError()
 
     if (ownedWorkspaceIds.length === 0) {
       return {
         membership,
         attachedWorkspaceIds: [],
-        usageLimitUserIds: [],
+        skippedSplitProjectWorkspaceIds: [],
         organizationHasFixedSeats,
       }
     }
@@ -117,14 +121,16 @@ export async function addOrganizationMemberAsAdmin({
       ownerUserId: userId,
       organizationId,
       workspaceIds: ownedWorkspaceIds,
-      externalMemberPolicy: 'external-all',
+      externalMemberPolicy: 'keep-external',
       ownerMatch: 'owner',
       includeArchived: true,
+      /** A collaborator's fork sharing a Project must not refuse the add. */
+      skipSplitProjects: true,
     })
     return {
       membership,
       attachedWorkspaceIds: attach.attachedWorkspaceIds,
-      usageLimitUserIds: attach.usageLimitUserIds,
+      skippedSplitProjectWorkspaceIds: attach.skippedSplitProjectWorkspaceIds,
       organizationHasFixedSeats,
     }
   })

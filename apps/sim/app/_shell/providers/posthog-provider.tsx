@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { createLogger } from '@sim/logger'
 import { isTruthyEnv } from '@sim/utils/coerce'
+import { isSimHostedHostname } from '@sim/utils/site'
 import type { PostHog } from 'posthog-js'
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv, publicEnvMissingAtModuleInit } from '@/lib/core/config/env'
@@ -32,10 +33,7 @@ function clearPostHogBrowserState(posthogKey: string): void {
   } catch {}
 
   try {
-    const simDomain =
-      window.location.hostname === 'sim.ai' || window.location.hostname.endsWith('.sim.ai')
-        ? '; Domain=.sim.ai'
-        : ''
+    const simDomain = isSimHostedHostname(window.location.hostname) ? '; Domain=.sim.ai' : ''
 
     for (const key of storageKeys) {
       document.cookie = `${key}=; Max-Age=0; Path=/; SameSite=Lax`

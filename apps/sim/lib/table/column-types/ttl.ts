@@ -1,4 +1,4 @@
-import { TypeTtl } from '@sim/emcn/icons'
+import { TypeTtl } from '@sim/emcn-legacy/icons'
 import { CELL_RULES } from '@sim/table-cells/rules'
 import {
   isTtlTimestamp,

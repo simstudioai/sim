@@ -1,0 +1,17 @@
+.gate {
+  position: fixed;
+  z-index: var(--layer-blocking);
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gap-section);
+  background: var(--color-background);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-form);
+}

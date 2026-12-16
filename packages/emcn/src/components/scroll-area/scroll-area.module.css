@@ -1,0 +1,22 @@
+.viewport {
+  min-inline-size: 0;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  overflow: auto;
+  overscroll-behavior: none;
+}
+.viewport[data-hide-scrollbar] {
+  scrollbar-width: none;
+}
+.viewport[data-axis="horizontal"] {
+  overflow-y: hidden;
+  /* Only its own axis stops at its edge: a vertical wheel over a wide table scrolls the page. */
+  overscroll-behavior-y: auto;
+}
+.viewport[data-axis="horizontal"] > .content {
+  inline-size: max-content;
+}
+.viewport[data-axis="vertical"] {
+  overflow-x: hidden;
+}

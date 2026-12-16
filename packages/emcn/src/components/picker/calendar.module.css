@@ -1,0 +1,99 @@
+.calendar {
+  display: grid;
+  gap: var(--gap-item);
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  color: var(--color-text);
+}
+
+.previous {
+  display: inline-flex;
+  transform: scaleX(-1);
+}
+
+.grid {
+  display: grid;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, auto);
+}
+
+.weekday {
+  display: grid;
+  place-items: center;
+  block-size: var(--size-control-sm);
+  color: var(--color-text-muted);
+}
+
+.day {
+  display: grid;
+  place-items: center;
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.day[data-outside] {
+  color: var(--color-text-muted);
+}
+
+.day[aria-current="date"] {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.day[data-in-range] {
+  background: var(--color-subtle);
+}
+
+.day:hover:not([aria-disabled="true"], [data-selected]),
+.day[data-active]:not([data-selected]) {
+  background: var(--color-subtle);
+}
+
+.day[data-selected] {
+  background: var(--color-primary);
+  color: var(--color-background);
+}
+
+.day[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-icon);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--gap-item);
+}
+
+.panel {
+  display: grid;
+  gap: var(--gap-icon);
+  padding: var(--padding-control);
+}
+
+@media (pointer: coarse) {
+  .day {
+    inline-size: var(--size-touch);
+    block-size: var(--size-touch);
+  }
+}

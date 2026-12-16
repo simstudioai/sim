@@ -2,16 +2,16 @@ import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
 import { environment, workspaceEnvironment } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { generateId } from '@sim/utils/id'
 import { compareStrings } from '@sim/utils/string'
 import { eq, inArray, type SQLWrapper, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
-import { lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import { writeWorkspaceEnvValuesTx } from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   getAccessibleEnvCredentials,
+  getUnwritableWorkspaceEnvKeys,
   getWorkspaceEnvKeyAdminAccess,
 } from '@/lib/credentials/environment'
 import {
@@ -730,32 +730,20 @@ export async function upsertWorkspaceEnvVars(
     newlyEncrypted[key] = encrypted
   }
 
-  // Read-modify-write on a single jsonb column, so serialize against the
-  // route's identically-locked transaction or concurrent writers lose keys.
   await db.transaction(async (tx) => {
-    await lockWorkspaceEnvMap(tx, workspaceId)
-
-    const [existingRow] = await tx
-      .select()
-      .from(workspaceEnvironment)
-      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
-      .limit(1)
-    const existing = (existingRow?.variables as Record<string, string>) || {}
-    const merged = { ...existing, ...newlyEncrypted }
-
-    await tx
-      .insert(workspaceEnvironment)
-      .values({
-        id: generateId(),
-        workspaceId,
-        variables: merged,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .onConflictDoUpdate({
-        target: [workspaceEnvironment.workspaceId],
-        set: { variables: merged, updatedAt: new Date() },
-      })
+    const existing =
+      (await writeWorkspaceEnvValuesTx(tx, workspaceId, newlyEncrypted, {
+        assertWritable: async () => {
+          const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+            workspaceId,
+            envKeys: updatedKeys,
+            userId: actingUserId,
+          })
+          if (unwritable.length > 0) {
+            throw new WorkspaceEnvAccessError('not-secret-admin', unwritable)
+          }
+        },
+      })) ?? {}
 
     // Derived from the stored variables, not from the credential rows: a legacy
     // secret present in the jsonb map without a credential row is NOT new, and

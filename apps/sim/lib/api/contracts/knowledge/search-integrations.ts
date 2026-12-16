@@ -9,7 +9,6 @@ export const searchIntegrationApprovalSchema = z.object({
   approved: z.boolean(),
   policy: liveSearchPolicySchema.optional(),
 })
-export type SearchIntegrationApproval = z.output<typeof searchIntegrationApprovalSchema>
 
 export const searchIntegrationStatusSchema = searchIntegrationApprovalSchema.extend({
   available: z.boolean().optional(),
@@ -28,7 +27,7 @@ export const listSearchIntegrationsContract = defineRouteContract({
   },
 })
 
-const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
+export const updateSearchIntegrationBodySchema = searchIntegrationApprovalSchema.extend({
   organizationId: organizationIdSchema,
 })
 export type UpdateSearchIntegrationBody = z.input<typeof updateSearchIntegrationBodySchema>

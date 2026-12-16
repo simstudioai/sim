@@ -336,7 +336,6 @@ export const accessRequestPreviewResponseSchema = z.discriminatedUnion('resoluti
     ),
   }),
 ])
-export type AccessRequestPreviewResponse = z.output<typeof accessRequestPreviewResponseSchema>
 
 export const discoverAccessRequestsContract = defineRouteContract({
   method: 'GET',

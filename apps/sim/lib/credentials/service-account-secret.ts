@@ -21,9 +21,9 @@ import {
   partitionClientCredentialFields,
   resolveClientCredentialAuthMethod,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
+import type { ClientCredentialAccountSecretBlob } from '@/lib/credentials/client-credential-accounts/secret-blob'
 import {
   type ClientCredentialAccountFields,
-  type ClientCredentialAccountSecretBlob,
   getClientCredentialAccountMinter,
 } from '@/lib/credentials/client-credential-accounts/server'
 import { invalidateCoordinatedClientToken } from '@/lib/credentials/coordinated-client-token'
@@ -75,10 +75,12 @@ import {
   tokenFieldBelongsToAuthMethod,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import { TokenServiceAccountValidationError } from '@/lib/credentials/token-service-accounts/errors'
+import type {
+  TokenServiceAccountClientCredentialBlob,
+  TokenServiceAccountSecretBlob,
+} from '@/lib/credentials/token-service-accounts/secret-blob'
 import {
   getTokenServiceAccountValidator,
-  type TokenServiceAccountClientCredentialBlob,
-  type TokenServiceAccountSecretBlob,
   type TokenServiceAccountValidator,
 } from '@/lib/credentials/token-service-accounts/server'
 import {

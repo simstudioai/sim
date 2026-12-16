@@ -28,7 +28,7 @@ export function useSearchFilterValue(value: string, delayMs: number): string {
   /**
    * Adjusted during render rather than in an effect so the reset is already visible to the
    * render that follows the clear — an effect would land a frame later, which is the same
-   * stale window in a smaller costume. See `.claude/rules/sim-hooks.md`, "State shape".
+   * stale window in a smaller costume. See `.agents/skills/react-best-practices/references/hooks.md`, "State shape".
    */
   if (wasSearching !== isSearching) {
     setWasSearching(isSearching)

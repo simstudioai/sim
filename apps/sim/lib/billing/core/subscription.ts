@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm'
 import { PRO_TRIAL_USAGE_LIMIT_DOLLARS } from '@/lib/billing/constants'
 import { getEffectiveBillingStatus, isOrganizationBillingBlocked } from '@/lib/billing/core/access'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import {
   getHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription,
@@ -369,6 +370,10 @@ async function resolveOrganizationEnterprisePlan(
   executor: DbOrTx = db
 ): Promise<boolean> {
   try {
+    if (!(await isTeamOrganization(organizationId, executor))) {
+      return false
+    }
+
     if (!isBillingEnabled) {
       return true
     }
@@ -499,6 +504,7 @@ async function resolveOrganizationGovernancePlan(
   organizationId: string,
   executor: DbOrTx = db
 ): Promise<boolean> {
+  if (!(await isTeamOrganization(organizationId, executor))) return false
   if (!isSubscriptionBackedEntitlement()) return true
 
   const orgSub = await getOrganizationSubscriptionUsable(organizationId, {
@@ -534,8 +540,26 @@ export async function isOrganizationFeatureEntitled(
   executor: DbOrTx = db,
   options: { onError?: EnterprisePlanErrorPolicy } = {}
 ): Promise<boolean> {
+  if (!(await isTeamOrganization(organizationId, executor))) return false
   if (!isBillingEnabled) return selfHostEntitlement
   return isOrganizationOnEnterprisePlan(organizationId, options.onError ?? 'return-false', executor)
+}
+
+/**
+ * Why an organization is not entitled to an org-scoped feature, for the refusal a person reads:
+ * the plan when billing runs, the organization being personal when it is one (no deployment
+ * switch can grant it), otherwise the deployment switch that is off.
+ */
+export async function organizationFeatureRefusal(
+  organizationId: string,
+  messages: { feature: string; enterprise: string; disabled: string },
+  executor: DbOrTx = db
+): Promise<string> {
+  if (isBillingEnabled) return messages.enterprise
+  if (!(await isTeamOrganization(organizationId, executor))) {
+    return `${messages.feature} is available to team organizations only.`
+  }
+  return messages.disabled
 }
 
 /**
@@ -590,8 +614,8 @@ interface WorkspaceTierAccessOptions {
  *
  * Entitlement follows the workspace's billing entity — not the acting user — so
  * any workspace admin (including an external member) qualifies when the
- * workspace's organization, or its billed account for personal workspaces, is on
- * a qualifying plan.
+ * workspace's team organization, or its billed account for a personal workspace
+ * (organization-less or in a personal organization), is on a qualifying plan.
  *
  * This is the single payer resolution behind every workspace-scoped tier gate.
  * Callers supply only the tier predicate and their own feature's env override;
@@ -620,9 +644,9 @@ async function hasWorkspaceTierAccess(
   if (!ws) return onMissingWorkspace
 
   if (intent === 'retention') {
-    if (ws.organizationId) {
+    if (ws.teamOrganizationId) {
       const { getOrganizationSubscription } = await import('@/lib/billing/core/billing')
-      const orgSub = await getOrganizationSubscription(ws.organizationId, readOptions)
+      const orgSub = await getOrganizationSubscription(ws.teamOrganizationId, readOptions)
       return !!orgSub && isTierEntitled(orgSub.plan)
     }
 
@@ -633,10 +657,10 @@ async function hasWorkspaceTierAccess(
     return !!billedSub && isTierEntitled(billedSub.plan)
   }
 
-  if (ws.organizationId) {
+  if (ws.teamOrganizationId) {
     const [billingBlocked, orgSub] = await Promise.all([
-      isOrganizationBillingBlocked(ws.organizationId),
-      getOrganizationSubscriptionUsable(ws.organizationId, readOptions),
+      isOrganizationBillingBlocked(ws.teamOrganizationId),
+      getOrganizationSubscriptionUsable(ws.teamOrganizationId, readOptions),
     ])
     if (!orgSub) return false
     if (!hasUsableSubscriptionAccess(orgSub.status, billingBlocked)) return false

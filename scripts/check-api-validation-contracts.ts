@@ -6,7 +6,6 @@ const ROOT = path.resolve(import.meta.dir, '..')
 const API_DIR = path.join(ROOT, 'apps/sim/app/api')
 const CONTRACTS_DIR = path.join(ROOT, 'apps/sim/lib/api/contracts')
 const QUERY_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/queries')
-const SELECTOR_HOOKS_DIR = path.join(ROOT, 'apps/sim/hooks/selectors')
 
 /**
  * `totalRoutes` is reported, never gated.
@@ -43,7 +42,6 @@ const BOUNDARY_POLICY_BASELINE = {
 
 const INDIRECT_ZOD_ROUTES = new Set([
   /** Shared MCP protocol factory validates the owner and JSON-RPC envelope before SDK dispatch. */
-  'apps/sim/app/api/mcp/search/[workspaceId]/route.ts',
   'apps/sim/app/api/mcp/search/organizations/[organizationId]/route.ts',
   'apps/sim/app/api/mcp/route.ts',
   // SCIM discovery documents (RFC 7644 section 4). Each serves a fixed document
@@ -64,15 +62,11 @@ const INDIRECT_ZOD_ROUTES = new Set([
   // The same JSON 404 for unknown paths anywhere else under /api.
   'apps/sim/app/api/[[...segments]]/route.ts',
   'apps/sim/app/api/demo-requests/route.ts',
-  // Input-less session-bound GET: nothing to validate; response is
-  // contract-typed via `satisfies InvitationDetails` in the route.
   // Public updater feeds (macOS and Windows): input-less, session-less GETs
   // returning YAML, so they can't be JSON-contract-bound.
   'apps/sim/app/api/desktop/update/latest-mac.yml/route.ts',
   'apps/sim/app/api/desktop/update/latest.yml/route.ts',
-  'apps/sim/app/api/invitations/route.ts',
   'apps/sim/app/api/logs/export/route.ts',
-  'apps/sim/app/api/tools/docusign/route.ts',
   // Better Auth handles its own validation for the catch-all route below.
   'apps/sim/app/api/auth/[...all]/route.ts',
   /** OAuth protocol routes use bounded form or bearer parsing instead of JSON contracts. */
@@ -86,11 +80,9 @@ const INDIRECT_ZOD_ROUTES = new Set([
   // `z.object({}).strict().parse({})` guards. The boundary contract for
   // these routes is "no input", and they consume validated data only via
   // session/headers handled by `getSession()` / Better Auth.
-  'apps/sim/app/api/auth/oauth/connections/route.ts',
   'apps/sim/app/api/auth/providers/route.ts',
   'apps/sim/app/api/auth/socket-token/route.ts',
   'apps/sim/app/api/desktop/auth/handoff/route.ts',
-  'apps/sim/app/api/workspaces/invitations/route.ts',
   // Internal cron entry point that authenticates via `Authorization: Bearer
   // CRON_SECRET` and ignores query/body. The boundary contract is "no
   // client-supplied input"; query params from external callers are not
@@ -440,15 +432,9 @@ async function walkAllSourceFiles(root: string, includePackages: boolean): Promi
   return results
 }
 
+/** Collects source files under `dir`; a missing directory throws, so a moved root fails the audit. */
 async function walkSourceTree(dir: string, results: string[]): Promise<void> {
-  let entries
-  try {
-    entries = await readdir(dir, { withFileTypes: true })
-  } catch {
-    return
-  }
-
-  for (const entry of entries) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
     if (SOURCE_SKIP_DIRS.has(entry.name)) continue
 
     const fullPath = path.join(dir, entry.name)
@@ -649,9 +635,7 @@ function findUntypedResponseFindings(
 
 function isClientHookFile(filePath: string): boolean {
   const normalized = filePath.replace(/\\/g, '/')
-  return (
-    normalized.startsWith(`${QUERY_HOOKS_DIR}/`) || normalized.startsWith(`${SELECTOR_HOOKS_DIR}/`)
-  )
+  return normalized.startsWith(`${QUERY_HOOKS_DIR}/`)
 }
 
 /**

@@ -60,7 +60,6 @@ export const fileParsersMockFns = {
  * ```
  */
 export const fileParsersMock = {
-  parseFile: fileParsersMockFns.mockParseFile,
   parseBuffer: fileParsersMockFns.mockParseBuffer,
   isSupportedFileType: fileParsersMockFns.mockIsSupportedFileType,
 }

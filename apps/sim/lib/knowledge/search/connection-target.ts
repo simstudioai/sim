@@ -51,7 +51,7 @@ export function parseSearchConnectionTargets(text: string): SearchConnectionTarg
 
 /** Carries an untrusted selection to the existing authenticated Integrations page, without OAuth state. */
 export function searchConnectionPath(organizationId: string, target: SearchConnectionTarget) {
-  return `${organizationRoutes(organizationId).integrations}?${new URLSearchParams({
+  return `${organizationRoutes(organizationId).connect}?${new URLSearchParams({
     connectorType: target.connectorType,
     ...(target.credentialId ? { credentialId: target.credentialId } : {}),
     connectionMode: target.connectionMode,

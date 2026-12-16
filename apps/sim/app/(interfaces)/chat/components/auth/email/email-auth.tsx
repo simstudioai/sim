@@ -1,10 +1,14 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { AuthCodeEntry, AuthEmailInput, AuthField, AuthHeader, AuthStack } from '@sim/auth-ui'
+import { AuthCodeEntry } from '@sim/emcn-auth/code-entry'
+import { AuthField } from '@sim/emcn-auth/field'
+import { AuthHeader } from '@sim/emcn-auth/heading'
+import { AuthEmailInput } from '@sim/emcn-auth/input'
+import { AuthStack } from '@sim/emcn-auth/stack'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
-import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { validateEmailField } from '@/lib/messaging/email/validation'
 import { AuthShell, AuthSubmitButton } from '@/app/(auth)/components'
 import { useChatEmailOtpRequest, useChatEmailOtpVerify } from '@/hooks/queries/chats'
 
@@ -12,22 +16,6 @@ const logger = createLogger('EmailAuth')
 
 interface EmailAuthProps {
   identifier: string
-}
-
-const validateEmailField = (emailValue: string): string[] => {
-  const errors: string[] = []
-
-  if (!emailValue || !emailValue.trim()) {
-    errors.push('Email is required.')
-    return errors
-  }
-
-  const validation = quickValidateEmail(emailValue.trim().toLowerCase())
-  if (!validation.isValid) {
-    errors.push(validation.reason || 'Enter a valid email address.')
-  }
-
-  return errors
 }
 
 export default function EmailAuth({ identifier }: EmailAuthProps) {
@@ -125,7 +113,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
               event.preventDefault()
               void handleSendOtp()
             }}
-            className='au:space-y-5'
+            className='au:flex au:flex-col au:gap-5'
           >
             <AuthField htmlFor='email' label='Email' errors={emailErrors}>
               <AuthEmailInput
@@ -139,7 +127,7 @@ export default function EmailAuth({ identifier }: EmailAuthProps) {
                 disabled={requestOtp.isPending}
               />
             </AuthField>
-            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code...'>
+            <AuthSubmitButton loading={requestOtp.isPending} loadingLabel='Sending code…'>
               Continue
             </AuthSubmitButton>
           </form>

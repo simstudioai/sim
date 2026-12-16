@@ -1,0 +1,22 @@
+/* A settings page fills the page column as every page does, its blocks `--gap-block` apart as the
+ * page frame's heading, tabs and content are. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+  min-inline-size: 0;
+}
+
+[data-desktop] .body {
+  gap: var(--leading-base);
+}
+
+/* Title and description `--gap-item` apart, as the page frame sets Home's greeting. */
+.header {
+  display: grid;
+  gap: var(--gap-item);
+}
+
+.header p {
+  color: var(--color-text-muted);
+}

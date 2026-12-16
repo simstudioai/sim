@@ -5,6 +5,7 @@ import { devtools } from 'zustand/middleware'
 import { getBlock } from '@/blocks'
 import type { SubBlockConfig } from '@/blocks/types'
 import { populateTriggerFieldsFromConfig } from '@/hooks/use-trigger-config-aggregation'
+import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 import { onWorkflowScopeReset, useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { SubBlockStore, SubBlockValue } from '@/stores/workflows/subblock/types'
 import { isTriggerValid } from '@/triggers'
@@ -215,6 +216,9 @@ export const useSubBlockStore = create<SubBlockStore>()(
   }))
 )
 
-onWorkflowScopeReset('subblock', () => {
+function resetSubBlockStore() {
   useSubBlockStore.setState({ workflowValues: {} })
-})
+}
+
+onWorkflowScopeReset('subblock', resetSubBlockStore)
+registerUserDataReset('workflow-subblock', resetSubBlockStore)

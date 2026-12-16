@@ -1,10 +1,62 @@
 import { db } from '@sim/db'
-import { copilotChats } from '@sim/db/schema'
-import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
+import { copilotChats, member, permissions, workspace } from '@sim/db/schema'
+import { and, desc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MothershipChat, MothershipChatScope } from '@/lib/api/contracts/mothership-chats'
 import { conversationModeSelection } from '@/lib/mothership/chat/intent'
 import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-liveness'
+import { inheritsOrganizationAdmin } from '@/lib/organizations/team-only'
+
+/**
+ * The workspaces whose chats an organization's list holds for the viewer, so its live updates
+ * carry those chats too and nothing else: every active workspace they can still open, with an
+ * explicit grant or under an organization they administer, wherever it sits. Each branch reads
+ * from the viewer's own rows through an index.
+ */
+export async function listOpenableChatWorkspaceIds(userId: string): Promise<Set<string>> {
+  const [granted, administered] = await Promise.all([
+    db
+      .select({ id: workspace.id })
+      .from(permissions)
+      .innerJoin(workspace, eq(workspace.id, permissions.entityId))
+      .where(
+        and(
+          eq(permissions.userId, userId),
+          eq(permissions.entityType, 'workspace'),
+          isNull(workspace.archivedAt)
+        )
+      ),
+    db
+      .select({ id: workspace.id })
+      .from(member)
+      .innerJoin(workspace, eq(workspace.organizationId, member.organizationId))
+      .where(
+        and(eq(member.userId, userId), inheritsOrganizationAdmin(), isNull(workspace.archivedAt))
+      ),
+  ])
+  return new Set([...granted, ...administered].map((row) => row.id))
+}
+
+/** Which of an organization's chats a list holds; see {@link listMothershipChats}. */
+interface OrganizationChatList {
+  organizationId: string
+}
+
+/**
+ * The organization's chats beside the viewer's chats on workspaces they can still open, as two
+ * plain predicates so each branch can use its `(user_id, …)` index.
+ */
+async function organizationListCondition(
+  userId: string,
+  { organizationId }: OrganizationChatList
+): Promise<SQL> {
+  const workspaceIds = await listOpenableChatWorkspaceIds(userId)
+  const organizationChat = eq(copilotChats.organizationId, organizationId)
+  if (workspaceIds.size === 0) return organizationChat
+  return (
+    or(organizationChat, inArray(copilotChats.workspaceId, [...workspaceIds])) ?? organizationChat
+  )
+}
 
 /**
  * Lists a user's mothership (home) chats for a workspace as the contract wire
@@ -13,16 +65,25 @@ import { reconcileChatStreamMarkers } from '@/lib/mothership/chat/stream-livenes
  * enforce access before invoking. Reconciles stale live-stream markers and
  * normalizes timestamps to ISO strings to honor the wire contract.
  *
+ * An organization's list also holds the viewer's workspace chats: a person belongs to one
+ * organization, and every workspace they can open renders in it (`readWorkspaceShell`), so their
+ * workspace chats, from before organization chats and on organization-less or guest workspaces
+ * alike, open from it. The caller has authorized the viewer's membership of that organization.
+ *
  * `scope` selects between live chats (`active`, the default) and soft-deleted
  * chats (`archived`, surfaced in Recently Deleted). Archived chats skip
  * stream-marker reconciliation — a deleted chat has no live stream to repair.
  */
 export async function listMothershipChats(
   userId: string,
-  owner: string | { organizationId: string },
+  owner: string | OrganizationChatList,
   scope: MothershipChatScope = 'active',
   limit?: number
 ): Promise<MothershipChat[]> {
+  const ownerCondition =
+    typeof owner === 'string'
+      ? eq(copilotChats.workspaceId, owner)
+      : await organizationListCondition(userId, owner)
   const query = db
     .select({
       id: copilotChats.id,
@@ -38,15 +99,13 @@ export async function listMothershipChats(
     .where(
       and(
         eq(copilotChats.userId, userId),
-        typeof owner === 'string'
-          ? eq(copilotChats.workspaceId, owner)
-          : eq(copilotChats.organizationId, owner.organizationId),
+        ownerCondition,
         eq(copilotChats.type, 'mothership'),
         sql`${copilotChats.config}->'benchmark' IS NULL`,
         scope === 'archived' ? isNotNull(copilotChats.deletedAt) : isNull(copilotChats.deletedAt)
       )
     )
-    .orderBy(desc(copilotChats.pinned), desc(copilotChats.updatedAt))
+    .orderBy(desc(copilotChats.pinned), desc(copilotChats.updatedAt), desc(copilotChats.id))
 
   const chats =
     limit === undefined

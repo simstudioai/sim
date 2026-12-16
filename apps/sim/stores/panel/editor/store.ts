@@ -7,7 +7,7 @@ import type {
   WorkflowSearchTarget,
   WorkflowSearchValuePath,
 } from '@/lib/workflows/search-replace/types'
-import { EDITOR_CONNECTIONS_HEIGHT } from '@/stores/constants'
+import { useVariablesModalStore } from '@/stores/modals/variables/store'
 import { usePanelStore } from '../store'
 
 let renameCallback: (() => void) | null = null
@@ -34,7 +34,7 @@ export interface ActiveSearchTarget {
 
 /**
  * State for the Editor panel.
- * Tracks the currently selected block to edit its subblocks/values and connections panel height.
+ * Tracks the currently selected block to edit its subblocks/values.
  */
 interface PanelEditorState {
   /** Currently selected block identifier, or null when nothing is selected */
@@ -51,12 +51,6 @@ interface PanelEditorState {
    * the Note card was about to paint.
    */
   clearCurrentBlock: () => void
-  /** Height of the connections section in pixels */
-  connectionsHeight: number
-  /** Sets the connections section height */
-  setConnectionsHeight: (height: number) => void
-  /** Toggle connections between collapsed (min height) and expanded (default height) */
-  toggleConnectionsCollapsed: () => void
   /** Register the rename callback (called by Editor on mount) */
   registerRenameCallback: (callback: (() => void) | null) => void
   /** Trigger rename mode by invoking the registered callback */
@@ -79,12 +73,15 @@ interface PanelEditorSearchState {
   setActiveSearchTarget: (target: ActiveSearchTarget | null) => void
 }
 
-export const usePanelEditorSearchStore = create<PanelEditorSearchState>()((set) => ({
+export const usePanelEditorSearchStore = create<PanelEditorSearchState>()((set, get) => ({
   activeSearchTarget: null,
   setActiveSearchTarget: (target) => {
+    const previousMatchId = get().activeSearchTarget?.matchId
     set({ activeSearchTarget: target })
-    if (target) {
+    // Only a new match opens the Editor tab; re-publishing the same one leaves the tab chosen.
+    if (target && target.matchId !== previousMatchId) {
       usePanelStore.getState().setActiveTab('editor')
+      useVariablesModalStore.getState().setIsOpen(false)
     }
   },
 }))
@@ -95,9 +92,8 @@ export const usePanelEditorSearchStore = create<PanelEditorSearchState>()((set) 
  */
 export const usePanelEditorStore = create<PanelEditorState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       currentBlockId: null,
-      connectionsHeight: EDITOR_CONNECTIONS_HEIGHT.DEFAULT,
       registerRenameCallback: (callback) => {
         renameCallback = callback
       },
@@ -108,54 +104,19 @@ export const usePanelEditorStore = create<PanelEditorState>()(
         set({ currentBlockId: blockId })
         if (blockId !== null) {
           usePanelStore.getState().setActiveTab('editor')
+          /* The Variables tab covers the editor, even when this block was already the current one. */
+          useVariablesModalStore.getState().setIsOpen(false)
         }
       },
       clearCurrentBlock: () => {
         set({ currentBlockId: null })
-      },
-      setConnectionsHeight: (height) => {
-        const clampedHeight = Math.max(
-          EDITOR_CONNECTIONS_HEIGHT.MIN,
-          Math.min(EDITOR_CONNECTIONS_HEIGHT.MAX, height)
-        )
-        set({ connectionsHeight: clampedHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${clampedHeight}px`
-          )
-        }
-      },
-      toggleConnectionsCollapsed: () => {
-        const currentState = get()
-        const isAtMinHeight = currentState.connectionsHeight <= 35
-        const newHeight = isAtMinHeight
-          ? EDITOR_CONNECTIONS_HEIGHT.DEFAULT
-          : EDITOR_CONNECTIONS_HEIGHT.MIN
-
-        set({ connectionsHeight: newHeight })
-        if (typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${newHeight}px`
-          )
-        }
       },
     }),
     {
       name: 'panel-editor-state',
       partialize: (state) => ({
         currentBlockId: state.currentBlockId,
-        connectionsHeight: state.connectionsHeight,
       }),
-      onRehydrateStorage: () => (state) => {
-        if (state && typeof window !== 'undefined') {
-          document.documentElement.style.setProperty(
-            '--editor-connections-height',
-            `${state.connectionsHeight || EDITOR_CONNECTIONS_HEIGHT.DEFAULT}px`
-          )
-        }
-      },
     }
   )
 )

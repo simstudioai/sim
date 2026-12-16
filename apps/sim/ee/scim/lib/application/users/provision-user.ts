@@ -19,6 +19,7 @@ import {
 } from '@/lib/organizations/instance-org'
 import { suspendMemberTx, unsuspendMemberTx } from '@/lib/organizations/members/lifecycle'
 import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
+import { acquirePersonalOrganizationWorkspaceLocksTx } from '@/lib/organizations/personal'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import { captureServerEvent } from '@/lib/posthog/server'
 import { deleteUserAccount } from '@/lib/users/account-deletion'
@@ -169,11 +170,14 @@ export const provisionScimUser = defineAuthorizedScimUseCase({
     }
     try {
       provisioned = await db.transaction(async (tx) => {
+        /** Joining may retire the personal organization, so its workspace locks come first. */
+        await acquirePersonalOrganizationWorkspaceLocksTx(tx, userId)
         const seatPolicy = await resolveOrganizationSeatPolicyTx(tx, context.organizationId)
         const membership = await ensureUserInOrganizationTx(tx, {
           userId,
           organizationId: context.organizationId,
           role: 'member',
+          actor: { type: 'system', name: 'SCIM' },
           ...seatPolicy,
         })
         if (!membership.success) throw membershipFailure(membership.failureCode)

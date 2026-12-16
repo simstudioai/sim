@@ -1,0 +1,54 @@
+.panel {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  inline-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  border-inline-start: var(--spacing-stroke-hairline) solid var(--ui-border);
+  background: var(--ui-canvas);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-row-gap);
+  min-block-size: var(--spacing-40);
+  padding-inline: var(--spacing-8);
+  cursor: pointer;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-list-gap);
+  min-inline-size: 0;
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-action-gap);
+}
+
+/* Places the shared find bar over the top of the output. */
+.search {
+  position: absolute;
+  inset-block-start: calc(var(--spacing-40) + var(--spacing-4));
+  inset-inline-end: var(--spacing-8);
+  z-index: 2;
+  max-inline-size: calc(100% - var(--spacing-16));
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}

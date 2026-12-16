@@ -1,0 +1,124 @@
+/* The tray (Paper NotificationStack): its toggle heads the notices a header's gap above them, and
+ * each notice is its own floating card, the same gap from the next, so every card keeps its edge. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  position: fixed;
+  /* A surface pinned to the window's bottom edge, such as a side panel's footer, lifts the tray above it. */
+  inset-block-end: calc(var(--leading-base) + var(--shell-tray-lift) + env(safe-area-inset-bottom));
+  inset-inline-end: calc(var(--leading-base) + env(safe-area-inset-right));
+  inline-size: min(
+    var(--shell-notice),
+    calc(
+      100vw -
+      calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -
+      env(safe-area-inset-left) -
+      env(safe-area-inset-right)
+    )
+  );
+  max-block-size: min(
+    var(--size-popover),
+    calc(
+      100dvh -
+      calc(var(--size-control) + var(--gap-icon) + var(--gap-item)) -
+      env(safe-area-inset-top) -
+      env(safe-area-inset-bottom)
+    )
+  );
+  gap: var(--gap-icon);
+  pointer-events: none;
+}
+/* The toggle keeps its height; only the list below it scrolls when the stack reaches its cap. */
+.stack > button {
+  flex: none;
+  align-self: flex-end;
+  pointer-events: auto;
+}
+.surface,
+.notices {
+  display: grid;
+  min-block-size: 0;
+}
+.notices {
+  overflow-y: auto;
+  gap: var(--gap-icon);
+  /* Room for each card's border and drop, which the scrolling list would otherwise clip; the negative
+   * margin keeps the cards on the stack's edges. */
+  padding: var(--padding-dialog);
+  margin: calc(-1 * var(--padding-dialog));
+}
+
+/* A notice (Paper Notification/with-action) is a popup: the popup's border, corner and drop. Its mark
+ * and text sit where a menu row's do inside a popup, the popup's inset plus the row's, so every side
+ * keeps one padding; the title sits over its detail.
+ * The list's edge fade is a mask, which leaves a card's backdrop blur nothing to sample once the list
+ * scrolls, so each card paints the glass as it reads over the page, opaque, and the page never shows
+ * through it. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap-icon);
+  padding: calc(var(--padding-popup) + var(--padding-control));
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  background: linear-gradient(var(--color-surface), var(--color-surface)), var(--color-background);
+  pointer-events: auto;
+}
+/* The mark is centered on the title's line, as an activity row's is. */
+.mark,
+.markControl {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+.mark {
+  inline-size: var(--size-icon);
+  block-size: var(--leading-base);
+}
+.mark > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+/* In a collapsed stack the View all button takes the mark's place: a control around the same glyph,
+ * its overhang taken back on every side, so the glyph and the text never move. */
+.markControl {
+  inline-size: var(--size-control);
+  block-size: var(--size-control);
+  margin-block: calc((var(--leading-base) - var(--size-control)) / 2);
+  margin-inline: calc((var(--size-icon) - var(--size-control)) / 2);
+}
+/* A failed read or action marks itself in the destructive ink, as StatusText reads a failure. */
+.notice[data-intent="danger"] :is(.mark, .markControl) svg {
+  color: var(--color-destructive);
+}
+.copy {
+  display: grid;
+  flex: 1;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.title,
+.description {
+  margin: 0;
+}
+.title {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.description {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+/* The action, an outline Undo or Retry (L349), and the quiet dismiss, both small, centered on the
+ * title's line; the dismiss sits as far from the card's side as from its top. */
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+  margin-block: calc((var(--leading-base) - var(--size-control-sm)) / 2);
+  margin-inline-end: calc((var(--leading-base) - var(--size-control-sm)) / 2);
+}

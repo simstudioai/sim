@@ -9,7 +9,7 @@ import {
 } from '@/lib/api/contracts/table-analytics'
 
 const TABLE_ANALYTICS_STALE_TIME = 60_000
-export const tableAnalyticsKeys = {
+const tableAnalyticsKeys = {
   all: ['table-analytics'] as const,
   queries: () => [...tableAnalyticsKeys.all, 'query'] as const,
   /** `refreshedAt` re-keys a fixed range when its view refreshes, so only that view refetches. */

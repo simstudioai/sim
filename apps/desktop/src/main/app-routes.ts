@@ -45,13 +45,13 @@ export function organizationIdFromRoute(lastRoute: string | undefined): string |
 }
 
 /**
- * Route for "New Chat": the home (chat) surface of the workspace the user was
- * last in, falling back to the app entry when the last route carries no
- * workspace.
+ * Route for "New Chat": the Home of the organization the user was last in. Anything else, a
+ * workspace route included, opens the app entry, which lands in the user's own organization:
+ * every workspace they open renders there.
  */
 export function newChatRoute(lastRoute: string | undefined): string {
-  const workspaceId = workspaceIdFromRoute(lastRoute)
-  return workspaceId ? `/workspace/${workspaceId}/home` : APP_ENTRY_ROUTE
+  const organizationId = organizationIdFromRoute(lastRoute)
+  return organizationId ? `/o/${organizationId}/home` : APP_ENTRY_ROUTE
 }
 
 /**

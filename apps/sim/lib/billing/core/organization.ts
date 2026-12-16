@@ -12,7 +12,7 @@ import { resolveSubscriptionUsagePeriodOrDefault } from '@/lib/billing/core/repo
 import { readSoftMemberUsage } from '@/lib/billing/core/reporting-usage-cache'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
 import { formatCredits } from '@/lib/billing/credits/conversion'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isEnterprise, isPaid } from '@/lib/billing/plan-helpers'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {

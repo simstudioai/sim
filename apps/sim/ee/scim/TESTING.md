@@ -46,8 +46,6 @@ export SCIM_E2E_REPORT_PATH=/tmp/sim-scim-e2e-report.json
 bun run test:scim:e2e
 ```
 
-Set `PEOPLE_E2E_SCREENSHOT_DIR` to run the signed-in People import flow in Chromium and save its screenshots. Install Chromium with `bunx --no-install playwright install chromium` when using that option.
-
 The first four variables are required; the report path is optional. The app and
 the harness must use the same database, Redis, and authentication secret. The report
 contains check names, outcomes, timing, and HTTP request count; it excludes
@@ -125,7 +123,7 @@ and entitlement reads use real PostgreSQL with the transaction tripwire enabled.
 The suite checks an active Enterprise subscription, an ended one, and a real
 billing query failure that must propagate instead of releasing directory locks.
 The `integration` jobs, which run every `*.integration.ts` against
-both `db:push` and `db:migrate`, also run `lib/auth/sso/application/admit-sso-user.integration.ts`,
+both `db:push` and `db:migrate`, also run `ee/sso/lib/application/admit-sso-user.integration.ts`,
 which verifies that SCIM's `disableJit` setting blocks fresh SSO membership,
 preserves existing membership, and permits JIT when disabled. These checks run
 the admission operation and Enterprise entitlement reads through PostgreSQL.

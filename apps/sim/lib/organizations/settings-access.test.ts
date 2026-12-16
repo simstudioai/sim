@@ -57,7 +57,7 @@ describe('organization settings access', () => {
     queueTableRows(member, [{ role: 'billing-owner' }])
 
     await expect(getOrganizationSettingsAccess('organization-route', 'viewer')).rejects.toThrow(
-      'Invalid role'
+      'unknown role: billing-owner'
     )
   })
 

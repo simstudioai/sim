@@ -1,0 +1,29 @@
+.stack {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.item {
+  display: inline-flex;
+  position: relative;
+}
+.item > * {
+  transition: transform var(--duration-fast) ease;
+}
+.item + .item {
+  margin-inline-start: calc(-0.5 * var(--gap-icon));
+}
+@media (hover: hover) {
+  .item:hover {
+    z-index: var(--layer-raised);
+  }
+  .item:hover > * {
+    transform: translateX(calc(-0.5 * var(--gap-icon)));
+  }
+}
+.count {
+  margin-inline-start: var(--gap-icon);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

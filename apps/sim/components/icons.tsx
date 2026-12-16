@@ -10099,8 +10099,6 @@ export function EnrowIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
-// Competitor brand logos (sourced via Context.dev brand-intelligence API, 2026-07-02)
-
 export function JotformIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg

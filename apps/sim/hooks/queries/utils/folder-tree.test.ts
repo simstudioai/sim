@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canDuplicateAny,
+  disambiguateLabelByFolder,
   findLockedAncestorFolder,
-  getFolderPath,
+  isFolderEffectivelyLocked,
   isFolderOrAncestorLocked,
   isWorkflowEffectivelyLocked,
 } from '@/hooks/queries/utils/folder-tree'
@@ -32,16 +33,6 @@ describe('isFolderOrAncestorLocked', () => {
       f2: makeFolder({ id: 'f2', parentId: 'f1' }),
     }
     expect(isFolderOrAncestorLocked('f1', folders)).toBe(false)
-  })
-})
-
-describe('getFolderPath', () => {
-  it('short-circuits on cycles instead of looping forever', () => {
-    const folders = {
-      f1: makeFolder({ id: 'f1', name: 'A', parentId: 'f2' }),
-      f2: makeFolder({ id: 'f2', name: 'B', parentId: 'f1' }),
-    }
-    expect(getFolderPath('f1', folders)).toBe('B / A')
   })
 })
 
@@ -90,5 +81,47 @@ describe('canDuplicateAny', () => {
 
   it('allows a selection while any item in it can be duplicated', () => {
     expect(canDuplicateAny([{ folderId: 'locked' }, { folderId: null }], [], folders)).toBe(true)
+  })
+})
+
+describe('isFolderEffectivelyLocked', () => {
+  it('returns true when an ancestor folder is locked', () => {
+    const folders = {
+      eng: makeFolder({ id: 'eng', locked: true }),
+      be: makeFolder({ id: 'be', parentId: 'eng' }),
+    }
+    expect(isFolderEffectivelyLocked({ locked: false, parentId: 'eng' }, folders)).toBe(true)
+  })
+})
+
+describe('disambiguateLabelByFolder', () => {
+  const folders = {
+    sales: makeFolder({ id: 'sales', name: 'Sales' }),
+    emea: makeFolder({ id: 'emea', name: 'EMEA', parentId: 'sales' }),
+  }
+
+  it('appends the full folder path to a colliding name', () => {
+    expect(disambiguateLabelByFolder('Leads', 'emea', folders, new Set(['Leads']))).toBe(
+      'Leads (Sales / EMEA)'
+    )
+  })
+
+  it('names the partial path resolved before a missing ancestor', () => {
+    const orphaned = {
+      be: makeFolder({ id: 'be', name: 'Backend', parentId: 'missing' }),
+    }
+    expect(disambiguateLabelByFolder('Leads', 'be', orphaned, new Set(['Leads']))).toBe(
+      'Leads (Backend)'
+    )
+  })
+
+  it('short-circuits on cycles instead of looping forever', () => {
+    const cyclic = {
+      f1: makeFolder({ id: 'f1', name: 'A', parentId: 'f2' }),
+      f2: makeFolder({ id: 'f2', name: 'B', parentId: 'f1' }),
+    }
+    expect(disambiguateLabelByFolder('Leads', 'f1', cyclic, new Set(['Leads']))).toBe(
+      'Leads (B / A)'
+    )
   })
 })

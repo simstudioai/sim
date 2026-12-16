@@ -83,7 +83,7 @@ export function useWorkflowTestRun(workspaceId: string, name: string, runId: str
   })
 }
 
-/** Refetches one test after its file changes, so its cases follow the edit. */
+/** Rereads one test and the list after its file changed, as a save does. */
 export function useRefreshWorkflowTest(workspaceId: string, name: string) {
   const queryClient = useQueryClient()
   return useCallback(() => {

@@ -41,7 +41,7 @@ export function defaultIntegrationDocsUrl(blockType: string): string {
   return `${DOCS_ORIGIN}integrations/${stripVersionSuffix(blockType)}`
 }
 const ICONS_PATH = path.join(rootDir, 'apps/sim/components/icons.tsx')
-const DOCS_ICONS_PATH = path.join(rootDir, 'apps/docs/components/icons.tsx')
+const DOCS_ICONS_PATH = path.join(rootDir, 'apps/docs/components/icons/icons.tsx')
 const INTEGRATIONS_DATA_PATH = path.join(rootDir, 'apps/sim/lib/integrations')
 const INTEGRATIONS_CATALOG_PATH = path.join(rootDir, 'packages/deployment-config/src')
 const TRIGGERS_PATH = path.join(rootDir, 'apps/sim/triggers')
@@ -796,10 +796,21 @@ function withBareNameAliases(iconMapping: Record<string, IconRef>): Record<strin
 
 function writeIconMapping(iconMapping: Record<string, IconRef>, coreBlockTypes: string[]): void {
   try {
-    const iconMappingPath = path.join(rootDir, 'apps/docs/components/ui/icon-mapping.ts')
+    const iconMappingPath = path.join(
+      rootDir,
+      'apps/docs/components/docs/icon-mapping/icon-mapping.ts'
+    )
     const withAliases = withBareNameAliases(iconMapping)
 
-    const imports = renderIconImports(Object.values(withAliases))
+    const imports = renderIconImports(
+      Object.values(withAliases).map((ref) => ({
+        ...ref,
+        source:
+          ref.source === DEFAULT_ICON_SOURCE
+            ? '@/components/icons/icons'
+            : ref.source.replace(/^@sim\/emcn(?=\/|$)/, '@sim/emcn-legacy'),
+      }))
+    )
     const coreTypeEntries = coreBlockTypes.map((type) => `  '${type}',`).join('\n')
 
     // Generate mapping with direct references (no dynamic access for tree shaking)
@@ -2843,7 +2854,7 @@ function formatIconMapKey(key: string): string {
 /**
  * Render grouped `import { ... } from '...'` statements for every icon
  * referenced by a mapping, so icons sourced outside `@/components/icons`
- * (e.g. `@sim/emcn/icons`) resolve in the generated file. Output is emitted
+ * (e.g. `@sim/emcn-legacy/icons`) resolve in the generated file. Output is emitted
  * pre-formatted — package specifiers before `@/` aliases, specifiers sorted,
  * and collapsed to one line when it fits — because these files are written
  * verbatim and never passed through Biome.
@@ -4873,7 +4884,7 @@ integration:
   color: ${JSON.stringify(bgColor || '#F5F5F5')}
 ---
 
-${hasReferenceDetails ? 'import { ReferenceDetails } from "@/components/ui/reference-details"\n' : ''}
+${hasReferenceDetails ? 'import { ReferenceDetails } from "@sim/emcn-docs/reference-details"\n' : ''}
 ${connectionSection}${oauthScopesSection}${usageInstructions}${toolsSection}
 `
 }
@@ -5584,7 +5595,7 @@ function withReferenceDetailsImport(markdown: string): string {
 
   return markdown.replace(
     /^(---\n[\s\S]*?\n---\n)/,
-    '$1\nimport { ReferenceDetails } from "@/components/ui/reference-details"\n'
+    '$1\nimport { ReferenceDetails } from "@sim/emcn-docs/reference-details"\n'
   )
 }
 
@@ -5817,12 +5828,17 @@ function updateMetaJson() {
 
 if (import.meta.main) {
   CHECK_ONLY = process.argv.includes('--check')
-  const metadataProcess = Bun.spawn(
-    ['bun', path.join(__dirname, 'sync-tool-metadata.ts'), ...(CHECK_ONLY ? ['--check'] : [])],
-    { cwd: rootDir, stdout: 'inherit', stderr: 'inherit' }
-  )
-  const metadataExitCode = await metadataProcess.exited
-  if (metadataExitCode !== 0) process.exit(metadataExitCode)
+  // The docs read the generated tool metadata, so a write refreshes it first; its freshness check
+  // is `check:tool-metadata`'s alone.
+  if (!CHECK_ONLY) {
+    const metadataProcess = Bun.spawn(['bun', path.join(__dirname, 'sync-tool-metadata.ts')], {
+      cwd: rootDir,
+      stdout: 'inherit',
+      stderr: 'inherit',
+    })
+    const metadataExitCode = await metadataProcess.exited
+    if (metadataExitCode !== 0) process.exit(metadataExitCode)
+  }
 
   console.log(
     CHECK_ONLY

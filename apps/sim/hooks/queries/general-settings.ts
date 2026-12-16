@@ -50,12 +50,15 @@ type GeneralSettingsOptions = Pick<
  * Hook to fetch general settings.
  * TanStack Query is now the single source of truth for general settings.
  */
-export function useGeneralSettings(options: GeneralSettingsOptions = {}) {
+export function useGeneralSettings({
+  persistTheme = true,
+  ...options
+}: GeneralSettingsOptions & { persistTheme?: boolean } = {}) {
   const query = useQuery({ ...generalSettingsQuery, ...options })
 
   useEffect(() => {
-    if (query.data?.theme) syncThemeToNextThemes(query.data.theme)
-  }, [query.data?.theme])
+    if (persistTheme && query.data?.theme) syncThemeToNextThemes(query.data.theme)
+  }, [persistTheme, query.data?.theme])
 
   return query
 }
@@ -91,11 +94,6 @@ export function useShowActionBar(): boolean {
 export function useAutoFocusOnClick(): boolean {
   const { data } = useGeneralSettings()
   return data?.autoFocusOnClick ?? true
-}
-
-export function useBillingUsageNotifications(): boolean {
-  const { data } = useGeneralSettings()
-  return data?.billingUsageNotificationsEnabled ?? true
 }
 
 /**
@@ -157,7 +155,7 @@ type UpdateSettingParams = {
   }
 }[keyof EditableGeneralSettings]
 
-export function useUpdateGeneralSetting() {
+export function useUpdateGeneralSetting({ persistTheme = true }: { persistTheme?: boolean } = {}) {
   const queryClient = useQueryClient()
 
   return useMutation({
@@ -179,7 +177,7 @@ export function useUpdateGeneralSetting() {
 
         queryClient.setQueryData<GeneralSettings>(generalSettingsKeys.settings(), newSettings)
 
-        if (key === 'theme') {
+        if (persistTheme && key === 'theme') {
           syncThemeToNextThemes(value as GeneralSettings['theme'])
         }
       }
@@ -189,7 +187,7 @@ export function useUpdateGeneralSetting() {
     onError: (err, _variables, context) => {
       if (context?.previousSettings) {
         queryClient.setQueryData(generalSettingsKeys.settings(), context.previousSettings)
-        syncThemeToNextThemes(context.previousSettings.theme)
+        if (persistTheme) syncThemeToNextThemes(context.previousSettings.theme)
       }
       logger.error('Failed to update setting:', err)
     },

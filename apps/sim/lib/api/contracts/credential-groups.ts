@@ -17,7 +17,7 @@ import { CREDENTIAL_GROUP_LINK_OAUTH_ORIGINS } from '@/lib/credential-groups/oau
 import {
   CREDENTIAL_GROUP_PROVIDER_IDS,
   CREDENTIAL_GROUP_STANDARD_OAUTH_PROVIDER_IDS,
-} from '@/lib/credential-groups/providers'
+} from '@/lib/credential-groups/provider-ids'
 
 export const credentialGroupProviderSchema = z.enum(CREDENTIAL_GROUP_PROVIDER_IDS)
 const credentialGroupStatusSchema = z.enum(['active', 'disabled'])
@@ -102,8 +102,6 @@ export const credentialGroupSchema = z.object({
   updatedAt: z.string(),
 })
 
-export type CredentialGroup = z.output<typeof credentialGroupSchema>
-
 export const credentialGroupEnrollmentSchema = z.object({
   id: z.string(),
   credentialGroupId: z.string(),
@@ -144,8 +142,6 @@ export const credentialGroupEnrollmentDetailSchema = credentialGroupEnrollmentSc
     .array(credentialGroupEnrollmentMcpConnectionSchema)
     .max(CREDENTIAL_GROUP_MCP_SERVER_LIMIT * 3),
 })
-
-export type CredentialGroupEnrollmentDetail = z.output<typeof credentialGroupEnrollmentDetailSchema>
 
 const credentialGroupAccessPolicySchema = z
   .object({
@@ -349,6 +345,8 @@ export const updateCredentialGroupBodySchema = z
     }
   })
 
+export type UpdateCredentialGroupBody = z.input<typeof updateCredentialGroupBodySchema>
+
 export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
@@ -523,10 +521,6 @@ export const updateCredentialGroupAccessContract = defineRouteContract({
   body: updateCredentialGroupAccessBodySchema,
   response: { mode: 'json', schema: credentialGroupAccessPolicySchema },
 })
-
-export type StartSlackCredentialGroupConfigurationBody = z.input<
-  typeof startSlackCredentialGroupConfigurationBodySchema
->
 
 export const startSlackCredentialGroupConfigurationContract = defineRouteContract({
   method: 'POST',

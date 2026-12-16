@@ -1,18 +1,11 @@
-import { authMockFns, createMockRequest, dbChainMock, dbChainMockFns } from '@sim/testing'
+import { authMockFns, createMockRequest, dbChainMock } from '@sim/testing'
 import { billingCoreMock, billingCoreMockFns } from '@sim/testing/mocks/billing-core.mock'
-import {
-  billingOrganizationMock,
-  billingOrganizationMockFns,
-} from '@sim/testing/mocks/billing-organization.mock'
-import { billingSubscriptionMock } from '@sim/testing/mocks/billing-subscription.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockGetCreditBalanceForEntity, mockIsProTrialEligible, mockHasPrepaidTrialRefusal } =
-  vi.hoisted(() => ({
-    mockHasPrepaidTrialRefusal: vi.fn(),
-    mockGetCreditBalanceForEntity: vi.fn(),
-    mockIsProTrialEligible: vi.fn(),
-  }))
+const { mockIsProTrialEligible, mockHasPrepaidTrialRefusal } = vi.hoisted(() => ({
+  mockHasPrepaidTrialRefusal: vi.fn(),
+  mockIsProTrialEligible: vi.fn(),
+}))
 
 vi.mock('@/lib/billing/trial', () => ({
   hasPrepaidTrialRefusal: mockHasPrepaidTrialRefusal,
@@ -21,19 +14,9 @@ vi.mock('@/lib/billing/trial', () => ({
 
 vi.mock('@/lib/billing/core/billing', () => billingCoreMock)
 
-vi.mock('@/lib/billing/core/organization', () => billingOrganizationMock)
-
-vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
-
-vi.mock('@/lib/billing/credits/balance', () => ({
-  getCreditBalanceForEntity: mockGetCreditBalanceForEntity,
-}))
-
 import { GET } from '@/app/api/billing/route'
 
 const mockGetSession = authMockFns.mockGetSession
-const mockGetOrganizationBillingData = billingOrganizationMockFns.mockGetOrganizationBillingData
-const mockGetOrganizationSubscription = billingCoreMockFns.mockGetOrganizationSubscription
 const mockGetPersonalBillingSummary = billingCoreMockFns.mockGetPersonalBillingSummary
 
 const PERSONAL_SUMMARY = {
@@ -77,162 +60,30 @@ const PERSONAL_SUMMARY = {
   },
 } as const
 
-const ACTIVE_ORG_SUBSCRIPTION = {
-  id: 'org-subscription',
-  referenceId: 'org-target',
-  plan: 'team_25000',
-  status: 'active',
-  billingInterval: 'year',
-  cancelAtPeriodEnd: true,
-  periodStart: new Date('2026-07-01T00:00:00.000Z'),
-  periodEnd: new Date('2026-08-01T00:00:00.000Z'),
-} as const
-
-interface OrganizationSubscriptionFixture {
-  id: string
-  referenceId: string
-  plan: string
-  status: string
-  billingInterval: 'month' | 'year'
-  cancelAtPeriodEnd: boolean
-  periodStart: Date
-  periodEnd: Date
-}
-
-const ACTIVE_ORG_BILLING = {
-  organizationId: 'org-target',
-  organizationName: 'Target organization',
-  subscriptionPlan: 'team_25000',
-  subscriptionStatus: 'active',
-  totalSeats: 3,
-  usedSeats: 2,
-  seatsCount: 3,
-  totalCurrentUsage: 21,
-  totalUsageLimit: 125,
-  minimumBillingAmount: 125,
-  averageUsagePerMember: 10.5,
-  billingPeriodStart: new Date('2026-07-01T00:00:00.000Z'),
-  billingPeriodEnd: new Date('2026-08-01T00:00:00.000Z'),
-  members: [],
-} as const
-
 function request(query: string) {
   return createMockRequest('GET', undefined, {}, `http://localhost:3000/api/billing?${query}`)
-}
-
-function mockOrganizationDbRows({
-  role = 'owner',
-  latestSubscription = ACTIVE_ORG_SUBSCRIPTION,
-  ownerId = 'owner-b',
-  billingBlocked = true,
-  billingBlockedReason = 'payment_failed',
-  upgradeWorkspaceId = 'workspace-target',
-}: {
-  role?: 'owner' | 'admin' | 'member'
-  latestSubscription?: OrganizationSubscriptionFixture | null
-  ownerId?: string
-  billingBlocked?: boolean
-  billingBlockedReason?: 'payment_failed' | 'dispute' | null
-  upgradeWorkspaceId?: string | null
-} = {}) {
-  dbChainMockFns.limit
-    .mockResolvedValueOnce([{ role }])
-    .mockResolvedValueOnce([{ id: 'org-target', name: 'Target organization' }])
-    .mockResolvedValueOnce(latestSubscription ? [latestSubscription] : [])
-    .mockResolvedValueOnce([{ userId: ownerId, billingBlocked, billingBlockedReason }])
-    .mockResolvedValueOnce(upgradeWorkspaceId ? [{ id: upgradeWorkspaceId }] : [])
 }
 
 describe('GET /api/billing', () => {
   beforeEach(() => {
     mockGetSession.mockResolvedValue({ user: { id: 'viewer-a' } })
     mockGetPersonalBillingSummary.mockResolvedValue(PERSONAL_SUMMARY)
-    mockGetOrganizationBillingData.mockResolvedValue(ACTIVE_ORG_BILLING)
-    mockGetOrganizationSubscription.mockResolvedValue(ACTIVE_ORG_SUBSCRIPTION)
-    mockGetCreditBalanceForEntity.mockResolvedValue(17)
     mockIsProTrialEligible.mockResolvedValue(false)
     mockHasPrepaidTrialRefusal.mockResolvedValue(false)
   })
 
-  it('keeps account billing personal even when an organization ID is supplied', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ id: 'personal-workspace' }])
-
-    const response = await GET(request('context=user&id=org-a'))
+  it('keeps account billing personal even when an organization is named', async () => {
+    const response = await GET(request('context=organization&id=org-a'))
     const body = await response.json()
 
     expect(response.status).toBe(200)
     expect(mockGetPersonalBillingSummary).toHaveBeenCalledWith('viewer-a', dbChainMock.db)
-    expect(mockGetOrganizationBillingData).not.toHaveBeenCalled()
     expect(body.data).toMatchObject({
       plan: 'pro_6000',
       type: 'individual',
       creditBalance: 4,
       billingBlocked: false,
       blockedByOrgOwner: false,
-      upgradeWorkspaceId: 'personal-workspace',
-    })
-  })
-
-  it('returns the exact organization payer fields for annual canceled plans', async () => {
-    mockOrganizationDbRows()
-
-    const response = await GET(request('context=organization&id=org-target'))
-    const body = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(mockGetCreditBalanceForEntity).toHaveBeenCalledWith(
-      'organization',
-      'org-target',
-      dbChainMock.db
-    )
-    expect(body.data).toMatchObject({
-      organizationId: 'org-target',
-      subscriptionState: 'active',
-      hasSubscription: true,
-      creditBalance: 17,
-      billingInterval: 'year',
-      cancelAtPeriodEnd: true,
-      billingBlocked: true,
-      billingBlockedReason: 'payment_failed',
-      blockedByOrgOwner: true,
-      upgradeWorkspaceId: 'workspace-target',
-    })
-  })
-
-  it('rejects ordinary organization members before loading admin billing data', async () => {
-    dbChainMockFns.limit.mockResolvedValueOnce([{ role: 'member' }])
-
-    const response = await GET(request('context=organization&id=org-target'))
-
-    expect(response.status).toBe(403)
-    await expect(response.json()).resolves.toEqual({
-      error: 'Access denied - organization admin permission is required',
-    })
-    expect(mockGetOrganizationBillingData).not.toHaveBeenCalled()
-    expect(mockGetCreditBalanceForEntity).not.toHaveBeenCalled()
-  })
-
-  it('retains the last target subscription as an explicit lapsed state', async () => {
-    const lapsedSubscription = {
-      ...ACTIVE_ORG_SUBSCRIPTION,
-      status: 'canceled',
-      cancelAtPeriodEnd: false,
-    }
-    mockGetOrganizationBillingData.mockResolvedValue(null)
-    mockGetOrganizationSubscription.mockResolvedValue(null)
-    mockOrganizationDbRows({ latestSubscription: lapsedSubscription })
-
-    const response = await GET(request('context=organization&id=org-target'))
-    const body = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(body.data).toMatchObject({
-      subscriptionState: 'lapsed',
-      hasSubscription: true,
-      subscriptionPlan: 'team_25000',
-      subscriptionStatus: 'canceled',
-      billingInterval: 'year',
-      cancelAtPeriodEnd: false,
     })
   })
 })

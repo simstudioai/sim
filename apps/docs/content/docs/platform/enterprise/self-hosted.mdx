@@ -3,32 +3,45 @@ title: Self-hosted enterprise
 description: Enable enterprise features and configure organizations on a self-hosted deployment
 ---
 
-import { Callout } from '@/components/ui/callout'
-import { Step, Steps } from '@/components/ui/steps'
-import { Tab, Tabs } from '@/components/ui/tabs'
+import { Callout } from '@sim/emcn-docs/callout'
+import { Step, Steps } from '@sim/emcn-docs/steps'
+import { Tab, Tabs } from '@sim/emcn-docs/tabs'
 
-On a self-hosted deployment with billing disabled, enable enterprise features through environment variables. Then create an organization and attach its workspaces: PII redaction, permission groups, custom blocks, data drains, and organization audit scope depend on the organization that owns a workspace.
+On a self-hosted deployment with billing disabled, a Sim Enterprise license key unlocks the enterprise features. Then create an organization and attach its workspaces: PII redaction, permission groups, custom blocks, data drains, and organization audit scope depend on the organization that owns a workspace.
 
 This guide covers the standard billing-disabled configuration. If billing is enabled, subscription gates apply and instance-organization variables are ignored.
 
-## Enable the feature set
+## Add your license key [#enable-the-feature-set]
 
-Set the server flag, then restart the application:
+SSO and SCIM, audit logs, permission groups, data retention and PII redaction, data drains, session policies and usage monitoring are licensed. Email [ee@sim.ai](mailto:ee@sim.ai) for a key, then set it on the app and its workers and restart:
 
 ```bash
-ENTERPRISE_ENABLED=true
+SIM_LICENSE_KEY=sim_ee_v1.…
 ```
 
-The server flag controls access and everything the browser shows, including SSO on the sign-in page and the Function block's **Sandbox** selector: the browser reads the server's resolved settings, so there is no `NEXT_PUBLIC_` variable to set. Browser variables left over from older releases do nothing; on a Compose install or source checkout, `npx sim-setup doctor` reports them. See [Verify your install](/platform/self-hosting/verify).
-
-Individual flags override the master switch. For example, to enable the suite with data drains disabled:
+The key is checked offline at startup, so air-gapped deployments work, and the startup log reports the licensee, the granted features and the expiry date, or why the key was rejected. Each feature the key grants is on; switch one off with its own flag:
 
 ```bash
-ENTERPRISE_ENABLED=true
 DATA_DRAINS_ENABLED=false
 ```
 
-You can also leave the master switch unset and enable individual features. The [feature flag reference](#feature-flag-reference) lists them all.
+A key keeps working for 14 days after it expires. After that the licensed features switch off; no data is deleted, and they return when you set a new key.
+
+<Callout type="info">
+The enterprise code is source-available under the Sim Enterprise License: you can read, modify and run it for development and testing without a key. Production use requires one.
+</Callout>
+
+## Enable the free organization features
+
+Organizations, organization-wide custom blocks, workspace forks and credential groups are open source. Turn them on together with the master switch, then restart the application:
+
+```bash
+ENTERPRISE_ENABLED=true
+```
+
+The server flag controls access and everything the browser shows, including the Function block's **Sandbox** selector: the browser reads the server's resolved settings, so there is no `NEXT_PUBLIC_` variable to set. Browser variables left over from older releases do nothing; on a Compose install or source checkout, `npx sim-setup doctor` reports them. See [Verify your install](/platform/self-hosting/verify).
+
+`ENTERPRISE_ENABLED` does not turn on licensed features; only the license key does. The [feature flag reference](#feature-flag-reference) lists every flag.
 
 The suite includes retention deletion. Review any retention windows your organizations have configured before turning it on, or set `DATA_RETENTION_ENABLED=false`.
 
@@ -207,27 +220,27 @@ The shipped schedules already run data drains, SCIM reconciliation, OAuth token 
 
 ## Feature flag reference
 
-Explicit individual flags override the master switch, including when set to `false`. With billing disabled and no enterprise flags set, session policies and the Sim Mailer inbox remain enabled by default. Other features require opt-in.
+Licensed features run when the license key grants them; their own flag can switch them off but not on. Free features follow `ENTERPRISE_ENABLED` and their own flag, which wins when set, including to `false`. With billing disabled and no flags set, the Sim Mailer inbox stays enabled by default; other free features require opt-in.
 
 Each feature is one server variable. Permission groups also turn on organizations, and organizations are always on when billing is enabled.
 
-| Feature | Variable |
-| --- | --- |
-| Enterprise suite | `ENTERPRISE_ENABLED` |
-| Organizations | `ORGANIZATIONS_ENABLED` |
-| Permission groups | `ACCESS_CONTROL_ENABLED` |
-| SAML and OIDC sign-in | `SSO_ENABLED` |
-| Directory provisioning | `SCIM_ENABLED` |
-| Audit logs | `AUDIT_LOGS_ENABLED` |
-| Insights | `USAGE_MONITORING_ENABLED` |
-| Custom blocks | `CUSTOM_BLOCKS_ENABLED` |
-| Session policies — enabled by default | `SESSION_POLICIES_ENABLED` |
-| Retention deletion | `DATA_RETENTION_ENABLED` |
-| Data drains | `DATA_DRAINS_ENABLED` |
-| Credential groups | `CREDENTIAL_GROUPS` |
-| Workspace forks | `FORKING_ENABLED` |
-| Sim Mailer inbox — enabled by default; needs `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` | `INBOX_ENABLED` |
-| Sandboxes | `SANDBOXES_ENABLED` |
+| Feature | Tier | Variable |
+| --- | --- | --- |
+| SAML and OIDC sign-in | Licensed | `SSO_ENABLED` |
+| Directory provisioning | Licensed | `SCIM_ENABLED` |
+| Audit logs | Licensed | `AUDIT_LOGS_ENABLED` |
+| Permission groups | Licensed | `ACCESS_CONTROL_ENABLED` |
+| Retention deletion and PII redaction | Licensed | `DATA_RETENTION_ENABLED` |
+| Data drains | Licensed | `DATA_DRAINS_ENABLED` |
+| Session policies | Licensed | `SESSION_POLICIES_ENABLED` |
+| Insights | Licensed | `USAGE_MONITORING_ENABLED` |
+| Free feature suite | Free | `ENTERPRISE_ENABLED` |
+| Organizations | Free | `ORGANIZATIONS_ENABLED` |
+| Custom blocks | Free | `CUSTOM_BLOCKS_ENABLED` |
+| Credential groups | Free | `CREDENTIAL_GROUPS` |
+| Workspace forks | Free | `FORKING_ENABLED` |
+| Sim Mailer inbox — enabled by default; needs `COPILOT_API_KEY` and `AGENTMAIL_API_KEY` | Free | `INBOX_ENABLED` |
+| Sandboxes | Free | `SANDBOXES_ENABLED` |
 
 ### Sandbox readiness
 
@@ -239,8 +252,8 @@ JavaScript without `import`, `require`, a selected sandbox, or a sandbox file-pa
 
 | Symptom | Check |
 | --- | --- |
-| A settings section is missing | Check its server flag and restart the app after changing environment variables. These values load at boot; a rebuild is not needed. |
-| The login page has no SSO option, or Function has no Sandbox selector | Check `SSO_ENABLED` (or `ENTERPRISE_ENABLED`) and Sandbox readiness, then restart the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
+| A settings section is missing | For a licensed feature, check the startup log for the license key's status and granted features. Otherwise check its server flag. Restart the app after changing environment variables; these values load at boot, so a rebuild is not needed. |
+| The login page has no SSO option, or Function has no Sandbox selector | Check that the license key grants SSO and that `SSO_ENABLED` is not `false`, and check Sandbox readiness, then restart the app. Run `npx sim-setup doctor` to check Sandbox readiness. |
 | **Settings → Sandboxes** shows an upgrade notice | Check Sandbox entitlement, provider credentials, and the immutable Function base. |
 | An enabled feature has no effect in a workspace | Confirm that the workspace belongs to an organization. Use the backfill or workspace move procedure if needed. |
 | Retention deletes nothing | Check `DATA_RETENTION_ENABLED`, explicit windows, scheduler requests, and `CRON_SECRET`. |

@@ -14,7 +14,3 @@ export const secretMountPolicySchema = z.object({
   secretScope: secretMountScopeSchema,
   mountedSecrets: mountedSecretNamesSchema,
 })
-
-const secretMountPolicyInputSchema = secretMountPolicySchema.partial()
-
-export type SecretMountPolicyInput = z.input<typeof secretMountPolicyInputSchema>

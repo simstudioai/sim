@@ -10,7 +10,7 @@ import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /** Authorization and the primary switch are the use case's; its own tests and the PostgreSQL suite cover them. */
-vi.mock('@/lib/auth/sso/application/set-primary-provider', () => ({
+vi.mock('@/ee/sso/lib/application/set-primary-provider', () => ({
   setPrimarySsoProvider: {
     operation: { id: 'organization.sso.set_primary_provider' },
     execute: vi.fn(),

@@ -22,6 +22,15 @@ export const organizationOperations = {
     oauthScope: 'api:read',
   }),
   /**
+   * permission-group-exempt: this is a member's own view of their organization; each capability it reports is resolved from the same permission config rather than gating the read.
+   */
+  readSurface: defineOrganizationOperation({
+    id: 'organizations.surface.read',
+    minimumRole: 'member',
+    capability: 'none',
+    principalKinds: ['session'],
+  }),
+  /**
    * permission-group-exempt: administrators must be able to discover workspaces they govern.
    */
   listWorkspaces: defineOrganizationOperation({
@@ -96,6 +105,15 @@ export const organizationOperations = {
     delegationAudience: 'sim:settings',
     delegatedServices: ['copilot'],
     oauthScope: 'api:write',
+  }),
+  /**
+   * permission-group-exempt: only the organization's owner hands it to another member, and may leave in the same request; no group governs the owner's own role.
+   */
+  transferOwnership: defineOrganizationOperation({
+    id: 'organizations.ownership.transfer',
+    minimumRole: 'admin',
+    capability: 'none',
+    principalKinds: ['session'],
   }),
   /**
    * permission-group-exempt: the application allows administrators to preview any member's removal and members to preview leaving.

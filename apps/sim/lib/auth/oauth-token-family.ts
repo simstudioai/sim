@@ -23,11 +23,9 @@ import {
   OAUTH_TOKEN_FAMILY_MAX_GENERATION,
 } from '@/lib/auth/oauth-provider'
 import { parseOAuthResource } from '@/lib/auth/oauth-resource'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { env } from '@/lib/core/config/env'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import { capabilityRefusal } from '@/lib/permission-groups/capabilities'
 import { capabilityDeniedBy } from '@/lib/permission-groups/capability-assertions'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'

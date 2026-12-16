@@ -1,0 +1,163 @@
+.tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  gap: var(--gap-item);
+  list-style: none;
+  container: trace / inline-size;
+}
+.row {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--size-control-lg);
+  padding-inline-start: var(--padding-control);
+  border-radius: var(--radius-control);
+}
+.row:hover {
+  background: var(--color-subtle);
+}
+.row[data-selected] {
+  background: var(--color-subtle);
+}
+/*
+ * One level of nesting, as wide as a disclosure. Its hairline sits under the ancestor's disclosure
+ * and bridges the list gap above, so a parent's guide runs unbroken through its descendants.
+ */
+.guide {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  inline-size: var(--size-icon);
+}
+.guide::before {
+  position: absolute;
+  inset-block: calc(-1 * var(--gap-item)) 0;
+  inset-inline-start: calc(50% - var(--stroke-border) / 2);
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  content: "";
+}
+.disclosure {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-inline-end: var(--gap-icon);
+  border-radius: var(--radius-control);
+  color: var(--color-text-muted);
+}
+button.disclosure {
+  cursor: pointer;
+}
+button.disclosure:hover {
+  color: var(--color-text);
+}
+/* Paper's TraceRow: mark, name, duration and timeline, one gap apart. */
+.target {
+  display: grid;
+  flex: 1;
+  grid-template-columns:
+    var(--size-icon) minmax(0, 1fr) var(--width-xs)
+    var(--width-md);
+  align-items: center;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  min-block-size: var(--size-control-lg);
+  padding: var(--gap-icon) var(--padding-control) var(--gap-icon) 0;
+  text-align: start;
+  cursor: pointer;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  color: var(--color-icon);
+}
+.name {
+  min-inline-size: 0;
+  color: var(--color-text);
+}
+.name[data-failed] {
+  color: var(--color-destructive);
+}
+.duration {
+  color: var(--color-text-muted);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.timeline {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--size-dot);
+  overflow: visible;
+}
+/* Paper's trace track: a hairline across the run's clock behind each step's bar. */
+.track {
+  stroke: var(--color-subtle);
+  stroke-width: var(--stroke-border);
+  vector-effect: non-scaling-stroke;
+}
+.bar {
+  fill: var(--color-plot-neutral);
+}
+.bar[data-paint="agent"] {
+  fill: var(--color-success);
+}
+.bar[data-paint="loop"] {
+  fill: var(--color-plot-1);
+}
+.bar[data-paint="iteration"] {
+  fill: var(--color-plot-2);
+}
+.bar[data-paint="parallel"],
+.bar[data-paint="anthropic"],
+.bar[data-paint="handled"] {
+  fill: var(--color-warning);
+}
+.bar[data-paint="workflow"] {
+  fill: var(--color-plot-3);
+}
+.bar[data-paint="slack"] {
+  fill: var(--color-plot-4);
+}
+.bar[data-paint="mcp"] {
+  fill: var(--color-text-muted);
+}
+.bar[data-paint="error"] {
+  fill: var(--color-destructive);
+}
+@media (pointer: coarse) {
+  button.disclosure::after {
+    position: absolute;
+    inset: calc((var(--size-icon) - var(--size-touch)) / 2);
+    content: "";
+  }
+}
+/* Too narrow for a timeline column: the bar runs beneath the name and duration instead. */
+@container trace (width < 30rem) {
+  .target {
+    grid-template-columns: var(--size-icon) minmax(0, 1fr) var(--width-xs);
+    row-gap: var(--gap-item);
+  }
+  .timeline {
+    grid-column: 2 / -1;
+  }
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.toolbarSearch {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}

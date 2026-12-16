@@ -63,6 +63,7 @@ import { type BetterAuthOptions, betterAuth } from 'better-auth'
 import { and, eq, getTableColumns, gte, inArray, or, sql } from 'drizzle-orm'
 import type Stripe from 'stripe'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { env } from '@/lib/core/config/env'
 
 const { restoreEnvironment } = vi.hoisted(() => {
@@ -148,10 +149,7 @@ import {
   ensureOrganizationForTeamSubscriptionTx,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
-import {
-  acquireOrganizationMutationLock,
-  transferUserBetweenOrganizations,
-} from '@/lib/billing/organizations/membership'
+import { transferUserBetweenOrganizations } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { getPlanWeeklyRefreshDollars, isEnterprise } from '@/lib/billing/plan-helpers'
 import { getPlans } from '@/lib/billing/plans'
@@ -999,6 +997,7 @@ describe('admin paths into a sponsored Team', () => {
       sourceOrganizationId,
       destinationOrganizationId: team.organizationId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     expect(result.success).toBe(false)
     expect(await isMemberOf(moverId, team.organizationId)).toBe(false)
@@ -2106,14 +2105,18 @@ describe('personal plan conversion during a sponsorship', () => {
 
     await expect(
       db.transaction((tx) =>
-        ensureOrganizationForTeamSubscriptionTx(tx, {
-          id: personalId,
-          plan: 'team_25000',
-          referenceId: ownerId,
-          status: 'active',
-          seats: 1,
-          workspaceIdsToAttach: [],
-        })
+        ensureOrganizationForTeamSubscriptionTx(
+          tx,
+          {
+            id: personalId,
+            plan: 'team_25000',
+            referenceId: ownerId,
+            status: 'active',
+            seats: 1,
+            workspaceIdsToAttach: [],
+          },
+          { type: 'system', name: 'Test' }
+        )
       )
     ).rejects.toThrow('sponsorship')
     const personal = await readSubscription(personalId)
@@ -2571,6 +2574,39 @@ describe('counting the seats an issue needs', () => {
 
     expect(requirement.pendingSeats).toBe(1)
     expect(requirement.newInvitationSeats).toBe(0)
+    expect(requirement.requiredSeats).toBe(2)
+  })
+
+  it('counts an invitee whose only organization is their personal one, which joining retires', async () => {
+    const ownerId = await createUser()
+    const organizationId = await createOrganizationWith(ownerId)
+    const inviteeId = await createUser()
+    const personalId = `sponsored-personal-${generateId()}`
+    await db.insert(organization).values({
+      id: personalId,
+      name: 'Personal',
+      slug: personalId,
+      kind: 'personal',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    organizationIds.push(personalId)
+    await db.insert(member).values({
+      id: generateId(),
+      userId: inviteeId,
+      organizationId: personalId,
+      role: 'owner',
+      createdAt: new Date(),
+    })
+
+    const requirement = await getIssuanceSeatRequirement({
+      executor: db,
+      organizationId,
+      workspaceIds: [],
+      invitationEmails: [`${inviteeId}@sponsored.test`],
+    })
+
+    expect(requirement.newInvitationSeats).toBe(1)
     expect(requirement.requiredSeats).toBe(2)
   })
 })

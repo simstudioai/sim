@@ -10,6 +10,8 @@ import { identityForOrigin } from './channels'
 const logger = createLogger('DesktopBuild')
 
 const watch = process.argv.includes('--watch')
+/** EMCN's fonts, copied beside the renderer bundles that reference them. */
+const PACKAGED_FONTS = ['geist.woff2', 'geist-mono.woff2'] as const
 
 // Optional build-time default server origin (pre-release shares pointed at a
 // non-prod environment): SIM_DESKTOP_DEFAULT_ORIGIN=https://www.dev.sim.ai.
@@ -91,17 +93,17 @@ const renderer: BuildOptions = {
     {
       name: 'desktop-tailwind',
       setup(builder) {
-        builder.onLoad({ filter: /(?:shell|utilities|styles\.module)\.css$/ }, async ({ path }) => {
+        builder.onLoad({ filter: /(?:shell|utilities|auth)\.css$/ }, async ({ path }) => {
           const config = await loadPostcssConfig({}, resolve('../sim'))
           const result = await postcss(config.plugins).process(readFileSync(path, 'utf8'), {
             from: path,
           })
           return {
             contents: result.css.replace(
-              /url\(["']?\.\/assets\/(geist[^)"']+)["']?\)/g,
-              'url(./$1)'
+              /url\(["']?[^)"']*\/(geist[^)"']+)["']?\)/g,
+              (_url: string, filename: string) => `url(./${filename})`
             ),
-            loader: path.endsWith('.module.css') ? 'local-css' : 'css',
+            loader: 'css',
             resolveDir: dirname(path),
             watchFiles: result.messages.flatMap((message) =>
               message.type === 'dependency' ? [message.file as string] : []
@@ -118,8 +120,8 @@ async function run(): Promise<void> {
     stdio: 'inherit',
   })
   mkdirSync('dist/renderer', { recursive: true })
-  for (const font of ['geist-variable.woff2', 'geist-mono-variable.woff2']) {
-    cpSync(resolve('../../packages/auth-ui/src/assets', font), join('dist/renderer', font))
+  for (const font of PACKAGED_FONTS) {
+    cpSync(resolve('../../packages/emcn/src/fonts', font), join('dist/renderer', font))
   }
   if (watch) {
     const { context } = await import('esbuild')

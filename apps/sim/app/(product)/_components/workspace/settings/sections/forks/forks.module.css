@@ -1,0 +1,117 @@
+.tree {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.branch {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.branchHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.branchChildren {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
+}
+
+.group {
+  display: grid;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.entries {
+  display: grid;
+  gap: var(--gap-form);
+  min-inline-size: 0;
+  padding-block: var(--padding-control);
+  padding-inline-start: calc(var(--size-icon) + var(--gap-icon));
+}
+
+.entry {
+  display: grid;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.entryHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.entryLabel {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.entryControl {
+  flex: 0 1 var(--width-md);
+  min-inline-size: 0;
+}
+
+.entryEnd {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fields {
+  display: grid;
+  gap: var(--gap-form);
+  min-inline-size: 0;
+  padding-block: var(--padding-control);
+}
+
+.toolFields {
+  display: grid;
+  gap: var(--gap-form);
+  min-inline-size: 0;
+  padding-inline-start: var(--padding-control);
+}
+
+.reference {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-form);
+  min-inline-size: 0;
+}
+
+.referenceText {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.strong {
+  color: var(--color-text);
+}
+
+.url {
+  display: block;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.secondary {
+  color: var(--color-text-muted);
+}
+
+.textEntry {
+  display: contents;
+}

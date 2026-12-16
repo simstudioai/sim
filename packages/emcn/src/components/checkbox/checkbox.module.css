@@ -1,0 +1,73 @@
+/* Registry tokens (styles/system.css). A checked box is primary (L463); a disabled one shows only the
+ * cursor (L449). */
+.checkbox {
+  display: inline-flex;
+  align-items: flex-start;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  cursor: pointer;
+}
+
+.checkbox[data-disabled] {
+  cursor: not-allowed;
+}
+.checkbox[data-label-hidden] {
+  display: flex;
+  inline-size: fit-content;
+}
+.checkbox[data-label-hidden] .box {
+  margin-block-start: 0;
+}
+
+.box {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  margin-block-start: calc((var(--leading-base) - var(--size-icon)) / 2);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-background);
+}
+
+.checkbox:not([data-disabled]):hover .box:not([data-checked], [data-indeterminate]) {
+  border-color: var(--color-text-muted);
+}
+
+.box:is([data-checked], [data-indeterminate]) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.indicator {
+  display: inline-grid;
+  place-items: center;
+}
+.box .indicator > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+  color: inherit;
+}
+
+.dash {
+  inline-size: var(--size-dot);
+  block-size: var(--stroke-border);
+  background: currentColor;
+}
+
+.copy {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+  overflow-wrap: anywhere;
+}
+
+.description {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}

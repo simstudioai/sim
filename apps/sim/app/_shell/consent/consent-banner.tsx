@@ -1,9 +1,9 @@
 'use client'
 
-import { useConsentManager, useHeadlessConsentUI } from '@c15t/nextjs/headless'
-import { Chip } from '@sim/emcn'
+import { Chip } from '@sim/emcn-legacy'
 import { SIM_SITE_URL } from '@sim/utils/site'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { useConsentBanner } from '@/lib/consent/choices'
 import { CONSENT_LINK_CLASS, ConsentPreferences } from '@/app/_shell/consent/consent-preferences'
 
 /** Shared expo-out easing and timings, matching the toast stack's motion. */
@@ -30,36 +30,18 @@ const CATEGORIES_OPEN = { height: 'auto', opacity: 1 } as const
  * themed app page where inheriting is what should happen — the card no longer
  * decides for itself.
  *
- * Nothing is asked *unprompted* when the policy lookup failed. `/init` answers
- * from a third-party origin, and when that origin refuses the request — a bot
- * challenge returns `403` with an HTML body — the runtime substitutes a generic
- * opt-in policy rather than surfacing the failure. Volunteering a banner from
- * it asks a question the visitor's jurisdiction may not require, and asks it of
- * people who already answered, because the substituted policy's fingerprint
- * never matches the one their stored consent was recorded under. The next load
- * that reaches the real policy asks properly if it still needs to.
- *
- * A dialog the visitor opened themselves still renders, fallback or not: the
- * Cookie Policy promises the choice can be changed at any time, and a control
- * that silently does nothing breaks that promise. A choice saved during a
- * fallback is recorded against the substituted policy and will be asked for
- * again once the real one resolves, which is the lesser of the two failures.
+ * When it shows, and what it offers, is `useConsentBanner`'s rule, which the product root's banner
+ * shares: never volunteered from the generic policy the runtime substitutes when its policy lookup
+ * fails, while a dialog the visitor opened themselves always renders.
  */
 export function ConsentBanner() {
-  const { banner, dialog, openDialog, performAction, saveCustomPreferences } =
-    useHeadlessConsentUI()
-  const { initDataSource } = useConsentManager()
+  const { visible, expanded, allowedActions, customize, choose, save } = useConsentBanner()
   const prefersReducedMotion = useReducedMotion()
-
-  const isPolicyResolved = initDataSource !== 'offline-fallback'
-  const isExpanded = dialog.isVisible
-  const surfaceName = isExpanded ? 'dialog' : 'banner'
-  const { allowedActions } = isExpanded ? dialog : banner
   const enterOffset = prefersReducedMotion ? 0 : 8
 
   return (
     <AnimatePresence>
-      {((isPolicyResolved && banner.isVisible) || dialog.isVisible) && (
+      {visible && (
         <motion.section
           aria-label='Cookie preferences'
           initial={{ opacity: 0, y: enterOffset }}
@@ -87,7 +69,7 @@ export function ConsentBanner() {
           </div>
 
           <AnimatePresence initial={false}>
-            {isExpanded && (
+            {expanded && (
               <motion.div
                 key='categories'
                 initial={CATEGORIES_COLLAPSED}
@@ -104,29 +86,23 @@ export function ConsentBanner() {
           {/* Two clusters, not `mr-auto` on the chip: chips carry no outer margin. */}
           <div className='flex items-center justify-between gap-1'>
             <div className='flex items-center gap-1'>
-              {!isExpanded && allowedActions.includes('customize') && (
-                <Chip onClick={openDialog}>Customize</Chip>
+              {!expanded && allowedActions.includes('customize') && (
+                <Chip onClick={customize}>Customize</Chip>
               )}
             </div>
             <div className='flex items-center gap-1'>
               {allowedActions.includes('reject') && (
-                <Chip
-                  variant='border'
-                  onClick={() => void performAction('reject', { surface: surfaceName })}
-                >
+                <Chip variant='border' onClick={() => void choose('reject')}>
                   Reject all
                 </Chip>
               )}
               {allowedActions.includes('accept') && (
-                <Chip
-                  variant='border'
-                  onClick={() => void performAction('accept', { surface: surfaceName })}
-                >
+                <Chip variant='border' onClick={() => void choose('accept')}>
                   Accept all
                 </Chip>
               )}
-              {isExpanded && (
-                <Chip variant='primary' onClick={() => void saveCustomPreferences()}>
+              {expanded && (
+                <Chip variant='primary' onClick={() => void save()}>
                   Save
                 </Chip>
               )}

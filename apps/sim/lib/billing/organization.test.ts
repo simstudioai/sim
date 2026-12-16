@@ -9,26 +9,20 @@ import {
   billingSubscriptionMockFns,
 } from '@sim/testing/mocks/billing-subscription.mock'
 import { billingUsageMock, billingUsageMockFns } from '@sim/testing/mocks/billing-usage.mock'
-import {
-  dbChainMock,
-  dbChainMockFns,
-  queueTableRows,
-  resetDbChainMock,
-} from '@sim/testing/mocks/database.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { schemaMock } from '@sim/testing/mocks/schema.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockCreateOrganizationWithOwner,
+  mockCreateOrganizationWithOwnerTx,
   mockAttachOwnedWorkspacesToOrganization,
   mockAttachOwnedWorkspacesToOrganizationTx,
   mockAssertNoCompetingEnterpriseIssuance,
 } = vi.hoisted(() => ({
   mockCreateOrganizationWithOwner: vi.fn(),
+  mockCreateOrganizationWithOwnerTx: vi.fn(async () => ({ organizationId: 'org_created' })),
   mockAttachOwnedWorkspacesToOrganization: vi.fn(),
   mockAttachOwnedWorkspacesToOrganizationTx: vi.fn(),
   mockAssertNoCompetingEnterpriseIssuance: vi.fn(),
@@ -44,6 +38,7 @@ vi.mock('@/lib/billing/plan-helpers', () => billingPlanHelpersMock)
 
 vi.mock('@/lib/billing/organizations/create-organization', () => ({
   createOrganizationWithOwner: mockCreateOrganizationWithOwner,
+  createOrganizationWithOwnerTx: mockCreateOrganizationWithOwnerTx,
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
@@ -60,14 +55,13 @@ vi.mock('@/lib/workspaces/organization-workspaces', () => ({
 
 import {
   ensureOrganizationForTeamSubscription,
-  ensureOrganizationForTeamSubscriptionTx,
   syncSubscriptionUsageLimits,
 } from '@/lib/billing/organization'
 
 const { mockGetOrganizationIdForSubscriptionReference } = billingSubscriptionMockFns
 const { mockGetPlanPricing, mockIsSubscriptionOrgScoped } = billingCoreMockFns
 const { mockSyncUsageLimitsFromSubscription } = billingUsageMockFns
-const { mockAcquireOrganizationMutationLock } = organizationMembershipMockFns
+const BILLING_WEBHOOK = { type: 'system', name: 'Billing System' } as const
 billingPlanHelpersMockFns.mockIsPaid.mockImplementation((plan) => plan !== 'free')
 
 function queueWhereResponses(responses: unknown[][]) {
@@ -93,14 +87,17 @@ describe('ensureOrganizationForTeamSubscription', () => {
   it('allows the authoritative Enterprise webhook to apply its own unresolved issuance', async () => {
     mockIsSubscriptionOrgScoped.mockResolvedValueOnce(true)
 
-    const result = await ensureOrganizationForTeamSubscription({
-      id: 'sub-enterprise',
-      plan: 'enterprise',
-      referenceId: 'org-enterprise',
-      status: 'active',
-      seats: 5,
-      enterpriseOperationId: 'operation-1',
-    })
+    const result = await ensureOrganizationForTeamSubscription(
+      {
+        id: 'sub-enterprise',
+        plan: 'enterprise',
+        referenceId: 'org-enterprise',
+        status: 'active',
+        seats: 5,
+        enterpriseOperationId: 'operation-1',
+      },
+      BILLING_WEBHOOK
+    )
 
     expect(result.referenceId).toBe('org-enterprise')
     expect(mockAssertNoCompetingEnterpriseIssuance).toHaveBeenCalledWith(
@@ -127,13 +124,16 @@ describe('ensureOrganizationForTeamSubscription', () => {
       [],
     ])
 
-    const result = await ensureOrganizationForTeamSubscription({
-      id: 'sub-1',
-      plan: 'team',
-      referenceId: 'user-1',
-      status: 'active',
-      seats: 2,
-    })
+    const result = await ensureOrganizationForTeamSubscription(
+      {
+        id: 'sub-1',
+        plan: 'team',
+        referenceId: 'user-1',
+        status: 'active',
+        seats: 2,
+      },
+      BILLING_WEBHOOK
+    )
 
     expect(result.referenceId).toBe('org-owned')
     expect(dbChainMockFns.update).toHaveBeenCalled()
@@ -142,43 +142,9 @@ describe('ensureOrganizationForTeamSubscription', () => {
       organizationId: 'org-owned',
       externalMemberPolicy: 'keep-external',
       includeArchived: true,
+      skipSplitProjects: true,
     })
     expect(mockCreateOrganizationWithOwner).not.toHaveBeenCalled()
-  })
-
-  it('keeps org creation, subscription transfer, and workspace attachment on the caller transaction', async () => {
-    queueWhereResponses([[], [], [{ name: 'Owner', email: 'owner@example.com' }]])
-    mockAttachOwnedWorkspacesToOrganizationTx.mockRejectedValueOnce(
-      new Error('workspace attachment failed')
-    )
-
-    await expect(
-      ensureOrganizationForTeamSubscriptionTx(dbChainMock.db, {
-        id: 'sub-1',
-        plan: 'team',
-        referenceId: 'owner-1',
-        status: 'active',
-        seats: 1,
-        workspaceIdsToAttach: ['workspace-1'],
-      })
-    ).rejects.toThrow('workspace attachment failed')
-
-    expect(mockAcquireOrganizationMutationLock).toHaveBeenCalledWith(
-      dbChainMock.db,
-      expect.stringMatching(/^org_/)
-    )
-    expect(mockAttachOwnedWorkspacesToOrganizationTx).toHaveBeenCalledWith(
-      dbChainMock.db,
-      expect.objectContaining({
-        ownerUserId: 'owner-1',
-        workspaceIds: ['workspace-1'],
-      })
-    )
-    expect(dbChainMockFns.insert).toHaveBeenCalledTimes(2)
-    expect(dbChainMockFns.update).toHaveBeenCalledTimes(1)
-    // The helper never starts a nested/global transaction; the outer
-    // acceptance transaction owns rollback of every mutation above.
-    expect(dbChainMockFns.transaction).not.toHaveBeenCalled()
   })
 })
 

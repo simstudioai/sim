@@ -6,9 +6,9 @@ import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { v2ForkChildrenQuerySchema } from '@/lib/api/contracts/v2/workspace-fork'
 import { v2ListWorkspaceOperationsQuerySchema } from '@/lib/api/contracts/v2/workspace-operations'
+import { listWorkspaceForkChildren } from '@/lib/workspace-forking/application/discovery'
 import { listWorkspaceOperations } from '@/lib/workspaces/operations/application'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
-import { listWorkspaceForkChildren } from '@/ee/workspace-forking/application/discovery'
 
 const userId = generateId()
 const workspaceId = generateId()

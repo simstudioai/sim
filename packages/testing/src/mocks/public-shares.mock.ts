@@ -55,9 +55,7 @@ export const publicSharesMockFns = {
  */
 export const publicSharesMock = {
   ShareValidationError: MockShareValidationError,
-  buildShareUrl: publicSharesMockFns.mockBuildShareUrl,
   getShareForResource: publicSharesMockFns.mockGetShareForResource,
-  getSharesForResources: publicSharesMockFns.mockGetSharesForResources,
   getWorkspaceSharesForResources: publicSharesMockFns.mockGetWorkspaceSharesForResources,
   getWorkspaceShares: publicSharesMockFns.mockGetWorkspaceShares,
   upsertFileShare: publicSharesMockFns.mockUpsertFileShare,

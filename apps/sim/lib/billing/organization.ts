@@ -11,9 +11,15 @@ import { rebaseUsageLimit } from '@/lib/billing/core/plan-switch'
 import { getOrganizationIdForSubscriptionReference } from '@/lib/billing/core/subscription'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
 import { assertNoCompetingEnterpriseIssuance } from '@/lib/billing/enterprise-outbox'
-import { createOrganizationWithOwner } from '@/lib/billing/organizations/create-organization'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  createOrganizationWithOwnerTx,
+  OrganizationOwnerAlreadyInTeamError,
+} from '@/lib/billing/organizations/create-organization'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
+import { TEAM_PLAN_WORKSPACE_ATTACH_EVENT } from '@/lib/billing/organizations/team-plan-attach-event'
 import { isEnterprise, isOrgPlan, isPaid } from '@/lib/billing/plan-helpers'
 import { selectSponsorship } from '@/lib/billing/sponsorships/records'
 import { syncSponsoredTeamLimit } from '@/lib/billing/sponsorships/team-limit'
@@ -22,11 +28,21 @@ import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   getOrgIncludedUsageDollars,
+  hasPaidSubscriptionStatus,
   resolveBillingInterval,
   SETTLED_SUBSCRIPTION_STATUSES,
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal } from '@/lib/billing/utils/decimal'
+import {
+  enqueueOrReschedulePendingOutboxEvent,
+  type OutboxHandlerRegistry,
+} from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import {
+  getOrganizationMemberRole,
+  getUserTeamMembership,
+} from '@/lib/organizations/membership-read'
 import {
   attachOwnedWorkspacesToOrganization,
   attachOwnedWorkspacesToOrganizationTx,
@@ -49,77 +65,185 @@ type SubscriptionData = {
   enterpriseOperationId?: string | null
 }
 
-/**
- * Check if a user already owns an organization
- */
-async function getUserOwnedOrganization(userId: string): Promise<string | null> {
-  const existingMemberships = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(and(eq(member.userId, userId), eq(member.role, 'owner')))
-    .limit(1)
-
-  if (existingMemberships.length > 0) {
-    const [existingOrg] = await db
-      .select({ id: organization.id })
-      .from(organization)
-      .where(eq(organization.id, existingMemberships[0].organizationId))
-      .limit(1)
-
-    return existingOrg?.id || null
+/** The Team buyer belongs to a team they do not administer, so their subscription has no team to land in. */
+export class TeamSubscriptionBuyerInOtherTeamError extends Error {
+  constructor(
+    readonly userId: string,
+    readonly organizationId: string
+  ) {
+    super('User is already member of another organization')
+    this.name = 'TeamSubscriptionBuyerInOtherTeamError'
   }
-
-  return null
 }
 
-export async function createOrganizationForTeamPlan(
-  userId: string,
-  userName?: string,
-  userEmail?: string,
-  organizationSlug?: string
-): Promise<string> {
+/**
+ * Whether resolving a Team subscription's organization failed because its buyer is in a team that
+ * cannot take it (one they joined while the subscription was created, typically). Retrying the
+ * Stripe event can never succeed, so the billing webhook acknowledges it and reports it for an
+ * operator to settle.
+ */
+export function isTeamSubscriptionMembershipConflict(
+  error: unknown
+): error is TeamSubscriptionBuyerInOtherTeamError | OrganizationOwnerAlreadyInTeamError {
+  return (
+    error instanceof TeamSubscriptionBuyerInOtherTeamError ||
+    error instanceof OrganizationOwnerAlreadyInTeamError
+  )
+}
+
+function teamOrganizationSlug(userId: string): string {
+  return `${userId}-team-${generateId()}`
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+/**
+ * Organization metadata the delivery that creates a Team (or re-homes a subscription onto one)
+ * sets until the buyer's workspaces are attached. Only an organization carrying it is swept, so a
+ * renewal never moves workspaces the owner created or received outside the team since.
+ */
+const PENDING_WORKSPACE_ATTACH_KEY = 'teamPlanWorkspacesPending'
+
+/** Attaches the buyer's workspaces to their team and clears the pending marker; throws on failure. */
+async function attachAndClearPendingTeamPlanWorkspaces(
+  ownerUserId: string,
+  organizationId: string
+): Promise<void> {
+  await attachOwnedWorkspacesToOrganization({
+    ownerUserId,
+    organizationId,
+    externalMemberPolicy: 'keep-external',
+    includeArchived: true,
+    skipSplitProjects: true,
+  })
+  await clearPendingTeamPlanWorkspaces(organizationId)
+}
+
+async function clearPendingTeamPlanWorkspaces(organizationId: string): Promise<void> {
+  await db
+    .update(organization)
+    .set({
+      metadata: sql`(${organization.metadata}::jsonb - ${PENDING_WORKSPACE_ATTACH_KEY}::text)::json`,
+    })
+    .where(eq(organization.id, organizationId))
+}
+
+interface TeamPlanWorkspaceAttachPayload {
+  organizationId: string
+  /** The buyer whose workspaces the retry attaches; never whoever owns the team by then. */
+  ownerUserId: string
+  actor: PersonalOrganizationAuditActor
+}
+
+/**
+ * Attaches the buyer's workspaces to their team and clears the pending marker. Isolated from the
+ * subscription it belongs to: a failure is logged and queues an outbox retry (one per team, while
+ * the marker stays), so it never blocks the seat, usage and billing-interval sync that follows and
+ * does not wait for the next Stripe delivery. A workspace whose Project spans another owner stays
+ * where it is rather than failing every attempt.
+ */
+async function attachPendingTeamPlanWorkspaces(
+  ownerUserId: string,
+  organizationId: string,
+  actor: PersonalOrganizationAuditActor
+): Promise<void> {
   try {
-    const existingOrgId = await getUserOwnedOrganization(userId)
-    if (existingOrgId) {
-      return existingOrgId
-    }
-
-    const organizationName = userName || `${userEmail || 'User'}'s Team`
-    const slug =
-      organizationSlug ||
-      `${userId}-team-${Date.now()}`
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]+/g, '-')
-        .replace(/^-|-$/g, '')
-
-    const { organizationId: orgId } = await createOrganizationWithOwner({
-      ownerUserId: userId,
-      name: organizationName,
-      slug,
-      metadata: {
-        createdForTeamPlan: true,
-        originalUserId: userId,
-      },
-    })
-
-    logger.info('Created organization for team/enterprise plan', {
-      userId,
-      organizationId: orgId,
-      organizationName,
-    })
-
-    return orgId
+    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId)
   } catch (error) {
-    logger.error('Failed to create organization for team/enterprise plan', {
-      userId,
+    logger.error("Failed to attach the Team buyer's workspaces; queued a retry", {
+      ownerUserId,
+      organizationId,
       error,
     })
-    throw error
+    try {
+      await db.transaction(async (tx) => {
+        await acquireOrganizationMutationLock(tx, organizationId)
+        await enqueueOrReschedulePendingOutboxEvent<TeamPlanWorkspaceAttachPayload>(
+          tx,
+          TEAM_PLAN_WORKSPACE_ATTACH_EVENT,
+          { organizationId, ownerUserId, actor },
+          { coalesceOn: { payloadKey: 'organizationId', payloadValue: organizationId } }
+        )
+      })
+    } catch (enqueueError) {
+      logger.error("Failed to queue the Team buyer's workspace attach retry", {
+        organizationId,
+        error: enqueueError,
+      })
+    }
   }
 }
 
+/** The owner of a team that still carries the pending-attach marker, or null once it is cleared. */
+async function findPendingTeamPlanOwner(organizationId: string): Promise<string | null> {
+  const [owner] = await db
+    .select({ userId: member.userId })
+    .from(member)
+    .innerJoin(organization, eq(organization.id, member.organizationId))
+    .where(
+      and(
+        eq(member.organizationId, organizationId),
+        eq(member.role, 'owner'),
+        eq(organization.kind, 'team'),
+        sql`${organization.metadata}->>${PENDING_WORKSPACE_ATTACH_KEY}::text = 'true'`
+      )
+    )
+    .limit(1)
+  return owner?.userId ?? null
+}
+
+/**
+ * Recovers, on a later delivery, an attach the creating delivery did not finish: that delivery
+ * already made the subscription organization-scoped, so this is the only path that runs again.
+ */
+async function recoverPendingTeamPlanWorkspaces(
+  subscription: SubscriptionData,
+  actor: PersonalOrganizationAuditActor
+): Promise<void> {
+  if (!hasPaidSubscriptionStatus(subscription.status)) return
+  const ownerUserId = await findPendingTeamPlanOwner(subscription.referenceId)
+  if (!ownerUserId) return
+  await attachPendingTeamPlanWorkspaces(ownerUserId, subscription.referenceId, actor)
+}
+
+/**
+ * Retries a failed Team workspace attach until it succeeds or the marker is gone (a later delivery
+ * finished it, or the team was deleted). Only the buyer's workspaces are ever swept: once someone
+ * else owns the team, the pending attach is dropped (marker cleared) rather than sweeping theirs.
+ * A failure throws for the outbox's backoff.
+ */
+export const teamPlanWorkspaceAttachOutboxHandlers: OutboxHandlerRegistry = {
+  [TEAM_PLAN_WORKSPACE_ATTACH_EVENT]: async (rawPayload) => {
+    const { organizationId, ownerUserId, actor } = rawPayload as TeamPlanWorkspaceAttachPayload
+    if (typeof organizationId !== 'string' || typeof ownerUserId !== 'string' || !actor) {
+      throw new Error('Team workspace attach retry has an invalid payload')
+    }
+    const currentOwnerUserId = await findPendingTeamPlanOwner(organizationId)
+    if (!currentOwnerUserId) return
+    if (currentOwnerUserId !== ownerUserId) {
+      logger.warn("Dropped the Team buyer's pending workspace attach: the team changed owners", {
+        organizationId,
+        buyerUserId: ownerUserId,
+        currentOwnerUserId,
+      })
+      await clearPendingTeamPlanWorkspaces(organizationId)
+      return
+    }
+    await attachAndClearPendingTeamPlanWorkspaces(ownerUserId, organizationId)
+  },
+}
+
+/**
+ * Resolves the organization a Team or Enterprise subscription belongs to, creating it (from the
+ * buyer's personal organization) or re-homing the subscription onto the one the buyer administers,
+ * and attaches the buyer's workspaces. `actor` is who caused it: the billing webhook, or the
+ * signed-in buyer creating their organization.
+ */
 export async function ensureOrganizationForTeamSubscription(
-  subscription: SubscriptionData
+  subscription: SubscriptionData,
+  actor: PersonalOrganizationAuditActor,
+  naming: { name?: string; slug?: string } = {}
 ): Promise<SubscriptionData> {
   if (!isOrgPlan(subscription.plan)) {
     return subscription
@@ -134,6 +258,7 @@ export async function ensureOrganizationForTeamSubscription(
         subscription.enterpriseOperationId ?? null
       )
     })
+    await recoverPendingTeamPlanWorkspaces(subscription, actor)
     return subscription
   }
 
@@ -165,18 +290,10 @@ export async function ensureOrganizationForTeamSubscription(
     userId,
   })
 
-  const existingMembership = await db
-    .select({
-      id: member.id,
-      organizationId: member.organizationId,
-      role: member.role,
-    })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1)
+  /** A personal organization becomes the team this subscription creates, in place. */
+  const membership = await getUserTeamMembership(userId)
 
-  if (existingMembership.length > 0) {
-    const membership = existingMembership[0]
+  if (membership) {
     if (isOrgAdminRole(membership.role)) {
       /**
        * Atomic duplicate-subscription check + referenceId transfer.
@@ -201,14 +318,8 @@ export async function ensureOrganizationForTeamSubscription(
          * mutation lock: a concurrent removal or role change must not let a
          * stale admin membership authorize the transfer.
          */
-        const [lockedMembership] = await tx
-          .select({ organizationId: member.organizationId, role: member.role })
-          .from(member)
-          .where(
-            and(eq(member.userId, userId), eq(member.organizationId, membership.organizationId))
-          )
-          .limit(1)
-        if (!lockedMembership || !isOrgAdminRole(lockedMembership.role)) {
+        const lockedRole = await getOrganizationMemberRole(membership.organizationId, userId, tx)
+        if (!isOrgAdminRole(lockedRole)) {
           throw new Error(
             `User ${userId} no longer administers organization ${membership.organizationId}`
           )
@@ -278,6 +389,12 @@ export async function ensureOrganizationForTeamSubscription(
           .update(subscriptionTable)
           .set({ referenceId: membership.organizationId })
           .where(eq(subscriptionTable.id, subscription.id))
+        await tx
+          .update(organization)
+          .set({
+            metadata: sql`(coalesce(${organization.metadata}::jsonb, '{}'::jsonb) || jsonb_build_object(${PENDING_WORKSPACE_ATTACH_KEY}::text, true))::json`,
+          })
+          .where(eq(organization.id, membership.organizationId))
       })
 
       logger.info('User already owns/admins an org, using it', {
@@ -285,12 +402,7 @@ export async function ensureOrganizationForTeamSubscription(
         organizationId: membership.organizationId,
       })
 
-      await attachOwnedWorkspacesToOrganization({
-        ownerUserId: userId,
-        organizationId: membership.organizationId,
-        externalMemberPolicy: 'keep-external',
-        includeArchived: true,
-      })
+      await attachPendingTeamPlanWorkspaces(userId, membership.organizationId, actor)
 
       return { ...subscription, referenceId: membership.organizationId }
     }
@@ -300,16 +412,26 @@ export async function ensureOrganizationForTeamSubscription(
       existingOrgId: membership.organizationId,
       subscriptionId: subscription.id,
     })
-    throw new Error('User is already member of another organization')
+    throw new TeamSubscriptionBuyerInOtherTeamError(userId, membership.organizationId)
   }
 
-  const orgId = await createOrganizationForTeamPlan(
-    userId,
-    userData.name || undefined,
-    userData.email || undefined
-  )
-
-  await db.transaction(async (tx) => {
+  /**
+   * Creating the team (converting the buyer's personal organization in place, its workspaces
+   * returning to the organization-less personal state for the attach below) and moving the
+   * subscription onto it commit together.
+   */
+  const orgId = await db.transaction(async (tx) => {
+    const { organizationId: orgId } = await createOrganizationWithOwnerTx(tx, {
+      ownerUserId: userId,
+      name: naming.name || userData.name || `${userData.email || 'User'}'s Team`,
+      slug: naming.slug || teamOrganizationSlug(userId),
+      metadata: {
+        createdForTeamPlan: true,
+        originalUserId: userId,
+        [PENDING_WORKSPACE_ATTACH_KEY]: true,
+      },
+      actor,
+    })
     await acquireOrganizationMutationLock(tx, orgId)
     await assertNoCompetingEnterpriseIssuance(tx, orgId, subscription.enterpriseOperationId ?? null)
 
@@ -321,7 +443,7 @@ export async function ensureOrganizationForTeamSubscription(
     if (!lockedSub) {
       throw new Error(`Subscription ${subscription.id} not found during transfer`)
     }
-    if (lockedSub.referenceId === orgId) return
+    if (lockedSub.referenceId === orgId) return orgId
 
     const [lockedOrg] = await tx
       .select({ id: organization.id })
@@ -354,14 +476,10 @@ export async function ensureOrganizationForTeamSubscription(
       .update(subscriptionTable)
       .set({ referenceId: orgId })
       .where(eq(subscriptionTable.id, subscription.id))
+    return orgId
   })
 
-  await attachOwnedWorkspacesToOrganization({
-    ownerUserId: userId,
-    organizationId: orgId,
-    externalMemberPolicy: 'keep-external',
-    includeArchived: true,
-  })
+  await attachPendingTeamPlanWorkspaces(userId, orgId, actor)
 
   logger.info('Created organization and updated subscription referenceId', {
     subscriptionId: subscription.id,
@@ -384,10 +502,11 @@ export async function ensureOrganizationForTeamSubscription(
  */
 export async function ensureOrganizationForTeamSubscriptionTx(
   tx: DbTransaction,
-  subscription: SubscriptionData & { workspaceIdsToAttach: string[] }
-): Promise<SubscriptionData & { usageLimitUserIds: string[] }> {
+  subscription: SubscriptionData & { workspaceIdsToAttach: string[] },
+  actor: PersonalOrganizationAuditActor
+): Promise<SubscriptionData> {
   if (!isOrgPlan(subscription.plan)) {
-    return { ...subscription, usageLimitUserIds: [] }
+    return subscription
   }
 
   const [referencedOrganization] = await tx
@@ -405,21 +524,16 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     return {
       ...subscription,
       referenceId: referencedOrganization.id,
-      usageLimitUserIds: [],
     }
   }
 
   const userId = subscription.referenceId
-  const [existingMembership] = await tx
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1)
+  const existingMembership = await getUserTeamMembership(userId, tx)
 
   let organizationId: string
   if (existingMembership) {
     if (!isOrgAdminRole(existingMembership.role)) {
-      throw new Error('User is already member of another organization')
+      throw new TeamSubscriptionBuyerInOtherTeamError(userId, existingMembership.organizationId)
     }
     organizationId = existingMembership.organizationId
     await acquireOrganizationMutationLock(tx, organizationId)
@@ -468,7 +582,6 @@ export async function ensureOrganizationForTeamSubscriptionTx(
       throw new Error('Organization has a sponsorship; a personal plan cannot move into it')
     }
   } else {
-    await acquireUserBillingIdentityLock(tx, userId)
     const [userData] = await tx
       .select({ name: user.name, email: user.email })
       .from(user)
@@ -478,26 +591,14 @@ export async function ensureOrganizationForTeamSubscriptionTx(
       throw new Error(`User ${userId} not found while creating Team organization`)
     }
 
-    organizationId = `org_${generateId()}`
-    const now = new Date()
-    await tx.insert(organization).values({
-      id: organizationId,
+    const created = await createOrganizationWithOwnerTx(tx, {
+      ownerUserId: userId,
       name: userData.name || `${userData.email || 'User'}'s Team`,
-      slug: `${userId}-team-${generateId()}`
-        .toLowerCase()
-        .replace(/[^a-z0-9-_]+/g, '-')
-        .replace(/^-|-$/g, ''),
+      slug: teamOrganizationSlug(userId),
       metadata: { createdForTeamPlan: true, originalUserId: userId },
-      createdAt: now,
-      updatedAt: now,
+      actor,
     })
-    await tx.insert(member).values({
-      id: generateId(),
-      userId,
-      organizationId,
-      role: 'owner',
-      createdAt: now,
-    })
+    organizationId = created.organizationId
     await acquireOrganizationMutationLock(tx, organizationId)
     await assertNoCompetingEnterpriseIssuance(
       tx,
@@ -511,18 +612,14 @@ export async function ensureOrganizationForTeamSubscriptionTx(
     .set({ referenceId: organizationId })
     .where(eq(subscriptionTable.id, subscription.id))
 
-  const attached = await attachOwnedWorkspacesToOrganizationTx(tx, {
+  await attachOwnedWorkspacesToOrganizationTx(tx, {
     ownerUserId: userId,
     organizationId,
     workspaceIds: subscription.workspaceIdsToAttach,
     includeArchived: true,
   })
 
-  return {
-    ...subscription,
-    referenceId: organizationId,
-    usageLimitUserIds: attached.usageLimitUserIds,
-  }
+  return { ...subscription, referenceId: organizationId }
 }
 
 /**

@@ -18,15 +18,11 @@ export const organizationAccountsKeys = {
   /** Under `access`: its workspace and integration choices come from the Access allowlist. */
   connectionRequests: (id?: string) =>
     [...organizationAccountsKeys.access(id), 'connection-requests'] as const,
-  people: (id?: string) => [...organizationAccountsKeys.detail(id), 'people'] as const,
-  peopleList: (id: string, search?: string, optionId?: string) =>
-    [
-      ...organizationAccountsKeys.people(id),
-      { search: search ?? '', optionId: optionId ?? '' },
-    ] as const,
   databricks: (id?: string) => [...organizationAccountsKeys.detail(id), 'databricks'] as const,
   hex: (id?: string) => [...organizationAccountsKeys.detail(id), 'hex'] as const,
   details: () => [...organizationAccountsKeys.all, 'detail'] as const,
   detail: (organizationId?: string) =>
     [...organizationAccountsKeys.details(), organizationId ?? ''] as const,
+  people: (organizationId: string, search: string) =>
+    [...organizationAccountsKeys.detail(organizationId), 'people', search] as const,
 }

@@ -1,0 +1,11 @@
+/* The source list keeps ActivityRow's own rhythm; PageOverflow reaches its hover past the text edge. */
+.sources {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+  max-block-size: var(--size-popover);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}

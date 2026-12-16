@@ -1,5 +1,5 @@
 import type { ComponentType, HTMLAttributes } from 'react'
-import { ChipTag, chipIconSlotClass, cn } from '@sim/emcn'
+import { ChipTag, chipIconSlotClass, cn } from '@sim/emcn-legacy'
 import { isLightTileColor } from '@sim/workflow-renderer/tile-icon-color'
 
 const WORKFLOW_ROLE_ACCENTS = {
@@ -79,9 +79,6 @@ const WORKFLOW_TYPE_ROLES = {
 } as const satisfies Record<string, WorkflowTypeRole>
 
 const DEFAULT_WORKFLOW_TYPE_ROLE: WorkflowTypeRole = 'neutral'
-
-export const hasWorkflowTypeRole = (type: string): type is keyof typeof WORKFLOW_TYPE_ROLES =>
-  Object.hasOwn(WORKFLOW_TYPE_ROLES, type)
 
 const getWorkflowTypeRole = (type: string): WorkflowTypeRole =>
   WORKFLOW_TYPE_ROLES[type as keyof typeof WORKFLOW_TYPE_ROLES] ?? DEFAULT_WORKFLOW_TYPE_ROLE

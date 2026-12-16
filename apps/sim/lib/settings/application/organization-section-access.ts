@@ -1,8 +1,4 @@
-import {
-  getOrganizationSettingsFeatures,
-  isOrganizationSettingsSectionAvailable,
-  type OrganizationSettingsSection,
-} from '@/components/settings/navigation'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import {
   isOrganizationFeatureEntitled,
   isOrganizationOnEnterprisePlan,
@@ -14,6 +10,11 @@ import { isMeetingsEnabled } from '@/lib/meetings/feature-flag'
 import { isMemorySpacesEnabled } from '@/lib/mothership/feature-flags'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
+import {
+  getOrganizationSettingsFeatures,
+  type OrganizationSettingsSection,
+  organizationPlanAllowsSettingsSection,
+} from '@/lib/settings/section-availability'
 
 interface AuthorizeOrganizationSettingsSectionInput {
   organizationId: string
@@ -28,6 +29,16 @@ export async function authorizeOrganizationSettingsSection({
   section,
 }: AuthorizeOrganizationSettingsSectionInput): Promise<boolean> {
   if (!(await canOpenOrganizationSettingsSection(organizationId, userId, section))) return false
+  const deployment = getDeploymentShape()
+  const isTeam = await isTeamOrganization(organizationId)
+  if (
+    !isTeam &&
+    !organizationPlanAllowsSettingsSection(
+      section,
+      getOrganizationSettingsFeatures(false, deployment, false, true)
+    )
+  )
+    return false
 
   if (section === 'knowledge-graphs') return isMemorySpacesEnabled(userId)
 
@@ -42,7 +53,6 @@ export async function authorizeOrganizationSettingsSection({
   /** The same entitlement creating a key and every request with one check. */
   if (section === 'api-keys') return isOrganizationFeatureEntitled(organizationId, true)
 
-  const deployment = getDeploymentShape()
   const needsEnterprisePlan =
     deployment.hosted &&
     section !== 'members' &&
@@ -58,8 +68,8 @@ export async function authorizeOrganizationSettingsSection({
     readsRegime ? isOrganizationPermissionRegimeActive(organizationId) : Promise.resolve(false),
   ])
 
-  return isOrganizationSettingsSectionAvailable(
+  return organizationPlanAllowsSettingsSection(
     section,
-    getOrganizationSettingsFeatures(hasEnterprisePlan, deployment, governanceActive)
+    getOrganizationSettingsFeatures(hasEnterprisePlan, deployment, governanceActive, !isTeam)
   )
 }

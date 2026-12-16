@@ -9,6 +9,5 @@ export type {
   BrowserTextSelection,
   ChatContext,
   ChatQuoteContext,
-  PanelTab,
   TerminalTextSelection,
 } from './types'

@@ -63,7 +63,7 @@ describe('permission-group membership mutations', () => {
     expect(dbChainMockFns.insert).not.toHaveBeenCalled()
   })
   it('checks overlap before writing a single assignment', async () => {
-    queueTableRows(member, [{ id: 'org-member-1' }])
+    queueTableRows(member, [{ role: 'member' }])
     mocks.scopeConflicts.mockResolvedValue([{ userName: 'Member', conflictingGroupName: 'Other' }])
     await expect(
       addPermissionGroupMemberRecord('org-1', 'group-1', 'member-1', 'admin-1')
@@ -75,7 +75,7 @@ describe('permission-group membership mutations', () => {
     async (isDefault) => {
       mocks.group.mockResolvedValue({ ...group, isDefault })
       if (isDefault) mocks.workspaces.mockResolvedValue([])
-      queueTableRows(member, [{ id: 'org-member-1' }])
+      queueTableRows(member, [{ role: 'member' }])
       const result = await addPermissionGroupMemberRecord('org-1', 'group-1', 'member-1', 'admin-1')
       expect(result.member).toMatchObject({
         userId: 'member-1',

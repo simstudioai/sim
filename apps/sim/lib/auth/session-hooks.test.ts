@@ -1,10 +1,12 @@
 import { db } from '@sim/db'
 import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
+import { payerOrganizationMock } from '@sim/testing/mocks/payer-organization.mock'
 import type { Session } from 'better-auth'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { isAdmitted } = vi.hoisted(() => ({ isAdmitted: vi.fn() }))
 
+vi.mock('@/lib/billing/core/payer-organization', () => payerOrganizationMock)
 vi.mock('@/lib/auth/access-control', () => ({
   getAccessControlConfig: async () => ({}),
   isEmailAdmittedByAccessControl: isAdmitted,
@@ -29,8 +31,8 @@ function transactionExecutor() {
   const limit = vi.fn()
   return {
     limit,
-    executor: {
-      ...db,
+    /** The real client's surface, with reads answered here instead of by its pool. */
+    executor: Object.assign(Object.create(db) as typeof db, {
       select: vi.fn().mockReturnValue({
         from: () => ({
           where: () => ({ limit }),
@@ -38,7 +40,7 @@ function transactionExecutor() {
           leftJoin: () => ({ where: () => ({ limit }) }),
         }),
       }),
-    },
+    }),
   }
 }
 
@@ -70,7 +72,7 @@ describe('prepareSessionForCreation', () => {
   it('clamps a member session using transaction-scoped policy, billing block, and plan reads', async () => {
     const { executor, limit } = transactionExecutor()
     limit.mockResolvedValueOnce([{ email: 'member@example.com', suspendedAt: null }])
-    limit.mockResolvedValueOnce([{ organizationId: 'org-1' }])
+    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member', kind: 'team' }])
     limit.mockResolvedValueOnce([{ settings: { maxSessionHours: 24 } }])
     limit.mockResolvedValueOnce([{ billingBlocked: false, billingBlockedReason: null }])
     limit.mockResolvedValueOnce([{ plan: 'enterprise', status: 'active' }])
@@ -88,11 +90,27 @@ describe('prepareSessionForCreation', () => {
     expect(db.select).not.toHaveBeenCalled()
   })
 
+  it('applies no sign-in or expiry policy to a personal organization', async () => {
+    setEnvFlags({ isBillingEnabled: true, isSsoEnabled: true })
+    const { executor, limit } = transactionExecutor()
+    limit.mockResolvedValueOnce([{ email: 'solo@example.com', suspendedAt: null }])
+    limit.mockResolvedValueOnce([
+      { organizationId: 'org-personal', role: 'owner', kind: 'personal' },
+    ])
+
+    await expect(
+      runWithAuthDatabase(executor, () =>
+        prepareSessionForCreation(session, { path: '/sign-in/email' })
+      )
+    ).resolves.toEqual({ data: { ...session, activeOrganizationId: 'org-personal' } })
+    expect(limit).toHaveBeenCalledTimes(2)
+  })
+
   it('refuses a member signing in with a password when the organization requires SSO', async () => {
     setEnvFlags({ isBillingEnabled: false, isSsoEnabled: true })
     const { executor, limit } = transactionExecutor()
     limit.mockResolvedValueOnce([{ email: 'member@example.com', suspendedAt: null }])
-    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member' }])
+    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member', kind: 'team' }])
     limit.mockResolvedValueOnce([{ requireSso: true }])
     limit.mockResolvedValueOnce([{ id: 'provider-1' }])
 
@@ -135,7 +153,7 @@ describe('prepareSessionForCreation', () => {
     setEnvFlags({ isBillingEnabled: false, isSsoEnabled: true })
     const { executor, limit } = transactionExecutor()
     limit.mockResolvedValueOnce([{ email: 'member@example.com', suspendedAt: null }])
-    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member' }])
+    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member', kind: 'team' }])
     limit.mockRejectedValueOnce(new Error('connection reset'))
 
     /** Failing open here would make a transient database error a way around the requirement. */
@@ -150,7 +168,7 @@ describe('prepareSessionForCreation', () => {
     setEnvFlags({ isBillingEnabled: false, isSsoEnabled: true })
     const { executor, limit } = transactionExecutor()
     limit.mockResolvedValueOnce([{ email: 'member@example.com', suspendedAt: null }])
-    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member' }])
+    limit.mockResolvedValueOnce([{ organizationId: 'org-1', role: 'member', kind: 'team' }])
     limit.mockResolvedValueOnce([{ settings: null }])
 
     await expect(

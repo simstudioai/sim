@@ -15,6 +15,8 @@ import {
 import { getEffectiveBillingStatus } from '@/lib/billing/core/access'
 import { getOrganizationSubscription, isSubscriptionOrgScoped } from '@/lib/billing/core/billing'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
+import { getOrganizationBillingBlockState } from '@/lib/billing/core/payer-context'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import {
   getHighestPriorityPersonalSubscription,
   getHighestPrioritySubscription,
@@ -30,11 +32,9 @@ import {
   isOrgScopedSubscription,
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
-import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { captureServerEvent } from '@/lib/posthog/server'
-import { getWorkspaceHostContextForViewer } from '@/lib/workspaces/host-context'
 
 const logger = createLogger('SwitchPlan')
 
@@ -48,6 +48,8 @@ const logger = createLogger('SwitchPlan')
  * Body:
  *   targetPlanName: string  -- e.g. 'pro_6000', 'team_25000'
  *   interval?: 'month' | 'year'  -- if omitted, keeps the current interval
+ *   organizationId?: string  -- the organization whose plan changes: a team's own, or a personal
+ *     organization's, which is its owner's personal plan
  */
 export const POST = withRouteHandler(async (request: NextRequest) => {
   const session = await getSession()
@@ -65,32 +67,32 @@ export const POST = withRouteHandler(async (request: NextRequest) => {
     const parsed = await parseRequest(billingSwitchPlanContract, request, {})
     if (!parsed.success) return parsed.response
 
-    const { targetPlanName, interval, workspaceId } = parsed.data.body
+    const { targetPlanName, interval, organizationId } = parsed.data.body
     const userId = session.user.id
 
-    const hostContext = workspaceId
-      ? await getWorkspaceHostContextForViewer(workspaceId, userId)
-      : null
-    if (workspaceId && (!hostContext || !canManageWorkspaceBilling(hostContext, userId))) {
+    if (organizationId && !(await isOrganizationOwnerOrAdmin(userId, organizationId))) {
       return NextResponse.json(
-        { error: 'Only workspace billing administrators can change this plan' },
+        { error: 'Only organization billing administrators can change this plan' },
         { status: 403 }
       )
     }
+    /** A personal organization bills its owner, so its plan is the owner's personal one. */
+    const teamOrganizationId =
+      organizationId && (await isTeamOrganization(organizationId)) ? organizationId : null
 
     // Each lookup carries the row's sponsorship record. A sponsorship still being issued has no
     // entitled row yet, so it is refused below as having no active subscription.
-    const sub = hostContext
-      ? hostContext.hostOrganizationId
-        ? await getOrganizationSubscription(hostContext.hostOrganizationId)
-        : await getHighestPriorityPersonalSubscription(hostContext.workspace.billedAccountUserId)
-      : await getHighestPrioritySubscription(userId)
+    const sub = teamOrganizationId
+      ? await getOrganizationSubscription(teamOrganizationId)
+      : organizationId
+        ? await getHighestPriorityPersonalSubscription(userId)
+        : await getHighestPrioritySubscription(userId)
     if (!sub || !sub.stripeSubscriptionId) {
       return NextResponse.json({ error: 'No active subscription found' }, { status: 404 })
     }
 
-    const { billingBlocked, billingBlockedReason } = hostContext
-      ? hostContext.ownerBilling
+    const { billingBlocked, billingBlockedReason } = teamOrganizationId
+      ? await getOrganizationBillingBlockState(teamOrganizationId, userId)
       : await getEffectiveBillingStatus(userId)
     if (!hasUsableSubscriptionAccess(sub.status, billingBlocked)) {
       return NextResponse.json(

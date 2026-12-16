@@ -1,7 +1,4 @@
-import { toast } from '@sim/emcn'
-import { getErrorMessage } from '@sim/utils/errors'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRouter } from 'next/navigation'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
@@ -11,7 +8,6 @@ import {
   updateInvitationContract,
 } from '@/lib/api/contracts/invitations'
 import {
-  createOrganizationContract,
   getMemberRemovalImpactContract,
   getOrganizationContract,
   getOrganizationDefaultMemberUsageLimitContract,
@@ -21,26 +17,26 @@ import {
   type OrganizationMemberUsageLimitData,
   type OrganizationRoster,
   type RemovalImpactCredential,
-  type RosterMember,
   removeOrganizationMemberContract,
   transferOwnershipContract,
-  updateOrganizationContract,
   updateOrganizationDefaultMemberUsageLimitContract,
   updateOrganizationMemberRoleContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
 } from '@/lib/api/contracts/organization'
+import { listOrganizationWorkspacesContract } from '@/lib/api/contracts/permission-groups'
 import { client } from '@/lib/auth/client'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
-import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
+import {
+  ORGANIZATION_ROSTER_STALE_TIME,
+  ORGANIZATION_WORKSPACES_STALE_TIME,
+  organizationKeys,
+} from '@/hooks/queries/utils/organization-keys'
 import { organizationUsageKeys } from '@/hooks/queries/utils/organization-usage-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
-import { workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
-const invitationListsKey = ['invitations', 'list'] as const
-
-const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
 const ORGANIZATION_DETAIL_STALE_TIME = 30 * 1000
 const ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME = 30 * 1000
 /**
@@ -72,8 +68,6 @@ export function useOrganizationSummary(
     refetchOnWindowFocus: true,
   })
 }
-
-export type { OrganizationRoster, RosterMember }
 
 async function fetchOrganizationRoster(
   orgId: string,
@@ -107,6 +101,23 @@ export function useOrganizationRoster(orgId: string | undefined | null) {
   return useQuery({
     ...organizationRosterQueryOptions(orgId ?? ''),
     enabled: !!orgId,
+  })
+}
+
+/** The organization's workspaces, by id and name, for the pickers its settings scope by. */
+export function useOrganizationWorkspaces(organizationId?: string, enabled = true) {
+  return useQuery({
+    queryKey: organizationKeys.workspaces(organizationId ?? ''),
+    queryFn: async ({ signal }) => {
+      const data = await requestJson(listOrganizationWorkspacesContract, {
+        params: { id: organizationId ?? '' },
+        query: {},
+        signal,
+      })
+      return data.workspaces
+    },
+    enabled: Boolean(organizationId) && enabled,
+    staleTime: ORGANIZATION_WORKSPACES_STALE_TIME,
   })
 }
 
@@ -173,30 +184,6 @@ export function useOrganization(orgId: string) {
   return useQuery({
     ...organizationDetailQueryOptions(orgId),
     enabled: !!orgId,
-  })
-}
-
-interface RenameOrganizationParams {
-  orgId: string
-  name: string
-}
-
-/**
- * Renames an organization. The organization surface reads its identity from the
- * server layout, so a successful rename also refreshes the route.
- */
-export function useRenameOrganization() {
-  const queryClient = useQueryClient()
-  const router = useRouter()
-
-  return useMutation({
-    mutationFn: ({ orgId, name }: RenameOrganizationParams) =>
-      requestJson(updateOrganizationContract, { params: { id: orgId }, body: { name } }),
-    onSuccess: () => router.refresh(),
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: organizationKeys.detail(variables.orgId) })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-    },
   })
 }
 
@@ -302,7 +289,6 @@ export function useRemoveMember() {
       queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
       queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
     },
   })
 }
@@ -322,9 +308,6 @@ export function useUpdateOrganizationMemberRole() {
         params: { id: orgId, memberId: userId },
         body: { role },
       })
-    },
-    onError: (error) => {
-      toast.error('Failed to update role', { description: getErrorMessage(error, 'Try again.') })
     },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
@@ -493,11 +476,6 @@ export function useUpdateInvitation() {
         body: { role, grants },
       })
     },
-    onError: (error) => {
-      toast.error('Failed to update invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -531,11 +509,6 @@ export function useCancelInvitation() {
         query: {},
       })
     },
-    onError: (error) => {
-      toast.error('Failed to revoke invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -547,7 +520,8 @@ export function useCancelInvitation() {
         queryKey: organizationKeys.billing(variables.orgId),
       })
       queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: invitationListsKey })
+      // The invitation may grant several workspaces; each one's Teammates list shows it as pending.
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.details() })
     },
   })
 }
@@ -569,11 +543,6 @@ export function useResendInvitation() {
         params: { id: invitationId },
       })
     },
-    onError: (error) => {
-      toast.error('Failed to resend invitation', {
-        description: getErrorMessage(error, 'Try again.'),
-      })
-    },
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.detail(variables.orgId),
@@ -581,44 +550,6 @@ export function useResendInvitation() {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.roster(variables.orgId),
       })
-    },
-  })
-}
-
-/**
- * Create organization mutation
- */
-type CreateOrganizationParams = Pick<
-  ContractBodyInput<typeof createOrganizationContract>,
-  'slug'
-> & {
-  name: string
-}
-
-export function useCreateOrganization() {
-  const queryClient = useQueryClient()
-  const router = useRouter()
-
-  return useMutation({
-    mutationFn: async ({ name, slug }: CreateOrganizationParams) => {
-      const data = await requestJson(createOrganizationContract, {
-        body: {
-          name,
-          slug: slug || name.toLowerCase().replace(/\s+/g, '-'),
-        },
-      })
-
-      const { error } = await client.organization.setActive({
-        organizationId: data.organizationId,
-      })
-      if (error) throw new Error(error.message || 'Failed to activate organization')
-
-      return data
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: organizationKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      router.refresh()
     },
   })
 }

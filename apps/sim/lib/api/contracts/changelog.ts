@@ -104,7 +104,3 @@ export const updateChangelogReleaseContract = defineRouteContract({
   body: updateChangelogReleaseBodySchema,
   response: { mode: 'json', schema: z.object({ release: changelogReleaseSchema }) },
 })
-
-export type ChangelogRelease = z.output<typeof changelogReleaseSchema>
-export type ChangelogReleaseWorkflow = ChangelogRelease['workflows'][number]
-export type UpdateChangelogReleaseBody = z.input<typeof updateChangelogReleaseBodySchema>

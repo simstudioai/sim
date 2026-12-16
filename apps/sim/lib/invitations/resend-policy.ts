@@ -1,6 +1,8 @@
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
 import { isEnterprise, isTeam } from '@/lib/billing/plan-helpers'
 import { hasUsableSubscriptionStatus } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'

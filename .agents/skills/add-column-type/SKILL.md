@@ -48,41 +48,12 @@ Decide what a cell literally holds in `user_table_rows.data` (JSONB). This drive
 
 **Prefer an existing primitive over a new shape.** `currency` stores a plain number and keeps its ISO code as *display metadata* — which is why filtering, sorting, uniqueness, and CSV export all reuse the numeric paths untouched, and why re-denominating a column rewrites zero rows.
 
-## Step 2: Add the icon
+## Step 2: Choose the icons
 
-Create `packages/emcn/src/icons/type-{name}.tsx`, copying the geometry conventions of its siblings exactly:
+Legacy EMCN (`packages/emcn-legacy`) is maintained, not extended (`apps/sim/app/(product)/AGENTS.md`): never add an icon to it.
 
-```tsx
-import type { SVGProps } from 'react'
-
-/**
- * Type {name} icon component - {what the glyph is} for {name} columns
- * @param props - SVG properties including className, fill, etc.
- */
-export function Type{Pascal}(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width='24'
-      height='24'
-      viewBox='-1.75 -1.5 24 24'
-      fill='none'
-      stroke='currentColor'
-      strokeWidth='1.55'
-      strokeLinecap='round'
-      strokeLinejoin='round'
-      xmlns='http://www.w3.org/2000/svg'
-      aria-hidden='true'
-      {...props}
-    >
-      <path d='…' />
-    </svg>
-  )
-}
-```
-
-- `viewBox='-1.75 -1.5 24 24'` is the **`type-*` family** value, not the set-wide default. Match the family.
-- Center the glyph on the viewBox's optical center (**y = 10.5**, **x = 10.25**) — every sibling does, and a few tenths off is visible at `size-[14px]`.
-- Export alphabetically **by component name** in `packages/emcn/src/icons/index.ts`.
+- **Product glyph.** The table's type picker and column header draw an EMCN glyph by name. Add the type to `COLUMN_TYPE_GLYPHS` in `apps/sim/app/(product)/_components/workspace/tables/column-types/column-types.ts` with an existing `IconName` from `@sim/emcn/icon`. An unmapped type reads as `type-text`. If no existing glyph fits, use the closest one and ask the EMCN owner for a new glyph: EMCN's icon set is theirs to extend.
+- **Registry `icon`.** `ColumnTypeDefinition.icon` is still a component reference. Reuse an existing `Type*` glyph from `@sim/emcn-legacy/icons` (the closest sibling's).
 
 ## Step 3: Write the type file
 
@@ -112,13 +83,12 @@ Prefer set-based SQL. When the transform genuinely needs JS (`currency`'s separa
 
 - Type id: lowercase, singular — `currency`, not `Currency` or `currencies`
 - File: `column-types/{id}.ts`, export `const {id}ColumnType`
-- Icon: `type-{kebab}.tsx`, export `Type{Pascal}`
 
 ## Watch out
 
 - **Import cycles.** `column-types/select.ts` imports `lib/table/select-values.ts`, so `select-values.ts` must **not** import the registry — that closes a cycle and fails at module init. Inside a type's own helper module the string literal is the implementation, not a config leak.
 - **The client-safe boundary.** `registry.ts` and everything it imports must stay free of `@sim/db`, `drizzle-orm`, and `next/server` — the tables grid imports it directly. A React icon is fine (it's a component *reference*, never called server-side). Only `registry.server.ts` may touch drizzle.
-- **Don't re-export the registry from `@/lib/table`.** Dozens of server modules import that barrel; routing this through it pulls `@sim/emcn/icons` into all of them. Deep-import `@/lib/table/column-types`.
+- **Don't re-export the registry from `@/lib/table`.** Dozens of server modules import that barrel; routing this through it pulls `@sim/emcn-legacy/icons` into all of them. Deep-import `@/lib/table/column-types`.
 - **`import.ts`'s `coerceValue` is a SECOND write path and is not opt-in.** Importing into a column of your type always hits it, and the switch is exhaustive (`colType satisfies never`), so a new type fails to compile until you add its `case`. Pick the arm deliberately: falling back to `String(value)` stores text in a column whose `jsonbCast` may be numeric, and then every filter and sort on that column errors in Postgres. (It is deliberately separate from the registry's `coerce`: an import wants an unparseable value to survive as its raw string so the row error can name it.)
 - **CSV inference** is an ordered heuristic in `import.ts`, deliberately not registry-driven. A new type is not inferred from a CSV unless you extend `inferColumnType` — usually you should not, since inference cannot supply configuration (an option set, a currency code).
 
@@ -134,7 +104,7 @@ Registering the *type* is compiler-enforced. Registering its *metadata* is not, 
 | `lib/api/contracts/v2/tables.ts` and `lib/table/application/columns.ts` — the same slots for the v2 API and its use cases | the v2 API silently drops it |
 | `columns/service.ts` `addTableColumn` param type | callers cannot pass it |
 | A metadata-only update in `lib/table/columns/service.ts` (`updateColumnCurrency` is the model) + a branch in `performUpdateTableColumn` in `lib/table/orchestration/columns.ts` | changing it on an existing column is a silent 200 no-op |
-| `column-config-sidebar.tsx` | no UI to set it |
+| `column-config.tsx` | no UI to set it |
 | `table-grid.tsx` delete-column undo + `use-table-undo.ts` restore | undo silently resets it to the default |
 
 `normalizeColumn`, `buildConvertedColumn`, and the undo snapshot read `TYPE_SPECIFIC_COLUMN_KEYS` generically, so those three are already zero-edit.
@@ -155,7 +125,7 @@ See `.claude/rules/sim-workflow-code.md`.
 - [ ] Id appended to `COLUMN_TYPES` in `column-types/types.ts`
 - [ ] `column-types/{id}.ts` created, every required field filled in
 - [ ] Registered in **both** `registry.ts` and `registry.server.ts`
-- [ ] Icon added, centered on the family's optical center, exported alphabetically
+- [ ] Product glyph mapped in `COLUMN_TYPE_GLYPHS`; registry `icon` reuses an existing `Type*` glyph
 - [ ] `migrateCellsTo` / `migrateCellsFrom` added if the stored bytes change
 - [ ] New metadata keys added to `TYPE_SPECIFIC_COLUMN_KEYS` + `FOREIGN_METADATA_VERB`
 - [ ] Unit tests for `coerce` / `isCompatibleWith` round-trips only if they pass the `test-audit` authoring gate, verified to fail without the code
@@ -165,6 +135,6 @@ See `.claude/rules/sim-workflow-code.md`.
 
 1. **`cd apps/sim && bun run type-check`** — must be clean. If any file *outside* `column-types/` errors, that file has a hardcoded type list; fix it to read the registry.
 2. **Grep for leaks** — `grep -rnE "(===|!==) '{id}'|case '{id}':" apps/sim --include='*.ts' --include='*.tsx' | grep -v column-types/`. (All three forms: a plain `!==` and a `case` are how half of `currency`'s real branches are written.) Hits are expected; judge each. A hit is fine when it mounts a specific React component or encodes a genuinely one-off behavior (`json`'s mono textarea, `date`'s timezone-aware parsing). A hit is a **leak** when it restates something the registry could answer — an icon, a label, a colour, an operator set, a cast, a coercion. Leaks get a registry field, not a new branch.
-3. **Run the suite** — `bun run --cwd apps/sim test lib/table 'app/workspace/[workspaceId]/tables' lib/api app/api/table app/api/v1`. Existing tests must pass **unchanged**; needing to edit one means you changed behavior for the other types.
+3. **Run the suite** — `bun run --cwd apps/sim test lib/table components/tables lib/api app/api/table app/api/v1/tables app/api/v2/tables`. Existing tests must pass **unchanged**; needing to edit one means you changed behavior for the other types.
 4. **`bun run lint`, `bun run check:api-validation:strict`, `bun run check:client-boundary`** from the repo root.
 5. **Exercise it in the running app** on a table with one column of every type: create, edit inline / in the expanded popover / in the row modal, paste from a spreadsheet, filter, sort, convert to and from other types, export CSV, undo a column delete.

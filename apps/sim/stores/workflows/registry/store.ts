@@ -3,14 +3,16 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateRandomHex } from '@sim/utils/random'
 import { create } from 'zustand'
 import { devtools } from 'zustand/middleware'
-import { getQueryClient } from '@/app/_shell/providers/get-query-client'
 import type { WorkflowDeploymentInfo } from '@/hooks/queries/deployments'
-import { deploymentKeys } from '@/hooks/queries/deployments'
+import { deploymentKeys } from '@/hooks/queries/utils/deployment-keys'
 import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
+import { getQueryClient } from '@/hooks/queries/utils/get-query-client'
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
 import { workflowKeys } from '@/hooks/queries/utils/workflow-keys'
 import { useOperationQueueStore } from '@/stores/operation-queue/store'
+import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 import type { Variable } from '@/stores/variables/types'
+import { getCanvasStores } from '@/stores/workflows/canvas'
 import type { HydrationState, WorkflowRegistry } from '@/stores/workflows/registry/types'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
@@ -95,22 +97,11 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
         }))
 
         try {
-          /**
-           * The canvas stores load with the canvas, never statically from here: this store is
-           * read by the workspace shell on every route, and the canvas stores reach the whole
-           * block registry. Fetched alongside the state, so they add no round trip.
-           */
-          const [workflowData, { useWorkflowStore }, { useSubBlockStore }, { useVariablesStore }] =
-            await Promise.all([
-              getQueryClient().fetchQuery({
-                queryKey: workflowKeys.state(workflowId),
-                queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
-                staleTime: 0,
-              }),
-              import('@/stores/workflows/workflow/store'),
-              import('@/stores/workflows/subblock/store'),
-              import('@/stores/variables/store'),
-            ])
+          const workflowData = await getQueryClient().fetchQuery({
+            queryKey: workflowKeys.state(workflowId),
+            queryFn: ({ signal }) => fetchWorkflowEnvelope(workflowId, signal),
+            staleTime: 0,
+          })
 
           const deployedAt = workflowData.deployedAt ? workflowData.deployedAt.toISOString() : null
 
@@ -174,12 +165,14 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
             return
           }
 
-          useWorkflowStore.getState().replaceWorkflowState(workflowState)
-          useSubBlockStore.getState().initializeFromWorkflow(workflowId, workflowState.blocks || {})
+          // Without the editor there is no canvas to fill; it loads the state again when it opens.
+          const canvas = getCanvasStores()
+          canvas?.workflow.getState().replaceWorkflowState(workflowState)
+          canvas?.subBlock.getState().initializeFromWorkflow(workflowId, workflowState.blocks || {})
 
           const wireVariables = workflowData.variables
-          if (wireVariables) {
-            useVariablesStore.setState((state) => {
+          if (canvas && wireVariables) {
+            canvas.variables.setState((state) => {
               const withoutWorkflow = Object.fromEntries(
                 Object.entries(state.variables).filter(
                   (entry): entry is [string, Variable] => entry[1].workflowId !== workflowId
@@ -244,16 +237,9 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
       },
 
       setActiveWorkflow: async (id: string) => {
-        const requestedWorkspaceId = get().hydration.workspaceId
-        const { useWorkflowStore } = await import('@/stores/workflows/workflow/store')
         const { activeWorkflowId, hydration } = get()
-
-        if (hydration.workspaceId !== requestedWorkspaceId) {
-          logger.info('Discarding stale workflow activation', { workflowId: id })
-          return
-        }
-
-        const hasWorkflowData = Object.keys(useWorkflowStore.getState().blocks).length > 0
+        const canvasBlocks = getCanvasStores()?.workflow.getState().blocks
+        const hasWorkflowData = Boolean(canvasBlocks && Object.keys(canvasBlocks).length > 0)
 
         const isFullyHydrated =
           activeWorkflowId === id &&
@@ -336,4 +322,20 @@ export const useWorkflowRegistry = create<WorkflowRegistry>()(
     }),
     { name: 'workflow-registry' }
   )
+)
+
+registerUserDataReset('workflow-registry', () =>
+  useWorkflowRegistry.setState({
+    activeWorkflowId: null,
+    error: null,
+    hydration: {
+      phase: 'idle',
+      workspaceId: null,
+      workflowId: null,
+      requestId: null,
+      error: null,
+    },
+    clipboard: null,
+    pendingSelection: null,
+  })
 )

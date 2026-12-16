@@ -1,4 +1,7 @@
-import type { ReactNode } from 'react'
+import type { ComponentType } from 'react'
+
+/** A provider or service mark, rendered with the caller's class. */
+type ProviderIcon = ComponentType<{ className?: string }>
 
 /**
  * Stable identifier for the Atlassian service account provider. Used as the
@@ -483,7 +486,7 @@ export type OAuthService =
 
 export interface OAuthProviderConfig {
   name: string
-  icon: (props: { className?: string }) => ReactNode
+  icon: ProviderIcon
   services: Record<string, OAuthServiceConfig>
   defaultService: string
 }
@@ -496,15 +499,14 @@ interface OAuthClientConfigurationField {
   placeholder: string
   secret: boolean
   options?: readonly { value: string; label: string }[]
-  hint?: string
 }
 
 export interface OAuthServiceConfig {
   name: string
   description: string
   providerId: string
-  icon: (props: { className?: string }) => ReactNode
-  baseProviderIcon: (props: { className?: string }) => ReactNode
+  icon: ProviderIcon
+  baseProviderIcon: ProviderIcon
   scopes: string[]
   /** Operation fallback scopes; consent may request additional capabilities used by explicit tools. */
   defaultToolScopes?: string[]

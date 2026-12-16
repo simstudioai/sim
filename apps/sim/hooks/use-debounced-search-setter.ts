@@ -12,7 +12,7 @@ interface UseDebouncedSearchSetterOptions {
 
 /**
  * The canonical setter for a nuqs-backed search param (see
- * `.claude/rules/sim-url-state.md`, "Debounced text inputs"). The input stays
+ * `.agents/skills/react-best-practices/references/url-state.md`, "Debounced text inputs"). The input stays
  * controlled by the instant nuqs value; only the URL write is debounced.
  * Clearing (or a whitespace-only value) writes `null` immediately so the param
  * strips without lingering. The RAW value is written — never a trimmed one,

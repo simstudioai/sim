@@ -25,6 +25,8 @@ const listSlackSearchResponseSchema = z.object({
     .array(z.object({ id: z.string().min(1).max(200), displayName: z.string().max(500) }))
     .max(100),
 })
+export type SlackSearchInstallationView = z.output<typeof slackSearchInstallationSchema>
+export type SlackSearchList = z.output<typeof listSlackSearchResponseSchema>
 export const listSlackSearchContract = defineRouteContract({
   method: 'GET',
   path: '/api/knowledge/slack',

@@ -1,8 +1,9 @@
-import { member, type ScimUserAttributes, scimUserTombstone, ssoDomain, user } from '@sim/db/schema'
+import { type ScimUserAttributes, scimUserTombstone, ssoDomain, user } from '@sim/db/schema'
 import { normalizeSSODomain } from '@sim/utils/sso-domain'
 import { isValidEmailSyntax, normalizeEmail } from '@sim/utils/string'
 import { and, eq, sql } from 'drizzle-orm'
 import type { DbOrTx } from '@/lib/db/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { primaryEmail } from '@/ee/scim/lib/protocol/canonical'
 import { invalidValue, uniqueness } from '@/ee/scim/lib/protocol/errors'
 
@@ -133,13 +134,10 @@ export async function resolveProvisionedIdentity(
    * A Sim account belongs to at most one organization, enforced by a unique
    * index on `member.userId`. Attaching to someone already committed elsewhere
    * cannot succeed, and reporting it as a conflict is what tells the directory
-   * administrator to resolve it rather than retrying forever.
+   * administrator to resolve it rather than retrying forever. A personal
+   * organization is retired on provisioning, so only another team conflicts.
    */
-  const [membership] = await tx
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, existing.id))
-    .limit(1)
+  const membership = await getUserTeamMembership(existing.id, tx)
 
   if (membership && membership.organizationId !== params.organizationId) {
     throw uniqueness(

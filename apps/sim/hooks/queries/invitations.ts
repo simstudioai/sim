@@ -1,28 +1,14 @@
-import { toast } from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { extractValidationIssues } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
-  acceptInvitationContract,
   type BatchInvitationResult as BatchInvitationResultContract,
   type BatchWorkspaceInvitationBody,
   batchWorkspaceInvitationsContract,
   cancelInvitationContract,
   getInvitationContract,
-  type InvitationJoinOutcome,
-  listMyInvitationsContract,
-  listWorkspaceInvitationsContract,
-  type MyInvitation,
-  type PendingInvitationRow,
-  rejectInvitationContract,
   removeWorkspaceMemberContract,
   resendInvitationContract,
 } from '@/lib/api/contracts/invitations'
@@ -32,17 +18,15 @@ import {
   type WorkspacePermissions,
   type WorkspacesResponse,
 } from '@/lib/api/contracts/workspaces'
+import { toast } from '@/lib/toast/sink'
 import { organizationKeys } from '@/hooks/queries/organization'
-import { refreshSessionQuery } from '@/hooks/queries/session'
 import { accessRequestKeys } from '@/hooks/queries/utils/access-request-keys'
 import { workspaceCredentialKeys } from '@/hooks/queries/utils/credential-keys'
-import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
-import { LEAVE_WORKSPACE_MUTATION_KEY, workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
+import { LEAVE_WORKSPACE_MUTATION_KEY } from '@/hooks/queries/workspace'
 
-export const invitationKeys = {
+const invitationKeys = {
   all: ['invitations'] as const,
-  lists: () => [...invitationKeys.all, 'list'] as const,
-  list: (workspaceId: string) => [...invitationKeys.lists(), workspaceId] as const,
   details: () => [...invitationKeys.all, 'detail'] as const,
   /**
    * Scoped by viewer: the response is viewer-dependent (the join preview is
@@ -56,7 +40,6 @@ export const invitationKeys = {
   mine: () => [...invitationKeys.all, 'mine'] as const,
 }
 
-const WORKSPACE_INVITATION_LIST_STALE_TIME = 30 * 1000
 const INVITATION_DETAILS_STALE_TIME = 30 * 1000
 
 async function fetchInvitationDetails(
@@ -88,146 +71,6 @@ export function useInvitationDetails(
     enabled: Boolean(invitationId) && (options?.enabled ?? true),
     staleTime: INVITATION_DETAILS_STALE_TIME,
     retry: false,
-  })
-}
-
-export interface WorkspaceInvitation {
-  email: string
-  permissionType: 'admin' | 'write' | 'read'
-  isPendingInvitation: boolean
-  isExternal: boolean
-  invitationId?: string
-  /** Absent unless the viewer may manage the workspace; the copy-link action is gated on it. */
-  token?: string
-}
-
-async function fetchPendingInvitations(
-  workspaceId: string,
-  signal?: AbortSignal
-): Promise<WorkspaceInvitation[]> {
-  const data = await requestJson(listWorkspaceInvitationsContract, { signal })
-
-  return (
-    data.invitations
-      /** The server returns pending rows only; the status check stays as a cheap contract guard. */
-      ?.filter(
-        (inv: PendingInvitationRow) => inv.status === 'pending' && inv.workspaceId === workspaceId
-      )
-      .map((inv: PendingInvitationRow) => ({
-        email: inv.email,
-        permissionType: inv.permission,
-        isPendingInvitation: true,
-        isExternal: inv.membershipIntent === 'external',
-        invitationId: inv.id,
-        token: inv.token,
-      })) || []
-  )
-}
-
-export function pendingInvitationsQueryOptions(workspaceId: string) {
-  return queryOptions({
-    queryKey: invitationKeys.list(workspaceId),
-    queryFn: ({ signal }) => fetchPendingInvitations(workspaceId, signal),
-    staleTime: WORKSPACE_INVITATION_LIST_STALE_TIME,
-    retryOnMount: true,
-  })
-}
-
-/**
- * Fetches pending invitations for a workspace.
- * @param workspaceId - The workspace ID to fetch invitations for
- */
-export function usePendingInvitations(workspaceId: string | undefined) {
-  return useQuery({
-    ...pendingInvitationsQueryOptions(workspaceId ?? ''),
-    enabled: Boolean(workspaceId),
-    placeholderData: keepPreviousData,
-  })
-}
-
-const MY_INVITATIONS_STALE_TIME = 30 * 1000
-
-async function fetchMyPendingInvitations(signal?: AbortSignal): Promise<MyInvitation[]> {
-  const data = await requestJson(listMyInvitationsContract, { signal })
-  return data.invitations
-}
-
-/**
- * Pending invitations addressed to the signed-in account, for the workspace
- * switcher's Invitations section. The switcher menu-item mounts this on
- * dropdown open (so it fetches then); the modal passes `enabled: open` so it
- * does not fetch on every app load for the majority of users who have none.
- */
-export function useMyPendingInvitations(enabled = true) {
-  return useQuery({
-    queryKey: invitationKeys.mine(),
-    queryFn: ({ signal }) => fetchMyPendingInvitations(signal),
-    enabled,
-    staleTime: MY_INVITATIONS_STALE_TIME,
-  })
-}
-
-/**
- * Accepts one of the session user's pending invitations in-app. No token —
- * acceptance is bound to the session email, which is exactly what makes this
- * path immune to the wrong-browser-account problem of the email link.
- *
- * Invalidations mirror the email-link accept path (`use-oauth-return` /
- * `invite.tsx`): accepting an org invite can convert the plan, reconcile
- * seats, sync usage, and set the active organization server-side, so the
- * workspace list, org, credentials, subscription/usage, AND the session must
- * all refresh — otherwise billing widgets and the create-workspace target
- * (which reads the active org) stay stale until a reload.
- */
-export function useAcceptMyInvitation() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    /**
-     * `disclosedWorkspaceIds` echoes the migration the caller actually showed the
-     * invitee, so acceptance rejects if the sweep set changed since. Omitting it
-     * would silently skip that guard — the in-app path must supply it for the
-     * same reason the emailed `/invite` page does.
-     */
-    mutationFn: async ({
-      invitationId,
-      disclosedWorkspaceIds,
-      disclosedOutcome,
-    }: {
-      invitationId: string
-      disclosedWorkspaceIds?: string[]
-      disclosedOutcome?: InvitationJoinOutcome
-    }) =>
-      requestJson(acceptInvitationContract, {
-        params: { id: invitationId },
-        body: { disclosedWorkspaceIds, disclosedOutcome },
-      }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: organizationKeys.all })
-      queryClient.invalidateQueries({ queryKey: workspaceCredentialKeys.all })
-      queryClient.invalidateQueries({ queryKey: subscriptionKeys.all })
-      void refreshSessionQuery(queryClient)
-    },
-    // Refresh the list on failure too, so a row that failed terminally
-    // (expired / already-processed since the list loaded) drops instead of
-    // lingering as a re-clickable dead row.
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: invitationKeys.mine() })
-    },
-  })
-}
-
-/** Declines one of the session user's pending invitations in-app. */
-export function useDeclineMyInvitation() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({ invitationId }: { invitationId: string }) =>
-      requestJson(rejectInvitationContract, { params: { id: invitationId }, body: {} }),
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: invitationKeys.mine() })
-    },
   })
 }
 
@@ -280,7 +123,6 @@ export function useSendWorkspaceInvitations() {
       queryClient.invalidateQueries({ queryKey: accessRequestKeys.lists() })
       queryClient.invalidateQueries({ queryKey: accessRequestKeys.discoveries() })
       for (const workspaceId of variables.workspaceIds) {
-        queryClient.invalidateQueries({ queryKey: invitationKeys.list(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.permissions(workspaceId) })
         queryClient.invalidateQueries({ queryKey: workspaceKeys.members(workspaceId) })
       }
@@ -324,9 +166,7 @@ export function useCancelWorkspaceInvitation() {
       })
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: invitationKeys.list(variables.workspaceId),
-      })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.teammates(variables.workspaceId) })
       if (variables.organizationId) {
         queryClient.invalidateQueries({
           queryKey: organizationKeys.roster(variables.organizationId),
@@ -344,10 +184,7 @@ interface ResendInvitationParams {
   workspaceId: string
 }
 
-/**
- * Resends a pending workspace invitation email.
- * Invalidates the invitation list cache on success.
- */
+/** Resends a pending workspace invitation email. */
 export function useResendWorkspaceInvitation() {
   const queryClient = useQueryClient()
 
@@ -358,9 +195,8 @@ export function useResendWorkspaceInvitation() {
       })
     },
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({
-        queryKey: invitationKeys.list(variables.workspaceId),
-      })
+      // A resend can issue a new token, which "Copy invite link" reads from this list.
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.teammates(variables.workspaceId) })
     },
   })
 }

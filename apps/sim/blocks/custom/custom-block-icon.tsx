@@ -1,8 +1,8 @@
 'use client'
 
 import { memo, type SVGProps } from 'react'
-import { cn } from '@sim/emcn'
-import { Box } from '@sim/emcn/icons'
+import { cn } from '@sim/emcn-legacy'
+import { Box } from '@sim/emcn-legacy/icons'
 import {
   CUSTOM_BLOCK_IMAGE_TILE_COLOR,
   CUSTOM_BLOCK_TILE_COLOR,
@@ -59,9 +59,4 @@ export function getCustomBlockTile(iconUrl: string | null | undefined): {
   return iconUrl
     ? { icon: makeImageIcon(iconUrl), bgColor: CUSTOM_BLOCK_IMAGE_TILE_COLOR }
     : { icon: DefaultCustomBlockIcon, bgColor: CUSTOM_BLOCK_TILE_COLOR }
-}
-
-/** The icon half of {@link getCustomBlockTile}, for surfaces that paint no tile. */
-export function getCustomBlockIcon(iconUrl: string | null | undefined): BlockIcon {
-  return getCustomBlockTile(iconUrl).icon
 }

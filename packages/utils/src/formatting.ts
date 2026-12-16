@@ -200,6 +200,13 @@ export function formatRelativeTime(dateString: string): string {
   return `${years}y ago`
 }
 
+/** A magnitude for a chart or summary: `1.2k`, `3.4m`. */
+export function formatCompactNumber(value: number): string {
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+    .format(value)
+    .toLowerCase()
+}
+
 /**
  * Formats a count as a lower-bound claim, rounded down to two significant
  * figures (272 → "270+", 5421 → "5,400+"), so a published figure stays true
@@ -210,4 +217,15 @@ export function formatRelativeTime(dateString: string): string {
 export function formatLowerBound(count: number): string {
   const step = 10 ** Math.max(0, Math.floor(Math.log10(count)) - 1)
   return `${(Math.floor(count / step) * step).toLocaleString('en-US')}+`
+}
+
+/** Time into a recording: "4:07", or "1:04:07" past the first hour. A negative time reads 0:00. */
+export function formatOffset(ms: number): string {
+  const seconds = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const padded = String(seconds % 60).padStart(2, '0')
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${padded}`
+    : `${minutes}:${padded}`
 }

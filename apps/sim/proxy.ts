@@ -13,7 +13,12 @@ import {
 } from '@/lib/core/security/csrf'
 import { getBrowserExtensionOrigins } from '@/lib/core/security/extension'
 import { isAuthSurfacePath } from '@/lib/navigation/auth-surfaces'
-import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath } from '@/lib/navigation/paths'
+import { APP_ENTRY_PATH, isAppSurfacePath, isNoindexPath, loginHref } from '@/lib/navigation/paths'
+import {
+  SHELL_PATH_HEADER,
+  SHELL_SCOPE_HEADER,
+  shellScopeHeaderValue,
+} from '@/lib/navigation/shell-scope'
 import { isOAuthAuthorizationCallback, resolveAuthRedirect } from '@/app/(auth)/auth-redirect'
 import { getEnv } from './lib/core/config/env'
 import { isAuthDisabled, isHosted } from './lib/core/config/env-flags'
@@ -456,10 +461,19 @@ export function proxy(request: NextRequest) {
   }
 
   if (isAppSurfacePath(url.pathname)) {
-    if (!hasActiveSession) {
-      return applyIndexingPolicy(request, NextResponse.redirect(new URL('/login', request.url)))
+    // A fixture build's example data renders with no sign-in. The condition is inlined when the
+    // app is built (`app/(product)/_lib/data/mode.ts`), so a normal build always redirects.
+    if (!hasActiveSession && process.env.SIM_PLATFORM_FIXTURES !== '1') {
+      const login = new URL(loginHref(`${url.pathname}${url.search}`), request.url)
+      return applyIndexingPolicy(request, NextResponse.redirect(login))
     }
-    const response = NextResponse.next()
+    const requestHeaders = new Headers(request.headers)
+    requestHeaders.delete(SHELL_SCOPE_HEADER)
+    requestHeaders.delete(SHELL_PATH_HEADER)
+    const shellScope = shellScopeHeaderValue(url.pathname)
+    if (shellScope) requestHeaders.set(SHELL_SCOPE_HEADER, shellScope)
+    requestHeaders.set(SHELL_PATH_HEADER, `${url.pathname}${url.search}`)
+    const response = NextResponse.next({ request: { headers: requestHeaders } })
     response.headers.set('Content-Security-Policy', generateRuntimeCSP())
     response.headers.set('X-Content-Type-Options', 'nosniff')
     response.headers.set('X-Frame-Options', 'SAMEORIGIN')
@@ -506,8 +520,6 @@ function applyIndexingPolicy(request: NextRequest, response: NextResponse): Next
 export const config = {
   matcher: [
     '/', // Session hint and self-hosted sign-in redirects; the root route serves the rest
-    '/w', // Legacy /w redirect
-    '/w/:path*', // Legacy /w/* redirects
     '/workspace/:path*', // New workspace routes
     '/home', // App entry
     '/o', // Organization surface
@@ -521,6 +533,6 @@ export const config = {
     // snapshots or a workspace's source (each route caps its own body).
     '/api/((?!desktop/tool/(?:import|file)$|internal/file-doc/persist$|internal/project-file-doc/[^/]+/[^/]+/persist$|v2/workspaces/[^/]+/source(?:/plan)?$).*)',
     // Static public assets; Next's image optimizer fetches them without a User-Agent.
-    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|landing/|static/|favicon/|robots.txt).*)',
+    '/((?!api/|api$|_next/static|_next/image|ingest|favicon.ico|apple-touch-icon.png|logo/|static/|favicon/|robots.txt).*)',
   ],
 }

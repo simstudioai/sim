@@ -470,7 +470,7 @@ describe('with nothing connected', () => {
       const { live, retrieval } = await find(query)
       expect(live?.accounts).toEqual([])
       expect(live?.guidance).toContain('you have no connected sources here')
-      expect(live?.guidance).toContain('/integrations')
+      expect(live?.guidance).toContain('/connect')
       expect(retrieval.status).toBe('partial')
     }
   })

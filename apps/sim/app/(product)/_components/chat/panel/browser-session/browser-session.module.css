@@ -1,0 +1,115 @@
+.session {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+  min-block-size: var(--padding-page-inline);
+  padding-inline: var(--gap-form);
+  border-block-end: var(--stroke-border) solid var(--color-subtle);
+}
+.address {
+  flex: 1;
+  min-inline-size: 0;
+}
+/* A host's imported favicon, sized as the row's glyph. */
+.favicon {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.suggestionHost {
+  color: var(--color-text-muted);
+}
+.menu,
+.downloads {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+/* A finished download nobody has looked at yet. */
+.downloads[data-unviewed] {
+  color: var(--color-text);
+}
+/* Aggregate byte progress along the button's foot while downloads run. */
+.downloadProgress {
+  position: absolute;
+  inset-inline: var(--inset-control-nested);
+  inset-block-end: var(--gap-item);
+  block-size: var(--stroke-border);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-subtle);
+  pointer-events: none;
+  appearance: none;
+}
+.downloadProgress::-webkit-progress-bar {
+  background: var(--color-subtle);
+}
+.downloadProgress::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background: var(--color-text);
+  transition: inline-size var(--duration-fast) var(--ease-standard);
+}
+/* A page's request to open another app, beneath the toolbar and outside the live page. */
+.notice {
+  flex: none;
+  padding: var(--gap-icon) var(--gap-form) 0;
+}
+/* Docked beneath the toolbar, outside the host, so it never covers the live page. */
+.find {
+  display: flex;
+  flex: none;
+  justify-content: end;
+  padding: var(--gap-icon) var(--gap-form);
+}
+/* The native page is laid exactly over this rect; Sim's own views fill it when there is none. */
+.host {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  background: var(--color-background);
+}
+.issue {
+  display: grid;
+  align-content: center;
+  gap: var(--gap-form);
+  max-inline-size: var(--size-reading);
+  margin-inline: auto;
+  padding: var(--gap-section) var(--padding-page-inline);
+}
+.issue ul {
+  padding-inline-start: var(--size-icon);
+  list-style: disc;
+}
+.issue p,
+.code {
+  color: var(--color-text-muted);
+}
+.snapshot {
+  max-inline-size: none;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+}
+.snapshot[data-placement="host"] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+/* Below the shared popup layer, so the menu or tooltip that asked for the frame paints over it. */
+.snapshot[data-placement="viewport"] {
+  position: fixed;
+  z-index: 0;
+}

@@ -61,7 +61,7 @@ import {
   resendSubscriptionOffer,
   revokeSubscriptionOffer,
 } from '@/lib/billing/issued-subscriptions/offers'
-import EnterpriseOwnerClaimRedirect from '@/app/enterprise/claim/[id]/page'
+import EnterpriseOwnerClaimRedirect from '@/app/(site)/enterprise/claim/[id]/page'
 
 const DAY_MS = 86_400_000
 const testStartedAt = new Date()

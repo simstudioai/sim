@@ -78,8 +78,6 @@ export const ALL_TAG_SLOTS = [
   ...TAG_SLOT_CONFIG.boolean.slots,
 ] as const
 
-export const MAX_TAG_SLOTS = TAG_SLOT_CONFIG.text.maxSlots
-
 /** Type for all tag slots */
 export type AllTagSlot = (typeof ALL_TAG_SLOTS)[number]
 

@@ -51,12 +51,11 @@
  *    applies it; the declaration and the gate are the same fact.
  *  - A capability reachable only through a `permission-group-enforced:` comment
  *    is enforced by ASSERTION OF THE AUTHOR. This audit matches the comment
- *    text; it does not verify that anything below it gates. Today that is 18 of
- *    35 capabilities — among them `logs.cost`, `inbox.use`, `personal_api_key.use`
- *    and `copilot.tool_auto_approval` — so it is the majority of the registry,
- *    not a rounding error. {@link parseEnforcedAnnotations} records which cheap
- *    lookahead shapes were measured against the tree and why each is wrong more
- *    often than right; closing this properly wants a call graph. What still
+ *    text; it does not verify that anything below it gates. Many capabilities
+ *    rest on it — among them `logs.cost`, `inbox.use`, `personal_api_key.use`
+ *    and `copilot.tool_auto_approval` — so it is not a rounding error.
+ *    {@link parseEnforcedAnnotations} records which cheap lookahead shapes were
+ *    measured against the tree and why each is wrong more often than right; closing this properly wants a call graph. What still
  *    holds is narrow but real: deleting a gate AND its comment is reported by C
  *    immediately, and assertion E stops an annotation from inventing enforcement
  *    for a key whose field says `ui-only` or `executor`. The uncovered case is
@@ -93,11 +92,20 @@ const EXEMPT_ANNOTATION = 'permission-group-exempt:'
 const MAX_ANNOTATION_LOOKBACK = 3
 /** Where a page decides what to offer. API routes are the server's half, checked above. */
 const PAGE_ROOTS = ['apps/sim/app', 'apps/sim/components', 'apps/sim/hooks']
-const API_ROOT = 'apps/sim/app/api/'
+/**
+ * Under the page roots but not pages: the API, the permission-group editor (which names every key
+ * to edit it, not to gate anything) and the Platform's example data.
+ */
+const NOT_PAGES = [
+  'apps/sim/app/api/',
+  'apps/sim/app/(product)/o/[organizationId]/settings/_components/sections/access-control/',
+  'apps/sim/app/(product)/_fixtures/',
+]
 
 /** Capabilities no page reads, each with how the interface stays honest without it. */
 const NO_PAGE_READS: Readonly<Record<string, string>> = {
   'workspace.create': 'the server sends the creation policy the create buttons read',
+  'inbox.use': 'the Platform has no inbox page; every inbox route refuses on the server',
   'organization.member_directory': 'the server leaves other members out of the rosters it returns',
   'cli.use': 'the CLI sign-in page exists only to approve, and shows the refusal in place',
   'oauth_apps.use': 'refused at OAuth consent; pages read the organization context instead',
@@ -739,7 +747,7 @@ function main(): void {
   }
 
   const pageSources = PAGE_ROOTS.flatMap((root) => walk(join(ROOT, root), [], /\.tsx?$/))
-    .filter((file) => !relative(ROOT, file).startsWith(API_ROOT))
+    .filter((file) => !NOT_PAGES.some((root) => relative(ROOT, file).startsWith(root)))
     .map((file) => readFileSync(file, 'utf8'))
   const { unread, stale } = findPageReadGaps(rules, pageSources, NO_PAGE_READS)
   for (const capability of unread) {

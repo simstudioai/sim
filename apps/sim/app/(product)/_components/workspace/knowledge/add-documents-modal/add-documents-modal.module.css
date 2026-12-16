@@ -1,0 +1,37 @@
+/* The chosen files in a list's rhythm: name in normal ink, size or progress in secondary ink. */
+.files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+  max-block-size: var(--size-popover);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-block-size: calc(var(--size-control) + var(--gap-item));
+  min-inline-size: 0;
+}
+.name {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}
+.detail {
+  flex: none;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+  min-inline-size: var(--size-control-sm);
+}

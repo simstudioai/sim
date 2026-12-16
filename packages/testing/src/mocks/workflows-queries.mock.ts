@@ -13,12 +13,19 @@ import { vi } from 'vitest'
  */
 export const workflowsQueriesMockFns = {
   mockListWorkspaceWorkflows: vi.fn(),
+  mockListActiveWorkflowsNamed: vi.fn(),
+  mockListActiveWorkflowIdsByIdOrName: vi.fn(),
+  mockLoadRunSnapshotBlocks: vi.fn(),
+  mockIsCustomBlockSourceWorkflow: vi.fn(),
+  mockGetActiveWorkflowName: vi.fn(),
   mockLoadWorkflowReadSnapshot: vi.fn(),
-  mockListWorkflowsForUser: vi.fn(),
+  mockLoadWorkflowReadSnapshots: vi.fn(),
+  mockListWorkspaceWorkflowItems: vi.fn(),
 }
 
 /**
- * Static mock module for `@/lib/workflows/queries`. Covers every runtime export.
+ * Static mock module for `@/lib/workflows/queries`. Covers every runtime export;
+ * `MAX_WORKFLOWS_BY_ID_OR_NAME` carries the real value.
  *
  * @example
  * ```ts
@@ -26,7 +33,14 @@ export const workflowsQueriesMockFns = {
  * ```
  */
 export const workflowsQueriesMock = {
+  MAX_WORKFLOWS_BY_ID_OR_NAME: 100,
   listWorkspaceWorkflows: workflowsQueriesMockFns.mockListWorkspaceWorkflows,
+  listActiveWorkflowsNamed: workflowsQueriesMockFns.mockListActiveWorkflowsNamed,
+  listActiveWorkflowIdsByIdOrName: workflowsQueriesMockFns.mockListActiveWorkflowIdsByIdOrName,
+  loadRunSnapshotBlocks: workflowsQueriesMockFns.mockLoadRunSnapshotBlocks,
+  isCustomBlockSourceWorkflow: workflowsQueriesMockFns.mockIsCustomBlockSourceWorkflow,
+  getActiveWorkflowName: workflowsQueriesMockFns.mockGetActiveWorkflowName,
   loadWorkflowReadSnapshot: workflowsQueriesMockFns.mockLoadWorkflowReadSnapshot,
-  listWorkflowsForUser: workflowsQueriesMockFns.mockListWorkflowsForUser,
+  loadWorkflowReadSnapshots: workflowsQueriesMockFns.mockLoadWorkflowReadSnapshots,
+  listWorkspaceWorkflowItems: workflowsQueriesMockFns.mockListWorkspaceWorkflowItems,
 }

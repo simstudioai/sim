@@ -1,19 +1,3 @@
-type MothershipResourceType =
-  | 'table'
-  | 'file'
-  | 'dashboard'
-  | 'workflow'
-  | 'knowledgebase'
-  | 'folder'
-  | 'task'
-  | 'generic'
-
-export interface MothershipResource {
-  type: MothershipResourceType
-  id: string
-  title: string
-}
-
 /** MIME type for a single dragged resource (used by resource-tabs internal reordering). */
 export const SIM_RESOURCE_DRAG_TYPE = 'application/x-sim-resource' as const
 

@@ -1,0 +1,6 @@
+/* Registry tokens (packages/emcn/src/styles/system.css): a details form's field gap (L435). */
+.fields {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-form);
+}

@@ -12,6 +12,10 @@ import {
   setEnvFlags,
 } from '@sim/testing'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   billingOrganizationMock,
   billingOrganizationMockFns,
 } from '@sim/testing/mocks/billing-organization.mock'
@@ -23,6 +27,10 @@ import {
   organizationMembershipMock,
   organizationMembershipMockFns,
 } from '@sim/testing/mocks/organization-membership.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { permissionCheckMock } from '@sim/testing/mocks/permission-check.mock'
 import { permissionsMock, permissionsMockFns } from '@sim/testing/mocks/permissions.mock'
 import { posthogServerMock, posthogServerMockFns } from '@sim/testing/mocks/posthog-server.mock'
@@ -55,6 +63,8 @@ vi.mock('@/lib/invitations/locks', () => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   validateSeatAvailability: mockValidateSeatAvailability,
@@ -87,11 +97,9 @@ import { hasWorkspaceAdminAccess } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
-const {
-  mockAcquireOrganizationMutationLock,
-  mockAcquireOrganizationUserMutationLocks,
-  mockGetUserOrganization,
-} = organizationMembershipMockFns
+const { mockAcquireOrganizationUserMutationLocks } = organizationMembershipMockFns
+const { mockGetUserOrganization } = organizationMembershipReadMockFns
+const { mockAcquireOrganizationMutationLock } = billingIdentityLockMockFns
 const { mockGetEffectiveWorkspacePermission, mockGetWorkspaceWithOwner } = permissionsMockFns
 const mockCaptureServerEvent = posthogServerMockFns.mockCaptureServerEvent
 const {
@@ -125,6 +133,7 @@ function makeTarget(workspaceId: string, organizationId: string | null = 'org-1'
       name: `Workspace ${workspaceId}`,
       ownerId: 'user-1',
       organizationId,
+      teamOrganizationId: organizationId,
       billedAccountUserId: 'user-1',
     },
     invitePolicy: {
@@ -171,6 +180,7 @@ describe('createWorkspaceInvitation', () => {
       name: 'Workspace ws-1',
       ownerId: 'user-1',
       organizationId: 'org-1',
+      teamOrganizationId: 'org-1',
       billedAccountUserId: 'user-1',
     })
     mockGetEffectiveWorkspacePermission.mockResolvedValue('admin')
@@ -198,7 +208,11 @@ describe('createWorkspaceInvitation', () => {
       [{ id: 'user-2', email: 'member@example.com' }],
       [{ workspaceId: 'ws-1' }],
     ])
-    mockGetUserOrganization.mockResolvedValueOnce({ organizationId: 'org-1', role: 'member' })
+    mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'org-1',
+      role: 'member',
+      kind: 'team',
+    })
 
     await expect(
       createWorkspaceInvitation({
@@ -223,6 +237,7 @@ describe('createWorkspaceInvitation', () => {
         organizationId: 'org-1',
         memberId: 'member-2',
         role,
+        kind: 'team',
       })
 
       await expect(
@@ -253,6 +268,7 @@ describe('createWorkspaceInvitation', () => {
         organizationId: 'org-1',
         memberId: 'member-2',
         role: 'admin',
+        kind: 'team',
       })
 
       const result = await createWorkspaceInvitation({
@@ -284,6 +300,7 @@ describe('createWorkspaceInvitation', () => {
       organizationId: 'org-1',
       memberId: 'member-2',
       role: 'admin',
+      kind: 'team',
     })
 
     const result = await createWorkspaceInvitation({
@@ -325,7 +342,7 @@ describe('createWorkspaceInvitation', () => {
     'does not inherit workspace access from a different organization %s role',
     async (role) => {
       queueWhereResponses([[{ id: 'user-3', email: 'ext@example.com' }], []])
-      mockGetUserOrganization.mockResolvedValueOnce({ organizationId: 'org-2', role })
+      mockGetUserOrganization.mockResolvedValueOnce({ organizationId: 'org-2', role, kind: 'team' })
 
       const result = await createWorkspaceInvitation({
         context: makeContext(),
@@ -348,7 +365,11 @@ describe('createWorkspaceInvitation', () => {
 
   it('creates an external pending invitation when the user belongs to a different org', async () => {
     queueWhereResponses([[{ id: 'user-3', email: 'ext@example.com' }], []])
-    mockGetUserOrganization.mockResolvedValueOnce({ organizationId: 'org-2', role: 'member' })
+    mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'org-2',
+      role: 'member',
+      kind: 'team',
+    })
 
     const result = await createWorkspaceInvitation({
       context: makeContext(),
@@ -369,7 +390,7 @@ describe('createWorkspaceInvitation', () => {
     queueTableRows(userTable, [{ id: 'user-4', email: 'noorg@example.com' }])
     mockGetUserOrganization
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ organizationId: 'org-2', role: 'member' })
+      .mockResolvedValueOnce({ organizationId: 'org-2', role: 'member', kind: 'team' })
     mockCreatePendingInvitation.mockImplementationOnce(
       async (input: CreatePendingInvitationInput) => {
         await input.validateLockedContext?.({

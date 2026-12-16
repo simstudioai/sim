@@ -1,4 +1,4 @@
-import { member, permissions } from '@sim/db/schema'
+import { member, organization, permissions } from '@sim/db/schema'
 import {
   dbChainMockFns,
   flattenMockConditions,
@@ -7,25 +7,27 @@ import {
 } from '@sim/testing'
 import { auditMock, auditMockFns } from '@sim/testing/mocks/audit.mock'
 import {
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import {
   organizationMemberLimitsMock,
   organizationMemberLimitsMockFns,
 } from '@sim/testing/mocks/organization-member-limits.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@sim/audit', () => auditMock)
 
 vi.mock('@/lib/billing/organizations/member-limits', () => organizationMemberLimitsMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 import { updateDashboardExternalCollaboratorUsageLimit } from '@/lib/admin/external-collaborators'
 
 const mocks = {
   setLimit: organizationMemberLimitsMockFns.mockSetOrgMemberUsageLimit,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   recordAudit: auditMockFns.mockRecordAudit,
 }
 
@@ -36,6 +38,7 @@ afterAll(resetDbChainMock)
 describe('updateDashboardExternalCollaboratorUsageLimit', () => {
   beforeEach(() => {
     resetDbChainMock()
+    queueTableRows(organization, [{ name: 'Team', kind: 'team' }])
   })
 
   it('sets a cap through the canonical organization usage-limit service', async () => {
@@ -59,14 +62,14 @@ describe('updateDashboardExternalCollaboratorUsageLimit', () => {
         metadata: { targetUserId: 'external-1', usageLimitDollars: 30 },
       })
     )
-    const collaboratorPredicate = dbChainMockFns.where.mock.calls[1]?.[0]
+    const collaboratorPredicate = dbChainMockFns.where.mock.calls[2]?.[0]
     expect(
       flattenMockConditions(collaboratorPredicate).some((condition) => condition.type === 'isNull')
     ).toBe(false)
   })
 
   it('rejects internal organization members', async () => {
-    queueTableRows(member, [{ id: 'member-1' }])
+    queueTableRows(member, [{ role: 'member' }])
 
     await expect(
       updateDashboardExternalCollaboratorUsageLimit('org-1', 'user-1', 100, actor)

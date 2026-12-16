@@ -116,7 +116,7 @@ content files or changing links, search results, or the docs manifest.
 
 - **Never hand-edit `apps/docs/components/icons.tsx`** — step 1 overwrites it from the sim
   app. Components that need an icon the sim app lacks should define it locally or use
-  `@sim/emcn/icons` (see `components/workflow-preview/block-icons.tsx`).
+  `@sim/emcn-legacy/icons` (see `apps/docs/components/workflow-preview/block-icons.tsx`).
 - The generator is the source of truth for `integrations/` and its `meta.json`; manual
   edits there are transient.
 

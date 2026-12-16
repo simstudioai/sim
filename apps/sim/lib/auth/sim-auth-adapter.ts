@@ -8,9 +8,9 @@ import {
   type AuthDatabase,
   guardOAuthProviderWrites,
 } from '@/lib/auth/oauth-provider-adapter-guard'
-import { lockSsoProvider } from '@/lib/auth/sso/provider-lock'
 import { guardSubscriptionPlanWrites } from '@/lib/auth/stripe-adapter-guard'
 import type { DbTransaction } from '@/lib/db/types'
+import { lockSsoProvider } from '@/ee/sso/lib/provider-lock'
 
 type BetterAuthAdapter = ReturnType<ReturnType<typeof drizzleAdapter>>
 type TransactionAdapter = Omit<BetterAuthAdapter, 'transaction'>

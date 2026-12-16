@@ -1,4 +1,3 @@
-import { toast } from '@sim/emcn'
 import { toError } from '@sim/utils/errors'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
@@ -12,6 +11,7 @@ import {
   type WorkspaceFileFolderApi,
 } from '@/lib/api/contracts/workspace-file-folders'
 import { extractWorkspaceFileContract } from '@/lib/api/contracts/workspace-files'
+import { toast } from '@/lib/toast/sink'
 import {
   buildWorkspaceFileFolderDisplayPath,
   parseWorkspaceFileFolderDisplayPath,
@@ -23,7 +23,7 @@ import { workspaceFilesKeys } from '@/hooks/queries/utils/workspace-file-keys'
 type WorkspaceFileFolderScope = 'active' | 'archived' | 'all'
 export type { WorkspaceFileFolderApi }
 
-export const WORKSPACE_FILE_FOLDERS_STALE_TIME = 30 * 1000
+const WORKSPACE_FILE_FOLDERS_STALE_TIME = 30 * 1000
 export const WORKSPACE_FILE_BROWSER_INVALIDATION_KEY = 'workspace-file-browsers'
 
 export const workspaceFileFolderKeys = {

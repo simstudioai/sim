@@ -26,6 +26,10 @@ import {
   getOrganizationUsageLimitFallbackDollars,
   getTeamOrganizationEconomics,
 } from '@/lib/admin/organization-economics'
+import {
+  PERSONAL_ORGANIZATION_BILLING_REFUSAL,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
@@ -51,18 +55,12 @@ import {
   parseWorkflowExecutionTimeoutSeconds,
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import {
-  getOrgDefaultMemberUsageLimit,
-  setOrgMemberUsageLimit,
-} from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
-  getOrganizationTransferCredentialDependencies,
-  removeUserFromOrganization,
-  transferOrganizationOwnership,
-} from '@/lib/billing/organizations/membership'
-import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
+  acquireUserBillingIdentityLock,
+} from '@/lib/billing/organizations/identity-lock'
+import { getOrgDefaultMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import { getOrganizationTransferCredentialDependencies } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_LIMIT_EDIT_REFUSAL } from '@/lib/billing/sponsorships/constants'
 import { recordSponsorshipSeatsTx } from '@/lib/billing/sponsorships/lifecycle'
 import {
@@ -82,11 +80,12 @@ import { toDecimal } from '@/lib/billing/utils/decimal'
 import { countPendingSeatInvitations } from '@/lib/billing/validation/seat-management'
 import { env } from '@/lib/core/config/env'
 import { executeTransactionallyIdempotent } from '@/lib/core/idempotency/transaction'
+import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvent } from '@/lib/core/outbox/service'
 import type { DbOrTx } from '@/lib/db/types'
-import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { identityHadFreeAllowance } from '@/lib/users/free-allowance'
-import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
+import { joinAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
 
 interface PaginationInput {
   search: string
@@ -188,7 +187,10 @@ async function getLatestSubscription(organizationId: string) {
 }
 
 interface DashboardOrganizationSummaryInput {
-  org: Pick<typeof organization.$inferSelect, 'id' | 'name' | 'orgUsageLimit' | 'creditBalance'>
+  org: Pick<
+    typeof organization.$inferSelect,
+    'id' | 'name' | 'kind' | 'orgUsageLimit' | 'creditBalance'
+  >
   memberCount: number
   externalCollaboratorCount: number
   latestSubscription: typeof subscription.$inferSelect | null
@@ -259,6 +261,7 @@ function buildDashboardOrganizationSummary({
   return {
     id: org.id,
     name: org.name,
+    kind: org.kind,
     owner,
     isActive: hasPaidSubscriptionStatus(latestSubscription?.status),
     subscriptionStatus: latestSubscription?.status ?? null,
@@ -393,6 +396,7 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
         email: user.email,
         organizationId: organization.id,
         organizationName: organization.name,
+        organizationKind: organization.kind,
       })
       .from(user)
       .leftJoin(member, eq(member.userId, user.id))
@@ -402,8 +406,11 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
       .limit(limit)
       .offset(offset),
   ])
-  const organizationIds = [...new Set(rows.flatMap((row) => row.organizationId ?? []))]
-  const personalUserIds = rows.filter((row) => !row.organizationId).map((row) => row.id)
+  /** A personal organization bills its owner's own plan, so only a team bills as an organization. */
+  const billingOrganizationIdOf = (row: (typeof rows)[number]) =>
+    row.organizationKind === 'team' ? row.organizationId : null
+  const organizationIds = [...new Set(rows.flatMap((row) => billingOrganizationIdOf(row) ?? []))]
+  const personalUserIds = rows.filter((row) => !billingOrganizationIdOf(row)).map((row) => row.id)
   const [organizationSubscriptions, personalSubscriptions] = await Promise.all([
     organizationIds.length === 0
       ? Promise.resolve([])
@@ -456,16 +463,18 @@ export async function listDashboardUsers({ search, limit, offset }: PaginationIn
 
   return {
     data: rows.map((row) => {
-      const usageDollars = row.organizationId
-        ? (organizationSpend.get(row.organizationId)?.get(row.id) ?? 0)
+      const billingOrganizationId = billingOrganizationIdOf(row)
+      const usageDollars = billingOrganizationId
+        ? (organizationSpend.get(billingOrganizationId)?.get(row.id) ?? 0)
         : (personalSpend.get(row.id) ?? 0)
       return {
         id: row.id,
         name: row.name,
         email: row.email,
+        // A personal organization follows its owner's account, so credit is granted to the user.
         activeOrganization:
-          row.organizationId && row.organizationName
-            ? { id: row.organizationId, name: row.organizationName }
+          row.organizationKind === 'team' && row.organizationId && row.organizationName
+            ? { id: row.organizationId, name: row.organizationName, kind: row.organizationKind }
             : null,
         usageDollars,
         usageCredits: dollarsToCredits(usageDollars),
@@ -535,17 +544,20 @@ async function getDashboardOrganizationSummary(organizationId: string) {
   }
 }
 
+/** Team organizations only, as the v1 Admin API lists by default: personal ones follow a user. */
 export async function listDashboardOrganizations({ search, limit, offset }: PaginationInput) {
   const trimmed = search.trim()
+  const isTeam = eq(organization.kind, 'team')
   const where = trimmed
-    ? or(ilike(organization.name, `%${trimmed}%`), eq(organization.id, trimmed))
-    : undefined
+    ? and(isTeam, or(ilike(organization.name, `%${trimmed}%`), eq(organization.id, trimmed)))
+    : isTeam
   const [totalRow, orgRows] = await Promise.all([
     db.select({ total: count() }).from(organization).where(where),
     db
       .select({
         id: organization.id,
         name: organization.name,
+        kind: organization.kind,
         orgUsageLimit: organization.orgUsageLimit,
         creditBalance: organization.creditBalance,
       })
@@ -914,48 +926,6 @@ export async function getDashboardOrganization(
   }
 }
 
-export async function renameDashboardOrganization(
-  organizationId: string,
-  name: string,
-  actor: AdminMutationActor
-) {
-  const normalizedName = name.trim()
-  if (!normalizedName || normalizedName.length > 120) {
-    throw new Error('Organization name must be between 1 and 120 characters')
-  }
-  const previousName = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    const [row] = await tx
-      .select({ name: organization.name })
-      .from(organization)
-      .where(eq(organization.id, organizationId))
-      .for('update')
-      .limit(1)
-    if (!row) throw new Error('Organization not found')
-    if (row.name !== normalizedName) {
-      await tx
-        .update(organization)
-        .set({ name: normalizedName, updatedAt: new Date() })
-        .where(eq(organization.id, organizationId))
-    }
-    return row.name
-  })
-
-  if (previousName !== normalizedName) {
-    recordAudit({
-      actorId: actor.id,
-      actorName: actor.name,
-      actorEmail: actor.email,
-      action: AuditAction.ORGANIZATION_UPDATED,
-      resourceType: AuditResourceType.ORGANIZATION,
-      resourceId: organizationId,
-      resourceName: normalizedName,
-      description: `Admin renamed organization from ${previousName} to ${normalizedName}`,
-      metadata: { previousName, name: normalizedName },
-    })
-  }
-}
-
 export async function updateDashboardEnterpriseSeats(
   organizationId: string,
   seats: number,
@@ -975,7 +945,9 @@ export async function updateDashboardEnterpriseSeats(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new Error('Active Enterprise subscription not found')
+    }
     const [memberCountRow] = await tx
       .select({ value: count() })
       .from(member)
@@ -1048,7 +1020,9 @@ export async function previewDashboardEnterpriseReportingPeriod(
       )
       .limit(1),
   ])
-  if (!org || !subscriptionRow) throw new Error('Active Enterprise subscription not found')
+  if (!org || !subscriptionRow) {
+    throw new Error('Active Enterprise subscription not found')
+  }
   const spend = await readDashboardLedgerSpend([
     organizationWindow(organizationId, reportingPeriod),
   ])
@@ -1142,7 +1116,9 @@ export async function retryDashboardEnterpriseConfigurationUpdate(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new Error('Active Enterprise subscription not found')
+    }
     const [event] = await tx
       .select({ status: outboxEvent.status, payload: outboxEvent.payload })
       .from(outboxEvent)
@@ -1223,7 +1199,9 @@ export async function updateDashboardEnterpriseSelfServe(
       )
       .for('update')
       .limit(1)
-    if (!subscriptionRow) throw new Error('Active Enterprise subscription not found')
+    if (!subscriptionRow) {
+      throw new Error('Active Enterprise subscription not found')
+    }
     // Self-serve bills seats and usage past the contract; a sponsorship bills nothing, so turning
     // it on would hand out unbilled seats and usage.
     if (
@@ -1359,6 +1337,9 @@ export async function updateDashboardOrganizationLimits(
       .for('update')
       .limit(1)
     if (!org) throw new Error('Organization not found')
+    if (org.kind === 'personal') {
+      throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
+    }
     const [subscriptionRow] = await tx
       .select()
       .from(subscription)
@@ -1507,6 +1488,9 @@ export async function grantDashboardOrganizationBalance(
             .for('update')
             .limit(1)
           if (!org) throw new Error('Organization not found')
+          if (org.kind === 'personal') {
+            throw new OrchestrationError('conflict', PERSONAL_ORGANIZATION_BILLING_REFUSAL)
+          }
           const [subscriptionRow] = await tx
             .select({
               plan: subscription.plan,
@@ -1650,13 +1634,10 @@ export async function grantDashboardUserBalance(
       executor: tx,
       onError: 'throw',
     })
-    const [initialMembership] = await tx
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
+    /** A personal organization bills its owner personally, so only a team defers the grant. */
+    const initialTeamMembership = await getUserTeamMembership(userId, tx)
     const initialUsageLimit =
-      initialMembership || isOrgScopedSubscription(initialSubscription, userId)
+      initialTeamMembership || isOrgScopedSubscription(initialSubscription, userId)
         ? null
         : getPerUserMinimumLimit(initialSubscription, freeTierEligibleIfCreated).toString()
     await tx
@@ -1687,14 +1668,10 @@ export async function grantDashboardUserBalance(
       operationId,
       requestFingerprint: JSON.stringify({ userId, amountDollars, reason: normalizedReason }),
       operation: async () => {
-        const [currentMembership] = await tx
-          .select({ organizationId: member.organizationId })
-          .from(member)
-          .where(eq(member.userId, userId))
-          .limit(1)
-        if (currentMembership) {
+        const teamMembership = await getUserTeamMembership(userId, tx)
+        if (teamMembership) {
           throw new Error(
-            `User belongs to organization ${currentMembership.organizationId}; grant prepaid balance from Organizations instead`
+            `User belongs to organization ${teamMembership.organizationId}; grant prepaid balance from Organizations instead`
           )
         }
         const billingSubscription = await getHighestPrioritySubscription(userId, {
@@ -1763,66 +1740,65 @@ export async function getDashboardMemberTransferPreflight(
   const search = workspacePage.search.trim()
   const limit = Math.min(Math.max(workspacePage.limit, 1), 250)
   const offset = Math.max(workspacePage.offset, 0)
-  const allPersonalWorkspacesWhere = ownedAttachableWorkspacesWhere({
-    userId,
-    includeArchived: true,
-  })
+  /** A personal organization takes no member but its owner, so it is never a destination. */
+  await requireAdminTeamOrganization(destinationOrganizationId)
+  const allPersonalWorkspacesWhere = await joinAttachableWorkspacesWhere(db, userId)
   const matchingPersonalWorkspacesWhere = and(
     allPersonalWorkspacesWhere,
     search ? or(eq(workspace.id, search), ilike(workspace.name, `%${search}%`)) : undefined
   )
-  const [[destination], [target], personalWorkspaceCount, personalWorkspaces, selectionRows] =
-    await Promise.all([
-      db
-        .select({ id: organization.id })
-        .from(organization)
-        .where(eq(organization.id, destinationOrganizationId))
-        .limit(1),
-      db
-        .select({
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          memberId: member.id,
-          role: member.role,
-          organizationId: member.organizationId,
-          organizationName: organization.name,
-        })
-        .from(user)
-        .leftJoin(member, eq(member.userId, user.id))
-        .leftJoin(organization, eq(organization.id, member.organizationId))
-        .where(eq(user.id, userId))
-        .limit(1),
-      db.select({ value: count() }).from(workspace).where(matchingPersonalWorkspacesWhere),
-      db
-        .select({ id: workspace.id, name: workspace.name, archivedAt: workspace.archivedAt })
-        .from(workspace)
-        .where(matchingPersonalWorkspacesWhere)
-        .orderBy(workspace.name, workspace.id)
-        .limit(limit)
-        .offset(offset),
-      db
-        .select({
-          id: workspace.id,
-          name: workspace.name,
-          archivedAt: workspace.archivedAt,
-          total: sql<number>`count(*) over()`.mapWith(Number),
-        })
-        .from(workspace)
-        .where(allPersonalWorkspacesWhere)
-        .orderBy(workspace.id)
-        .limit(MAX_ADMIN_MEMBER_WORKSPACE_SELECTION + 1),
-    ])
-  if (!destination) throw new Error('Destination organization not found')
+  const [[target], personalWorkspaceCount, personalWorkspaces, selectionRows] = await Promise.all([
+    db
+      .select({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        memberId: member.id,
+        role: member.role,
+        organizationId: member.organizationId,
+        organizationName: organization.name,
+        organizationKind: organization.kind,
+      })
+      .from(user)
+      .leftJoin(member, eq(member.userId, user.id))
+      .leftJoin(organization, eq(organization.id, member.organizationId))
+      .where(eq(user.id, userId))
+      .limit(1),
+    db.select({ value: count() }).from(workspace).where(matchingPersonalWorkspacesWhere),
+    db
+      .select({ id: workspace.id, name: workspace.name, archivedAt: workspace.archivedAt })
+      .from(workspace)
+      .where(matchingPersonalWorkspacesWhere)
+      .orderBy(workspace.name, workspace.id)
+      .limit(limit)
+      .offset(offset),
+    db
+      .select({
+        id: workspace.id,
+        name: workspace.name,
+        archivedAt: workspace.archivedAt,
+        total: sql<number>`count(*) over()`.mapWith(Number),
+      })
+      .from(workspace)
+      .where(allPersonalWorkspacesWhere)
+      .orderBy(workspace.id)
+      .limit(MAX_ADMIN_MEMBER_WORKSPACE_SELECTION + 1),
+  ])
   if (!target) throw new Error('User not found')
 
-  const credentialDependencies = target.organizationId
-    ? await getOrganizationTransferCredentialDependencies(userId, target.organizationId)
+  /**
+   * A personal organization is no team membership: the add retires it, and its owner role and
+   * connections are not a source organization's to transfer.
+   */
+  const teamOrganizationId =
+    target.organizationKind === 'team' ? (target.organizationId ?? null) : null
+  const credentialDependencies = teamOrganizationId
+    ? await getOrganizationTransferCredentialDependencies(userId, teamOrganizationId)
     : []
   const alreadyInDestination = target.organizationId === destinationOrganizationId
   const reason = alreadyInDestination
     ? 'User is already a member of this organization'
-    : target.role === 'owner'
+    : teamOrganizationId && target.role === 'owner'
       ? 'Transfer organization ownership before moving this user'
       : credentialDependencies.length > 0
         ? 'Reconnect or remove source-organization credentials owned by this user before transfer'
@@ -1834,8 +1810,8 @@ export async function getDashboardMemberTransferPreflight(
   return {
     user: { id: target.id, name: target.name, email: target.email },
     currentOrganization:
-      target.organizationId && target.organizationName && target.role
-        ? { id: target.organizationId, name: target.organizationName, role: target.role }
+      teamOrganizationId && target.organizationName && target.role
+        ? { id: teamOrganizationId, name: target.organizationName, role: target.role }
         : null,
     personalWorkspaces: personalWorkspaces.map((row) => ({
       id: row.id,
@@ -1864,123 +1840,4 @@ export async function getDashboardMemberTransferPreflight(
     canAdd: reason === null,
     reason,
   }
-}
-
-export async function updateDashboardOrganizationMember(
-  organizationId: string,
-  memberId: string,
-  values: { role?: 'admin' | 'member'; usageLimitDollars?: number | null },
-  actor: AdminMutationActor
-) {
-  const existing = await db.transaction(async (tx) => {
-    await acquireOrganizationMutationLock(tx, organizationId)
-    const [memberRow] = await tx
-      .select()
-      .from(member)
-      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
-      .for('update')
-      .limit(1)
-    if (!memberRow) throw new Error('Member not found')
-    if (memberRow.role === 'owner' && values.role) {
-      throw new Error('Use ownership transfer for owners')
-    }
-    if (values.role) {
-      await tx.update(member).set({ role: values.role }).where(eq(member.id, memberId))
-    }
-    if (values.usageLimitDollars !== undefined) {
-      await setOrgMemberUsageLimit(
-        organizationId,
-        memberRow.userId,
-        values.usageLimitDollars,
-        actor.id ?? undefined,
-        tx
-      )
-    }
-    return memberRow
-  })
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin updated organization member',
-    metadata: { targetUserId: existing.userId, memberId, ...values },
-  })
-}
-
-export async function removeDashboardOrganizationMember(
-  organizationId: string,
-  memberId: string,
-  actor: AdminMutationActor
-) {
-  const [existing] = await db
-    .select()
-    .from(member)
-    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  if (!existing) throw new Error('Member not found')
-  const result = await removeUserFromOrganization({
-    userId: existing.userId,
-    organizationId,
-    memberId,
-  })
-  deliverRunStops(result.stoppedRuns)
-  if (!result.success) throw new Error(result.error ?? 'Failed to remove member')
-  try {
-    await reconcileOrganizationSeats({
-      organizationId,
-      reason: 'admin-member-removed',
-      actorId: actor.id ?? undefined,
-    })
-  } catch {
-    // See add path: reconciliation is retry-safe and must not turn a committed
-    // membership mutation into an API failure.
-  }
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_REMOVED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin removed organization member',
-    metadata: { targetUserId: existing.userId, memberId },
-  })
-}
-
-export async function transferDashboardOrganizationOwnership(
-  organizationId: string,
-  newOwnerUserId: string,
-  actor: AdminMutationActor
-) {
-  const [currentOwner] = await db
-    .select({ userId: member.userId })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.role, 'owner')))
-    .limit(1)
-  if (!currentOwner) throw new Error('Organization owner not found')
-  const [target] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, newOwnerUserId)))
-    .limit(1)
-  if (!target) throw new Error('New owner must already be an internal member')
-  const result = await transferOrganizationOwnership({
-    organizationId,
-    currentOwnerUserId: currentOwner.userId,
-    newOwnerUserId,
-  })
-  if (!result.success) throw new Error(result.error ?? 'Ownership transfer failed')
-  recordAudit({
-    actorId: actor.id,
-    actorName: actor.name,
-    actorEmail: actor.email,
-    action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
-    resourceType: AuditResourceType.ORGANIZATION,
-    resourceId: organizationId,
-    description: 'Admin transferred organization ownership',
-    metadata: { previousOwnerUserId: currentOwner.userId, newOwnerUserId },
-  })
 }

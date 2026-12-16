@@ -1,0 +1,69 @@
+/* Registry tokens only (packages/emcn/src/styles/system.css). */
+
+/* One padding on every side (L105–107); the header and footer add nothing of their own. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  padding: var(--padding-control);
+  border-inline-end: var(--stroke-border) solid var(--color-subtle);
+}
+
+.header,
+.footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-item);
+}
+.header {
+  margin-block-end: var(--gap-section);
+}
+.footer {
+  margin-block-start: var(--padding-control);
+}
+.help {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* The search and collapse buttons beside the organization menu. */
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+}
+
+.body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+
+/*
+ * Home stays put and the region under it scrolls (L163). The region starts `--gap-item` below Home,
+ * so at rest the list sits where it would without a scroller and no top fade shows (L139).
+ */
+.nav {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--gap-item);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.sections {
+  display: grid;
+  gap: var(--gap-section);
+  min-inline-size: 0;
+}
+.destinations,
+.prefetch {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}

@@ -1,11 +1,17 @@
 import {
+  type ClientCredentialAccountProviderId,
   getClientCredentialAccountDescriptor,
-  isClientCredentialAccountProviderId,
 } from '@/lib/credentials/client-credential-accounts/descriptors'
-import { isDatabaseConnectionProviderId } from '@/lib/credentials/database-connections/descriptors'
+import { getConfigServiceAccountDescriptor } from '@/lib/credentials/config-service-accounts/descriptors'
+import {
+  type DatabaseConnectionProviderId,
+  getDatabaseConnectionDescriptor,
+  isDatabaseConnectionProviderId,
+} from '@/lib/credentials/database-connections/descriptors'
 import {
   getTokenServiceAccountDescriptor,
-  isTokenServiceAccountProviderId,
+  SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID,
+  type TokenServiceAccountProviderId,
 } from '@/lib/credentials/token-service-accounts/descriptors'
 import {
   ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -17,36 +23,80 @@ import {
   ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID,
   SLACK_CUSTOM_BOT_PROVIDER_ID,
 } from '@/lib/oauth/types'
-import type { ServiceAccountProviderId } from '@/app/workspace/[workspaceId]/integrations/components/connect-service-account-modal'
+
+/** Every provider whose service account Sim can set up. */
+export type ServiceAccountProviderId =
+  | typeof GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof SLACK_CUSTOM_BOT_PROVIDER_ID
+  | typeof OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof AWS_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID
+  | typeof MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID
+  | DatabaseConnectionProviderId
+  | TokenServiceAccountProviderId
+  | ClientCredentialAccountProviderId
 
 /**
- * Narrows a runtime provider-id string to the {@link ServiceAccountProviderId}
- * union. Anything outside the union is unsupported by
- * `ConnectServiceAccountModal`.
- *
- * Lives here rather than beside the integration catalog so callers that only
- * need the predicate — not a slug — avoid pulling in `integrations.json` and
- * the `OAUTH_PROVIDERS` walk.
+ * The dialog that sets up a provider's service account: a pasted token, an app's client
+ * credentials and a cloud configuration (AWS, Databricks, Snowflake, a Microsoft app) share one
+ * form, a saved PostgreSQL, MySQL or SQL Server connection has its own, and so does each remaining
+ * kind.
+ */
+type ServiceAccountSetupKind =
+  | 'form'
+  | 'database-connection'
+  | 'google'
+  | 'atlassian'
+  | 'oci-api-key'
+  | 'oracle-database'
+  | 'slack-bot'
+
+/**
+ * Which setup dialog adds this provider's service account, or null when none can. The one list of
+ * service-account providers: {@link asServiceAccountProviderId} is derived from it.
+ */
+export function serviceAccountSetupKind(
+  providerId: string | undefined
+): ServiceAccountSetupKind | null {
+  if (
+    getTokenServiceAccountDescriptor(providerId) ??
+    getClientCredentialAccountDescriptor(providerId) ??
+    getConfigServiceAccountDescriptor(providerId)
+  )
+    return 'form'
+  if (getDatabaseConnectionDescriptor(providerId)) return 'database-connection'
+  switch (providerId) {
+    case GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID:
+      return 'google'
+    case ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID:
+      return 'atlassian'
+    case OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID:
+      return 'oci-api-key'
+    case ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID:
+      return 'oracle-database'
+    case SLACK_CUSTOM_BOT_PROVIDER_ID:
+      return 'slack-bot'
+    default:
+      return null
+  }
+}
+
+function isKnownServiceAccountProviderId(
+  value: string | undefined
+): value is ServiceAccountProviderId {
+  return serviceAccountSetupKind(value) !== null
+}
+
+/**
+ * Narrows a runtime provider-id string to the {@link ServiceAccountProviderId} union, or
+ * `undefined` for a provider no service-account setup supports.
  */
 export function asServiceAccountProviderId(
   value: string | undefined
 ): ServiceAccountProviderId | undefined {
-  if (
-    value === GOOGLE_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === ATLASSIAN_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === SLACK_CUSTOM_BOT_PROVIDER_ID ||
-    value === OCI_API_KEY_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === ORACLE_DATABASE_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === AWS_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID ||
-    value === MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID ||
-    isDatabaseConnectionProviderId(value) ||
-    isTokenServiceAccountProviderId(value) ||
-    isClientCredentialAccountProviderId(value)
-  ) {
-    return value
-  }
-  return undefined
+  return isKnownServiceAccountProviderId(value) ? value : undefined
 }
 
 /**
@@ -91,6 +141,7 @@ export function getServiceAccountConnectNoun(providerId: string): string {
   if (providerId === AWS_SERVICE_ACCOUNT_PROVIDER_ID) return 'AWS credential'
   if (providerId === DATABRICKS_SERVICE_ACCOUNT_PROVIDER_ID) return 'Databricks connection'
   if (providerId === MICROSOFT_APP_SERVICE_ACCOUNT_PROVIDER_ID) return 'Microsoft app credential'
+  if (providerId === SNOWFLAKE_SERVICE_ACCOUNT_PROVIDER_ID) return 'Snowflake connection'
   const descriptor =
     getTokenServiceAccountDescriptor(providerId) ?? getClientCredentialAccountDescriptor(providerId)
   return descriptor?.connectNoun ?? 'service account'

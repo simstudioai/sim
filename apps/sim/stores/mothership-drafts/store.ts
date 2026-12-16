@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
-import type { FileAttachmentForApi } from '@/app/workspace/[workspaceId]/home/types'
+import type { FileAttachmentForApi } from '@/lib/mothership/chat/types'
 import type { ChatContext } from '@/stores/panel'
 
 export interface DraftPayload {
@@ -52,6 +52,18 @@ function isEmpty(payload: DraftPayload): boolean {
     !payload.fileAttachments?.length &&
     !payload.contexts?.length
   )
+}
+
+/** The first draft among `keys`: a surface's current key, then the older keys it moves from. */
+export function readDraft(
+  drafts: Record<string, DraftPayload>,
+  keys: readonly string[]
+): DraftPayload | undefined {
+  for (const key of keys) {
+    const draft = drafts[key]
+    if (draft) return draft
+  }
+  return undefined
 }
 
 export const useMothershipDraftsStore = create<MothershipDraftsState>()(

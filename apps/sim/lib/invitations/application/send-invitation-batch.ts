@@ -321,7 +321,7 @@ async function executeInvitationBatch(
   const lockedWorkspaceCheck =
     (organizationId: string | null): GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace'] =>
     async (tx, workspace, admission) => {
-      if (workspace.organizationId !== organizationId) {
+      if (workspace.teamOrganizationId !== organizationId) {
         throw new WorkspaceInvitationError({
           message:
             'A selected workspace changed organizations. Review the selection and try again.',

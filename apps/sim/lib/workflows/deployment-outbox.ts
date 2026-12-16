@@ -70,8 +70,8 @@ import {
   deleteSchedulesForWorkflow,
 } from '@/lib/workflows/schedules'
 import { emitWorkflowDeployedEvent } from '@/lib/workspace-events/emitter'
+import { activateForkSyncProvenance } from '@/lib/workspace-forking/promote/sync-provenance'
 import type { WorkspaceOperationReport } from '@/lib/workspaces/operations/receipts'
-import { activateForkSyncProvenance } from '@/ee/workspace-forking/lib/promote/sync-provenance'
 import type { BlockState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowDeploymentOutbox')

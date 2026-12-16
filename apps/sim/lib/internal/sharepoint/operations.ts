@@ -23,12 +23,12 @@ import { isExecutionFile } from '@/lib/uploads/contexts/execution/utils'
 import { downloadFileStream, headObject } from '@/lib/uploads/core/storage-service'
 import { MAX_WORKSPACE_FILE_SIZE, type StorageContext } from '@/lib/uploads/shared/types'
 import {
-  formatFileSize,
   needsRenderedArtifact,
   processFilesToUserFiles,
   resolveTrustedFileContext,
 } from '@/lib/uploads/utils/file'
 import { downloadServableFileFromStorage } from '@/lib/uploads/utils/file.server'
+import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { assertToolFileAccess } from '@/app/api/files/authorization'

@@ -16,6 +16,7 @@ import { generateId, generateShortId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
   recordUseCaseAuditTx,
@@ -214,7 +215,8 @@ export async function setWorkspaceMembershipTx(
 
   const [workspaceRow] = await tx
     .select({
-      organizationId: workspace.organizationId,
+      /** Only a team organization admits members; a personal organization's workspace is not one. */
+      teamOrganizationId: payerOrganizationIdSql(workspace.organizationId),
       ownerId: workspace.ownerId,
       billedAccountUserId: workspace.billedAccountUserId,
       memberUserId: workspace.memberUserId,
@@ -228,7 +230,7 @@ export async function setWorkspaceMembershipTx(
   if (
     !workspaceRow ||
     workspaceRow.archivedAt ||
-    workspaceRow.organizationId !== organizationId ||
+    workspaceRow.teamOrganizationId !== organizationId ||
     (actor.kind === 'organization_api_key' && actor.organizationId !== organizationId)
   ) {
     throw new OrchestrationError('not_found', 'Workspace not found')

@@ -1,3 +1,6 @@
+export const ORGANIZATION_ROSTER_STALE_TIME = 30 * 1000
+export const ORGANIZATION_WORKSPACES_STALE_TIME = 60 * 1000
+
 export const organizationKeys = {
   all: ['organizations'] as const,
   lists: () => [...organizationKeys.all, 'list'] as const,
@@ -21,6 +24,9 @@ export const organizationKeys = {
   defaultMemberUsageLimit: (id: string) =>
     [...organizationKeys.detail(id), 'default-member-usage-limit'] as const,
   roster: (id: string) => [...organizationKeys.detail(id), 'roster'] as const,
+  workspaces: (id: string) => [...organizationKeys.detail(id), 'workspaces'] as const,
+  workspaceSearch: (id: string, search: string) =>
+    [...organizationKeys.workspaces(id), 'search', search] as const,
   removalImpact: (id: string, userId: string) =>
     [...organizationKeys.detail(id), 'removal-impact', userId] as const,
 }

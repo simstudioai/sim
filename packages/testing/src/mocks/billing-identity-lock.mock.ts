@@ -3,8 +3,8 @@ import { vi } from 'vitest'
 /**
  * Controllable mock functions for `@/lib/billing/organizations/identity-lock`.
  *
- * Default: `mockAcquireUserBillingIdentityLock` resolves `undefined` (an instant no-op lock,
- * matching the real `Promise<void>` signature).
+ * Every lock acquirer resolves `undefined` (an instant no-op lock, matching the real
+ * `Promise<void>` signatures).
  *
  * @example
  * ```ts
@@ -16,6 +16,12 @@ import { vi } from 'vitest'
 export const billingIdentityLockMockFns = {
   mockAcquireUserBillingIdentityLock: vi.fn(
     async (_tx: unknown, _userId: string): Promise<void> => undefined
+  ),
+  mockAcquireOrganizationMutationLock: vi.fn(
+    async (_tx: unknown, _organizationId: string): Promise<void> => undefined
+  ),
+  mockAcquireSharedOrganizationMutationLock: vi.fn(
+    async (_tx: unknown, _organizationId: string): Promise<void> => undefined
   ),
 }
 
@@ -29,4 +35,7 @@ export const billingIdentityLockMockFns = {
  */
 export const billingIdentityLockMock = {
   acquireUserBillingIdentityLock: billingIdentityLockMockFns.mockAcquireUserBillingIdentityLock,
+  acquireOrganizationMutationLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
+  acquireSharedOrganizationMutationLock:
+    billingIdentityLockMockFns.mockAcquireSharedOrganizationMutationLock,
 }

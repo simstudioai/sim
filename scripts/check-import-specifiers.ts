@@ -10,9 +10,8 @@
  * Running real resolution rather than matching that one mistake covers the whole
  * "Module not found" class: bad extensions, typo'd paths, stale importers of moved files,
  * dead `@/` aliases, and `@sim/*` subpaths a package does not export. That last case is also how
- * a package keeps its internals private: `@sim/emcn` exports its barrel, `./icons`,
- * `./syntax-theme` and the code stylesheet, and no wildcard, so a deep component import fails
- * here (`.claude/rules/sim-styling.md`: never deep-import other component subpaths).
+ * a package keeps its internals private: `@sim/emcn` exports each public family by name and no
+ * wildcard, so an import of a component's internal file fails here.
  *
  * Skipped: bare npm specifiers (node_modules' business, and flaky on install state),
  * type-only imports (erased before resolution), and tests, `vitest.config.ts`, plus
@@ -44,10 +43,15 @@ const DYNAMIC_RE = /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 const REQUIRE_RE = /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g
 
 /**
- * Subpath-only packages. Opt-in: `@sim/emcn` and `@sim/desktop-bridge` are barrel-first by
- * design, so flagging them would bury the one rule that matters.
+ * Shared libraries expose explicit families; legacy UI retains its aggregate compatibility entry.
  */
-const SUBPATH_REQUIRED = new Set(['@sim/utils'])
+const SUBPATH_REQUIRED = new Set([
+  '@sim/utils',
+  '@sim/emcn',
+  '@sim/emcn-auth',
+  '@sim/emcn-docs',
+  '@sim/emcn-platform',
+])
 const repositoryFiles = new Set<string>()
 
 /** Repo-relative path, always `/`-separated — `relative()` yields `\` on Windows. */
@@ -63,14 +67,9 @@ function isCompiledSource(full: string, name: string): boolean {
   return !rel.startsWith('apps/sim/scripts/') && !rel.startsWith('apps/realtime/scripts/')
 }
 
+/** Every compiled source file under `dir`; a missing directory throws, so a moved root fails the check. */
 function walk(dir: string, acc: string[] = []): string[] {
-  let entries
-  try {
-    entries = readdirSync(dir, { withFileTypes: true })
-  } catch {
-    return acc
-  }
-  for (const e of entries) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue
     const full = join(dir, e.name)
     if (e.isDirectory()) walk(full, acc)

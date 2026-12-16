@@ -1,113 +1,257 @@
-import { type ButtonHTMLAttributes, forwardRef } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { cn } from '../../lib/cn'
-import {
-  MobileTouchTarget,
-  mobileTouchTargetClass,
-} from '../mobile-touch-target/mobile-touch-target'
+'use client'
 
+import { type MouseEventHandler, type ReactNode, useContext } from 'react'
+import { useRender } from '@base-ui/react/use-render'
+import Link from 'next/link'
+import { Avatar } from '#emcn/components/avatar/avatar'
+import styles from '#emcn/components/button/button.module.css'
+import { ButtonSlot } from '#emcn/components/button/trigger-slot'
+import type { IconName } from '#emcn/components/icon/icon'
+import { Icon } from '#emcn/components/icon/icon'
+import { ContextMenu, Menu, type MenuAction } from '#emcn/components/menu/menu'
+import { OverflowText } from '#emcn/components/overflow-text/overflow-text'
+import { Spinner } from '#emcn/components/status/status'
+import { Tooltip, TooltipScope } from '#emcn/components/tooltip/tooltip'
+import { isAbsoluteHref } from '#emcn/lib/navigation'
+
+type ButtonVariant = 'default' | 'outline' | 'primary' | 'destructive'
+export type ButtonSize = 'sm' | 'default'
 /**
- * `size='icon'` is the square 20px icon-only button — a chip field's trailing
- * affordance, a toast dismiss, a section-header action. It drops the text padding
- * the `sm`/`md` sizes carry and tightens the radius to `rounded-sm` (4px), which
- * reads correctly at this size where the base 5px does not. The box is deliberately
- * larger than every glyph it holds; that margin IS the button's padding, since the
- * glyph is sized at the call site rather than here.
- *
- * Glyphs also draw one step thinner than the 1.55 the icon set ships, so a lone
- * icon reads as a secondary affordance rather than a piece of UI text. CSS wins
- * over the SVG's own `stroke-width` attribute, so this reaches every stroked icon
- * without touching the icon components — including the few that ship at 2.
- *
- * Compose it with `quiet` (the usual choice) or `ghost` (where the surrounding
- * surface owns the hover) — those pairings also pick up the muted icon color.
- *
- * @example <Button variant='quiet' size='icon' aria-label='Dismiss'><X className='size-[16px]' /></Button>
+ * An interface icon, a provider's mark, `sim` for the Sim logo case (L207), or an avatar: a
+ * person's photo (full radius) or an organization's logo (logo radius) at icon size (L145).
  */
-const buttonVariants = cva(
-  'inline-flex items-center justify-center transition-colors disabled:pointer-events-none disabled:opacity-70 outline-hidden focus:outline-hidden focus-visible:outline-hidden rounded-[5px]',
-  {
-    variants: {
-      variant: {
-        default:
-          'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)] bg-[var(--surface-4)] hover-hover:bg-[var(--surface-6)] border border-[var(--border)] hover-hover:border-[var(--border-1)] dark:hover-hover:bg-[var(--surface-5)]',
-        active:
-          'bg-[var(--surface-5)] hover-hover:bg-[var(--surface-6)] text-[var(--text-primary)] hover-hover:text-[var(--text-primary)] border border-[var(--border-1)] hover-hover:border-[var(--border-1)] dark:hover-hover:bg-[var(--border-1)]',
-        '3d': 'text-[var(--text-tertiary)] border-t border-l border-r border-[var(--border-1)] shadow-[0_2px_0_0_var(--border-1)] hover-hover:shadow-[0_4px_0_0_var(--border-1)] transition-[transform,box-shadow,color] hover-hover:-translate-y-0.5 hover-hover:text-[var(--text-primary)]',
-        outline:
-          'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)] border border-[var(--text-muted)] bg-transparent hover-hover:border-[var(--text-secondary)]',
-        primary:
-          'bg-[var(--text-primary)] text-[var(--text-inverse)] hover-hover:text-[var(--text-inverse)] hover-hover:bg-[var(--text-body)] dark:bg-white dark:text-[var(--bg)] dark:hover-hover:bg-[var(--text-secondary)] dark:hover-hover:text-[var(--bg)]',
-        destructive:
-          'bg-[var(--text-error)] text-white hover-hover:text-white hover-hover:brightness-106',
-        secondary: 'bg-[var(--brand-secondary)] text-[var(--text-primary)]',
-        tertiary:
-          'bg-[var(--brand-accent)] text-[var(--text-inverse)] hover-hover:text-[var(--text-inverse)] hover-hover:bg-[var(--brand-accent-hover)] dark:bg-[var(--brand-accent)] dark:hover-hover:bg-[var(--brand-accent-hover)] dark:text-[var(--text-inverse)] dark:hover-hover:text-[var(--text-inverse)]',
-        ghost: 'text-[var(--text-secondary)] hover-hover:text-[var(--text-primary)]',
-        subtle:
-          'text-[var(--text-body)] hover-hover:text-[var(--text-body)] hover-hover:bg-[var(--surface-4)]',
-        'ghost-secondary': 'text-[var(--text-muted)] hover-hover:text-[var(--text-primary)]',
-        quiet: 'text-[var(--text-secondary)] hover-hover:bg-[var(--surface-active)]',
-      },
-      size: {
-        sm: 'px-1.5 py-1 text-[length:11px]',
-        md: 'px-2 py-1.5 text-[length:12px]',
-        icon: 'size-[20px] rounded-sm p-0 [&_svg]:[stroke-width:1.25]',
-      },
-      iconPadding: {
-        sm: 'p-1',
-        md: 'p-1.5',
-      },
-    },
-    compoundVariants: [
-      /**
-       * A lone glyph is icon content, not text, so the neutral icon buttons paint
-       * with `--text-icon-muted` rather than the variant's text color. Scoped to
-       * the neutral variants: the filled ones (`primary`, `destructive`, …) carry
-       * inverse text that must keep winning over their own surface.
-       */
-      { size: 'icon', variant: 'quiet', className: 'text-[var(--text-icon-muted)]' },
-      { size: 'icon', variant: 'ghost', className: 'text-[var(--text-icon-muted)]' },
-    ],
-    defaultVariants: {
-      variant: 'default',
-      size: 'md',
-    },
-  }
-)
+export type ButtonIcon =
+  | IconName
+  | { providerId: string }
+  | 'sim'
+  | { avatar: string; src?: string; organization?: boolean }
 
-export interface ButtonProps
-  extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
-  /** Reserves a 44px mobile hit target while preserving the button's visible size. */
-  mobileCompact?: boolean
-  /**
-   * Symmetric padding for icon actions whose content or layout determines their size.
-   * Preserves the selected size's typography, corner radius and icon stroke.
-   * Omit for the standard size padding, including the fixed `size='icon'` treatment.
-   * @example <Button variant='ghost' iconPadding='sm' aria-label='Copy'><Clipboard /></Button>
-   */
-  iconPadding?: VariantProps<typeof buttonVariants>['iconPadding']
+interface ButtonBase {
+  size?: ButtonSize
+  /** Rounded ends, for the composer's controls (L309). */
+  shape?: 'round'
+  iconLeft?: ButtonIcon
+  iconRight?: IconName
+  /** Navigates instead of acting: a same-origin path or an absolute URL (opened in a new tab). */
+  href?: string
+  /** Opens a same-origin `href` in a new tab too, as "Open in new tab" does (L186). */
+  target?: '_blank'
+  /** Marks the current page or the open item. */
+  selected?: boolean
+  disabled?: boolean
+  /** Why a disabled button is unavailable, in the shared tooltip for pointer and keyboard. */
+  disabledReason?: string
+  submit?: boolean
+  onClick?: MouseEventHandler<HTMLButtonElement>
+  /** Menu entries behind a "…" that replaces the button's right edge on hover, and on a secondary click (L121, L185). */
+  options?: readonly MenuAction[] | (() => readonly MenuAction[])
+  /** A state in the options slot: options-on-hover > loading/unread > pinned (L197). */
+  indicator?: 'pinned' | 'loading' | 'unread'
+  /** Removes the item: the left icon turns into × on hover, or with `removeAt: 'end'` a × always sits at the right (L311, L535). */
+  onRemove?: () => void
+  removeAt?: 'icon' | 'end'
+  /** Names the action when several identical buttons sit side by side. */
+  'aria-label'?: string
 }
 
-const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, iconPadding, mobileCompact, ...props }, ref) => {
+/** Only the default (quiet) button may fill its row; a shadow-border button never does (L143). */
+type ButtonWidth =
+  | { variant?: 'default'; width?: 'wrap' | 'full' }
+  | { variant: Exclude<ButtonVariant, 'default'>; width?: 'wrap' }
+
+/** A visible label, or an icon-only button named by `label`. */
+type ButtonLabel =
+  | { children: string; label?: never }
+  | { children?: never; label: string; iconLeft: ButtonIcon }
+
+export type ButtonProps = ButtonBase & ButtonWidth & ButtonLabel
+
+function ButtonIconMark({ icon }: { icon: ButtonIcon }) {
+  if (icon === 'sim') return <Icon name='I113' />
+  if (typeof icon === 'string') return <Icon name={icon} />
+  if ('avatar' in icon)
     return (
-      <MobileTouchTarget enabled={Boolean(mobileCompact)}>
-        <button
-          ref={ref}
-          className={cn(
-            buttonVariants({ variant, size, iconPadding }),
-            mobileCompact && mobileTouchTargetClass,
-            className
-          )}
-          {...props}
-        />
-      </MobileTouchTarget>
+      <Avatar
+        name={icon.avatar}
+        src={icon.src}
+        organization={icon.organization}
+        size='inline'
+        decorative
+      />
     )
-  }
-)
+  return <Icon providerId={icon.providerId} />
+}
 
-Button.displayName = 'Button'
+function Indicator({ kind }: { kind: 'pinned' | 'loading' | 'unread' }) {
+  if (kind === 'loading') return <Spinner />
+  if (kind === 'unread') return <span className={styles.unread} aria-label='Unread' role='img' />
+  return <Icon name='I131' label='Pinned' />
+}
 
-export { Button }
+const NESTED_IN_SMALL = { nested: 'sm' } as const
+
+/**
+ * Nests the Buttons inside it in a small control's end, as an email chip's ×: a size below small,
+ * inset `--inset-control-nested` on every side, as a row's options button sits in a row (L311, L445).
+ */
+export function NestedInSmallControl({ children }: { children: ReactNode }) {
+  return <ButtonSlot.Provider value={NESTED_IN_SMALL}>{children}</ButtonSlot.Provider>
+}
+
+/**
+ * The one button of the design system (docs/platform-brief.md L121). Every action, row, nav
+ * destination and icon control is a Button; its look comes only from these props and the token
+ * registry (`styles/system.css`), never from the caller.
+ */
+export function Button({
+  children,
+  label,
+  variant = 'default',
+  width = 'wrap',
+  size = 'default',
+  shape,
+  iconLeft,
+  iconRight,
+  href,
+  target,
+  selected,
+  disabled,
+  disabledReason,
+  submit,
+  onClick,
+  options,
+  indicator,
+  onRemove,
+  removeAt = 'icon',
+  'aria-label': ariaLabel,
+}: ButtonProps): ReactNode {
+  const slot = useContext(ButtonSlot)
+  const insideTooltip = useContext(TooltipScope)
+  const name = children ?? label ?? ''
+  const showLabel = children !== undefined
+  const hasSlot = Boolean(options || indicator || onRemove)
+  const content = (
+    <>
+      {iconLeft && (
+        <span className={styles.icon}>
+          <ButtonIconMark icon={iconLeft} />
+        </span>
+      )}
+      {showLabel && (
+        <span className={styles.label}>
+          <OverflowText text={name}>{name}</OverflowText>
+        </span>
+      )}
+      {iconRight && (
+        <span className={styles.icon}>
+          <Icon name={iconRight} />
+        </span>
+      )}
+    </>
+  )
+  const element =
+    slot?.render ??
+    (href ? (
+      isAbsoluteHref(href) || target === '_blank' ? (
+        <a href={href} target='_blank' rel='noopener noreferrer'>
+          {content}
+        </a>
+      ) : (
+        <Link href={href} aria-current={selected ? 'page' : undefined} />
+      )
+    ) : undefined)
+  const button = useRender({
+    defaultTagName: 'button',
+    render: element,
+    props: {
+      type: element ? undefined : submit ? 'submit' : 'button',
+      className: styles.button,
+      'data-variant': variant,
+      'data-size': size,
+      'data-width': width,
+      'data-shape': shape,
+      'data-icon-only': showLabel ? undefined : '',
+      'data-solid': slot?.solid || undefined,
+      'data-nested': slot?.nested || undefined,
+      'data-removable': onRemove && removeAt === 'icon' ? '' : undefined,
+      // A disabled button's explanation makes its tooltip host the focus stop, which takes its name
+      // from this label, so a text button names itself here too.
+      'aria-label': ariaLabel ?? (showLabel && !(disabled && disabledReason) ? undefined : name),
+      'aria-pressed': !href && !slot && selected !== undefined ? selected : undefined,
+      disabled,
+      onClick,
+      children: content,
+    },
+  })
+  // An icon-only button shows its name on hover and focus; the name is already its accessible
+  // label, so the tip is visual only. A tooltip around the button says more and wins.
+  const explained =
+    disabled && disabledReason ? (
+      <Tooltip label={disabledReason} disabledControl>
+        {button}
+      </Tooltip>
+    ) : !showLabel && !hasSlot && !insideTooltip ? (
+      <Tooltip label={name} visualOnly>
+        {button}
+      </Tooltip>
+    ) : (
+      button
+    )
+  // A trigger's own content never reads the slot it was given.
+  const frame = slot ? (
+    <ButtonSlot.Provider value={null}>{explained}</ButtonSlot.Provider>
+  ) : (
+    explained
+  )
+  if (!hasSlot) return frame
+  const framed = (
+    <span
+      className={styles.frame}
+      data-width={width}
+      data-size={size}
+      data-slot={options || indicator || (onRemove && removeAt === 'end') ? '' : undefined}
+    >
+      {frame}
+      {onRemove && removeAt === 'icon' && (
+        <button
+          type='button'
+          className={styles.removeIcon}
+          aria-label={`Remove ${name}`}
+          onClick={onRemove}
+        >
+          <Icon name='I105' />
+        </button>
+      )}
+      {(options || indicator || (onRemove && removeAt === 'end')) && (
+        <span className={styles.slot}>
+          {indicator && (
+            <span className={styles.indicator} data-hide-on-hover={options ? '' : undefined}>
+              <Indicator kind={indicator} />
+            </span>
+          )}
+          {options && (
+            <span className={styles.options}>
+              <Menu label={`Actions for ${name}`} icon='I108' actions={options} />
+            </span>
+          )}
+          {onRemove && removeAt === 'end' && (
+            <button
+              type='button'
+              className={styles.removeEnd}
+              aria-label={`Remove ${name}`}
+              onClick={onRemove}
+            >
+              <Icon name='I105' />
+            </button>
+          )}
+        </span>
+      )}
+    </span>
+  )
+  if (!options) return framed
+  return (
+    <ContextMenu label={`Actions for ${name}`} actions={options}>
+      {framed}
+    </ContextMenu>
+  )
+}

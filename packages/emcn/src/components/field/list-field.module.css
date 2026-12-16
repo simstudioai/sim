@@ -1,0 +1,40 @@
+.groups,
+.group,
+.items {
+  display: grid;
+  min-inline-size: 0;
+}
+.groups {
+  gap: var(--gap-form);
+}
+.group {
+  gap: var(--gap-icon);
+}
+.group h3 {
+  color: var(--color-text-muted);
+}
+.items {
+  gap: var(--gap-icon);
+  padding-inline-start: var(--size-icon);
+  list-style: disc;
+}
+.item {
+  padding-inline-start: var(--gap-item);
+  overflow-wrap: anywhere;
+}
+.item::marker {
+  color: var(--color-text-muted);
+}
+.viewport {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+  max-block-size: var(--size-popover);
+}
+.copy {
+  display: grid;
+  gap: var(--gap-item);
+}
+.description {
+  color: var(--color-text-muted);
+}

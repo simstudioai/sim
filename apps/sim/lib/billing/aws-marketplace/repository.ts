@@ -630,7 +630,10 @@ export async function saveLicenseContact(
   return license
 }
 
-/** Organizations the user owns or administers, which are the ones a license may be linked to. */
+/**
+ * Teams the user owns or administers, which are the ones a license may be linked to. A personal
+ * organization bills its owner personally and cannot hold a license.
+ */
 export async function listAdministeredOrganizations(
   userId: string
 ): Promise<Array<{ id: string; name: string }>> {
@@ -638,7 +641,13 @@ export async function listAdministeredOrganizations(
     .select({ id: organization.id, name: organization.name })
     .from(member)
     .innerJoin(organization, eq(member.organizationId, organization.id))
-    .where(and(eq(member.userId, userId), inArray(member.role, ['owner', 'admin'])))
+    .where(
+      and(
+        eq(member.userId, userId),
+        inArray(member.role, ['owner', 'admin']),
+        eq(organization.kind, 'team')
+      )
+    )
     .orderBy(asc(organization.name))
 }
 
@@ -768,13 +777,14 @@ export async function paysForSelfServePlan(
   return Boolean(row)
 }
 
-export async function organizationExists(tx: DbTransaction, organizationId: string) {
+/** The organization's kind, or null when it does not exist. */
+export async function getOrganizationKind(tx: DbTransaction, organizationId: string) {
   const [row] = await tx
-    .select({ id: organization.id })
+    .select({ kind: organization.kind })
     .from(organization)
     .where(eq(organization.id, organizationId))
     .limit(1)
-  return Boolean(row)
+  return row?.kind ?? null
 }
 
 /** Who linked a license to which organization, for the team's provisioning notice. */

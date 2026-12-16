@@ -1,8 +1,8 @@
 import { v2SetPrimarySsoProviderContract } from '@/lib/api/contracts/v2/sso'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
-import { setPrimarySsoProvider } from '@/lib/auth/sso/application/set-primary-provider'
+import { ssoSettingsOperations } from '@/ee/sso/lib/application/operations'
+import { setPrimarySsoProvider } from '@/ee/sso/lib/application/set-primary-provider'
 
 export const POST = defineV2JsonRoute({
   contract: v2SetPrimarySsoProviderContract,

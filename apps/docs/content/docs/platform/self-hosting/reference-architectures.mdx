@@ -3,8 +3,8 @@ title: Reference architectures
 description: What you provision on AWS, Azure, or GCP before installing the Helm chart
 ---
 
-import { Tab, Tabs } from '@/components/ui/tabs'
-import { Callout } from '@/components/ui/callout'
+import { Tab, Tabs } from '@sim/emcn-docs/tabs'
+import { Callout } from '@sim/emcn-docs/callout'
 
 The Helm chart installs Sim's workloads; it does not create cloud resources. Provision the cluster, database, object storage, networking, and secrets first, then follow [Kubernetes](/platform/self-hosting/kubernetes). There is no official Terraform module: call the chart from your infrastructure code, for example with Terraform's `helm_release` and a pinned `version`.
 

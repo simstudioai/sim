@@ -197,79 +197,6 @@ try {
       : await webkit.connect(webkitEndpoint, { timeout: 180_000 })
   const feedbackBrowser = browser
   await check(
-    'Section permalinks copy the full URL and preserve native link navigation',
-    async () => {
-      const context = await feedbackBrowser.newContext({
-        permissions: ['clipboard-read', 'clipboard-write'],
-        viewport: { width: 1440, height: 900 },
-      })
-      try {
-        const page = await context.newPage()
-        await open(page, '/files/editor?view=reference')
-        const formatting = page.locator('#formatting-text').getByRole('link')
-        await formatting.click()
-        const first = new URL('/files/editor?view=reference#formatting-text', target).href
-        await expect(page).toHaveURL(first)
-        await expect(formatting).toHaveAccessibleName('Link copied')
-        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(first)
-
-        const tables = page.locator('#tables').getByRole('link')
-        await tables.focus()
-        await page.keyboard.press('Enter')
-        const second = new URL('/files/editor?view=reference#tables', target).href
-        await expect(page).toHaveURL(second)
-        await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(second)
-        const [newTab] = await Promise.all([
-          context.waitForEvent('page', { timeout: 10_000 }),
-          page
-            .locator('#code-blocks')
-            .getByRole('link')
-            .click({ modifiers: ['ControlOrMeta'] }),
-        ])
-        await newTab.waitForLoadState('domcontentloaded')
-        await expect(newTab).toHaveURL(
-          new URL('/files/editor?view=reference#code-blocks', target).href
-        )
-        await newTab.close()
-        await page.bringToFront()
-        await expect(page).toHaveURL(second)
-        expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(second)
-        await page.screenshot({ path: join(directory, 'section-permalink.png') })
-      } finally {
-        await context.close()
-      }
-    },
-    engine === 'webkit'
-      ? 'Playwright WebKit cannot grant clipboard read/write permissions; Chromium verifies native clipboard contents.'
-      : undefined
-  )
-  await check('Section permalink navigation survives an unavailable clipboard', async () => {
-    const context = await feedbackBrowser.newContext()
-    try {
-      await context.addInitScript(() => {
-        Object.defineProperty(navigator, 'clipboard', { value: undefined })
-      })
-      const page = await context.newPage()
-      await open(page, '/files/editor')
-      const link = page.locator('#formatting-text').getByRole('link')
-      await link.click()
-      await expect(page).toHaveURL(new URL('/files/editor#formatting-text', target).href)
-      await expect(link).toHaveAccessibleName('Could not copy. Copy the link from the address bar.')
-      await expect(page.getByRole('status').filter({ hasText: 'Could not copy.' })).toBeVisible()
-      await page.screenshot({ path: join(directory, 'section-permalink-copy-unavailable.png') })
-      await page
-        .getByRole('navigation', { name: 'Page navigation', exact: true })
-        .getByRole('link', { name: 'Previous Files', exact: true })
-        .click()
-      await expect(page).toHaveURL(new URL('/files', target).href)
-      await expect(
-        page.getByRole('link', { name: 'Could not copy. Copy the link from the address bar.' })
-      ).toHaveCount(0)
-    } finally {
-      await context.close()
-    }
-  })
-  await check(
     'Compact page outline dismisses with Escape and preserves new-tab clicks',
     async () => {
       for (const width of [390, 1100]) {
@@ -847,9 +774,7 @@ try {
             await expect(trigger).toBeFocused()
             await trigger.press('Enter')
             await expect(viewer).toBeVisible()
-            await page
-              .locator('.docs-portal[data-state="open"][aria-hidden="true"]')
-              .click({ position: { x: 1, y: 1 } })
+            await page.mouse.click(1, 1)
             await expect(viewer).toHaveCount(0)
             await expect(trigger).toBeFocused()
             await trigger.press('Enter')
@@ -900,9 +825,7 @@ try {
           await expect(trigger).toBeFocused()
           await trigger.press('Enter')
           await expect(viewer).toBeVisible()
-          await page
-            .locator('.docs-portal[data-state="open"][aria-hidden="true"]')
-            .click({ position: { x: 1, y: 1 } })
+          await page.mouse.click(1, 1)
           await expect(viewer).toHaveCount(0)
           await expect(trigger).toBeFocused()
           await trigger.press('Enter')
@@ -1188,6 +1111,12 @@ try {
         const page = await languageContext.newPage()
         try {
           await open(page, '/mcp/overview')
+          const initial = page.getByRole('tab', { name: 'Claude Code', exact: true })
+          await initial.focus()
+          await page.keyboard.press('ArrowRight')
+          const next = page.getByRole('tab', { name: 'Claude', exact: true })
+          await expect(next).toBeFocused()
+          await expect(next).toHaveAttribute('aria-selected', 'true')
           for (const label of ['Claude Code', 'VS Code']) {
             const tab = page.getByRole('tab', { name: label, exact: true })
             await tab.click()

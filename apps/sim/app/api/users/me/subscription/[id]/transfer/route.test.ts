@@ -58,16 +58,18 @@ function makeRequest(body: unknown, id = 'sub-1') {
 describe('POST /api/users/me/subscription/[id]/transfer', () => {
   beforeEach(() => {
     resetDbChainMock()
-    authMockFns.mockGetSession.mockResolvedValue(
-      createSession({
+    authMockFns.mockGetSession.mockResolvedValue({
+      ...createSession({
         userId: 'user-1',
         email: 'owner@example.com',
         name: 'Owner',
-      })
-    )
+      }),
+      session: { id: 'session-1' },
+    })
   })
 
   it('rejects transfers for non-organization subscriptions', async () => {
+    dbChainMockFns.limit.mockResolvedValueOnce([{ role: 'owner' }])
     dbChainMockFns.for.mockResolvedValueOnce([
       { id: 'sub-1', referenceId: 'user-1', plan: 'pro', status: 'active' },
     ])

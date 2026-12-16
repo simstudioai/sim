@@ -1,5 +1,5 @@
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isTeam } from '@/lib/billing/plan-helpers'
 import type { DbTransaction } from '@/lib/db/types'
 

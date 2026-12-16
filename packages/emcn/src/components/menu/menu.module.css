@@ -1,0 +1,64 @@
+.menu {
+  min-inline-size: 0;
+}
+.menuItem {
+  display: flex;
+  align-items: center;
+}
+
+/* Every menu has one width (L203); a long label wraps rather than widening it. */
+.menu {
+  composes: popup from "./popup.shared.module.css";
+  inline-size: var(--size-menu);
+}
+.menu[data-searchable] {
+  max-block-size: min(var(--available-height), var(--size-popover));
+}
+.menuItem {
+  composes: item from "./popup.shared.module.css";
+}
+/* A row is a default button: hover fills it and its icon keeps the one muted ink (L293, L295). Only a
+ * destructive or accent row, which recolors its text on hover, recolors its icon with it. */
+.menuItem:is([data-destructive-quiet], [data-accent]):not(:disabled, [data-disabled]):is(
+  :hover,
+  [data-highlighted]
+)
+svg {
+  color: inherit;
+}
+/* A destructive row rests like any other and turns red on hover in a destructive button's paint (L123, L475).
+ * Its hover names the shared row hover's own states, so it outranks that rule in any stylesheet order. */
+.menuItem[data-destructive-quiet]:not(:disabled, [data-disabled]):is(
+    [data-highlighted],
+    :hover:not([role="option"])
+  ) {
+  background: var(--color-destructive-hover);
+  color: var(--color-destructive);
+}
+/* An accent row rests like any other and turns Sim blue on hover, as a destructive row turns red (L209). */
+.menuItem[data-accent]:not(:disabled, [data-disabled]):is(
+    [data-highlighted],
+    :hover:not([role="option"])
+  ) {
+  background: var(--color-accent-hover);
+  color: var(--color-accent);
+}
+.contextTrigger {
+  display: grid;
+  min-inline-size: 0;
+}
+.menuItem[data-popup-open]:not(:disabled, [data-disabled], [aria-disabled="true"]),
+.menu[data-navigating]
+  .menuItem[tabindex="0"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+  background: var(--color-subtle);
+}
+.trailing {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: end;
+}
+
+.separator {
+  composes: separator from "./popup.shared.module.css";
+}

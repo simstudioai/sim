@@ -5,23 +5,22 @@ import { vi } from 'vitest'
  *
  * Every function is a bare `vi.fn()` (resolves `undefined`). The lock acquirers therefore behave
  * as instant no-op locks, which is what nearly every consumer wants; set return values for the
- * lookups (`getUserOrganization`, `isSoleOwnerOfPaidOrganization`, …) per test.
+ * lookups (`isSoleOwnerOfPaidOrganization`, …) per test. Membership reads live in
+ * `organization-membership-read.mock`.
  *
  * @example
  * ```ts
  * import { organizationMembershipMockFns } from '@sim/testing/mocks/organization-membership.mock'
  *
- * organizationMembershipMockFns.mockGetUserOrganization.mockResolvedValue({
- *   organizationId: 'org-1', role: 'owner', memberId: 'member-1',
+ * organizationMembershipMockFns.mockIsSoleOwnerOfPaidOrganization.mockResolvedValue({
+ *   isBlocker: false,
  * })
  * ```
  */
 export const organizationMembershipMockFns = {
-  mockAcquireUserBillingIdentityLock: vi.fn(),
-  mockAcquireOrganizationMutationLock: vi.fn(),
   mockAcquireOrgMembershipLock: vi.fn(),
   mockAcquireOrganizationUserMutationLocks: vi.fn(),
-  mockGetOrgMemberIds: vi.fn(),
+  mockAcquireOrganizationJoinLocksTx: vi.fn(),
   mockBlockOrgMembers: vi.fn(),
   mockUnblockOrgMembers: vi.fn(),
   mockRestoreUserProSubscription: vi.fn(),
@@ -32,17 +31,15 @@ export const organizationMembershipMockFns = {
   mockGetOrganizationTransferCredentialDependencies: vi.fn(),
   mockTransferUserBetweenOrganizations: vi.fn(),
   mockRemoveUserFromOrganization: vi.fn(),
+  mockTransferOwnershipAndLeave: vi.fn(),
   mockRemoveExternalUserFromOrganizationWorkspaces: vi.fn(),
   mockTransferOrganizationOwnership: vi.fn(),
   mockIsSoleOwnerOfPaidOrganization: vi.fn(),
-  mockGetUserOrganization: vi.fn(),
   mockEnsureUserInOrganization: vi.fn(),
-  mockAddUserToOrganization: vi.fn(),
 }
 
 /**
- * Static mock module for `@/lib/billing/organizations/membership`, including its re-exported
- * `WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR` constant with its real value.
+ * Static mock module for `@/lib/billing/organizations/membership`.
  *
  * @example
  * ```ts
@@ -50,15 +47,10 @@ export const organizationMembershipMockFns = {
  * ```
  */
 export const organizationMembershipMock = {
-  WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR:
-    'Cannot remove the workspace billing account. Please reassign billing first.',
-  acquireUserBillingIdentityLock: organizationMembershipMockFns.mockAcquireUserBillingIdentityLock,
-  acquireOrganizationMutationLock:
-    organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
   acquireOrgMembershipLock: organizationMembershipMockFns.mockAcquireOrgMembershipLock,
   acquireOrganizationUserMutationLocks:
     organizationMembershipMockFns.mockAcquireOrganizationUserMutationLocks,
-  getOrgMemberIds: organizationMembershipMockFns.mockGetOrgMemberIds,
+  acquireOrganizationJoinLocksTx: organizationMembershipMockFns.mockAcquireOrganizationJoinLocksTx,
   blockOrgMembers: organizationMembershipMockFns.mockBlockOrgMembers,
   unblockOrgMembers: organizationMembershipMockFns.mockUnblockOrgMembers,
   restoreUserProSubscription: organizationMembershipMockFns.mockRestoreUserProSubscription,
@@ -74,11 +66,10 @@ export const organizationMembershipMock = {
   transferUserBetweenOrganizations:
     organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
   removeUserFromOrganization: organizationMembershipMockFns.mockRemoveUserFromOrganization,
+  transferOwnershipAndLeave: organizationMembershipMockFns.mockTransferOwnershipAndLeave,
   removeExternalUserFromOrganizationWorkspaces:
     organizationMembershipMockFns.mockRemoveExternalUserFromOrganizationWorkspaces,
   transferOrganizationOwnership: organizationMembershipMockFns.mockTransferOrganizationOwnership,
   isSoleOwnerOfPaidOrganization: organizationMembershipMockFns.mockIsSoleOwnerOfPaidOrganization,
-  getUserOrganization: organizationMembershipMockFns.mockGetUserOrganization,
   ensureUserInOrganization: organizationMembershipMockFns.mockEnsureUserInOrganization,
-  addUserToOrganization: organizationMembershipMockFns.mockAddUserToOrganization,
 }

@@ -5,6 +5,21 @@ import type {
   DesktopMeetingTrack,
 } from './index'
 
+/**
+ * How each phase of a recording reads wherever it is shown (the meeting window and the pill): its
+ * label and intent, and its elapsed time, which runs through a pause, holds once stopped, and is
+ * not shown while the transcript is saved.
+ */
+export const MEETING_PHASES: Record<
+  DesktopMeetingRecording['phase'],
+  { label: string; intent?: 'danger' | 'warning'; elapsed: 'running' | 'held' | null }
+> = {
+  recording: { label: 'Recording', intent: 'danger', elapsed: 'running' },
+  paused: { label: 'Paused', intent: 'warning', elapsed: 'running' },
+  saving: { label: 'Saving transcript', elapsed: null },
+  stopped: { label: 'Stopped', elapsed: 'held' },
+}
+
 /** Why a recording could not start or resume, where that is worth saying. */
 export const MEETING_REFUSALS: Partial<Record<DesktopMeetingRefusal, string>> = {
   recording_elsewhere: "You're recording on another Mac.",
@@ -38,7 +53,7 @@ export type MeetingRemedy =
   | { type: 'sign-in' }
   | { type: 'retry'; track: DesktopMeetingTrack }
 
-export interface MeetingMessage {
+interface MeetingMessage {
   text: string
   remedy?: MeetingRemedy
 }

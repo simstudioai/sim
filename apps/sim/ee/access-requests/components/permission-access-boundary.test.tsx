@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import { act, type ReactNode } from 'react'
+import { emcnMock } from '@sim/testing/mocks/emcn.mock'
 import { emcnIconsMock } from '@sim/testing/mocks/emcn-icons.mock'
 import { nextNavigationMock, nextNavigationMockFns } from '@sim/testing/mocks/next-navigation.mock'
 import { createRoot, type Root } from 'react-dom/client'
@@ -14,8 +15,8 @@ const { policy, discovery, protectedMount } = vi.hoisted(() => ({
 }))
 
 vi.mock('next/navigation', () => nextNavigationMock)
-vi.mock('@sim/emcn', () => ({
-  cn: (...values: string[]) => values.join(' '),
+vi.mock('@sim/emcn-legacy', () => ({
+  ...emcnMock,
   Chip: ({ children, onClick }: { children: ReactNode; onClick?: () => void }) => (
     <button type='button' onClick={onClick}>
       {children}
@@ -25,7 +26,7 @@ vi.mock('@sim/emcn', () => ({
     <a href={href}>{children}</a>
   ),
 }))
-vi.mock('@sim/emcn/icons', () => emcnIconsMock)
+vi.mock('@sim/emcn-legacy/icons', () => emcnIconsMock)
 vi.mock('@/ee/access-control/hooks/permission-groups', () => ({ useUserPermissionConfig: policy }))
 vi.mock('@/hooks/queries/access-requests', () => ({
   useDiscoverAccessRequests: discovery,

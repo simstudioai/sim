@@ -1,0 +1,24 @@
+.toolInput {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  min-inline-size: 0;
+}
+
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--spacing-app-icon);
+  block-size: var(--spacing-app-icon);
+  overflow: hidden;
+  border-radius: var(--radius-2);
+  background: var(--control-muted-fill);
+  color: var(--ui-ink);
+}
+
+.mark > svg {
+  inline-size: var(--spacing-10);
+  block-size: var(--spacing-10);
+}

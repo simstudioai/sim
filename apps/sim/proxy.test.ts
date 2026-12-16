@@ -2,8 +2,9 @@ import { resetEnvFlagsMock, setEnvFlags } from '@sim/testing'
 import { resetEnvMock, setEnv } from '@sim/testing/mocks/env.mock'
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { NextRequest } from 'next/server'
-import { afterAll, afterEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { deploymentAuthCookieName } from '@/lib/core/security/deployment'
+import { SHELL_PATH_HEADER, SHELL_SCOPE_HEADER } from '@/lib/navigation/shell-scope'
 import { config, proxy, resolveApiCorsPolicy } from '@/proxy'
 
 setEnv({
@@ -142,24 +143,26 @@ describe('proxy on the dedicated MCP host', () => {
     })
   }
 
-  it('answers the endpoint preflight with the API CORS policy', () => {
-    const response = proxy(mcpRequest('/mcp', 'OPTIONS'))
+  it('answers the endpoint preflight with the API CORS policy', async () => {
+    const response = await proxy(mcpRequest('/mcp', 'OPTIONS'))
     expect(response.status).toBe(204)
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://app.sim.test')
     expect(response.headers.get('Access-Control-Allow-Headers')).toContain('Authorization')
   })
 
-  it('serves nothing else on the MCP host', () => {
-    expect(proxy(mcpRequest('/login', 'GET')).status).toBe(404)
+  it('serves nothing else on the MCP host', async () => {
+    expect((await proxy(mcpRequest('/login', 'GET'))).status).toBe(404)
   })
 
   it.each(['', 'python-requests/2.32.3'])(
     'allows ownership verification with an automated user agent: %s',
-    (userAgent) => {
+    async (userAgent) => {
       const request = mcpRequest('/.well-known/openai-apps-challenge', 'GET')
       if (userAgent) request.headers.set('user-agent', userAgent)
-      expect(proxy(request).status).toBe(200)
-      expect(proxy(mcpRequest('/.well-known/openai-apps-challenge/other', 'GET')).status).toBe(404)
+      expect((await proxy(request)).status).toBe(200)
+      expect(
+        (await proxy(mcpRequest('/.well-known/openai-apps-challenge/other', 'GET'))).status
+      ).toBe(404)
     }
   )
 })
@@ -181,10 +184,10 @@ describe('proxy indexing policy', () => {
     '/credential-groups/enroll/example',
     '/f/example',
     '/chat/example',
-  ])('keeps Auth out of search results on every deployment: %s', (pathname) => {
+  ])('keeps Auth out of search results on every deployment: %s', async (pathname) => {
     for (const isHosted of [false, true]) {
       setEnvFlags({ isHosted })
-      expect(robotsTag(pathname)).toBe('noindex, nofollow')
+      expect(await robotsTag(pathname)).toBe('noindex, nofollow')
     }
   })
 })
@@ -248,6 +251,66 @@ describe('signed-in login with an OAuth authorize callback', () => {
       signedInLogin('/api/auth/oauth2/authorize?providerId=google-email&workspaceId=workspace-1')
     )
     expect(response.headers.get('location')).toBe('https://app.sim.test/home')
+  })
+})
+
+describe('signed-out product visit', () => {
+  const signedOutVisit = (pathname: string) =>
+    proxy(new NextRequest(`https://app.sim.test${pathname}`))
+
+  it('goes to sign-in and back to the page it asked for', async () => {
+    const response = await signedOutVisit('/o/sim/integrations/gmail?state=full')
+    expect(response.headers.get('location')).toBe(
+      'https://app.sim.test/login?callbackUrl=%2Fo%2Fsim%2Fintegrations%2Fgmail%3Fstate%3Dfull'
+    )
+  })
+
+  // The build inlines `process.env.SIM_PLATFORM_FIXTURES`; these stub the value each build inlines.
+  it('opens example data on a fixture build, which has no sign-in', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SIM_PLATFORM_FIXTURES', '1')
+    const response = await signedOutVisit('/o/sim/integrations/gmail?state=full')
+    expect(response.headers.get('location')).toBeNull()
+    expect(response.headers.get(`x-middleware-request-${SHELL_SCOPE_HEADER}`)).toBe('org:sim')
+  })
+
+  it('sends a normal build to sign-in', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SIM_PLATFORM_FIXTURES', '')
+    const response = await signedOutVisit('/o/sim/home')
+    expect(response.headers.get('location')).toContain('/login?callbackUrl=')
+  })
+})
+
+describe('proxy shell scope', () => {
+  const forwardedScope = async (pathname: string, sentScope?: string) => {
+    const headers = new Headers({ cookie: 'better-auth.session_token=session' })
+    if (sentScope) headers.set(SHELL_SCOPE_HEADER, sentScope)
+    const response = await proxy(new NextRequest(`https://app.sim.test${pathname}`, { headers }))
+    return response.headers.get(`x-middleware-request-${SHELL_SCOPE_HEADER}`)
+  }
+
+  it('names the organization or workspace a product page opens', async () => {
+    expect(await forwardedScope('/o/org-1/settings/members')).toBe('org:org-1')
+    expect(await forwardedScope('/workspace/ws-1/workflows')).toBe('workspace:ws-1')
+  })
+
+  it('never forwards a scope the client sent', async () => {
+    expect(await forwardedScope('/home', 'org:org-2')).toBeNull()
+    expect(await forwardedScope('/o/org-1/home', 'org:org-2')).toBe('org:org-1')
+  })
+
+  it('names the location the shell resolves, never one the client sent', async () => {
+    const headers = new Headers({
+      cookie: 'better-auth.session_token=session',
+      [SHELL_PATH_HEADER]: '/o/org-2/home',
+    })
+    const response = await proxy(
+      new NextRequest('https://app.sim.test/o/org-1/search?q=x', { headers })
+    )
+    expect(response.headers.get(`x-middleware-request-${SHELL_PATH_HEADER}`)).toBe(
+      '/o/org-1/search?q=x'
+    )
   })
 })
 

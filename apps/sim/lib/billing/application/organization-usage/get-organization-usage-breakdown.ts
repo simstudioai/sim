@@ -27,12 +27,8 @@ import {
   type InternalUsageLogSource,
   toBillingUsageLogSource,
 } from '@/lib/billing/usage-sources'
-import {
-  getProviderFromModel,
-  isAutoModel,
-  PROVIDER_DEFINITIONS,
-  SIM_AUTO_MODEL_ID,
-} from '@/providers/models'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
+import { getProviderFromModel, PROVIDER_DEFINITIONS } from '@/providers/models'
 
 export interface OrganizationUsageBreakdownInput {
   organizationId: string

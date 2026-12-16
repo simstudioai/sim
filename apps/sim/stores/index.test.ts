@@ -13,8 +13,9 @@ vi.mock('@/stores/reset-all-stores', () => {
   return { resetAllStores: mockResetAllStores }
 })
 
-import { desktopToolSession } from '@/app/workspace/[workspaceId]/home/hooks/desktop-tool-lifetimes'
-import { clearUserData, RECENT_IMPERSONATIONS_STORAGE_KEY } from '@/stores'
+import { RECENT_IMPERSONATIONS_STORAGE_KEY } from '@/lib/auth/browser-storage'
+import { desktopToolSession } from '@/hooks/mothership-chat/desktop-tool-lifetimes'
+import { clearUserData } from '@/stores'
 import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 expect(mockModuleLoaded).not.toHaveBeenCalled()
@@ -66,7 +67,7 @@ describe('clearUserData', () => {
     localStorage.setItem('sim-theme', 'dark')
     localStorage.setItem(RECENT_IMPERSONATIONS_STORAGE_KEY, '["user-a"]')
     localStorage.setItem('private-cache', 'remove-me')
-    sessionStorage.setItem('mothership-queue', 'private-queued-message')
+    sessionStorage.setItem('private-session-item', 'remove-me')
 
     const inMemoryResetSucceeded = await clearUserData()
 
@@ -76,7 +77,7 @@ describe('clearUserData', () => {
     expect(localStorage.getItem('sim-theme')).toBe('dark')
     expect(localStorage.getItem(RECENT_IMPERSONATIONS_STORAGE_KEY)).toBeNull()
     expect(localStorage.getItem('private-cache')).toBeNull()
-    expect(sessionStorage.getItem('mothership-queue')).toBeNull()
+    expect(sessionStorage.getItem('private-session-item')).toBeNull()
     let left = false
     useSettingsDirtyStore.getState().requestLeave(() => {
       left = true

@@ -10,9 +10,10 @@ import {
   authorizedWorkspaceUseCaseMockFns,
 } from '@sim/testing/mocks/authorized-workspace-use-case.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -24,6 +25,7 @@ vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
   authorizeAccessRequestAdministration: vi.fn(),
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock
@@ -41,7 +43,7 @@ import { accessRequestOperations } from '@/ee/access-requests/lib/application/op
 
 const mocks = {
   ...hoistedMocks,
-  lock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  lock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   audit: authorizedWorkspaceUseCaseMockFns.mockRecordProjectedUseCaseAuditEntries,
 }
 

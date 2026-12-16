@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LogoShell } from '@/components/logo-shell'
+import { LogoShell } from '@/app/_shell/logo-shell'
 import { InterfacesSupportFooter } from '@/app/(interfaces)/components/interfaces-shell/interfaces-support-footer'
 
 /**

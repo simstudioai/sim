@@ -70,13 +70,24 @@ const workspaceCreationPolicySchema = z.object({
 
 export type WorkspaceCreationPolicy = z.output<typeof workspaceCreationPolicySchema>
 
-export const listWorkspacesQuerySchema = z.object({
+const listWorkspacesQuerySchema = z.object({
   scope: workspaceScopeSchema.default('active'),
+  /**
+   * The organization the viewer is working in (the shell's), which the creation policy and a
+   * default workspace target in place of their landing organization. Membership is re-checked.
+   */
+  organizationId: z.string().min(1).optional(),
 })
 
 export type WorkspaceQueryScope = NonNullable<z.input<typeof listWorkspacesQuerySchema>['scope']>
 
-const createWorkspaceBodySchema = createWorkspaceInputSchema
+const createWorkspaceBodySchema = createWorkspaceInputSchema.extend({
+  /**
+   * The organization the creator is working in, which the creation policy targets in place of
+   * their landing organization. Membership is re-checked.
+   */
+  organizationId: z.string().min(1).optional(),
+})
 
 export const workspaceParamsSchema = z.object({
   id: z.string().min(1),
@@ -108,6 +119,7 @@ const workspaceUserSchema = z.object({
   isOrgAdmin: z.boolean(),
   isBilledAccount: z.boolean(),
 })
+export type WorkspaceUser = z.output<typeof workspaceUserSchema>
 
 const workspacePermissionsViewerSchema = z.object({
   userId: z.string(),
@@ -157,11 +169,6 @@ export const listWorkspacesContract = defineRouteContract({
        */
       pinnedWorkspaceIds: z.array(z.string()).default([]),
       creationPolicy: workspaceCreationPolicySchema.nullable(),
-      /**
-       * Set when the viewer has no workspace, cannot create one, and belongs to an
-       * organization whose surface can serve them instead of a blocked picker.
-       */
-      forwardOrganizationId: z.string().optional(),
     }),
   },
 })
@@ -355,23 +362,6 @@ export const getWorkspaceHostContextContract = defineRouteContract({
   },
 })
 
-const workspaceCreditAvailabilitySchema = z.object({
-  remainingDollars: z.number().nonnegative().nullable(),
-  scope: z.enum(['payer', 'member', 'workspace', 'effective']),
-})
-
-export type WorkspaceCreditAvailability = z.output<typeof workspaceCreditAvailabilitySchema>
-
-export const getWorkspaceCreditAvailabilityContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/workspaces/[id]/credit-availability',
-  params: workspaceParamsSchema,
-  response: {
-    mode: 'json',
-    schema: workspaceCreditAvailabilitySchema,
-  },
-})
-
 const workspaceUsageGateSchema = z.object({
   isExceeded: z.boolean(),
   message: z.string().min(1).nullable(),
@@ -465,6 +455,42 @@ export const getWorkspaceMembersContract = defineRouteContract({
     mode: 'json',
     schema: z.object({
       members: z.array(workspaceMemberSchema),
+    }),
+  },
+})
+
+const workspaceTeammateSchema = z.discriminatedUnion('kind', [
+  workspaceUserSchema.extend({ kind: z.literal('member') }),
+  z.object({
+    kind: z.literal('invitation'),
+    invitationId: z.string(),
+    email: z.string(),
+    permissionType: workspacePermissionSchema,
+    isExternal: z.boolean(),
+    /** Present only for a viewer who may manage the workspace: "Copy invite link" copies it. */
+    token: z.string().optional(),
+  }),
+])
+
+export type WorkspaceTeammate = z.output<typeof workspaceTeammateSchema>
+
+/**
+ * The workspace's members and pending invitations as one list, a page at a time: members by name,
+ * then invitations by address. `search` matches a name or an email address anywhere in it.
+ */
+export const listWorkspaceTeammatesContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workspaces/[id]/teammates',
+  params: workspaceParamsSchema,
+  query: z.object({
+    search: z.string().trim().max(320, 'Search cannot exceed 320 characters').optional(),
+    cursor: z.string().min(1).max(1024).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      teammates: z.array(workspaceTeammateSchema),
+      nextCursor: z.string().nullable(),
     }),
   },
 })

@@ -22,10 +22,9 @@ describe('package boundary command', () => {
         path.join(fixture, 'apps/docs/package.json'),
         JSON.stringify({ name: 'example-docs' })
       )
-      copyFileSync(
-        path.join(ROOT, 'scripts/check-monorepo-boundaries.ts'),
-        path.join(fixture, 'scripts/check-monorepo-boundaries.ts')
-      )
+      for (const script of ['check-monorepo-boundaries.ts', 'platform-product-routes.ts']) {
+        copyFileSync(path.join(ROOT, 'scripts', script), path.join(fixture, 'scripts', script))
+      }
       const cases = [
         ["import { value } from '@/lib/value'", false],
         ["import '@/lib/value'", false],
@@ -74,10 +73,9 @@ describe('package boundary command', () => {
       mkdirSync(path.join(fixture, 'apps'))
       mkdirSync(path.join(fixture, 'packages/workflow-code/src'), { recursive: true })
       mkdirSync(path.join(fixture, 'packages/other/src'), { recursive: true })
-      copyFileSync(
-        path.join(ROOT, 'scripts/check-monorepo-boundaries.ts'),
-        path.join(fixture, 'scripts/check-monorepo-boundaries.ts')
-      )
+      for (const script of ['check-monorepo-boundaries.ts', 'platform-product-routes.ts']) {
+        copyFileSync(path.join(ROOT, 'scripts', script), path.join(fixture, 'scripts', script))
+      }
       const source = 'packages/workflow-code/src/compile.ts'
       const cases = [
         ["import vm from 'vm'", source, false],
@@ -151,10 +149,9 @@ describe('package boundary command', () => {
       mkdirSync(path.join(fixture, 'scripts'))
       mkdirSync(path.join(fixture, 'packages'))
       mkdirSync(path.join(fixture, 'apps/sim/lib/widgets/application'), { recursive: true })
-      copyFileSync(
-        path.join(ROOT, 'scripts/check-monorepo-boundaries.ts'),
-        path.join(fixture, 'scripts/check-monorepo-boundaries.ts')
-      )
+      for (const script of ['check-monorepo-boundaries.ts', 'platform-product-routes.ts']) {
+        copyFileSync(path.join(ROOT, 'scripts', script), path.join(fixture, 'scripts', script))
+      }
       const useCase = 'apps/sim/lib/widgets/application/use-case.ts'
       const cases = [
         ["import { NextResponse } from 'next/server'", useCase, false],
@@ -208,4 +205,67 @@ describe('package boundary command', () => {
       rmSync(fixture, { recursive: true, force: true })
     }
   }, 30_000)
+
+  describe('Platform data seam', () => {
+    const LIB_FILE = 'apps/sim/app/(product)/_lib/data/widget.ts'
+
+    function withFixture(
+      run: (fixture: string, audit: () => ReturnType<typeof spawnSync>) => void
+    ) {
+      const fixture = mkdtempSync(path.join(ROOT, 'node_modules/.boundary-audit-'))
+      try {
+        mkdirSync(path.join(fixture, 'scripts'))
+        mkdirSync(path.join(fixture, 'packages'))
+        mkdirSync(path.join(fixture, path.dirname(LIB_FILE)), { recursive: true })
+        for (const script of ['check-monorepo-boundaries.ts', 'platform-product-routes.ts']) {
+          copyFileSync(path.join(ROOT, 'scripts', script), path.join(fixture, 'scripts', script))
+        }
+        run(fixture, () =>
+          spawnSync('bun', [path.join(fixture, 'scripts/check-monorepo-boundaries.ts')], {
+            cwd: fixture,
+            encoding: 'utf8',
+          })
+        )
+      } finally {
+        rmSync(fixture, { recursive: true, force: true })
+      }
+    }
+
+    it('keeps app/(product)/_lib from reaching a product route at runtime', () => {
+      withFixture((fixture, audit) => {
+        const cases = [
+          ["import { Row } from '@/app/(product)/o/[organizationId]/home/row'", false],
+          ["export { Row } from '../../workspace/row'", false],
+          ["const row = import('@/app/(product)/_components/row')", false],
+          ["import { value } from '@/app/(product)/_lib/data/value'", true],
+          ["import { useWidgets } from '@/hooks/queries/widgets'", true],
+          ["import { Row } from '@/app/(site)/row'", true],
+        ] as const
+        for (const [source, allowed] of cases) {
+          writeFileSync(path.join(fixture, LIB_FILE), `${source}\n`)
+          const result = audit()
+          expect.soft(result.status, `${source}\n${result.stderr}`).toBe(allowed ? 0 : 1)
+          if (!allowed) expect.soft(result.stderr).toContain(`${LIB_FILE}:1`)
+        }
+      })
+    })
+
+    it('keeps app/(product)/_lib from taking a view type from a product route', () => {
+      withFixture((fixture, audit) => {
+        const cases = [
+          ["import type { Row } from '@/app/(product)/_components/model'", false],
+          ["import { type Row } from '@/app/(product)/_components/model'", false],
+          ["type Row = import('@/app/(product)/_components/model').Row", false],
+          ["export type { Row } from '../../o/model'", false],
+          ["import type { Row } from '@/app/(product)/_lib/data/models/shell'", true],
+        ] as const
+        for (const [source, allowed] of cases) {
+          writeFileSync(path.join(fixture, LIB_FILE), `${source}\n`)
+          const result = audit()
+          expect.soft(result.status, `${source}\n${result.stderr}`).toBe(allowed ? 0 : 1)
+          if (!allowed) expect.soft(result.stderr).toContain(`${LIB_FILE}:1`)
+        }
+      })
+    })
+  })
 })

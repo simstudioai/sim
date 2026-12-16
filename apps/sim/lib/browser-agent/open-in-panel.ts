@@ -5,8 +5,7 @@
  *
  * Rendering components (markdown links, chips) can't reach the chat's
  * resource state directly, so the request travels as a window CustomEvent;
- * the chat hook owns the panel resource and subscribes via
- * {@link onOpenInBrowserPanel}.
+ * the chat surface that owns the panel resource subscribes to it.
  *
  * OAuth/credential links must NOT go through here: the panel's browser runs
  * on its own partition (not signed in to Sim) and is an embedded user agent
@@ -21,9 +20,17 @@ interface OpenInBrowserPanelDetail {
   url: string
 }
 
+/** Chat surfaces mounted now that host a browser panel; with none, a link opens as a link. */
+let panelHosts = 0
+
 /** True when a click on this href should divert into the embedded panel. */
 export function shouldOpenInBrowserPanel(href: string | undefined): href is string {
-  return Boolean(href) && /^https?:\/\//i.test(href as string) && isBrowserAgentEnabled()
+  return (
+    panelHosts > 0 &&
+    typeof href === 'string' &&
+    /^https?:\/\//i.test(href) &&
+    isBrowserAgentEnabled()
+  )
 }
 
 /** Requests the chat surface to open the panel on this URL (fire-and-forget). */
@@ -36,11 +43,15 @@ export function openInBrowserPanel(url: string): void {
 /** Subscribes the chat surface to panel-open requests; returns an unsubscribe. */
 export function onOpenInBrowserPanel(callback: (url: string) => void): () => void {
   const listener = (event: Event) => {
-    const url = (event as CustomEvent<OpenInBrowserPanelDetail>).detail?.url
-    if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
-      callback(url)
-    }
+    if (!(event instanceof CustomEvent)) return
+    const detail: unknown = event.detail
+    const url = detail && typeof detail === 'object' && 'url' in detail ? detail.url : undefined
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) callback(url)
   }
   window.addEventListener(OPEN_IN_BROWSER_PANEL_EVENT, listener)
-  return () => window.removeEventListener(OPEN_IN_BROWSER_PANEL_EVENT, listener)
+  panelHosts++
+  return () => {
+    panelHosts--
+    window.removeEventListener(OPEN_IN_BROWSER_PANEL_EVENT, listener)
+  }
 }

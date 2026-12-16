@@ -10,12 +10,13 @@ import {
   scrollFadeClass,
   Tooltip,
   useScrollEdges,
-} from '@sim/emcn'
-import { ArrowUp, Paperclip, StopFilled, X } from '@sim/emcn/icons'
+} from '@sim/emcn-legacy'
+import { ArrowUp, Paperclip, StopFilled, X } from '@sim/emcn-legacy/icons'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { MAX_CHAT_FILES } from '@/lib/api/contracts/chats'
-import { formatFileSize, resolveFileType } from '@/lib/uploads/utils/file'
+import { resolveFileType } from '@/lib/uploads/utils/file'
+import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { CHAT_ACCEPT_ATTRIBUTE } from '@/lib/uploads/utils/validation'
 import { PublicChatActionButton } from '@/app/(interfaces)/chat/components/input/public-chat-action-button'
 import { CHAT_MAX_ATTACHMENT_BYTES } from '@/app/(interfaces)/chat/constants'

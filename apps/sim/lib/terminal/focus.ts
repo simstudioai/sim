@@ -22,8 +22,9 @@ export function requestTerminalFocus(terminalId: string): void {
 /** Subscribes the terminal panel to focus requests; returns an unsubscribe. */
 export function onTerminalFocusRequest(callback: (terminalId: string) => void): () => void {
   const listener = (event: Event) => {
-    const terminalId = (event as CustomEvent<TerminalFocusDetail>).detail?.terminalId
-    if (typeof terminalId === 'string' && terminalId) callback(terminalId)
+    if (!(event instanceof CustomEvent)) return
+    const detail: Partial<TerminalFocusDetail> | null = event.detail
+    if (typeof detail?.terminalId === 'string' && detail.terminalId) callback(detail.terminalId)
   }
   window.addEventListener(TERMINAL_FOCUS_EVENT, listener)
   return () => window.removeEventListener(TERMINAL_FOCUS_EVENT, listener)

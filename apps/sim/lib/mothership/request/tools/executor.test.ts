@@ -81,10 +81,6 @@ vi.mock('@/lib/mothership/request/tools/workflow-context', () => ({
   applyCreateWorkflowOutputToContext: vi.fn(),
 }))
 
-vi.mock('@/lib/mothership/chat/delegation', () => ({
-  mintDelegationToken: async () => 'local-cli-budget-fixture',
-}))
-
 const {
   mockCompleteAsyncToolCall: completeAsyncToolCall,
   mockCompletePendingAsyncToolCall: completePendingAsyncToolCall,

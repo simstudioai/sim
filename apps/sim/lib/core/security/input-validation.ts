@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { evaluateUrl, isLiftableByVouching, policyDefersToAddress } from '@sim/security/egress'
 import { isIpLiteral, unwrapIpv6Brackets } from '@sim/security/ssrf'
+import { DATABRICKS_ALLOWED_HOST_SUFFIXES } from '@/lib/core/security/databricks-hosts'
 import {
   describeEgressDenial,
   type EgressProfile,
@@ -1312,26 +1313,6 @@ export function validateSalesforceInstanceUrl(
     allowBareSuffix: false,
   })
 }
-
-/**
- * Every production Databricks control-plane DNS zone. All but `.cloud.databricks.mil` mirror
- * `ALL_ENVS` in the Databricks SDK (`databricks/sdk/environments.py`); the DoD zone comes from the
- * Databricks AWS GovCloud docs. The SDK's `.dev.*`/`.staging.*` zones are internal and
- * deliberately omitted; the ones that are subdomains of a zone listed here (e.g.
- * `.staging.cloud.databricks.com`) match by suffix anyway. `.databricks.com` admits workspace
- * custom URLs (`acme.databricks.com`) and subsumes the AWS and GCP zones, which stay listed so
- * the rejection message names them.
- */
-const DATABRICKS_ALLOWED_HOST_SUFFIXES = [
-  '.cloud.databricks.com',
-  '.cloud.databricks.us',
-  '.cloud.databricks.mil',
-  '.gcp.databricks.com',
-  '.databricks.com',
-  '.azuredatabricks.net',
-  '.databricks.azure.us',
-  '.databricks.azure.cn',
-] as const
 
 /**
  * Validates a Databricks workspace host to prevent SSRF attacks.

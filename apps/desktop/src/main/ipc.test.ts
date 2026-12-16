@@ -318,7 +318,7 @@ describe('registerIpcHandlers', () => {
     })
     deps = {
       appOrigin: () => APP,
-      getExecutorDevice: () => null,
+      getExecutorDevice: async () => null,
       platform: 'darwin',
       osVersion: '15.0',
       allowHttpLocalhost: () => false,

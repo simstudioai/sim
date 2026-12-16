@@ -17,6 +17,7 @@ import { CLEANUP_CONFIG } from '@/lib/billing/cleanup-dispatcher'
 import {
   isOrganizationFeatureEntitled,
   isOrganizationOnEnterprisePlan,
+  organizationFeatureRefusal,
 } from '@/lib/billing/core/subscription'
 import { isBillingEnabled, isSessionPoliciesEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -136,9 +137,12 @@ export const updateOrganizationSessionPolicy = defineOrganizationConfigurationUs
     if (!(await isOrganizationFeatureEntitled(input.organizationId, isSessionPoliciesEnabled))) {
       throw new OrchestrationError(
         'forbidden',
-        isBillingEnabled
-          ? 'Session policies are available on Enterprise plans only'
-          : 'Session policies are disabled. Set ENTERPRISE_ENABLED or SESSION_POLICIES_ENABLED to enable them.'
+        await organizationFeatureRefusal(input.organizationId, {
+          feature: 'Session policies',
+          enterprise: 'Session policies are available on Enterprise plans only',
+          disabled:
+            'Session policies are disabled. Set ENTERPRISE_ENABLED or SESSION_POLICIES_ENABLED to enable them.',
+        })
       )
     }
     const [row] = await db
@@ -205,10 +209,13 @@ export const updateOrganizationDataRetention = defineOrganizationConfigurationUs
   operation: organizationConfigurationOperations.updateDataRetention,
   administratorError: 'Forbidden - Only organization owners and admins can update data retention',
   async execute({ input }: { input: DataRetentionInput }) {
-    if (isBillingEnabled && !(await isOrganizationOnEnterprisePlan(input.organizationId))) {
+    /** Without billing every team is entitled; a personal organization never is. */
+    if (!(await isOrganizationOnEnterprisePlan(input.organizationId))) {
       throw new OrchestrationError(
         'forbidden',
-        'Data Retention is available on Enterprise plans only'
+        isBillingEnabled
+          ? 'Data Retention is available on Enterprise plans only'
+          : 'Data Retention is available to teams only'
       )
     }
     const meetingsEnabled = await isMeetingsEnabled(input.organizationId)

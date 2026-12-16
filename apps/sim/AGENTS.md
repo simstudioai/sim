@@ -1,13 +1,14 @@
 # Sim App Scope
 
+Every frontend file follows [the frontend contract](app/(product)/AGENTS.md): the Platform routes, the EMCN packages, the desktop renderer and legacy screens. Build or review UI with `$implement-platform`, and write React with `$react-best-practices`.
+
 Applies to `apps/sim/**` on top of the root [AGENTS.md](/AGENTS.md), which holds the repo-wide rules. Before editing in an area, read its rule file under `.claude/rules/`:
 
 - API routes, contracts, route builders, boundary annotations, `requestJson`: `sim-api-contracts.md`
-- React Query hooks and server prefetch: `sim-queries.md`
 - `'use client'` server boundary, app/worker runtime env, feature folder layout: `sim-architecture.md`
-- Components, hooks, stores, imports: `sim-components.md`, `sim-hooks.md`, `sim-stores.md`, `sim-imports.md`
-- Styling and emcn chrome, UI copy, settings pages: `sim-styling.md`, `sim-ui-copy.md`, `sim-settings-pages.md`
-- URL state, list and menu order, caching: `sim-url-state.md`, `sim-list-ordering.md`, `sim-caching.md`
+- Imports: `sim-imports.md`
+- Every frontend file (UI, styling, copy, settings pages, EMCN): `frontend.md`, which loads the frontend contract
+- Caching: `sim-caching.md`
 - Tools, blocks, triggers: `sim-integrations.md`; isolated-vm sandbox worker: `sim-sandbox.md`
 - Anything that returns stored file, run-file, knowledge or table content to Chat: `sim-content-delivery.md`
 - Workflows and workspaces as code (workflow and workspace source, the workflow SDK, the Code tab): `sim-workflow-code.md`
@@ -19,7 +20,7 @@ For a common task, start from its skill (`.agents/skills/<name>/SKILL.md`):
 - New or migrated API route, tool command, or protected operation: `migrate-application-operation`, then `sim-api-contracts.md`; a `/api/v2` route also follows `v2-api-conventions`
 - Schema change or migration: `db-migrate`
 - Integration (tools, block, trigger): `add-integration`; a knowledge connector: `add-connector`
-- Feature flag: `add-feature-flag`; settings page: `add-settings-page`; table column type: `add-column-type`; model: `add-model`
+- Feature flag: `add-feature-flag`; a page, component or settings page: `implement-platform`; React hooks, queries, stores and URL state: `react-best-practices`; table column type: `add-column-type`; model: `add-model`
 
 <!-- BEGIN:nextjs-agent-rules -->
 

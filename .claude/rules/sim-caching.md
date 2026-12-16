@@ -20,7 +20,7 @@ than leaving them alone.
 
 | Shape | Key dies when | Right tool |
 | --- | --- | --- |
-| **Lifecycle map** — `activeStreams`, `pendingChildRuns`, `memoryStreams`, `handlerRegistry` | the tracked thing ends, and the code deletes it there | plain `Map`. No TTL, no ceiling. |
+| **Lifecycle map** — `activeStreams`, `fileDocRooms`, `pendingSubblockUpdates`, `fileDocMergeChains` | the tracked thing ends, and the code deletes it there | plain `Map`. No TTL, no ceiling. |
 | **TTL cache** — a remote read keyed by tenant (org id, user id, workspace id) | time passes | `LRUCache` |
 
 A lifecycle map's key space is unbounded and that is fine, because every key has a defined death.

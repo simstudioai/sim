@@ -24,7 +24,7 @@ import { inputFormatValueSchema } from '@/lib/workflows/input-format-schema'
 import { getUserPermissionConfig } from '@/ee/access-control/utils/permission-check'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveModelDefaults } from '@/providers/deployment-default-model'
-import { isAutoModel } from '@/providers/models'
+import { isAutoModel } from '@/providers/model-lookup'
 
 export interface CurationViewer {
   workspaceId: string

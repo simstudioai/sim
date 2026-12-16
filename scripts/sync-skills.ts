@@ -1,44 +1,23 @@
 /**
- * Generate the per-tool skill and rule projections from the canonical sources
- * so every supported agent surface stays aligned.
+ * Keep Claude Code's skill links pointed at the canonical skills, and validate
+ * the frontmatter of every skill and rule.
  *
- * Skills — canonical source of truth: `.agents/skills/<name>/SKILL.md`
- *   frontmatter: `name`, `description`, optional `argument-hint`; then the body.
- *
- *   Projection (generated — do not hand-edit):
- *   - `.claude/skills/<name>` — symlink to the complete canonical skill directory.
- *
- *   Cursor discovers `.agents/skills` directly, so it needs no projection.
- *   Deprecated `.claude/commands/<name>.md` and `.cursor/commands/<name>.md`
- *   projections are removed when syncing and treated as stale in check mode.
- *
- *   Claude receives the complete skill directory so bundled resources remain
- *   available.
- *
- * Rules — canonical source of truth: `.claude/rules/<name>.md`
- *   frontmatter: `description`, optional `paths` list; then the body. Claude
- *   reads these directly.
+ * Skills — canonical source of truth: `.agents/skills/<name>/SKILL.md`, the
+ *   cross-agent location Codex and other agents read directly.
+ *   frontmatter: `name` (equal to the directory), `description`; then the body.
  *
  *   Projection (generated — do not hand-edit):
- *   - `.cursor/rules/<name>.mdc` — same body under Cursor's frontmatter:
- *     `description`, and `globs` from `paths` or `alwaysApply: true` when the
- *     rule has none.
+ *   - `.claude/skills/<name>` — symlink to the complete canonical skill directory,
+ *     so Claude Code also gets the skill's bundled resources.
+ *
+ * Rules — `.claude/rules/<name>.md`, read by Claude Code directly.
+ *   frontmatter: `description`, optional `paths` list; then the body.
  *
  * Usage:
  *   bun run scripts/sync-skills.ts           # write projections
  *   bun run scripts/sync-skills.ts --check   # fail (exit 1) if any projection is stale
  */
-import {
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  readlink,
-  rm,
-  rmdir,
-  symlink,
-  writeFile,
-} from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, readlink, rm, symlink } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -46,10 +25,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(SCRIPT_DIR, '..')
 const CANONICAL_DIR = resolve(ROOT, '.agents/skills')
 const CLAUDE_SKILLS_DIR = resolve(ROOT, '.claude/skills')
-const LEGACY_CLAUDE_COMMANDS_DIR = resolve(ROOT, '.claude/commands')
-const LEGACY_CURSOR_COMMANDS_DIR = resolve(ROOT, '.cursor/commands')
 const CANONICAL_RULES_DIR = resolve(ROOT, '.claude/rules')
-const CURSOR_RULES_DIR = resolve(ROOT, '.cursor/rules')
 
 interface Skill {
   name: string
@@ -134,7 +110,7 @@ export function parseRule(name: string, raw: string): Rule {
   if (!description) throw new Error(`${name}: missing 'description' in frontmatter`)
   if (!isPlainYamlScalar(description)) {
     throw new Error(
-      `${name}: 'description' must be a plain YAML string (no leading quote or indicator, no ': ' or ' #', and not a bare boolean, null, number, or date) so both Claude and Cursor parse it`
+      `${name}: 'description' must be a plain YAML string (no leading quote or indicator, no ': ' or ' #', and not a bare boolean, null, number, or date) so every YAML reader parses it the same way`
     )
   }
   return { name, description, paths, body }
@@ -183,21 +159,6 @@ async function loadCanonicalRules(): Promise<Rule[]> {
   return rules
 }
 
-/** Render the Cursor `.mdc` projection of a canonical rule. */
-function renderCursorRule(rule: Rule): string {
-  const scope = rule.paths.length > 0 ? `globs: ${JSON.stringify(rule.paths)}` : 'alwaysApply: true'
-  return [
-    '---',
-    `description: ${JSON.stringify(rule.description)}`,
-    scope,
-    '---',
-    '',
-    `<!-- Generated from .claude/rules/${rule.name}.md by \`bun run skills:sync\`. Edit the source, not this file. -->`,
-    '',
-    rule.body,
-  ].join('\n')
-}
-
 /** Find generated Claude links whose canonical skill no longer exists. */
 async function findOrphanedClaudeLinks(expectedPaths: ReadonlySet<string>): Promise<string[]> {
   const entries = await readdir(CLAUDE_SKILLS_DIR, { withFileTypes: true }).catch(
@@ -239,10 +200,6 @@ async function main() {
       target: relative(dirname(path), resolve(CANONICAL_DIR, skill.name)),
     }
   })
-  const deprecatedTargets = skills.flatMap((skill) => [
-    resolve(LEGACY_CLAUDE_COMMANDS_DIR, `${skill.name}.md`),
-    resolve(LEGACY_CURSOR_COMMANDS_DIR, `${skill.name}.md`),
-  ])
 
   const stale: string[] = []
   const expectedClaudePaths = new Set(claudeLinks.map(({ path }) => path))
@@ -268,56 +225,18 @@ async function main() {
     if (!check) await rm(path)
   }
 
-  for (const path of deprecatedTargets) {
-    const current = await readFile(path, 'utf8').catch(() => null)
-    if (current === null) continue
-    stale.push(`${path.replace(`${ROOT}/`, '')} (deprecated)`)
-    if (!check) await rm(path)
-  }
-
   const rules = await loadCanonicalRules()
-  const expectedCursorRules = new Set<string>()
-  for (const rule of rules) {
-    const path = resolve(CURSOR_RULES_DIR, `${rule.name}.mdc`)
-    expectedCursorRules.add(path)
-    const rendered = renderCursorRule(rule)
-    const current = await readFile(path, 'utf8').catch(() => null)
-    if (current === rendered) continue
-    stale.push(path.replace(`${ROOT}/`, ''))
-    if (!check) {
-      await mkdir(dirname(path), { recursive: true })
-      await writeFile(path, rendered)
-    }
-  }
-  const cursorRuleFiles = await readdir(CURSOR_RULES_DIR).catch(() => [] as string[])
-  for (const file of cursorRuleFiles) {
-    if (!file.endsWith('.mdc')) continue
-    const path = resolve(CURSOR_RULES_DIR, file)
-    if (expectedCursorRules.has(path)) continue
-    stale.push(`${path.replace(`${ROOT}/`, '')} (orphaned)`)
-    if (!check) await rm(path)
-  }
-
-  if (!check) {
-    for (const path of [LEGACY_CLAUDE_COMMANDS_DIR, LEGACY_CURSOR_COMMANDS_DIR]) {
-      await rmdir(path).catch((error: unknown) => {
-        const code =
-          typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
-        if (code !== 'ENOENT' && code !== 'ENOTEMPTY') throw error
-      })
-    }
-  }
 
   if (check) {
     if (stale.length > 0) {
       console.error(
-        `✗ ${stale.length} skill/rule projection(s) are stale — run \`bun run skills:sync\`:\n` +
+        `✗ ${stale.length} skill link(s) are stale — run \`bun run skills:sync\`:\n` +
           stale.map((p) => `    ${p}`).join('\n')
       )
       process.exit(1)
     }
     console.log(
-      `✓ ${skills.length} canonical skills and ${rules.length} canonical rules available to Claude and Cursor`
+      `✓ ${skills.length} canonical skills linked for Claude; ${rules.length} rules valid`
     )
     return
   }
@@ -325,7 +244,7 @@ async function main() {
   console.log(
     stale.length === 0
       ? `✓ ${skills.length} skills and ${rules.length} rules already in sync — nothing to write`
-      : `✓ updated ${stale.length} surface(s) from ${skills.length} canonical skills and ${rules.length} canonical rules`
+      : `✓ updated ${stale.length} skill link(s) from ${skills.length} canonical skills; ${rules.length} rules valid`
   )
 }
 

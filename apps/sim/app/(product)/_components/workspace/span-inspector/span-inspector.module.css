@@ -1,0 +1,71 @@
+.inspector {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--gap-form);
+}
+.findable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--gap-form);
+}
+.heading {
+  overflow-wrap: anywhere;
+}
+.payload {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+}
+.payloadHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: var(--size-control-sm);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+}
+/* The copy action's ink meets the column's text edge, as the chat payload's does. */
+.payloadActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  margin-inline-end: calc(-1 * calc((var(--size-control-sm) - var(--size-icon)) / 2));
+}
+.body {
+  display: grid;
+  margin: 0;
+  color: var(--color-text);
+}
+/*
+ * One source line: its indent holds its width, and the rest wraps inside its own box with a further
+ * hang, so a long value never runs back to the payload's edge.
+ */
+.line {
+  display: flex;
+  min-inline-size: 0;
+}
+.indent {
+  flex: none;
+  white-space: pre;
+}
+.code {
+  min-inline-size: 0;
+  padding-inline-start: var(--size-icon);
+  text-indent: calc(-1 * var(--size-icon));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.more {
+  justify-self: start;
+}
+.code mark[data-search-match] {
+  background: var(--color-warning-soft);
+  color: inherit;
+}
+.code mark[data-current] {
+  background: var(--color-warning);
+  color: var(--color-background);
+}

@@ -12,7 +12,7 @@ import {
 } from '@sim/desktop-bridge'
 import { getDesktopBridge } from '@/lib/desktop'
 
-export type ResolvedDesktopTheme = 'system' | 'light' | 'dark'
+type ResolvedDesktopTheme = 'system' | 'light' | 'dark'
 
 export interface DesktopTerminalAppearance {
   theme: TerminalAppearanceTheme

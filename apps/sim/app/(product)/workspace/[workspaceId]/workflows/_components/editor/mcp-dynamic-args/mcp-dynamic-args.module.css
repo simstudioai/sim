@@ -1,0 +1,26 @@
+.params {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-field-stack);
+  min-inline-size: 0;
+}
+
+.param {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-field-label-gap);
+  min-inline-size: 0;
+}
+
+.label {
+  display: inline-flex;
+  align-items: baseline;
+  min-inline-size: 0;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+.note {
+  color: var(--ui-secondary);
+}

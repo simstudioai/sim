@@ -18,7 +18,7 @@ Boundary HTTP request and response shapes for all routes under `apps/sim/app/api
 
 ## Enforcement
 
-`bun run check:api-validation:strict` is the gate (it runs in `check:audits`): it enforces boundary policy, prints ratchet metrics (route Zod imports, route-local schema constructors, route `ZodError` references, client hook Zod imports), and fails on annotations with empty reasons. `check:api-validation` (non-strict) only fails when the non-Zod route count grows; every boundary ratchet, including the reason check, is strict-only, so always run the `:strict` variant.
+`bun run check:api-validation:strict` is the gate (it runs in `check:audits`): it enforces boundary policy, prints ratchet metrics (route Zod imports, route-local schema constructors, route `ZodError` references, client hook Zod imports), and fails on annotations with empty reasons.
 
 Whole-file allowlists for routes that legitimately import Zod for non-boundary reasons go through `INDIRECT_ZOD_ROUTES` in `scripts/check-api-validation-contracts.ts`, not per-line annotations.
 
@@ -38,7 +38,7 @@ Placement: the annotation must immediately precede the call or cast; up to three
 const response = await fetch(`/api/mothership/chat/stream?streamId=${streamId}`, { signal })
 ```
 
-```ts
+```ts illustrative
 // double-cast-allowed: legacy provider type lacks the discriminator field we need
 const provider = config as unknown as LegacyProvider
 ```
@@ -69,7 +69,7 @@ Routes never `import { z } from 'zod'` and never define route-local boundary sch
 
 ### Ordinary authorized JSON route
 
-```typescript
+```typescript illustrative
 export const PATCH = defineInternalJsonRoute({
   contract: renameWidgetContract,
   auth: internalSessionAuth,
@@ -92,7 +92,7 @@ Routes under `apps/sim/app/api/v1/**` use the shared middleware in `apps/sim/app
 
 ## Client boundary
 
-Every same-origin JSON call goes through `requestJson(contract, ...)` from `@/lib/api/client/request` instead of raw `fetch`. It parses params, query, body, and headers against the contract on the way out and validates the JSON response on the way back; callers always forward `signal`. Client code never imports `zod`. React Query hook patterns are in `.claude/rules/sim-queries.md`.
+Every same-origin JSON call goes through `requestJson(contract, ...)` from `@/lib/api/client/request` instead of raw `fetch`. It parses params, query, body, and headers against the contract on the way out and validates the JSON response on the way back; callers always forward `signal`. Client code never imports `zod`. React Query hook patterns are in `.agents/skills/react-best-practices/references/react-query.md`.
 
 ## Adding a boundary feature end-to-end
 

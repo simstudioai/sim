@@ -5,7 +5,11 @@ import { and, eq } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { lockCredentialForAdminWrite } from '@/lib/credentials/access'
-import { lockPersonalEnvMap, lockWorkspaceEnvMap } from '@/lib/credentials/env-locks'
+import {
+  lockPersonalEnvMap,
+  lockWorkspaceEnvMap,
+  writeWorkspaceEnvValuesTx,
+} from '@/lib/credentials/env-locks'
 import {
   createWorkspaceEnvCredentials,
   deletePersonalEnvCredentialForUser,
@@ -40,42 +44,28 @@ export async function setWorkspaceSecret(params: {
   const updatedAt = new Date()
 
   const created = await db.transaction(async (tx) => {
-    await lockWorkspaceEnvMap(tx, workspaceId)
-    if (
-      (await getUnwritableWorkspaceEnvKeys(tx, { workspaceId, envKeys: [name], userId })).length
-    ) {
-      throw new OrchestrationError(
-        'forbidden',
-        'Credential admin permission required for this secret'
-      )
-    }
-    const [row] = await tx
-      .select({
-        id: workspaceEnvironment.id,
-        variables: workspaceEnvironment.variables,
-        createdAt: workspaceEnvironment.createdAt,
-      })
-      .from(workspaceEnvironment)
-      .where(eq(workspaceEnvironment.workspaceId, workspaceId))
-      .limit(1)
-
-    const variables = { ...((row?.variables as Record<string, string> | null) ?? {}) }
-    const existed = Object.hasOwn(variables, name)
-    variables[name] = encrypted
-
-    await tx
-      .insert(workspaceEnvironment)
-      .values({
-        id: row?.id ?? generateId(),
-        workspaceId,
-        variables,
-        createdAt: row?.createdAt ?? updatedAt,
+    const previous = await writeWorkspaceEnvValuesTx(
+      tx,
+      workspaceId,
+      { [name]: encrypted },
+      {
         updatedAt,
-      })
-      .onConflictDoUpdate({
-        target: [workspaceEnvironment.workspaceId],
-        set: { variables, updatedAt },
-      })
+        assertWritable: async () => {
+          const unwritable = await getUnwritableWorkspaceEnvKeys(tx, {
+            workspaceId,
+            envKeys: [name],
+            userId,
+          })
+          if (unwritable.length > 0) {
+            throw new OrchestrationError(
+              'forbidden',
+              'Credential admin permission required for this secret'
+            )
+          }
+        },
+      }
+    )
+    const existed = Object.hasOwn(previous ?? {}, name)
 
     await createWorkspaceEnvCredentials({
       workspaceId,

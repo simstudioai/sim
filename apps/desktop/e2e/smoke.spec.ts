@@ -244,13 +244,18 @@ test.describe('desktop shell smoke', () => {
     await expect(window.locator('#status')).toBeHidden()
     await expect
       .poll(() =>
-        window.evaluate(async () => {
-          const fonts = await document.fonts.load('14px "Sim Auth Geist"')
+        window.locator('#title').evaluate(async (element) => {
+          const { fontFamily, fontSize, fontWeight } = getComputedStyle(element)
+          const fonts = await document.fonts.load(`${fontWeight} ${fontSize} ${fontFamily}`)
           return fonts.length > 0 && fonts.every((font) => font.status === 'loaded')
         })
       )
       .toBe(true)
     await expect(window.locator('#detail')).toHaveAttribute('role', 'status')
+    await window.screenshot({
+      path: test.info().outputPath('offline.png'),
+      animations: 'disabled',
+    })
   })
 
   test('offline title-bar geometry follows native fullscreen state across reloads', async ({
@@ -317,14 +322,19 @@ test.describe('desktop shell smoke', () => {
     await test.step('follows the app theme, not the system theme', async () => {
       await expect(prompt.locator('html')).toHaveClass('dark')
       await expect(prompt.locator('html')).toHaveCSS('color-scheme', 'dark')
-      await expect(prompt.locator('#dialog-message')).toHaveCSS('-webkit-font-smoothing', 'auto')
-      await expect(prompt.locator('#dialog-message')).toHaveCSS('font-weight', '400')
+      await expect(prompt.locator('#dialog-message')).toHaveCSS('color', 'rgb(230, 230, 230)')
+      await expect(prompt.locator('#dialog-message')).toHaveCSS(
+        '-webkit-font-smoothing',
+        'antialiased'
+      )
+      await expect(prompt.locator('#dialog-message')).toHaveCSS('font-weight', '425')
       await expect(prompt.locator('#dialog-message')).toHaveCSS('font-size', '14px')
       await window.evaluate(() => {
         document.documentElement.className = 'light'
       })
       await expect(prompt.locator('html')).toHaveClass('light')
       await expect(prompt.locator('html')).toHaveCSS('color-scheme', 'light')
+      await expect(prompt.locator('#dialog-message')).toHaveCSS('color', 'rgba(10, 10, 10, 0.8)')
     })
 
     await test.step('a long message keeps every button reachable', async () => {

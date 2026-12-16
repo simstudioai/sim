@@ -3,19 +3,19 @@ import { member, organization, type WorkspaceMode, workspace } from '@sim/db/sch
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { and, count, eq, isNull } from 'drizzle-orm'
-import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import {
   getOrganizationSubscription,
   getOrganizationSubscriptionsByIds,
 } from '@/lib/billing/core/billing'
 import {
+  payerOrganizationIdSql,
+  resolvePayerOrganizationId,
+} from '@/lib/billing/core/payer-organization'
+import {
   getHighestPrioritySubscription,
   getHighestPrioritySubscriptionsByUser,
 } from '@/lib/billing/core/plan'
-import {
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import type { PlanCategory } from '@/lib/billing/plan-helpers'
 import { getPlanType, isEnterprise, isMaxTier, isPro, isTeam } from '@/lib/billing/plan-helpers'
 import {
@@ -23,13 +23,13 @@ import {
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
+import { isFeatureEnabled } from '@/lib/core/config/feature-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import {
-  capabilityDeniedBy,
   capabilityRefusal,
   isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
-import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { isOrganizationPermissionRegimeActive } from '@/lib/permission-groups/resolve.server'
 import {
@@ -38,17 +38,6 @@ import {
 } from '@/lib/workspaces/policy-constants'
 
 const logger = createLogger('WorkspacePolicy')
-
-/** Permission only: quotas and subscription availability are enforced when a workspace is created. */
-export function canCreateOrganizationWorkspace(
-  role: OrganizationRole | null,
-  config: PermissionGroupConfig | null
-): boolean {
-  return (
-    organizationWorkspaceCreationRoleAllowed(role) &&
-    !capabilityDeniedBy('workspace.create', config)
-  )
-}
 
 function organizationWorkspaceCreationRoleAllowed(role: string | null | undefined): boolean {
   return Boolean(role) && (!isBillingEnabled || isOrgAdminRole(role))
@@ -280,20 +269,22 @@ export async function lockWorkspaceCreationContext(
     organizationIds: organizationId ? [organizationId] : [],
   })
   const currentMembership = await getUserOrganization(userId, tx)
+  /** A personal target is the personal regime: it may be someone else's, for a fork beside its source. */
+  const targetIsTeam =
+    organizationId !== null && (await resolvePayerOrganizationId(tx, organizationId)) !== null
   if (
     (currentMembership?.organizationId ?? null) !== observedOrganizationId ||
-    (organizationId !== null && currentMembership?.organizationId !== organizationId)
+    (targetIsTeam && currentMembership?.organizationId !== organizationId)
   ) {
     throw new WorkspaceCreationContextChangedError()
   }
+  /** Only a team organization grants workspaces to its members. */
+  if (grant && !targetIsTeam) throw new WorkspaceCreationContextChangedError()
 
   let billedAccountUserId = userId
-  if (organizationId) {
+  if (organizationId && targetIsTeam) {
     if (isBillingEnabled) {
-      if (
-        !currentMembership ||
-        (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership.role))
-      ) {
+      if (!grant && !organizationWorkspaceCreationRoleAllowed(currentMembership?.role)) {
         throw new WorkspaceCreationContextChangedError()
       }
       const currentSubscription = await getOrganizationSubscription(organizationId, {
@@ -352,6 +343,12 @@ interface GetWorkspaceCreationPolicyParams {
    * org, not whatever org the acting user happens to belong to.
    */
   pinOrganization?: boolean
+  /**
+   * The pinned organization comes from a source workspace the caller is already authorized on (a
+   * fork), so it may be someone else's personal organization. Anything else may only land in the
+   * caller's own personal organization.
+   */
+  pinnedToAuthorizedSource?: boolean
 }
 
 export function isOrganizationWorkspace(
@@ -560,23 +557,37 @@ export async function getWorkspaceCreationPolicy({
   userId,
   activeOrganizationId,
   pinOrganization = false,
+  pinnedToAuthorizedSource = false,
 }: GetWorkspaceCreationPolicyParams): Promise<WorkspaceCreationPolicy> {
   const membership = await getUserOrganization(userId)
-  const organizationId = pinOrganization
+  const requestedOrganizationId = pinOrganization
     ? (activeOrganizationId ?? null)
     : (activeOrganizationId ?? membership?.organizationId ?? null)
+  /**
+   * A personal organization is the personal regime, not an organization one: its workspaces are
+   * capped and billed to their creator exactly as personal workspaces, and land in it. A pinned
+   * request keeps the exact organization it names — a fork stays in its source's Project, so a
+   * collaborator's fork of someone's personal workspace lands beside it, billed to the
+   * collaborator, as it did when both were organization-less. While the
+   * `pause-personal-organizations` flag is on, a new workspace stays organization-less even for
+   * someone who holds one.
+   */
+  const requestedIsPersonal =
+    requestedOrganizationId !== null &&
+    (await resolvePayerOrganizationId(db, requestedOrganizationId)) === null
+  const personalOrganizationId = pinOrganization
+    ? requestedIsPersonal
+      ? requestedOrganizationId
+      : null
+    : membership?.kind === 'personal' && !(await isFeatureEnabled('pause-personal-organizations'))
+      ? membership.organizationId
+      : null
+  const organizationId = requestedIsPersonal ? null : requestedOrganizationId
+  /** A user holds one membership, so a role in any other organization does not exist. */
   const orgRole =
-    organizationId == null
-      ? undefined
-      : membership?.organizationId === organizationId
-        ? membership.role
-        : (
-            await db
-              .select({ role: member.role })
-              .from(member)
-              .where(and(eq(member.userId, userId), eq(member.organizationId, organizationId)))
-              .limit(1)
-          )[0]?.role
+    organizationId !== null && membership?.organizationId === organizationId
+      ? membership.role
+      : undefined
 
   /**
    * Resolved once here and returned on the policy, so the creation call that
@@ -610,7 +621,7 @@ export async function getWorkspaceCreationPolicy({
         canCreate: false,
         workspaceMode:
           organizationId === null ? WORKSPACE_MODE.PERSONAL : WORKSPACE_MODE.ORGANIZATION,
-        organizationId,
+        organizationId: organizationId ?? personalOrganizationId,
         billedAccountUserId:
           organizationId === null
             ? userId
@@ -627,7 +638,26 @@ export async function getWorkspaceCreationPolicy({
     }
   }
 
-  if (activeOrganizationId && !orgRole) {
+  if (
+    personalOrganizationId !== null &&
+    personalOrganizationId !== membership?.organizationId &&
+    !pinnedToAuthorizedSource
+  ) {
+    return {
+      canCreate: false,
+      workspaceMode: WORKSPACE_MODE.PERSONAL,
+      organizationId: personalOrganizationId,
+      billedAccountUserId: userId,
+      maxWorkspaces: null,
+      currentWorkspaceCount: 0,
+      reason: 'You can only create workspaces in your own organization.',
+      status: 403,
+      observedOrganizationId: membership?.organizationId ?? null,
+      governingPermissionGroupOrganizationId,
+    }
+  }
+
+  if (activeOrganizationId && organizationId && !orgRole) {
     const billedAccountUserId = await requireOrganizationOwnerId(activeOrganizationId)
 
     return {
@@ -680,7 +710,7 @@ export async function getWorkspaceCreationPolicy({
     return {
       canCreate: true,
       workspaceMode: WORKSPACE_MODE.PERSONAL,
-      organizationId: null,
+      organizationId: personalOrganizationId,
       billedAccountUserId: userId,
       maxWorkspaces: null,
       currentWorkspaceCount,
@@ -776,7 +806,7 @@ export async function getWorkspaceCreationPolicy({
     return {
       canCreate: false,
       workspaceMode: WORKSPACE_MODE.PERSONAL,
-      organizationId: null,
+      organizationId: personalOrganizationId,
       billedAccountUserId: userId,
       maxWorkspaces,
       currentWorkspaceCount,
@@ -790,7 +820,7 @@ export async function getWorkspaceCreationPolicy({
   return {
     canCreate: true,
     workspaceMode: WORKSPACE_MODE.PERSONAL,
-    organizationId: null,
+    organizationId: personalOrganizationId,
     billedAccountUserId: userId,
     maxWorkspaces,
     currentWorkspaceCount,
@@ -801,11 +831,14 @@ export async function getWorkspaceCreationPolicy({
   }
 }
 
+/** Personal workspaces the user owns: in no organization, or in their personal organization. */
 async function countNonOrganizationOwnedWorkspaces(userId: string): Promise<number> {
   const [result] = await db
     .select({ value: count() })
     .from(workspace)
-    .where(and(eq(workspace.ownerId, userId), isNull(workspace.organizationId)))
+    .where(
+      and(eq(workspace.ownerId, userId), isNull(payerOrganizationIdSql(workspace.organizationId)))
+    )
 
   return result?.value ?? 0
 }

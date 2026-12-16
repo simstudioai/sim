@@ -41,7 +41,6 @@ export const filesAuthorizationMockFns = {
  * ```
  */
 export const filesAuthorizationMock = {
-  FileAccessDeniedError: MockFileAccessDeniedError,
   verifyFileAccess: filesAuthorizationMockFns.mockVerifyFileAccess,
   verifyKBFileWriteAccess: filesAuthorizationMockFns.mockVerifyKBFileWriteAccess,
   assertToolFileAccess: filesAuthorizationMockFns.mockAssertToolFileAccess,

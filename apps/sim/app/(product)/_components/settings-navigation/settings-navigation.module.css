@@ -1,0 +1,28 @@
+.navHeading,
+.navigation p {
+  color: var(--color-text-muted);
+}
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--leading-base);
+}
+
+.group {
+  display: grid;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+
+.navHeading {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-control-sm);
+  padding-inline: var(--padding-control);
+}
+
+.result {
+  display: grid;
+  gap: var(--gap-item);
+  padding-inline: var(--padding-control);
+}

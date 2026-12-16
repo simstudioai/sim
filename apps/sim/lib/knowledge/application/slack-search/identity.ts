@@ -1,13 +1,8 @@
 import { db } from '@sim/db'
-import {
-  credential,
-  credentialGroup,
-  credentialGroupEnrollment,
-  member,
-  user,
-} from '@sim/db/schema'
+import { credential, credentialGroup, credentialGroupEnrollment, user } from '@sim/db/schema'
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
 import { LIVE_ENROLLMENT_STATUSES } from '@/lib/credential-groups/credentials'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 
 export class SlackSearchIdentityError extends Error {
   constructor(
@@ -43,12 +38,8 @@ export async function resolveSlackSearchMember(
   if (users.length === 0) throw new SlackSearchIdentityError('account_required')
   if (!users[0].emailVerified) throw new SlackSearchIdentityError('verify_email')
   const userId = users[0].id
-  const [membership] = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-    .limit(1)
-  if (!membership) throw new SlackSearchIdentityError('membership_required')
+  if (!(await getOrganizationMemberRole(organizationId, userId)))
+    throw new SlackSearchIdentityError('membership_required')
   const linked = await db
     .select({ subjectId: credential.providerSubjectId, userId: credentialGroupEnrollment.userId })
     .from(credential)

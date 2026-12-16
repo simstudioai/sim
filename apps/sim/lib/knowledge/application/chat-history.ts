@@ -16,13 +16,13 @@ import {
   defineAuthorizedOrganizationUseCase,
   type OrganizationUseCaseContext,
 } from '@/lib/core/application/authorized-organization-use-case'
+import { isChatEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { requireOrganizationSearchAvailable } from '@/lib/knowledge/access/availability'
 import { stripInteractiveCards } from '@/lib/knowledge/application/chat-citations'
 import { listMyChatHistoryOperation } from '@/lib/knowledge/application/chat-operations'
 import { type ConversationMode, conversationModeSelection } from '@/lib/mothership/chat/intent'
-import { requireOrganizationBuildPermission } from '@/lib/mothership/chat/organization-chats'
 import { isPlanModeEnabled } from '@/lib/mothership/feature-flags'
 import { isInboxTurn } from '@/lib/mothership/inbox/turns'
 import { organizationRoutes } from '@/lib/navigation/paths'
@@ -189,23 +189,15 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
           WHERE p.user_id = ${userId} AND p.entity_type = 'workspace'
             AND w.organization_id = ${organizationId} AND w.archived_at IS NULL`
     /**
-     * Only conversations the caller may open now, as chat reads decide it: agent and plan chats
-     * in the organization need Build, plan chats need Plan mode, and Assistant chats need neither.
+     * Only conversations the caller may open now, as chat reads decide it: agent and plan chats in
+     * the organization need the deployment to serve chat (this operation already requires
+     * `copilot.use`), plan chats need Plan mode, and Assistant chats need neither.
      */
-    const [canBuild, planEnabled] = await Promise.all([
-      requireOrganizationBuildPermission(context).then(
-        () => true,
-        (error: unknown) => {
-          if (error instanceof OrchestrationError && error.code === 'forbidden') return false
-          throw error
-        }
-      ),
-      isPlanModeEnabled(userId),
-    ])
+    const planEnabled = await isPlanModeEnabled(userId)
     const organizationModes: ConversationMode[] = [
       'assistant',
-      ...(canBuild ? (['agent'] as const) : []),
-      ...(canBuild && planEnabled ? (['plan'] as const) : []),
+      ...(isChatEnabled ? (['agent'] as const) : []),
+      ...(isChatEnabled && planEnabled ? (['plan'] as const) : []),
     ]
     const workspaceModes: ConversationMode[] = [
       'agent',
@@ -353,9 +345,7 @@ export const listMyChatHistory = defineAuthorizedOrganizationUseCase({
               : 'assistant'
         const path = chat.workspaceId
           ? `/workspace/${chat.workspaceId}/chat/${chat.id}`
-          : surface === 'assistant' || surface === 'search_mcp'
-            ? routes.searchChat(chat.id)
-            : routes.chat(chat.id)
+          : routes.chat(chat.id)
         const excerpt = answerExcerpt(row.answer)
         return [
           {

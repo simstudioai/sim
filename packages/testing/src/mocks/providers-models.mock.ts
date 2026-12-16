@@ -50,7 +50,6 @@ const RERANK_MODEL_PRICING: Record<string, MockRerankPricing> = {
  * - `getProviderDefaultModel` → `''`, `getBaseModelProviders` → `{}`;
  * - `findProviderFromModel` → `null`, `getProviderFromModel` → `'openai'` (matches
  *   `providers-utils.mock`; the real empty-catalog answer would be `'ollama'`);
- * - `isAutoModel` is the real check against `'sim-auto'`;
  * - `getMaxOutputTokensForModel` → `4096` (the real standard fallback);
  * - `getEmbeddingModelPricing` / `getRerankModelPricing` are real lookups in the copied constants;
  * - lookups (`getModelPricing`, `getModelCapabilities`, `getProviderIcon`, `getThinkingCapability`,
@@ -86,7 +85,6 @@ export const providersModelsMockFns = {
   ),
   mockIsModelDeprecated: vi.fn((_modelId: string | undefined | null): boolean => false),
   mockSuggestModelIdsForUnknownModel: vi.fn((_modelId: string, _limit?: number): string[] => []),
-  mockIsAutoModel: vi.fn((model: string): boolean => model.trim().toLowerCase() === 'sim-auto'),
   mockGetBaseModelProviders: vi.fn((): Record<string, string> => ({})),
   mockFindProviderFromModel: vi.fn((_model: string): string | null => null),
   mockGetProviderFromModel: vi.fn((_model: string): string => 'openai'),
@@ -145,7 +143,7 @@ export const providersModelsMockFns = {
  * Static mock module for `@/providers/models`. Covers every runtime export.
  *
  * Constants carry the real values (`INLINE_ATTACHMENT_MAX_BYTES` 10 MiB,
- * `LARGE_FILE_PATH_THRESHOLD_BYTES` 6 MiB, `SIM_AUTO_MODEL_ID`, `DYNAMIC_MODEL_PROVIDERS`, the
+ * `LARGE_FILE_PATH_THRESHOLD_BYTES` 6 MiB, `DYNAMIC_MODEL_PROVIDERS`, the
  * embedding/rerank pricing tables) except `PROVIDER_DEFINITIONS`, which is an empty mutable
  * object: a suite that needs a catalog spreads it in the factory
  * (`vi.mock('@/providers/models', () => ({ ...providersModelsMock, PROVIDER_DEFINITIONS: { … } }))`)
@@ -171,7 +169,6 @@ export const providersModelsMock = {
     'baseten',
     'vercel-ai-gateway',
   ] as const,
-  SIM_AUTO_MODEL_ID: 'sim-auto',
   EMBEDDING_MODEL_PRICING,
   RERANK_MODEL_PRICING,
   getProviderFileAttachment: providersModelsMockFns.mockGetProviderFileAttachment,
@@ -182,7 +179,6 @@ export const providersModelsMock = {
   getModelSunsetStatus: providersModelsMockFns.mockGetModelSunsetStatus,
   isModelDeprecated: providersModelsMockFns.mockIsModelDeprecated,
   suggestModelIdsForUnknownModel: providersModelsMockFns.mockSuggestModelIdsForUnknownModel,
-  isAutoModel: providersModelsMockFns.mockIsAutoModel,
   getBaseModelProviders: providersModelsMockFns.mockGetBaseModelProviders,
   findProviderFromModel: providersModelsMockFns.mockFindProviderFromModel,
   getProviderFromModel: providersModelsMockFns.mockGetProviderFromModel,

@@ -19,13 +19,6 @@ vi.mock('@/lib/mothership/application/settings-context', () => ({
 
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { startOrganizationAccountConnection } from '@/lib/credential-groups/application/organization-accounts'
-import {
-  getDataDrain,
-  listDataDrains,
-  runDataDrain,
-  testDataDrain,
-  updateDataDrain,
-} from '@/lib/data-drains/application/use-cases'
 import { settingsServerTool } from '@/lib/mothership/tools/server/settings'
 import { readOrganizationRoster } from '@/lib/organizations/application/member-roster'
 import { updateOrganizationMember } from '@/lib/organizations/application/members'
@@ -34,6 +27,13 @@ import {
   updateOrganizationSettings,
 } from '@/lib/organizations/application/settings'
 import { updateCurrentUserPreferences } from '@/lib/users/application/preferences'
+import {
+  getDataDrain,
+  listDataDrains,
+  runDataDrain,
+  testDataDrain,
+  updateDataDrain,
+} from '@/ee/data-drains/lib/application/use-cases'
 
 const searchAvailable = knowledgeAvailabilityMockFns.mockIsKnowledgeMemberAccessAvailable
 searchAvailable.mockResolvedValue(false)
@@ -157,6 +157,13 @@ describe('settings tool dispatch', () => {
     const result = await settingsServerTool.execute({ scope: 'account', action: 'list' })
     expect(JSON.stringify(result)).not.toContain('/settings/mothership')
     expect(JSON.stringify(result)).not.toContain('/settings/admin')
+  })
+
+  it('links account sections to product pages, never the retired account settings', async () => {
+    resolve.mockResolvedValue({ scope: 'account', organizationId: 'org', principal })
+    const result = await settingsServerTool.execute({ scope: 'account', action: 'list' })
+    expect(JSON.stringify(result)).not.toContain('/account/settings')
+    expect(JSON.stringify(result)).toContain('/workspace?redirect=api-keys')
   })
 
   it('pages roster metadata through the canonical organization authority and preserves refusals', async () => {

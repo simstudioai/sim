@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 const databaseUrl = readTestDatabaseUrl()
 
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
@@ -27,7 +27,9 @@ beforeAll(async () => {
   await connection.unsafe(`CREATE SCHEMA "${schemaName}"`)
   await connection.unsafe(`
     CREATE TABLE member (id text PRIMARY KEY, organization_id text, user_id text, role text);
-    CREATE TABLE organization (id text PRIMARY KEY, storage_used_bytes bigint NOT NULL);
+    CREATE TABLE organization (
+      id text PRIMARY KEY, storage_used_bytes bigint NOT NULL, kind text NOT NULL DEFAULT 'team'
+    );
     CREATE TABLE project (
       id text PRIMARY KEY, owner_id text NOT NULL,
       organization_id text REFERENCES organization(id) ON DELETE RESTRICT,

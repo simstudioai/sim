@@ -1,10 +1,10 @@
 import { type AuditActionType, type AuditResourceTypeValue, recordAudit } from '@sim/audit'
 import { resolvePrincipalAuditAttribution, type SessionPrincipal } from '@sim/auth/principal'
-import { getUserOrganization } from '@/lib/billing/organizations/membership'
 import type { OperationUseCase } from '@/lib/core/application'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { CredentialUserOperation } from '@/lib/credentials/application/operations'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import { refuseCapability } from '@/lib/permission-groups/capabilities'
 import { isOrganizationCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 

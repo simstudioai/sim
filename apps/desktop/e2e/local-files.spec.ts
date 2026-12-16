@@ -35,26 +35,32 @@ const PNG =
  * The Forget button stands in for Sim's chat-side folder removal, which has no settings UI.
  */
 const SETTINGS_SOURCE = `import { createRoot } from 'react-dom/client';
-import { ToastProvider } from '@sim/emcn';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime';
-import { PathParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
-import { Desktop } from '@/app/workspace/[workspaceId]/settings/components/desktop/desktop';
-import { FeatureFlagsProvider } from '@/app/workspace/[workspaceId]/providers/feature-flags-provider';
-import { SettingsHeaderProvider, SettingsHeaderShell } from '@/components/settings/settings-header';
-import { SettingsSectionProvider } from '@/components/settings/settings-panel';
-const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
+import { FeatureFlagsProvider } from '@/lib/core/config/feature-flags-context';
+import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface';
+import { NotificationSession, NotificationTray } from '@/app/(product)/_components/notification-tray/notification-tray';
+import DesktopSection from '@/app/(product)/o/[organizationId]/settings/_components/sections/desktop/desktop-section';
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope';
+const router = { bfcacheId: 'fixture', back: () => history.back(), forward: () => history.forward(), refresh: () => location.reload(), push: url => location.assign(url), replace: url => location.replace(url), prefetch: () => {} };
+const organization = { viewer: { canUseComputerUse: false } };
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const flags = { dashboards: false, 'workflow-tests': false, changelog: false, 'mothership-model-selector': false, 'mothership-plan-mode': false };
 createRoot(document.getElementById('settings')).render(
+  <QueryClientProvider client={queryClient}>
   <AppRouterContext.Provider value={router}>
-    <PathParamsContext.Provider value={{ workspaceId: 'fixture' }}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ToastProvider><SettingsHeaderProvider><SettingsHeaderShell><FeatureFlagsProvider flags={flags}>
-          <SettingsSectionProvider plane='workspace' section='desktop'><Desktop /></SettingsSectionProvider>
-        </FeatureFlagsProvider></SettingsHeaderShell></SettingsHeaderProvider></ToastProvider>
-      </QueryClientProvider>
-    </PathParamsContext.Provider>
+    <SurfaceScopeProvider routePrefix='/o/fixture-organization'>
+      <FeatureFlagsProvider flags={flags}>
+        <PlatformSurface theme='light' canvas>
+          <NotificationSession>
+            <DesktopSection organization={organization} subpath={[]} query={{}} />
+            <NotificationTray history={[]} navigate={url => location.assign(url)} />
+          </NotificationSession>
+        </PlatformSurface>
+      </FeatureFlagsProvider>
+    </SurfaceScopeProvider>
   </AppRouterContext.Provider>
+  </QueryClientProvider>
 );`
 
 const FIXTURE_PAGE = `<!doctype html><title>Local file fixture</title><link rel="stylesheet" href="/settings.css">
@@ -211,7 +217,10 @@ const test = base.extend<{ localFiles: LocalFilesFixture }>({
         args: { path: source, targetWorkspaceId: 'target-workspace' },
       },
     }
-    const settings = await bundleSimFixture({ source: SETTINGS_SOURCE }, { external: ['postgres'] })
+    const settings = await bundleSimFixture(
+      { source: SETTINGS_SOURCE },
+      { external: ['postgres'], product: true }
+    )
     const server = await serve(async (request, response, url) => {
       if (url.pathname === '/settings.js' || url.pathname === '/settings.css') {
         const script = url.pathname.endsWith('.js')
@@ -280,7 +289,9 @@ const test = base.extend<{ localFiles: LocalFilesFixture }>({
       const { app } = launched
       const window = await app.firstWindow()
       await focusFirstWindow(app)
-      await expect(window.getByRole('heading', { name: 'Local files', exact: true })).toBeVisible()
+      await expect(
+        window.getByRole('heading', { name: 'Local files', exact: true, level: 1 })
+      ).toBeVisible()
       const invoke = (request: DesktopLocalFileRequest) =>
         window.evaluate(async (input) => {
           const api = (globalThis as DesktopBridge).simDesktop

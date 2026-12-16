@@ -2,10 +2,7 @@ import { toRecord } from '@sim/utils/object'
 import { vi } from 'vitest'
 import {
   CREDIT_MULTIPLIER,
-  DEFAULT_ENTERPRISE_TIER_COST_LIMIT,
   DEFAULT_FREE_CREDITS,
-  DEFAULT_PRO_TIER_COST_LIMIT,
-  DEFAULT_TEAM_TIER_COST_LIMIT,
   getPlanPricing,
   getPlanWeeklyRefreshDollars,
   isEnterprise,
@@ -108,18 +105,6 @@ function hasUsableSubscriptionAccess(
 
 function getFreeTierLimit(): number {
   return DEFAULT_FREE_CREDITS
-}
-
-function getProTierLimit(): number {
-  return DEFAULT_PRO_TIER_COST_LIMIT
-}
-
-function getTeamTierLimitPerSeat(): number {
-  return DEFAULT_TEAM_TIER_COST_LIMIT
-}
-
-function getEnterpriseTierLimitPerSeat(): number {
-  return DEFAULT_ENTERPRISE_TIER_COST_LIMIT
 }
 
 function checkEnterprisePlan(subscription: SubscriptionLike | null | undefined): boolean {
@@ -277,9 +262,6 @@ export const billingSubscriptionUtilsMockFns = {
   mockHasUsableSubscriptionAccess: vi.fn(hasUsableSubscriptionAccess),
   mockGetFreeTierLimit: vi.fn(getFreeTierLimit),
   mockGetFreeTierAllowance: vi.fn(getFreeTierAllowance),
-  mockGetProTierLimit: vi.fn(getProTierLimit),
-  mockGetTeamTierLimitPerSeat: vi.fn(getTeamTierLimitPerSeat),
-  mockGetEnterpriseTierLimitPerSeat: vi.fn(getEnterpriseTierLimitPerSeat),
   mockCheckEnterprisePlan: vi.fn(checkEnterprisePlan),
   mockGetEffectiveSeats: vi.fn(getEffectiveSeats),
   mockCheckProPlan: vi.fn(checkProPlan),
@@ -318,9 +300,6 @@ export const billingSubscriptionUtilsMock = {
   hasUsableSubscriptionAccess: billingSubscriptionUtilsMockFns.mockHasUsableSubscriptionAccess,
   getFreeTierLimit: billingSubscriptionUtilsMockFns.mockGetFreeTierLimit,
   getFreeTierAllowance: billingSubscriptionUtilsMockFns.mockGetFreeTierAllowance,
-  getProTierLimit: billingSubscriptionUtilsMockFns.mockGetProTierLimit,
-  getTeamTierLimitPerSeat: billingSubscriptionUtilsMockFns.mockGetTeamTierLimitPerSeat,
-  getEnterpriseTierLimitPerSeat: billingSubscriptionUtilsMockFns.mockGetEnterpriseTierLimitPerSeat,
   checkEnterprisePlan: billingSubscriptionUtilsMockFns.mockCheckEnterprisePlan,
   getEffectiveSeats: billingSubscriptionUtilsMockFns.mockGetEffectiveSeats,
   checkProPlan: billingSubscriptionUtilsMockFns.mockCheckProPlan,

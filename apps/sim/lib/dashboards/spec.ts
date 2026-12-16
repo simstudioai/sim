@@ -28,11 +28,11 @@ const MAX_DASHBOARD_EMBED_SOURCE_BYTES = 32 * 1024
 const MAX_DASHBOARD_EMBED_BLOCKS = 12
 const DASHBOARD_SOURCE_TOO_LARGE = 'Dashboard source exceeds 128 KB'
 
-export const DASHBOARD_RANGES = ['1h', '24h', '7d', '30d', '90d'] as const
+const DASHBOARD_RANGES = ['1h', '24h', '7d', '30d', '90d'] as const
 export type DashboardRange = (typeof DASHBOARD_RANGES)[number]
 const rangeSchema = z.enum(DASHBOARD_RANGES)
 /** A relative preset, or fixed instants for a chart that must not slide with the clock. */
-export type DashboardTime = DashboardRange | DashboardTimeRange
+type DashboardTime = DashboardRange | DashboardTimeRange
 const timeSchema = z.union([
   rangeSchema,
   z
@@ -80,11 +80,11 @@ interface DashboardTable extends BlockBase {
 interface DashboardRow extends BlockBase {
   row: DashboardBlock[]
 }
-export interface DashboardTabs extends BlockBase {
+interface DashboardTabs extends BlockBase {
   tabs: Record<string, DashboardBlock[]>
 }
 export type DashboardDataBlock = DashboardStat | DashboardChart | DashboardTable
-export type DashboardBlock = DashboardText | DashboardDataBlock | DashboardRow | DashboardTabs
+type DashboardBlock = DashboardText | DashboardDataBlock | DashboardRow | DashboardTabs
 export interface DashboardSpec {
   title: string
   time?: DashboardTime
@@ -385,23 +385,6 @@ export function parseDashboardEmbed(content: string): ParseResult<DashboardEmbed
   } catch (error) {
     return { error: getErrorMessage(error, 'Invalid dashboard embed') }
   }
-}
-
-/** Every table a dashboard's data blocks read, for scoping refresh and fetch state. */
-export function dashboardTableIds(
-  blocks: readonly DashboardBlock[],
-  defaults: DashboardSource | undefined
-): Set<string> {
-  const ids = new Set<string>()
-  const visit = (children: readonly DashboardBlock[]) => {
-    for (const block of children) {
-      if ('row' in block) visit(block.row)
-      else if ('tabs' in block) Object.values(block.tabs).forEach(visit)
-      else if (!('text' in block)) ids.add(resolveDashboardSource(defaults, block.source).tableId)
-    }
-  }
-  visit(blocks)
-  return ids
 }
 
 export function dashboardSelection(source: ResolvedDashboardSource): AnalyticsSelection {

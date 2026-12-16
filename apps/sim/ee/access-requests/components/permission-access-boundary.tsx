@@ -1,14 +1,14 @@
 'use client'
 
 import { type ReactNode, useMemo } from 'react'
-import { Chip } from '@sim/emcn'
+import { Chip } from '@sim/emcn-legacy'
 import { useParams, useRouter } from 'next/navigation'
 import { EmptyState } from '@/components/empty-state/empty-state'
+import { FilesEmptyState } from '@/components/resource/components/resource-empty-state/files-empty-state'
+import { KnowledgeEmptyState } from '@/components/resource/components/resource-empty-state/knowledge-empty-state'
+import { TablesEmptyState } from '@/components/resource/components/resource-empty-state/tables-empty-state'
 import { isApiClientError } from '@/lib/api/client/errors'
 import type { BooleanPermissionGroupConfigKey } from '@/lib/permission-groups/features'
-import { FilesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/files-empty-state'
-import { KnowledgeEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/knowledge-empty-state'
-import { TablesEmptyState } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state/tables-empty-state'
 import { useUserPermissionConfig } from '@/ee/access-control/hooks/permission-groups'
 import { RequestAccessAction } from '@/ee/access-requests/components/request-access-action'
 import { useDiscoverAccessRequests } from '@/hooks/queries/access-requests'
@@ -17,7 +17,7 @@ import { workspaceFeatureDiscoveryQuery } from '@/hooks/queries/utils/access-req
 const PERMISSION_POLICY_REFRESH_INTERVAL = 30_000
 
 /** Safe feature metadata shared by navigation and access-required pages. */
-export function useWorkspaceAccessRequestFeatures() {
+function useWorkspaceAccessRequestFeatures() {
   const params = useParams()
   const workspaceId = typeof params?.workspaceId === 'string' ? params.workspaceId : ''
   const discovery = useDiscoverAccessRequests(

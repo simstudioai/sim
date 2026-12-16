@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@sim/utils/errors'
-import { truncate } from '@sim/utils/string'
+import { escapeHtml, truncate } from '@sim/utils/string'
 import { JSON_SCHEMA, load } from 'js-yaml'
 import { Marked } from 'marked'
 import { z } from 'zod'
@@ -198,14 +198,6 @@ const accordionItemsSchema = z
 
 const FENCE_OPEN = /^```(\S*)[ \t]*(.*)$/
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-}
-
 /**
  * A parser of this module's own, not the `marked` singleton: the rich editor's Markdown engine
  * registers tokenizers on the singleton that this renderer has no output for.
@@ -226,7 +218,7 @@ function renderInlineMarkdown(text: string): string {
 }
 
 const SIM_RESOURCE_ROUTES: Record<string, (workspaceId: string, id: string) => string> = {
-  workflow: (workspaceId, id) => `/workspace/${workspaceId}/w/${id}`,
+  workflow: (workspaceId, id) => `/workspace/${workspaceId}/workflows/${id}`,
   table: (workspaceId, id) => `/workspace/${workspaceId}/tables/${id}`,
   knowledge: (workspaceId, id) => `/workspace/${workspaceId}/knowledge/${id}`,
 }

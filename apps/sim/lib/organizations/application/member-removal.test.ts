@@ -96,6 +96,7 @@ describe('organization member removal', () => {
       organizationId: 'org',
       memberId: 'member-id',
       actorUserId: 'actor',
+      actor: { type: 'user', userId: 'actor' },
       onError: 'throw',
     })
     expect(mocks.seats).toHaveBeenCalledWith({
@@ -134,6 +135,7 @@ describe('organization member removal', () => {
       memberId: 'member-id',
       spareSessionId: 'live-session',
       actorUserId: 'actor',
+      actor: { type: 'user', userId: 'actor' },
       onError: 'throw',
     })
     expect(mocks.active).toHaveBeenCalledWith(null)
@@ -143,7 +145,12 @@ describe('organization member removal', () => {
     'Cannot remove the workspace billing account. Please reassign billing first.',
   ])('preserves lifecycle refusal %s', async (error) => {
     target()
-    mocks.remove.mockResolvedValueOnce({ success: false, error, stoppedRuns: [] })
+    mocks.remove.mockResolvedValueOnce({
+      success: false,
+      error,
+      errorCode: 'validation',
+      stoppedRuns: [],
+    })
     await expect(removeOrganizationMember.execute({ principal, input })).rejects.toMatchObject({
       code: 'validation',
     })

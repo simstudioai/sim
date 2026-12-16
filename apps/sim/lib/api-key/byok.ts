@@ -67,10 +67,9 @@ interface EncryptedBYOKKey {
   baseUrl: string | null
 }
 
-interface BYOKKeyScope {
-  workspaceId: string
-  organizationId?: string
-}
+type BYOKKeyScope =
+  | { workspaceId: string; organizationId?: string }
+  | { workspaceId?: undefined; organizationId: string }
 
 /**
  * Advances the per-process round-robin cursor for a rotation pool and returns
@@ -132,8 +131,25 @@ export async function getBYOKKey(
   options: { signal?: AbortSignal } = {}
 ): Promise<BYOKKeyResult | null> {
   if (!workspaceId) return null
-  return withBYOKLookup(workspaceId, providerId, options.signal, async (signal) => {
+  return withBYOKLookup({ workspaceId }, providerId, options.signal, async (signal) => {
     const pool = await findBYOKKeyPool(workspaceId, providerId, signal)
+    return pool ? decryptBYOKPool(pool, providerId) : null
+  })
+}
+
+/**
+ * Resolves an organization's own BYOK key for work that has no workspace, such as an organization
+ * chat. The pool is the one a workspace in the organization inherits, behind the same entitlement,
+ * which no personal organization holds. The same rules as {@link getBYOKKey}: only confirmed
+ * absence of an eligible key returns null, and a lookup or decryption failure rejects.
+ */
+export async function getOrganizationBYOKKey(
+  organizationId: string,
+  providerId: BYOKProviderId,
+  options: { signal?: AbortSignal } = {}
+): Promise<BYOKKeyResult | null> {
+  return withBYOKLookup({ organizationId }, providerId, options.signal, async (signal) => {
+    const pool = await findOrganizationBYOKKeyPool(organizationId, providerId, signal)
     return pool ? decryptBYOKPool(pool, providerId) : null
   })
 }
@@ -149,7 +165,7 @@ async function hasBYOKKey(
 ): Promise<boolean> {
   if (!workspaceId) return false
   return withBYOKLookup(
-    workspaceId,
+    { workspaceId },
     providerId,
     options.signal,
     async (signal) => (await findBYOKKeyPool(workspaceId, providerId, signal)) !== null
@@ -158,7 +174,7 @@ async function hasBYOKKey(
 
 /** Runs one BYOK lookup under the shared deadline, retrying transient database reads. */
 function withBYOKLookup<T>(
-  workspaceId: string,
+  scope: BYOKKeyScope,
   providerId: BYOKProviderId,
   parentSignal: AbortSignal | undefined,
   lookup: (signal: AbortSignal) => Promise<T>
@@ -179,7 +195,7 @@ function withBYOKLookup<T>(
           }
           const delayMs = backoffWithJitter(attempt, null, BYOK_LOOKUP_BACKOFF)
           logger.warn('Retrying BYOK credential lookup', {
-            workspaceId,
+            ...scope,
             providerId,
             attempt,
             failureClass,
@@ -192,6 +208,41 @@ function withBYOKLookup<T>(
     Date.now() + BYOK_LOOKUP_TIMEOUT_MS,
     parentSignal
   )
+}
+
+/** The organization's own key pool, or null when it holds none or is not entitled to use one. */
+async function findOrganizationBYOKKeyPool(
+  organizationId: string,
+  providerId: BYOKProviderId,
+  signal: AbortSignal
+): Promise<BYOKKeyPool | null> {
+  const organizationKeys = await db
+    .select({
+      id: organizationBYOKKeys.id,
+      encryptedApiKey: organizationBYOKKeys.encryptedApiKey,
+      baseUrl: organizationBYOKKeys.baseUrl,
+    })
+    .from(organizationBYOKKeys)
+    .where(
+      and(
+        eq(organizationBYOKKeys.organizationId, organizationId),
+        eq(organizationBYOKKeys.providerId, providerId)
+      )
+    )
+    .orderBy(asc(organizationBYOKKeys.createdAt), asc(organizationBYOKKeys.id))
+
+  signal.throwIfAborted()
+  if (!organizationKeys.length) return null
+  const entitled = await isOrganizationBYOKEntitledCached(organizationId)
+  signal.throwIfAborted()
+  if (!entitled) return null
+
+  return {
+    keys: organizationKeys,
+    rotationPoolKey: `organization:${organizationId}:${providerId}`,
+    scope: { organizationId },
+    scopeName: 'organization',
+  }
 }
 
 interface BYOKKeyPool {

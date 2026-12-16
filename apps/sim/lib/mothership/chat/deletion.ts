@@ -78,14 +78,3 @@ export async function deleteCopilotChatTx(
   await tx.delete(copilotChats).where(owned)
   return { chat, stoppedRuns }
 }
-
-/** {@link deleteCopilotChatTx} on its own. */
-export async function deleteCopilotChat(params: {
-  chatId: string
-  userId: string
-}): Promise<DeletedChatOwner | null> {
-  const deleted = await db.transaction((tx) => deleteCopilotChatTx(tx, params))
-  if (!deleted) return null
-  deliverRunStops(deleted.stoppedRuns)
-  return deleted.chat
-}

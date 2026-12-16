@@ -4,6 +4,7 @@ import type { ElectronApplication, Page } from '@playwright/test'
 import { sleep } from '@sim/utils/helpers'
 import {
   answerShellDialog,
+  chatRoute,
   FixtureSim,
   journalState,
   launchAgainst,
@@ -125,7 +126,7 @@ test.describe('background executor', () => {
     const { app, window, userData } = await launchAgainst(desktop, sim)
     await stubSleepBlockers(app)
     const deviceId = await registeredDevice(sim)
-    await window.goto(`${sim.origin}/workspace/${WORKSPACE}/chat/${CHAT_C}`)
+    await window.goto(chatRoute(sim, CHAT_C))
 
     await test.step('an enabled device offers itself for binding', async () => {
       expect(await offeredDevice(window)).toEqual({ deviceId, protocolVersion: 1 })
@@ -162,9 +163,9 @@ test.describe('background executor', () => {
     try {
       await answerShellDialog(await readConsent, 'Allow folder')
 
-      await window.goto(`${sim.origin}/workspace/ws-other/home`)
+      await window.goto(`${sim.origin}/workspace/ws-other/workflows`)
       await window.reload()
-      await window.goto(`${sim.origin}/workspace/${WORKSPACE}/chat/${CHAT_C}`)
+      await window.goto(chatRoute(sim, CHAT_C))
 
       // Chat B's first command holds its queue until released, so a claim that waited for the
       // calls ahead of it to run could never happen in time.
@@ -460,7 +461,7 @@ test.describe('background executor', () => {
     // Larger than one 8 MB read, so the file crosses Electron in several chunks.
     const large = Buffer.alloc(9 * 1024 * 1024, 7)
     writeFileSync(join(source, 'q3', 'export.bin'), large)
-    await window.goto(`${sim.origin}/workspace/${WORKSPACE}/chat/${CHAT_C}`)
+    await window.goto(chatRoute(sim, CHAT_C))
 
     const importConsent = app.waitForEvent('window')
     const call = sim.issue(deviceId, CHAT_B, 'import_local_files', {
@@ -629,7 +630,7 @@ test.describe('background executor', () => {
   test('H: a device Sim has not enabled offers no binding', async ({ desktop }) => {
     sim.enabled = false
     const { window, output } = await launchAgainst(desktop, sim, { env: { LOG_LEVEL: 'INFO' } })
-    await window.goto(`${sim.origin}/workspace/${WORKSPACE}/chat/${CHAT_C}`)
+    await window.goto(chatRoute(sim, CHAT_C))
     // Logged once the app has acted on Sim's answer, so the device read below is the settled one.
     await expect.poll(output, { timeout: 30_000 }).toContain('Desktop executor registered')
 

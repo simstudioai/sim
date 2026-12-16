@@ -41,10 +41,6 @@ export const tableEventsMockFns = {
  * ```
  */
 export const tableEventsMock = {
-  TABLE_EVENT_TTL_SECONDS: 60 * 60,
-  TABLE_EVENT_CAP: 5000,
-  TABLE_EVENT_MAX_BYTES: 32 * 1024 * 1024,
-  TABLE_EVENT_READ_CHUNK: 500,
   appendTableEvent: tableEventsMockFns.mockAppendTableEvent,
   signalTableRowsChanged: tableEventsMockFns.mockSignalTableRowsChanged,
   signalTableRowsChangedByActor: tableEventsMockFns.mockSignalTableRowsChangedByActor,

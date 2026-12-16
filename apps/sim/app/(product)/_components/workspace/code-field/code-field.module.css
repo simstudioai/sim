@@ -1,0 +1,150 @@
+.field {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-inline-size: 0;
+  min-block-size: calc(var(--leading-base) * 5 + 2 * var(--gap-icon));
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.field:not([data-disabled]):hover {
+  border-color: var(--color-subtle);
+}
+
+.field[data-invalid] {
+  border-color: var(--color-destructive);
+}
+
+/* The gutter is as wide as its widest number. */
+.gutter {
+  display: flex;
+  flex-direction: column;
+  inline-size: max-content;
+  min-inline-size: var(--leading-base);
+  padding-block: var(--gap-icon);
+  border-inline-end: var(--stroke-border) solid var(--color-subtle);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+}
+
+.lineNumber {
+  padding-inline-end: var(--gap-icon);
+}
+
+.lineNumber[data-active] {
+  color: var(--color-text);
+}
+
+.lineNumber[data-continued] {
+  visibility: hidden;
+}
+
+.content {
+  position: relative;
+  grid-column: 2;
+  min-inline-size: 0;
+  color: var(--color-text);
+}
+
+/* The type role's `font` shorthand resets ligatures, so they are turned off beneath it. */
+.content > div {
+  font-variant-ligatures: none;
+}
+
+.field:not(:has(.gutter)) .content {
+  grid-column: 1 / -1;
+}
+
+.content textarea {
+  outline: none;
+  caret-color: var(--color-text);
+}
+
+.content textarea::selection {
+  background: var(--color-subtle);
+}
+
+.field[data-disabled] textarea {
+  cursor: not-allowed;
+}
+
+.placeholder {
+  position: absolute;
+  inset-inline-end: var(--gap-icon);
+  white-space: pre-wrap;
+  inset-block-start: var(--gap-icon);
+  inset-inline-start: var(--gap-icon);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.actions {
+  position: absolute;
+  inset-block-start: var(--inset-control-nested);
+  inset-inline-end: var(--inset-control-nested);
+  z-index: var(--layer-raised);
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+
+.content [data-token~="comment"],
+.content [data-token~="block-comment"],
+.content [data-token~="prolog"],
+.content [data-token~="doctype"],
+.content [data-token~="cdata"] {
+  color: var(--color-text-muted);
+}
+
+.content [data-token~="punctuation"],
+.content [data-token~="operator"],
+.content [data-token~="entity"],
+.content [data-token~="url"],
+.content [data-token~="symbol"] {
+  color: var(--color-text);
+}
+
+.content [data-token~="property"],
+.content [data-token~="attr-name"],
+.content [data-token~="variable"],
+.content [data-token~="atrule"],
+.content [data-token~="attr-value"],
+.content [data-token~="keyword"] {
+  color: var(--color-accent);
+}
+
+.content [data-token~="tag"],
+.content [data-token~="boolean"],
+.content [data-token~="number"],
+.content [data-token~="constant"] {
+  color: var(--color-success);
+}
+
+.content [data-token~="string"],
+.content [data-token~="char"],
+.content [data-token~="builtin"],
+.content [data-token~="inserted"],
+.content [data-token~="function"],
+.content [data-token~="class-name"] {
+  color: var(--color-warning);
+}
+
+.content [data-token~="regex"],
+.content [data-token~="important"],
+.content [data-token~="deleted"] {
+  color: var(--color-destructive);
+}
+
+.content [data-code-reference] {
+  color: var(--color-accent);
+}
+
+.content mark[data-code-search] {
+  background: var(--color-warning-soft);
+  color: inherit;
+}

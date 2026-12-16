@@ -3,10 +3,10 @@ import {
   v2UpdateWorkspaceForkMappingsContract,
 } from '@/lib/api/contracts/v2/workspace-fork'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
-import { v2ForkErrorPolicy } from '@/ee/workspace-forking/api/route-policies'
-import { getWorkspaceForkMappings } from '@/ee/workspace-forking/application/discovery'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
-import { updateWorkspaceForkMappings } from '@/ee/workspace-forking/application/recovery-and-mappings'
+import { v2ForkErrorPolicy } from '@/lib/workspace-forking/api/route-policies'
+import { getWorkspaceForkMappings } from '@/lib/workspace-forking/application/discovery'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
+import { updateWorkspaceForkMappings } from '@/lib/workspace-forking/application/recovery-and-mappings'
 
 export const GET = defineV2JsonRoute({
   contract: v2GetWorkspaceForkMappingsContract,

@@ -1,0 +1,72 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The connectors rail (L641, L647): its line
+ * wraps only its content, `--gap-section` from the documents' row surfaces on one side and from
+ * its buttons' surfaces on the other, so the text sits `--padding-control` further in. The frame
+ * takes the rail's width, which its resize edge widens up to half again. */
+.frame {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: none;
+  align-self: flex-start;
+  inline-size: var(--width-lg);
+  max-block-size: 100%;
+  min-block-size: 0;
+}
+.rail {
+  box-sizing: border-box;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap-section);
+  min-inline-size: 0;
+  max-block-size: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--gap-section) 0;
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+}
+/* The resize edge sits over the line, as tall as the content it wraps. */
+.edge {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--padding-control) / -2);
+  z-index: var(--layer-raised);
+}
+/* Whatever a connector needs before it can sync again, on the text edge under its button. */
+.attention {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  padding-block-end: var(--gap-icon);
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+/* The line ends with the rail's last line of text. */
+.attention:last-child {
+  padding-block-end: 0;
+}
+.pending {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+}
+/* Narrow: the rail leads the stacked base and gives up its own scroller, boundary and edge. */
+@container knowledge-base (width < 48rem) {
+  .frame {
+    display: contents;
+  }
+  .rail {
+    order: -1;
+    max-block-size: none;
+    overflow: visible;
+    padding-inline: 0;
+    border-inline-start: none;
+  }
+  .edge {
+    display: none;
+  }
+}

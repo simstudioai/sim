@@ -5,13 +5,13 @@ import {
 import { cursorRoute, cursorScopeKey } from '@/lib/api/cursor-binding'
 import { defineV2JsonRoute, v2ApiKeyAuth, v2RateLimits } from '@/lib/api/server/routes'
 import { v2SsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { toDomainResponse } from '@/lib/auth/sso/domain-verification'
 import {
   addOrganizationDomain,
   listOrganizationDomains,
 } from '@/lib/organizations/application/domain-settings'
 import { organizationSecurityOperations } from '@/lib/organizations/application/operations'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
+import { toDomainResponse } from '@/ee/sso/lib/domain-verification'
 
 export const GET = defineV2JsonRoute({
   contract: v2ListOrganizationDomainsContract,

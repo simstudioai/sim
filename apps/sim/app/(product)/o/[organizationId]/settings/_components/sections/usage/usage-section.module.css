@@ -1,0 +1,59 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). */
+
+/* One Insights section: its heading, then its figures, charts and tables. */
+.block {
+  display: grid;
+  gap: var(--gap-section);
+  min-inline-size: 0;
+}
+
+/* A view whose last read is being replaced keeps its place, faded, until the next one lands. */
+.block[data-dimmed],
+.dimmable[data-dimmed] {
+  opacity: var(--opacity-disabled);
+}
+
+/* A section's heading with its action at the end, as a table's title holds its control. */
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+}
+
+/* The credit count, its unit and how it moved, on one baseline. */
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--gap-icon);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* Charts side by side where two fit at a widget's width, else one above the other. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--size-widget), 100%), 1fr));
+  gap: var(--gap-block);
+}
+
+.captioned {
+  display: grid;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+/* A tab's sections, spaced as the settings body spaces a page's. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+  min-inline-size: 0;
+}
+
+.periodMenu {
+  display: contents;
+}

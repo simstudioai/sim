@@ -4,6 +4,7 @@ import {
   type InfiniteData,
   keepPreviousData,
   type QueryClient,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -12,9 +13,7 @@ import {
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type DashboardStatsResponse,
   type ExecutionSnapshotData,
-  getDashboardStatsContract,
   getExecutionSnapshotContract,
   getLogByExecutionIdContract,
   getLogDetailContract,
@@ -22,16 +21,14 @@ import {
   listLogsContract,
   type WorkflowLogDetail,
   type WorkflowLogSummary,
-  type WorkflowStats,
 } from '@/lib/api/contracts/logs'
 import { cancelWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
-import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/filters'
 import { parseQuery, queryToApiParams } from '@/lib/logs/query-parser'
+import { getEndDateFromTimeRange, getStartDateFromTimeRange } from '@/lib/logs/time-range'
+import { logKeys } from '@/hooks/queries/utils/log-keys'
 import type { TimeRange } from '@/stores/logs/filters/types'
 
-export type { DashboardStatsResponse, WorkflowStats }
-
-export type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
+type LogSortBy = 'date' | 'duration' | 'cost' | 'status'
 type LogSortOrder = 'asc' | 'desc'
 
 const LOG_LIST_STALE_TIME = 30 * 1000
@@ -40,43 +37,9 @@ export const NEW_LOG_COUNT_STALE_TIME = 10 * 1000
 const LOG_SNAPSHOT_UPDATES_STALE_TIME = 60 * 1000
 const LOG_DETAIL_STALE_TIME = 30 * 1000
 const LOG_BY_EXECUTION_STALE_TIME = 30 * 1000
-const LOG_DASHBOARD_STATS_STALE_TIME = 30 * 1000
 const EXECUTION_SNAPSHOT_STALE_TIME = 5 * 60 * 1000
 const CANCELLATION_POLL_INTERVAL_MS = 750
 const CANCELLATION_POLL_ATTEMPTS = 20
-
-export const logKeys = {
-  all: ['logs'] as const,
-  lists: () => [...logKeys.all, 'list'] as const,
-  list: (workspaceId: string | undefined, filters: LogFilters) =>
-    [...logKeys.lists(), workspaceId ?? '', filters] as const,
-  snapshot: (workspaceId: string | undefined, filters: LogFilters) =>
-    [...logKeys.list(workspaceId, filters), 'snapshot'] as const,
-  newCounts: () => [...logKeys.all, 'newCount'] as const,
-  newCount: (workspaceId: string | undefined, filters: LogFilters, snapshotAt?: string) =>
-    [...logKeys.newCounts(), workspaceId ?? '', filters, snapshotAt ?? ''] as const,
-  updates: () => [...logKeys.all, 'updates'] as const,
-  update: (workspaceId: string | undefined, snapshot?: LogSnapshotPage) =>
-    [
-      ...logKeys.updates(),
-      workspaceId ?? '',
-      snapshot?.query,
-      snapshot?.snapshotAt,
-      snapshot?.revision,
-    ] as const,
-  details: () => [...logKeys.all, 'detail'] as const,
-  detail: (workspaceId: string | undefined, logId: string | undefined) =>
-    [...logKeys.details(), workspaceId ?? '', logId ?? ''] as const,
-  byExecutionAll: () => [...logKeys.all, 'byExecution'] as const,
-  byExecution: (workspaceId: string | undefined, executionId: string | undefined) =>
-    [...logKeys.byExecutionAll(), workspaceId ?? '', executionId ?? ''] as const,
-  stats: () => [...logKeys.all, 'stats'] as const,
-  stat: (workspaceId: string | undefined, filters: object) =>
-    [...logKeys.stats(), workspaceId ?? '', filters] as const,
-  executionSnapshots: () => [...logKeys.all, 'executionSnapshot'] as const,
-  executionSnapshot: (executionId: string | undefined) =>
-    [...logKeys.executionSnapshots(), executionId ?? ''] as const,
-}
 
 export interface LogFilters {
   timeRange: TimeRange
@@ -185,6 +148,17 @@ async function fetchLogDetail(
   return data
 }
 
+/** One log row by its id; a 404 is an answer, so it is not retried. */
+export function useLogDetail(workspaceId: string, logId: string | undefined) {
+  return useQuery({
+    queryKey: logKeys.detail(workspaceId, logId),
+    queryFn: logId ? ({ signal }) => fetchLogDetail(logId, workspaceId, signal) : skipToken,
+    staleTime: LOG_DETAIL_STALE_TIME,
+    retry: (failureCount, error) =>
+      !(isApiClientError(error) && error.status === 404) && failureCount < 3,
+  })
+}
+
 interface UseLogsListOptions {
   enabled?: boolean
   refetchInterval?: number | false
@@ -215,7 +189,7 @@ interface LogSnapshotCursor {
   query: ListLogsQuery
 }
 
-interface LogSnapshotPage extends LogsPage {
+export interface LogSnapshotPage extends LogsPage {
   snapshotAt?: string
   revision?: string
   query: ListLogsQuery
@@ -265,6 +239,85 @@ export function useLogsSnapshot(
           }
         : undefined,
   })
+}
+
+/**
+ * Trims a held snapshot to its first page, so the refetch that follows reads one page instead of
+ * every page read so far; later pages load again as the reader nears the end.
+ */
+export function trimLogsSnapshotToFirstPage(
+  queryClient: QueryClient,
+  workspaceId: string | undefined,
+  filters: LogFilters
+) {
+  queryClient.setQueryData<InfiniteData<LogSnapshotPage, LogSnapshotCursor | null>>(
+    logKeys.snapshot(workspaceId, filters),
+    (data) =>
+      data && data.pages.length > 1
+        ? { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) }
+        : data
+  )
+}
+
+/**
+ * Joins the runs that started since a newest-first snapshot was taken to its head, reading one page
+ * and a revision count instead of every page held, so a reader deep in the list keeps their place.
+ * The fresh first page replaces the held copies of the runs it carries, so a run that changed near
+ * the head shows its new state, and the later pages keep their cursors into the held snapshot.
+ *
+ * Changes nothing and answers false when only reading every page again is exact: the list is not
+ * newest first or holds one page; the held snapshot no longer reads as it did (a run joined, left
+ * or moved at or before its instant); more runs started than one page holds, leaving a gap; or the
+ * snapshot changed while the merge read.
+ */
+export async function mergeNewLogsIntoSnapshot(
+  queryClient: QueryClient,
+  workspaceId: string | undefined,
+  filters: LogFilters
+): Promise<boolean> {
+  const key = logKeys.snapshot(workspaceId, filters)
+  const held =
+    queryClient.getQueryData<InfiniteData<LogSnapshotPage, LogSnapshotCursor | null>>(key)
+  const head = held?.pages[0]
+  if (
+    !workspaceId ||
+    !held ||
+    !head?.revision ||
+    !head.snapshotAt ||
+    held.pages.length < 2 ||
+    filters.sortBy !== 'date' ||
+    filters.sortOrder !== 'desc'
+  )
+    return false
+  const [fresh, recheck] = await Promise.all([
+    requestJson(listLogsContract, {
+      query: { ...head.query, snapshotAt: 'now', includeRevision: true },
+    }),
+    requestJson(listLogsContract, {
+      query: { ...head.query, snapshotAt: head.snapshotAt, countOnly: true, includeRevision: true },
+    }),
+  ])
+  if (recheck.revision !== head.revision) return false
+  const freshIds = new Set(fresh.data.map((log) => log.id))
+  const reachesHeld =
+    fresh.nextCursor === null ||
+    held.pages.some((page) => page.logs.some((log) => freshIds.has(log.id)))
+  if (!reachesHeld || queryClient.getQueryData(key) !== held) return false
+  queryClient.setQueryData<InfiniteData<LogSnapshotPage, LogSnapshotCursor | null>>(key, {
+    pages: held.pages.map((page, index) => {
+      const kept = page.logs.filter((log) => !freshIds.has(log.id))
+      return index === 0
+        ? {
+            ...page,
+            logs: [...fresh.data, ...kept],
+            snapshotAt: fresh.snapshotAt,
+            revision: fresh.revision,
+          }
+        : { ...page, logs: kept }
+    }),
+    pageParams: held.pageParams,
+  })
+  return true
 }
 
 /** Checks older matching rows for late visibility or sort changes, stopping once refresh is needed. */
@@ -336,22 +389,6 @@ interface UseLogDetailOptions {
     | ((query: { state: { data?: WorkflowLogDetail } }) => number | false | undefined)
 }
 
-export function useLogDetail(
-  logId: string | undefined,
-  workspaceId: string | undefined,
-  options?: UseLogDetailOptions
-) {
-  return useQuery({
-    queryKey: logKeys.detail(workspaceId, logId),
-    queryFn: ({ signal }) => fetchLogDetail(logId as string, workspaceId as string, signal),
-    enabled: Boolean(logId) && Boolean(workspaceId) && (options?.enabled ?? true),
-    refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DETAIL_STALE_TIME,
-    retry: (failureCount, err) =>
-      !(isApiClientError(err) && err.status === 404) && failureCount < 3,
-  })
-}
-
 async function fetchLogByExecutionId(
   workspaceId: string,
   executionId: string,
@@ -367,7 +404,8 @@ async function fetchLogByExecutionId(
 
 export function useLogByExecutionId(
   workspaceId: string | undefined,
-  executionId: string | null | undefined
+  executionId: string | null | undefined,
+  options?: Pick<UseLogDetailOptions, 'refetchInterval'>
 ) {
   const queryClient = useQueryClient()
   return useQuery({
@@ -378,6 +416,7 @@ export function useLogByExecutionId(
       return data
     },
     enabled: Boolean(workspaceId) && Boolean(executionId),
+    refetchInterval: options?.refetchInterval ?? false,
     staleTime: LOG_BY_EXECUTION_STALE_TIME,
   })
 }
@@ -444,51 +483,6 @@ async function pollForTerminalExecution(params: {
     )
   }
   throw new Error('Stop requested, but the run may still be running')
-}
-
-export function prefetchLogDetail(queryClient: QueryClient, logId: string, workspaceId: string) {
-  queryClient.prefetchQuery({
-    queryKey: logKeys.detail(workspaceId, logId),
-    queryFn: ({ signal }) => fetchLogDetail(logId, workspaceId, signal),
-    staleTime: LOG_DETAIL_STALE_TIME,
-  })
-}
-
-async function fetchDashboardStats(
-  workspaceId: string,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  signal?: AbortSignal
-): Promise<DashboardStatsResponse> {
-  const params = new URLSearchParams()
-  applyFilterParams(params, filters)
-
-  return requestJson(getDashboardStatsContract, {
-    query: {
-      workspaceId,
-      ...Object.fromEntries(params.entries()),
-    },
-    signal,
-  })
-}
-
-interface UseDashboardStatsOptions {
-  enabled?: boolean
-  refetchInterval?: number | false
-}
-
-export function useDashboardStats(
-  workspaceId: string | undefined,
-  filters: Omit<LogFilters, 'limit' | 'sortBy' | 'sortOrder'>,
-  options?: UseDashboardStatsOptions
-) {
-  return useQuery({
-    queryKey: logKeys.stat(workspaceId, filters),
-    queryFn: ({ signal }) => fetchDashboardStats(workspaceId as string, filters, signal),
-    enabled: Boolean(workspaceId) && (options?.enabled ?? true),
-    refetchInterval: options?.refetchInterval ?? false,
-    staleTime: LOG_DASHBOARD_STATS_STALE_TIME,
-    placeholderData: keepPreviousData,
-  })
 }
 
 export type { ExecutionSnapshotData }

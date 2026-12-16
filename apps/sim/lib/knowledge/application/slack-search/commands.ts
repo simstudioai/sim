@@ -42,7 +42,7 @@ export const receiveSlackSearchCommand: OperationUseCase<
       }
     if (input.command === '/connect') {
       const url = new URL(
-        organizationRoutes(context.installation.organizationId).integrations,
+        organizationRoutes(context.installation.organizationId).connect,
         getBaseUrl()
       )
       const requested = input.text.trim()

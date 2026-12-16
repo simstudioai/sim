@@ -9,7 +9,7 @@ import {
 import { refreshSessionQuery } from '@/hooks/queries/session'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { subscriptionKeys } from '@/hooks/queries/utils/subscription-keys'
-import { workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 import { workspaceHostKeys } from '@/hooks/queries/workspace-host'
 
 const SUBSCRIPTION_OFFER_STALE_TIME = 30 * 1000

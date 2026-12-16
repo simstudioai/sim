@@ -14,13 +14,13 @@ import {
   collectForkDependentReconfigs,
   collectForkResourceUsages,
 } from '@/lib/workflows/references/dependent-reconfigs'
-import { getBlock } from '@/blocks/registry'
-import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import {
   buildForkBlockIdResolver,
   deriveForkBlockId,
   EMPTY_FORK_BLOCK_MAP,
-} from '@/ee/workspace-forking/lib/remap/block-identity'
+} from '@/lib/workspace-forking/remap/block-identity'
+import { getBlock } from '@/blocks/registry'
+import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
 import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const { mockGetToolInputParamConfigs } = searchReplaceIndexerMockFns

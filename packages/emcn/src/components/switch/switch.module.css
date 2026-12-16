@@ -1,0 +1,47 @@
+/* The switch is one line of text tall with an icon-sized thumb, inset by their difference (L145). */
+.target {
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-field);
+  flex: none;
+  min-inline-size: calc(var(--size-icon) + var(--leading-base));
+  min-block-size: var(--leading-base);
+  cursor: pointer;
+}
+
+.target[data-disabled] {
+  cursor: not-allowed;
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  inline-size: calc(var(--size-icon) + var(--leading-base));
+  block-size: var(--leading-base);
+  padding: calc((var(--leading-base) - var(--size-icon)) / 2);
+  border-radius: var(--radius-field);
+  background: var(--color-subtle);
+}
+
+.target[data-checked] .track {
+  justify-content: end;
+  background: var(--color-accent);
+}
+
+/* The thumb is raised out of its track as the switcher's chosen segment is, so it stays the lighter
+ * part in either theme. */
+.thumb {
+  display: block;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  border-radius: var(--radius-full);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-outline);
+}
+
+@media (pointer: coarse) {
+  .target {
+    min-inline-size: var(--size-touch);
+    min-block-size: var(--size-touch);
+  }
+}

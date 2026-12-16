@@ -1,3 +1,20 @@
+Copyright (c) 2023-present Sim Studio, Inc.
+
+Portions of this software are licensed as follows:
+
+* All content that resides under any directory named "ee" (today
+  apps/sim/ee/) is licensed under the Sim Enterprise License in
+  apps/sim/ee/LICENSE. Production use requires a Sim Enterprise license key.
+* All third-party components incorporated into the Sim software are licensed
+  under the original license provided by the owner of the applicable
+  component.
+* Content outside of the above-mentioned directories or restrictions is
+  available under the Apache License 2.0, as defined below.
+
+The hosted agent behind Sim Chat is a separate, closed-source service. It is
+not part of this repository; self-hosted deployments reach it with an API key
+from https://www.sim.ai (see README.md, "Editions").
+
 
                                  Apache License
                            Version 2.0, January 2004

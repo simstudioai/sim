@@ -1,0 +1,10 @@
+.disclosed {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-block-start: var(--ui-content-gap);
+}
+/* The preview's open action keeps its label's width rather than filling the section. */
+.previewOpen {
+  display: flex;
+}

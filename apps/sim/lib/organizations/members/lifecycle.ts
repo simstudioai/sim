@@ -7,6 +7,7 @@ import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
 import { revokeUserSessionsTx } from '@/lib/organizations/members/revocation'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { stopRunsWithoutWorkspaceAccessTx } from '@/lib/workspaces/access/workspace-access'
 
 const logger = createLogger('OrganizationMemberLifecycle')
@@ -51,13 +52,9 @@ export async function suspendMemberTx(
     organizationIds: [params.organizationId],
   })
 
-  const [membership] = await tx
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, params.organizationId), eq(member.userId, params.userId)))
-    .limit(1)
-  if (!membership) throw new OrchestrationError('not_found', 'Member not found')
-  if (membership.role === 'owner') {
+  const role = await getOrganizationMemberRole(params.organizationId, params.userId, tx)
+  if (!role) throw new OrchestrationError('not_found', 'Member not found')
+  if (role === 'owner') {
     throw new OrchestrationError(
       'conflict',
       'The organization owner cannot be suspended. Transfer ownership in Sim first.'

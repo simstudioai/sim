@@ -10,6 +10,7 @@ import { holdsMarketplaceLicense } from '@/lib/billing/aws-marketplace/repositor
 import { SKIP_PRO_TRIAL_METADATA_KEY } from '@/lib/billing/constants'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
+import { resolvePayerOrganizationId } from '@/lib/billing/core/payer-organization'
 import {
   getOrganizationCoverageForMember,
   hasPaidSubscription,
@@ -18,7 +19,7 @@ import {
   assertNoUnresolvedEnterpriseIssuance,
   EnterpriseIssuanceInProgressError,
 } from '@/lib/billing/enterprise-outbox'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isEnterprise, isOrgPlan, isPro } from '@/lib/billing/plan-helpers'
 import type { BillingPolicy } from '@/lib/billing/subscriptions/policy'
 import { isOrgScopedSubscription } from '@/lib/billing/subscriptions/utils'
@@ -287,6 +288,16 @@ export async function authorizeSubscriptionReference(
 
   if (action === 'upgrade-subscription') {
     await assertNotBilledThroughMarketplace(referenceId)
+    /**
+     * A personal organization bills its owner personally, so a plan referencing it would never
+     * apply. A Team purchase references the person instead, and its webhook turns the personal
+     * organization into the team.
+     */
+    if (!(await resolvePayerOrganizationId(db, referenceId))) {
+      throw new APIError('FORBIDDEN', {
+        message: 'Subscribe from your personal account to start a team.',
+      })
+    }
   }
 
   if (action === 'upgrade-subscription' && !isOrgPlan(normalizeCheckoutPlan(plan))) {

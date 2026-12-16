@@ -1,0 +1,87 @@
+/* Every value here is a registry token (styles/system.css). A collapsible header is one text line
+ * that sits `--gap-icon` above whatever it opens, as every section header does (L229, L517). */
+.disclosure {
+  min-inline-size: 0;
+}
+.summary {
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  gap: var(--gap-icon);
+  list-style: none;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+/* A section header is set small, the way section and menu headers are (L259). */
+.disclosure > .summary {
+  min-block-size: var(--leading-sm);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.disclosure[open] > .summary {
+  margin-block-end: var(--gap-icon);
+}
+.expanded,
+:is(.disclosure[open], .activity[data-open]) > .summary .collapsed {
+  display: none;
+}
+:is(.disclosure[open], .activity[data-open]) > .summary .expanded {
+  display: inline-flex;
+}
+.collapsed {
+  display: inline-flex;
+}
+
+/* An activity header (a run, a tool call) reads in body text, exactly one line tall. */
+.activity {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+}
+.activity > .summary {
+  min-block-size: var(--leading-base);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.activity > .summary:hover {
+  color: var(--color-text);
+}
+.summary:not(:hover) svg {
+  visibility: hidden;
+}
+.disclosure[data-chevron] > .summary svg {
+  visibility: visible;
+}
+
+/* A header with actions spans its row; the actions overhang its text line equally above and below,
+ * so the heading gap is still measured from the text. */
+.collection {
+  position: relative;
+}
+.collection > .disclosure > .summary {
+  inline-size: 100%;
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+}
+.collection:has(> .collectionActions:hover) > .disclosure > .summary svg {
+  visibility: visible;
+}
+.collection > .disclosure > .summary:hover {
+  color: var(--color-text);
+}
+.collectionActions {
+  position: absolute;
+  inset-block-start: calc((var(--leading-sm) - var(--size-control-sm)) / 2);
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  min-block-size: var(--size-control-sm);
+}

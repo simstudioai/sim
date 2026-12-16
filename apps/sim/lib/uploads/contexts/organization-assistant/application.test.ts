@@ -133,8 +133,8 @@ describe('private organization Assistant images', () => {
 
   it.each([
     { organizationId: 'other-org' },
+    { workspaceId: 'other-workspace' },
     { principal: { ...principal, userId: 'other-user' } },
-    { key: 'assistant/other-org/user-1/upload-1/image.png' },
   ])('rejects a mismatched asserted owner', async (input) => {
     dbChainMockFns.limit.mockResolvedValueOnce([session])
     await expect(read(input)).rejects.toMatchObject({ code: 'not_found' })

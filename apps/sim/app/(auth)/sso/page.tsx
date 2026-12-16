@@ -7,7 +7,7 @@ import {
   isSsoEnabled,
 } from '@/lib/core/config/env-flags'
 import SSOLoading from '@/app/(auth)/sso/loading'
-import SSOForm from '@/ee/sso/components/sso-form'
+import SSOForm from '@/app/(auth)/sso/sso-form'
 
 export const metadata: Metadata = {
   title: 'Single Sign-On',

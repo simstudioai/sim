@@ -1,32 +1,36 @@
+import type { SessionPrincipal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import type { QueryClient } from '@tanstack/react-query'
 import { listWorkspacesContract } from '@/lib/api/contracts/workspaces'
-import { listWorkspacesForViewer } from '@/lib/workspaces/list'
+import { listViewerWorkspaces } from '@/lib/workspaces/application/viewer-workspaces'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 import { normalizeWorkspacesResponse } from '@/hooks/queries/utils/workspace-list-query'
-import { workspaceKeys } from '@/hooks/queries/workspace'
 
 const logger = createLogger('WorkspaceListPrefetch')
 
 /**
- * Leaves empty workspace lists uncached so the client reaches the route's
- * default-workspace creation path.
+ * Seeds the viewer's active workspace list for the shell's organization, creating their default
+ * workspace first when they have none, through the same use case and organization the client's
+ * list read sends (`listViewerWorkspaces`), so first paint and the client agree on it. `withinBudget`
+ * bounds the read the way the caller bounds its other first-paint reads; a read that runs out gives
+ * up its seat and the client fetches the list.
  */
 export async function seedWorkspaceList(
   queryClient: QueryClient,
-  userId: string,
-  activeOrganizationId: string | null
+  viewer: { principal: SessionPrincipal; organizationId: string },
+  withinBudget: <T>(read: () => Promise<T>) => Promise<T>
 ): Promise<void> {
   try {
-    const payload = await listWorkspacesForViewer({
-      userId,
-      activeOrganizationId,
-      scope: 'active',
-    })
-    if (payload.workspaces.length === 0) return
+    const payload = await withinBudget(() =>
+      listViewerWorkspaces.execute({
+        principal: viewer.principal,
+        input: { scope: 'active', organizationId: viewer.organizationId },
+      })
+    )
     /** Strip server-only fields to match the client response. */
     queryClient.setQueryData(
-      workspaceKeys.list('active'),
+      workspaceKeys.list('active', viewer.organizationId),
       normalizeWorkspacesResponse(listWorkspacesContract.response.schema.parse(payload))
     )
   } catch (error) {

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Chip, cn } from '@sim/emcn'
-import { X } from '@sim/emcn/icons'
+import { MEETING_PHASES } from '@sim/desktop-bridge'
+import { Button } from '@sim/emcn/button'
+import { InlineNotice, StatusTag } from '@sim/emcn/status'
+import { formatOffset } from '@sim/utils/formatting'
 import { createRoot } from 'react-dom/client'
+import styles from '@/renderer/meeting-pill/meeting-pill.module.css'
 import { initializeShellPage } from '@/renderer/shell'
 import type { PillApi, PillView } from '@/shared/meeting-pill'
 import '@/renderer/shell.css'
@@ -9,39 +12,22 @@ import '@/renderer/shell.css'
 const pill = (window as Window & { simPill?: PillApi }).simPill
 const SECOND_MS = 1_000
 
-function formatElapsed(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / SECOND_MS))
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor(seconds / 60) % 60
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds % 60)}`
-    : `${minutes}:${pad(seconds % 60)}`
-}
-
 interface ElapsedProps {
   /** The time so far, when this was first drawn. */
   fromMs: number
+  /** It goes on counting; otherwise it holds where the recording stopped. */
+  running: boolean
 }
 
-function Elapsed({ fromMs }: ElapsedProps) {
+function Elapsed({ fromMs, running }: ElapsedProps) {
   const [started] = useState(() => performance.now())
   const [now, setNow] = useState(started)
   useEffect(() => {
+    if (!running) return
     const timer = setInterval(() => setNow(performance.now()), SECOND_MS)
     return () => clearInterval(timer)
-  }, [])
-  return (
-    <span className='text-[var(--text-body)] tabular-nums'>
-      {formatElapsed(fromMs + now - started)}
-    </span>
-  )
-}
-
-const LABELS: Record<Exclude<PillView['phase'], 'recording'>, string> = {
-  paused: 'Paused',
-  saving: 'Saving',
-  stopped: 'Stopped',
+  }, [running])
+  return <span className={styles.elapsed}>{formatOffset(fromMs + now - started)}</span>
 }
 
 interface PillProps {
@@ -49,6 +35,11 @@ interface PillProps {
   initialView: PillView | null
 }
 
+/**
+ * The recording pill Sim Desktop floats while its meeting window is hidden: how long the meeting has
+ * run, Pause or Resume, Open (marked when an answer came), Stop, and what the recording has to say.
+ * It composes EMCN's Button and follows Sim's theme like the app's other windows.
+ */
 function Pill({ api, initialView }: PillProps) {
   const [view, setView] = useState(initialView)
   const root = useRef<HTMLDivElement>(null)
@@ -70,66 +61,53 @@ function Pill({ api, initialView }: PillProps) {
 
   if (!view) return null
   const { phase, canResume, message, hasAnswer } = view
+  const state = MEETING_PHASES[phase]
   const isLive = phase === 'recording' || phase === 'paused'
   return (
-    <div
-      ref={root}
-      className='w-max max-w-[420px] rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1.5 text-sm [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]'
-    >
-      <div className='flex items-center gap-1'>
-        <div className='flex items-center gap-2 px-2'>
-          <span
-            className={cn(
-              'size-2 rounded-full',
-              phase === 'recording' ? 'bg-[var(--text-error)]' : 'bg-[var(--text-muted)]'
-            )}
-          />
-          {phase === 'recording' ? (
-            <Elapsed key={view.elapsedMs} fromMs={view.elapsedMs} />
-          ) : (
-            <span className='text-[var(--text-body)]'>{LABELS[phase]}</span>
+    <div ref={root} className={styles.pill} data-window-drag=''>
+      <div className={styles.row}>
+        <span className={styles.state}>
+          <StatusTag live intent={state.intent} label={state.label} />
+          {state.elapsed && (
+            <Elapsed
+              key={`${phase}:${view.elapsedMs}`}
+              fromMs={view.elapsedMs}
+              running={state.elapsed === 'running'}
+            />
           )}
-        </div>
-        {phase === 'recording' && <Chip onClick={() => api.send('pause')}>Pause</Chip>}
+        </span>
+        {phase === 'recording' && <Button onClick={() => api.send('pause')}>Pause</Button>}
         {(phase === 'paused' || (phase === 'stopped' && canResume)) && (
-          <Chip onClick={() => api.send('resume')}>Resume</Chip>
+          <Button onClick={() => api.send('resume')}>Resume</Button>
         )}
-        <Chip
+        <Button
           aria-label={hasAnswer ? 'Open, new answer' : 'Open'}
-          rightAdornment={
-            hasAnswer ? <span className='size-2 rounded-full bg-[var(--brand-blue)]' /> : undefined
-          }
+          indicator={hasAnswer ? 'unread' : undefined}
           onClick={() => api.send('open')}
         >
           Open
-        </Chip>
+        </Button>
         {isLive && (
-          <Chip variant='primary' onClick={() => api.send('stop')}>
+          <Button variant='primary' onClick={() => api.send('stop')}>
             Stop
-          </Chip>
+          </Button>
         )}
-        <Chip
-          className='ml-auto'
-          aria-label='Hide'
-          leftIcon={X}
-          onClick={() => api.send('dismiss')}
-        />
+        <span className={styles.hide}>
+          <Button label='Hide' iconLeft='I105' onClick={() => api.send('dismiss')} />
+        </span>
       </div>
       {message && (
-        <div
-          role='status'
-          className='flex items-center justify-between gap-2 px-2 pt-1 text-[var(--text-secondary)]'
-        >
-          <span className='max-w-[320px]'>{message.text}</span>
-          {message.action && (
-            <Chip
-              className='shrink-0'
-              onClick={() => message.action && api.send(message.action.command)}
-            >
-              {message.action.label}
-            </Chip>
-          )}
-        </div>
+        <InlineNotice
+          intent='warning'
+          message={message.text}
+          action={
+            message.action && (
+              <Button size='sm' onClick={() => message.action && api.send(message.action.command)}>
+                {message.action.label}
+              </Button>
+            )
+          }
+        />
       )}
     </div>
   )

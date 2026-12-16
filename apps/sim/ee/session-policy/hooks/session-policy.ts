@@ -9,15 +9,12 @@ import {
   type UpdateOrganizationSessionPolicyBody,
   updateOrganizationSessionPolicyContract,
 } from '@/lib/api/contracts/organization'
+import {
+  SESSION_POLICY_STALE_TIME,
+  sessionPolicyKeys,
+} from '@/hooks/queries/utils/session-policy-keys'
 
 export type SessionPolicyResponse = OrganizationSessionPolicy
-
-const SESSION_POLICY_STALE_TIME = 60 * 1000
-
-export const sessionPolicyKeys = {
-  all: ['sessionPolicy'] as const,
-  settings: (orgId: string) => [...sessionPolicyKeys.all, 'settings', orgId] as const,
-}
 
 async function fetchSessionPolicy(
   orgId: string,
@@ -53,6 +50,9 @@ export function useUpdateOrganizationSessionPolicy() {
         params: { id: orgId },
         body: settings,
       }),
+    onSuccess: ({ data }, { orgId }) => {
+      queryClient.setQueryData(sessionPolicyKeys.settings(orgId), data)
+    },
     onSettled: (_data, _error, { orgId }) => {
       queryClient.invalidateQueries({ queryKey: sessionPolicyKeys.settings(orgId) })
     },

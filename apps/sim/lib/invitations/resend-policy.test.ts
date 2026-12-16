@@ -9,10 +9,7 @@ import {
   invitationsCoreMock,
   invitationsCoreMockFns,
 } from '@sim/testing/mocks/invitations-core.mock'
-import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
   permissionCheckMock,
   permissionCheckMockFns,
@@ -89,7 +86,7 @@ describe('locked resend policy', () => {
   it('locks parent contexts before authority rows and permission-group leaves, then reads policy on the same executor', async () => {
     await lockInvitationResendPolicy(db, invitation, 'actor', 'org')
     const order = [
-      organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+      billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
       mocks.billingLock,
       mocks.authority,
       mocks.groupLock,

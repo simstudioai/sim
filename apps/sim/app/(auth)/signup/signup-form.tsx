@@ -16,7 +16,7 @@ import {
 import { useTrackingConsent } from '@/lib/consent/tracking-consent'
 import { getEnv } from '@/lib/core/config/env'
 import { validateCallbackUrl } from '@/lib/core/security/input-validation'
-import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { validateEmailField } from '@/lib/messaging/email/validation'
 import { captureEvent } from '@/lib/posthog/client'
 import {
   DEFAULT_POST_AUTH_ROUTE,
@@ -78,22 +78,6 @@ const NAME_VALIDATIONS = {
     regex: /^(?!.*\s\s).*$/,
     message: 'Name cannot contain consecutive spaces.',
   },
-}
-
-const validateEmailField = (emailValue: string): string[] => {
-  const errors: string[] = []
-
-  if (!emailValue || !emailValue.trim()) {
-    errors.push('Email is required.')
-    return errors
-  }
-
-  const validation = quickValidateEmail(emailValue.trim().toLowerCase())
-  if (!validation.isValid) {
-    errors.push(validation.reason || 'Enter a valid email address.')
-  }
-
-  return errors
 }
 
 interface SignupFormProps {
@@ -426,7 +410,7 @@ function SignupFormContent({
   const canSubmit = name.trim().length > 0 && email.trim().length > 0 && password.length > 0
 
   return (
-    <div className='au:space-y-[var(--auth-group-gap)]'>
+    <div className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
       <AuthHeader title='Create an account' />
 
       {!emailSignupEnabled && !hasSocial && !ssoEnabled && (
@@ -440,8 +424,8 @@ function SignupFormContent({
       )}
 
       {emailSignupEnabled && (
-        <form onSubmit={onSubmit} className='au:space-y-[var(--auth-group-gap)]'>
-          <div className='au:space-y-5'>
+        <form onSubmit={onSubmit} className='au:flex au:flex-col au:gap-[var(--auth-group-gap)]'>
+          <div className='au:flex au:flex-col au:gap-5'>
             <AuthField htmlFor='name' label='Full name' errors={nameFieldErrors}>
               <AuthInput
                 id='name'
@@ -504,7 +488,7 @@ function SignupFormContent({
 
           <AuthSubmitButton
             loading={isLoading}
-            loadingLabel='Creating account...'
+            loadingLabel='Creating account…'
             disabled={!canSubmit}
           >
             Create account

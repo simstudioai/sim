@@ -1,15 +1,14 @@
 ---
 description: Sim product language, positioning, and tone guidelines
 paths:
-  - "apps/sim/emails/broadcasts/**"
-  - "apps/sim/app/layout.tsx"
+  - "apps/sim/app/_shell/site-root-layout.tsx"
   - "apps/sim/app/manifest.ts"
   - "apps/docs/**"
 ---
 
 # Sim — Language & Positioning
 
-When editing user-facing copy (docs, metadata, emails, marketing), follow these rules. The public website's copy lives in `simstudioai/site`.
+When editing user-facing copy (docs, metadata, product copy), follow these rules. The public website's copy lives in `simstudioai/site`.
 
 ## Identity
 

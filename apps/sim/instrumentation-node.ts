@@ -414,6 +414,26 @@ export async function register() {
   const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
   reportWorkflowSecretSealing()
 
+  const deploymentLicense = (await import('@/lib/core/config/env-flags')).getDeploymentLicense()
+  if (deploymentLicense?.valid) {
+    const { licensee, features, expiresAt } = deploymentLicense.claims
+    const log = deploymentLicense.inGrace ? logger.warn : logger.info
+    log(
+      deploymentLicense.inGrace
+        ? 'Sim Enterprise license expired; in grace period'
+        : 'Sim Enterprise license active',
+      {
+        licensee,
+        features,
+        expiresAt,
+      }
+    )
+  } else if (deploymentLicense) {
+    logger.warn('Sim Enterprise license key rejected; licensed features stay off', {
+      reason: deploymentLicense.reason,
+    })
+  }
+
   const shutdownPostHog = async () => {
     try {
       const { getPostHogClient } = await import('@/lib/posthog/server')

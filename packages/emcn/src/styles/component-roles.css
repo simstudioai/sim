@@ -1,0 +1,323 @@
+[data-emcn] {
+  --ui-canvas: var(--color-light-canvas);
+  --ui-ink: var(--color-app-text-primary);
+  --ui-strong: var(--color-light-text-strong);
+  --ui-secondary: var(--color-app-text-secondary);
+  --ui-muted: var(--color-app-text-muted);
+  --ui-border: var(--color-light-border);
+  --ui-divider: var(--color-light-divider);
+  --ui-conversation-rule: var(--spacing-stroke-default) solid var(--ui-divider);
+  --ui-hover: var(--color-light-hover);
+  --ui-selected: var(--color-light-selected);
+  --ui-shell: var(--color-light-glass-shell);
+  --ui-floating: var(--color-light-glass-floating);
+  --ui-reading: var(--color-light-reading);
+  --ui-scrim: var(--color-black-22);
+  --ui-highlight: var(--color-light-glass-highlight);
+  --ui-shadow-control: var(--color-black-4);
+  --ui-shadow-menu: var(--color-black-6);
+  --ui-shadow-modal: var(--color-light-shadow-modal);
+  --ui-elevation-shell: 12px 0 32px var(--color-neutral-0-a5-098039);
+  --ui-elevation-tooltip: 0 2px 6px var(--color-neutral-0-a14-901961);
+}
+
+[data-emcn][data-theme="dark"] {
+  --ui-canvas: var(--color-dark-canvas);
+  --ui-ink: var(--color-app-dark-text-primary);
+  --ui-strong: var(--color-dark-text-primary);
+  --ui-secondary: var(--color-app-dark-text-secondary);
+  --ui-muted: var(--color-app-dark-text-muted);
+  --ui-border: var(--color-dark-border);
+  --ui-divider: var(--color-dark-border);
+  --ui-hover: var(--color-app-dark-hover);
+  --ui-selected: var(--color-dark-selected);
+  --ui-shell: var(--color-dark-glass-shell);
+  --ui-floating: var(--color-dark-glass-floating);
+  --ui-reading: var(--color-dark-reading);
+  --ui-scrim: var(--color-dark-scrim);
+  --ui-highlight: var(--color-dark-highlight);
+  --ui-shadow-control: var(--color-dark-shadow);
+  --ui-shadow-menu: var(--color-dark-shadow);
+  --ui-shadow-modal: var(--color-dark-shadow);
+  --ui-elevation-shell: 12px 0 32px -12px var(--color-dark-shadow-floating);
+  --ui-elevation-tooltip: 0 2px 8px var(--color-dark-shadow-soft);
+}
+
+:where([data-emcn]) [data-material="shell"] {
+  background: var(--ui-shell);
+}
+:where([data-emcn]) [data-material="floating"] {
+  background: var(--ui-floating);
+}
+:where([data-emcn]) [data-material="reading"] {
+  background: var(--ui-reading);
+}
+:where([data-emcn]) [data-material="shell"],
+:where([data-emcn]) [data-material="floating"] {
+  backdrop-filter: blur(var(--spacing-glass-blur));
+}
+:where([data-emcn]) [data-elevation="control"] {
+  box-shadow: 0 1px 2px var(--ui-shadow-control);
+}
+:where([data-emcn]) [data-elevation="menu"] {
+  box-shadow:
+    inset 0 1px 0 var(--ui-highlight),
+    0 10px 15px -3px var(--ui-shadow-menu);
+}
+:where([data-emcn]) [data-material="reading"][data-elevation="composer"] {
+  background: var(--ui-reading);
+  border: var(--spacing-stroke-default) solid var(--ui-divider);
+  box-shadow:
+    inset 0 var(--spacing-1) 0 var(--ui-highlight),
+    0 var(--spacing-2) var(--spacing-6) var(--ui-shadow-control);
+}
+:where([data-emcn]) [data-elevation="modal"] {
+  box-shadow: 0 20px 48px -12px var(--ui-shadow-modal);
+}
+:where([data-emcn]) [data-elevation="tooltip"] {
+  box-shadow: var(--ui-elevation-tooltip);
+}
+:where([data-emcn]) [data-elevation="shell"] {
+  box-shadow: var(--ui-elevation-shell);
+}
+
+[data-emcn] [data-scroll-axis] {
+  --fade-direction: to bottom;
+  --fade-inset: 0px;
+  --fade-start: linear-gradient(
+    var(--fade-direction),
+    transparent var(--fade-inset),
+    black calc(var(--fade-inset) + var(--fade-size))
+  );
+  --fade-end: linear-gradient(
+    var(--fade-direction),
+    black calc(100% - var(--fade-inset) - var(--fade-size)),
+    transparent calc(100% - var(--fade-inset))
+  );
+  --fade-both: linear-gradient(
+    var(--fade-direction),
+    transparent var(--fade-inset),
+    black calc(var(--fade-inset) + var(--fade-size)),
+    black calc(100% - var(--fade-inset) - var(--fade-size)),
+    transparent calc(100% - var(--fade-inset))
+  );
+}
+/* A region that reaches `--padding-control` past the text edge so its surfaces can (a tab row) fades
+ * that far in: its content has faded out by the text edge, never past it. An item scrolled into view
+ * stops `--fade-size` short of the edge; its own `--padding-control` covers the inset, so its label
+ * ends where the fade begins. */
+[data-emcn] [data-overhang] > [data-scroll-axis] {
+  --fade-inset: var(--padding-control);
+  scroll-padding-inline: var(--fade-size);
+}
+[data-emcn] [data-scroll-axis="horizontal"] {
+  --fade-direction: to right;
+}
+[data-emcn] [data-scroll-axis="horizontal"]:dir(rtl) {
+  --fade-direction: to left;
+}
+
+[data-emcn] {
+  --ui-table-head: var(--spacing-app-control-md);
+}
+
+@media (pointer: coarse) {
+  [data-emcn] {
+    --ui-table-head: var(--spacing-app-touch-target);
+  }
+}
+
+[data-emcn] {
+  --ui-widget-max-size: var(--spacing-320);
+  --ui-widget-content-gap: var(--spacing-16);
+}
+
+[data-emcn] {
+  --ui-plot-primary: var(--color-chart-light-blue);
+  --ui-plot-secondary: var(--color-chart-light-blue-secondary);
+  --ui-plot-violet-1: var(--color-chart-light-violet-1);
+  --ui-plot-violet-2: var(--color-chart-light-violet-2);
+  --ui-plot-violet-3: var(--color-chart-light-violet-3);
+  --ui-plot-violet-4: var(--color-chart-light-violet-4);
+}
+[data-emcn][data-theme="dark"] {
+  --ui-plot-primary: var(--color-chart-dark-blue);
+  --ui-plot-secondary: var(--color-chart-dark-blue-secondary);
+  --ui-plot-violet-1: var(--color-chart-dark-violet-1);
+  --ui-plot-violet-2: var(--color-chart-dark-violet-2);
+  --ui-plot-violet-3: var(--color-chart-dark-violet-3);
+  --ui-plot-violet-4: var(--color-chart-dark-violet-4);
+}
+
+[data-emcn] {
+  --chart-donut-block: 11rem;
+}
+
+[data-emcn] [data-scroll-axis][data-sticky-head] {
+  --fade-start: linear-gradient(
+    to bottom,
+    black var(--ui-table-head),
+    transparent var(--ui-table-head),
+    black calc(var(--ui-table-head) + var(--fade-size))
+  );
+  --fade-both: linear-gradient(
+    to bottom,
+    black var(--ui-table-head),
+    transparent var(--ui-table-head),
+    black calc(var(--ui-table-head) + var(--fade-size)),
+    black calc(100% - var(--fade-size)),
+    transparent
+  );
+}
+
+[data-emcn] [data-scroll-axis][data-edges="start"] {
+  mask-image: var(--fade-start);
+}
+[data-emcn] [data-scroll-axis][data-edges="end"] {
+  mask-image: var(--fade-end);
+}
+[data-emcn] [data-scroll-axis][data-edges="both"] {
+  mask-image: var(--fade-both);
+}
+
+[data-emcn] {
+  --control-people-width: 15rem;
+  --control-on-solid: var(--color-tooltip-text);
+  --control-primary-fill: color-mix(in srgb, var(--ui-strong) 80%, var(--ui-canvas));
+  --control-solid-step: 0.03;
+  --control-danger: var(--color-light-danger);
+  --control-danger-soft: var(--color-red-soft);
+  --status-info: var(--color-light-accent);
+  --status-info-soft: var(--color-blue-soft);
+  --status-success: var(--color-light-success);
+  --status-success-soft: var(--color-green-soft);
+  --status-warning: var(--color-light-warning);
+  --status-warning-soft: var(--color-orange-soft);
+  --control-hover-border: var(--color-ink-20);
+  --control-avatar: var(--color-surface-muted);
+  --control-muted-fill: var(--color-neutral-silver);
+  --control-tooltip: var(--color-tooltip-surface);
+  --control-tooltip-ink: var(--color-tooltip-text);
+}
+
+[data-emcn][data-theme="dark"] {
+  --control-on-solid: var(--color-dark-canvas);
+  --control-primary-fill: var(--ui-ink);
+  --control-solid-step: 0.1;
+  --control-danger: var(--color-dark-red);
+  --control-danger-soft: var(--color-dark-red-soft);
+  --status-info: var(--color-dark-blue);
+  --status-info-soft: var(--color-dark-blue-soft);
+  --status-success: var(--color-dark-green);
+  --status-success-soft: var(--color-dark-green-soft);
+  --status-warning: var(--color-dark-orange);
+  --status-warning-soft: var(--color-dark-orange-soft);
+  --control-hover-border: var(--color-white-20);
+  --control-avatar: var(--color-dark-selected);
+  --control-muted-fill: var(--color-dark-raised);
+  --control-tooltip: var(--color-dark-tooltip-surface);
+  --control-tooltip-ink: var(--color-dark-text);
+}
+
+[data-emcn][data-theme="dark"] svg {
+  --color-nav-link-muted: var(--color-dark-text-secondary);
+  --color-light-text-secondary: var(--color-dark-text-secondary);
+  --color-app-text-secondary: var(--color-app-dark-text-secondary);
+  --color-app-text-primary: var(--color-app-dark-text-primary);
+  --color-chart-series: var(--color-app-dark-chart-series);
+  --color-chart-area: var(--color-app-dark-chart-area);
+}
+
+[data-emcn] [data-solid] {
+  --control-solid-fill: var(--control-primary-fill);
+}
+[data-emcn] [data-solid][data-variant="destructive"] {
+  --control-solid-fill: var(--control-danger);
+}
+[data-emcn] [data-destructive-quiet] {
+  --ui-hover: color-mix(in srgb, var(--control-danger) 6%, transparent);
+  --ui-selected: color-mix(in srgb, var(--control-danger) 8%, transparent);
+  --ui-icon-active: color-mix(
+    in srgb,
+    var(--control-danger) var(--ui-active-icon-strength),
+    var(--ui-canvas)
+  );
+}
+[data-emcn]
+  [data-destructive-quiet]:not(:disabled, [data-disabled], [aria-disabled="true"]):is(
+    :hover,
+    :active,
+    [data-highlighted]
+  ) {
+  color: var(--control-danger);
+}
+
+[data-emcn] [data-solid] svg {
+  --color-nav-link-muted: currentColor;
+  --color-app-text-secondary: currentColor;
+}
+
+[data-emcn] {
+  --settings-control-width: 11.25rem;
+  --switch-thumb: var(--color-tooltip-text);
+}
+
+[data-emcn][data-theme="dark"] {
+}
+
+[data-emcn] {
+  --ui-motion-color: var(--emcn-motion-color);
+  --ui-motion-position: var(--ui-motion-color);
+  --ui-control-radius: var(--radius-control);
+  --ui-stack-gap: var(--spacing-2);
+  --ui-content-gap: var(--spacing-12);
+  --ui-list-gap: var(--spacing-2);
+  --ui-action-gap: var(--spacing-2);
+  --ui-row-gap: var(--spacing-8);
+  --ui-row-inset: var(--spacing-8);
+  --ui-row-block: var(--spacing-6);
+  --ui-action-overhang: calc((var(--spacing-app-control-sm) - var(--ui-glyph-size)) / 2);
+  --ui-icon-muted: color-mix(in srgb, var(--color-light-text-strong) 54%, var(--color-light-canvas));
+  --ui-active-icon-strength: 72%;
+  --ui-icon-active: color-mix(
+    in srgb,
+    var(--color-light-text-strong) var(--ui-active-icon-strength),
+    var(--color-light-canvas)
+  );
+  --ui-icon-ratio: 1.15em;
+  --ui-icon-size: var(--spacing-app-icon);
+  --ui-glyph-size: min(var(--ui-icon-ratio), var(--ui-icon-size));
+  --ui-popup-padding: var(--spacing-menu-inset);
+  --ui-dialog-inset: var(--spacing-16);
+  --ui-section-gap: var(--spacing-12);
+}
+
+[data-emcn][data-theme="dark"] {
+  --ui-icon-muted: color-mix(in srgb, var(--color-dark-muted) 88%, var(--color-dark-canvas));
+  --ui-active-icon-strength: 100%;
+  --ui-icon-active: var(--color-dark-text);
+}
+
+[data-emcn] [data-solid] {
+}
+
+@media (pointer: coarse) {
+  [data-emcn] {
+    --ui-action-overhang: calc((var(--spacing-app-touch-target) - var(--ui-glyph-size)) / 2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-emcn] {
+    --ui-motion-color: 0ms;
+  }
+}
+
+[data-emcn] [data-visually-hidden] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

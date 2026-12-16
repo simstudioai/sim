@@ -1,0 +1,435 @@
+@reference "../../styles/theme.css";
+
+.section,
+.metric {
+  min-inline-size: 0;
+}
+.metricFrame {
+  min-inline-size: 0;
+  container: metrics / inline-size;
+}
+/* Home's column gap, so the first and third of four metrics start where two columns do. */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--width-sm)), 1fr));
+  gap: var(--gap-block) calc(var(--gap-block) + 2 * var(--padding-control));
+}
+/* One to four metrics keep equal cells in one row, and pair up rather than leave one alone. */
+.metrics[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.metrics[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.metrics[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container metrics (width < 40rem) {
+  .metrics:is([data-count="3"], [data-count="4"]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container metrics (width < 20rem) {
+  .metrics[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.metric {
+  display: grid;
+  align-content: start;
+  gap: var(--gap-item);
+  overflow-wrap: anywhere;
+}
+.metric dt {
+  color: var(--color-text-muted);
+}
+.metric dd,
+.header {
+  color: var(--color-text);
+}
+.metricLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+.metric dd,
+.table {
+  font-variant-numeric: tabular-nums;
+}
+/* Registry tokens (styles/system.css). The data table (L459–469): a toolbar of search on the left
+ * and controls on the right, then rows set like buttons, `--gap-item` apart. */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
+  container-type: inline-size;
+}
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-icon);
+  margin-inline: calc(-1 * var(--padding-control));
+}
+.toolbarControls {
+  flex: 1 1 0;
+  min-inline-size: var(--width-sm);
+  max-inline-size: var(--width-xl);
+}
+/* Most destructive on the left, sorting on the right (L453, L465). */
+/* Filters, sort and actions move to a new line rather than shrink a control's label (L463). */
+.toolbarEnd {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+.selectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+}
+/* With nothing selected the group takes no room, so search keeps the toolbar's line; the filters and
+ * sort stay put, anchored to the end. */
+.selectionActions[data-empty] {
+  display: none;
+}
+.selectionCount {
+  display: grid;
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.selectionCount > span {
+  grid-area: 1 / 1;
+}
+.countWidth {
+  visibility: hidden;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  min-block-size: var(--leading-base);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.header h2 {
+  margin: 0;
+  font: inherit;
+}
+/* Rows' hover surfaces reach `--padding-control` past the text edge, as every row's do. */
+.tableViewport {
+  min-inline-size: 0;
+  margin-inline: calc(-1 * var(--padding-control));
+}
+.table {
+  inline-size: calc(100cqi + 2 * var(--padding-control));
+  table-layout: fixed;
+  border-spacing: 0 var(--gap-item);
+  border-collapse: separate;
+  margin-block: calc(-1 * var(--gap-item));
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.table th,
+.table td {
+  padding-inline: var(--padding-control);
+  text-align: start;
+  color: var(--color-text);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.table[data-columns="2"]:not([data-sized-columns]) {
+  table-layout: auto;
+}
+.table td[data-empty] {
+  color: var(--color-text-muted);
+}
+.table [data-primary] {
+  inline-size: 32%;
+}
+/* Seven or more columns give the name a quarter, so every header keeps its whole label beside it at a
+ * laptop's width; a narrow table still lets the name take the rest. */
+.table:where([data-columns="7"], [data-columns="8"]) [data-primary] {
+  inline-size: 25%;
+}
+.table[data-columns="2"] [data-primary]:not([data-column-width]) {
+  inline-size: auto;
+}
+.table [data-numeric="true"] {
+  inline-size: var(--width-sm);
+  text-align: end;
+}
+/* A number set through OverflowText ends under its header too; one too wide still clips at its end. */
+.table [data-numeric="true"] span {
+  justify-content: safe flex-end;
+}
+.table [data-kind="number"] {
+  inline-size: var(--width-sm);
+}
+.table :is([data-kind="status"], [data-kind="percent"]) {
+  inline-size: var(--width-sm);
+}
+/* Column headers are section-header ink (L463). */
+.table th {
+  block-size: var(--size-control);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+}
+.table th[data-width] {
+  inline-size: var(--column-width);
+}
+.table td {
+  block-size: var(--size-control);
+  padding-block: 0;
+}
+.table tbody tr[data-openable]:hover,
+.table tbody tr[data-selected] {
+  background: var(--color-subtle);
+  clip-path: inset(0 round var(--radius-control));
+}
+.table tbody tr[data-dragged] td {
+  color: var(--color-text-muted);
+}
+.table .spacer td {
+  block-size: auto;
+  padding: 0;
+}
+.table tr[data-openable] {
+  position: relative;
+  cursor: pointer;
+}
+/* No rows: one line of text where the first row would be, with no checkbox (L469). */
+.table td[data-kind="empty"] {
+  color: var(--color-text);
+}
+.rowTarget {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+/* The stretched target sits above cell content, so text in any cell opens the row; the selection and action cells stay above it. */
+.rowTarget::after {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-raised);
+  content: "";
+}
+/* A row's "…" mirrors select-all (L467): its glyph sits on the text edge, as the checkbox does. */
+.table [data-kind="action"] {
+  position: relative;
+  inline-size: calc(var(--size-control) + var(--padding-control));
+  padding-inline: 0 calc(var(--padding-control) - (var(--size-control) - var(--size-icon)) / 2);
+  text-align: end;
+}
+.table [data-kind="selection"] {
+  position: relative;
+  inline-size: calc(var(--size-icon) + 2 * var(--padding-control));
+}
+.table td[data-kind="selection"],
+.table td[data-kind="action"] {
+  z-index: var(--layer-sticky);
+}
+.table [data-kind="action"][data-passive] {
+  padding-inline-end: var(--padding-control);
+  pointer-events: none;
+}
+/* A header too narrow for its label fades it, as a cell does (L491). */
+.sort {
+  display: inline-flex;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: var(--gap-item);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* A windowed table scrolls with the page: its column headers stay in view above the rows. */
+.table[data-sticky-head] {
+  inline-size: 100%;
+}
+.table[data-sticky-head] th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-overlay);
+  background: var(--color-background);
+}
+@container (width < 48rem) {
+  .table [data-from="wide"] {
+    display: none;
+  }
+  /* A share only reads against other shares: with fixed columns beside it, the trailing one takes the rest. */
+  .table th[data-width],
+  .table [data-primary] {
+    inline-size: auto;
+  }
+  .table [data-kind="number"] {
+    inline-size: var(--width-sm);
+  }
+  .table [data-kind="status"] {
+    inline-size: var(--width-sm);
+  }
+}
+@container (width < 30rem) {
+  .table [data-from="compact"] {
+    display: none;
+  }
+  .table [data-kind="number"] {
+    inline-size: var(--width-sm);
+  }
+  .table [data-kind="duration"] {
+    inline-size: var(--width-sm);
+  }
+}
+/* A first value followed by its pinned or locked glyphs, which keep their size as the value fades. */
+.badged {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  color: var(--color-text-muted);
+}
+.badged > :first-child {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  inline-size: auto;
+  color: var(--color-text);
+}
+.badged > svg {
+  flex: none;
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.labelBody {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.compactDetail {
+  display: none;
+  color: var(--color-text-muted);
+}
+
+.table [data-column-width="compact"] {
+  inline-size: min(var(--width-md), 30cqi);
+}
+.table [data-column-width="regular"] {
+  inline-size: min(var(--size-menu), 32cqi);
+}
+
+.table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="regular"] {
+  inline-size: min(
+    var(--size-menu),
+    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.4)
+  );
+}
+.table:has([data-kind="selection"]):has([data-kind="action"]) [data-column-width="compact"] {
+  inline-size: min(
+    var(--width-md),
+    calc((100cqi - 2 * var(--padding-dialog) - var(--size-control-sm)) * 0.32)
+  );
+}
+
+@container (width < 30rem) {
+  .compactDetail {
+    display: block;
+  }
+  .table[data-sized-columns]:has([data-from="compact"]) [data-primary] {
+    inline-size: auto;
+  }
+}
+
+@container (width < 20rem) {
+  .table[data-sized-columns]:has([data-kind="status"]) {
+    display: block;
+
+    thead,
+    tbody {
+      display: block;
+    }
+    tr {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      row-gap: var(--gap-item);
+    }
+    tbody tr {
+      padding-block: var(--padding-control);
+    }
+    td {
+      block-size: auto;
+      padding-block: 0;
+    }
+    th[data-primary],
+    th[data-kind="selection"] {
+      display: flex;
+      align-items: center;
+    }
+    [data-primary] {
+      grid-column: 2;
+      grid-row: 1;
+      inline-size: auto;
+    }
+    [data-kind="selection"] {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    [data-kind="action"] {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    th[data-kind="status"] {
+      position: absolute;
+      inline-size: var(--stroke-border);
+      block-size: var(--stroke-border);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    td[data-kind="status"] {
+      grid-column: 2 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap-icon);
+      inline-size: auto;
+    }
+    td[data-kind="status"]::before {
+      flex: none;
+      white-space: nowrap;
+      content: attr(data-label);
+    }
+  }
+}

@@ -1,0 +1,69 @@
+.trend {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}
+/* The plot's ink is the registry's neutral plot color; its area is the hover fill, fading out. */
+.area {
+  stop-color: var(--color-subtle);
+}
+.line {
+  fill: none;
+  stroke: var(--color-plot-neutral);
+  stroke-width: var(--stroke-icon);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stackLayer {
+  fill: currentColor;
+}
+.stackLayer[data-layer="0"] {
+  color: var(--color-plot-1);
+}
+.stackLayer[data-layer="1"] {
+  color: var(--color-plot-2);
+}
+.stackLayer[data-layer="2"] {
+  color: var(--color-plot-3);
+}
+.stackLayer[data-layer="3"] {
+  color: var(--color-plot-4);
+}
+.stackLayer[data-dimmed] {
+  fill: color-mix(
+    in srgb,
+    currentColor calc(var(--opacity-disabled) * 100%),
+    var(--color-background)
+  );
+}
+
+.guide {
+  stroke: var(--color-subtle);
+  stroke-width: var(--stroke-border);
+}
+.trend {
+  padding-inline: var(--stroke-focus);
+  overflow: visible;
+}
+.point {
+  r: var(--stroke-focus);
+  fill: var(--color-plot-neutral);
+  stroke: none;
+}
+
+.columns {
+  display: flex;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block: var(--gap-icon);
+}
+.column {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  justify-content: center;
+}
+.bar {
+  inline-size: min(80%, var(--size-control));
+  block-size: 100%;
+}

@@ -35,14 +35,6 @@ export const adminDashboardOperations = {
     access: 'read',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  renameOrganization: defineAdminOperation({
-    id: 'admin.dashboard.organizations.rename',
-    capability: 'none',
-    authority: 'admin',
-    principalKinds: ['admin'],
-    access: 'write',
-  }),
-  // permission-group-exempt: platform administration has no human or workspace membership
   updateSeats: defineAdminOperation({
     id: 'admin.dashboard.organizations.update_seats',
     capability: 'none',
@@ -115,14 +107,6 @@ export const adminDashboardOperations = {
     access: 'write',
   }),
   // permission-group-exempt: platform administration has no human or workspace membership
-  transferOwnership: defineAdminOperation({
-    id: 'admin.dashboard.organizations.transfer_ownership',
-    capability: 'none',
-    authority: 'admin',
-    principalKinds: ['admin'],
-    access: 'write',
-  }),
-  // permission-group-exempt: platform administration has no human or workspace membership
   getBillingActions: defineAdminOperation({
     id: 'admin.dashboard.organizations.get_billing_actions',
     capability: 'none',
@@ -157,22 +141,6 @@ export const adminDashboardOperations = {
   // permission-group-exempt: platform administration has no human or workspace membership
   addMember: defineAdminOperation({
     id: 'admin.dashboard.organizations.add_member',
-    capability: 'none',
-    authority: 'admin',
-    principalKinds: ['admin'],
-    access: 'write',
-  }),
-  // permission-group-exempt: platform administration has no human or workspace membership
-  updateOrganizationMember: defineAdminOperation({
-    id: 'admin.dashboard.organizations.update_member',
-    capability: 'none',
-    authority: 'admin',
-    principalKinds: ['admin'],
-    access: 'write',
-  }),
-  // permission-group-exempt: platform administration has no human or workspace membership
-  removeOrganizationMember: defineAdminOperation({
-    id: 'admin.dashboard.organizations.remove_member',
     capability: 'none',
     authority: 'admin',
     principalKinds: ['admin'],

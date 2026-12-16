@@ -1,4 +1,4 @@
-import { TypeCurrency } from '@sim/emcn/icons'
+import { TypeCurrency } from '@sim/emcn-legacy/icons'
 import { isSupportedCurrencyCode, resolveCurrencyCode } from '@sim/table-cells/currency'
 import { CELL_RULES } from '@sim/table-cells/rules'
 import type { ColumnTypeDefinition } from '@/lib/table/column-types/types'

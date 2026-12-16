@@ -155,12 +155,7 @@ export const providersUtilsMockFns = {
  * ```
  */
 export const providersUtilsMock = {
-  providers: {} as Record<string, unknown>,
   PROVIDER_PLACEHOLDER_KEY: 'provider-uses-own-credentials',
-  MODELS_WITH_REASONING_EFFORT: [] as string[],
-  MODELS_WITH_VERBOSITY: [] as string[],
-  MODELS_WITH_THINKING: [] as string[],
-  MODELS_WITH_PROMPT_CACHING: [] as string[],
   MODELS_WITHOUT_MEMORY: [] as string[],
   updateOllamaProviderModels: providersUtilsMockFns.mockUpdateOllamaProviderModels,
   updateVLLMProviderModels: providersUtilsMockFns.mockUpdateVLLMProviderModels,

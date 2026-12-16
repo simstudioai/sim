@@ -2,23 +2,6 @@ import { z } from 'zod'
 import { MAX_OAUTH_CODE_LENGTH, workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 
-const oauthAccountSummarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-})
-export type OAuthAccountSummary = z.output<typeof oauthAccountSummarySchema>
-
-const oauthConnectionSchema = z.object({
-  provider: z.string(),
-  baseProvider: z.string(),
-  featureType: z.string(),
-  isConnected: z.boolean(),
-  accounts: z.array(oauthAccountSummarySchema),
-  lastConnected: z.string(),
-  scopes: z.array(z.string()),
-})
-export type OAuthConnection = z.output<typeof oauthConnectionSchema>
-
 const disconnectOAuthBodySchema = z.object({
   provider: z.string({ error: 'Provider is required' }).min(1, 'Provider is required'),
   providerId: z.string().optional(),
@@ -86,17 +69,6 @@ export const shopifyCallbackQuerySchema = z.object({
 
 const SHOPIFY_SHOP_DOMAIN_REGEX = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]\.myshopify\.com$/
 export const shopifyShopDomainSchema = z.string().regex(SHOPIFY_SHOP_DOMAIN_REGEX)
-
-export const listOAuthConnectionsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/auth/oauth/connections',
-  response: {
-    mode: 'json',
-    schema: z.object({
-      connections: z.array(oauthConnectionSchema),
-    }),
-  },
-})
 
 export const disconnectOAuthContract = defineRouteContract({
   method: 'POST',

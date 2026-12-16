@@ -39,7 +39,7 @@ path). A subblock whose meaning changes based on what the string looks like is i
 about, forces the params function to sniff the value, and makes the field's type meaningless. Give
 each alternative its own subblock outside the pair:
 
-```typescript
+```typescript illustrative
 // ✓ Good — the pair is "a file"; other sources are their own fields
 { id: 'mediaFile',    type: 'file-upload', canonicalParamId: 'media', mode: 'basic' },
 { id: 'mediaFileRef', type: 'short-input', canonicalParamId: 'media', mode: 'advanced' },
@@ -121,7 +121,7 @@ inputs: {
 For multiple file uploads, set `multiple: true` on the basic side of the pair and omit
 `{ single: true }` so `normalizeFileInput` returns an array:
 
-```typescript
+```typescript illustrative
 {
   id: 'attachmentFiles',
   title: 'Attachments',

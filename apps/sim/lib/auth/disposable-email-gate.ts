@@ -1,8 +1,8 @@
 import { createLogger } from '@sim/logger'
 import { APIError } from 'better-auth/api'
 import { DISPOSABLE_EMAIL_ERROR_CODE, DISPOSABLE_EMAIL_MESSAGE } from '@/lib/auth/constants'
-import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { emailDomain, isDisposableEmail } from '@/lib/messaging/email/disposable'
+import { isSsoCallbackPath } from '@/ee/sso/lib/callback-provider'
 
 const logger = createLogger('DisposableEmailGate')
 
@@ -17,9 +17,10 @@ const ADMIN_CREATE_USER_PATH = '/admin/create-user'
  * just-in-time creation at an SSO callback (Sim admits SSO only through a provider whose domain
  * the organization verified). The organization vouches for the identity, so a throwaway inbox is
  * not the risk, while a false positive breaks provisioning (a refused SCIM create is retried by
- * the IdP indefinitely).
+ * the IdP indefinitely). Such an account joins the organization's team right after creation, so
+ * signup gives it no personal organization of its own.
  */
-function isOrganizationProvisioned(path: string | undefined): boolean {
+export function isOrganizationProvisioned(path: string | undefined): boolean {
   return path !== undefined && (path === ADMIN_CREATE_USER_PATH || isSsoCallbackPath(path))
 }
 

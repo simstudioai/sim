@@ -1,43 +1,37 @@
 import { db } from '@sim/db'
-import { copilotChats, document, organization, workspaceFiles } from '@sim/db/schema'
+import { copilotChats, organization, workspaceFiles } from '@sim/db/schema'
+import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError, toError } from '@sim/utils/errors'
 import { and, asc, eq, gt, inArray, isNull } from 'drizzle-orm'
-import { z } from 'zod'
 import { cleanupCopilotBackend } from '@/lib/cleanup/chat-cleanup'
 import { env } from '@/lib/core/config/env'
 import { enqueueOutboxEvent, type OutboxHandlerRegistry } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import { enqueueMemoryCleanup } from '@/lib/mothership/memories/cleanup-outbox'
-import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
+import {
+  CLEANUP_BATCH_SIZE,
+  enqueueFilePages,
+  enqueueOrganizationStoredObjectCleanup,
+  ORGANIZATION_RESOURCE_CLEANUP_EVENT,
+  organizationResourceCleanupSchema,
+} from '@/lib/organizations/resource-cleanup-event'
 import { deleteFile } from '@/lib/uploads/core/storage-service'
+import { createStorageReferenceGuard } from '@/lib/users/storage-reference-guard'
+import { toDisposableStorageObject } from '@/lib/users/storage-sweep'
 
-const CLEANUP_BATCH_SIZE = 100
+const logger = createLogger('OrganizationResourceCleanup')
+
 const FILE_DELETE_CONCURRENCY = 10
 
-const organizationResourceCleanupSchema = z.discriminatedUnion('kind', [
-  z
-    .object({
-      kind: z.literal('files'),
-      organizationId: z.string().min(1).max(255),
-      storageKeys: z.array(z.string().min(1).max(8192)).min(1).max(CLEANUP_BATCH_SIZE),
-    })
-    .strict(),
-  z
-    .object({
-      kind: z.literal('chats'),
-      organizationId: z.string().min(1).max(255),
-      chatIds: z.array(z.string().uuid()).min(1).max(CLEANUP_BATCH_SIZE),
-    })
-    .strict(),
-])
-
 /**
- * Captures canonical bindings before the org FK cascade removes them. The org
- * row lock excludes new direct resources; a rebound resource is checked again
- * by the worker. Each keyset page becomes its own bounded outbox event in the
- * caller's delete transaction, so rollback cannot leave cleanup work behind. The
- * members' private Mothership memory in the organization is erased the same way.
+ * Captures canonical bindings before the org FK cascade removes them: every stored object of the
+ * organization's Knowledge files and of its chats' Copilot uploads, the documents of its knowledge
+ * bases, and its chats. The org row lock excludes new
+ * direct resources; a rebound or reused object is kept by the worker's reference check. Each
+ * keyset page becomes its own bounded outbox event in the caller's delete transaction, so rollback
+ * cannot leave cleanup work behind. The members' private Mothership memory in the organization,
+ * memory spaces included, is erased the same way.
  */
 export async function enqueueOrganizationResourceCleanup(
   tx: DbTransaction,
@@ -51,34 +45,16 @@ export async function enqueueOrganizationResourceCleanup(
     .limit(1)
   if (!owner) throw new Error('Organization no longer exists')
 
-  let fileCursor: string | undefined
-  while (true) {
-    const files = await tx
-      .select({ id: workspaceFiles.id, key: workspaceFiles.key })
-      .from(workspaceFiles)
-      .where(
-        and(
-          eq(workspaceFiles.organizationId, organizationId),
-          isNull(workspaceFiles.workspaceId),
-          eq(workspaceFiles.context, 'knowledge-base'),
-          fileCursor ? gt(workspaceFiles.id, fileCursor) : undefined
-        )
-      )
-      .orderBy(asc(workspaceFiles.id))
-      .limit(CLEANUP_BATCH_SIZE)
-    if (files.length === 0) break
-    await enqueueOutboxEvent(
-      tx,
-      ORGANIZATION_RESOURCE_CLEANUP_EVENT,
-      organizationResourceCleanupSchema.parse({
-        kind: 'files',
-        organizationId,
-        storageKeys: files.map(({ key }) => key),
-      })
-    )
-    fileCursor = files[files.length - 1].id
-    if (files.length < CLEANUP_BATCH_SIZE) break
-  }
+  await enqueueOrganizationStoredObjectCleanup(tx, organizationId)
+  const organizationChats = tx
+    .select({ id: copilotChats.id })
+    .from(copilotChats)
+    .where(and(eq(copilotChats.organizationId, organizationId), isNull(copilotChats.workspaceId)))
+  await enqueueFilePages(
+    tx,
+    organizationId,
+    and(isNull(workspaceFiles.workspaceId), inArray(workspaceFiles.chatId, organizationChats))
+  )
 
   let chatCursor: string | undefined
   while (true) {
@@ -140,27 +116,35 @@ export const organizationResourceCleanupOutboxHandlers = {
       return
     }
 
-    const keys = payload.storageKeys
-    const [bindings, documents] = await Promise.all([
-      db
-        .selectDistinct({ key: workspaceFiles.key })
-        .from(workspaceFiles)
-        .where(inArray(workspaceFiles.key, keys)),
-      db
-        .selectDistinct({ key: document.storageKey })
-        .from(document)
-        .where(inArray(document.storageKey, keys)),
-    ])
-    const retainedKeys = new Set([...bindings, ...documents].map(({ key }) => key))
-    const failures = await mapWithConcurrency(keys, FILE_DELETE_CONCURRENCY, async (key) => {
-      context.signal.throwIfAborted()
-      if (retainedKeys.has(key)) return
-      try {
-        await deleteFile({ key, context: 'knowledge-base' })
-      } catch (error) {
-        if (describeError(error).code !== 'ENOENT') return toError(error)
-      }
+    const objects =
+      payload.kind === 'files'
+        ? payload.storageKeys.map((key) => ({ key, context: 'knowledge-base' }))
+        : payload.objects
+    const disposable = objects.flatMap(({ key, context }) => {
+      const object = toDisposableStorageObject(key, context)
+      return object ? [object] : []
     })
+    if (disposable.length < objects.length) {
+      logger.warn('Skipped stored objects that are not disposable', {
+        organizationId: payload.organizationId,
+        eventId: context.eventId,
+        skipped: objects.length - disposable.length,
+      })
+    }
+    const referenced = await createStorageReferenceGuard()(disposable.map(({ key }) => key))
+    const failures = await mapWithConcurrency(
+      disposable,
+      FILE_DELETE_CONCURRENCY,
+      async ({ key, context: storageContext }) => {
+        context.signal.throwIfAborted()
+        if (referenced.has(key)) return
+        try {
+          await deleteFile({ key, context: storageContext })
+        } catch (error) {
+          if (describeError(error).code !== 'ENOENT') return toError(error)
+        }
+      }
+    )
     const failure = failures.find((error) => error !== undefined)
     if (failure) throw failure
   },

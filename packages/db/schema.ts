@@ -2505,10 +2505,20 @@ export interface SessionPolicySettings {
   idleTimeoutHours?: number | null
 }
 
+/**
+ * `personal`: the single-member organization every account outside a team gets, owning that
+ * person's workspaces. It bills nothing itself: its workspaces bill their owner exactly as
+ * organization-less workspaces did, and it dissolves into the team the person joins.
+ * `team`: every other organization, billed through its own subscription.
+ */
+export const organizationKindEnum = pgEnum('organization_kind', ['personal', 'team'])
+export type OrganizationKind = (typeof organizationKindEnum.enumValues)[number]
+
 export const organization = pgTable('organization', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
+  kind: organizationKindEnum('kind').notNull().default('team'),
   logo: text('logo'),
   metadata: json('metadata'),
   sessionPolicySettings: json('session_policy_settings').$type<SessionPolicySettings>(),
@@ -3351,6 +3361,12 @@ export const workspace = pgTable(
     inboxMountedSecrets: jsonb('inbox_mounted_secrets').$type<string[]>().notNull().default([]),
     archivedAt: timestamp('archived_at'),
     organizationAssignedAt: timestamp('organization_assigned_at'),
+    /**
+     * When a retired personal organization's chats were moved into this workspace. Such a
+     * workspace stays outside every team for good: a team's data drains export its workspaces'
+     * chats, and these were private to their owner.
+     */
+    personalChatsRehomedAt: timestamp('personal_chats_rehomed_at'),
     forkedFromWorkspaceId: text('forked_from_workspace_id').references(
       (): AnyPgColumn => workspace.id,
       { onDelete: 'set null' }

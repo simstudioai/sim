@@ -133,6 +133,7 @@ describe('paid-org join billing lock ordering', () => {
           context.table = table
           return chain
         },
+        innerJoin: () => chain,
         where: () => chain,
         for: () => chain,
         limit: async () =>
@@ -144,7 +145,9 @@ describe('paid-org join billing lock ordering', () => {
                   stripeSubscriptionId: 'stripe-personal',
                 },
               ]
-            : [],
+            : context.table === member
+              ? [{ organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' }]
+              : [],
         then: (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) => {
           const rows =
             context.table === member
@@ -211,6 +214,9 @@ describe('workspace payer-change transaction lock ordering', () => {
       const chain = {
         from(source: unknown) {
           table = source
+          return chain
+        },
+        innerJoin() {
           return chain
         },
         // Subscription reads join their sponsorship record; the row comes from the base table.

@@ -27,7 +27,7 @@ import {
   Upload,
   Users,
   Wrench,
-} from '@sim/emcn/icons'
+} from '@sim/emcn-legacy/icons'
 import {
   AffinityIcon,
   AgentMailIcon,

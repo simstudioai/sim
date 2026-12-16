@@ -13,19 +13,19 @@ function check(sources: Record<string, string>, exempt: Record<string, string> =
 
 describe('findIntegrationAccessViolations', () => {
   it('flags a module that lists a raw catalog without the access gate', () => {
-    const source = "import { listIntegrations } from '@/blocks/integration-matcher'"
+    const source = "import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'"
     expect(check({ 'app/picker.ts': source })).toEqual([
-      expect.objectContaining({ path: 'app/picker.ts', names: ['listIntegrations'] }),
+      expect.objectContaining({ path: 'app/picker.ts', names: ['listIntegrationsByPopularity'] }),
     ])
   })
 
   it('flags a renamed or multi-line raw import', () => {
     const source = `import {
   blockTypeToIconMap,
-  INTEGRATIONS as ALL_INTEGRATIONS,
-} from '@/lib/integrations'`
+  INTEGRATION_METADATA as ALL_INTEGRATIONS,
+} from '@sim/deployment-config/integration-metadata'`
     expect(check({ 'app/list.tsx': source })).toEqual([
-      expect.objectContaining({ path: 'app/list.tsx', names: ['INTEGRATIONS'] }),
+      expect.objectContaining({ path: 'app/list.tsx', names: ['INTEGRATION_METADATA'] }),
     ])
   })
 
@@ -39,58 +39,70 @@ export const types = metadata.INTEGRATION_METADATA.map((entry) => entry.type)`
 
   it('treats a namespace used other than by member access as reading every export', () => {
     const destructured = `import * as matcher from '@/blocks/integration-matcher'
-const { listIntegrations } = matcher`
+const { listIntegrationsByPopularity } = matcher`
     const indexed = `import * as matcher from '@/blocks/integration-matcher'
-export const all = matcher['listIntegrations']()`
+export const all = matcher['listIntegrationsByPopularity']()`
     const policy = `import * as access from '@/hooks/use-integration-access'
 const { useIntegrationAccessPolicy } = access`
     expect(check({ 'app/a.ts': destructured, 'app/b.ts': indexed, 'app/c.ts': policy })).toEqual([
-      expect.objectContaining({
-        path: 'app/a.ts',
-        names: ['listIntegrations', 'listIntegrationsByPopularity'],
-      }),
-      expect.objectContaining({
-        path: 'app/b.ts',
-        names: ['listIntegrations', 'listIntegrationsByPopularity'],
-      }),
+      expect.objectContaining({ path: 'app/a.ts', names: ['listIntegrationsByPopularity'] }),
+      expect.objectContaining({ path: 'app/b.ts', names: ['listIntegrationsByPopularity'] }),
       expect.objectContaining({ path: 'app/c.ts', names: ['useIntegrationAccessPolicy'] }),
     ])
   })
 
   it('flags a raw listing that imports the gate without calling it', () => {
     const source = `import { useIntegrationAccess } from '@/hooks/use-integration-access'
-import { listIntegrations } from '@/blocks/integration-matcher'`
+import { listIntegrationsByPopularity } from '@/blocks/integration-matcher'`
     expect(check({ 'app/picker.ts': source })).toHaveLength(1)
   })
 
   it('accepts the gate called through a namespace or a renamed binding', () => {
     const namespaced = `import * as access from '@/hooks/use-integration-access'
-import { INTEGRATIONS } from '@/lib/integrations'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 const { getAccess } = access.useIntegrationAccess(workspaceId)`
     const renamed = `import { useIntegrationAccess as useAccess } from '@/hooks/use-integration-access'
-import { INTEGRATIONS } from '@/lib/integrations'
+import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
 const { getAccess } = useAccess(workspaceId)`
     expect(check({ 'app/a.tsx': namespaced, 'app/b.tsx': renamed })).toEqual([])
   })
 
+  it('flags a dynamically imported catalog read without a gate', () => {
+    const source = `const { integrationCatalog } = await import('@/app/(product)/_lib/integrations/catalog.generated')`
+    expect(check({ 'app/(product)/_lib/data/apps.ts': source })).toEqual([
+      expect.objectContaining({
+        path: 'app/(product)/_lib/data/apps.ts',
+        names: ['integrationCatalog'],
+      }),
+    ])
+  })
+
+  it('accepts a server read that judges each entry with resolveIntegrationAccess', () => {
+    const source = `import { resolveIntegrationAccess } from '@/lib/integrations/access'
+const { integrationCatalog } = await import('@/app/(product)/_lib/integrations/catalog.generated')
+integrationCatalog.filter((entry) => resolveIntegrationAccess(entry.type, policy))`
+    expect(check({ 'app/(product)/_lib/data/apps.ts': source })).toEqual([])
+  })
+
   it('accepts a raw catalog read alongside the access gate', () => {
-    const source = `${GATE}\nimport { INTEGRATIONS } from '@/lib/integrations'`
+    const source = `${GATE}\nimport { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'`
     expect(check({ 'app/catalog.tsx': source })).toEqual([])
   })
 
   it('ignores type-only imports and non-catalog names from the same module', () => {
-    const source = `import type { INTEGRATIONS } from '@/lib/integrations'
-import { blockTypeToIconMap, type Integration } from '@/lib/integrations'
-import { type listIntegrations } from '@/blocks/integration-matcher'`
+    const source = `import type { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'
+import { blockTypeToIconMap, type Integration } from '@sim/deployment-config/integration-metadata'
+import { type listIntegrationsByPopularity } from '@/blocks/integration-matcher'`
     expect(check({ 'app/icons.tsx': source })).toEqual([])
   })
 
   it('accepts an exempt file or directory', () => {
-    const source = "import { INTEGRATIONS } from '@/lib/integrations'"
+    const source =
+      "import { INTEGRATION_METADATA } from '@sim/deployment-config/integration-metadata'"
     expect(
       check(
-        { 'app/sitemap.ts': source, 'app/(landing)/integrations/page.tsx': source },
-        { 'app/sitemap.ts': 'public', 'app/(landing)/': 'public' }
+        { 'app/catalog.ts': source, 'app/public/integrations/page.tsx': source },
+        { 'app/catalog.ts': 'public', 'app/public/': 'public' }
       )
     ).toEqual([])
   })

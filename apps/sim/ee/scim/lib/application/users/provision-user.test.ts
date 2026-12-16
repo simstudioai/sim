@@ -34,6 +34,7 @@ const hoistedMocks = vi.hoisted(() => ({
   findScimUserByUserId: vi.fn(),
   insertScimUser: vi.fn(),
   recordAudit: vi.fn(),
+  lockPersonalWorkspaces: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/session-policy', () => ({
@@ -48,6 +49,9 @@ vi.mock('@/lib/billing/organizations/seats', () => organizationSeatsMock)
 vi.mock('@/lib/organizations/instance-org', () => ({
   isInstanceOrganizationMode: hoistedMocks.isInstanceMode,
   getInstanceOrganizationId: hoistedMocks.getInstanceOrganizationId,
+}))
+vi.mock('@/lib/organizations/personal', () => ({
+  acquirePersonalOrganizationWorkspaceLocksTx: hoistedMocks.lockPersonalWorkspaces,
 }))
 vi.mock('@/lib/organizations/members/lifecycle', () => ({
   suspendMemberTx: hoistedMocks.suspend,

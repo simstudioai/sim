@@ -1,0 +1,11 @@
+/* Registry tokens only (packages/emcn/src/styles/system.css). */
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-item);
+}
+.overview {
+  margin: 0;
+  padding: 0;
+}

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
-import { type BrowserContext, chromium, expect } from '@playwright/test'
+import {
+  type BrowserContext,
+  type Request as BrowserRequest,
+  chromium,
+  expect,
+  type Locator,
+  type Page,
+  type Route,
+} from '@playwright/test'
 import { assertDisposableTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createLogger } from '@sim/logger'
 import { createDeferred } from '@sim/testing/helpers/deferred'
@@ -13,13 +21,19 @@ import { truncate } from '@sim/utils/string'
 import { makeSignature } from 'better-auth/crypto'
 import postgres from 'postgres'
 import { searchWorkspaceKnowledgeContract } from '@/lib/api/contracts/knowledge/search'
+import { listSearchHistoryContract } from '@/lib/api/contracts/knowledge/search-history'
+import { getOrganizationSurfaceContract } from '@/lib/api/contracts/organization'
 import { type CreateEventInput, createEvent } from '@/lib/mothership/request/session/event'
+import { organizationRoutes, WORKSPACES_PATH } from '@/lib/navigation/paths'
+import { waitUntilHydrated } from '@/scripts/platform-e2e/test'
 
 /**
  * Runs against a local app and disposable PostgreSQL with member Search and Access Control enabled.
  * Requires ORGANIZATION_SEARCH_E2E_BASE_URL, ORGANIZATION_SEARCH_E2E_DATABASE_URL,
  * ORGANIZATION_SEARCH_E2E_AUTH_SECRET, and ORGANIZATION_SEARCH_E2E_REPORT_PATH.
- * Verifies navigation, draft persistence, and authorized history without invoking an LLM.
+ * Verifies Sim Search in Command K, Assistant chats at their own chat address, draft persistence,
+ * authorized history and the no-chat route table, without invoking an LLM. Every check runs and
+ * reports; any failure fails the run.
  */
 const logger = createLogger('OrganizationSearchE2E')
 function requiredEnvironment(name: string): string {
@@ -45,12 +59,35 @@ const userId = generateId()
 const organizationId = generateId()
 const otherOrganizationId = generateId()
 const assistantId = generateId()
+const emptyAssistantId = generateId()
 const agentId = generateId()
 const deniedChatId = generateId()
 const token = generateShortId()
-const root = `/o/${organizationId}`
+const routes = organizationRoutes(organizationId)
 const question = 'What is the latest on the product launch?'
 const answer = 'The launch checklist is complete and ready for approval.'
+/** The Assistant composer is labelled by its placeholder, which follows the conversation's state. */
+const ASSISTANT_COMPOSER = /^(Ask about your company’s knowledge|Ask a follow-up|Add a follow-up)…$/
+/** A conversation with no turns yet names its mode in its placeholder: Assistant, or Build. */
+const NEW_ASSISTANT_COMPOSER = 'Ask about your company’s knowledge…'
+const HOME_COMPOSER = 'Ask about your business, or give Sim something to do…'
+const SEARCH_HISTORY_PATH = `/api/organizations/${organizationId}/search/history`
+/** Home and the chat pages, which send a member without chat to their workspace. */
+const CHATLESS_PATHS = [
+  routes.home,
+  `${routes.newChat}?mode=assistant`,
+  routes.chat(agentId),
+  routes.chat(assistantId),
+]
+const STAGES = {
+  bookmark: 'Saved Search addresses redirect permanently to Home and to the chat itself',
+  denied: 'A chat from another organization is not found at its chat address',
+  streamedDenied: 'A streamed denied chat remains navigable after hydration',
+  noWorkspaceCreation:
+    'A member who may not create workspaces keeps Home, agent chat and Assistant history',
+  noChat:
+    'A member whose permission group withholds chat lands by the route table, and Home and chat URLs send them to their workspace',
+} as const
 const checks: { name: string; status: 'passed' | 'failed'; durationMs: number; error?: string }[] =
   []
 const DIAGNOSTIC_LIMITS = { samples: 40, text: 2000, stack: 8000, templates: 8 } as const
@@ -84,6 +121,65 @@ let deniedDocument: {
 let browserErrorCount = 0
 let browserErrorEventCount = 0
 let currentCheck = 'Setup'
+/** Where the organization root sends the member once chat is withheld, read from their surface. */
+let noChatLanding: string | undefined
+
+function appUrl(path: string): string {
+  return `${baseUrl.origin}${path}`
+}
+
+function assistantComposer(target: Page) {
+  return target.getByRole('textbox', { name: ASSISTANT_COMPOSER })
+}
+
+function newAssistantComposer(target: Page) {
+  return target.getByRole('textbox', { name: NEW_ASSISTANT_COMPOSER, exact: true })
+}
+
+function homeComposer(target: Page) {
+  return target.getByRole('textbox', { name: HOME_COMPOSER, exact: true })
+}
+
+function sidebar(target: Page) {
+  return target.getByRole('complementary', { name: 'Platform sidebar' })
+}
+
+/** Opens Command K from the sidebar's Search button, once the page can take the click. */
+async function openCommandK(target: Page) {
+  await waitUntilHydrated(target)
+  await sidebar(target).getByRole('button', { name: 'Search', exact: true }).click()
+  const palette = target.getByRole('dialog', { name: 'Search' })
+  const field = palette.getByRole('combobox', { name: 'Search the platform' })
+  await expect(field).toBeVisible()
+  return { palette, field }
+}
+
+function searchResult(palette: Locator, title: string) {
+  return palette
+    .getByRole('group', { name: 'Results' })
+    .getByRole('option')
+    .filter({ hasText: title })
+}
+
+function isAssistantChat(url: URL, chatId: string | undefined): boolean {
+  return chatId !== undefined && url.href === appUrl(routes.chat(chatId))
+}
+
+/** Resolves with the response to the next search history write of `kind`. */
+function historyRecorded(kind: 'query' | 'source') {
+  return page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === SEARCH_HISTORY_PATH &&
+      response.request().method() === 'POST' &&
+      toRecord(response.request().postDataJSON()).kind === kind
+  )
+}
+
+async function readSearchHistory() {
+  const response = await page.request.get(appUrl(SEARCH_HISTORY_PATH))
+  assert.equal(response.status(), 200, await response.text())
+  return listSearchHistoryContract.response.schema.parse(await response.json())
+}
 
 function recordErrorSample(
   samples: BrowserErrorSample[],
@@ -201,6 +297,15 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1000
 await observeBrowserContext(context)
 const page = await context.newPage()
 
+async function capture(name: string, timeout = 10_000) {
+  await page.screenshot({
+    path: resolve(artifactDirectory, `${name}.png`),
+    style: 'nextjs-portal { display: none; }',
+    timeout,
+  })
+}
+
+/** Runs one check and records it; a failure fails the run without hiding the checks after it. */
 async function check(name: string, run: () => Promise<void>) {
   currentCheck = name
   const started = performance.now()
@@ -215,16 +320,171 @@ async function check(name: string, run: () => Promise<void>) {
       durationMs: Math.round(performance.now() - started),
       error: getErrorMessage(error),
     })
-    throw error
+    process.exitCode = 1
+    logger.error(`FAIL ${name}`, { error: getErrorMessage(error) })
+    await capture(`failure-${checks.length}`, 5000).catch(() => {})
   }
 }
 
-async function capture(name: string, timeout = 10_000) {
-  await page.screenshot({
-    path: resolve(artifactDirectory, `${name}.png`),
-    style: 'nextjs-portal { display: none; }',
-    timeout,
+const searchSamples = [
+  {
+    documentId: 'launch-brief',
+    documentName: 'Launch brief',
+    connectorType: 'google_drive',
+    knowledgeBaseName: 'Google Drive',
+    sourceUrl: 'https://docs.example.test/launch',
+    content: 'The launch checklist is complete. Final owner sign-off is due Friday.',
+  },
+  {
+    documentId: 'launch-readiness',
+    documentName: 'Launch readiness',
+    connectorType: 'confluence',
+    knowledgeBaseName: 'Confluence',
+    sourceUrl: 'https://wiki.example.test/launch',
+    content: 'Engineering validation is complete. The support handoff is still in progress.',
+  },
+].map((sample) => ({
+  ...sample,
+  knowledgeBaseId: 'preview-source',
+  author: 'Taylor',
+  sourceModifiedAt: '2026-10-28T18:30:00.000Z',
+  chunkIndex: 0,
+  similarity: 0.9,
+}))
+
+interface SearchFixture {
+  requests: Record<string, unknown>[]
+  /** While set, each search waits for it before it answers. */
+  held: Promise<void> | undefined
+  /** While true, each search answers 503. */
+  unavailable: boolean
+}
+
+/**
+ * Answers Sim Search with both sample documents from two connected accounts, recording what the
+ * page sent. The member's real index holds nothing, so only this fixture can return results.
+ */
+async function withSearchFixture(run: (fixture: SearchFixture) => Promise<void>) {
+  const fixture: SearchFixture = { requests: [], held: undefined, unavailable: false }
+  const endpoint = appUrl('/api/knowledge/search')
+  const searchBody = searchWorkspaceKnowledgeContract.body
+  assert(searchBody)
+  await page.route(endpoint, async (route) => {
+    const body = searchBody.parse(route.request().postDataJSON())
+    fixture.requests.push(body)
+    await fixture.held
+    if (fixture.unavailable) {
+      await route.fulfill({ status: 503, json: { error: 'Search is temporarily unavailable' } })
+      return
+    }
+    await route.fulfill({
+      json: searchWorkspaceKnowledgeContract.response.schema.parse({
+        success: true,
+        data: {
+          query: body.query,
+          results: searchSamples,
+          retrieval: { status: 'complete', timedOutLegs: [] },
+          live: {
+            backend: 'live',
+            accounts: searchSamples.map((sample) => ({
+              accountId: sample.documentId,
+              provider: sample.connectorType,
+              displayName: 'taylor@example.test',
+              status: 'ok',
+            })),
+            guidance: '',
+          },
+        },
+      }),
+    })
   })
+  try {
+    await run(fixture)
+  } finally {
+    await page.unroute(endpoint)
+  }
+}
+
+interface ScriptedAssistant {
+  posts: Record<string, unknown>[]
+  createdChatIds: string[]
+  /** While set, each turn waits for it before it is admitted. */
+  held: Promise<void> | undefined
+  includeAdmissionHeader: boolean
+}
+
+/** Numbers every scripted turn across checks, so each response text is unique to its turn. */
+let assistantTurnCount = 0
+function assistantResponse(turn: number): string {
+  return `Deterministic assistant response ${turn}.`
+}
+
+/**
+ * Answers every chat turn with a persisted, deterministic response in the mode the page asked for,
+ * recording what the page sent.
+ */
+async function withScriptedAssistant(run: (assistant: ScriptedAssistant) => Promise<void>) {
+  const assistant: ScriptedAssistant = {
+    posts: [],
+    createdChatIds: [],
+    held: undefined,
+    includeAdmissionHeader: true,
+  }
+  const chatEndpoint = appUrl('/api/mothership/chat')
+  await page.route(chatEndpoint, async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    const body = toRecord(route.request().postDataJSON())
+    assistant.posts.push(body)
+    assistantTurnCount += 1
+    const turn = assistantTurnCount
+    await assistant.held
+    const chatId = toStringOrNull(body.chatId) ?? generateId()
+    const streamId = toStringOrNull(body.userMessageId)
+    assert(streamId)
+    assistant.createdChatIds.push(chatId)
+    const responseText = assistantResponse(turn)
+    const requestId = generateId()
+    await sql`insert into copilot_chats (id, user_id, organization_id, type, title, config)
+      values (${chatId}, ${userId}, ${organizationId}, 'mothership', 'Navigation test', ${sql.json({ conversationMode: toStringOrNull(body.mode) })}) on conflict (id) do nothing`
+    for (const message of [
+      { id: streamId, role: 'user', content: String(body.message) },
+      { id: generateId(), role: 'assistant', content: responseText },
+    ]) {
+      await sql`insert into copilot_messages (id, chat_id, message_id, role, stream_id, content, seq)
+        values (${generateId()}, ${chatId}, ${message.id}, ${message.role}, ${streamId}, ${sql.json({ ...message, requestId, timestamp: new Date().toISOString() })}, (select coalesce(max(seq), 0) + 1 from copilot_messages where chat_id = ${chatId}))`
+    }
+    const base = { chatId, streamId, requestId }
+    const events: CreateEventInput[] = [
+      { ...base, cursor: '1', seq: 1, type: 'session', payload: { kind: 'chat', chatId } },
+      {
+        ...base,
+        cursor: '2',
+        seq: 2,
+        type: 'text',
+        payload: { channel: 'assistant', text: responseText, textOffset: 0 },
+      },
+      {
+        ...base,
+        cursor: '3',
+        seq: 3,
+        type: 'complete',
+        payload: { status: 'complete', textLength: responseText.length },
+      },
+    ]
+    await route.fulfill({
+      status: 200,
+      headers: {
+        'content-type': 'text/event-stream',
+        ...(assistant.includeAdmissionHeader ? { 'x-mothership-chat-id': chatId } : {}),
+      },
+      body: `${events.map((event) => `data: ${JSON.stringify(createEvent(event))}\n\n`).join('')}data: [DONE]\n\n`,
+    })
+  })
+  try {
+    await run(assistant)
+  } finally {
+    await page.unroute(chatEndpoint)
+  }
 }
 
 async function verifyLegacyDraft(
@@ -294,17 +554,20 @@ async function verifyLegacyDraft(
       modeKey: `${userId}:${organizationId}`,
     }
   )
+  // A new Assistant conversation keeps its draft apart from Home's, which a new Build chat shares.
+  const composerFor = (surface: 'agent' | 'assistant') =>
+    surface === 'assistant' ? newAssistantComposer(legacyPage) : homeComposer(legacyPage)
+  const urlFor = (surface: 'agent' | 'assistant') =>
+    appUrl(surface === 'assistant' ? `${routes.newChat}?mode=assistant` : routes.home)
   try {
-    const destinationUrl = `${baseUrl.origin}${root}/${destination === 'assistant' ? 'search?mode=assistant' : 'home'}`
-    await legacyPage.goto(destinationUrl)
-    const input = legacyPage.getByRole('textbox', { name: 'Ask Sim' })
+    await legacyPage.goto(urlFor(destination))
+    const input = composerFor(destination)
     await expect(input).toHaveValue(expectedDraft.text)
     if (mode) {
-      await legacyPage.goto(
-        `${baseUrl.origin}${root}/${destination === 'assistant' ? 'home' : 'search?mode=assistant'}`
-      )
-      await expect(legacyPage.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
-      await legacyPage.goto(destinationUrl)
+      const other = destination === 'assistant' ? 'agent' : 'assistant'
+      await legacyPage.goto(urlFor(other))
+      await expect(composerFor(other)).toHaveValue('')
+      await legacyPage.goto(urlFor(destination))
     }
     await expect(input).toHaveValue(expectedDraft.text)
     await input.fill('Continue the recovered draft')
@@ -319,6 +582,21 @@ async function verifyLegacyDraft(
   } finally {
     await legacyContext.close()
   }
+}
+
+/** The workspace entry stands in for where a member is sent: where it leads next is not this suite's. */
+const isWorkspaceEntry = (url: URL) =>
+  url.origin === baseUrl.origin && url.pathname === WORKSPACES_PATH
+const stubWorkspaceEntry = (route: Route) =>
+  route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><title>Workspace</title><p>Workspace entry</p>',
+  })
+
+/** The path a handled `redirect()` names in its digest, or null when the digest is no redirect. */
+function redirectTarget(digest: string | null): string | null {
+  const href = digest?.match(/^NEXT_REDIRECT;replace;([^;]+);307;$/)?.[1]
+  return href ? new URL(href, baseUrl).pathname : null
 }
 
 try {
@@ -337,6 +615,7 @@ try {
       values (${generateId()}, ${token}, ${userId}, now() + interval '1 day', now(), now())`
     for (const [id, mode, title, owner] of [
       [assistantId, 'assistant', 'Launch readiness', organizationId],
+      [emptyAssistantId, 'assistant', 'Unanswered assistant question', organizationId],
       [agentId, 'agent', 'Prepare launch checklist', organizationId],
       [deniedChatId, 'assistant', 'Other organization history', otherOrganizationId],
     ] as const) {
@@ -363,6 +642,7 @@ try {
       sameSite: 'Lax',
     },
   ])
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseUrl.origin })
   await check('Existing Assistant drafts move with their attachments and stay out of Home', () =>
     verifyLegacyDraft('assistant', 'assistant')
   )
@@ -373,423 +653,293 @@ try {
     verifyLegacyDraft('assistant', 'assistant', true)
   )
   await check(
-    'Search and Assistant preserve independent drafts across tabs and reloads',
+    'Home and a new Assistant chat keep separate drafts across navigation and reloads',
     async () => {
-      await page.goto(`${baseUrl.origin}${root}/search`)
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Search views' })
-          .getByRole('button', { name: 'Search', exact: true })
-      ).toHaveAttribute('aria-current', 'page')
-      const searchInput = page.getByRole('textbox', { name: 'Search your sources' })
-      await searchInput.fill('Launch notes')
-      await page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Assistant', exact: true })
-        .click()
-      const assistantInput = page.getByRole('textbox', { name: 'Ask Sim' })
+      const assistantUrl = appUrl(`${routes.newChat}?mode=assistant`)
+      await page.goto(appUrl(routes.home))
+      await waitUntilHydrated(page)
+      await expect(homeComposer(page)).toHaveValue('')
+      await homeComposer(page).fill('Prepare a launch checklist')
+      await capture('home-desktop')
+      await page.goto(assistantUrl)
+      const assistantInput = newAssistantComposer(page)
       await expect(assistantInput).toHaveValue('')
       await assistantInput.fill('Summarize launch readiness')
-      await page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Search', exact: true })
-        .click()
-      await expect(searchInput).toHaveValue('Launch notes')
-      await page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Assistant', exact: true })
-        .click()
+      await page.goto(appUrl(routes.home))
+      await expect(homeComposer(page)).toHaveValue('Prepare a launch checklist')
+      await page.goto(assistantUrl)
       await expect(assistantInput).toHaveValue('Summarize launch readiness')
-      await expect(page).toHaveURL(
-        (url) => url.pathname === `${root}/search` && url.searchParams.get('mode') === 'assistant'
-      )
       await page.reload()
-      await expect(
-        page
-          .getByRole('navigation', { name: 'Search views' })
-          .getByRole('button', { name: 'Assistant', exact: true })
-      ).toHaveAttribute('aria-current', 'page')
       await expect(assistantInput).toHaveValue('Summarize launch readiness')
+      await page.goto(appUrl(routes.home))
+      await expect(homeComposer(page)).toHaveValue('Prepare a launch checklist')
     }
   )
-  await check('Returning to Search restores the last selected view', async () => {
-    await page.goto(`${baseUrl.origin}${root}/search`)
-    const views = page.getByRole('navigation', { name: 'Search views' })
-    for (const mode of ['Assistant', 'Search'] as const) {
-      const tab = views.getByRole('button', { name: mode, exact: true })
-      await tab.click()
-      await expect(tab).toHaveAttribute('aria-current', 'page')
-      await page.getByRole('link', { name: 'Home', exact: true }).click()
-      await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
-      await page.getByRole('link', { name: 'Search', exact: true }).click()
-      await expect(tab).toHaveAttribute('aria-current', 'page')
-      await page.goto(`${baseUrl.origin}${root}/search`)
-      await expect(tab).toHaveAttribute('aria-current', 'page')
-    }
-  })
   await check(
-    'Traditional search submits the organization query and keeps results in Search',
+    'Command K filters as the member types, and Enter searches only text nothing matches',
     async () => {
-      await page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Search', exact: true })
-        .click()
-      const responsePromise = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/knowledge/search' &&
-          response.request().method() === 'POST'
-      )
-      await page.getByRole('textbox', { name: 'Search your sources' }).press('Enter')
-      const response = await responsePromise
-      assert.equal(response.status(), 200)
-      const body = toRecord(response.request().postDataJSON())
-      assert.equal(body.organizationId, organizationId)
-      assert.equal(body.query, 'Launch notes')
-      // The seeded member has connected no account, so nothing was searched.
-      await expect(
-        page.getByText('No connected apps are available for this search.', { exact: true })
-      ).toBeVisible()
-      await expect(page.getByText('Search found no results.', { exact: true })).toHaveCount(0)
-      await expect(page.getByRole('link', { name: 'Connect apps' })).toHaveAttribute(
-        'href',
-        `${root}/integrations`
-      )
-      await expect(page).toHaveURL(
-        (url) => url.pathname === `${root}/search` && url.searchParams.get('q') === 'Launch notes'
-      )
-      await capture('search-results-desktop')
-    }
-  )
-  await check('Home has its own chat draft and no Build/Search picker', async () => {
-    await page.goto(`${baseUrl.origin}${root}/home`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
-    await expect(page.getByRole('combobox', { name: 'Conversation mode' })).toHaveCount(0)
-    await page.getByRole('textbox', { name: 'Ask Sim' }).fill('Prepare a launch checklist')
-    await capture('home-desktop')
-    await page.goto(`${baseUrl.origin}${root}/search?mode=assistant`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue(
-      'Summarize launch readiness'
-    )
-  })
-  await check('Changing Search views preserves the conversation, filters, and draft', async () => {
-    const path = `${root}/search/chat/${assistantId}`
-    await page.goto(`${baseUrl.origin}${path}?q=Launch&source=slack&updated=7d`)
-    const input = page.getByRole('textbox', { name: 'Ask Sim' })
-    await input.fill('Which owners still need to reply?')
-    await page
-      .getByRole('navigation', { name: 'Search views' })
-      .getByRole('button', { name: 'Search', exact: true })
-      .click()
-    await expect(page).toHaveURL(
-      (url) => url.pathname === path && url.searchParams.get('mode') === 'search'
-    )
-    await page.reload()
-    await page
-      .getByRole('navigation', { name: 'Search views' })
-      .getByRole('button', { name: 'Assistant', exact: true })
-      .click()
-    await expect(page.getByText(answer, { exact: true })).toBeVisible()
-    await expect(input).toHaveValue('Which owners still need to reply?')
-    const restored = new URL(page.url())
-    assert.equal(restored.pathname, path)
-    assert.equal(restored.searchParams.get('q'), 'Launch')
-    assert.equal(restored.searchParams.get('source'), 'slack')
-    assert.equal(restored.searchParams.get('updated'), '7d')
-  })
-  await check('New chat stays in Assistant and starts with a fresh draft', async () => {
-    await page.goto(`${baseUrl.origin}${root}/search/chat/${assistantId}`)
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Assistant', exact: true })
-    ).toHaveAttribute('aria-current', 'page')
-    await expect(page.getByText(answer, { exact: true })).toBeVisible()
-    await capture('assistant-conversation-desktop')
-    await page.getByRole('button', { name: 'New chat', exact: true }).click()
-    await expect(page).toHaveURL(`${baseUrl.origin}${root}/search?mode=assistant`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toHaveValue('')
-    await expect(
-      page
-        .getByRole('navigation', { name: 'Search views' })
-        .getByRole('button', { name: 'Assistant', exact: true })
-    ).toHaveAttribute('aria-current', 'page')
-  })
-  await check(
-    'Admission, New chat and repeated summaries preserve mode, context and drafts',
-    async () => {
-      const releaseAdmission = createDeferred<void>()
-      let heldAdmission: Promise<void> | undefined
-      let includeAdmissionHeader = true
-      const posts: Record<string, unknown>[] = []
-      const createdChatIds: string[] = []
-      const chatEndpoint = `${baseUrl.origin}/api/mothership/chat`
-      const searchEndpoint = `${baseUrl.origin}/api/knowledge/search`
-      const documentId = generateId()
-      const searchRequests: Record<string, unknown>[] = []
-      const searchBody = searchWorkspaceKnowledgeContract.body
-      assert(searchBody)
-      await page.route(searchEndpoint, async (route) => {
-        const body = searchBody.parse(route.request().postDataJSON())
-        searchRequests.push(body)
-        await route.fulfill({
-          json: searchWorkspaceKnowledgeContract.response.schema.parse({
-            success: true,
-            data: {
-              query: body.query,
-              retrieval: { status: 'complete', timedOutLegs: [] },
-              results: [
-                {
-                  documentId,
-                  knowledgeBaseId: generateId(),
-                  knowledgeBaseName: 'Team documents',
-                  documentName: 'Launch checklist',
-                  sourceUrl: 'https://example.invalid/launch',
-                  connectorType: 'slack',
-                  sourceModifiedAt: new Date().toISOString(),
-                  author: null,
-                  content: 'The launch checklist is ready for review.',
-                  chunkIndex: 0,
-                  similarity: 1,
-                },
-              ],
-            },
-          }),
-        })
-      })
-      await page.route(chatEndpoint, async (route) => {
-        if (route.request().method() !== 'POST') return route.continue()
-        const body = toRecord(route.request().postDataJSON())
-        const number = posts.push(body)
-        if (number === 1) await releaseAdmission.promise
-        await heldAdmission
-        const chatId = toStringOrNull(body.chatId) ?? generateId()
-        const streamId = toStringOrNull(body.userMessageId)
-        assert(streamId)
-        assert.equal(body.organizationId, organizationId)
-        assert.equal(body.mode, 'assistant')
-        createdChatIds.push(chatId)
-        const responseText = `Deterministic assistant response ${number}.`
-        const requestId = generateId()
-        await sql`insert into copilot_chats (id, user_id, organization_id, type, title, config)
-        values (${chatId}, ${userId}, ${organizationId}, 'mothership', 'Navigation test', ${sql.json({ conversationMode: 'assistant' })}) on conflict (id) do nothing`
-        for (const message of [
-          { id: streamId, role: 'user', content: String(body.message) },
-          { id: generateId(), role: 'assistant', content: responseText },
-        ]) {
-          await sql`insert into copilot_messages (id, chat_id, message_id, role, stream_id, content, seq)
-          values (${generateId()}, ${chatId}, ${message.id}, ${message.role}, ${streamId}, ${sql.json({ ...message, requestId, timestamp: new Date().toISOString() })}, (select coalesce(max(seq), 0) + 1 from copilot_messages where chat_id = ${chatId}))`
+      const searches: Record<string, unknown>[] = []
+      const recordSearch = (request: BrowserRequest) => {
+        if (
+          new URL(request.url()).pathname === '/api/knowledge/search' &&
+          request.method() === 'POST'
+        ) {
+          searches.push(toRecord(request.postDataJSON()))
         }
-        const base = { chatId, streamId, requestId }
-        const events: CreateEventInput[] = [
-          { ...base, cursor: '1', seq: 1, type: 'session', payload: { kind: 'chat', chatId } },
-          {
-            ...base,
-            cursor: '2',
-            seq: 2,
-            type: 'text',
-            payload: { channel: 'assistant', text: responseText, textOffset: 0 },
-          },
-          {
-            ...base,
-            cursor: '3',
-            seq: 3,
-            type: 'complete',
-            payload: { status: 'complete', textLength: responseText.length },
-          },
-        ]
-        await route.fulfill({
-          status: 200,
-          headers: {
-            'content-type': 'text/event-stream',
-            ...(includeAdmissionHeader ? { 'x-mothership-chat-id': chatId } : {}),
-          },
-          body: `${events.map((event) => `data: ${JSON.stringify(createEvent(event))}\n\n`).join('')}data: [DONE]\n\n`,
-        })
-      })
+      }
+      page.on('request', recordSearch)
       try {
-        await page.goto(`${baseUrl.origin}${root}/search?q=Launch&source=slack&updated=7d`)
-        const navigation = page.getByRole('navigation', { name: 'Search views' })
-        await navigation.getByRole('button', { name: 'Assistant', exact: true }).click()
-        const composer = page.getByRole('textbox', { name: 'Ask Sim' })
-        await composer.fill('A new conversation before admission')
-        await composer.press('Enter')
-        await expect.poll(() => posts.length).toBe(1)
-        await page.goBack()
+        await page.goto(appUrl(routes.home))
+        const filtering = await openCommandK(page)
+        await filtering.field.fill('readiness')
         await expect(
-          navigation.getByRole('button', { name: 'Search', exact: true })
-        ).toHaveAttribute('aria-current', 'page')
-        releaseAdmission.resolve()
-        await expect(page).toHaveURL(
-          (url) =>
-            url.pathname === `${root}/search/chat/${createdChatIds[0]}` &&
-            url.searchParams.get('mode') === 'search'
+          filtering.palette
+            .getByRole('group', { name: 'Chats' })
+            .getByRole('option', { name: 'Launch readiness' })
+        ).toBeVisible()
+        // Enter on text an entry matches opens that entry; it never searches.
+        await filtering.field.press('Enter')
+        await expect(page).toHaveURL(appUrl(routes.chat(assistantId)))
+        await expect(page.getByText(answer, { exact: true })).toBeVisible()
+        assert.equal(searches.length, 0, 'Filtering the palette ran a search')
+
+        await page.goto(appUrl(routes.home))
+        const { palette, field } = await openCommandK(page)
+        await field.fill('Launch notes')
+        await expect(palette.getByText('No matching results', { exact: true })).toBeVisible()
+        await expect(palette.getByRole('contentinfo')).toContainText('Search')
+        assert.equal(searches.length, 0, 'Typing ran a search')
+        const searched = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/knowledge/search' &&
+            response.request().method() === 'POST'
         )
-        assert.equal(new URL(page.url()).searchParams.get('q'), 'Launch')
-        assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
-        assert.equal(new URL(page.url()).searchParams.get('updated'), '7d')
-        await expect(
-          page.getByText('Deterministic assistant response 1.', { exact: true })
-        ).not.toBeVisible()
-        await navigation.getByRole('button', { name: 'Assistant', exact: true }).click()
-        await expect(
-          page.getByText('Deterministic assistant response 1.', { exact: true })
-        ).toBeVisible()
-        await composer.fill('An unsent follow-up')
-        await page.getByRole('button', { name: 'New chat', exact: true }).click()
-        await expect(page).toHaveURL(`${baseUrl.origin}${root}/search?mode=assistant`)
-        await expect(composer).toHaveValue('')
-        await composer.fill('A distinct new conversation')
-        await composer.press('Enter')
-        await expect(
-          page.getByText('Deterministic assistant response 2.', { exact: true })
-        ).toBeVisible()
-        assert.equal(posts.length, 2)
-        assert.equal(posts[1]?.createNewChat, true)
-        assert.equal(posts[1]?.chatId, undefined)
-        assert.notEqual(createdChatIds[0], createdChatIds[1])
-        await expect(page).toHaveURL(
-          (url) => url.pathname === `${root}/search/chat/${createdChatIds[1]}`
+        const recorded = historyRecorded('query')
+        await field.press('Enter')
+        assert.equal((await searched).status(), 200)
+        assert.deepEqual(
+          searches.map((body) => [body.organizationId, body.workspaceId, body.query]),
+          [[organizationId, undefined, 'Launch notes']]
         )
-        await page.reload()
+        assert.equal((await recorded).status(), 200)
+        // The seeded member has connected no account, so nothing was searched.
         await expect(
-          page.getByText('Deterministic assistant response 2.', { exact: true })
+          palette.getByText('No connected apps to search', { exact: true })
         ).toBeVisible()
-        await expect(
-          page.getByText('Deterministic assistant response 1.', { exact: true })
-        ).toHaveCount(0)
-        await capture('assistant-new-chat-after-admission')
-        const summaryStartedAt = Date.now()
-        await page.goto(`${baseUrl.origin}${root}/search?q=Launch&source=slack&updated=7d`)
-        await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
+        await capture('command-search-no-apps')
+        const history = await readSearchHistory()
+        assert(
+          history.queries.some((entry) => entry.query === 'Launch notes'),
+          'The search was not recorded in the member’s history'
+        )
+      } finally {
+        page.off('request', recordSearch)
+      }
+    }
+  )
+  await check('Command K lists Sim Search results with Copy link, and opening one records it', () =>
+    withSearchFixture(async (search) => {
+      const releaseSearch = createDeferred<void>()
+      search.held = releaseSearch.promise
+      const sourcePages = 'https://*.example.test/**'
+      await context.route(sourcePages, (route) =>
+        route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Source</title>' })
+      )
+      try {
+        await page.goto(appUrl(routes.home))
+        const { palette, field } = await openCommandK(page)
+        await field.fill('Launch status')
+        const queryRecorded = historyRecorded('query')
+        await field.press('Enter')
+        await expect(palette.getByText('Searching…', { exact: true })).toBeVisible()
+        releaseSearch.resolve()
+        const results = palette.getByRole('group', { name: 'Results' })
+        await expect(results.getByRole('option')).toHaveCount(2)
+        assert.deepEqual(
+          search.requests.map((body) => [body.organizationId, body.query]),
+          [[organizationId, 'Launch status']]
+        )
+        assert.equal((await queryRecorded).status(), 200)
+        await capture('command-search-results')
+
+        await searchResult(palette, 'Launch readiness')
+          .getByRole('button', { name: 'Copy link', exact: true })
           .click()
-        await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
-        await expect(
-          page.getByText('Deterministic assistant response 3.', { exact: true })
-        ).toBeVisible()
-        const summaryChatId = createdChatIds[2]
-        assert.equal(posts[2]?.createNewChat, true)
-        assert.equal(posts[2]?.assistantSearchLevel, 'fast')
-        const { modifiedAfter: firstCutoff, ...firstSummaryFilters } = toRecord(
-          posts[2]?.assistantSearch
+        await expect
+          .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+          .toBe('https://wiki.example.test/launch')
+
+        const opened = context.waitForEvent('page')
+        const sourceRecorded = historyRecorded('source')
+        await searchResult(palette, 'Launch brief').click()
+        const sourcePage = await opened
+        await sourcePage.waitForURL('https://docs.example.test/launch')
+        await sourcePage.close()
+        assert.equal((await sourceRecorded).status(), 200)
+        const history = await readSearchHistory()
+        assert(history.queries.some((entry) => entry.query === 'Launch status'))
+        assert(
+          history.sources.some(
+            (source) =>
+              source.url === 'https://docs.example.test/launch' && source.title === 'Launch brief'
+          ),
+          'The opened result was not recorded in the member’s history'
         )
-        const { modifiedAfter: searchCutoff, ...searchFilters } = toRecord(
-          searchRequests.at(-1)?.filters
+        assert(
+          !history.sources.some((source) => source.url === 'https://wiki.example.test/launch'),
+          'Copying a link recorded it as viewed'
         )
-        assert.equal(searchFilters.source, 'slack')
-        assert.deepEqual(firstSummaryFilters, { ...searchFilters, documentIds: [documentId] })
-        assert.equal(typeof firstCutoff, 'string')
-        assert(Date.parse(String(firstCutoff)) >= summaryStartedAt - 7 * 24 * 60 * 60 * 1000)
-        assert(Date.parse(String(firstCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
-        await composer.fill('Keep this unsent draft')
-        await navigation.getByRole('button', { name: 'Search', exact: true }).click()
-        await page
-          .getByRole('button', { name: 'Actions for Launch checklist', exact: true })
-          .click()
-        await page.getByRole('menuitem', { name: 'Summarize', exact: true }).click()
-        await expect(
-          page.getByText('Deterministic assistant response 4.', { exact: true })
-        ).toBeVisible()
-        assert.equal(posts.length, 4)
-        assert.equal(posts[3]?.chatId, summaryChatId)
-        assert.equal(posts[3]?.createNewChat, false)
-        const { modifiedAfter: repeatedCutoff, ...repeatedSummaryFilters } = toRecord(
-          posts[3]?.assistantSearch
-        )
-        assert.deepEqual(repeatedSummaryFilters, firstSummaryFilters)
-        assert.equal(typeof repeatedCutoff, 'string')
-        assert(Date.parse(String(repeatedCutoff)) >= Date.parse(String(firstCutoff)))
-        assert(Date.parse(String(repeatedCutoff)) <= Date.now() - 7 * 24 * 60 * 60 * 1000)
-        await expect(composer).toHaveValue('Keep this unsent draft')
-        await capture('assistant-repeat-summary-preserves-draft')
-        for (const selectedMode of ['search', 'assistant'] as const) {
-          includeAdmissionHeader = selectedMode === 'search'
-          await page.goto(`${baseUrl.origin}${root}/search?mode=assistant&q=Launch&source=slack`)
-          await composer.fill(`Preserve the pending ${selectedMode} selection`)
-          const admission = createDeferred<void>()
-          heldAdmission = admission.promise
-          const requestNumber = posts.length + 1
+      } finally {
+        releaseSearch.resolve()
+        await context.unroute(sourcePages)
+      }
+    })
+  )
+  await check('Command K reports a search that could not run, and Enter runs it again', () =>
+    withSearchFixture(async (search) => {
+      search.unavailable = true
+      await page.goto(appUrl(routes.home))
+      const { palette, field } = await openCommandK(page)
+      await field.fill('Provider outage')
+      await field.press('Enter')
+      await expect(palette.getByText('Search couldn’t run', { exact: true })).toBeVisible()
+      await capture('command-search-error')
+      search.unavailable = false
+      await field.press('Enter')
+      await expect(searchResult(palette, 'Launch brief')).toBeVisible()
+      await expect(palette.getByText('Search couldn’t run', { exact: true })).toHaveCount(0)
+    })
+  )
+  await check(
+    'Summarize on a Command K result starts a new Assistant chat about that one document',
+    () =>
+      withSearchFixture(() =>
+        withScriptedAssistant(async (assistant) => {
+          const releaseAdmission = createDeferred<void>()
+          assistant.held = releaseAdmission.promise
+          const turn = assistantTurnCount + 1
           try {
-            await composer.press('Enter')
-            await expect.poll(() => posts.length).toBe(requestNumber)
-            if (selectedMode === 'assistant') {
-              await navigation.getByRole('button', { name: 'Search', exact: true }).click()
-              await expect(page).toHaveURL((url) => url.searchParams.get('mode') === 'search')
-            }
-            const pausedAt = new Date()
-            await page.clock.setFixedTime(pausedAt)
-            await page.clock.pauseAt(pausedAt)
-            const selected = navigation.getByRole('button', {
-              name: selectedMode === 'assistant' ? 'Assistant' : 'Search',
-              exact: true,
-            })
-            await selected.click({ force: true })
-            await expect(selected).toHaveAttribute('aria-current', 'page')
-            assert.notEqual(new URL(page.url()).searchParams.get('mode'), selectedMode)
-            admission.resolve()
+            await page.goto(appUrl(routes.home))
+            const { palette, field } = await openCommandK(page)
+            await field.fill('Launch summary')
+            await field.press('Enter')
+            await searchResult(palette, 'Launch brief')
+              .getByRole('button', { name: 'Summarize', exact: true })
+              .click()
+            await expect(palette).toBeHidden()
             await expect(page).toHaveURL(
               (url) =>
-                url.pathname === `${root}/search/chat/${createdChatIds.at(-1)}` &&
-                url.searchParams.get('mode') === selectedMode
+                url.pathname === routes.newChat && url.searchParams.get('mode') === 'assistant'
             )
-            assert.equal(new URL(page.url()).searchParams.get('source'), 'slack')
+            await expect.poll(() => assistant.posts.length).toBe(1)
+            const summary = assistant.posts[0]
+            assert.equal(summary?.message, 'Summarize "Launch brief"')
+            assert.equal(summary?.organizationId, organizationId)
+            assert.equal(summary?.mode, 'assistant')
+            assert.equal(summary?.assistantSearchLevel, 'fast')
+            assert.deepEqual(toRecord(summary?.assistantSearch).documentIds, ['launch-brief'])
+            releaseAdmission.resolve()
+            // Once admitted the chat takes its own address, with nothing of the search behind it.
+            await expect(page).toHaveURL((url) => isAssistantChat(url, assistant.createdChatIds[0]))
+            await expect(page.getByText(assistantResponse(turn), { exact: true })).toBeVisible()
+            await capture('command-summarize-assistant')
           } finally {
-            admission.resolve()
-            heldAdmission = undefined
-            await page.clock.setSystemTime(new Date())
-            await page.clock.resume()
+            releaseAdmission.resolve()
           }
-        }
-      } finally {
-        releaseAdmission.resolve()
-        await page.unroute(chatEndpoint)
-        await page.unroute(searchEndpoint)
-      }
-    }
+        })
+      )
   )
-  await check('Existing assistant bookmarks redirect into Search', async () => {
-    await page.goto(`${baseUrl.origin}${root}/chat/${assistantId}`)
-    await expect(page).toHaveURL(`${baseUrl.origin}${root}/search/chat/${assistantId}`)
-    await expect(page.getByText(answer, { exact: true })).toBeVisible()
-  })
   await check(
-    'Search protects edits during hydration and restores the prior draft on Back',
-    async () => {
-      const releaseScripts = createDeferred<void>()
-      const scripts = '**/_next/static/**/*.js'
-      await page.route(scripts, async (route) => {
-        await releaseScripts.promise
-        await route.continue()
+    'Research on Home starts an Assistant chat, which keeps its mode at its own address',
+    () =>
+      withScriptedAssistant(async (assistant) => {
+        const releaseAdmission = createDeferred<void>()
+        assistant.held = releaseAdmission.promise
+        const first = assistantTurnCount + 1
+        const research = 'Which launch owners still need to reply?'
+        try {
+          await page.goto(appUrl(routes.home))
+          await waitUntilHydrated(page)
+          await page
+            .getByRole('main')
+            .getByRole('group', { name: 'Mode' })
+            .getByRole('radio', { name: 'Research', exact: true })
+            .check()
+          const composer = newAssistantComposer(page)
+          await composer.fill(research)
+          await composer.press('Enter')
+          await expect(page).toHaveURL(
+            (url) => url.pathname === routes.newChat && url.searchParams.get('mode') === 'assistant'
+          )
+          await expect.poll(() => assistant.posts.length).toBe(1)
+          assert.equal(assistant.posts[0]?.message, research)
+          assert.equal(assistant.posts[0]?.mode, 'assistant')
+          releaseAdmission.resolve()
+          await expect(page).toHaveURL((url) => isAssistantChat(url, assistant.createdChatIds[0]))
+          await expect(page.getByText(assistantResponse(first), { exact: true })).toBeVisible()
+        } finally {
+          releaseAdmission.resolve()
+        }
+        const admittedChatId = assistant.createdChatIds[0]
+        assert(admittedChatId, 'The admitted conversation has an id')
+        // Its address asks for no mode: the chat route reads the one the chat was stored with.
+        await page.reload()
+        await expect(page.getByText(assistantResponse(first), { exact: true })).toBeVisible()
+        const followUp = assistantComposer(page)
+        await followUp.fill('Who signs off on the launch?')
+        await followUp.press('Enter')
+        await expect.poll(() => assistant.posts.length).toBe(2)
+        assert.equal(assistant.posts[1]?.chatId, admittedChatId)
+        assert.equal(assistant.posts[1]?.mode, 'assistant')
+        await expect(page.getByText(assistantResponse(first + 1), { exact: true })).toBeVisible()
+        await expect(page).toHaveURL(appUrl(routes.chat(admittedChatId)))
       })
-      const input = page.getByRole('textbox', { name: 'Search your sources' })
-      try {
-        await page.goto(`${baseUrl.origin}${root}/search?q=Launch`, { waitUntil: 'commit' })
-        await expect(input).toBeVisible()
-        await expect(input).toBeDisabled()
-        await expect(page.getByLabel('Search', { exact: true })).toBeDisabled()
-      } finally {
-        releaseScripts.resolve()
-        await page.unrouteAll({ behavior: 'wait' })
-        await page.waitForLoadState()
-      }
-      await expect(input).toBeFocused()
-      await input.fill('Edited launch query')
-      await expect(input).toHaveValue('Edited launch query')
-      await page.getByRole('button', { name: 'New search', exact: true }).click()
-      await expect(page).toHaveURL(`${baseUrl.origin}${root}/search?mode=search`)
-      await expect(input).toHaveValue('')
-      await page.goBack()
-      await expect(input).toHaveValue('Edited launch query')
-      assert.equal(new URL(page.url()).searchParams.get('q'), 'Launch')
-    }
   )
-  await check('Search URLs cannot change an agent conversation into an assistant', async () => {
-    await page.goto(`${baseUrl.origin}${root}/search/chat/${agentId}`)
-    await expect(page).toHaveURL(`${baseUrl.origin}${root}/chat/${agentId}`)
-    await expect(page.getByRole('navigation', { name: 'Search views' })).toHaveCount(0)
+  await check(
+    'A new Assistant chat admitted without its id header takes its address from the stream',
+    () =>
+      withScriptedAssistant(async (assistant) => {
+        assistant.includeAdmissionHeader = false
+        await page.goto(appUrl(`${routes.newChat}?mode=assistant`))
+        const composer = newAssistantComposer(page)
+        await composer.fill('Admit a conversation without its header')
+        await composer.press('Enter')
+        await expect.poll(() => assistant.posts.length).toBe(1)
+        assert.equal(assistant.posts[0]?.mode, 'assistant')
+        assert.equal(assistant.posts[0]?.createNewChat, true)
+        // The response names the chat only in its stream's session event.
+        await expect(page).toHaveURL((url) => isAssistantChat(url, assistant.createdChatIds[0]))
+      })
+  )
+  await check('A chat opens in its stored mode, whatever its address asks', async () => {
+    await page.goto(appUrl(routes.chat(emptyAssistantId)))
+    await expect(newAssistantComposer(page)).toBeVisible()
+    await expect(homeComposer(page)).toHaveCount(0)
+    await page.goto(appUrl(`${routes.chat(agentId)}?mode=assistant`))
+    await expect(homeComposer(page)).toBeVisible()
+    await expect(newAssistantComposer(page)).toHaveCount(0)
   })
-  await check('Assistant history rejects a chat from another organization', async () => {
-    const documentResponse = await page.goto(`${baseUrl.origin}${root}/search/chat/${deniedChatId}`)
+  await check(STAGES.bookmark, async () => {
+    const oldChatPath = `${routes.root}/search/chat/${assistantId}`
+    for (const [path, expected] of [
+      [oldChatPath, routes.chat(assistantId)],
+      [`${routes.root}/search?q=Launch`, `${routes.home}?q=Launch`],
+    ] as const) {
+      const response = await page.request.get(appUrl(path), { maxRedirects: 0 })
+      assert.equal(response.status(), 308, `${path} must redirect permanently`)
+      const location = new URL(response.headers().location ?? '', baseUrl)
+      assert.equal(`${location.pathname}${location.search}`, expected)
+    }
+    await page.goto(appUrl(oldChatPath))
+    await expect(page).toHaveURL(appUrl(routes.chat(assistantId)))
+    await expect(page.getByText(answer, { exact: true })).toBeVisible()
+    await expect(sidebar(page).getByRole('link', { name: 'Launch readiness' })).toHaveAttribute(
+      'href',
+      routes.chat(assistantId)
+    )
+  })
+  await check(STAGES.denied, async () => {
+    const documentResponse = await page.goto(appUrl(routes.chat(deniedChatId)))
     assert(documentResponse, 'The denied chat navigation must return a document')
     const html = await documentResponse.text()
     deniedDocument = {
@@ -811,12 +961,22 @@ try {
         .map((tag) => truncate(tag, DIAGNOSTIC_LIMITS.text)),
     }
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    const response = await page.request.get(
-      `${baseUrl.origin}/api/mothership/chats/${deniedChatId}`
-    )
+    const response = await page.request.get(appUrl(`/api/mothership/chats/${deniedChatId}`))
     assert.equal(response.status(), 404)
+    // Neither the document nor the payload a client navigation reads carries the other
+    // organization's chat. Its id is the requested path, so the router state names it.
+    const payload = await (
+      await page.request.get(appUrl(routes.chat(deniedChatId)), { headers: { RSC: '1' } })
+    ).text()
+    for (const [source, body] of [
+      ['document', html],
+      ['RSC payload', payload],
+    ] as const) {
+      assert(!body.includes('Other organization history'), `The ${source} disclosed the chat title`)
+      assert(!body.includes(otherOrganizationId), `The ${source} disclosed the other organization`)
+    }
   })
-  await check('A streamed denied chat remains navigable after hydration', async () => {
+  await check(STAGES.streamedDenied, async () => {
     const releaseScripts = createDeferred<void>()
     const scripts = '**/_next/static/**/*.js'
     await page.route(scripts, async (route) => {
@@ -824,7 +984,7 @@ try {
       await route.continue()
     })
     try {
-      const response = await page.goto(`${baseUrl.origin}${root}/search/chat/${deniedChatId}`, {
+      const response = await page.goto(appUrl(routes.chat(deniedChatId)), {
         waitUntil: 'commit',
       })
       assert(response, 'The denied chat navigation must return a document')
@@ -835,205 +995,123 @@ try {
     }
     await page.waitForLoadState()
     await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
-    await page.getByRole('link', { name: 'Return home', exact: true }).click()
-    await expect(page).toHaveURL(`${baseUrl.origin}${root}/home`)
-    await expect(page.getByRole('textbox', { name: 'Ask Sim' })).toBeVisible()
+    // React reports the denied boundary's recovery as it hydrates it, so the page is hydrated
+    // before Return home: a press on server markup is lost, and the report would name Home's URL.
+    await waitUntilHydrated(page)
+    await page.getByRole('button', { name: 'Return home', exact: true }).click()
+    await expect(page).toHaveURL(appUrl(routes.home))
+    await expect(homeComposer(page)).toBeVisible()
   })
-  await check('Both search modes fit desktop and 320px/390px phones', async () => {
-    for (const width of [1440, 390, 320]) {
-      await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
-      for (const mode of ['search', 'assistant'] as const) {
-        await page.goto(`${baseUrl.origin}${root}/search?mode=${mode}`)
-        await expect(
-          page
-            .getByRole('navigation', { name: 'Search views' })
-            .getByRole('button', { name: mode === 'search' ? 'Search' : 'Assistant', exact: true })
-        ).toHaveAttribute('aria-current', 'page')
-        await expect(
-          page.getByRole('textbox', { name: mode === 'search' ? 'Search your sources' : 'Ask Sim' })
-        ).toBeVisible()
-        const dimensions = await page.evaluate(() => ({
-          width: innerWidth,
-          contentWidth: document.documentElement.scrollWidth,
-        }))
-        assert(
-          dimensions.contentWidth <= dimensions.width,
-          `Horizontal overflow in ${mode} at ${width}px`
-        )
-        await capture(`${mode}-${width}`)
-      }
-    }
-  })
-  await check(
-    'Search keeps results usable through partial coverage and a failed request',
-    async () => {
-      await page.setViewportSize({ width: 1440, height: 1000 })
-      const samples = [
-        {
-          documentId: 'launch-brief',
-          documentName: 'Launch brief',
-          connectorType: 'google_drive',
-          knowledgeBaseName: 'Google Drive',
-          sourceUrl: 'https://docs.example.test/launch',
-          content: 'The launch checklist is complete. Final owner sign-off is due Friday.',
-        },
-        {
-          documentId: 'launch-readiness',
-          documentName: 'Launch readiness',
-          connectorType: 'confluence',
-          knowledgeBaseName: 'Confluence',
-          sourceUrl: 'https://wiki.example.test/launch',
-          content: 'Engineering validation is complete. The support handoff is still in progress.',
-        },
-      ].map((sample) => ({
-        ...sample,
-        knowledgeBaseId: 'preview-source',
-        author: 'Taylor',
-        sourceModifiedAt: '2026-10-28T18:30:00.000Z',
-        chunkIndex: 0,
-        similarity: 0.9,
-      }))
-      let unavailable = false
-      let partial = false
-      const searchRoute = '**/api/knowledge/search'
-      await page.route(searchRoute, async (route) => {
-        if (unavailable) {
-          await route.fulfill({ status: 503, json: { error: 'Search is temporarily unavailable' } })
-          return
-        }
-        const body = toRecord(route.request().postDataJSON())
-        const source = toRecord(body.filters).source
-        await route.fulfill({
-          json: searchWorkspaceKnowledgeContract.response.schema.parse({
-            success: true,
-            data: {
-              query: body.query,
-              results: samples.filter((sample) => !source || sample.connectorType === source),
-              retrieval: { status: partial ? 'partial' : 'complete', timedOutLegs: [] },
-              live: {
-                backend: 'live',
-                accounts: samples.map((sample) => ({
-                  accountId: sample.documentId,
-                  provider: sample.connectorType,
-                  displayName: 'taylor@example.test',
-                  status: partial && sample.connectorType === 'confluence' ? 'timeout' : 'ok',
-                })),
-                guidance: '',
-              },
-            },
-          }),
-        })
-      })
-      try {
-        await page.goto(`${baseUrl.origin}${root}/search?q=Launch%20readiness`)
-        await expect(page.getByText('Launch brief', { exact: true }).first()).toBeVisible()
-        const wikiResult = page.locator(
-          'a[data-source-link][href="https://wiki.example.test/launch"]'
-        )
-        await expect(wikiResult).toBeVisible()
-        await capture('search-populated-desktop')
-        await page.getByRole('button', { name: 'Filter by source: All sources' }).click()
-        await capture('search-source-filter')
-        await page.getByRole('menuitem', { name: 'Google Drive', exact: true }).click()
-        await expect(page).toHaveURL((url) => url.searchParams.get('source') === 'google_drive')
-        await expect(wikiResult).toHaveCount(0)
-        await capture('search-filtered')
-        await page.getByRole('button', { name: 'Filter by date: Any time' }).click()
-        await capture('search-date-filter')
-        await page.keyboard.press('Escape')
-        await page.setViewportSize({ width: 390, height: 844 })
-        await capture('search-populated-mobile')
-        await page.setViewportSize({ width: 1440, height: 1000 })
-        partial = true
-        await page.goto(`${baseUrl.origin}${root}/search?q=Partial%20coverage`)
-        await expect(
-          page.getByText('Some apps couldn’t be searched. Showing available results.')
-        ).toBeVisible()
-        await capture('search-partial-coverage')
-        unavailable = true
-        await page.goto(`${baseUrl.origin}${root}/search?q=Provider%20outage`)
-        await expect(page.getByText('Search couldn’t run.', { exact: true })).toBeVisible()
-        await capture('search-error-retry')
-        unavailable = false
-        partial = false
-        await page.getByRole('button', { name: 'Try again', exact: true }).click()
-        await expect(page.getByText('Launch brief', { exact: true }).first()).toBeVisible()
-        await expect(page.getByText('Search couldn’t run.', { exact: true })).toHaveCount(0)
-
-        const citedChatId = generateId()
-        const citedAnswer =
-          'The checklist is complete, with final owner sign-off due Friday. <source>{"id":"document:launch-brief"}</source>\n\nThe support handoff is still in progress. <source>{"id":"document:launch-readiness"}</source>'
-        await sql`insert into copilot_chats (id, user_id, organization_id, type, title, config)
-        values (${citedChatId}, ${userId}, ${organizationId}, 'mothership', 'Cited launch update', ${sql.json({ conversationMode: 'assistant' })})`
-        for (const [seq, role, content] of [
-          [1, 'user', question],
-          [2, 'assistant', citedAnswer],
-        ] as const) {
-          const id = generateId()
-          const contentBlocks =
-            role === 'assistant'
-              ? [
-                  {
-                    type: 'tool',
-                    phase: 'call',
-                    toolCall: {
-                      id: 'preview-retrieval',
-                      name: 'search_workspace',
-                      state: 'success',
-                      result: {
-                        success: true,
-                        output: {
-                          success: true,
-                          data: {
-                            results: samples.map((sample) => ({
-                              ...sample,
-                              citationId: `document:${sample.documentId}`,
-                              citationUrl: sample.sourceUrl,
-                            })),
-                          },
-                        },
+  await check('An Assistant answer links each source it cites from its retrieval', async () => {
+    const citedChatId = generateId()
+    const citedAnswer =
+      'The checklist is complete, with final owner sign-off due Friday. <source>{"id":"document:launch-brief"}</source>\n\nThe support handoff is still in progress. <source>{"id":"document:launch-readiness"}</source>'
+    await sql`insert into copilot_chats (id, user_id, organization_id, type, title, config)
+      values (${citedChatId}, ${userId}, ${organizationId}, 'mothership', 'Cited launch update', ${sql.json({ conversationMode: 'assistant' })})`
+    for (const [seq, role, content] of [
+      [1, 'user', question],
+      [2, 'assistant', citedAnswer],
+    ] as const) {
+      const id = generateId()
+      const contentBlocks =
+        role === 'assistant'
+          ? [
+              {
+                type: 'tool',
+                phase: 'call',
+                toolCall: {
+                  id: 'preview-retrieval',
+                  name: 'search_workspace',
+                  state: 'success',
+                  result: {
+                    success: true,
+                    output: {
+                      success: true,
+                      data: {
+                        results: searchSamples.map((sample) => ({
+                          ...sample,
+                          citationId: `document:${sample.documentId}`,
+                          citationUrl: sample.sourceUrl,
+                        })),
                       },
                     },
                   },
-                  { type: 'text', channel: 'final', content },
-                ]
-              : undefined
-          await sql`insert into copilot_messages (id, chat_id, message_id, role, content, seq)
-          values (${generateId()}, ${citedChatId}, ${id}, ${role}, ${sql.json({ id, role, content, contentBlocks, timestamp: new Date().toISOString() })}, ${seq})`
-        }
-        await page.goto(`${baseUrl.origin}${root}/search/chat/${citedChatId}`)
-        await expect(page.getByRole('button', { name: '2 sources', exact: true })).toBeVisible()
-        await capture('assistant-cited-answer')
-        await page.getByRole('button', { name: '2 sources', exact: true }).click()
-        await capture('assistant-sources-dropdown')
-        await page.getByRole('button', { name: 'View all sources', exact: true }).click()
-        const sourcesPanel = page.getByLabel('Cited sources', { exact: true })
-        await expect(sourcesPanel).toBeVisible()
-        await expect(sourcesPanel.getByText('Launch brief', { exact: true })).toBeVisible()
-        await expect(sourcesPanel.getByText('Launch readiness', { exact: true })).toBeVisible()
-        await capture('assistant-resources-panel')
-        await page.setViewportSize({ width: 390, height: 844 })
-        await expect(sourcesPanel).toBeVisible()
-        await capture('assistant-resources-mobile')
-      } finally {
-        await page.unroute(searchRoute)
-      }
+                },
+              },
+              { type: 'text', channel: 'final', content },
+            ]
+          : undefined
+      await sql`insert into copilot_messages (id, chat_id, message_id, role, content, seq)
+        values (${generateId()}, ${citedChatId}, ${id}, ${role}, ${sql.json({ id, role, content, contentBlocks, timestamp: new Date().toISOString() })}, ${seq})`
     }
-  )
-  await check(
-    'Search-only members can reopen assistant history without access to Home chat',
-    async () => {
-      await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
-      values (${generateId()}, ${organizationId}, 'Search only',
+    await page.goto(appUrl(routes.chat(citedChatId)))
+    const thread = page.getByRole('main')
+    for (const sample of searchSamples) {
+      await expect(thread.getByRole('link', { name: sample.documentName })).toHaveAttribute(
+        'href',
+        sample.sourceUrl
+      )
+    }
+    await capture('assistant-cited-answer')
+  })
+  const restrictedGroupId = generateId()
+  await check(STAGES.noWorkspaceCreation, async () => {
+    // Chat follows the permission group's `copilot.use`, never workspace creation.
+    await sql`insert into permission_group (id, organization_id, name, config, created_by, is_default)
+      values (${restrictedGroupId}, ${organizationId}, 'No workspace creation',
         ${sql.json({ disableWorkspaceCreation: true })}, ${userId}, true)`
-      await page.goto(`${baseUrl.origin}${root}/home`)
-      await expect(page).toHaveURL((url) => url.pathname === `${root}/search`)
-      await page.goto(`${baseUrl.origin}${root}/search/chat/${assistantId}`)
-      await expect(page.getByText(answer, { exact: true })).toBeVisible()
-    }
+    await page.goto(appUrl(routes.home))
+    await expect(homeComposer(page)).toBeVisible()
+    assert.equal(new URL(page.url()).pathname, routes.home)
+    await page.goto(appUrl(routes.chat(agentId)))
+    await expect(page).toHaveURL((url) => url.pathname === routes.chat(agentId))
+    await page.goto(appUrl(routes.chat(assistantId)))
+    await expect(page.getByText(answer, { exact: true })).toBeVisible()
+  })
+  await check('A member who may not create workspaces recovers legacy drafts on Home', () =>
+    verifyLegacyDraft(undefined, 'agent')
   )
-  await check('Search-only members recover legacy drafts without a remembered mode', () =>
-    verifyLegacyDraft(undefined, 'assistant')
+  await check(STAGES.noChat, async () => {
+    await sql`update permission_group set config = ${sql.json({ hideCopilot: true })}
+      where id = ${restrictedGroupId}`
+    const surfaceResponse = await page.request.get(appUrl('/api/organizations/surface'), {
+      params: { organizationId },
+    })
+    assert.equal(surfaceResponse.status(), 200, await surfaceResponse.text())
+    const surface = getOrganizationSurfaceContract.response.schema.parse(
+      await surfaceResponse.json()
+    )
+    assert.equal(surface.mothershipAvailable, false, 'The permission group still grants chat')
+    // The organization root opens People, then Sim links, then the member's workspace.
+    const landing = surface.navFlags.people
+      ? routes.people
+      : surface.navFlags.simLinks
+        ? routes.simLinks
+        : WORKSPACES_PATH
+    noChatLanding = landing
+    await page.route(isWorkspaceEntry, stubWorkspaceEntry)
+    try {
+      for (const path of CHATLESS_PATHS) {
+        await page.goto(appUrl(path))
+        await expect(page).toHaveURL((url) => url.pathname === WORKSPACES_PATH)
+      }
+      await page.goto(appUrl(routes.root))
+      await expect(page).toHaveURL((url) => url.pathname === landing)
+    } finally {
+      await page.unroute(isWorkspaceEntry, stubWorkspaceEntry)
+    }
+  })
+  await check('A member without chat still searches from Command K, with no Summarize', () =>
+    withSearchFixture(async () => {
+      // Settings stays reachable whatever the member's landing, and carries the shell's Command K.
+      await page.goto(appUrl(routes.settingsSection('general')))
+      const { palette, field } = await openCommandK(page)
+      await field.fill('Launch status')
+      await field.press('Enter')
+      const result = searchResult(palette, 'Launch brief')
+      await expect(result.getByRole('button', { name: 'Copy link', exact: true })).toBeVisible()
+      await expect(result.getByRole('button', { name: 'Summarize', exact: true })).toHaveCount(0)
+    })
   )
   await check(
     'Admins allow apps by name, and Search MCP setup offers only those apps',
@@ -1043,11 +1121,11 @@ try {
         where organization_id = ${organizationId} and is_default returning id`
       assert(group, 'The default group was not created')
 
-      await page.goto(`${baseUrl.origin}${root}/settings/search-mcp`)
-      const picker = page.getByRole('button', { name: /^MCP app: / })
-      await expect(picker).toHaveAccessibleName('MCP app: Claude')
+      await page.goto(appUrl(routes.settingsSection('search-mcp')))
+      const picker = page.getByRole('combobox', { name: 'MCP app', exact: true })
+      await expect(picker).toContainText('Claude')
       await picker.click()
-      await expect(page.getByRole('menuitemradio')).toHaveText([
+      await expect(page.getByRole('option')).toHaveText([
         'Claude',
         'Codex',
         'Claude Code',
@@ -1061,9 +1139,12 @@ try {
       await page.keyboard.press('Escape')
 
       await page.goto(
-        `${baseUrl.origin}${root}/settings/access-control?group-id=${group.id}&group-tab=platform`
+        appUrl(
+          `${routes.settingsSection('access-control')}?group-id=${group.id}&group-tab=platform`
+        )
       )
-      await page.getByRole('button', { name: 'OAuth App Access', exact: true }).click()
+      // OAuth App Access holds its app list in an Apps disclosure.
+      await page.locator('summary', { hasText: /^Apps$/ }).click()
       const claude = page.getByRole('checkbox', { name: 'Claude', exact: true })
       const commandLine = page.getByRole('checkbox', { name: 'Command-line apps', exact: true })
       const cursor = page.getByRole('checkbox', { name: 'Cursor', exact: true })
@@ -1085,30 +1166,32 @@ try {
     }
   )
   await check('The UI completes without unexpected browser runtime errors', async () => {
+    // Server redirects inside a streamed page surface as a handled React error on the client.
+    const handledRedirects = [
+      ...CHATLESS_PATHS.map((from) => ({ stage: STAGES.noChat, from, to: WORKSPACES_PATH })),
+      ...(noChatLanding ? [{ stage: STAGES.noChat, from: routes.root, to: noChatLanding }] : []),
+    ]
     const handledRedirectCount = () =>
       browserErrorEvents.reduce(
         (count, event) =>
           event.message.startsWith('Minified React error #419;') &&
-          ((event.stage === 'Search URLs cannot change an agent conversation into an assistant' &&
-            event.url === `${baseUrl.origin}${root}/search/chat/${agentId}` &&
-            event.digest === `NEXT_REDIRECT;replace;${root}/chat/${agentId};307;`) ||
-            (event.stage ===
-              'Search-only members can reopen assistant history without access to Home chat' &&
-              event.url === `${baseUrl.origin}${root}/home` &&
-              event.digest === `NEXT_REDIRECT;replace;${root}/search;307;`))
+          handledRedirects.some(
+            (redirect) =>
+              event.stage === redirect.stage &&
+              event.url === appUrl(redirect.from) &&
+              redirectTarget(event.digest) === redirect.to
+          )
             ? count + event.count
             : count,
         0
       )
     await expect.poll(() => browserErrorEventCount - handledRedirectCount()).toBe(browserErrorCount)
+    const deniedStages: string[] = [STAGES.denied, STAGES.streamedDenied]
     const deniedRecoveries = browserErrorEvents.filter(
       (event) =>
         event.digest === 'NEXT_HTTP_ERROR_FALLBACK;404' &&
-        event.url === `${baseUrl.origin}${root}/search/chat/${deniedChatId}` &&
-        [
-          'Assistant history rejects a chat from another organization',
-          'A streamed denied chat remains navigable after hydration',
-        ].includes(event.stage)
+        event.url === appUrl(routes.chat(deniedChatId)) &&
+        deniedStages.includes(event.stage)
     )
     const recoveryCount = deniedRecoveries.reduce((total, event) => total + event.count, 0)
     assert.equal(

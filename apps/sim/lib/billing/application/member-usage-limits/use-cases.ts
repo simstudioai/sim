@@ -4,6 +4,7 @@ import { createLogger } from '@sim/logger'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
   getOrgDefaultMemberUsageLimit,
   getOrgMemberUsageForCurrentPeriod,
@@ -12,10 +13,7 @@ import {
   setOrgDefaultMemberUsageLimit,
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
-import {
-  acquireOrganizationMutationLock,
-  acquireOrganizationUserMutationLocks,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { resolveBillingInterval } from '@/lib/billing/subscriptions/utils'
 import {
   defineAuthorizedOrganizationUseCase,

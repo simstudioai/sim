@@ -5,8 +5,6 @@ const BILLING_ACCOUNT_DECISION_HEADER = 'x-sim-billing-account-decision'
 const BILLING_ATTRIBUTION_HEADER = 'x-sim-billing-attribution'
 const COPILOT_BILLING_PROTOCOL_HEADER = 'x-sim-billing-protocol'
 const BILLING_REQUEST_ID_HEADER = 'x-sim-billing-request-id'
-const BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES = 2048
-
 /** Copilot billing protocol markers, identical to the generated constant. */
 const COPILOT_BILLING_PROTOCOL = {
   attributed: 'attribution-v1',
@@ -118,6 +116,20 @@ function toUsageLimitSubscription(attribution: MockBillingAttributionSnapshot) {
   }
 }
 
+/** Faithful copy of the real `attributionMatchesOrganizationScope`. */
+function attributionMatchesOrganizationScope(
+  attribution: Pick<MockBillingAttributionSnapshot, 'organizationId' | 'billingEntity'> & {
+    workspaceId: string | null
+  },
+  organizationId: string
+): boolean {
+  return (
+    attribution.workspaceId === null &&
+    (attribution.organizationId === organizationId ||
+      (attribution.organizationId === null && attribution.billingEntity.type === 'user'))
+  )
+}
+
 /**
  * Controllable mock functions for `@/lib/billing/core/attribution`.
  *
@@ -150,10 +162,10 @@ export const billingAttributionMockFns = {
   mockSerializeAccountBillingDecisionHeader: vi.fn(serializeHeader),
   mockRequireAccountBillingDecisionHeader: vi.fn(),
   mockToUsageLimitSubscription: vi.fn(toUsageLimitSubscription),
+  mockAttributionMatchesOrganizationScope: vi.fn(attributionMatchesOrganizationScope),
   mockGetWorkspaceBilledAccountUserId: vi.fn(),
   mockResolveWorkspaceBillingPayer: vi.fn(),
   mockResolveBillingAttribution: vi.fn(),
-  mockResolveOrganizationBillingPayer: vi.fn(),
   mockResolveOrganizationBillingAttribution: vi.fn(),
   mockResolveSystemOrganizationBillingAttribution: vi.fn(),
   mockAssertBillingAttributionOwner: vi.fn(),
@@ -182,12 +194,13 @@ export const billingAttributionMockFns = {
  */
 export const billingAttributionMock = {
   BILLING_ACCOUNT_DECISION_HEADER,
-  BILLING_ACCOUNT_DECISION_HEADER_MAX_BYTES,
   BILLING_ATTRIBUTION_HEADER,
   BILLING_REQUEST_ID_HEADER,
   COPILOT_BILLING_PROTOCOL,
   COPILOT_BILLING_PROTOCOL_HEADER,
   assertBillingAttributionSnapshot: billingAttributionMockFns.mockAssertBillingAttributionSnapshot,
+  attributionMatchesOrganizationScope:
+    billingAttributionMockFns.mockAttributionMatchesOrganizationScope,
   serializeBillingAttributionHeader:
     billingAttributionMockFns.mockSerializeBillingAttributionHeader,
   createAttributedBillingRequestEnvelope:
@@ -207,7 +220,6 @@ export const billingAttributionMock = {
   getWorkspaceBilledAccountUserId: billingAttributionMockFns.mockGetWorkspaceBilledAccountUserId,
   resolveWorkspaceBillingPayer: billingAttributionMockFns.mockResolveWorkspaceBillingPayer,
   resolveBillingAttribution: billingAttributionMockFns.mockResolveBillingAttribution,
-  resolveOrganizationBillingPayer: billingAttributionMockFns.mockResolveOrganizationBillingPayer,
   resolveOrganizationBillingAttribution:
     billingAttributionMockFns.mockResolveOrganizationBillingAttribution,
   resolveSystemOrganizationBillingAttribution:

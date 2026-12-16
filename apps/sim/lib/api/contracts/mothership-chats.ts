@@ -350,6 +350,32 @@ export const listMothershipChatsContract = defineRouteContract({
   },
 })
 
+const desktopTrayChatSchema = z.object({
+  id: z.string(),
+  title: z.string().nullable(),
+  workspaceId: z.string(),
+  activeStreamId: z.string().nullable(),
+  lastSeenAt: dateStringSchema.nullable(),
+  updatedAt: dateStringSchema,
+})
+export type DesktopTrayChat = z.output<typeof desktopTrayChatSchema>
+
+/**
+ * The Recent chats of desktop shells older than the organization-surface tray, in the shape those
+ * shells parse: each chat opens at `/workspace/<workspaceId>/chat/<id>`.
+ */
+export const listDesktopTrayChatsContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/copilot/chats',
+  response: {
+    mode: 'json',
+    schema: z.object({
+      success: z.literal(true),
+      chats: z.array(desktopTrayChatSchema),
+    }),
+  },
+})
+
 export const updateMothershipChatContract = defineRouteContract({
   method: 'PATCH',
   path: '/api/mothership/chats/[chatId]',
@@ -462,6 +488,12 @@ export const getMothershipChatResponseSchema = z.object({
       id: z.string(),
       title: z.string().nullable(),
       mode: z.enum(['agent', 'assistant', 'plan']),
+      /**
+       * The workspace a send or Stop on this chat names, null for an organization chat. The server
+       * admits a turn only under the scope the chat was created in, so an organization surface
+       * showing a workspace chat must name it. Absent from a server that predates the field.
+       */
+      workspaceId: z.string().nullable().optional(),
       messages: z.array(z.unknown()),
       activeStreamId: z.string().nullable(),
       resources: z.array(z.unknown()),

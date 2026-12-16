@@ -1,0 +1,83 @@
+'use client'
+
+import { useState } from 'react'
+import { Dialog } from '@sim/emcn/dialog'
+import { TextField } from '@sim/emcn/field'
+import { InlineNotice } from '@sim/emcn/status'
+import { useAccountDeletion } from '@/app/(product)/_lib/data/account'
+import styles from '@/app/(product)/o/[organizationId]/settings/_components/sections/general/account-section.module.css'
+
+interface DeleteAccountProps {
+  email: string
+  onClose: () => void
+}
+
+/**
+ * Names every workspace that goes, every workspace that changes hands, and, when the account cannot
+ * be deleted yet, what has to happen first. Retyping the account's email is the only guard.
+ */
+export function DeleteAccount({ email, onClose }: DeleteAccountProps) {
+  const deletion = useAccountDeletion(email)
+  const [confirmation, setConfirmation] = useState('')
+  const blocked = deletion.blockers.length > 0
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      destructive
+      title='Delete account'
+      confirmLabel='Delete account'
+      confirmDisabled={
+        blocked || deletion.fetching || !deletion.loaded || !deletion.matches(confirmation)
+      }
+      onConfirm={() => deletion.confirm(confirmation)}
+    >
+      {blocked ? (
+        <div className={styles.copy}>
+          <p data-type='T043'>Your account can’t be deleted yet:</p>
+          <ul className={styles.blockers}>
+            {deletion.blockers.map((blocker) => (
+              <li key={blocker.code} data-type='T043'>
+                {blocker.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <>
+          <div className={styles.copy}>
+            <p data-type='T043'>
+              This permanently deletes {email} along with its workflows, chats, files, knowledge
+              bases and credentials. This cannot be undone.
+            </p>
+            {deletion.deletedCount > 0 && (
+              <p data-type='T043'>
+                {deletion.deletedCount === 1 ? 'The workspace ' : 'The workspaces '}
+                {deletion.deletedNames} and everything in{' '}
+                {deletion.deletedCount === 1 ? 'it' : 'them'} will be deleted.
+              </p>
+            )}
+            {deletion.transferredCount > 0 && (
+              <p data-type='T043'>
+                Billing for {deletion.transferredNames} moves to another admin. Nothing in{' '}
+                {deletion.transferredCount === 1 ? 'it' : 'them'} changes.
+              </p>
+            )}
+          </div>
+          <TextField
+            type='email'
+            label='Confirm your email'
+            placeholder={email}
+            autoComplete='off'
+            disabled={deletion.fetching}
+            value={confirmation}
+            onChange={setConfirmation}
+          />
+        </>
+      )}
+      {deletion.planError && <InlineNotice intent='danger' message={deletion.planError} />}
+    </Dialog>
+  )
+}

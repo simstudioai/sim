@@ -47,6 +47,7 @@ async function loadRuntime() {
     { listWorkspacesForViewer },
     { updateAdminOrganizationMemberWorkspaces },
     { detachOrganizationWorkspaces },
+    { listViewerWorkspaces },
   ] = await Promise.all([
     import('@sim/db'),
     import('@sim/db/schema'),
@@ -59,6 +60,7 @@ async function loadRuntime() {
     import('@/lib/workspaces/list'),
     import('@/lib/admin/organizations/settings'),
     import('@/lib/workspaces/organization-workspaces'),
+    import('@/lib/workspaces/application/viewer-workspaces'),
   ])
   return {
     db,
@@ -78,6 +80,7 @@ async function loadRuntime() {
     transferOrganizationOwnership,
     updateAdminOrganizationMemberWorkspaces,
     detachOrganizationWorkspaces,
+    listViewerWorkspaces,
   }
 }
 
@@ -263,6 +266,7 @@ describe('member workspaces in PostgreSQL', () => {
       userId,
       organizationId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     expect(joined.success).toBe(true)
 
@@ -279,6 +283,7 @@ describe('member workspaces in PostgreSQL', () => {
       userId,
       organizationId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     expect(joined.success).toBe(true)
 
@@ -331,6 +336,21 @@ describe('member workspaces in PostgreSQL', () => {
     )
     await runtime.ensureViewerMemberWorkspace(outsiderId)
     expect(await memberWorkspaces(outsiderId)).toHaveLength(0)
+  })
+
+  it('lists a member’s workspace on their first load though they may not create one', async () => {
+    await setEnabled(true)
+    const [memberId] = await insertUsers(1)
+    await addMembers([memberId])
+
+    const listed = await runtime.listViewerWorkspaces.execute({
+      principal: { kind: 'session', userId: memberId, sessionId: generateId() },
+      input: { scope: 'active', organizationId },
+    })
+
+    expect(listed.creationPolicy.canCreate).toBe(false)
+    const [own] = await memberWorkspaces(memberId)
+    expect(listed.workspaces.map((listedWorkspace) => listedWorkspace.id)).toEqual([own?.id])
   })
 
   it('keeps other members’ workspaces out of an admin’s list but not their own', async () => {

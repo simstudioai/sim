@@ -842,7 +842,7 @@ async function processExecutionLogFromDb(
     const rows = await db
       .select({
         id: workflowExecutionLogs.id,
-        workflowId: workflowExecutionLogs.workflowId,
+        workflowId: workflow.id,
         workspaceId: workflowExecutionLogs.workspaceId,
         executionId: workflowExecutionLogs.executionId,
         level: workflowExecutionLogs.level,
@@ -859,7 +859,7 @@ async function processExecutionLogFromDb(
       .where(eq(workflowExecutionLogs.executionId, executionId))
       .limit(1)
 
-    const log = rows?.[0] as any
+    const [log] = rows
     if (!log) return null
 
     if (userId) {
@@ -915,8 +915,8 @@ async function processExecutionLogFromDb(
       executionId: log.executionId,
       level: log.level,
       trigger: log.trigger,
-      startedAt: log.startedAt?.toISOString?.() || String(log.startedAt),
-      endedAt: log.endedAt?.toISOString?.() || (log.endedAt ? String(log.endedAt) : null),
+      startedAt: log.startedAt.toISOString(),
+      endedAt: log.endedAt?.toISOString() ?? null,
       totalDurationMs: log.totalDurationMs ?? null,
       workflowName: log.workflowName || '',
       cost: projectCostTotal(log.costTotal, projection) ?? undefined,

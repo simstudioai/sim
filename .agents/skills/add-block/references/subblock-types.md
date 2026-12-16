@@ -265,7 +265,7 @@ When to use `wandConfig`: SKILL.md → WandConfig.
 
 Rules: SKILL.md → Option Lists. A remote list uses `selectorKey` (here a Gmail trigger; note `canonicalParamId: 'oauthCredential'` on the credential):
 
-```ts
+```ts illustrative
 { id: 'triggerCredentials', type: 'oauth-input', canonicalParamId: 'oauthCredential', mode: 'trigger' },
 { id: 'labelIds', type: 'dropdown', multiSelect: true,
   selectorKey: 'gmail.labels', dependsOn: ['triggerCredentials'], mode: 'trigger' },
@@ -274,7 +274,7 @@ Rules: SKILL.md → Option Lists. A remote list uses `selectorKey` (here a Gmail
 
 A list that narrows to a sibling's selection is a pure `options` function, with no I/O:
 
-```ts
+```ts illustrative
 options: (params) => {
   const model = params?.values.model
   return typeof model === 'string' ? effortsFor(model) : DEFAULT_EFFORTS

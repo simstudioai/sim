@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
@@ -241,7 +240,12 @@ async function cleanup() {
       if (userIds.length) await tx`delete from project where owner_id in ${tx(userIds)}`
       await tx`delete from project where organization_id = ${fixture.orgId}`
       await tx`delete from organization where id = ${fixture.orgId}`
-      if (userIds.length) await tx`delete from "user" where id in ${tx(userIds)}`
+      if (userIds.length) {
+        await tx`delete from organization where kind = 'personal' and id in (
+          select organization_id from member where user_id in ${tx(userIds)}
+        )`
+        await tx`delete from "user" where id in ${tx(userIds)}`
+      }
     })
   }
 }
@@ -416,42 +420,7 @@ async function run() {
       await pull(true, digest, 409)
       assert.equal(record((await request(focusPath, { fixture: primary })).body.person).title, null)
       await patch(token, `/Users/${aliceId}`, [{ op: 'replace', path: 'title', value: 'Engineer' }])
-      const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
-      if (screenshotDir) {
-        const { chromium, expect: browserExpect } = await import('@playwright/test')
-        const expect = browserExpect.configure({ timeout: 60_000 })
-        const browser = await chromium.launch()
-        try {
-          const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-          page.setDefaultTimeout(60_000)
-          await page
-            .context()
-            .addCookies([
-              { name: 'better-auth.session_token', value: primary.cookie, url: baseUrl.origin },
-            ])
-          await page.goto(new URL(`/o/${primary.orgId}/people`, baseUrl).href, {
-            waitUntil: 'domcontentloaded',
-            timeout: 180_000,
-          })
-          await page.getByRole('button', { name: 'Import people', exact: true }).click()
-          const picker = page.getByRole('dialog', { name: 'Import people data' })
-          await picker.getByRole('button', { name: 'SCIM provisioning' }).click()
-          await page
-            .getByRole('dialog', { name: 'Import from SCIM provisioning' })
-            .getByRole('button', { name: 'Preview import' })
-            .click()
-          const modal = page.getByRole('dialog', { name: 'Review import' })
-          await expect(modal.getByText(/1 profile will be updated/)).toBeVisible()
-          await mkdir(screenshotDir, { recursive: true })
-          await page.screenshot({ path: join(screenshotDir, 'provisioned-import.png') })
-          await modal.getByRole('button', { name: 'Import', exact: true }).click()
-          await expect(modal).toHaveCount(0)
-        } finally {
-          await browser.close()
-        }
-      } else {
-        assert.equal((await pull(true, digest)).body.updated, 1)
-      }
+      assert.equal((await pull(true, digest)).body.updated, 1)
       const focus = (await request(focusPath, { fixture: primary })).body
       assert.equal(record(focus.person).title, 'Engineer')
       assert.equal(record(focus.person).department, 'Engineering')
@@ -534,75 +503,12 @@ async function run() {
       assert.equal(record(looped.issueCounts).changed, 2)
       assert.equal((await chart()).manager, null)
       await patch(token, `/Users/${bobId}`, [{ op: 'remove', path: `${enterprise}:manager` }])
-      const screenshotDir = process.env.PEOPLE_E2E_SCREENSHOT_DIR
-      if (screenshotDir) {
-        const { chromium, expect: browserExpect } = await import('@playwright/test')
-        const expect = browserExpect.configure({ timeout: 60_000 })
-        const browser = await chromium.launch()
-        try {
-          const page = await browser.newPage({ viewport: { width: 1280, height: 800 } })
-          page.setDefaultTimeout(60_000)
-          await page
-            .context()
-            .addCookies([
-              { name: 'better-auth.session_token', value: primary.cookie, url: baseUrl.origin },
-            ])
-          const statusUrl = new URL(syncPath, baseUrl).href
-          await page.route(statusUrl, (route) =>
-            route.fulfill({ status: 503, json: { error: 'Unavailable' } })
-          )
-          await page.goto(
-            new URL(`/o/${primary.orgId}/people?focus=${aliceMemberId}`, baseUrl).href
-          )
-          await page.getByRole('button', { name: 'Directory sync', exact: true }).click()
-          const modal = page.getByRole('dialog', { name: 'Directory sync', exact: true })
-          await modal.getByRole('button', { name: 'Retry connection' }).waitFor()
-          await page.unroute(statusUrl)
-          await expect(modal.getByText('Other warnings in the CSV export')).toBeVisible({
-            timeout: 60_000,
-          })
-          await page.screenshot({ path: join(screenshotDir, 'sync-warnings.png') })
-          await modal.getByRole('button', { name: 'Sync now', exact: true }).click()
-          await expect(modal.getByText('Connected', { exact: true })).toBeVisible()
-          await expect(modal.getByText('Last successful sync')).toBeVisible()
-          await page.setViewportSize({ width: 390, height: 844 })
-          await page.screenshot({ path: join(screenshotDir, 'sync-recovered-mobile.png') })
-          const dialogBox = await modal.boundingBox()
-          assert(dialogBox && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 391)
-          assert.equal(record((await chart()).manager).email, bobEmail)
-          await expect(page.getByText('Principal Engineer', { exact: true })).toBeAttached()
-          await patch(token, `/Users/${aliceId}`, [
-            { op: 'replace', path: 'title', value: 'Staff Platform Engineer' },
-          ])
-          await tick()
-          await expect(page.getByText('Staff Platform Engineer', { exact: true })).toBeAttached({
-            timeout: 60_000,
-          })
-          await modal.getByRole('button', { name: 'Disconnect', exact: true }).click()
-          await page
-            .getByRole('dialog', { name: 'Disconnect directory' })
-            .getByRole('button', { name: 'Disconnect', exact: true })
-            .click()
-          await expect(
-            modal.getByRole('button', { name: 'Connect SCIM provisioning' })
-          ).toBeVisible()
-          await modal.getByRole('button', { name: 'Connect SCIM provisioning' }).click()
-          await page
-            .getByRole('dialog', { name: 'Connect SCIM provisioning' })
-            .getByRole('button', { name: 'Connect and sync' })
-            .click()
-          await expect(modal.getByText('Connected', { exact: true })).toBeVisible()
-        } finally {
-          await browser.close()
-        }
-      } else {
-        const recovered = record(
-          (await request(`${syncPath}/run`, { method: 'POST', fixture: primary })).body.sync
-        )
-        assert.equal(recovered.state, 'scheduled')
-        assert.equal(recovered.lastError, null)
-        assert.equal(record(recovered.issueCounts).changed, 0)
-      }
+      const recovered = record(
+        (await request(`${syncPath}/run`, { method: 'POST', fixture: primary })).body.sync
+      )
+      assert.equal(recovered.state, 'scheduled')
+      assert.equal(recovered.lastError, null)
+      assert.equal(record(recovered.issueCounts).changed, 0)
       assert.equal(record((await chart()).manager).email, bobEmail)
       await connection({ method: 'DELETE' })
       assert.equal((await connection()).body.sync, null)
@@ -1734,7 +1640,21 @@ async function run() {
       await scim(token, `/Users/${bobId}`, { method: 'DELETE', expected: 204 })
       await scim(token, `/Users/${bobId}`, { expected: 404 })
       await scim(token, `/Users/${bobId}`, { method: 'DELETE', expected: 404 })
-      assert.equal((await sql`select id from member where user_id = ${bobUserId}`).length, 0)
+      assert.equal(
+        (
+          await sql`select id from member
+            where user_id = ${bobUserId} and organization_id = ${primary.orgId}`
+        ).length,
+        0
+      )
+      /** Leaving a team leaves the person in their own personal organization, never in none. */
+      assert.deepEqual(
+        (
+          await sql`select o.kind from member m join organization o on o.id = m.organization_id
+            where m.user_id = ${bobUserId}`
+        ).map((row) => row.kind),
+        ['personal']
+      )
       assert.equal((await sql`select id from "user" where id = ${bobUserId}`).length, 1)
       const rehired = (
         await scim(token, '/Users', {

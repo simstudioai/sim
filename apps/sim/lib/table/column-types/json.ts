@@ -1,4 +1,4 @@
-import { TypeJson } from '@sim/emcn/icons'
+import { TypeJson } from '@sim/emcn-legacy/icons'
 import { CELL_RULES } from '@sim/table-cells/rules'
 import type { ColumnTypeDefinition } from '@/lib/table/column-types/types'
 

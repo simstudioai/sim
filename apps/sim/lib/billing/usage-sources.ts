@@ -88,6 +88,15 @@ export const BILLING_USAGE_LOG_SOURCE_LABELS = {
   'api-tool': 'API tool call',
 } as const satisfies Record<BillingUsageLogSource, string>
 
+/** A usage row's label: a workflow row names its workflow; everything else reads as its source. */
+export function usageLogLabel(
+  source: BillingUsageLogSource,
+  workflowName: string | null | undefined
+): string {
+  if (source === 'workflow' && workflowName) return `Workflow: ${workflowName}`
+  return BILLING_USAGE_LOG_SOURCE_LABELS[source]
+}
+
 export function toBillingUsageLogSource(source: InternalUsageLogSource): BillingUsageLogSource {
   if (!Object.hasOwn(INTERNAL_TO_BILLING_SOURCE, source)) {
     throw new Error(`Unknown internal usage log source: ${source}`)

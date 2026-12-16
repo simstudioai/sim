@@ -1,22 +1,15 @@
-import { cn, SimWordmark } from '@sim/emcn'
+import { SimWordmark } from '@sim/emcn-legacy'
 import { DesktopTitleBarLane } from '@/app/_shell/desktop-title-bar'
 
-interface ApplicationLoadingProps {
-  fullScreen?: boolean
-}
-
-/** Shared loading surface for app entry, shell prefetch, and workflow navigation. */
-export function ApplicationLoading({ fullScreen = true }: ApplicationLoadingProps) {
+/** Shared full-screen loading surface for the standalone site routes. */
+export function ApplicationLoading() {
   return (
     <div
       role='status'
       aria-label='Loading Sim'
-      className={cn(
-        'flex w-full items-center justify-center bg-[var(--bg)]',
-        fullScreen ? 'desktop-title-bar-page' : 'h-full'
-      )}
+      className='desktop-title-bar-page flex w-full items-center justify-center bg-[var(--bg)]'
     >
-      {fullScreen && <DesktopTitleBarLane />}
+      <DesktopTitleBarLane />
       <SimWordmark size='loading' tone='brand-muted' />
     </div>
   )

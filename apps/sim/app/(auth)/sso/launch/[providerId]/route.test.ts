@@ -8,7 +8,7 @@ const { mockIsAllowed } = vi.hoisted(() => ({
   mockIsAllowed: vi.fn(),
 }))
 
-vi.mock('@/lib/auth/sso/idp-initiated-login', () => ({ isIdpInitiatedLoginAllowed: mockIsAllowed }))
+vi.mock('@/ee/sso/lib/idp-initiated-login', () => ({ isIdpInitiatedLoginAllowed: mockIsAllowed }))
 vi.mock('@/lib/core/rate-limiter', () => rateLimiterMock)
 
 import { GET } from '@/app/(auth)/sso/launch/[providerId]/route'

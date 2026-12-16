@@ -1,0 +1,6 @@
+.skills {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-list-gap);
+  min-inline-size: 0;
+}

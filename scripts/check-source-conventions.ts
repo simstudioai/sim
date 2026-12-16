@@ -11,12 +11,12 @@
  *   `./../x`), a side-effect import, and an import the barrel keeps for itself are all flagged.
  *   A verbatim Mothership contract copy in `lib/mothership/generated/` is exempt: its imports mirror
  *   the worker source it is synced from, so it cannot use the app's aliases.
- * - `text-size-literal` (`.claude/rules/sim-styling.md` "Tailwind" 3): an `apps/sim` string or
+ * - `text-size-literal` (`.agents/skills/implement-platform/references/legacy.md` "Tailwind" 3): an `apps/sim` string or
  *   template literal sets type size with `text-[Npx]` where the documented text scale has a token
  *   for that size (`text-[13px]` → `text-small`). The literal also drops the token's line-height.
  *   Sizes the scale does not cover (display headings such as `text-[32px]`) are a design-system
  *   gap, not a rename, so they are not counted. Comments are not code and are not counted.
- * - `static-inline-style` (`sim-styling.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
+ * - `static-inline-style` (`.agents/skills/implement-platform/references/legacy.md` "Tailwind" 1): a JSX `style={{ … }}` whose every
  *   property is a literal that is not a CSS variable, so the whole object could be classes. A
  *   style with any dynamic value, spread, computed key or custom property is left alone, and so is
  *   a file that renders without the Tailwind stylesheet (react-email templates, `next/og` images).
@@ -39,6 +39,14 @@
  *   background tasks that bind one; elsewhere pass it as a field. A bracketed list mid-message
  *   (`columns [${ids.join(', ')}]`) is not a tag. Unlike the rules above, this one covers every
  *   `apps/*` and `packages/*` module that imports `@sim/logger`, not only `apps/sim`.
+ * - `favicon-url`: an `apps/sim` module outside the favicon owners builds a site icon URL itself:
+ *   a string naming Sim's favicon route (`/api/favicon`) or a third-party icon service (Google's
+ *   `s2/favicons` or `gstatic` `faviconV2`, DuckDuckGo's `icons.duckduckgo.com`, `icon.horse`), or
+ *   an import of the route helper `faviconSrc` or the favicon route contract. Every site icon
+ *   renders through `Favicon` (`components/favicon/favicon.tsx`), which keeps the one miss cache and
+ *   the guarantee that the browser never asks a third party; a URL is turned into a host with
+ *   `siteHost` (`lib/favicon/url.ts`). The owners are the component, `lib/favicon/`, the route and
+ *   its contract.
  * - `lru-cache-ceiling` (`.claude/rules/sim-caching.md`): a `new LRUCache(…)` in any `apps/*` or
  *   `packages/*` module whose options object does not set `max` or `maxSize` as its own literal
  *   key. `ttl` alone does not bound memory: an expired entry lingers until its key is touched or a
@@ -84,6 +92,7 @@ const RULES = [
   'api-db-import',
   'bare-route-handler',
   'log-message-tag',
+  'favicon-url',
   'lru-cache-ceiling',
   'v2-raw-response',
   'non-barrel-reexport',
@@ -113,15 +122,17 @@ const HOW_TO_FIX: Record<Rule, string> = {
   'relative-import':
     'Import by absolute path (`@/…` or the `@sim/*` package); only a barrel index.ts may re-export its own folder relatively (.claude/rules/sim-imports.md).',
   'text-size-literal':
-    'Replace the literal with the token named on each line; type size is always a named token (.claude/rules/sim-styling.md "Text Scale").',
+    'Replace the literal with the token named on each line; type size is always a named token (.agents/skills/implement-platform/references/legacy.md "Text Scale").',
   'static-inline-style':
-    'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.claude/rules/sim-styling.md "Tailwind" 1).',
+    'Every value in this style object is static: replace it with Tailwind classes (on an SVG element, its presentation attribute, e.g. `stopColor=`). Inline `style` is only for a genuinely dynamic value or a CSS variable (.agents/skills/implement-platform/references/legacy.md "Tailwind" 1).',
   'api-db-import':
     'Move the query into an application use case or manager and call it from the route; surface adapters never query protected data (CLAUDE.md "Application Operation Boundary"). Type-only imports are fine.',
   'bare-route-handler':
     'Export the verb as the result of a shared route builder (`defineInternalJsonRoute`, `defineV2JsonRoute`, …) or `withRouteHandler`, never a bare handler function (CLAUDE.md "API Contracts and Routes").',
   'log-message-tag':
     'Keep the message static and move the id into metadata: `logger.info(\'Started\', { requestId })`. Inside `withRouteHandler`, a `generateRequestId()` id is already on every line, so drop it (CLAUDE.md "Logging").',
+  'favicon-url':
+    "Render the site's icon with `<Favicon host={siteHost(url)} fallback={…} />` from `@/components/favicon/favicon`; never build a favicon URL or ask a third party from the browser.",
   'lru-cache-ceiling':
     'Set `max` (or `maxSize` with `sizeCalculation`) as a literal key of the options object; `ttl` alone does not bound memory (.claude/rules/sim-caching.md).',
   'v2-raw-response':
@@ -135,7 +146,7 @@ const HOW_TO_FIX: Record<Rule, string> = {
 const HTTP_VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'])
 /** A type-size arbitrary value, alone or behind variants (`md:`, `!`). Colors and vars don't match. */
 const TEXT_SIZE_LITERAL = /(?:^|[\s'"`:!{(])text-\[(\d+(?:\.\d+)?)px\]/g
-/** The documented scale (`sim-styling.md` "Text Scale"), from the `@theme` block in globals.css. */
+/** The documented scale (`.agents/skills/implement-platform/references/legacy.md` "Text Scale"), from the `@theme` block in globals.css. */
 const TEXT_SIZE_TOKENS: Record<string, string> = {
   '10': 'text-micro',
   '11': 'text-xs',
@@ -925,6 +936,38 @@ function findRouteAudits(file: string, program: Node): Violation[] {
 }
 
 /** Unit, integration and live tests, plus fixtures: they bind real boundaries on purpose. */
+/** Modules that own turning a host into an icon: the component, its helpers, the route and contract. */
+const FAVICON_OWNERS =
+  /^apps\/sim\/(?:components\/favicon\/|lib\/favicon\/|app\/api\/favicon\/|lib\/api\/contracts\/favicon\.ts$)/
+/** Sim's favicon route, or a third-party favicon service a browser could be pointed at. */
+const FAVICON_URL =
+  /\/api\/favicon\b|google\.com\/s2\/favicons|gstatic\.com\/favicon|icons\.duckduckgo\.com|icon\.horse/i
+const FAVICON_CONTRACT_MODULE = '@/lib/api/contracts/favicon'
+
+function findFaviconUrls(file: string, program: Node): Violation[] {
+  const violations: Violation[] = []
+  walk(program, (node) => {
+    const specifier = declarationSpecifier(node) ?? dynamicSpecifier(node)
+    if (specifier === FAVICON_CONTRACT_MODULE) {
+      violations.push({ rule: 'favicon-url', file, line: lineOf(node), detail: specifier })
+      return
+    }
+    const bindings = (node.specifiers as Node[] | undefined) ?? []
+    const namesRouteHelper = bindings.some((binding) => {
+      const imported = (binding.imported ?? binding.local) as Node | undefined
+      return imported?.name === 'faviconSrc'
+    })
+    if (specifier === '@/lib/favicon/url' && namesRouteHelper) {
+      violations.push({ rule: 'favicon-url', file, line: lineOf(node), detail: 'faviconSrc' })
+    }
+  })
+  for (const { text, line } of stringChunks(program)) {
+    const match = FAVICON_URL.exec(text)
+    if (match) violations.push({ rule: 'favicon-url', file, line, detail: match[0] })
+  }
+  return violations.sort((first, second) => first.line - second.line)
+}
+
 function isTestFile(file: string): boolean {
   return /\.(?:test|spec|integration)\.tsx?$/.test(file) || file.includes('/__fixtures__/')
 }
@@ -943,6 +986,11 @@ export function findViolations(file: string, source: string): Violation[] {
   const wantsStyle = inSim && !test && file.endsWith('.tsx') && /\bstyle\s*=\s*\{/.test(source)
   const wantsDb = isApi && source.includes('@sim/db')
   const wantsRoute = isApi && /(?:^|\/)route\.ts$/.test(file)
+  const wantsFavicon =
+    inSim &&
+    !test &&
+    !FAVICON_OWNERS.test(file) &&
+    (/favicon|icon\.horse/i.test(source) || source.includes(FAVICON_CONTRACT_MODULE))
   const wantsLogTag =
     !test && source.includes('@sim/logger') && /\[(?:\$\{|['"`]\s*\+)|req(?:uest)?Id/i.test(source)
   const wantsLru = !test && source.includes('LRUCache')
@@ -962,6 +1010,7 @@ export function findViolations(file: string, source: string): Violation[] {
       wantsDb ||
       wantsRoute ||
       wantsLogTag ||
+      wantsFavicon ||
       wantsLru ||
       wantsV2Response ||
       wantsReExport ||
@@ -979,6 +1028,7 @@ export function findViolations(file: string, source: string): Violation[] {
     ...(wantsDb ? findApiDbImports(file, program) : []),
     ...(wantsRoute ? findBareRouteHandlers(file, program) : []),
     ...(wantsLogTag ? findLogMessageTags(file, source, program) : []),
+    ...(wantsFavicon ? findFaviconUrls(file, program) : []),
     ...(wantsLru ? findUnboundedLruCaches(file, program) : []),
     ...(wantsV2Response ? findV2RawResponses(file, program) : []),
     ...(wantsReExport ? findNonBarrelReExports(file, program) : []),

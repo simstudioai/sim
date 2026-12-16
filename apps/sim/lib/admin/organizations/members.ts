@@ -1,8 +1,9 @@
-import { ADMIN_API_ACTOR_ID, AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
+import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, user, userStats } from '@sim/db/schema'
+import { member, organization, user, userStats } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, count, eq } from 'drizzle-orm'
+import { toMembershipActor } from '@/lib/admin/actor'
 import {
   AdminOperationFailedError,
   type AdminUseCaseArgs,
@@ -13,19 +14,19 @@ import {
   WorkspaceSetChangedDuringAddError,
 } from '@/lib/admin/organization-membership'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
+import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
 import { toAdminMemberDetail } from '@/lib/admin/organizations/views'
 import { type AdminPageInput, adminPagination } from '@/lib/admin/pagination'
 import { requireAdminOrganization, requireAdminUser } from '@/lib/admin/records'
 import { getOrganizationMemberUsageSnapshot } from '@/lib/billing/core/organization'
-import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import {
-  removeUserFromOrganization,
-  WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { reconcileOrganizationSeats } from '@/lib/billing/organizations/seats'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { OrchestrationError, throwOrchestrationFailure } from '@/lib/core/orchestration/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('AdminOrganizationMembers')
 
@@ -81,9 +82,12 @@ export const addAdminOrganizationMember = defineAdminUseCase(
   async ({
     input,
     request,
+    actor,
   }: AdminUseCaseArgs<{ organizationId: string; userId: string; role: AssignableRole }>) => {
     const { organizationId, userId, role } = input
-    await requireAdminOrganization(organizationId)
+    /** A personal organization takes no member but its owner: a 409 before any lock is taken. */
+    await requireAdminTeamOrganization(organizationId)
+    const recordedBy = await actor()
 
     const userData = await requireAdminUser(userId, {
       id: user.id,
@@ -91,6 +95,7 @@ export const addAdminOrganizationMember = defineAdminUseCase(
       email: user.email,
     })
 
+    /** A personal organization is retired when its owner is added, so only a team counts. */
     const [existingMember] = await db
       .select({
         id: member.id,
@@ -99,15 +104,13 @@ export const addAdminOrganizationMember = defineAdminUseCase(
         organizationId: member.organizationId,
       })
       .from(member)
-      .where(eq(member.userId, userId))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
+      .where(and(eq(member.userId, userId), eq(organization.kind, 'team')))
       .limit(1)
 
     if (existingMember) {
       if (existingMember.organizationId !== organizationId) {
-        throw new OrchestrationError(
-          'validation',
-          'User is already a member of another organization. Users can only belong to one organization at a time.'
-        )
+        throw new OrchestrationError('validation', ALREADY_IN_ANOTHER_ORGANIZATION_MESSAGE)
       }
       if (existingMember.role === 'owner') {
         throw new OrchestrationError(
@@ -136,11 +139,13 @@ export const addAdminOrganizationMember = defineAdminUseCase(
 
       recordAudit({
         workspaceId: null,
-        actorId: ADMIN_API_ACTOR_ID,
+        actorId: recordedBy.id,
+        actorName: recordedBy.name,
+        actorEmail: recordedBy.email,
         action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
         resourceType: AuditResourceType.ORGANIZATION,
         resourceId: organizationId,
-        description: `Admin API changed organization member role to ${role}`,
+        description: `Admin changed organization member role to ${role}`,
         metadata: { targetUserId: userId, previousRole: existingMember.role, role },
         request,
       })
@@ -148,17 +153,20 @@ export const addAdminOrganizationMember = defineAdminUseCase(
       return { data: { ...existing, role, action: 'updated' as const } }
     }
 
-    const result = await addOrganizationMemberAsAdmin({ userId, organizationId, role }).catch(
-      (error: unknown) => {
-        if (error instanceof WorkspaceSetChangedDuringAddError) {
-          throw new OrchestrationError(
-            'validation',
-            "The user's workspaces changed while adding them — retry the add."
-          )
-        }
-        throw error
+    const result = await addOrganizationMemberAsAdmin({
+      userId,
+      organizationId,
+      role,
+      actor: toMembershipActor(recordedBy),
+    }).catch((error: unknown) => {
+      if (error instanceof WorkspaceSetChangedDuringAddError) {
+        throw new OrchestrationError(
+          'validation',
+          "The user's workspaces changed while adding them — retry the add."
+        )
       }
-    )
+      throw error
+    })
 
     const { memberId } = result.membership
     if (!result.membership.success || !memberId) {
@@ -185,30 +193,21 @@ export const addAdminOrganizationMember = defineAdminUseCase(
       }
     }
 
-    for (const limitUserId of new Set(result.usageLimitUserIds)) {
-      try {
-        await syncUsageLimitsFromSubscription(limitUserId)
-      } catch (syncError) {
-        logger.error('Failed to sync usage limits after admin member add', {
-          userId: limitUserId,
-          organizationId,
-          error: syncError,
-        })
-      }
-    }
-
     recordAudit({
       workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
+      actorId: recordedBy.id,
+      actorName: recordedBy.name,
+      actorEmail: recordedBy.email,
       action: AuditAction.ORG_MEMBER_ADDED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
-      description: `Admin API added member to organization as ${role}`,
+      description: `Admin added member to organization as ${role}`,
       metadata: {
         targetUserId: userId,
         role,
         memberId,
         attachedWorkspaceIds: result.attachedWorkspaceIds,
+        skippedSplitProjectWorkspaceIds: result.skippedSplitProjectWorkspaceIds,
       },
       request,
     })
@@ -255,34 +254,56 @@ export const getAdminOrganizationMember = defineAdminUseCase(
   }
 )
 
-async function requireOrganizationMember(organizationId: string, memberId: string) {
-  await requireAdminOrganization(organizationId)
-  const [existing] = await db
-    .select({ id: member.id, userId: member.userId, role: member.role })
-    .from(member)
-    .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
-    .limit(1)
-  if (!existing) throw new OrchestrationError('not_found', 'Member not found')
-  return existing
-}
-
+/**
+ * Changes a team member's role or usage limit, for the v1 API and the dashboard alike. The owner's
+ * role changes only through an ownership transfer.
+ */
 export const updateAdminOrganizationMember = defineAdminUseCase(
   adminOrganizationOperations.updateMember,
   async ({
     input,
     request,
-  }: AdminUseCaseArgs<{ organizationId: string; memberId: string; role: AssignableRole }>) => {
-    const { organizationId, memberId, role } = input
-    const existing = await requireOrganizationMember(organizationId, memberId)
-    if (existing.role === 'owner') {
-      throw new OrchestrationError('validation', 'Cannot change owner role')
+    actor,
+  }: AdminUseCaseArgs<{
+    organizationId: string
+    memberId: string
+    role?: AssignableRole
+    usageLimitDollars?: number | null
+  }>) => {
+    const { organizationId, memberId, role, usageLimitDollars } = input
+    if (role === undefined && usageLimitDollars === undefined) {
+      throw new OrchestrationError('validation', 'At least one member field must be provided')
     }
+    await requireAdminTeamOrganization(organizationId)
+    const recordedBy = await actor()
 
-    const [updated] = await db
-      .update(member)
-      .set({ role })
-      .where(eq(member.id, memberId))
-      .returning()
+    const { previousRole, updated } = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      const [current] = await tx
+        .select()
+        .from(member)
+        .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+        .for('update')
+        .limit(1)
+      if (!current) throw new OrchestrationError('not_found', 'Member not found')
+      if (role !== undefined && current.role === 'owner') {
+        throw new OrchestrationError('validation', 'Cannot change owner role')
+      }
+      const [row] =
+        role !== undefined && role !== current.role
+          ? await tx.update(member).set({ role }).where(eq(member.id, memberId)).returning()
+          : [current]
+      if (usageLimitDollars !== undefined) {
+        await setOrgMemberUsageLimit(
+          organizationId,
+          current.userId,
+          usageLimitDollars,
+          recordedBy.id ?? undefined,
+          tx
+        )
+      }
+      return { previousRole: current.role, updated: row }
+    })
 
     const [userData] = await db
       .select({ name: user.name, email: user.email })
@@ -292,16 +313,19 @@ export const updateAdminOrganizationMember = defineAdminUseCase(
 
     recordAudit({
       workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
+      actorId: recordedBy.id,
+      actorName: recordedBy.name,
+      actorEmail: recordedBy.email,
       action: AuditAction.ORG_MEMBER_ROLE_CHANGED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
-      description: `Admin API changed organization member role to ${role}`,
+      description: 'Admin updated organization member',
       metadata: {
         memberId,
-        targetUserId: existing.userId,
-        previousRole: existing.role,
-        role,
+        targetUserId: updated.userId,
+        previousRole,
+        role: updated.role,
+        ...(usageLimitDollars !== undefined ? { usageLimitDollars } : {}),
       },
       request,
     })
@@ -320,44 +344,75 @@ export const updateAdminOrganizationMember = defineAdminUseCase(
   }
 )
 
+/**
+ * Removes a team member, for the v1 API and the dashboard alike: the regular removal (the leaver
+ * starts their own personal organization, a paid team member gets their Pro plan back) and the
+ * Team seat reconcile, unless `skipBillingLogic` skips both.
+ */
 export const removeAdminOrganizationMember = defineAdminUseCase(
   adminOrganizationOperations.removeMember,
   async ({
     input,
     request,
-  }: AdminUseCaseArgs<{ organizationId: string; memberId: string; skipBillingLogic: boolean }>) => {
+    actor,
+  }: AdminUseCaseArgs<{
+    organizationId: string
+    memberId: string
+    skipBillingLogic?: boolean
+  }>) => {
     const { organizationId, memberId } = input
-    const skipBillingLogic = !isBillingEnabled || input.skipBillingLogic
-    const { userId } = await requireOrganizationMember(organizationId, memberId)
+    const skipBillingLogic = !isBillingEnabled || (input.skipBillingLogic ?? false)
+    await requireAdminTeamOrganization(organizationId)
+    const [existing] = await db
+      .select({ userId: member.userId })
+      .from(member)
+      .where(and(eq(member.id, memberId), eq(member.organizationId, organizationId)))
+      .limit(1)
+    if (!existing) throw new OrchestrationError('not_found', 'Member not found')
+    const { userId } = existing
+    const recordedBy = await actor()
 
     const result = await removeUserFromOrganization({
       userId,
       organizationId,
       memberId,
+      actor: toMembershipActor(recordedBy),
       skipBillingLogic,
+      onError: 'throw',
     })
     deliverRunStops(result.stoppedRuns)
-
     if (!result.success) {
-      if (
-        result.error === 'Cannot remove organization owner' ||
-        result.error === WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR
-      ) {
-        throw new OrchestrationError('validation', result.error)
+      if (result.errorCode && result.errorCode !== 'internal')
+        throwOrchestrationFailure(result, 'Failed to remove member')
+      // Operators have always read the removal's own reason, as they do for a transfer.
+      throw new AdminOperationFailedError(result.error ?? 'Failed to remove member')
+    }
+
+    if (!skipBillingLogic) {
+      try {
+        await reconcileOrganizationSeats({
+          organizationId,
+          reason: 'admin-member-removed',
+          actorId: recordedBy.id ?? undefined,
+        })
+      } catch (seatError) {
+        logger.error('Failed to reconcile seats after admin member removal', {
+          userId,
+          organizationId,
+          error: seatError,
+        })
       }
-      if (result.error === 'Member not found') {
-        throw new OrchestrationError('not_found', 'Member not found')
-      }
-      throw new AdminOperationFailedError(result.error || 'Failed to remove member')
     }
 
     recordAudit({
       workspaceId: null,
-      actorId: ADMIN_API_ACTOR_ID,
+      actorId: recordedBy.id,
+      actorName: recordedBy.name,
+      actorEmail: recordedBy.email,
       action: AuditAction.ORG_MEMBER_REMOVED,
       resourceType: AuditResourceType.ORGANIZATION,
       resourceId: organizationId,
-      description: 'Admin API removed member from organization',
+      description: 'Admin removed member from organization',
       metadata: { memberId, targetUserId: userId },
       request,
     })

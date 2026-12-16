@@ -12,6 +12,7 @@ import {
 } from '@tanstack/react-query'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
+import type { ContractBodyInput } from '@/lib/api/contracts'
 import {
   type ConnectorData,
   type ConnectorDetailData,
@@ -37,7 +38,6 @@ import type {
 import {
   type ConnectorDocumentsQuery,
   createConnectorBodySchema,
-  type PrepareSearchSourceBody,
   prepareSearchSourceContract,
   readSearchIndexContract,
   type SearchConnectionOAuthQuery,
@@ -390,7 +390,6 @@ async function createConnector(
 function invalidateConnectorAccounts(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: credentialGroupKeys.workspaces() }),
-    queryClient.invalidateQueries({ queryKey: credentialGroupKeys.details() }),
     queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.details() }),
   ])
 }
@@ -612,7 +611,6 @@ export function useStartConnectorMemberEnrollment() {
   const refresh = (knowledgeBaseId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: connectorKeys.lists(knowledgeBaseId) }),
-      queryClient.invalidateQueries({ queryKey: credentialGroupKeys.details() }),
       queryClient.invalidateQueries({ queryKey: searchSourceKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: searchIntegrationKeys.lists() }),
     ])
@@ -635,7 +633,7 @@ export function useStartConnectorMemberEnrollment() {
         return true
       }
       if (completionId) {
-        await connectCredentialGroupInPopup(
+        return connectCredentialGroupInPopup(
           completionId,
           async (signal) => ({
             invitationLink: (
@@ -649,7 +647,6 @@ export function useStartConnectorMemberEnrollment() {
           }),
           controller.signal
         )
-        return true
       }
       const tab = window.open('about:blank', '_blank')
       if (tab) tab.opener = null
@@ -996,7 +993,7 @@ export function useRestoreConnectorDocument() {
 export function usePrepareSearchSource() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (body: PrepareSearchSourceBody) =>
+    mutationFn: async (body: ContractBodyInput<typeof prepareSearchSourceContract>) =>
       (await requestJson(prepareSearchSourceContract, { body })).data,
     onSuccess: (_data, body) =>
       Promise.all([

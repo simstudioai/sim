@@ -8,6 +8,7 @@ import type {
 } from '@sim/browser-protocol'
 import { sleep } from '@sim/utils/helpers'
 import {
+  BROWSER_PANEL_OCCLUSION,
   BROWSER_SESSION_COMPONENTS,
   focusedPageUrl,
   inPage,
@@ -45,12 +46,14 @@ type MainGlobals = typeof globalThis & { openedExternal?: string[] }
 let fixtureBundle: Promise<SimFixtureBundle> | undefined
 function shellBundle(): Promise<SimFixtureBundle> {
   if (!fixtureBundle) {
-    fixtureBundle = bundleSimFixture({
-      source: `import { createElement } from 'react';
+    fixtureBundle = bundleSimFixture(
+      {
+        source: `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useBrowserSessionStore as store } from ${JSON.stringify(join(SIM_DIR, 'stores/browser-session/store.ts'))};
-import { BrowserAppLaunchNoticeBar, BrowserPagePromptModal } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'browser-page-prompt.tsx'))};
-import { useBrowserPanelOcclusion } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'browser-panel-occlusion.ts'))};
+import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface';
+import { AppLaunchNotice, PagePromptModal } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'page-prompts.tsx'))};
+import { useBrowserPanelOcclusion } from ${JSON.stringify(BROWSER_PANEL_OCCLUSION)};
 const scope = ${JSON.stringify(SCOPE)};
 const api = globalThis.simDesktop.browserAgent;
 api.onPageState(state => store.getState().setPageState(state));
@@ -62,12 +65,14 @@ function Fixture() {
   const page = store(state => state.sessions[scope]?.pageState);
   useBrowserPanelOcclusion(scope, page?.tabId ?? null, true, () => document.getElementById('native-panel')?.getBoundingClientRect() ?? null);
   const respond = (requestId, response) => api.panelAction({ action: 'respond-prompt', requestId, response }, scope);
-  return createElement('div', null,
-    page?.appLaunchNotice ? createElement(BrowserAppLaunchNoticeBar, { key: page.appLaunchNotice.requestId, notice: page.appLaunchNotice, onRespond: respond }) : null,
-    createElement(BrowserPagePromptModal, { prompt: page?.prompt, open: Boolean(page?.prompt), onRespond: respond }));
+  return createElement(PlatformSurface, { theme: 'light' },
+    page?.appLaunchNotice ? createElement(AppLaunchNotice, { key: page.appLaunchNotice.requestId, notice: page.appLaunchNotice, onRespond: respond }) : null,
+    page?.prompt ? createElement(PagePromptModal, { prompt: page.prompt, onRespond: respond }) : null);
 }
 createRoot(document.getElementById('root')).render(createElement(Fixture));`,
-    })
+      },
+      { external: ['postgres'], product: true }
+    )
   }
   return fixtureBundle
 }
@@ -382,8 +387,8 @@ test('sign-in challenges and passkeys wait for the user on the page that asked',
 
     await inPage(app, passkeyPage, `${askForPasskey}; 'asked'`, { userGesture: true })
     await expect.poll(signIn.pagePrompt).toMatchObject({ kind: 'passkey-account' })
-    await dialog.getByRole('button').filter({ hasText: 'Choose an account' }).click()
-    await shell.getByRole('menuitemradio', { name: 'grace@example.com' }).click()
+    await dialog.getByRole('combobox').filter({ hasText: 'Choose an account' }).click()
+    await shell.getByRole('option', { name: 'grace@example.com' }).click()
     await shell.getByRole('button', { name: 'Continue', exact: true }).click()
     await expect.poll(passkeyOutcome).toBe('user-grace')
     expect(await signIn.pagePrompt()).toBeNull()

@@ -1,0 +1,11 @@
+/* A field with a manual form: the switch sits under the control, its ink on the field's text edge. */
+.paired {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-item);
+}
+.switch {
+  display: flex;
+  justify-content: flex-end;
+  margin-inline-end: calc(-1 * calc((var(--size-control-sm) - var(--size-icon)) / 2));
+}

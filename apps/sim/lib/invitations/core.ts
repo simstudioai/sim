@@ -28,11 +28,10 @@ import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
 import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
-  acquireOrganizationMutationLock,
   acquireOrgMembershipLock,
   ensureUserInOrganizationTx,
-  getUserOrganization,
 } from '@/lib/billing/organizations/membership'
 import {
   type AcceptancePlanConversion,
@@ -53,9 +52,14 @@ import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revoca
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { isEmailVerificationEffectivelyEnabled } from '@/lib/messaging/email/verification'
 import { APP_ENTRY_PATH, organizationRoutes } from '@/lib/navigation/paths'
+import { getUserOrganization, getUserTeamMembership } from '@/lib/organizations/membership-read'
+import { personalOrganizationWorkspaceIdsTx } from '@/lib/organizations/personal'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   attachOwnedWorkspacesToOrganizationTx,
+  joinAttachableWorkspaceIds,
+  joinAttachableWorkspacesWhere,
+  joinAttachSetUnchangedTx,
   ownedAttachableWorkspacesWhere,
 } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
@@ -313,10 +317,10 @@ export function isInvitationExpired(inv: Pick<InvitationWithGrants, 'expiresAt'>
  */
 function invitationJoinTargetOrganizationId(
   inv: Pick<InvitationWithGrants, 'kind' | 'organizationId' | 'grants'>,
-  primaryWorkspace: Pick<WorkspaceWithOwner, 'organizationId'> | null
+  primaryWorkspace: Pick<WorkspaceWithOwner, 'teamOrganizationId'> | null
 ): string | null {
   if (inv.kind === 'workspace' && inv.grants.length > 0 && primaryWorkspace) {
-    return primaryWorkspace.organizationId
+    return primaryWorkspace.teamOrganizationId
   }
   return inv.organizationId
 }
@@ -484,7 +488,7 @@ export async function getInvitationJoinPreview(
    * Already in the target organization (nothing changes) or in a different
    * one (acceptance downgrades to external or rejects).
    */
-  const existingMembership = await getUserOrganization(inviteeUserId)
+  const existingMembership = await getUserTeamMembership(inviteeUserId)
   const inDifferentOrganization =
     !!existingMembership &&
     (workspaceOrganizationId ? existingMembership.organizationId !== workspaceOrganizationId : true)
@@ -556,7 +560,7 @@ export async function getInvitationJoinPreview(
   const ownedWorkspaces = await db
     .select({ id: workspace.id, name: workspace.name })
     .from(workspace)
-    .where(ownedAttachableWorkspacesWhere({ userId: inviteeUserId, includeArchived: true }))
+    .where(await joinAttachableWorkspacesWhere(db, inviteeUserId))
     .orderBy(asc(workspace.name))
 
   let targetOrganizationName: string | null = null
@@ -734,6 +738,8 @@ interface InvitationAcceptancePostCommitEffects {
   acceptedWorkspaceIds: string[]
   /** Owned personal workspaces that followed the invitee into the org. */
   attachedWorkspaceIds: string[]
+  /** Owned workspaces left outside the org: their Project spans another owner's workspace. */
+  skippedSplitProjectWorkspaceIds: string[]
   syncUsageLimitUserIds: string[]
   planConversions: AcceptancePlanConversion[]
   acceptedInvitation: InvitationWithGrants | null
@@ -753,12 +759,17 @@ interface InvitationAcceptanceLockPlan {
    * transaction, so they participate in the same deterministic lock ordering.
    */
   joinerAttachWorkspaceIds: string[]
+  /**
+   * The workspaces of the personal organizations this acceptance may retire or convert: the
+   * invitee's (a join retires it) and the billing owner's (a Pro→Team conversion converts it).
+   */
+  personalOrganizationWorkspaceIds: string[]
   primaryWorkspace: WorkspaceWithOwner | null
 }
 
 /** Compute the complete workspace lock set before taking any workspace lock. */
 async function getInvitationAcceptanceWorkspaceLockIds(
-  tx: DbOrTx,
+  tx: DbTransaction,
   inv: InvitationWithGrants,
   inviteeUserId: string
 ): Promise<InvitationAcceptanceLockPlan> {
@@ -776,20 +787,13 @@ async function getInvitationAcceptanceWorkspaceLockIds(
    * in-flight) provably rules a join out.
    */
   const joinerAttachWorkspaceIds =
-    inv.membershipIntent === 'external'
-      ? []
-      : (
-          await tx
-            .select({ id: workspace.id })
-            .from(workspace)
-            .where(ownedAttachableWorkspacesWhere({ userId: inviteeUserId, includeArchived: true }))
-        ).map((row) => row.id)
+    inv.membershipIntent === 'external' ? [] : await joinAttachableWorkspaceIds(tx, inviteeUserId)
 
   const billingOwnerCanAttach =
     isBillingEnabled &&
     inv.membershipIntent !== 'external' &&
     primaryWorkspace !== null &&
-    !primaryWorkspace.organizationId
+    !primaryWorkspace.teamOrganizationId
 
   const billingOwnerWorkspaceIds = billingOwnerCanAttach
     ? (
@@ -806,9 +810,19 @@ async function getInvitationAcceptanceWorkspaceLockIds(
       ).map((row) => row.id)
     : []
 
+  const personalOrganizationWorkspaceIds = [
+    ...(inv.membershipIntent === 'external'
+      ? []
+      : await personalOrganizationWorkspaceIdsTx(tx, inviteeUserId)),
+    ...(billingOwnerCanAttach
+      ? await personalOrganizationWorkspaceIdsTx(tx, primaryWorkspace.billedAccountUserId)
+      : []),
+  ]
+
   return {
     workspaceIds: [...new Set([...grantWorkspaceIds, ...billingOwnerWorkspaceIds])].sort(),
     joinerAttachWorkspaceIds: [...new Set(joinerAttachWorkspaceIds)].sort(),
+    personalOrganizationWorkspaceIds: [...new Set(personalOrganizationWorkspaceIds)].sort(),
     primaryWorkspace,
   }
 }
@@ -852,6 +866,7 @@ export async function acceptInvitation(
     reconcileSeats: false,
     acceptedWorkspaceIds: [],
     attachedWorkspaceIds: [],
+    skippedSplitProjectWorkspaceIds: [],
     syncUsageLimitUserIds: [],
     planConversions: [],
     acceptedInvitation: null,
@@ -894,10 +909,18 @@ export async function acceptInvitation(
       if (identityFailure) return { success: false, kind: identityFailure }
 
       const lockPlan = await getInvitationAcceptanceWorkspaceLockIds(tx, inv, input.userId)
+      /**
+       * Every workspace lock in one sorted batch, before the organization and billing-identity
+       * locks, so two crossing acceptances never invert: the grants, the billing owner's and the
+       * invitee's workspaces that attach, and the personal organizations' workspaces a join or a
+       * Pro→Team conversion retires (the chat destination the plan leaves out included).
+       */
       await acquireInvitationMutationLocks(tx, {
         invitationIds: [],
         workspaceIds: [
-          ...new Set([...lockPlan.workspaceIds, ...lockPlan.joinerAttachWorkspaceIds]),
+          ...lockPlan.workspaceIds,
+          ...lockPlan.joinerAttachWorkspaceIds,
+          ...lockPlan.personalOrganizationWorkspaceIds,
         ],
       })
 
@@ -1011,7 +1034,7 @@ async function acceptLockedInvitation(
     shouldJoinOrganization = false
   }
 
-  const existingMembership = await getUserOrganization(input.userId, tx)
+  const existingMembership = await getUserTeamMembership(input.userId, tx)
   const inviteeAlreadyInDifferentOrg =
     !!existingMembership &&
     (workspaceOrganizationId ? existingMembership.organizationId !== workspaceOrganizationId : true)
@@ -1132,6 +1155,7 @@ async function acceptLockedInvitation(
         workspaceOrganizationId,
         executor: tx,
         workspaceIdsToAttach: lockPlan.workspaceIds,
+        actor: { type: 'user', userId: input.userId },
       })
       if (!orgResult.success) {
         return { success: false, kind: orgResult.failureCode }
@@ -1170,7 +1194,6 @@ async function acceptLockedInvitation(
       fixedSeats = orgResult.fixedSeats
       if (orgResult.postCommitEffects) {
         effects.planConversions.push(...orgResult.postCommitEffects.planConversions)
-        effects.syncUsageLimitUserIds.push(...orgResult.postCommitEffects.usageLimitUserIds)
       }
     }
 
@@ -1185,7 +1208,7 @@ async function acceptLockedInvitation(
         userId: input.userId,
         organizationId: targetOrganizationId,
         role: (inv.role || 'member') as 'admin' | 'member' | 'owner',
-        acceptingInvitationId: inv.id,
+        actor: { type: 'user', userId: input.userId },
         // If the pre-lock membership read said the user already belonged to
         // this org but a concurrent removal won the org lock first, fall back
         // to normal validation instead of accidentally bypassing Enterprise's
@@ -1205,14 +1228,12 @@ async function acceptLockedInvitation(
       membershipAlreadyExists = membershipResult.alreadyMember
 
       /**
-       * `membershipResult.alreadyMember` is true both for a genuinely
-       * pre-existing member AND for an invitee this very transaction just
-       * auto-joined (the Pro→Team conversion's `keep-external` attach joins
-       * org-less collaborators of the billing owner's workspaces before we
-       * reach here). Only the FORMER may skip the join side effects, so key
-       * them off the pre-acceptance membership snapshot instead — otherwise a
-       * collaborator-invitee silently keeps their workspaces personal, pays
-       * no seat, and loses their invited role.
+       * `membershipResult.alreadyMember` would also be true for an invitee
+       * joined earlier in this very transaction (by the Pro→Team conversion
+       * before we reach here). Only a genuinely pre-existing member may skip
+       * the join side effects, so key them off the pre-acceptance membership
+       * snapshot instead — otherwise such an invitee would keep their
+       * workspaces personal, pay no seat, and lose their invited role.
        */
       const joinedDuringThisAcceptance = !alreadyMemberOfTarget
 
@@ -1249,9 +1270,8 @@ async function acceptLockedInvitation(
       /**
        * A new member's owned personal workspaces follow them into the
        * organization so members never operate outside the org's purview.
-       * Collaborators on those workspaces stay external (`external-all`) —
-       * membership and seats never grow as a side effect of someone else's
-       * join. Fresh joins only: pre-existing members' estates are left
+       * Collaborators on those workspaces stay external — membership and
+       * seats never grow as a side effect of someone else's join. Fresh joins only: pre-existing members' estates are left
        * untouched until an announced backfill.
        *
        * ensureUserInOrganizationTx holds the user's billing-identity lock,
@@ -1259,19 +1279,17 @@ async function acceptLockedInvitation(
        * re-read here race-free. A set that changed since the pre-lock plan
        * means a workspace escaped the advisory locks: the acceptance is
        * rolled back (retry succeeds with the fresh set) instead of committing
-       * a member whose workspace dodged the sweep.
+       * a member whose workspace dodged the sweep. The workspace that holds
+       * their moved personal-organization chats stays theirs, out of the
+       * organization, so its data drains never export those chats.
        */
       if (joinedDuringThisAcceptance) {
-        const currentOwnedIds = (
-          await tx
-            .select({ id: workspace.id })
-            .from(workspace)
-            .where(ownedAttachableWorkspacesWhere({ userId: input.userId, includeArchived: true }))
-        ).map((row) => row.id)
-        if (
-          [...currentOwnedIds].sort().join() !==
-          [...lockPlan.joinerAttachWorkspaceIds].sort().join()
-        ) {
+        const unchanged = await joinAttachSetUnchangedTx(tx, {
+          userId: input.userId,
+          plannedWorkspaceIds: lockPlan.joinerAttachWorkspaceIds,
+          chatWorkspaceId: membershipResult.retirement?.chatWorkspaceId ?? null,
+        })
+        if (!unchanged) {
           throw new JoinerWorkspacesChangedDuringAcceptError()
         }
 
@@ -1298,12 +1316,14 @@ async function acceptLockedInvitation(
             ownerUserId: input.userId,
             organizationId: targetOrganizationId,
             workspaceIds: lockPlan.joinerAttachWorkspaceIds,
-            externalMemberPolicy: 'external-all',
+            externalMemberPolicy: 'keep-external',
             ownerMatch: 'owner',
             includeArchived: true,
+            /** A collaborator's fork sharing a Project must not refuse the join. */
+            skipSplitProjects: true,
           })
-          effects.syncUsageLimitUserIds.push(...attachResult.usageLimitUserIds)
           effects.attachedWorkspaceIds = attachResult.attachedWorkspaceIds
+          effects.skippedSplitProjectWorkspaceIds = attachResult.skippedSplitProjectWorkspaceIds
         }
       }
     } else {
@@ -1632,6 +1652,7 @@ async function runInvitationAcceptancePostCommitEffects(
         invitationId: input.invitationId,
         memberRole: effects.memberRole,
         attachedWorkspaceIds: effects.attachedWorkspaceIds,
+        skippedSplitProjectWorkspaceIds: effects.skippedSplitProjectWorkspaceIds,
       },
     })
     captureServerEvent(
@@ -2019,28 +2040,6 @@ export async function revokeInvitationAsAdmin(input: {
 
     return { success: true, invitation: inv, invitationCancelled: true }
   })
-}
-
-/**
- * Pending, unexpired invitations addressed to an email — the invitee-facing
- * list (workspace-switcher Invitations section). Session-bound callers accept
- * without a token, so the rows returned here must never need one.
- */
-export async function listPendingInvitationsForEmail(
-  email: string
-): Promise<InvitationWithGrants[]> {
-  const rows = await db
-    .select()
-    .from(invitation)
-    .where(
-      and(
-        sql`lower(${invitation.email}) = ${normalizeEmail(email)}`,
-        eq(invitation.status, 'pending'),
-        sql`${invitation.expiresAt} > now()`
-      )
-    )
-    .orderBy(invitation.createdAt)
-  return Promise.all(rows.map((row) => hydrateInvitation(row)))
 }
 
 /**

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { mcpServers, member, organization } from '@sim/db/schema'
+import { mcpServers, organization } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { defineAuthorizedWorkspaceUseCase, defineWorkspaceOperation } from '@/lib/core/application'
 import { resolveCredentialGroupWorkspaceContext } from '@/lib/credential-groups/application/context'
@@ -14,6 +14,7 @@ import {
   isCredentialGroupProvider,
 } from '@/lib/credential-groups/providers'
 import { isScopedCredentialGroupsAvailable } from '@/lib/credential-groups/scoped-availability'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { requireResourcePolicy } from '@/lib/resource-policies/repository'
 
 /**
@@ -52,12 +53,8 @@ export const getWorkspaceOrganizationAccounts = defineAuthorizedWorkspaceUseCase
       .limit(1)
     if (!org) throw new Error('Workspace organization no longer exists')
     result.organizationName = org.name
-    const [membership] = await db
-      .select({ role: member.role })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, principal.userId)))
-      .limit(1)
-    result.canManage = membership?.role === 'admin' || membership?.role === 'owner'
+    const role = await getOrganizationMemberRole(organizationId, principal.userId)
+    result.canManage = role === 'admin' || role === 'owner'
     result.available = await isScopedCredentialGroupsAvailable({
       kind: 'organization',
       organizationId,

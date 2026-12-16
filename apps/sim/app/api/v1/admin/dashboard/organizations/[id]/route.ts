@@ -1,7 +1,6 @@
-import {
-  getDashboardOrganizationUseCase,
-  renameOrganizationUseCase,
-} from '@/lib/admin/dashboard-organization-settings'
+import { getDashboardOrganizationUseCase } from '@/lib/admin/dashboard-organization-settings'
+import { adminMutated } from '@/lib/admin/operation'
+import { updateAdminOrganization } from '@/lib/admin/organizations/application'
 import {
   adminDashboardGetOrganizationContract,
   adminDashboardRenameOrganizationContract,
@@ -21,8 +20,9 @@ export const GET = defineInternalJsonRoute({
 export const PATCH = defineInternalJsonRoute({
   ...adminRoute,
   contract: adminDashboardRenameOrganizationContract,
-  operation: renameOrganizationUseCase.operation,
-  useCase: renameOrganizationUseCase,
+  operation: updateAdminOrganization.operation,
+  useCase: updateAdminOrganization,
   errorPolicy: adminDashboardErrorPolicy('Failed to rename organization'),
   mapInput: ({ params, body }) => ({ organizationId: params.id, name: body.name }),
+  present: () => adminMutated,
 })

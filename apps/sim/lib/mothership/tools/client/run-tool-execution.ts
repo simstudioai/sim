@@ -4,6 +4,7 @@ import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord } from '@sim/utils/object'
 import { backoffWithJitter } from '@sim/utils/retry'
+import { executeWorkflowWithFullLogging } from '@/components/workflow-editor/utils/workflow-execution'
 import { ApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import {
@@ -675,14 +676,6 @@ function notifyRunToolReleased(workflowId: string): void {
   }
 }
 
-/** The resource's Stop button refers to its displayed execution, which may be a manual run. */
-export function stopRunToolForExecution(workflowId: string, executionId: string | null): boolean {
-  const active = runToolOwner(workflowId)
-  if (!executionId || active?.execution?.id !== executionId) return false
-  stopRunToolExecutions(new Set([active.toolCallId]))
-  return true
-}
-
 /** Cancels exact tool-owned executions; a workflow's current UI pointer is not ownership. */
 export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
   dropWaitingRunTools(toolCallIds)
@@ -726,13 +719,6 @@ export function stopRunToolExecutions(toolCallIds: ReadonlySet<string>): void {
   }
 }
 
-/**
- * The client executor reads the canvas stores and the block registry, so chats outside the
- * editor load it on demand: started when a run is requested, awaited when it starts.
- */
-const loadWorkflowExecutor = () =>
-  import('@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution')
-
 async function doExecuteRunTool(
   toolCallId: string,
   toolName: string,
@@ -755,7 +741,6 @@ async function doExecuteRunTool(
   }
 
   const queuesRun = toolName === RunWorkflow.id && params.async === true
-  if (!queuesRun) loadWorkflowExecutor().catch(() => {})
   const activeRun = await acquireRunToolSlot(targetWorkflowId, toolCallId)
   if (!activeRun) {
     logger.info('[RunTool] Stopped before its turn to run', { toolCallId, toolName })
@@ -896,7 +881,6 @@ async function doExecuteRunTool(
   let interruptedExecutionId: string | undefined
 
   try {
-    const { executeWorkflowWithFullLogging } = await loadWorkflowExecutor()
     const result = await executeWorkflowWithFullLogging({
       workflowId: targetWorkflowId,
       workflowInput,

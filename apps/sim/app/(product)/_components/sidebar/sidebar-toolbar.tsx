@@ -1,0 +1,34 @@
+'use client'
+
+import { useRef } from 'react'
+import { Button } from '@sim/emcn/button'
+import { Tooltip } from '@sim/emcn/tooltip'
+import { Inbox } from '@/app/(product)/_components/inbox/inbox'
+import styles from '@/app/(product)/_components/sidebar/sidebar.module.css'
+import type { InboxItem } from '@/app/(product)/_lib/data/models/shell'
+
+interface SidebarToolbarProps {
+  items: readonly InboxItem[]
+  showInbox: boolean
+  navigate: (href: string) => void
+  onSearch: () => void
+  onCollapse: () => void
+}
+export function SidebarToolbar({
+  items,
+  showInbox,
+  navigate,
+  onSearch,
+  onCollapse,
+}: SidebarToolbarProps) {
+  const toolbar = useRef<HTMLDivElement>(null)
+  return (
+    <div ref={toolbar} className={styles.actions}>
+      <Tooltip label='Search (⌘K)'>
+        <Button label='Search' iconLeft='I089' onClick={onSearch} />
+      </Tooltip>
+      {showInbox && <Inbox anchor={toolbar} items={items} navigate={navigate} />}
+      <Button label='Collapse sidebar' iconLeft='I066' onClick={onCollapse} />
+    </div>
+  )
+}

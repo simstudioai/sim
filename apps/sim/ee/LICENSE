@@ -2,42 +2,36 @@ Sim Enterprise License
 
 Copyright (c) 2025-present Sim Studio, Inc.
 
-This software and associated documentation files (the "Software") are licensed
-under the following terms:
+With regard to the software in this directory and in any other directory
+named "ee" (the "Software"):
 
-1. LICENSE GRANT
+1. Production use. You may use the Software in production only with a valid
+   Sim Enterprise license key issued by Sim Studio, Inc. for the deployment
+   on which it runs, and only within the features, term and scope that key
+   grants.
 
-   Subject to the terms of this license, Sim Studio, Inc. grants you a limited,
-   non-exclusive, non-transferable license to use the Software for:
+2. Development and testing. Without a license key, you may copy, modify and
+   run the Software for development, testing and evaluation, but not in
+   production.
 
-   - Development, testing, and evaluation purposes
-   - Internal non-production use
+3. Modifications. You may modify the Software and share patches with
+   Sim Studio, Inc. All modifications are subject to these terms, and
+   Sim Studio, Inc. owns any modifications, patches or derivative works you
+   make of the Software.
 
-   Production use of the Software requires a valid Sim Enterprise subscription.
+4. Restrictions. You may not sell, sublicense, redistribute or otherwise make
+   the Software available to third parties except as part of a deployment
+   covered by a valid license key, and you may not remove, disable or
+   circumvent the license key check or any notice in the Software.
 
-2. RESTRICTIONS
+5. Open-source parts. Software outside the directories above is licensed
+   under the Apache License 2.0 (see LICENSE at the repository root).
+   Third-party components keep their own licenses.
 
-   You may not:
-
-   - Use the Software in production without a valid Enterprise subscription
-   - Modify, adapt, or create derivative works of the Software
-   - Redistribute, sublicense, or transfer the Software
-   - Remove or alter any proprietary notices in the Software
-
-3. ENTERPRISE SUBSCRIPTION
-
-   Production deployment of enterprise features requires an active Sim Enterprise
-   subscription. Contact sales@sim.ai for licensing information.
-
-4. DISCLAIMER
-
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
-
-5. LIMITATION OF LIABILITY
-
-   IN NO EVENT SHALL SIM STUDIO, INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+6. Disclaimer. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+   KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+   NO EVENT SHALL SIM STUDIO, INC. BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
    LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
 
-For questions about enterprise licensing, contact: sales@sim.ai
+To obtain a license key, contact ee@sim.ai.

@@ -47,7 +47,16 @@ function fixture() {
     })
   )
   const packages = [
-    ['apps/sim', '@sim/app', { '@sim/auth': 'workspace:*', '@sim/db': 'workspace:*' }],
+    [
+      'apps/sim',
+      '@sim/app',
+      {
+        '@sim/auth': 'workspace:*',
+        '@sim/db': 'workspace:*',
+        '@sim/emcn': 'workspace:*',
+        '@sim/emcn-platform': 'workspace:*',
+      },
+    ],
     ['apps/realtime', '@sim/realtime', { '@sim/auth': 'workspace:*' }],
     ['apps/desktop', '@sim/desktop', {}],
     ['apps/extension', '@sim/extension', {}],
@@ -55,6 +64,8 @@ function fixture() {
     ['packages/auth', '@sim/auth', { '@sim/security': 'workspace:*' }],
     ['packages/security', '@sim/security', {}],
     ['packages/db', '@sim/db', {}],
+    ['packages/emcn', '@sim/emcn', {}],
+    ['packages/emcn-platform', '@sim/emcn-platform', { '@sim/emcn': 'workspace:*' }],
     ['packages/sim-setup', 'sim-setup', {}],
     ['packages/sim-cli', 'sim', {}],
     [
@@ -164,6 +175,23 @@ function classifyFiles(files: string[]): Plan {
   git(repo, 'add', '-A')
   git(repo, 'commit', '--quiet', '-m', 'change')
   return classify(repo, base)
+}
+/** The app build's real Turbo task hash, the key Docker and CI restore `.next` by. */
+function buildHash(repo: string) {
+  const result = spawnSync('turbo', ['run', 'build', '--filter=@sim/app', '--dry=json'], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${resolve(root, 'node_modules/.bin')}:${process.env.PATH}`,
+      TURBO_TELEMETRY_DISABLED: '1',
+    },
+  })
+  expect(result.status, result.stderr).toBe(0)
+  const { tasks }: { tasks: { taskId: string; hash: string }[] } = JSON.parse(result.stdout)
+  const hash = tasks.find((task) => task.taskId === '@sim/app#build')?.hash
+  if (!hash) throw new Error('turbo planned no @sim/app#build task')
+  return hash
 }
 function groups(plan: Plan) {
   return [...new Set([...plan.http, ...plan.production].map((suite) => suite.group))].sort()
@@ -316,9 +344,9 @@ describe('CI task attribution through real Turborepo', () => {
       docs: false,
     })
   })
-  it('selects integration and browser checks for workspace code shared with desktop execution', () => {
+  it('selects integration and browser checks for product code shared with desktop execution', () => {
     const plan = classifyFiles([
-      'apps/sim/app/workspace/[workspaceId]/home/hooks/stream/dispatch-stream-event.ts',
+      'apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/terminal.tsx',
     ])
     expect(plan.fallback).toBeUndefined()
     expect(groups(plan)).toEqual([
@@ -330,6 +358,7 @@ describe('CI task attribution through real Turborepo', () => {
       'markdown-viewer-chromium',
       'markdown-viewer-webkit',
       'mobile',
+      'org-redesign',
       'organization-search',
       'public-routes',
       'workflow-code-ui',
@@ -343,7 +372,7 @@ describe('CI task attribution through real Turborepo', () => {
     })
   })
   it.each([
-    'apps/sim/app/workspace/[workspaceId]/upgrade/components/comparison-table/comparison-data.ts',
+    'apps/sim/app/(product)/workspace/[workspaceId]/workflows/_components/terminal/terminal.tsx',
     'apps/sim/providers/models.ts',
     'apps/sim/blocks/registry.ts',
   ])(
@@ -405,6 +434,61 @@ describe('CI task attribution through real Turborepo', () => {
     expect(plan.flags).toMatchObject({ docs: true, docs_site: false, docs_platform: true })
     expect(plan.docsGroups).toEqual(['platform'])
   })
+  it.each([
+    'apps/sim/app/(product)/o/[organizationId]/home/page.tsx',
+    'apps/sim/app/(product)/_lib/data/home.ts',
+    'apps/sim/app/(product)/_fixtures/index.ts',
+    'packages/emcn/src/components/button/button.tsx',
+    'packages/emcn/src/components/button/button.module.css',
+    'packages/emcn/src/styles/generated/tokens.css',
+    'packages/emcn-platform/src/components/surface/platform-surface.tsx',
+  ])('changes the build hash and selects every boundary for code the product ships: %s', (file) => {
+    const { repo } = fixture()
+    write(repo, file, 'base\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'seed')
+    const base = git(repo, 'rev-parse', 'HEAD')
+    const before = buildHash(repo)
+    write(repo, file, 'changed\n')
+    git(repo, 'commit', '--quiet', '-am', 'edit')
+    expect(buildHash(repo)).not.toBe(before)
+    const plan = classify(repo, base)
+    expect(plan.fallback).toBeUndefined()
+    expect(groups(plan)).toContain('org-redesign')
+    expect(plan.flags).toMatchObject({ build: true, e2e_build: true, integration: true })
+  })
+  it.each([
+    'apps/sim/scripts/platform-e2e/live/home.spec.ts',
+    'apps/sim/app/(product)/_docs/parity-ledger.md',
+    'apps/sim/scripts/platform-live-seed.ts',
+  ])('keeps a Platform check or doc edit out of the main app build and its jobs: %s', (file) => {
+    const { repo } = fixture()
+    write(repo, file, 'base\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'seed')
+    const base = git(repo, 'rev-parse', 'HEAD')
+    const before = buildHash(repo)
+    write(repo, file, 'changed\n')
+    git(repo, 'commit', '--quiet', '-am', 'edit')
+    expect(buildHash(repo)).toBe(before)
+    const plan = classify(repo, base)
+    expect(plan.fallback).toBeUndefined()
+    expect(groups(plan)).toEqual([])
+    expect(plan.flags).toMatchObject({
+      build: false,
+      e2e_build: false,
+      integration: false,
+      desktop_live: false,
+    })
+  })
+  it('keeps a new product folder an input until it is declared check-only', () => {
+    const { repo } = fixture()
+    const before = buildHash(repo)
+    write(repo, 'apps/sim/app/(product)/_lib/new-shared/thing.ts', 'export const thing = 1\n')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '--quiet', '-m', 'new folder')
+    expect(buildHash(repo)).not.toBe(before)
+  })
   it('keeps desktop smoke weights out of live runtime attribution', () => {
     const plan = classifyFiles(['apps/desktop/e2e-durations.json'])
     expect(plan.fallback).toBeUndefined()
@@ -441,6 +525,11 @@ describe('CI task attribution through real Turborepo', () => {
     ['test-desktop-inbox-e2e.ts', 'desktop-inbox'],
     ['test-assistant-actions-e2e.ts', 'assistant-actions'],
     ['test-organization-search-e2e.ts', 'organization-search'],
+    ['test-org-redesign-e2e.ts', 'org-redesign'],
+    ['org-redesign-e2e/harness.ts', 'org-redesign'],
+    ['org-redesign-e2e/locators.ts', 'org-redesign'],
+    ['org-redesign-e2e/stubs.ts', 'org-redesign'],
+    ['org-redesign-e2e/checks/home.ts', 'org-redesign'],
     ['test-gitlab-csv-permissions-e2e.ts', 'search-permissions'],
   ])('selects the owning organization acceptance job for %s', (file, group) => {
     const plan = classifyFiles([`apps/sim/scripts/${file}`])
@@ -517,6 +606,7 @@ describe('CI task attribution through real Turborepo', () => {
       'markdown-viewer-chromium',
       'markdown-viewer-webkit',
       'mobile',
+      'org-redesign',
       'organization-search',
       'project-files',
       'public-routes',

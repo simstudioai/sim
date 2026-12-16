@@ -1,0 +1,7 @@
+.icon {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+  border-radius: var(--radius-control);
+  object-fit: contain;
+}

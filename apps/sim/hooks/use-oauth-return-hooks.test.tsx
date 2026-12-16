@@ -21,13 +21,11 @@ const mocks = vi.hoisted(() => ({
   requireWorkspaceCredentialListResponse: vi.fn(),
 }))
 
-vi.mock('@sim/emcn', () => emcnMock)
+vi.mock('@sim/emcn-legacy', () => emcnMock)
+vi.mock('@/lib/toast/sink', () => ({ toast: emcnMockFns.mockToast }))
 vi.mock('next/navigation', () => nextNavigationMock)
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 vi.mock('@/lib/desktop', () => libDesktopMock)
-vi.mock('@/hooks/queries/oauth/connections', () => ({
-  oauthConnectionsKeys: { connections: () => ['oauthConnections'] },
-}))
 vi.mock('@/hooks/queries/utils/fetch-workspace-credentials', () => ({
   requireWorkspaceCredentialListResponse: mocks.requireWorkspaceCredentialListResponse,
 }))
@@ -41,7 +39,8 @@ import {
   readOAuthReturnContext,
   writeOAuthReturnContext,
 } from '@/lib/credentials/client-state'
-import { oauthCredentialKeys, useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
+import { useOAuthCredentials } from '@/hooks/queries/oauth/credentials'
+import { oauthCredentialKeys } from '@/hooks/queries/utils/oauth-credential-keys'
 import { useCredentialRefreshTriggers } from '@/hooks/use-credential-refresh-triggers'
 import {
   useDesktopOAuthConnectListener,

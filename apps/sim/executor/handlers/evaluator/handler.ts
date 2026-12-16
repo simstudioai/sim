@@ -20,7 +20,7 @@ import type {
 } from '@/executor/utils/resolved-secret-trace-registry'
 import { resolveProxiedModelCost } from '@/providers/cost-policy'
 import { resolveDeploymentDefaultModel } from '@/providers/deployment-default-model'
-import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/models'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 import type { ProviderRequest } from '@/providers/types'
 import { getProviderFromModel } from '@/providers/utils'
 import type { SerializedBlock } from '@/serializer/types'

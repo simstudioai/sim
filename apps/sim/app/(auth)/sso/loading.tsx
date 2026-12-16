@@ -1,17 +1,15 @@
-import {
-  AuthLoadingField,
-  AuthLoadingFrame,
-  AuthLoadingSkeleton,
-} from '@/app/(auth)/components/auth-loading-skeleton'
+import { AuthSkeleton } from '@sim/emcn-auth/loading'
+import { AuthStack } from '@sim/emcn-auth/stack'
+import { AuthLoadingField } from '@/app/(auth)/components/auth-loading-skeleton'
 
 export default function SSOLoading() {
   return (
-    <AuthLoadingFrame>
-      <AuthLoadingSkeleton shape='title' className='au:w-[120px]' />
-      <AuthLoadingSkeleton shape='label' className='au:w-[260px]' />
+    <AuthStack>
+      <AuthSkeleton shape='title' className='au:w-[120px]' />
+      <AuthSkeleton shape='label' className='au:w-[260px]' />
       <AuthLoadingField labelWidthClassName='au:w-[80px]' />
-      <AuthLoadingSkeleton shape='control' className='au:w-full' />
-      <AuthLoadingSkeleton shape='label' className='au:w-[120px]' />
-    </AuthLoadingFrame>
+      <AuthSkeleton shape='control' className='au:w-full' />
+      <AuthSkeleton shape='label' className='au:w-[120px]' />
+    </AuthStack>
   )
 }

@@ -1,5 +1,6 @@
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
-import { findProviderFromModel, isAutoModel } from '@/providers/models'
+import { isAutoModel } from '@/providers/model-lookup'
+import { findProviderFromModel } from '@/providers/models'
 
 /**
  * Why the deployment refuses to offer or accept `model` where it is written (Copilot and API

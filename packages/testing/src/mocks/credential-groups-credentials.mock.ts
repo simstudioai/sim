@@ -41,7 +41,6 @@ export const credentialGroupsCredentialsMockFns = {
       binding.groupStatus === 'active' &&
       binding.optionStatus === 'active'
   ),
-  mockLoadCredentialGroupEnrollmentAccess: vi.fn(),
   mockLoadCredentialGroupEnrollmentAccessForSubject: vi.fn(),
   mockLoadCredentialGroupCredentialListContext: vi.fn(),
   mockLoadManagedCredentialGroupBinding: vi.fn(),
@@ -64,8 +63,6 @@ export const credentialGroupsCredentialsMock = {
   CredentialGroupCredentialCursorNotFoundError: MockCredentialGroupCredentialCursorNotFoundError,
   isManagedCredentialGroupBindingLive:
     credentialGroupsCredentialsMockFns.mockIsManagedCredentialGroupBindingLive,
-  loadCredentialGroupEnrollmentAccess:
-    credentialGroupsCredentialsMockFns.mockLoadCredentialGroupEnrollmentAccess,
   loadCredentialGroupEnrollmentAccessForSubject:
     credentialGroupsCredentialsMockFns.mockLoadCredentialGroupEnrollmentAccessForSubject,
   loadCredentialGroupCredentialListContext:

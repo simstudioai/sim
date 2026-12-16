@@ -2,13 +2,14 @@ import { isEqual, sortBy } from 'es-toolkit'
 import type { UpdateOrganizationDataRetentionBody } from '@/lib/api/contracts/organization'
 import type { RetentionOverride } from '@/lib/api/contracts/primitives'
 import {
-  PII_STAGES,
+  type PiiStageKey,
+  type PiiStagePolicy,
   type PiiStages,
   sanitizeCustomPatterns,
   stripNerEntities,
 } from '@/lib/guardrails/pii-entities'
 
-export interface PiiOverride {
+interface PiiOverride {
   id: string
   workspaceId: string
   stages: PiiStages
@@ -32,7 +33,7 @@ export const MIN_RETENTION_DAYS = 1
 export const MAX_RETENTION_DAYS = 1825
 
 /** Day count → hours. Throws rather than send a value the contract rejects. */
-export function toRetentionHours(days: string): number {
+function toRetentionHours(days: string): number {
   const parsed = Number(days)
   if (!Number.isFinite(parsed) || parsed < MIN_RETENTION_DAYS) {
     throw new Error(`Invalid retention period: ${JSON.stringify(days)}`)
@@ -40,27 +41,28 @@ export function toRetentionHours(days: string): number {
   return Math.min(MAX_RETENTION_DAYS, Math.round(parsed)) * 24
 }
 
-function daysToHours(days: string): number | null {
+/** A day value as stored hours: `'never'` keeps forever. */
+export function daysToHours(days: string): number | null {
   if (days === 'never') return null
   return toRetentionHours(days)
 }
 
 /** Persist-time guarantee that `enabled` mirrors "has content" for every stage. */
 function withSyncedEnabled(stages: PiiStages): PiiStages {
-  return PII_STAGES.reduce((acc, key) => {
+  const synced = (key: PiiStageKey): PiiStagePolicy => {
     // Block outputs are regex-only — strip any NER before persisting.
     const entityTypes =
       key === 'blockOutputs' ? stripNerEntities(stages[key].entityTypes) : stages[key].entityTypes
     // Drop half-typed rows (empty regex) so the boundary contract never rejects the save.
     const customPatterns = sanitizeCustomPatterns(stages[key].customPatterns)
-    acc[key] = {
+    return {
       ...stages[key],
       entityTypes,
       customPatterns,
       enabled: entityTypes.length > 0 || customPatterns.length > 0,
     }
-    return acc
-  }, {} as PiiStages)
+  }
+  return { input: synced('input'), blockOutputs: synced('blockOutputs'), logs: synced('logs') }
 }
 
 function piiRules({ defaultPii, piiOverrides }: RetentionState) {

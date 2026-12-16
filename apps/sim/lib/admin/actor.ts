@@ -3,6 +3,7 @@ import { db } from '@sim/db'
 import { foldedEmail, user } from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import type { AdminMutationActor } from '@/lib/admin/dashboard'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 
 /**
  * Who an Admin action is recorded as taken by: a service credential by its id, otherwise the
@@ -27,4 +28,12 @@ export async function resolveAdminActor(
     .where(eq(foldedEmail(user.email), email))
     .limit(1)
   return admin ?? { id: null, name: 'Admin Panel', email }
+}
+
+/**
+ * The same actor as membership changes record it: the admin's Sim account when they have one,
+ * otherwise the label {@link resolveAdminActor} gave the credential.
+ */
+export function toMembershipActor(actor: AdminMutationActor): PersonalOrganizationAuditActor {
+  return actor.id ? { type: 'user', userId: actor.id } : { type: 'system', name: actor.name }
 }

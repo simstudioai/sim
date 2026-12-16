@@ -1,10 +1,6 @@
 import type { ParamType, SubBlockConfig } from '@/blocks/types'
-import {
-  DYNAMIC_MODEL_PROVIDERS,
-  getHostedModels,
-  PROVIDER_DEFINITIONS,
-  SIM_AUTO_MODEL_ID,
-} from '@/providers/models'
+import { SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
+import { DYNAMIC_MODEL_PROVIDERS, getHostedModels, PROVIDER_DEFINITIONS } from '@/providers/models'
 import { useProvidersStore } from '@/stores/providers'
 
 /**

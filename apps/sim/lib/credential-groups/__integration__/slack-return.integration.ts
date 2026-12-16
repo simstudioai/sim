@@ -10,7 +10,7 @@ import {
   consumeCredentialGroupOAuthAttempt,
   createCredentialGroupOAuthAttempt,
 } from '@/lib/credential-groups/oauth-state'
-import { resolveCredentialGroupCompletionView } from '@/app/credential-groups/complete/completion-view'
+import { resolveCredentialGroupCompletionView } from '@/app/(site)/credential-groups/complete/completion-view'
 
 function startAttempt() {
   return createCredentialGroupOAuthAttempt({

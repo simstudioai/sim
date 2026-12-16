@@ -1,15 +1,187 @@
-import { fileURLToPath } from 'node:url'
 import { bundleSimFixture, type DesktopBridge, expect, test } from './harness'
 import { serveSignedIn } from './session-fixture'
 
-const FIXTURE = fileURLToPath(new URL('../../sim/scripts/fixtures/chat-panel.tsx', import.meta.url))
+/**
+ * One chat as the product renders it: the product's resource panel over the real resize hook, with
+ * a browser tab hosting the desktop app's native page. Bundled from source against the Sim app.
+ */
+const FIXTURE_SOURCE = `import { StrictMode, useEffect, useState } from 'react'
+import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  AppRouterContext,
+  type AppRouterInstance,
+} from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { createRoot } from 'react-dom/client'
+import {
+  activateBrowserScope,
+  initBrowserAgentTransport,
+  migrateBrowserScope,
+  openUrlInNewBrowserTab,
+} from '@/lib/browser-agent/transport'
+import { ChatPanelTrigger } from '@/app/(product)/_components/chat/panel/chat-panel-trigger'
+import { ResourcePanels } from '@/app/(product)/_components/chat/panel/resource-panels'
+import { FeatureFlagsProvider } from '@/lib/core/config/feature-flags-context'
+import { useMothershipResize } from '@/hooks/mothership-chat/use-mothership-resize'
+import { SurfaceScopeProvider } from '@/app/(product)/_lib/surface-scope'
+import { useChatPanelStore } from '@/stores/chat-panel/store'
+
+const queryClient = new QueryClient()
+
+/** The server-resolved flags the product's providers hand every chat surface. */
+const FEATURE_FLAGS = {
+  dashboards: false,
+  'workflow-tests': false,
+  changelog: false,
+  'mothership-model-selector': false,
+  'mothership-plan-mode': false,
+}
+
+const router: AppRouterInstance = {
+  bfcacheId: 'fixture',
+  back: () => history.back(),
+  forward: () => history.forward(),
+  refresh: () => location.reload(),
+  push: (url: string) => location.assign(url),
+  replace: (url: string) => location.replace(url),
+  prefetch: () => {},
+}
+
+interface ChatFixtureProps {
+  scopeId: string
+  userId: string
+}
+
+/**
+ * One chat as the product renders it: the product's resource panel over the real resize hook, with
+ * one browser tab hosting the desktop app's native page.
+ */
+function ChatFixture({ scopeId, userId }: ChatFixtureProps) {
+  const [collapsed, setCollapsed] = useState(false)
+  const resize = useMothershipResize(scopeId, { userId, collapsed })
+  const startBrowser = async () => {
+    await activateBrowserScope(scopeId)
+    await openUrlInNewBrowserTab(location.origin.replace('127.0.0.1', 'localhost') + '/page', scopeId)
+  }
+  return (
+    <ResourcePanels
+      alwaysOpenable={false}
+      panel={{
+        resources: [{ id: 'fixture-browser', type: 'browser', title: 'Browser', active: true }],
+        collapsed,
+        onSelect: () => {},
+        onRemove: () => setCollapsed(true),
+        onReorder: () => {},
+        onExpand: () => setCollapsed(false),
+        onCollapse: () => setCollapsed(true),
+        resize: {
+          panelRef: resize.mothershipRef,
+          onPointerDown: resize.handleResizePointerDown,
+          onKeyDown: resize.handleResizeKeyDown,
+          onFocus: resize.handleResizeFocus,
+        },
+        onInteraction: () => {},
+        desktopScopeId: scopeId,
+        picker: {
+          items: [],
+          onOpen: () => {},
+          onSearchChange: () => {},
+          onSelect: () => {},
+        },
+      }}
+    >
+      <div>
+        Chat
+        <ChatPanelTrigger />
+        <button type='button' onClick={() => void startBrowser()}>
+          Start browser
+        </button>
+      </div>
+    </ResourcePanels>
+  )
+}
+
+function ChatPanelFixture() {
+  const [chat, setChat] = useState({ key: 'workspace-chat-a', scopeId: 'workspace-chat-a' })
+  const [userId, setUserId] = useState('user-a')
+  const [settings, setSettings] = useState(false)
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => initBrowserAgentTransport(), [])
+  return (
+    <QueryClientProvider client={queryClient}>
+    <FeatureFlagsProvider flags={FEATURE_FLAGS}>
+    <AppRouterContext.Provider value={router}>
+      <SurfaceScopeProvider routePrefix='/o/fixture-organization'>
+        <PlatformSurface theme='dark' canvas>
+          <nav>
+            {[
+              'workspace-chat-a',
+              'workspace-chat-b',
+              'organization-chat-a',
+              'pending:chat',
+              'pending:native',
+              'assigned-chat',
+            ].map((id) => (
+              <button key={id} type='button' onClick={() => setChat({ key: id, scopeId: id })}>
+                {id}
+              </button>
+            ))}
+            <button
+              type='button'
+              disabled={chat.scopeId === 'assigned-chat'}
+              onClick={async () => {
+                useChatPanelStore.getState().migrate(chat.scopeId, 'assigned-chat')
+                await migrateBrowserScope(chat.scopeId, 'assigned-chat')
+                // A chat that adopts its permanent id keeps its mounted surface, as the product's does.
+                setChat({ key: chat.key, scopeId: 'assigned-chat' })
+              }}
+            >
+              Assign chat ID
+            </button>
+            <button type='button' onClick={() => setSettings(!settings)}>
+              {settings ? 'Back' : 'Settings'}
+            </button>
+            <button type='button' onClick={() => setNarrow(!narrow)}>
+              Resize container
+            </button>
+            <button
+              type='button'
+              onClick={() => setUserId(userId === 'user-a' ? 'user-b' : 'user-a')}
+            >
+              Switch account
+            </button>
+          </nav>
+          <main data-narrow={narrow || undefined}>
+            {!settings && (
+              <ChatFixture key={userId + ':' + chat.key} scopeId={chat.scopeId} userId={userId} />
+            )}
+          </main>
+        </PlatformSurface>
+      </SurfaceScopeProvider>
+    </AppRouterContext.Provider>
+    </FeatureFlagsProvider>
+    </QueryClientProvider>
+  )
+}
+
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing fixture root')
+createRoot(root).render(
+  <StrictMode>
+    <ChatPanelFixture />
+  </StrictMode>
+)
+`
 
 test('chat panel sizes survive navigation, chat switches, collapse, and layout constraints', async ({
   desktop,
 }) => {
-  const { js, css } = await bundleSimFixture({ file: FIXTURE })
+  const { js, css } = await bundleSimFixture(
+    { source: FIXTURE_SOURCE },
+    { external: ['postgres'], loader: { '.ttf': 'dataurl' }, product: true }
+  )
   const fixture = await serveSignedIn({
-    page: '<!doctype html><html class="dark"><head><link rel="stylesheet" href="/fixture.css"></head><body style="margin:0;background:var(--bg);color:var(--text-primary)"><div id="root"></div><script src="/fixture.js"></script></body></html>',
+    page: '<!doctype html><html class="dark"><head><link rel="stylesheet" href="/fixture.css"><style>nav{display:flex;gap:16px;height:40px}main{height:600px}main[data-narrow]{width:1000px}</style></head><body style="margin:0"><div id="root"></div><script src="/fixture.js"></script></body></html>',
     handle: (_request, response, url) => {
       if (url.pathname === '/page') {
         response.writeHead(200, { 'Content-Type': 'text/html' })
@@ -94,7 +266,7 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
       await expectWidth(620)
     })
 
-    await test.step('workspace and organization chats restore independent widths without remounting', async () => {
+    await test.step('workspace and organization chats restore independent widths', async () => {
       await page.getByRole('button', { name: 'workspace-chat-b', exact: true }).click()
       await expectWidth(720)
       await dragTo(830)
@@ -111,9 +283,9 @@ test('chat panel sizes survive navigation, chat switches, collapse, and layout c
     })
 
     await test.step('collapse preserves the expanded preference, including keyboard changes', async () => {
-      await page.getByRole('button', { name: 'Collapse resource view' }).click()
+      await page.getByRole('button', { name: 'Close chat panel' }).click()
       await expectWidth(0)
-      await page.getByRole('button', { name: 'Expand resource view' }).click()
+      await page.getByRole('button', { name: 'Open chat panel' }).click()
       await expectWidth(830)
       await divider.focus()
       await page.keyboard.press('ArrowRight')

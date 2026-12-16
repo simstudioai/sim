@@ -26,7 +26,5 @@ export const asyncJobsRegionMockFns = {
  * ```
  */
 export const asyncJobsRegionMock = {
-  TRIGGER_REGION_US_EAST: 'us-east-1',
-  TRIGGER_REGION_EU_CENTRAL: 'eu-central-1',
   resolveTriggerRegion: asyncJobsRegionMockFns.mockResolveTriggerRegion,
 }

@@ -16,7 +16,7 @@
  */
 
 import { db } from '@sim/db'
-import { member, organization, user } from '@sim/db/schema'
+import { organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { slugify } from '@sim/utils/string'
@@ -29,6 +29,8 @@ import { env } from '@/lib/core/config/env'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { acquireAdvisoryXactLock } from '@/lib/db/advisory-locks'
 import type { DbOrTx } from '@/lib/db/types'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('InstanceOrganization')
 
@@ -144,14 +146,15 @@ async function resolveInstanceOrganizationBySlug(
  * Picks the user who will own the instance organization.
  *
  * `INSTANCE_ORG_OWNER_EMAIL` wins when it names an existing user. Otherwise the
- * user who triggered provisioning takes ownership, which on a fresh deployment
- * is whoever signs up first. Ownership can be moved later through
+ * signing-up user who triggered provisioning takes ownership, which on a fresh
+ * deployment is whoever signs up first; with no such user (`null`), nobody does
+ * and nothing is provisioned. Ownership can be moved later through
  * `POST /api/v1/admin/organizations/[id]/transfer-ownership`.
  */
 async function resolveOwnerUserId(
   config: InstanceOrganizationConfig,
-  fallbackUserId: string
-): Promise<string> {
+  fallbackUserId: string | null
+): Promise<string | null> {
   if (!config.ownerEmail) return fallbackUserId
 
   const [owner] = await db
@@ -163,7 +166,7 @@ async function resolveOwnerUserId(
   if (owner) return owner.id
 
   logger.warn(
-    'INSTANCE_ORG_OWNER_EMAIL does not match any user yet; assigning ownership to the provisioning user instead',
+    'INSTANCE_ORG_OWNER_EMAIL does not match any user yet; assigning ownership to the signing-up user instead, if any',
     { ownerEmail: config.ownerEmail }
   )
   return fallbackUserId
@@ -177,12 +180,18 @@ async function resolveOwnerUserId(
  * after the lock is held, so two replicas racing on the first signup produce
  * one organization rather than two or a unique-violation crash.
  *
- * Returns `null` when the mode is off, or when provisioning failed — callers
- * treat that as "no instance org" and carry on rather than failing the signup
- * that triggered it.
+ * `signupUserId` is the user whose signup triggered provisioning, who owns the
+ * organization when no configured owner exists; any other caller passes `null`,
+ * so a later visitor never recreates a deleted instance organization as its
+ * owner.
+ *
+ * Returns `null` when the mode is off, when there is no owner to provision it
+ * for, or when provisioning failed — callers treat that as "no instance org" and
+ * carry on rather than failing the signup that triggered it.
  */
 export async function ensureInstanceOrganization(
-  provisioningUserId: string
+  signupUserId: string | null,
+  actor: PersonalOrganizationAuditActor
 ): Promise<string | null> {
   const config = getInstanceOrganizationConfig()
   if (!config) return null
@@ -191,7 +200,8 @@ export async function ensureInstanceOrganization(
   if (existing) return existing
 
   try {
-    const ownerUserId = await resolveOwnerUserId(config, provisioningUserId)
+    const ownerUserId = await resolveOwnerUserId(config, signupUserId)
+    if (!ownerUserId) return null
 
     /**
      * The re-check and the insert share one transaction so the advisory lock
@@ -219,15 +229,12 @@ export async function ensureInstanceOrganization(
       if (resolved.status === 'ambiguous') return null
 
       /**
-       * The owner must not already belong to another organization — a user can
-       * hold only one membership, so provisioning would fail on the member
-       * insert. Surface it as a configuration problem instead.
+       * The owner must not already belong to another team — a user can hold
+       * only one membership, so provisioning would fail on the member insert.
+       * Surface it as a configuration problem instead. A personal organization
+       * is no obstacle: it becomes the instance organization in place.
        */
-      const [ownerMembership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, ownerUserId))
-        .limit(1)
+      const ownerMembership = await getUserTeamMembership(ownerUserId, tx)
 
       if (ownerMembership) {
         logger.error(
@@ -242,6 +249,7 @@ export async function ensureInstanceOrganization(
         name: config.name,
         slug: config.slug,
         metadata: { instanceOrganization: true },
+        actor,
       })
 
       logger.info('Provisioned the instance organization', {
@@ -270,51 +278,52 @@ export async function ensureInstanceOrganization(
 }
 
 /**
- * Adds a user to the instance organization, provisioning it if needed.
+ * Adds a user to the instance organization, provisioning it if needed, and reports whether they
+ * belong to it afterwards: false when the mode is off, the organization cannot be provisioned, or
+ * the membership is refused (they already belong to a team), so the caller can fall back to their
+ * personal organization rather than leave them in none. A personal organization is retired into
+ * it, as joining any team retires one. Already being a member counts as joined, which is the case
+ * for the owner, whose membership is written during provisioning. Unexpected failures throw;
+ * signup catches them so a deployment never becomes unable to register users.
  *
- * Called from the signup hook, so it never throws: a deployment must not become
- * unable to register users because organization setup hit a problem. A user who
- * misses the join keeps working in a personal workspace and can be picked up
- * later by `apps/sim/scripts/consolidate-users-into-organization.ts`.
+ * Only signup (`atSignup`) may provision the organization with this user as its owner; anyone else
+ * provisions it only for the configured owner ({@link ensureInstanceOrganization}). Callers are
+ * signup and the backfill script only: a visit never joins, so a removed member stays out. `actor` is
+ * who caused the join: the person themselves at signup, or the backfill.
  *
- * No-ops when the mode is off or the user is already a member — which is the
- * case for the owner, whose membership is written during provisioning.
- *
- * The membership module is imported lazily to keep the organization and billing
- * graph out of the auth module's load path.
+ * The membership module is imported lazily to keep the organization and billing graph out of the
+ * auth module's load path.
  */
-export async function joinInstanceOrganization(userId: string): Promise<void> {
-  if (!isInstanceOrganizationMode()) return
+export async function joinInstanceOrganization(
+  userId: string,
+  { atSignup, actor }: { atSignup: boolean; actor: PersonalOrganizationAuditActor }
+): Promise<boolean> {
+  if (!isInstanceOrganizationMode()) return false
 
-  try {
-    const organizationId = await ensureInstanceOrganization(userId)
-    if (!organizationId) return
+  const organizationId = await ensureInstanceOrganization(atSignup ? userId : null, actor)
+  if (!organizationId) return false
 
-    const { ensureUserInOrganization } = await import('@/lib/billing/organizations/membership')
-    const result = await ensureUserInOrganization({
-      userId,
-      organizationId,
-      role: 'member',
-      skipBillingLogic: true,
-      skipSeatValidation: true,
-    })
+  const { ensureUserInOrganization } = await import('@/lib/billing/organizations/membership')
+  const result = await ensureUserInOrganization({
+    userId,
+    organizationId,
+    role: 'member',
+    actor,
+    skipBillingLogic: true,
+    skipSeatValidation: true,
+  })
 
-    if (!result.success) {
-      logger.error('Failed to add user to the instance organization', {
-        userId,
-        organizationId,
-        reason: result.error,
-      })
-      return
-    }
-
-    if (!result.alreadyMember) {
-      logger.info('Added user to the instance organization', { userId, organizationId })
-    }
-  } catch (error) {
+  if (!result.success) {
     logger.error('Failed to add user to the instance organization', {
       userId,
-      error: getErrorMessage(error),
+      organizationId,
+      reason: result.error,
     })
+    return false
   }
+
+  if (!result.alreadyMember) {
+    logger.info('Added user to the instance organization', { userId, organizationId })
+  }
+  return true
 }

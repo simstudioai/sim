@@ -1,21 +1,16 @@
 import { AuditAction, AuditResourceType, recordAuditBatch } from '@sim/audit'
 import { db } from '@sim/db'
-import { invitation, member, permissions, workspace } from '@sim/db/schema'
+import { invitation, member, organization, permissions, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import { and, asc, eq, inArray, isNull, ne } from 'drizzle-orm'
-import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { syncUsageLimitsFromSubscription } from '@/lib/billing/core/usage'
-import {
-  acquireOrganizationMutationLock,
-  ensureUserInOrganizationTx,
-  reapplyPaidOrgJoinBillingForExistingMemberTx,
-} from '@/lib/billing/organizations/membership'
-import { resolveSeatCap } from '@/lib/billing/validation/seat-management'
+import { and, asc, eq, inArray, isNull, ne, or } from 'drizzle-orm'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { reapplyPaidOrgJoinBillingForExistingMemberTx } from '@/lib/billing/organizations/membership'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
-import { transferWorkspaceProjects } from '@/lib/projects/membership'
+import { findPersonalChatDestinationWorkspaceId } from '@/lib/organizations/personal-chats'
+import { findSplitProjectWorkspaceIds, transferWorkspaceProjects } from '@/lib/projects/membership'
 import { invalidateWorkspaceTableLimitsCache } from '@/lib/table/billing'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { getOrganizationOwnerId, WORKSPACE_MODE } from '@/lib/workspaces/policy'
@@ -26,14 +21,13 @@ const logger = createLogger('OrganizationWorkspaces')
 
 export interface AttachOwnedWorkspacesToOrganizationResult {
   attachedWorkspaceIds: string[]
-  addedMemberIds: string[]
   skippedMembers: Array<{ userId: string; reason: string }>
 }
 
 export interface AttachOwnedWorkspacesToOrganizationTxResult
   extends AttachOwnedWorkspacesToOrganizationResult {
-  /** These best-effort derived-limit refreshes must run only after commit. */
-  usageLimitUserIds: string[]
+  /** Left where they were under `skipSplitProjects`: their Project spans workspaces outside the attach. */
+  skippedSplitProjectWorkspaceIds: string[]
 }
 
 export interface DetachOrganizationWorkspacesResult {
@@ -41,14 +35,6 @@ export interface DetachOrganizationWorkspacesResult {
   billedAccountUserId: string | null
   /** Emit with `recordAuditBatch` once the surrounding transaction has committed. */
   auditEntries: Parameters<typeof recordAuditBatch>[0]
-}
-
-/** Joining the workspaces' collaborators would take the organization past its fixed seat cap. */
-export class OrganizationSeatLimitError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'OrganizationSeatLimitError'
-  }
 }
 
 export class WorkspaceOrganizationMembershipConflictError extends Error {
@@ -64,27 +50,27 @@ export class WorkspaceOrganizationMembershipConflictError extends Error {
 }
 
 /**
- * How to treat workspace collaborators that are not members of the target
- * organization when attaching workspaces:
- *   - `reject` (default): throw a conflict when any collaborator belongs to a
- *     *different* organization — used by manual org creation.
- *   - `keep-external`: collaborators in a *different* organization stay
- *     external workspace members and the attach proceeds; org-less
- *     collaborators are joined into the organization — used by the Pro→Team
- *     conversion, which must not abort just because a personal workspace
- *     already has an external collaborator.
- *   - `external-all`: nobody joins the organization as a side effect — every
- *     collaborator who is not already a member stays an external workspace
- *     member. Used when a joining member's owned workspaces follow them into
- *     the organization: membership (and its seat) only ever comes from an
- *     invitation the person accepted or an explicit admin action.
+ * How to treat workspace collaborators that belong to a *different* team organization when
+ * attaching workspaces:
+ *   - `reject` (default): throw a conflict — used by manual org creation.
+ *   - `keep-external`: they stay external workspace members and the attach proceeds — used by the
+ *     Pro→Team conversion and when a joining member's workspaces follow them in, which must not
+ *     abort over an existing external collaborator.
+ *
+ * Under every policy nobody joins the organization as a side effect: a collaborator who is not
+ * already its member (in a personal organization, or in none yet) stays an external workspace
+ * member. Membership, and its seat, only ever comes from an invitation the person accepted or an
+ * explicit admin action; joining would also retire a collaborator's personal organization over
+ * someone else's upgrade.
  */
-type ExternalMemberPolicy = 'reject' | 'keep-external' | 'external-all'
+type ExternalMemberPolicy = 'reject' | 'keep-external'
 
 /**
  * The single definition of "a workspace that follows this user into an
- * organization": owned (or billed) by them, not yet organization-owned, and —
- * unless `includeArchived` — not archived. Every site that selects, locks, or
+ * organization": owned (or billed) by them, in no organization or in their
+ * personal organization (whose workspaces return there first), never one a
+ * retired personal organization's chats were moved into (a team's data drains
+ * would export them), and — unless `includeArchived` — not archived. Every site that selects, locks, or
  * previews attachable workspaces must build its WHERE from this so the
  * acceptance lock plan, the attach queries, and the accept-screen preview can
  * never drift apart.
@@ -102,10 +88,73 @@ export function ownedAttachableWorkspacesWhere({
     ownerMatch === 'owner'
       ? eq(workspace.ownerId, userId)
       : eq(workspace.billedAccountUserId, userId),
-    isNull(workspace.organizationId),
+    or(
+      isNull(workspace.organizationId),
+      inArray(
+        workspace.organizationId,
+        db
+          .select({ id: member.organizationId })
+          .from(member)
+          .innerJoin(organization, eq(organization.id, member.organizationId))
+          .where(and(eq(member.userId, userId), eq(organization.kind, 'personal')))
+      )
+    ),
     ne(workspace.workspaceMode, WORKSPACE_MODE.ORGANIZATION),
+    isNull(workspace.personalChatsRehomedAt),
     ...(includeArchived ? [] : [isNull(workspace.archivedAt)])
   )
+}
+
+/**
+ * {@link ownedAttachableWorkspacesWhere} (archived included) for a team join, less the workspace
+ * the joiner's personal organization's chats will move into: it stays theirs and outside the team
+ * so the team's data drains never export those chats. Every join-time selection (the sweep, the
+ * admin member operation and its preflight) builds its WHERE from this.
+ */
+export async function joinAttachableWorkspacesWhere(executor: DbOrTx, userId: string) {
+  const chatWorkspaceId = await findPersonalChatDestinationWorkspaceId(executor, userId)
+  return and(
+    ownedAttachableWorkspacesWhere({ userId, includeArchived: true }),
+    chatWorkspaceId ? ne(workspace.id, chatWorkspaceId) : undefined
+  )
+}
+
+/** The ids {@link joinAttachableWorkspacesWhere} selects, sorted. */
+export async function joinAttachableWorkspaceIds(
+  executor: DbOrTx,
+  userId: string
+): Promise<string[]> {
+  const owned = await executor
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(await joinAttachableWorkspacesWhere(executor, userId))
+  return owned.map((row) => row.id).sort()
+}
+
+/**
+ * Whether the joiner's attachable workspaces, re-read under the join's locks, are still the set
+ * planned before them. The workspace the join's retirement moved the chats into is left out of
+ * the re-read, since the retirement may just have created it, and a plan that would attach it (a
+ * chat written after the plan) is stale.
+ */
+export async function joinAttachSetUnchangedTx(
+  tx: DbTransaction,
+  {
+    userId,
+    plannedWorkspaceIds,
+    chatWorkspaceId,
+  }: { userId: string; plannedWorkspaceIds: string[]; chatWorkspaceId: string | null }
+): Promise<boolean> {
+  if (chatWorkspaceId && plannedWorkspaceIds.includes(chatWorkspaceId)) return false
+  const current = await tx
+    .select({ id: workspace.id })
+    .from(workspace)
+    .where(ownedAttachableWorkspacesWhere({ userId, includeArchived: true }))
+  const currentIds = current
+    .map((row) => row.id)
+    .filter((id) => id !== chatWorkspaceId)
+    .sort()
+  return currentIds.join() === [...plannedWorkspaceIds].sort().join()
 }
 
 /**
@@ -134,6 +183,12 @@ interface AttachOwnedWorkspacesToOrganizationParams {
    */
   includeArchived?: boolean
   /**
+   * Leave a workspace whose Project also holds an environment outside the sweep where it is,
+   * instead of failing the whole attach on it. For sweeps nobody asked for, such as a Team
+   * subscription's billing webhook.
+   */
+  skipSplitProjects?: boolean
+  /**
    * Attach nothing unless `ownerUserId` still owns the organization, checked under its mutation
    * lock. For a caller that acts on an owner it read earlier, across an ownership transfer.
    */
@@ -145,6 +200,7 @@ export async function attachOwnedWorkspacesToOrganization({
   organizationId,
   externalMemberPolicy = 'reject',
   includeArchived = false,
+  skipSplitProjects = false,
   requireCurrentOwner = false,
 }: AttachOwnedWorkspacesToOrganizationParams): Promise<AttachOwnedWorkspacesToOrganizationResult> {
   const ownedWorkspaces = await db
@@ -153,7 +209,7 @@ export async function attachOwnedWorkspacesToOrganization({
     .where(ownedAttachableWorkspacesWhere({ userId: ownerUserId, includeArchived }))
   const ownedWorkspaceIds = ownedWorkspaces.map((ownedWorkspace) => ownedWorkspace.id)
   if (ownedWorkspaceIds.length === 0) {
-    return { attachedWorkspaceIds: [], addedMemberIds: [], skippedMembers: [] }
+    return { attachedWorkspaceIds: [], skippedMembers: [] }
   }
 
   const attached = await db.transaction(async (tx) => {
@@ -176,6 +232,7 @@ export async function attachOwnedWorkspacesToOrganization({
       externalMemberPolicy,
       ownerMatch: 'owner',
       includeArchived,
+      skipSplitProjects,
       requireCurrentOwner,
     })
   })
@@ -183,56 +240,26 @@ export async function attachOwnedWorkspacesToOrganization({
   for (const workspaceId of attached.attachedWorkspaceIds) {
     invalidateWorkspaceTableLimitsCache(workspaceId)
   }
-  for (const userId of attached.usageLimitUserIds) {
-    try {
-      await syncUsageLimitsFromSubscription(userId)
-    } catch (error) {
-      // Membership and workspace assignment have already committed. This
-      // refresh is derived/best-effort; surfacing a failure would invite a
-      // misleading retry that finds no remaining candidate workspaces.
-      logger.error('Failed to refresh usage limits after workspace attachment', {
-        userId,
-        organizationId,
-        error,
-      })
-    }
-  }
 
   logger.info('Attached owned workspaces to organization', {
     ownerUserId,
     organizationId,
     attachedWorkspaceCount: attached.attachedWorkspaceIds.length,
-    addedMemberCount: attached.addedMemberIds.length,
     skippedMemberCount: attached.skippedMembers.length,
   })
 
   return {
     attachedWorkspaceIds: attached.attachedWorkspaceIds,
-    addedMemberIds: attached.addedMemberIds,
     skippedMembers: attached.skippedMembers,
   }
-}
-
-/** Whether the organization's entitled subscription caps seats at a fixed count, read under its lock. */
-async function hasFixedSeatCap(tx: DbTransaction, organizationId: string): Promise<boolean> {
-  await acquireOrganizationMutationLock(tx, organizationId)
-  const subscription = await getOrganizationSubscription(organizationId, {
-    executor: tx,
-    onError: 'throw',
-  })
-  return subscription ? (await resolveSeatCap(subscription, tx)).kind === 'fixed' : false
 }
 
 /**
  * Transaction-enlisted Pro→Team conversion path used by invitation
  * acceptance. The caller supplies the exact workspace IDs whose deterministic
  * invitation/workspace advisory locks it already holds. Subscription transfer,
- * organization membership, workspace attachment, owner permission, and
- * billing outbox rows therefore commit or roll back with the invitation.
- *
- * Usage-limit refreshes intentionally remain post-commit; their user IDs are
- * returned to the caller instead of opening the global pool from inside the
- * transaction.
+ * workspace attachment, owner permission, and billing outbox rows therefore
+ * commit or roll back with the invitation.
  */
 export async function attachOwnedWorkspacesToOrganizationTx(
   tx: DbTransaction,
@@ -243,6 +270,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy = 'keep-external',
     ownerMatch = 'billing-account',
     includeArchived = false,
+    skipSplitProjects = false,
     requireCurrentOwner = false,
   }: {
     ownerUserId: string
@@ -251,23 +279,26 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     externalMemberPolicy?: ExternalMemberPolicy
     ownerMatch?: 'owner' | 'billing-account'
     includeArchived?: boolean
+    /**
+     * Leave a workspace whose Project also holds an environment outside the attach where it is,
+     * reported in `skippedSplitProjectWorkspaceIds`, instead of failing the whole attach on it.
+     */
+    skipSplitProjects?: boolean
     /** Callers hold the organization mutation lock, so the owner read below is current. */
     requireCurrentOwner?: boolean
   }
 ): Promise<AttachOwnedWorkspacesToOrganizationTxResult> {
-  if (workspaceIds.length === 0) {
-    return {
-      attachedWorkspaceIds: [],
-      addedMemberIds: [],
-      skippedMembers: [],
-      usageLimitUserIds: [],
-    }
+  const nothingAttached = {
+    attachedWorkspaceIds: [],
+    skippedMembers: [],
+    skippedSplitProjectWorkspaceIds: [],
   }
+  if (workspaceIds.length === 0) return nothingAttached
 
   // A workspace may have completed a different organization move while this
   // acceptance was waiting for its advisory locks. Never turn that into an
   // inter-organization transfer: attach only rows that are still non-org.
-  const ownedWorkspaces = await tx
+  const attachableWorkspaces = await tx
     .select({
       id: workspace.id,
       billedAccountUserId: workspace.billedAccountUserId,
@@ -283,14 +314,24 @@ export async function attachOwnedWorkspacesToOrganizationTx(
     )
     .orderBy(asc(workspace.id))
     .for('no key update')
+  const splitWorkspaceIds = skipSplitProjects
+    ? await findSplitProjectWorkspaceIds(
+        tx,
+        attachableWorkspaces.map((row) => row.id)
+      )
+    : new Set<string>()
+  const skippedSplitProjectWorkspaceIds = [...splitWorkspaceIds].sort()
+  if (skippedSplitProjectWorkspaceIds.length > 0) {
+    logger.warn('Left workspaces outside the organization: their Project spans owners', {
+      ownerUserId,
+      organizationId,
+      skippedWorkspaceIds: skippedSplitProjectWorkspaceIds,
+    })
+  }
+  const ownedWorkspaces = attachableWorkspaces.filter((row) => !splitWorkspaceIds.has(row.id))
 
   if (ownedWorkspaces.length === 0) {
-    return {
-      attachedWorkspaceIds: [],
-      addedMemberIds: [],
-      skippedMembers: [],
-      usageLimitUserIds: [],
-    }
+    return { ...nothingAttached, skippedSplitProjectWorkspaceIds }
   }
 
   const [ownerMembership] = await tx
@@ -306,12 +347,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       ownerUserId,
       organizationId,
     })
-    return {
-      attachedWorkspaceIds: [],
-      addedMemberIds: [],
-      skippedMembers: [],
-      usageLimitUserIds: [],
-    }
+    return { ...nothingAttached, skippedSplitProjectWorkspaceIds }
   }
 
   const ownedWorkspaceIds = ownedWorkspaces.map((row) => row.id)
@@ -337,68 +373,54 @@ export async function attachOwnedWorkspacesToOrganizationTx(
           )
       : []
   const workspaceMemberIds = [...new Set(permissionRows.map((row) => row.userId))].sort()
+  // Under the organization lock, so nobody's membership changes before their billing below.
+  if (workspaceMemberIds.length > 0) await acquireOrganizationMutationLock(tx, organizationId)
   const memberships =
     workspaceMemberIds.length > 0
       ? await tx
-          .select({ userId: member.userId, organizationId: member.organizationId })
+          .select({
+            userId: member.userId,
+            organizationId: member.organizationId,
+            kind: organization.kind,
+          })
           .from(member)
+          .innerJoin(organization, eq(organization.id, member.organizationId))
           .where(inArray(member.userId, workspaceMemberIds))
       : []
-  const membershipByUser = new Map(memberships.map((row) => [row.userId, row.organizationId]))
-  const differentOrgMembers = workspaceMemberIds.filter((userId) => {
+  const membershipByUser = new Map(
+    memberships.filter((row) => row.kind === 'team').map((row) => [row.userId, row.organizationId])
+  )
+  /** A collaborator in their own personal organization is never a conflict, only external. */
+  const personalMemberIds = new Set(
+    memberships.filter((row) => row.kind === 'personal').map((row) => row.userId)
+  )
+  const differentOrgMembers = workspaceMemberIds.flatMap((userId) => {
     const currentOrganizationId = membershipByUser.get(userId)
     return currentOrganizationId !== undefined && currentOrganizationId !== organizationId
+      ? [{ userId, organizationId: currentOrganizationId }]
+      : []
   })
   if (externalMemberPolicy === 'reject' && differentOrgMembers.length > 0) {
-    throw new WorkspaceOrganizationMembershipConflictError(
-      differentOrgMembers.map((userId) => ({
-        userId,
-        organizationId: membershipByUser.get(userId) as string,
-      }))
-    )
+    throw new WorkspaceOrganizationMembershipConflictError(differentOrgMembers)
   }
   const skippedMembers: Array<{ userId: string; reason: string }> = differentOrgMembers.map(
-    (userId) => ({
+    ({ userId }) => ({
       userId,
       reason: 'Already a member of another organization; kept as external workspace member',
     })
   )
-  if (externalMemberPolicy === 'external-all') {
-    for (const userId of workspaceMemberIds) {
-      if (membershipByUser.get(userId) === undefined) {
-        skippedMembers.push({
-          userId,
-          reason: 'Not an organization member; kept as external workspace member',
-        })
-      }
-    }
-  }
-  const skippedUserIds = new Set(skippedMembers.map((row) => row.userId))
-  const joinableUserIds = workspaceMemberIds.filter((userId) => !skippedUserIds.has(userId))
-
-  // Collaborators join past an on-demand seat cap, which grows with them, but never past a
-  // fixed one (a sponsorship or an Enterprise contract), so each join is validated against it.
-  const seatCapIsFixed = joinableUserIds.length > 0 && (await hasFixedSeatCap(tx, organizationId))
-  const addedMemberIds: string[] = []
-  const usageLimitUserIds: string[] = []
-  for (const userId of joinableUserIds) {
-    const result = await ensureUserInOrganizationTx(tx, {
-      userId,
-      organizationId,
-      role: userId === ownerMembership.userId ? 'owner' : 'member',
-      skipSeatValidation: !seatCapIsFixed,
-    })
-    if (!result.success && result.failureCode === 'no-seats-available') {
-      throw new OrganizationSeatLimitError(result.error || 'No available organization seats')
-    }
-    if (!result.success) {
-      throw new Error(result.error || 'Failed to sync workspace member into organization')
-    }
-    if (result.alreadyMember) {
+  for (const userId of workspaceMemberIds) {
+    const currentOrganizationId = membershipByUser.get(userId)
+    // A collaborator already in the organization gets its paid-plan billing reapplied.
+    if (currentOrganizationId === organizationId) {
       await reapplyPaidOrgJoinBillingForExistingMemberTx(tx, userId, organizationId)
-    } else {
-      addedMemberIds.push(userId)
-      usageLimitUserIds.push(userId)
+    } else if (currentOrganizationId === undefined) {
+      skippedMembers.push({
+        userId,
+        reason: personalMemberIds.has(userId)
+          ? 'Holds a personal organization; kept as external workspace member'
+          : 'Not an organization member; kept as external workspace member',
+      })
     }
   }
 
@@ -450,12 +472,7 @@ export async function attachOwnedWorkspacesToOrganizationTx(
       })
   }
 
-  return {
-    attachedWorkspaceIds,
-    addedMemberIds,
-    skippedMembers,
-    usageLimitUserIds,
-  }
+  return { attachedWorkspaceIds, skippedMembers, skippedSplitProjectWorkspaceIds }
 }
 
 export async function detachOrganizationWorkspaces(

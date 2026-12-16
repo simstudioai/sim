@@ -1,0 +1,30 @@
+@layer components {
+  .icon {
+    display: inline-block;
+    flex: none;
+    width: var(--size-icon);
+    height: var(--size-icon);
+  }
+  .icon[data-wide] {
+    width: auto;
+  }
+
+  /* One stroke and one icon ink for every interface icon (L111, L293), a step lighter than muted
+   * text; a control that recolors its text, such as a primary, destructive or accent one, recolors
+   * the icon with it. */
+  .icon[data-interface-icon] {
+    color: var(--color-icon);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--stroke-icon);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon[data-interface-icon] :is(path, rect, circle, line, polyline, polygon, ellipse) {
+    vector-effect: non-scaling-stroke;
+  }
+  .icon[data-interface-icon] [data-accent] {
+    fill: var(--color-accent);
+    stroke: none;
+  }
+}

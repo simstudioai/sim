@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { toast } from '@sim/emcn'
 import { sleep } from '@sim/utils/helpers'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
@@ -32,7 +31,7 @@ import { SETTINGS_RETURN_URL_KEY } from '@/lib/navigation/settings-return'
 import { stripMicrosoftDataverseEnvironmentFromOAuthCallback } from '@/lib/oauth/microsoft-dataverse'
 import { searchSetupAccessParam } from '@/lib/sim-search/params'
 import { organizationSearchSetupPath } from '@/lib/sim-search/setup-navigation'
-import { oauthConnectionsKeys } from '@/hooks/queries/oauth/connections'
+import { toast } from '@/lib/toast/sink'
 import {
   organizationCredentialKeys,
   workspaceCredentialKeys,
@@ -289,11 +288,20 @@ async function verifyOAuthChatAttempt(queryClient: QueryClient, attemptId: strin
  * - `workflow`: Redirect to the specific workflow. The workflow page picks up the context.
  * - `kb-connectors`: Redirect to the KB page. The KB page picks up the context.
  */
-export function useOAuthReturnRouter() {
+export function useOAuthReturnRouter(options?: {
+  /**
+   * A workspace the page also connects credentials in, beside the route's own scope: an
+   * organization's Integrations page that manages one workspace's credentials returns both the
+   * organization's connections and that workspace's here.
+   */
+  workspaceId?: string
+}) {
   const router = useRouter()
   const params = useParams()
   const queryClient = useQueryClient()
-  const workspaceId = typeof params.workspaceId === 'string' ? params.workspaceId : undefined
+  const workspaceId =
+    options?.workspaceId ??
+    (typeof params.workspaceId === 'string' ? params.workspaceId : undefined)
   const organizationId =
     typeof params.organizationId === 'string' ? params.organizationId : undefined
   const handledRef = useRef(false)
@@ -327,14 +335,22 @@ export function useOAuthReturnRouter() {
       return
     }
 
-    if (ctx.workspaceId !== workspaceId || ctx.organizationId !== organizationId) return
+    const forOrganization =
+      organizationId !== undefined &&
+      ctx.organizationId === organizationId &&
+      ctx.workspaceId === undefined
+    const forWorkspace =
+      workspaceId !== undefined &&
+      ctx.workspaceId === workspaceId &&
+      ctx.organizationId === undefined
+    if (!forOrganization && !forWorkspace) return
     handledRef.current = true
     const callbackError = consumeOAuthCallbackError(ctx)
     if (callbackError) {
       consumeOAuthReturnContext()
       showOAuthResultMessage(callbackError)
       if (ctx.origin === 'workflow') {
-        router.replace(`/workspace/${ctx.workspaceId}/w/${ctx.workflowId}`)
+        router.replace(`/workspace/${ctx.workspaceId}/workflows/${ctx.workflowId}`)
       } else if (ctx.origin === 'kb-connectors') {
         router.replace(
           buildKnowledgeBaseOAuthReturnUrl(
@@ -363,7 +379,7 @@ export function useOAuthReturnRouter() {
       try {
         sessionStorage.removeItem(SETTINGS_RETURN_URL_KEY)
       } catch {}
-      router.replace(`/workspace/${ctx.workspaceId}/w/${ctx.workflowId}`)
+      router.replace(`/workspace/${ctx.workspaceId}/workflows/${ctx.workflowId}`)
       return
     }
 
@@ -529,9 +545,6 @@ export function useDesktopOAuthConnectListener() {
 
     return bridge.onOAuthConnectComplete((result) => {
       if (result.sourceRequestId) return
-      void queryClient.invalidateQueries({
-        queryKey: oauthConnectionsKeys.connections(),
-      })
       void queryClient.invalidateQueries({
         queryKey: workspaceCredentialKeys.all,
       })

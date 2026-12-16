@@ -1,5 +1,9 @@
 /**
  * @vitest-environment jsdom
+ *
+ * Failure modes: a panel the agent opened claims Cmd-W before the user touches it, a click outside
+ * leaves the claim held, a torn-down panel keeps its claim, and a panel the user was typing in
+ * loses it for good after the window blurs and refocuses.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { trackPanelFocus } from '@/lib/desktop/panel-focus'

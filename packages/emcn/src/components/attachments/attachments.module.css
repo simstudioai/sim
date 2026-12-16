@@ -1,0 +1,21 @@
+/* Registry tokens (styles/system.css). Attachments are wrap buttons `--gap-item` apart (L531): in a
+ * sideways scroller they stay on one line, anywhere else they flow onto new lines. */
+.attachmentItems {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.attachmentItem {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.thumbnail {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+}

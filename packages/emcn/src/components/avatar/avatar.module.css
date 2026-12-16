@@ -1,0 +1,65 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-logo);
+  height: var(--size-logo);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-subtle);
+  color: var(--color-text);
+}
+
+.avatar[data-organization] {
+  border-radius: var(--radius-control);
+}
+
+.avatar[data-size="inline"] {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.avatar[data-size="row"] {
+  width: var(--size-control-lg);
+  height: var(--size-control-lg);
+}
+
+.avatarImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.initial {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+.peoplePopover {
+  display: flex;
+  flex-direction: column;
+  width: min(var(--size-menu), 100vw);
+  max-height: 100dvh;
+  overflow-y: auto;
+  padding: var(--padding-control);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
+}
+
+/* Headed as a menu section is: `--gap-icon` above its first person (L271). */
+.peopleHeading {
+  margin-block: var(--gap-item) calc(var(--gap-icon) - var(--gap-item));
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+}
+
+.personRow {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-height: var(--size-control);
+  padding-inline: var(--padding-control);
+  overflow-wrap: anywhere;
+}

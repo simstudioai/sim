@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import {
+  organizationIdSchema,
   organizationRoleSchema,
   piiRedactionSettingsSchema,
   retentionOverridesSchema,
-  workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { deploymentShapeSchema } from '@/lib/api/contracts/workspaces'
 import {
   defaultMemberCreditLimitUpdateSchema,
   memberCreditLimitUpdateSchema,
@@ -41,13 +42,6 @@ const organizationMemberQuerySchema = z
     search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     offset: z.coerce.number().int().min(0).default(0),
-  })
-  .passthrough()
-
-export const createOrganizationBodySchema = z
-  .object({
-    name: z.string().optional(),
-    slug: z.string().optional(),
   })
   .passthrough()
 
@@ -490,7 +484,6 @@ export const transferOwnershipContract = defineRouteContract({
         success: z.boolean(),
         transferred: z.boolean(),
         left: z.boolean(),
-        warning: z.string().optional(),
         details: z.record(z.string(), z.unknown()).optional(),
       })
       .passthrough(),
@@ -525,7 +518,6 @@ const getOrganizationResponseSchema = z.object({
   chatAccess: z
     .object({
       mothershipAvailable: z.boolean(),
-      canBuild: z.boolean(),
       searchAccess: z.object({
         sourceMirrored: z.boolean(),
         memberScoped: z.boolean(),
@@ -539,6 +531,81 @@ export const getOrganizationContract = defineRouteContract({
   params: organizationParamsSchema,
   query: getOrganizationQuerySchema,
   response: { mode: 'json', schema: getOrganizationResponseSchema },
+})
+
+const organizationSurfaceResponseSchema = z.object({
+  organization: z.object({
+    id: z.string().min(1),
+    name: z.string(),
+    slug: z.string(),
+    logo: z.string().nullable(),
+    memberCount: z.number().int().nonnegative(),
+    /** Member workspaces are enabled, or some remain. Resolved for administrators only. */
+    hasMemberWorkspaces: z.boolean(),
+    /** Some member workspace is active. Resolved for administrators only. */
+    hasActiveMemberWorkspaces: z.boolean(),
+  }),
+  viewer: z.object({
+    role: organizationRoleSchema,
+    isAdmin: z.boolean(),
+    canInviteMembers: z.boolean(),
+    canConnectSearchIntegrations: z.boolean(),
+    canUsePersonalApiKeys: z.boolean(),
+    canUseSearchMcp: z.boolean(),
+    /** Whether the organization's permission group allows Chat to use apps on a Mac. */
+    canUseComputerUse: z.boolean(),
+    /** Whether the viewer may connect a credential of their own rather than a shared one. */
+    canConnectPersonalCredentials: z.boolean(),
+    /** The apps and HTTPS origins OAuth sign-in accepts; `null` allows any app. */
+    allowedOAuthApps: z.array(z.string()).nullable(),
+    /** The knowledge connectors the viewer may add; `null` allows any connector. */
+    allowedKnowledgeConnectors: z.array(z.string()).nullable(),
+  }),
+  mothershipAvailable: z.boolean(),
+  searchAccess: z.object({
+    sourceMirrored: z.boolean(),
+    memberScoped: z.boolean(),
+  }),
+  connectedAccountsAvailable: z.boolean(),
+  settingsFeatures: z.object({
+    billingEnabled: z.boolean(),
+    hasEnterprisePlan: z.boolean(),
+    governanceActive: z.boolean(),
+    hosted: z.boolean(),
+    selfHosted: z.record(z.string(), z.boolean().optional()),
+    personal: z.boolean(),
+  }),
+  deployment: deploymentShapeSchema,
+  /** Which destinations the viewer's navigation lists; none of these authorizes the page behind it. */
+  navFlags: z.object({
+    meetings: z.boolean(),
+    people: z.boolean(),
+    simLinks: z.boolean(),
+    benchmark: z.boolean(),
+    platformAdmin: z.boolean(),
+    anonymous: z.boolean(),
+  }),
+  featureFlags: z.object({
+    dashboards: z.boolean(),
+    'workflow-tests': z.boolean(),
+    'mothership-model-selector': z.boolean(),
+    'mothership-plan-mode': z.boolean(),
+    'mothership-memory-spaces': z.boolean(),
+    projects: z.boolean(),
+  }),
+  /** Settings sections the viewer may reach, from the same rule the legacy settings sidebar uses. */
+  settingsSections: z.array(z.string().min(1)),
+})
+export type OrganizationSurfaceResponse = z.output<typeof organizationSurfaceResponseSchema>
+/**
+ * The viewer's surface in the organization named by `organizationId`, which the viewer must belong
+ * to. Without one, the organization is resolved from their membership.
+ */
+export const getOrganizationSurfaceContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/surface',
+  query: z.object({ organizationId: organizationIdSchema.optional() }),
+  response: { mode: 'json', schema: organizationSurfaceResponseSchema },
 })
 
 export const updateOrganizationContract = defineRouteContract({
@@ -698,20 +765,6 @@ export const removeOrganizationDomainContract = defineRouteContract({
   },
 })
 
-export const createOrganizationContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/organizations',
-  body: createOrganizationBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      success: z.boolean(),
-      organizationId: z.string(),
-      created: z.boolean(),
-    }),
-  },
-})
-
 const organizationPlanSeatsResponseSchema = z.object({
   success: z.literal(true),
   data: z.object({
@@ -742,6 +795,11 @@ export const getOrganizationPlanSeatsContract = defineRouteContract({
 
 const organizationBillingSummarySchema = z.object({
   organizationId: z.string().min(1),
+  /**
+   * `personal`: a personal organization, whose billing is its owner's own subscription, credits
+   * and usage limit, managed through the account billing APIs.
+   */
+  billingScope: z.enum(['organization', 'personal']),
   subscriptionState: z.enum(['active', 'free', 'lapsed']),
   subscriptionPlan: z.string().min(1),
   subscriptionStatus: z.string().nullable(),
@@ -757,7 +815,6 @@ const organizationBillingSummarySchema = z.object({
   billingBlocked: z.boolean(),
   billingBlockedReason: z.enum(['payment_failed', 'dispute']).nullable(),
   blockedByOrgOwner: z.boolean(),
-  upgradeWorkspaceId: workspaceIdSchema.nullable(),
   userRole: z.enum(['admin', 'owner']),
   /** Whether the organization holds a sponsorship, so the page reads its terms. */
   sponsored: z.boolean(),

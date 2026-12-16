@@ -213,7 +213,8 @@ async function sendJsonRequest<C extends AnyApiRouteContract>(
   })
 }
 
-async function parseJsonResponse<C extends AnyApiRouteContract>(
+/** Validates a contract's JSON response, or throws the `ApiClientError` its failure amounts to. */
+export async function readContractResponse<C extends AnyApiRouteContract>(
   contract: C,
   response: Response
 ): Promise<ContractJsonResponse<C>> {
@@ -254,7 +255,7 @@ export async function requestJson<C extends AnyApiRouteContract>(
   contract: C,
   input: ApiClientRequest<C>
 ): Promise<ContractJsonResponse<C>> {
-  return parseJsonResponse(contract, await sendJsonRequest(contract, input))
+  return readContractResponse(contract, await sendJsonRequest(contract, input))
 }
 
 /** A conditional read's outcome: the representation the caller holds is current, or a new one. */
@@ -280,7 +281,7 @@ export async function requestJsonRevalidated<C extends AnyApiRouteContract>(
   if (response.status === 304 && etag) return { notModified: true, etag }
   return {
     notModified: false,
-    body: await parseJsonResponse(contract, response),
+    body: await readContractResponse(contract, response),
     etag: response.headers.get('etag'),
   }
 }

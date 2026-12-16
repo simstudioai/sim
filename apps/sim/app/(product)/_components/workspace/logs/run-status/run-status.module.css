@@ -1,0 +1,11 @@
+.trigger {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  gap: var(--gap-icon);
+}
+.triggerLabel {
+  flex: 1;
+  min-inline-size: 0;
+}

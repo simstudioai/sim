@@ -34,6 +34,7 @@ import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-op
 import { parseBillingConcurrencyLimit } from '@/lib/billing/concurrency-defaults'
 import { getBillingConcurrencyLimit } from '@/lib/billing/concurrency-limits'
 import { INVOICE_DAYS_UNTIL_DUE } from '@/lib/billing/constants'
+import { payerOrganizationIdSql } from '@/lib/billing/core/payer-organization'
 import { resolveEnterpriseReportingPeriod } from '@/lib/billing/core/reporting-period'
 import {
   getBillingPeriodUsageCost,
@@ -81,6 +82,7 @@ import {
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  issuingAdminActor,
   MAX_ISSUANCE_WORKSPACE_SELECTION,
   metadataString,
   normalizeIssuanceSelection,
@@ -89,10 +91,8 @@ import {
   resolveOwnerOrganizationTx,
   resolveOwnerStripeCustomer,
 } from '@/lib/billing/issued-subscriptions'
-import {
-  acquireOrganizationMutationLock,
-  reapplyPaidOrgJoinBillingForExistingMemberTx,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { reapplyPaidOrgJoinBillingForExistingMemberTx } from '@/lib/billing/organizations/membership'
 import { SPONSORED_TEAM_ISSUE_EVENT_TYPE } from '@/lib/billing/sponsorships/constants'
 import {
   ensureSponsorshipCoupon,
@@ -128,6 +128,8 @@ import {
   createWorkspaceInvitation,
   prepareWorkspaceInvitationContext,
 } from '@/lib/invitations/workspace-invitations'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { moveWorkspaceToOrganization } from '@/lib/workspaces/admin-move'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import { ownedAttachableWorkspacesWhere } from '@/lib/workspaces/organization-workspaces'
@@ -401,7 +403,7 @@ export async function getEnterpriseIssuancePreflight({
     })
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(eq(member.userId, ownerUserId))
+    .where(and(eq(member.userId, ownerUserId), eq(organization.kind, 'team')))
     .limit(1)
   const trimmedSearch = search.trim()
   const allPersonalWorkspacesWhere = ownedAttachableWorkspacesWhere({
@@ -1174,7 +1176,11 @@ export interface EnterpriseProvisioningStart {
  */
 export async function startEnterpriseProvisioning(
   tx: DbTransaction,
-  input: IssueEnterpriseProvisioningInput & { membershipSnapshot: OwnerMembershipSnapshot | null }
+  input: IssueEnterpriseProvisioningInput & {
+    membershipSnapshot: OwnerMembershipSnapshot | null
+    /** Who converting the owner's personal organization is recorded as. */
+    organizationActor: PersonalOrganizationAuditActor
+  }
 ): Promise<EnterpriseProvisioningStart> {
   const invoiceAmountCents = Math.round(input.invoiceAmountUsd * 100)
   if (
@@ -1225,6 +1231,7 @@ export async function startEnterpriseProvisioning(
     ownerUserId: input.ownerUserId,
     organizationName: input.organizationName,
     membershipSnapshot: input.membershipSnapshot,
+    actor: input.organizationActor,
   })
 
   // Existing organizations were locked before the billing-identity lock.
@@ -1257,12 +1264,7 @@ export async function startEnterpriseProvisioning(
     billingInterval,
     reportingPeriodAnchorDate,
   })
-  const [lockedOwner] = await tx
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, input.ownerUserId)))
-    .limit(1)
-  if (lockedOwner?.role !== 'owner') {
+  if ((await getOrganizationMemberRole(organizationId, input.ownerUserId, tx)) !== 'owner') {
     throw new EnterpriseProvisioningError('The selected user no longer owns this organization')
   }
 
@@ -1445,7 +1447,11 @@ export async function issueEnterpriseProvisioning(
   // the canonical organization → user-billing-identity lock order.
   const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
   const result = await db.transaction((tx) =>
-    startEnterpriseProvisioning(tx, { ...input, membershipSnapshot })
+    startEnterpriseProvisioning(tx, {
+      ...input,
+      membershipSnapshot,
+      organizationActor: issuingAdminActor(input),
+    })
   )
   return finishEnterpriseProvisioningIssue(input, result)
 }
@@ -2611,7 +2617,7 @@ export const inviteEnterprisePeople: OutboxHandler<unknown> = async (rawPayload,
 
   const normalizedEmail = normalizeEmail(payload.email)
   const [existingInvitee] = await db
-    .select({ organizationId: member.organizationId })
+    .select({ organizationId: payerOrganizationIdSql(member.organizationId) })
     .from(user)
     .leftJoin(member, eq(member.userId, user.id))
     .where(eq(user.normalizedEmail, normalizedEmail))

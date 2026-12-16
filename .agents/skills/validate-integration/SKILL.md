@@ -121,7 +121,7 @@ For **every** tool file, check:
 - [ ] Has response interfaces for every tool (extending `ToolResponse`)
 - [ ] Optional params use `?` in the interface (e.g., `replyTo?: string`)
 - [ ] Field names in types match actual API field names
-- [ ] Shared response types are properly reused (e.g., `XTweetResponse` shared across tweet tools)
+- [ ] Shared response types are properly reused (e.g., one `<Service>Response` shared by every tool returning that shape)
 
 ### Barrel Export (index.ts)
 - [ ] Every tool is exported
@@ -198,7 +198,7 @@ For **each tool** in `tools.access`:
 - [ ] In a new block or credential-only successor, a pasted key, token, or token + host comes from a saved token credential (add-integration → Token credentials), not an inline `password` field (legacy blocks keep theirs); a successor changes its legacy block only by `hideFromToolbar` and `sunset`, and its picker sits under the operation
 - [ ] For a token-credential integration, every tool in `tools.access` declares the service's `tokenCredentialOAuth` policy, every param that decides the request host is mapped, and the stored domain is in the form the tools build URLs from (`check-block-registry.ts origin/staging` passes)
 - [ ] A non-successor token block's tools declare `oauth: { required: true, provider, credentialKind: 'service-account' }` and pin every host or account param in `authoritativeParams` (`check-block-registry` enforces this for every block with a saved-credential picker)
-- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts` and in `MIXED_MODE_PROVIDERS` (`prepare-workload-identity.ts`), and the provider catalog shows `keyless` only when the deployment can sign tokens
+- [ ] A keyless provider appears in every table in `lib/credentials/workload-identity/audiences.ts`, and the provider catalog shows `keyless` only when the deployment can sign tokens
 - [ ] The `tokenCheckValidator` request uses the tools' host and auth, its normalizers refuse anything that could steer the host or path, and a fake key is rejected without a valid scoped key being refused
 - [ ] Dropdown `value: () => 'default'` is set for dropdowns with a sensible default
 - [ ] Every `short-input`, `long-input`, `code`, and selector subBlock has a `placeholder` — including password fields (`Enter your API key`). Formatted values show the shape (`2023-01-01T00:00:00Z`); optional fields with a server default name it. See add-integration → Step 3
@@ -299,7 +299,7 @@ metadata and no `deploymentRequirement`.
 - [ ] `resolveOAuthClientCapabilityId(serviceId)` returns the intended provider capability
 - [ ] The resolved provider exists in `OAUTH_CLIENT_CAPABILITIES`
 - [ ] Every field listed by that capability exists in `apps/sim/lib/core/config/env.ts`
-- [ ] Every capability field has the correct `text` or `secret` entry in `OAUTH_CLIENT_SETUP_FIELDS`; no CLI naming heuristic is required
+- [ ] Every capability field is named so the setup CLI asks for it correctly: only a `*_CLIENT_ID` is shown in the clear
 - [ ] Shared Google/Microsoft service IDs resolve to their provider capability rather than duplicate entries
 - [ ] `npx sim-setup add integration <capabilityId>` is the command emitted by availability; the CLI has only the exhaustive input-mode projection, not a second runtime provider definition
 - [ ] If the canonical OAuth service declares `serviceAccountProviderId`, the generated `SERVICE_ACCOUNT_PROVIDER_BY_OAUTH_SERVICE_ID[serviceId]` has the same provider ID
@@ -382,7 +382,7 @@ The integration's page must carry a `{/* MANUAL-CONTENT-START:intro */}` section
 `<BlockInfoCard />`. If it is missing, write one using the template in add-integration → Step 8, and
 check an existing intro against what the block actually ships (no removed or unshipped operations).
 
-If an icon changed, `apps/sim/components/icons.tsx` is the source of truth and `apps/docs/components/icons.tsx` is its generated mirror — they must end up byte-identical for that component.
+If an icon changed, `apps/sim/components/icons.tsx` is the source of truth and `apps/docs/components/icons/icons.tsx` is its generated mirror — they must end up byte-identical for that component.
 
 ### Validation Output
 

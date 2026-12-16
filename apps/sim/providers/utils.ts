@@ -32,6 +32,7 @@ import { assembleCustomBlockInputMapping, isCustomBlockType } from '@/blocks/cus
 import type { BlockToolParamsContext, SubBlockConfig } from '@/blocks/types'
 import { isCustomTool } from '@/executor/constants'
 import { isModelBlacklisted } from '@/providers/model-blacklist'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 import {
   findProviderFromModel,
   getComputerUseModels,
@@ -43,11 +44,9 @@ import {
   getModelsWithVerbosity,
   getProviderDefaultModel as getProviderDefaultModelFromDefinitions,
   getProviderModels,
-  isAutoModel,
   isKnownModelLevelValue,
   PROVIDER_DEFINITIONS,
   resolveTuningModelId,
-  SIM_AUTO_MODEL_ID,
   updateLiteLLMModels,
   updateOllamaModels,
   updateVLLMModels,

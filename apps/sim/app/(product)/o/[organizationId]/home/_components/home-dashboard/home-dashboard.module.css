@@ -1,0 +1,118 @@
+/* Registry tokens (packages/emcn/src/styles/system.css) set Home's rhythm (docs/platform-brief.md L251–345). */
+
+.scroller {
+  flex: 1;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* page-y above the greeting and below the last widget. */
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--padding-page-block);
+}
+/* The host page's canvas shows through, so the composer's row does not read as a band. */
+.dashboard > [data-platform-ui] {
+  background: transparent;
+}
+/* Customize Home's menu opens over the composer, whose own stacking stays within its row. */
+.dashboard > :first-child {
+  position: relative;
+  z-index: var(--layer-sticky);
+}
+
+/* Greeting and description, then the Sim row, `--gap-block` apart (L269); the composer follows the Sim row `--gap-form` below. */
+.lead {
+  display: grid;
+  gap: var(--gap-block);
+  margin-block-end: var(--gap-form);
+}
+.greeting,
+.composerHeading {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+}
+/* On a narrow page the mode toggle drops below the wordmark rather than squeezing its labels. */
+.composerHeading {
+  flex-wrap: wrap;
+  align-items: center;
+}
+/* The options button overhangs the text edge by its own inset, as row hovers do. */
+.greeting {
+  align-items: start;
+  margin-inline-end: calc(-1 * var(--padding-control));
+}
+.greeting > :last-child {
+  flex: none;
+}
+
+/* Title over description, `--gap-item` apart (L231). */
+.heading {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.title,
+.description {
+  margin: 0;
+}
+.title {
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-xl) / var(--leading-xl) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+.description {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+  text-wrap: pretty;
+}
+
+/* The Sim logotype at its own height, on the xl line beside the mode choices. */
+.wordmark {
+  display: flex;
+  align-items: center;
+  block-size: var(--leading-xl);
+  color: var(--color-text);
+}
+.wordmark svg {
+  block-size: var(--size-logo);
+}
+
+/* `--gap-block` from the composer to Recents, as between every Home block (L269). */
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  z-index: var(--layer-raised);
+  min-inline-size: 0;
+  margin-block-end: var(--gap-block);
+}
+/* The composer caps at the chat column elsewhere; here it spans Home's column. */
+.composer > * {
+  max-width: none;
+}
+
+.sections {
+  display: grid;
+  gap: var(--gap-block);
+}
+
+/* Two widget columns, `--gap-block` apart between the widgets' boxes (L271). */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--gap-block);
+}
+.column {
+  display: grid;
+  gap: var(--gap-block);
+  min-inline-size: 0;
+}
+.column:empty {
+  display: none;
+}

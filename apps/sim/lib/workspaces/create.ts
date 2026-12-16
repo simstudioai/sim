@@ -1,20 +1,24 @@
 import { db } from '@sim/db'
-import { permissions, type WorkspaceMode, workspace } from '@sim/db/schema'
+import { permissions, user, type WorkspaceMode, workflow, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
+import { and, eq, isNull } from 'drizzle-orm'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { PlatformEvents } from '@/lib/core/telemetry'
-import type { DbTransaction } from '@/lib/db/types'
+import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { createProjectRecord } from '@/lib/projects/membership'
 import { buildDefaultWorkflowArtifacts } from '@/lib/workflows/defaults'
 import { insertNewWorkflowRow } from '@/lib/workflows/persistence/new-workflow-row'
 import { saveWorkflowToNormalizedTables } from '@/lib/workflows/persistence/utils'
+import { listWorkspacesForViewer, type WorkspaceListPayload } from '@/lib/workspaces/list'
 import {
   getWorkspaceInvitePolicy,
   lockWorkspaceCreationContext,
   resolveGoverningPermissionGroupOrganization,
   resolveInviteFlags,
   WORKSPACE_MODE,
+  WorkspaceCreationContextChangedError,
   WorkspaceOwnerMissingError,
 } from '@/lib/workspaces/policy'
 
@@ -247,6 +251,32 @@ export async function createWorkspaceInTransaction(
   return (await createWorkspaceWithProjectInTransaction(tx, params)).workspace
 }
 
+/**
+ * Runs a workspace-creating transaction, answering a violation of creation's user foreign keys as
+ * {@link WorkspaceOwnerMissingError}: the acting user's row is gone. A
+ * {@link WorkspaceCreationContextChangedError} is an expected race its callers answer, so it is
+ * not logged as a failure here.
+ */
+async function commitWorkspaceCreation<T>(
+  userId: string,
+  run: (tx: DbTransaction) => Promise<T>
+): Promise<T> {
+  try {
+    return await db.transaction(run)
+  } catch (error) {
+    if (
+      getPostgresErrorCode(error) === '23503' &&
+      WORKSPACE_USER_FK_CONSTRAINTS.has(getPostgresConstraintName(error) ?? '')
+    ) {
+      logger.warn('Workspace creation raced account deletion', { userId })
+      throw new WorkspaceOwnerMissingError(userId)
+    }
+    if (error instanceof WorkspaceCreationContextChangedError) throw error
+    logger.error('Failed to create workspace', { userId, error })
+    throw error
+  }
+}
+
 /** Creates a workspace through the canonical lock-and-insert transaction. */
 export async function createWorkspace(params: CreateWorkspaceParams) {
   /**
@@ -265,22 +295,9 @@ export async function createWorkspace(params: CreateWorkspaceParams) {
           observedOrganizationId: params.observedOrganizationId,
         })
 
-  let created: CreatedWorkspace
-  try {
-    created = await db.transaction((tx) =>
-      createWorkspaceInTransaction(tx, { ...params, governingPermissionGroupOrganizationId })
-    )
-  } catch (error) {
-    if (
-      getPostgresErrorCode(error) === '23503' &&
-      WORKSPACE_USER_FK_CONSTRAINTS.has(getPostgresConstraintName(error) ?? '')
-    ) {
-      logger.warn('Workspace creation raced account deletion', { userId: params.userId })
-      throw new WorkspaceOwnerMissingError(params.userId)
-    }
-    logger.error('Failed to create workspace', { userId: params.userId, error })
-    throw error
-  }
+  const created = await commitWorkspaceCreation(params.userId, (tx) =>
+    createWorkspaceInTransaction(tx, { ...params, governingPermissionGroupOrganizationId })
+  )
 
   logger.info(
     params.skipDefaultWorkflow
@@ -315,25 +332,117 @@ export function defaultWorkspaceName(userName: string | null | undefined): strin
 }
 
 /**
- * The same default personal workspace a first visit would create.
+ * The same default personal workspace a first visit would create, in the
+ * user's personal organization when they have one.
  *
- * Runs inside an EXTERNAL transaction (the enterprise owner claim). Both
- * `organizationId` and `observedOrganizationId` are `null` by construction, so
- * no organization governs this creation and the permission-group lock is never
- * taken — which is why this path cannot deadlock against the locks the enclosing
- * transaction already holds.
+ * Runs inside an EXTERNAL transaction (the enterprise owner claim). The only
+ * organization involved is the user's own personal one, which never carries a
+ * permission-group regime, so the permission-group lock is never taken — which
+ * is why this path cannot deadlock against the locks the enclosing transaction
+ * already holds.
  */
 export async function createDefaultPersonalWorkspaceInTransaction(
   tx: DbTransaction,
-  params: { userId: string; userName: string | null | undefined }
+  params: {
+    userId: string
+    userName: string | null | undefined
+    personalOrganizationId: string | null
+  }
 ): Promise<CreatedWorkspace> {
   return createWorkspaceInTransaction(tx, {
     userId: params.userId,
-    observedOrganizationId: null,
+    observedOrganizationId: params.personalOrganizationId,
     name: defaultWorkspaceName(params.userName),
-    organizationId: null,
+    organizationId: params.personalOrganizationId,
     workspaceMode: WORKSPACE_MODE.PERSONAL,
     billedAccountUserId: params.userId,
     governingPermissionGroupOrganizationId: null,
   })
+}
+
+/** Moves the workflows the user made before workspaces existed into their first workspace. */
+export async function adoptWorkspacelessWorkflows(
+  userId: string,
+  workspaceId: string,
+  executor: DbOrTx = db
+): Promise<void> {
+  await executor
+    .update(workflow)
+    .set({ workspaceId, updatedAt: new Date() })
+    .where(and(eq(workflow.userId, userId), isNull(workflow.workspaceId)))
+}
+
+/** Whether the user holds a permission on a workspace that is not archived. */
+async function holdsActiveWorkspace(tx: DbTransaction, userId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: workspace.id })
+    .from(permissions)
+    .innerJoin(workspace, eq(permissions.entityId, workspace.id))
+    .where(
+      and(
+        eq(permissions.userId, userId),
+        eq(permissions.entityType, 'workspace'),
+        isNull(workspace.archivedAt)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
+/**
+ * The viewer's active workspace list, with their default workspace created first when they have
+ * none and may create one. Creation is idempotent: under the locks the creation context takes, it
+ * checks again for an active workspace, so concurrent first visits (the shell's server render, the
+ * client's list read, the `/workspace` entry) create exactly one between them. The new workspace
+ * adopts the workflows the user made before workspaces existed. A membership change that races the
+ * creation lists the join's workspaces instead.
+ */
+export async function listWorkspacesEnsuringDefault({
+  userId,
+  activeOrganizationId,
+  listed,
+}: {
+  userId: string
+  activeOrganizationId: string | null
+  /** The active list the caller already read, so it is not read twice. */
+  listed?: WorkspaceListPayload
+}): Promise<WorkspaceListPayload> {
+  const payload =
+    listed ?? (await listWorkspacesForViewer({ userId, activeOrganizationId, scope: 'active' }))
+  const { creationPolicy } = payload
+  if (payload.workspaces.length > 0 || !creationPolicy.canCreate) return payload
+  try {
+    const created = await commitWorkspaceCreation(userId, async (tx) => {
+      await acquireOrganizationUserMutationLocks(tx, {
+        userId,
+        organizationIds: creationPolicy.organizationId ? [creationPolicy.organizationId] : [],
+      })
+      if (await holdsActiveWorkspace(tx, userId)) return null
+      const [owner] = await tx
+        .select({ name: user.name })
+        .from(user)
+        .where(eq(user.id, userId))
+        .limit(1)
+      const defaultWorkspace = await createWorkspaceInTransaction(tx, {
+        userId,
+        name: defaultWorkspaceName(owner?.name),
+        organizationId: creationPolicy.organizationId,
+        workspaceMode: creationPolicy.workspaceMode,
+        billedAccountUserId: creationPolicy.billedAccountUserId,
+        observedOrganizationId: creationPolicy.observedOrganizationId,
+        governingPermissionGroupOrganizationId:
+          creationPolicy.governingPermissionGroupOrganizationId,
+      })
+      await adoptWorkspacelessWorkflows(userId, defaultWorkspace.id, tx)
+      return defaultWorkspace
+    })
+    if (created) {
+      logger.info('Created default workspace', { userId, workspaceId: created.id })
+      emitWorkspaceCreatedPlatformEvent({ workspaceId: created.id, userId, name: created.name })
+    }
+  } catch (error) {
+    if (!(error instanceof WorkspaceCreationContextChangedError)) throw error
+    logger.info('Default workspace creation raced an organization membership change', { userId })
+  }
+  return listWorkspacesForViewer({ userId, activeOrganizationId, scope: 'active' })
 }

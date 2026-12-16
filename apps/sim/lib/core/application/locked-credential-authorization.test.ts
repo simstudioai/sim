@@ -9,11 +9,12 @@ import {
   authorizedWorkspaceUseCaseMock,
   authorizedWorkspaceUseCaseMockFns,
 } from '@sim/testing/mocks/authorized-workspace-use-case.mock'
-import { queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
   permissionGroupsResolveMock,
   permissionGroupsResolveMockFns,
@@ -24,6 +25,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@sim/platform-authz/workspace', () => workspaceAuthzMock)
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock(
   '@/lib/core/application/authorized-workspace-use-case',
   () => authorizedWorkspaceUseCaseMock
@@ -49,7 +51,7 @@ const mocks = {
   workspaceConfig: permissionGroupsResolveMockFns.mockResolveVerifiedUserAccessControlContext,
   organizationConfig: permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization,
   role: workspaceAuthzMockFns.mockResolveEffectiveWorkspacePermission,
-  lock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  lock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
 }
 
 const personal = createPersonalApiKeyPrincipal({ userId: 'person', keyId: 'key' })

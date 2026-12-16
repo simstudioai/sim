@@ -37,5 +37,4 @@ export const tokenizationAccurateMock = {
   getTokenStrings: tokenizationAccurateMockFns.mockGetTokenStrings,
   truncateToTokenLimit: tokenizationAccurateMockFns.mockTruncateToTokenLimit,
   batchByTokenLimit: tokenizationAccurateMockFns.mockBatchByTokenLimit,
-  clearEncodingCache: tokenizationAccurateMockFns.mockClearEncodingCache,
 }

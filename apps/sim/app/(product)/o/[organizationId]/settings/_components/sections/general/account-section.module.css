@@ -1,0 +1,18 @@
+.copy {
+  display: grid;
+  gap: var(--gap-icon);
+}
+.blockers {
+  display: grid;
+  gap: var(--gap-item);
+  padding-inline-start: var(--padding-dialog);
+  list-style: disc;
+}
+.qr {
+  display: grid;
+  justify-self: center;
+  inline-size: var(--width-md);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-outline);
+}

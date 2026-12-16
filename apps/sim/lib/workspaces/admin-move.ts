@@ -6,6 +6,7 @@ import {
   invitation,
   invitationWorkspaceGrant,
   member,
+  type OrganizationKind,
   organization,
   outboxEvent,
   permissions,
@@ -21,7 +22,7 @@ import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, asc, count, eq, gt, ilike, inArray, isNotNull, lte, ne, or, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   hasPaidSubscriptionStatus,
@@ -125,6 +126,8 @@ export class WorkspaceMoveError extends Error {
       | 'fork-lineage-conflict'
       | 'pending-invitations-present'
       | 'project-conflict'
+      | 'destination-personal-organization'
+      | 'holds-moved-personal-chats'
   ) {
     super(message)
     this.name = 'WorkspaceMoveError'
@@ -584,6 +587,7 @@ export async function searchWorkspaceMoveCandidates(search: string, limit = 20, 
       workspaceMode: workspace.workspaceMode,
       organizationId: workspace.organizationId,
       organizationName: organization.name,
+      organizationKind: organization.kind,
       billedAccountUserId: workspace.billedAccountUserId,
       archivedAt: workspace.archivedAt,
       total: sql<number>`count(*) over()`.mapWith(Number),
@@ -605,10 +609,10 @@ export async function searchWorkspaceMoveCandidates(search: string, limit = 20, 
      * an empty result is indistinguishable from "no such workspace" and leaves
      * them with no next step.
      */
-    data: rows.map(({ archivedAt, total: _total, ...row }) => ({
+    data: rows.map(({ archivedAt, total: _total, organizationKind, ...row }) => ({
       ...row,
       archived: archivedAt !== null,
-      ineligibleReason: describeWorkspaceMoveIneligibility(row),
+      ineligibleReason: describeWorkspaceMoveIneligibility({ ...row, organizationKind }),
     })),
     pagination: {
       total,
@@ -624,12 +628,12 @@ export async function getWorkspaceMovePreflight(
   workspaceId: string,
   destinationOrganizationId: string
 ): Promise<WorkspaceMovePreflight> {
-  const workspaceRows = await searchWorkspaceById(workspaceId)
-  const workspaceRow = workspaceRows[0]
-  if (!workspaceRow) {
+  const [candidate] = await searchWorkspaceById(workspaceId)
+  if (!candidate) {
     throw new WorkspaceMoveError('Workspace not found', 'workspace-not-found')
   }
-  assertWorkspaceMovable(workspaceRow)
+  assertWorkspaceMovable(candidate)
+  const { organizationKind, ...workspaceRow } = candidate
 
   const sourceOrganizationId = workspaceRow.organizationId
   if (sourceOrganizationId === destinationOrganizationId) {
@@ -1099,17 +1103,27 @@ export async function moveWorkspaceToOrganization(params: {
             id: workspace.id,
             ownerId: workspace.ownerId,
             organizationId: workspace.organizationId,
+            organizationKind: organization.kind,
             workspaceMode: workspace.workspaceMode,
             billedAccountUserId: workspace.billedAccountUserId,
             archivedAt: workspace.archivedAt,
+            personalChatsRehomedAt: workspace.personalChatsRehomedAt,
           })
           .from(workspace)
+          .leftJoin(organization, eq(organization.id, workspace.organizationId))
           .where(eq(workspace.id, params.workspaceId))
-          .for('no key update')
+          .for('no key update', { of: workspace })
           .limit(1)
 
         if (!workspaceRow) {
           throw new WorkspaceMoveError('Workspace not found', 'workspace-not-found')
+        }
+        /** A team's data drains export its workspaces' chats; these were private to their owner. */
+        if (workspaceRow.personalChatsRehomedAt) {
+          throw new WorkspaceMoveError(
+            'This workspace holds its owner’s private chats from a retired personal organization and stays outside every team.',
+            'holds-moved-personal-chats'
+          )
         }
         if (params.expectedOwnerId && workspaceRow.ownerId !== params.expectedOwnerId) {
           throw new WorkspaceMoveError(
@@ -1302,10 +1316,10 @@ export async function moveWorkspaceToOrganization(params: {
          *
          * Refusing here instead of reconstructing later is what keeps that a
          * closed question. The two non-durable callers, the member transfer
-         * operation and Enterprise provisioning, both select through
-         * `ownedAttachableWorkspacesWhere`, which requires a null
-         * `organizationId`, so neither can reach this. The admin route always
-         * supplies one, because `operationId` is required by
+         * operation and Enterprise provisioning, move only workspaces that the
+         * join's retirement or the team's creation has already returned to the
+         * organization-less personal state, so neither can reach this. The
+         * admin route always supplies one, because `operationId` is required by
          * `adminDashboardWorkspaceMoveBodySchema`. This throws a plain Error
          * on purpose: it is unreachable by construction today, and a future
          * caller that reaches it has a wiring bug, not a bad request.
@@ -2068,7 +2082,9 @@ export async function retryWorkspaceMoveFollowUpJob(params: {
   )
 }
 
-async function searchWorkspaceById(workspaceId: string): Promise<WorkspaceMoveCandidate[]> {
+async function searchWorkspaceById(
+  workspaceId: string
+): Promise<Array<WorkspaceMoveCandidate & { organizationKind: OrganizationKind | null }>> {
   const rows = await db
     .select({
       id: workspace.id,
@@ -2079,6 +2095,7 @@ async function searchWorkspaceById(workspaceId: string): Promise<WorkspaceMoveCa
       workspaceMode: workspace.workspaceMode,
       organizationId: workspace.organizationId,
       organizationName: organization.name,
+      organizationKind: organization.kind,
       billedAccountUserId: workspace.billedAccountUserId,
       archivedAt: workspace.archivedAt,
     })
@@ -2096,30 +2113,35 @@ async function searchWorkspaceById(workspaceId: string): Promise<WorkspaceMoveCa
  * unarchive-later escape hatch outside the organization's purview, and
  * join-attach already sweeps them (`includeArchived`).
  *
- * Organization-owned workspaces are movable too — that is this feature. What
- * remains rejected is *drift*: `workspaceMode` disagreeing with whether an
- * organization is actually assigned. `getWorkspaceCreationPolicy` only ever
- * pairs `PERSONAL` with a null organization, so either mismatch means the row
- * is corrupt and its true payer is unknowable. Moving it would hand
+ * Team-owned workspaces are movable too — that is this feature — and so are
+ * personal ones, whether organization-less or in their owner's personal
+ * organization (every default workspace since personal organizations). What
+ * remains rejected is *drift*: `workspaceMode` disagreeing with the kind of
+ * organization assigned. Only a team holds `ORGANIZATION` mode, and `PERSONAL`
+ * mode is never in a team, so either mismatch means the row is corrupt and its
+ * true payer is unknowable. Moving it would hand
  * `changeWorkspaceStoragePayerInTx` an `expectedCurrentPayer` that cannot be
  * trusted, so it must be repaired before it can be moved.
  */
 function describeWorkspaceMoveIneligibility(row: {
   workspaceMode: string
-  organizationId?: string | null
+  organizationId: string | null
+  organizationKind: OrganizationKind | null
 }): string | null {
-  const isOrganizationMode = row.workspaceMode === WORKSPACE_MODE.ORGANIZATION
-  const hasOrganization = row.organizationId !== undefined && row.organizationId !== null
-  if (isOrganizationMode === hasOrganization) return null
-  return isOrganizationMode
-    ? 'In organization mode but no organization is assigned. Repair the row before moving it.'
-    : 'Has an organization assigned but is not in organization mode. Repair the row before moving it.'
+  if (row.workspaceMode === WORKSPACE_MODE.ORGANIZATION) {
+    return row.organizationKind === 'team'
+      ? null
+      : 'In organization mode without a team organization. Repair the row before moving it.'
+  }
+  return row.organizationId === null || row.organizationKind === 'personal'
+    ? null
+    : 'In a team organization but not in organization mode. Repair the row before moving it.'
 }
 
 function assertWorkspaceMovable(row: {
-  archivedAt?: Date | null
   workspaceMode: string
-  organizationId?: string | null
+  organizationId: string | null
+  organizationKind: OrganizationKind | null
 }): void {
   const reason = describeWorkspaceMoveIneligibility(row)
   if (reason) {
@@ -2128,7 +2150,11 @@ function assertWorkspaceMovable(row: {
 }
 
 export function classifyWorkspaceMoveState(
-  row: { archivedAt?: Date | null; workspaceMode: string; organizationId: string | null },
+  row: {
+    workspaceMode: string
+    organizationId: string | null
+    organizationKind: OrganizationKind | null
+  },
   destinationOrganizationId: string
 ): 'move' | 'already-moved' {
   if (
@@ -2149,6 +2175,7 @@ async function getDestinationOrganization(
     .select({
       id: organization.id,
       name: organization.name,
+      kind: organization.kind,
       ownerId: member.userId,
       ownerName: user.name,
       ownerEmail: user.email,
@@ -2158,7 +2185,15 @@ async function getDestinationOrganization(
     .innerJoin(user, eq(user.id, member.userId))
     .where(eq(organization.id, organizationId))
     .limit(1)
-  return row ?? null
+  if (!row) return null
+  const { kind, ...destination } = row
+  if (kind === 'personal') {
+    throw new WorkspaceMoveError(
+      'A personal organization holds only its owner’s own workspaces. Choose a team organization.',
+      'destination-personal-organization'
+    )
+  }
+  return destination
 }
 
 async function getPendingInvitationSummaries(workspaceId: string, executor: DbOrTx = db) {

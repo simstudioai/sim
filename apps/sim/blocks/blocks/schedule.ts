@@ -1,4 +1,4 @@
-import { Clock } from '@sim/emcn/icons'
+import { Clock } from '@sim/emcn-legacy/icons'
 import { getBrowserTimezone } from '@sim/utils/timezone'
 import type { BlockConfig } from '@/blocks/types'
 

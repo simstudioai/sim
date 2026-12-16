@@ -1,0 +1,38 @@
+.error {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--color-destructive);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  padding-block-start: var(--gap-icon);
+}
+
+.editor {
+  display: grid;
+  grid-template-rows: minmax(calc(var(--leading-base) * 21), auto);
+  min-inline-size: 0;
+}
+
+.editor[data-with-parameters] {
+  grid-template-rows: minmax(calc(var(--leading-base) * 19), auto);
+}
+
+.parameters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-item) var(--gap-icon);
+  color: var(--color-text-muted);
+}
+
+.paramType {
+  flex: none;
+  color: var(--color-text-muted);
+}

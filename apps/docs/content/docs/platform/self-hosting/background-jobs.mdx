@@ -3,7 +3,7 @@ title: Background jobs
 description: The scheduler that drives scheduled workflows, polling triggers, syncs, and cleanup
 ---
 
-import { Callout } from '@/components/ui/callout'
+import { Callout } from '@sim/emcn-docs/callout'
 
 Scheduled workflows, polling triggers, connector syncs, and maintenance run when a scheduler calls authenticated app endpoints. Helm deploys one CronJob per job and Compose runs a `cron` service; both run the [same jobs on the same schedules](#shipped-jobs).
 

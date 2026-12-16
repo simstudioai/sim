@@ -3,9 +3,9 @@ title: Sim Desktop
 description: Install the macOS app and configure browser, terminal, local file, and available Mac app controls.
 ---
 
-import { Callout } from '@/components/ui/callout'
-import { Step, Steps } from '@/components/ui/steps'
-import { Image } from '@/components/ui/image'
+import { Callout } from '@sim/emcn-docs/callout'
+import { Step, Steps } from '@sim/emcn-docs/steps'
+import { Image } from '@/components/docs/image/image'
 
 Sim Desktop opens your Sim workspace in a macOS app. It adds a built-in browser, terminal sessions, local file tools, and native notifications. Available builds and deployments can also provide native Mac app control. Your account, workspaces, and workflows are shared with the web app.
 
@@ -95,8 +95,8 @@ By default, local file tools ask for folder access when they need an unapproved 
 
 To enable it when available:
 
-1. Turn **Use apps on this Mac** to **On**.
-2. Select **Allow** next to **Accessibility** (app interaction) and **Screen Recording** (screenshots), grant them in System Settings, then return to Sim.
+1. Open **Computer Use** and turn **Let Chat use Mac apps** to **On**.
+2. Select **Open System Settings** next to **Accessibility** (app interaction) and **Screen Recording** (screenshots), grant them in System Settings, then return to Sim.
 
 Sim can then use any app except terminals and scripting apps (Script Editor, Automator, Shortcuts), password managers, and macOS System Settings (and Sim itself); shell work goes through **Terminal** access instead. To approve each app the first time Sim uses it, turn on **Ask before using a new app**; Sim then offers **Allow for This Task**, **Always Allow**, or **Cancel**.
 
@@ -122,7 +122,7 @@ Command confirmation depends on Chat's tool-permission settings and whether the 
 | --- | --- |
 | **Launch Sim at login** | Start Sim when you sign in to macOS. Off by default. |
 | **Prevent sleep while a chat is running** | Keep the Mac awake during Chat activity. On by default. |
-| **Show Sim in Control Center** | Show Sim's menu-bar icon and recent chats. |
+| **Show Sim in the menu bar** | Show Sim's menu-bar icon and recent chats. |
 | **Automatically download updates** | Download available updates in the background. |
 | **Full file access** | Allow local file tools to access files without individual folder approvals. Off by default. |
 | **Enable desktop notifications** | Enable completion notifications. |

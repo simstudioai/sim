@@ -1,0 +1,109 @@
+@reference "../../styles/theme.css";
+
+.chip {
+  @apply inline-flex items-center;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  min-height: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  text-align: start;
+}
+.wrappedLabel {
+  overflow-wrap: anywhere;
+}
+
+/* A draggable row renders as a div with role button, so it takes the same states as a button row. */
+.chip:where(a[href], :enabled, [role="button"]:not([aria-disabled="true"])):hover,
+.chipRow:where(:hover, :has([aria-expanded="true"])) > .chip {
+  background: var(--color-subtle);
+}
+.chip[draggable="true"]:active {
+  cursor: grabbing;
+}
+.chip:where(a[href], :enabled, [role="button"]:not([aria-disabled="true"])):active,
+.chip:is(
+    [aria-pressed="true"],
+    [aria-expanded="true"],
+    [aria-current="page"],
+    [aria-selected="true"]
+  ) {
+  background: var(--color-subtle);
+}
+.chipRow {
+  display: grid;
+  grid-template-areas: "row";
+  min-inline-size: 0;
+  align-items: center;
+}
+.chipRow > .chip,
+.chipAction,
+.chipStatus {
+  grid-area: row;
+}
+.chipRow[data-action-side="end"] > .chip {
+  padding-inline-end: var(--size-control);
+}
+.chipAction {
+  display: flex;
+  justify-self: end;
+  justify-content: center;
+  inline-size: var(--size-control);
+  opacity: 0;
+}
+.chipRow[data-action-side="start"] > .chipAction {
+  justify-self: start;
+}
+.chipRow:hover .chipAction,
+.chipRow:has(:focus-visible) .chipAction,
+.chipRow:has([role="tab"]) .chipAction,
+.chipAction:has([aria-expanded="true"]) {
+  opacity: 1;
+}
+.chipRow[data-action-side="start"]:is(:hover, :has(:focus-visible)) > .chip > svg {
+  visibility: hidden;
+}
+
+.chipStatus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: end;
+  inline-size: var(--size-control);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.chipRow:has([aria-expanded="true"]) .chipStatus,
+.chipRow:has(:focus-visible):has(.chipAction) .chipStatus {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .chipRow:hover:has(.chipAction) .chipStatus {
+    visibility: hidden;
+  }
+}
+
+@media (hover: none) {
+  .chipAction {
+    opacity: 1;
+  }
+  .chipRow[data-status="beside"] > .chip {
+    /* Room for the status and the action, a control each. */
+    padding-inline-end: calc(var(--size-control) + var(--size-control));
+  }
+  .chipRow[data-status="beside"] > .chipStatus {
+    margin-inline-end: var(--size-control);
+    visibility: visible;
+  }
+  .chipRow[data-status="replace"]:not(:has([aria-expanded="true"])) > .chipAction {
+    opacity: 0;
+  }
+  .chipRow[data-action-side="start"] > .chip > svg {
+    visibility: hidden;
+  }
+}

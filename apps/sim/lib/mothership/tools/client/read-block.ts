@@ -1,3 +1,4 @@
+import { parseReadTarget } from '@/lib/mothership/tools/client/read-target'
 import { getBlockDisplay, getLatestBlockDisplay } from '@/blocks/display'
 import type { BlockDisplay } from '@/blocks/types'
 
@@ -9,19 +10,7 @@ import type { BlockDisplay } from '@/blocks/types'
  * untouched.
  */
 export function getReadTargetBlock(path: string | undefined): BlockDisplay | undefined {
-  if (!path) return undefined
-  const segments = path.trim().split('/').filter(Boolean)
-
-  if (segments[0] === 'organization' && segments[1] === 'custom-blocks' && segments.length === 3) {
-    return getBlockDisplay(segments[2].replace(/\.json$/, ''))
-  }
-
-  if (segments[0] !== 'components' || segments.length < 3) return undefined
-  if (segments[1] === 'blocks' && segments.length === 3) {
-    return getBlockDisplay(segments[2].replace(/\.json$/, ''))
-  }
-  if (segments[1] === 'integrations') {
-    return getLatestBlockDisplay(segments[2])
-  }
-  return undefined
+  const target = parseReadTarget(path)
+  if (!target) return undefined
+  return target.kind === 'block' ? getBlockDisplay(target.type) : getLatestBlockDisplay(target.type)
 }

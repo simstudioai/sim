@@ -63,7 +63,7 @@ import { grantDashboardUserBalance } from '@/lib/admin/dashboard'
 const mocks = Object.assign(hoistedMocks, {
   acquireUserLock: billingIdentityLockMockFns.mockAcquireUserBillingIdentityLock,
   recordAudit: auditMockFns.mockRecordAudit,
-  acquireLock: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  acquireLock: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
   ensureMembership: organizationMembershipMockFns.mockEnsureUserInOrganizationTx,
   transferMembership: organizationMembershipMockFns.mockTransferUserBetweenOrganizations,
 })
@@ -169,16 +169,20 @@ describe('grantDashboardUserBalance', () => {
     expect(result).toEqual({ prepaidBalanceDollars: 0.006, usageLimitDollars: 100.005 })
   })
 
-  it('rejects any organization member before changing either balance', async () => {
+  it('rejects a team member before changing either balance', async () => {
     const organizationSubscription = {
       referenceId: 'org-1',
       status: 'active',
       plan: 'enterprise',
     }
     queueTableRows(user, [{ id: 'user-1' }])
-    queueTableRows(member, [{ organizationId: 'org-1' }])
+    queueTableRows(member, [
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     queueTableRows(userStats, [{ creditBalance: '0', currentUsageLimit: null }])
-    queueTableRows(member, [{ organizationId: 'org-1' }])
+    queueTableRows(member, [
+      { organizationId: 'org-1', memberId: 'member-1', role: 'member', kind: 'team' },
+    ])
     mocks.billingSubscriptions = [organizationSubscription]
 
     await expect(

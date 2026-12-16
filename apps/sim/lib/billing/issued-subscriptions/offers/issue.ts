@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, issuedSubscriptionOffer, member, user } from '@sim/db/schema'
+import { foldedEmail, issuedSubscriptionOffer, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { generateSecureToken } from '@sim/security/tokens'
@@ -68,6 +68,7 @@ import type { DbOrTx } from '@/lib/db/types'
 import { INVITATION_EXPIRY_DAYS } from '@/lib/invitations/expiry'
 import { MAX_INVITE_EMAILS } from '@/lib/invitations/limits'
 import { sendEmail } from '@/lib/messaging/email/mailer'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SubscriptionOffers')
 
@@ -509,20 +510,15 @@ export async function reviewSubscriptionOffer(
     .from(user)
     .where(eq(foldedEmail(user.email), normalized.recipientEmail))
     .limit(1)
-  const [membership] = recipient
-    ? await db
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, recipient.id))
-        .limit(1)
-    : []
+  /** Only a team blocks the claim: the claim converts a personal organization in place. */
+  const teamMembership = recipient ? await getUserTeamMembership(recipient.id) : null
   const requiredSeats = 1 + normalized.invitations.length
   return {
     recipientEmail: normalized.recipientEmail,
     kind: terms.kind,
     plan: terms.plan,
     recipientHasAccount: Boolean(recipient),
-    recipientInOrganization: Boolean(membership),
+    recipientInOrganization: Boolean(teamMembership),
     claimExpiresAt: normalized.claimExpiresAt.toISOString(),
     seats: {
       ownerSeats: 1,

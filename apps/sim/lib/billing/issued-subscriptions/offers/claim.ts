@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { foldedEmail, issuedSubscriptionOffer, member, user, workspace } from '@sim/db/schema'
+import { foldedEmail, issuedSubscriptionOffer, user, workspace } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { safeCompare } from '@sim/security/compare'
 import { sha256Hex } from '@sim/security/hash'
@@ -37,7 +37,6 @@ import {
   readSubscriptionOfferSetup,
   type SubscriptionOfferSetup,
 } from '@/lib/billing/issued-subscriptions/offers/setup'
-import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
 import { isSponsorshipIssueEnabled } from '@/lib/billing/sponsorships/stripe-terms'
 import {
   recordSponsoredTeamIssued,
@@ -46,6 +45,8 @@ import {
 } from '@/lib/billing/sponsorships/team-issue'
 import type { DbTransaction } from '@/lib/db/types'
 import { MAX_INVITE_WORKSPACES } from '@/lib/invitations/limits'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
+import { lockPersonalOrganizationForConversionTx } from '@/lib/organizations/personal'
 import {
   createDefaultPersonalWorkspaceInTransaction,
   emitWorkspaceCreatedPlatformEvent,
@@ -197,12 +198,7 @@ async function reviewAcceptance(
       requiredSeats: null,
     }
   }
-  const [membership] = await db
-    .select({ organizationId: member.organizationId })
-    .from(member)
-    .where(eq(member.userId, userId))
-    .limit(1)
-  if (membership) {
+  if (await getUserTeamMembership(userId)) {
     return {
       canAccept: false,
       reason:
@@ -357,6 +353,8 @@ async function startOfferIssue(
     workspaceIds,
     invitations: readOfferInvitations(row),
     membershipSnapshot: null,
+    /** The claim, not the issuing admin, is what converts the claimant's personal organization. */
+    organizationActor: { type: 'user' as const, userId: claimant.userId },
     ...requestedBy,
   }
   if (row.plan !== 'enterprise') {
@@ -460,13 +458,14 @@ export async function acceptSubscriptionOffer(
         }
       }
 
-      await acquireUserBillingIdentityLock(tx, claimant.userId)
-      const [membership] = await tx
-        .select({ organizationId: member.organizationId })
-        .from(member)
-        .where(eq(member.userId, claimant.userId))
-        .limit(1)
-      if (membership) return failure('already-in-organization')
+      /** The personal organization the issue converts is locked before the claimant's identity. */
+      const personalOrganizationId = await lockPersonalOrganizationForConversionTx(
+        tx,
+        claimant.userId
+      )
+      if (await getUserTeamMembership(claimant.userId, tx)) {
+        return failure('already-in-organization')
+      }
 
       if (workspaceIds.length > MAX_ISSUANCE_WORKSPACE_SELECTION) {
         return failure(
@@ -515,6 +514,7 @@ export async function acceptSubscriptionOffer(
         const created = await createDefaultPersonalWorkspaceInTransaction(tx, {
           userId: claimant.userId,
           userName: claimant.userName,
+          personalOrganizationId,
         })
         createdWorkspace = { id: created.id, name: created.name }
         selectedWorkspaceIds = [created.id]

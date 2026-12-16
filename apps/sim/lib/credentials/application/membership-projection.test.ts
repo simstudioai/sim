@@ -9,10 +9,11 @@
  */
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
 import { permissionGroupScopeMock } from '@sim/testing/mocks/permission-group-scope.mock'
 import {
   permissionGroupsResolveMock,
@@ -27,6 +28,7 @@ const { mockList, mockLeave } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 vi.mock('@/lib/permission-groups/resolve.server', () => permissionGroupsResolveMock)
 
@@ -48,7 +50,7 @@ const GOVERNED_WORKSPACE = 'workspace-governed'
 const OPEN_WORKSPACE = 'workspace-open'
 
 const mockGetSession = authMockFns.mockGetSession
-const mockGetUserOrganization = organizationMembershipMockFns.mockGetUserOrganization
+const mockGetUserOrganization = organizationMembershipReadMockFns.mockGetUserOrganization
 const mockGetOrgPermissionConfig =
   permissionGroupsResolveMockFns.mockGetUserPermissionConfigForOrganization
 const mockResolveConfig = permissionGroupScopeMock.resolvePermissionGroupConfig

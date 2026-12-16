@@ -17,10 +17,7 @@ const SCOPE = 'browser-chrome-fixture'
 test('crowded tabs and renderer overlays work with a real native browser page', async ({
   desktop,
 }, testInfo) => {
-  const hook = join(
-    SIM_DIR,
-    'app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session/browser-panel-occlusion.ts'
-  )
+  const hook = join(SIM_DIR, 'lib/browser-agent/panel-occlusion.ts')
   const bundle = await bundleSimFixture(
     {
       source: `import { mountBrowserChromeFixture } from ${JSON.stringify(FIXTURE)};

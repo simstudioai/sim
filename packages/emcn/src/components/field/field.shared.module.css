@@ -1,0 +1,144 @@
+/* Disabled shows only the cursor (L449). */
+.inputFrame:is(:has(.input:disabled), [data-disabled]) {
+  cursor: not-allowed;
+}
+
+/* A label is base text at the regular weight; "(optional)" follows it in muted ink (L223–227). */
+.label {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.optional {
+  color: var(--color-text-muted);
+}
+
+/* The label sits `--gap-icon` above its control, as a section header does (L229). */
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--gap-icon);
+  color: var(--color-text);
+}
+
+.inputFrame {
+  display: grid;
+  min-width: 0;
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+.input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  height: calc(var(--size-control) - 2 * var(--stroke-border));
+  padding-inline: var(--padding-control);
+  background: transparent;
+  color: inherit;
+  text-overflow: ellipsis;
+}
+
+.input[data-masked] {
+  -webkit-text-security: disc;
+}
+
+.autofillDecoys {
+  position: absolute;
+  inset-inline-start: -100vw;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
+}
+
+.inputFrame:not(:has(.input:disabled), [data-disabled]):hover {
+  border-color: var(--color-subtle);
+}
+
+.inputFrame:is(:has(.input[aria-invalid="true"]), [data-invalid]) {
+  border-color: var(--color-destructive);
+}
+
+.error {
+  color: var(--color-destructive);
+}
+
+.hint {
+  color: var(--color-text-muted);
+}
+
+.inputFrame[data-trailing] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--gap-item);
+}
+
+.trailing {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+
+/* A field's reveal and copy sit inside its edge as a row's options button does (L445): 1.5 item gaps
+ * from the frame's outer edge, the frame's border included. */
+.trailing,
+.copyAction {
+  margin-inline-end: calc(var(--inset-control-nested) - var(--stroke-border));
+}
+
+.inputFrame[data-view-only],
+.input[readonly] {
+  cursor: not-allowed;
+}
+
+.inputFrame[data-view-only] {
+  grid-template-areas: "row";
+}
+
+.inputFrame[data-view-only] > .input {
+  grid-area: row;
+  padding-inline-end: calc(var(--size-control) - var(--stroke-border));
+}
+
+.copyAction {
+  display: flex;
+  grid-area: row;
+  align-self: start;
+  justify-self: end;
+  margin-block: calc(var(--inset-control-nested) - var(--stroke-border));
+}
+
+.textareaFrame {
+  block-size: calc(3 * var(--leading-base) + 2 * var(--padding-control));
+}
+
+textarea.input {
+  height: 100%;
+  min-height: 0;
+  padding-block: var(--padding-control);
+}
+
+.textareaFrame[data-default-size="expanded"] {
+  block-size: calc(5 * var(--leading-base) + 2 * var(--padding-control));
+}
+
+.textareaFrame[data-default-size="large"] {
+  block-size: calc(11 * var(--leading-base) + 2 * var(--padding-control));
+}
+.switchField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+  color: var(--color-text);
+}
+.switchField > label {
+  min-inline-size: 0;
+}

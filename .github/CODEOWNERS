@@ -1,7 +1,7 @@
 # Copilot/Mothership chat streaming entrypoints and replay surfaces.
 /apps/sim/app/api/copilot/chat/ @simstudioai/mothership
-/apps/sim/app/api/copilot/confirm/ @simstudioai/mothership
 /apps/sim/app/api/copilot/chats/ @simstudioai/mothership
+/apps/sim/app/api/copilot/confirm/ @simstudioai/mothership
 /apps/sim/app/api/mothership/chat/ @simstudioai/mothership
 /apps/sim/app/api/mothership/chats/ @simstudioai/mothership
 /apps/sim/app/api/mothership/execute/ @simstudioai/mothership
@@ -20,13 +20,21 @@
 /apps/sim/lib/mothership/tools/ @simstudioai/mothership
 /apps/sim/lib/mothership/persistence/ @simstudioai/mothership
 /apps/sim/lib/mothership/resources/ @simstudioai/mothership
+/apps/sim/hooks/queries/mothership-tasks.ts @simstudioai/mothership
 
 # Client-side stream consumption, hydration, and reconnect.
-/apps/sim/app/workspace/*/home/hooks/index.ts @simstudioai/mothership
-/apps/sim/app/workspace/*/home/hooks/use-chat.ts @simstudioai/mothership
-/apps/sim/app/workspace/*/home/hooks/preview/ @simstudioai/mothership
-/apps/sim/app/workspace/*/home/hooks/stream/ @simstudioai/mothership
-/apps/sim/hooks/queries/mothership-tasks.ts @simstudioai/mothership
+/apps/sim/hooks/mothership-chat/use-chat.ts @simstudioai/mothership
+/apps/sim/hooks/mothership-chat/preview/ @simstudioai/mothership
+/apps/sim/hooks/mothership-chat/stream/ @simstudioai/mothership
+/apps/sim/hooks/queries/mothership-chats.ts @simstudioai/mothership
+
+# EMCN is frozen: only the design owner changes the shared design system or its surface snapshot
+# (`bun run check:emcn-surface`). Listed before the dependency rules, which still own package.json.
+/packages/emcn/ @emir-karabeg
+/packages/emcn-platform/ @emir-karabeg
+/packages/emcn-auth/ @emir-karabeg
+/packages/emcn-docs/ @emir-karabeg
+/scripts/emcn-surface.json @emir-karabeg
 
 # Dependency manifests and package-manager config. Any change here — adding,
 # removing, or bumping a dependency, or altering install/security settings —
@@ -37,3 +45,23 @@ package.json @simstudioai/deps
 bun.lock @simstudioai/deps
 **/bun.lock @simstudioai/deps
 bunfig.toml @simstudioai/deps
+
+# The freeze's own guard: the surface check, the package list it reads and the allowlists the
+# Platform checks grant. After the dependency rules, so the design owner's match wins here.
+/scripts/check-emcn-surface.ts @emir-karabeg
+/scripts/emcn-packages.ts @emir-karabeg
+/scripts/platform-allowlists.ts @emir-karabeg
+
+# The frontend rules: the contract, its skill, the checks that enforce it and the hooks that run them.
+# Changing a rule means changing one of these, which the design owner reviews.
+/apps/sim/app/(product)/AGENTS.md @emir-karabeg
+/.agents/skills/implement-platform/ @emir-karabeg
+/.claude/rules/frontend.md @emir-karabeg
+/scripts/check-platform-design.ts @emir-karabeg
+/scripts/check-platform-css.ts @emir-karabeg
+/scripts/platform-source-rules.ts @emir-karabeg
+/scripts/platform-rule-docs.ts @emir-karabeg
+/scripts/platform-variant-usage.ts @emir-karabeg
+/scripts/run-audits.ts @emir-karabeg
+/.husky/ @emir-karabeg
+/biome.json @emir-karabeg

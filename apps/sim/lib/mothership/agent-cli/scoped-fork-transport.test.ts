@@ -17,14 +17,14 @@ vi.mock('@/lib/permission-groups/capability-assertions', () => ({
   assertWorkspaceCapability: vi.fn(),
 }))
 vi.mock('@/lib/workspaces/permissions/utils', () => permissionsMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/authz', () => workspaceForkingAuthzMock)
-vi.mock('@/ee/workspace-forking/lib/lineage/lineage', () => workspaceForkingLineageMock)
+vi.mock('@/lib/workspace-forking/lineage/authz', () => workspaceForkingAuthzMock)
+vi.mock('@/lib/workspace-forking/lineage/lineage', () => workspaceForkingLineageMock)
 
 import { copilotRequestPrincipal } from '@/lib/api/server/routes/copilot-request'
 import { withWorkspaceInvocationScope } from '@/lib/core/application/workspace-invocation-scope'
 import { createScopedCliTransport } from '@/lib/mothership/agent-cli/scoped-transport'
-import { defineForkUseCase } from '@/ee/workspace-forking/application/authorized-fork-use-case'
-import { forkOperations } from '@/ee/workspace-forking/application/operations'
+import { defineForkUseCase } from '@/lib/workspace-forking/application/authorized-fork-use-case'
+import { forkOperations } from '@/lib/workspace-forking/application/operations'
 
 const mocks = {
   ...hoisted,

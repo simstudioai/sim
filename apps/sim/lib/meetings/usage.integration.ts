@@ -256,6 +256,7 @@ describe('billing', () => {
       userId: owner,
       organizationId,
       memberId: membership?.id ?? '',
+      actor: { type: 'user', userId: owner },
       skipBillingLogic: true,
     })
     expect(await usageOf(id)).toHaveLength(1)

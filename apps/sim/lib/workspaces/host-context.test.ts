@@ -137,6 +137,21 @@ describe('getWorkspaceHostContextForViewer', () => {
     expect(mockIsKnowledgeMemberAccessAvailable).not.toHaveBeenCalled()
   })
 
+  it('reads no organization access for a workspace its personal organization does not pay for', async () => {
+    mockCheckWorkspaceAccess.mockResolvedValue(accessibleWorkspace('admin', 'personal-org'))
+    mockGetWorkspaceOwnerSubscriptionAccess.mockResolvedValue({
+      ...OWNER_BILLING,
+      isOrgScoped: false,
+      organizationId: null,
+    })
+
+    const context = await getWorkspaceHostContextForViewer('workspace-1', 'owner-1')
+
+    expect(context?.hostOrganizationId).toBeNull()
+    expect(context?.viewer?.isHostOrganizationMember).toBe(false)
+    expect(mockGetOrganizationSettingsAccess).not.toHaveBeenCalled()
+  })
+
   it('returns null before loading entitlements when the viewer has no access', async () => {
     mockCheckWorkspaceAccess.mockResolvedValue({
       exists: true,

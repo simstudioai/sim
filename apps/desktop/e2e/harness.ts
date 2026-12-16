@@ -505,9 +505,11 @@ export interface SimFixtureBundle {
  */
 export async function bundleSimFixture(
   entry: { file: string } | { source: string },
-  options: Pick<BuildOptions, 'inject' | 'external'> & {
+  options: Pick<BuildOptions, 'inject' | 'external' | 'loader'> & {
     /** More files whose utility classes the stylesheet must include; a `file` entry is added. */
     sources?: string[]
+    /** Styles the fixture with the product stylesheet (`app/(product)`) instead of the legacy one. */
+    product?: boolean
   } = {}
 ): Promise<SimFixtureBundle> {
   const bundle = await build({
@@ -520,6 +522,7 @@ export async function bundleSimFixture(
     jsx: 'automatic',
     external: ['node:async_hooks', ...(options.external ?? [])],
     inject: options.inject,
+    loader: options.loader,
     banner: { js: 'var process={env:{NODE_ENV:"development"},browser:true};' },
     format: 'iife',
     platform: 'browser',
@@ -534,15 +537,17 @@ export async function bundleSimFixture(
     .map((file) => file.text)
     .join('\n')
   const config = await loadPostcssConfig({}, SIM_DIR)
-  const stylesheet = join(SIM_DIR, 'app/_styles/globals.css')
+  const stylesheet = options.product
+    ? join(SIM_DIR, 'app/(product)/_styles/bootstrap.css')
+    : join(SIM_DIR, 'app/_styles/globals.css')
+  const base = options.product
+    ? '@import "./bootstrap.css";\n@import "@sim/emcn-platform/styles/platform.css";'
+    : readFileSync(stylesheet, 'utf8')
   // A fixture's own utility classes are generated too, not only the ones Sim's sources use.
   const scanFixture = [...('file' in entry ? [entry.file] : []), ...(options.sources ?? [])]
     .map((source) => `\n@source ${JSON.stringify(source)};`)
     .join('')
-  const css = await postcss(config.plugins).process(
-    `${readFileSync(stylesheet, 'utf8')}${scanFixture}`,
-    { from: stylesheet }
-  )
+  const css = await postcss(config.plugins).process(`${base}${scanFixture}`, { from: stylesheet })
   return { js, css: `${css.css}\n${importedCss}` }
 }
 

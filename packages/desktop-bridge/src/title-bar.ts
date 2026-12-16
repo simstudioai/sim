@@ -1,6 +1,6 @@
 import type { DesktopPlatform, SimDesktopWindowStateApi } from '@sim/desktop-bridge'
 
-export type DesktopTitleBarMode = 'fullscreen' | 'inset' | null
+type DesktopTitleBarMode = 'fullscreen' | 'inset' | null
 export const DESKTOP_TITLE_BAR_ATTRIBUTE = 'data-sim-desktop-title-bar'
 
 interface TitleBarBridge {
@@ -13,7 +13,7 @@ function supportsDesktopTitleBar(bridge: TitleBarBridge | undefined): boolean {
   return bridge !== undefined && (bridge.platform ?? 'darwin') === 'darwin'
 }
 
-export function applyDesktopTitleBarMode(
+function applyDesktopTitleBarMode(
   root: Pick<HTMLElement, 'removeAttribute' | 'setAttribute'>,
   mode: DesktopTitleBarMode
 ): void {

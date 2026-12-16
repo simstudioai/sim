@@ -24,8 +24,8 @@ export function DesktopTitleBarLane() {
 
 /**
  * Keeps the inset correct across native fullscreen transitions, where the traffic lights
- * disappear and the lane must collapse. Rendered by `AuthShell`; workspace routes retain
- * their existing WorkspaceChrome-owned listener.
+ * disappear and the lane must collapse. Rendered by `AuthShell` and the site pages' title-bar
+ * lane; the product root's `DesktopHost` observes it there.
  */
 export function DesktopTitleBarController() {
   useEffect(() => {

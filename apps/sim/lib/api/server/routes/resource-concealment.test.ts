@@ -226,7 +226,7 @@ const internalPolicies: Array<{
     notFoundMessage: TABLE_NOT_FOUND_MESSAGE,
   },
   {
-    route: 'GET/DELETE /api/table/imports/[importId]',
+    route: 'GET /api/table/imports/[importId]',
     policy: internalTableErrorPolicies.concealImportAuthorization,
     notFoundMessage: 'Table import not found',
   },

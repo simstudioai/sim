@@ -4,6 +4,10 @@ import { count, eq } from 'drizzle-orm'
 import { type AdminUseCaseArgs, defineAdminUseCase } from '@/lib/admin/operation'
 import { setOrganizationUsageLimitAsAdmin } from '@/lib/admin/organization-usage-limit'
 import { adminOrganizationOperations } from '@/lib/admin/organizations/operations'
+import {
+  PERSONAL_ORGANIZATION_BILLING_REFUSAL,
+  requireAdminTeamOrganization,
+} from '@/lib/admin/organizations/personal'
 import { requireAdminOrganization } from '@/lib/admin/records'
 import { USAGE_LEDGER_STATEMENT_TIMEOUT_MS } from '@/lib/billing/constants'
 import { getOrganizationBillingData } from '@/lib/billing/core/organization'
@@ -88,7 +92,7 @@ export const updateAdminOrganizationBilling = defineAdminUseCase(
   adminOrganizationOperations.updateBilling,
   async ({ input }: AdminUseCaseArgs<OrganizationInput & { orgUsageLimit?: number | null }>) => {
     const { organizationId, orgUsageLimit } = input
-    await requireAdminOrganization(organizationId)
+    await requireAdminTeamOrganization(organizationId, PERSONAL_ORGANIZATION_BILLING_REFUSAL)
 
     if (orgUsageLimit === undefined) {
       throw new OrchestrationError('validation', 'No valid fields to update')

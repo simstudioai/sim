@@ -17,9 +17,10 @@ import {
   resourceScopeFromOwner,
 } from '@/lib/core/resource-scope'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { decryptSecret } from '@/lib/core/security/encryption'
+import { decryptSecret, encryptSecret } from '@/lib/core/security/encryption'
 import { getCredentialActorContext } from '@/lib/credentials/access'
 import { AtlassianValidationError } from '@/lib/credentials/atlassian-service-account'
+import { writeWorkspaceEnvValuesTx } from '@/lib/credentials/env-locks'
 import {
   getCredentialCreationWorkspaceContext,
   hasWorkspaceEnvValue,
@@ -39,6 +40,7 @@ import {
   assertWorkloadIdentitySubjectUnclaimed,
   KeylessCredentialRefusedError,
 } from '@/lib/credentials/workload-identity/subject'
+import { invalidateEffectiveDecryptedEnvCache } from '@/lib/environment/utils'
 import { getServiceConfigByProviderId } from '@/lib/oauth'
 import { SLACK_CUSTOM_BOT_PROVIDER_ID } from '@/lib/oauth/types'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
@@ -82,6 +84,8 @@ export interface PerformCreateCredentialParams {
   providerId?: string
   accountId?: string
   envKey?: string
+  /** A new workspace secret's value, written to the workspace's secrets with the credential. */
+  value?: string
   envOwnerUserId?: string
   serviceAccountJson?: string
   apiToken?: string
@@ -257,6 +261,9 @@ export async function createCredentialRecord(
   if (scope.kind === 'organization' && type !== 'oauth' && type !== 'service_account') {
     return failure('Organization connections support OAuth and service accounts', 'validation')
   }
+  if (params.value !== undefined && type !== 'env_workspace') {
+    return failure('value is supported only for a workspace secret', 'validation')
+  }
   const getCreationContext = (executor: DbOrTx, forUpdate = false) =>
     scope.kind === 'workspace'
       ? getCredentialCreationWorkspaceContext({
@@ -293,6 +300,8 @@ export async function createCredentialRecord(
     let resolvedWorkloadIdentitySubject: string | undefined
     let resolvedTokenExpiresAt: Date | null = null
     const extraAuditMetadata: Record<string, unknown> = {}
+    const encryptedValue =
+      params.value === undefined ? null : (await encryptSecret(params.value)).encrypted
 
     if (type === 'oauth') {
       const [accountRow] = await db
@@ -399,6 +408,9 @@ export async function createCredentialRecord(
     })
 
     if (existingCredential) {
+      if (encryptedValue !== null) {
+        return failure('A secret with this name already exists', 'conflict')
+      }
       /**
        * A retried custom-bot create with the SAME pre-generated id is an
        * idempotent replay and falls through to the normal existing-credential
@@ -528,22 +540,34 @@ export async function createCredentialRecord(
       }
       if (!currentContext.canWrite) return failure('Write permission required', 'forbidden')
 
-      /**
-       * A stored value with no credential row predates the credential ACL and belongs to
-       * workspace admins; the insert below would make any writer its secret admin.
-       */
-      if (
-        type === 'env_workspace' &&
-        scope.kind === 'workspace' &&
-        resolvedEnvKey &&
-        !currentContext.canAdmin &&
-        (await hasWorkspaceEnvValue({
-          workspaceId: scope.workspaceId,
-          envKey: resolvedEnvKey,
-          executor: tx,
-        }))
-      ) {
-        return failure('Only a workspace admin can manage this secret', 'forbidden')
+      if (type === 'env_workspace' && scope.kind === 'workspace' && resolvedEnvKey) {
+        if (encryptedValue !== null) {
+          /**
+           * A new secret's value is written before its credential row, so a failed insert rolls
+           * both back. Any stored value under the name refuses the create: setting one replaces
+           * a secret, which is not what creating one means.
+           */
+          const stored = await writeWorkspaceEnvValuesTx(
+            tx,
+            scope.workspaceId,
+            { [resolvedEnvKey]: encryptedValue },
+            { refuseExisting: true, updatedAt: now }
+          )
+          if (!stored) return failure('A secret with this name already exists', 'conflict')
+        } else if (
+          !currentContext.canAdmin &&
+          (await hasWorkspaceEnvValue({
+            workspaceId: scope.workspaceId,
+            envKey: resolvedEnvKey,
+            executor: tx,
+          }))
+        ) {
+          /**
+           * A stored value with no credential row predates the credential ACL and belongs to
+           * workspace admins; the insert below would make any writer its secret admin.
+           */
+          return failure('Only a workspace admin can manage this secret', 'forbidden')
+        }
       }
 
       /**
@@ -625,6 +649,9 @@ export async function createCredentialRecord(
     })
 
     if (!creationResult.success) return creationResult
+    if (encryptedValue !== null && scope.kind === 'workspace') {
+      invalidateEffectiveDecryptedEnvCache({ workspaceId: scope.workspaceId })
+    }
 
     const [created] = await db
       .select()

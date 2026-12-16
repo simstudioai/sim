@@ -16,7 +16,6 @@ import type {
   BrowserFindRequest,
   BrowserFindResult,
   BrowserKnownSession,
-  BrowserOmniboxFocusMode,
   BrowserPageState,
   BrowserPanelAction,
   BrowserPanelAnchor,
@@ -339,9 +338,7 @@ export function sendBrowserPanelAction(
  * retain the fire-and-forget fallback, but callers must not assume completion
  * until a tab-state push arrives in that case.
  */
-export async function openBrowserTab(
-  scopeId = currentBrowserScopeId()
-): Promise<BrowserTabsState | null> {
+async function openBrowserTab(scopeId = currentBrowserScopeId()): Promise<BrowserTabsState | null> {
   const agent = bridge()
   if (!agent) throw new Error('The Sim desktop browser agent is unavailable.')
   if (!agent.openTab) {
@@ -378,18 +375,6 @@ export async function openUrlInNewBrowserTab(
   const state = await openBrowserTab(scopeId)
   sendBrowserPanelAction('navigate', { url }, scopeId)
   return state?.activeTabId ?? null
-}
-
-/**
- * Mirrors a resource-strip reorder into the native tab list, so restore and
- * the agent's tab list keep the strip's order. Older shells keep native order.
- */
-export function reorderBrowserTab(
-  tabId: string,
-  targetIndex: number,
-  scopeId = currentBrowserScopeId()
-): void {
-  bridge()?.reorderTab?.(tabId, targetIndex, scopeId)
 }
 
 /** Mirrors Sim's raw light/dark/system preference into embedded pages. */
@@ -535,18 +520,6 @@ export function loadBrowserSearchSuggestions(query: string): Promise<string[]> {
     bridge()
       ?.getSearchSuggestions?.(query)
       .catch(() => []) ?? Promise.resolve([])
-  )
-}
-
-/** Subscribes to native browser shortcuts that target the renderer omnibox. */
-export function onBrowserOmniboxFocus(
-  callback: (mode: BrowserOmniboxFocusMode) => void,
-  scopeId = currentBrowserScopeId()
-): () => void {
-  return (
-    bridge()?.onFocusOmnibox((mode, eventScopeId) => {
-      if (eventScopeId === scopeId) callback(mode)
-    }) ?? (() => {})
   )
 }
 

@@ -63,6 +63,15 @@ export function liveSearchMemberAccountProvider(type: string) {
   return null
 }
 
+/** Member setup uses the existing saved-credential form for providers without browser OAuth. */
+export function liveSearchSavedMemberProvider(type: string): string | null {
+  if (liveSearchMcpConnector(type)) return null
+  const provider = LIVE_SEARCH_PROVIDER_IDS.find((id) => id === type)
+  if (!provider) return null
+  const definition = LIVE_SEARCH_PROVIDER_CATALOG[provider]
+  return definition.credentialProviderIds.find(isPersonalOrganizationServiceAccount) ?? null
+}
+
 export function getLiveSearchAccessAvailability(
   type: LiveSearchProviderId,
   integrationAvailability: Parameters<typeof getConnectorAccessAvailability>[1],
@@ -96,13 +105,4 @@ export function getLiveSearchAccessAvailability(
             context.availableMcpConnectors?.includes(type) === true)
         : access.members),
   }
-}
-
-/** Member setup uses the existing saved-credential form for providers without browser OAuth. */
-export function liveSearchSavedMemberProvider(type: string): string | null {
-  if (liveSearchMcpConnector(type)) return null
-  const provider = LIVE_SEARCH_PROVIDER_IDS.find((id) => id === type)
-  if (!provider) return null
-  const definition = LIVE_SEARCH_PROVIDER_CATALOG[provider]
-  return definition.credentialProviderIds.find(isPersonalOrganizationServiceAccount) ?? null
 }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { randomInt } from '@sim/utils/random'
 import {
+  chatRoute,
   type ExecutorApp,
   FixtureSim,
   launchAgainst,
@@ -376,7 +377,7 @@ test.describe('terminal cancel', () => {
   ): Promise<ExecutorApp & { deviceId: string }> {
     const app = await launch(desktop, { env })
     const deviceId = await registeredDevice(sim)
-    await app.window.goto(`${sim.origin}/workspace/ws-e2e/chat/${CHAT_PLAIN}`)
+    await app.window.goto(chatRoute(sim, CHAT_PLAIN))
     return { ...app, deviceId }
   }
 

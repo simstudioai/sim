@@ -46,31 +46,6 @@ function hasLocalFilesystem(): boolean {
   return isDesktopApp()
 }
 
-/** True when the shell hosts the embedded agent browser. */
-export function hasBrowserAgent(): boolean {
-  return isDesktopApp()
-}
-
-/** True when the shell can run an interactive local shell for the agent. */
-export function hasTerminal(): boolean {
-  return isDesktopApp()
-}
-
-/** True when the shell exposes device-level desktop preferences. */
-export function hasDesktopSettings(): boolean {
-  return isDesktopApp()
-}
-
-/**
- * True when an internal link must navigate the current view rather than open a
- * second one. The shell has no tab strip, so its window-open policy routes a
- * same-origin `window.open` to a full new Sim window — where a browser would
- * have added a background tab, the desktop app throws up another window.
- */
-export function prefersInPlaceNavigation(): boolean {
-  return isDesktopApp()
-}
-
 /**
  * The device switches for the browser and terminal, cached because the chat UI
  * reads availability synchronously while the shell only answers over async
@@ -119,12 +94,12 @@ export function setDesktopPreferencesSnapshot(preferences: DesktopPreferences): 
 
 /** True when the agent browser is installed and switched on for this device. */
 export function isBrowserAgentEnabled(): boolean {
-  return hasBrowserAgent() && isSurfaceSwitchedOn('browserEnabled')
+  return isDesktopApp() && isSurfaceSwitchedOn('browserEnabled')
 }
 
 /** True when the agent terminal is installed and switched on for this device. */
 export function isTerminalEnabled(): boolean {
-  return hasTerminal() && isSurfaceSwitchedOn('terminalEnabled')
+  return isDesktopApp() && isSurfaceSwitchedOn('terminalEnabled')
 }
 
 /**

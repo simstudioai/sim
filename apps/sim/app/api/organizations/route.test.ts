@@ -1,4 +1,4 @@
-import { member, subscription } from '@sim/db/schema'
+import { subscription } from '@sim/db/schema'
 import {
   auditMock,
   authMockFns,
@@ -11,17 +11,21 @@ import {
   billingPlanHelpersMockFns,
 } from '@sim/testing/mocks/billing-plan-helpers.mock'
 import { billingSubscriptionUtilsMock } from '@sim/testing/mocks/billing-subscription-utils.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
+import {
+  organizationMembershipReadMock,
+  organizationMembershipReadMockFns,
+} from '@sim/testing/mocks/organization-membership-read.mock'
+import { NextRequest } from 'next/server'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
   mockSetActiveOrganizationForCurrentSession,
-  mockCreateOrganizationForTeamPlan,
   mockEnsureOrganizationForTeamSubscription,
   mockAttachOwnedWorkspacesToOrganization,
   WorkspaceOrganizationMembershipConflictError,
 } = vi.hoisted(() => ({
   mockSetActiveOrganizationForCurrentSession: vi.fn().mockResolvedValue(undefined),
-  mockCreateOrganizationForTeamPlan: vi.fn(),
   mockEnsureOrganizationForTeamSubscription: vi.fn(),
   mockAttachOwnedWorkspacesToOrganization: vi.fn().mockResolvedValue(undefined),
   WorkspaceOrganizationMembershipConflictError: class WorkspaceOrganizationMembershipConflictError extends Error {},
@@ -34,14 +38,11 @@ vi.mock('@/lib/auth/active-organization', () => ({
 }))
 
 vi.mock('@/lib/billing/organization', () => ({
-  createOrganizationForTeamPlan: mockCreateOrganizationForTeamPlan,
   ensureOrganizationForTeamSubscription: mockEnsureOrganizationForTeamSubscription,
 }))
 
-vi.mock('@/lib/billing/organizations/create-organization', () => ({
-  OrganizationSlugInvalidError: class OrganizationSlugInvalidError extends Error {},
-  OrganizationSlugTakenError: class OrganizationSlugTakenError extends Error {},
-}))
+vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/organizations/membership-read', () => organizationMembershipReadMock)
 
 /** Mirrors the real predicate, which also admits the `team_*` credit tiers. */
 vi.mock('@/lib/billing/plan-helpers', () => billingPlanHelpersMock)
@@ -50,7 +51,6 @@ vi.mock('@/lib/billing/subscriptions/utils', () => billingSubscriptionUtilsMock)
 
 vi.mock('@/lib/workspaces/organization-workspaces', () => ({
   attachOwnedWorkspacesToOrganization: mockAttachOwnedWorkspacesToOrganization,
-  OrganizationSeatLimitError: class extends Error {},
   WorkspaceOrganizationMembershipConflictError,
 }))
 
@@ -70,20 +70,25 @@ describe('POST /api/organizations', () => {
   })
 
   it('recovers an owner org when the subscription was already moved onto the organization', async () => {
-    mockGetSession.mockResolvedValue(
-      createSession({
+    mockGetSession.mockResolvedValue({
+      ...createSession({
         userId: 'user-1',
         email: 'owner@example.com',
         name: 'Owner',
-      })
-    )
-    queueTableRows(member, [{ organizationId: 'legacy-org-id', role: 'owner' }])
+      }),
+      session: { id: 'session-1' },
+    })
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'legacy-org-id',
+      role: 'owner',
+      kind: 'team',
+    })
     queueTableRows(subscription, [
       { id: 'sub-1', plan: 'team', referenceId: 'legacy-org-id', status: 'active', seats: 5 },
     ])
 
     const response = await POST(
-      new Request('http://localhost/api/organizations', {
+      new NextRequest('http://localhost/api/organizations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'Recovered Org' }),
@@ -101,24 +106,28 @@ describe('POST /api/organizations', () => {
       organizationId: 'legacy-org-id',
       includeArchived: true,
     })
-    expect(mockCreateOrganizationForTeamPlan).not.toHaveBeenCalled()
     expect(mockEnsureOrganizationForTeamSubscription).not.toHaveBeenCalled()
     expect(mockSetActiveOrganizationForCurrentSession).toHaveBeenCalledWith('legacy-org-id')
     expect(auditMock.recordAudit).not.toHaveBeenCalled()
   })
 
   it('still blocks users who are only members of another organization', async () => {
-    mockGetSession.mockResolvedValue(
-      createSession({
+    mockGetSession.mockResolvedValue({
+      ...createSession({
         userId: 'user-1',
         email: 'member@example.com',
         name: 'Member',
-      })
-    )
-    queueTableRows(member, [{ organizationId: 'org-1', role: 'member' }])
+      }),
+      session: { id: 'session-1' },
+    })
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'org-1',
+      role: 'member',
+      kind: 'team',
+    })
 
     const response = await POST(
-      new Request('http://localhost/api/organizations', {
+      new NextRequest('http://localhost/api/organizations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'Blocked Org' }),
@@ -131,7 +140,45 @@ describe('POST /api/organizations', () => {
         'You are already a member of an organization. Leave your current organization before creating a new one.',
     })
     expect(mockEnsureOrganizationForTeamSubscription).not.toHaveBeenCalled()
-    expect(mockCreateOrganizationForTeamPlan).not.toHaveBeenCalled()
     expect(mockAttachOwnedWorkspacesToOrganization).not.toHaveBeenCalled()
+  })
+
+  it('returns a conflict when existing shared workspace members block organization attachment', async () => {
+    mockGetSession.mockResolvedValue({
+      ...createSession({
+        userId: 'user-1',
+        email: 'owner@example.com',
+        name: 'Owner',
+      }),
+      session: { id: 'session-1' },
+    })
+    organizationMembershipReadMockFns.mockGetUserOrganization.mockResolvedValueOnce({
+      organizationId: 'legacy-org-id',
+      role: 'owner',
+      kind: 'team',
+    })
+    queueTableRows(subscription, [
+      { id: 'sub-1', plan: 'team', referenceId: 'legacy-org-id', status: 'active', seats: 5 },
+    ])
+    mockAttachOwnedWorkspacesToOrganization.mockRejectedValueOnce(
+      new WorkspaceOrganizationMembershipConflictError([
+        { userId: 'user-2', organizationId: 'org-2' },
+      ])
+    )
+
+    const response = await POST(
+      new NextRequest('http://localhost/api/organizations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Recovered Org' }),
+      })
+    )
+
+    expect(response.status).toBe(409)
+    await expect(response.json()).resolves.toEqual({
+      error:
+        'One or more members of your existing shared workspaces already belong to another organization. Remove them from those workspaces before converting them to organization-owned workspaces.',
+    })
+    expect(mockSetActiveOrganizationForCurrentSession).not.toHaveBeenCalled()
   })
 })

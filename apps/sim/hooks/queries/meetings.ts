@@ -254,16 +254,16 @@ export function useRenameMeeting(organizationId: string, meetingId: string) {
   })
 }
 
-export function useDeleteMeeting(organizationId: string, meetingId: string) {
+export function useDeleteMeeting(organizationId: string) {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: () =>
+    mutationFn: (meetingId: string) =>
       requestJson(deleteMeetingContract, { params: { id: organizationId, meetingId } }),
-    onSuccess: () => {
+    onSuccess: (_data, meetingId) => {
       client.removeQueries({ queryKey: meetingKeys.detail(organizationId, meetingId) })
       void client.invalidateQueries({ queryKey: meetingKeys.lists(organizationId) })
     },
-    onError: () => recheckAccess(client, organizationId, meetingId),
+    onError: (_error, meetingId) => recheckAccess(client, organizationId, meetingId),
   })
 }
 

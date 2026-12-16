@@ -3,10 +3,10 @@ import { workspace } from '@sim/db/schema'
 import { isOrgAdminRole, resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
 import { eq, inArray } from 'drizzle-orm'
-import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
 import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   resolveVerifiedUserAccessControlContext,
@@ -49,7 +49,7 @@ export async function readInvitationApproval(
   const organizationId = row?.organizationId ?? null
   if (!organizationId) return { organizationId, groupRequires: false, isApprover: false }
   const isApprover = isOrgAdminRole(
-    await readOrganizationRole(userId, organizationId, { executor })
+    await getOrganizationMemberRole(organizationId, userId, executor)
   )
   if (row?.memberUserId) return { organizationId, groupRequires: false, isApprover }
   const { config } = await resolveVerifiedUserAccessControlContext(
@@ -80,7 +80,7 @@ export async function invitationNeedsApproval(
   const { organizationId } = approval
   if (!organizationId || approval.isApprover) return false
   /** Leaving deletes their group memberships, so their own group no longer answers. */
-  if (await readOrganizationRole(inviterId, organizationId, { executor })) return false
+  if (await getOrganizationMemberRole(organizationId, inviterId, executor)) return false
   if (
     (await resolveEffectiveWorkspacePermission(
       inviterId,

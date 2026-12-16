@@ -9,10 +9,7 @@ import { AssistantSearchLevel } from '@/lib/mothership/generated/assistant'
  */
 
 import { createLogger } from '@sim/logger'
-import type {
-  ChatRequestMode,
-  FileAttachmentForApi,
-} from '@/app/workspace/[workspaceId]/home/types'
+import type { ChatRequestMode, FileAttachmentForApi } from '@/lib/mothership/chat/types'
 import type { ChatContext } from '@/stores/panel'
 
 const logger = createLogger('BrowserStorage')
@@ -114,64 +111,6 @@ export const STORAGE_KEYS = {
   MOTHERSHIP_HANDOFF: 'sim_mothership_handoff',
 } as const
 
-/**
- * Specialized utility for managing the landing page prompt
- */
-export class LandingPromptStorage {
-  private static readonly KEY = STORAGE_KEYS.LANDING_PAGE_PROMPT
-
-  /**
-   * Store a prompt from the landing page
-   * @param prompt - The prompt text to store
-   * @returns True if successful, false otherwise
-   */
-  static store(prompt: string): boolean {
-    if (!prompt || prompt.trim().length === 0) {
-      return false
-    }
-
-    const data = {
-      prompt: prompt.trim(),
-      timestamp: Date.now(),
-    }
-
-    return BrowserStorage.setItem(LandingPromptStorage.KEY, data)
-  }
-
-  /**
-   * Retrieve and consume the stored prompt
-   * @param maxAge - Maximum age of the prompt in milliseconds (default: 24 hours)
-   * @returns The stored prompt or null if not found/expired
-   */
-  static consume(maxAge: number = 24 * 60 * 60 * 1000): string | null {
-    const data = BrowserStorage.getItem<{ prompt: string; timestamp: number } | null>(
-      LandingPromptStorage.KEY,
-      null
-    )
-
-    if (!data || !data.prompt || !data.timestamp) {
-      return null
-    }
-
-    const age = Date.now() - data.timestamp
-    if (age > maxAge) {
-      LandingPromptStorage.clear()
-      return null
-    }
-
-    LandingPromptStorage.clear()
-    return data.prompt
-  }
-
-  /**
-   * Clear the stored prompt
-   * @returns True if successful, false otherwise
-   */
-  static clear(): boolean {
-    return BrowserStorage.removeItem(LandingPromptStorage.KEY)
-  }
-}
-
 export interface MothershipHandoff {
   /**
    * Message to auto-send once the home surface mounts. Omit for a chip-only
@@ -207,7 +146,7 @@ interface StoredHandoff extends MothershipHandoff {
  * One-shot handoff that seeds Chat (mothership) when the user is routed to the
  * workspace home from elsewhere in the app. Two shapes share this slot:
  *
- * - **With a message** — auto-sent on mount, e.g. the "Troubleshoot in Chat"
+ * - **With a message** — auto-sent on mount, e.g. the "Troubleshoot in chat"
  *   action on an errored log, which tags the failed run and asks Sim to fix it.
  * - **Chips only** — the highlight-to-chat action on the standalone Files and
  *   Tables pages, which attaches reference chips and sends nothing.

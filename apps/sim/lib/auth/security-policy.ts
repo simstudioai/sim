@@ -1,9 +1,11 @@
 import { db, isPrimaryPoolClient } from '@sim/db'
-import { member } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { eq } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import type { DbOrTx } from '@/lib/db/types'
+import {
+  getUserTeamMembership,
+  UnknownOrganizationRoleError,
+} from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SecurityPolicy')
 
@@ -51,11 +53,11 @@ export function invalidateMembershipCache(userId: string): void {
 }
 
 /**
- * Resolves the org a user belongs to (users belong to at most one org),
- * served from a short TTL cache. Org security policies govern MEMBERS, not
- * just sessions that happen to carry an `activeOrganizationId` — a session
- * created before the user joined an org has none, and without this fallback
- * such sessions would dodge the org's policies.
+ * Resolves the team org a user belongs to, served from a short TTL cache. A user belongs to at
+ * most one organization; a personal one holds no security policy, so it reads as none. Org
+ * security policies govern MEMBERS, not just sessions that happen to carry an
+ * `activeOrganizationId` — a session created before the user joined an org has none, and without
+ * this fallback such sessions would dodge the org's policies.
  */
 export async function getMemberOrganizationId(
   userId: string | null | undefined,
@@ -68,18 +70,14 @@ export async function getMemberOrganizationId(
   if (cached) return cached.organizationId
 
   try {
-    const [row] = await executor
-      .select({ organizationId: member.organizationId })
-      .from(member)
-      .where(eq(member.userId, userId))
-      .limit(1)
-
-    const organizationId = row?.organizationId ?? null
+    const organizationId = (await getUserTeamMembership(userId, executor))?.organizationId ?? null
     if (isPrimaryPoolClient(executor)) {
       membershipCache.set(userId, { organizationId }, { ttl: membershipCacheTtlMs(organizationId) })
     }
     return organizationId
   } catch (error) {
+    /** A role no writer stores is a data fault: refuse rather than drop the organization's policy. */
+    if (error instanceof UnknownOrganizationRoleError) throw error
     logger.error('Failed to resolve org membership; treating session as org-less', {
       userId,
       error,

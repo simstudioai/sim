@@ -1,4 +1,4 @@
-import { Calendar as CalendarIcon } from '@sim/emcn/icons'
+import { Calendar as CalendarIcon } from '@sim/emcn-legacy/icons'
 import { formatDateCellDisplay, storedDateToEditable } from '@sim/table-cells/dates'
 import { CELL_RULES } from '@sim/table-cells/rules'
 import type { ColumnTypeDefinition } from '@/lib/table/column-types/types'

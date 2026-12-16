@@ -16,7 +16,7 @@ import {
 import { deleteWorkspaceContract } from '@/lib/api/contracts/workspaces'
 import { organizationKeys } from '@/hooks/queries/utils/organization-keys'
 import { organizationWorkspaceKeys } from '@/hooks/queries/utils/organization-workspace-keys'
-import { workspaceKeys } from '@/hooks/queries/workspace'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
 
 const ORGANIZATION_WORKSPACE_DIRECTORY_STALE_TIME = 30 * 1000
 const ORGANIZATION_MEMBER_SEARCH_STALE_TIME = 30 * 1000

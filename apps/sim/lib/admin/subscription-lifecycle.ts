@@ -8,7 +8,7 @@ import {
   getSubscriptionBillingPolicy,
   PERIOD_END_CANCEL_REFUSAL,
 } from '@/lib/billing/core/billing-policy'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { requireStripeClient } from '@/lib/billing/stripe-client'
 import { billingPolicy } from '@/lib/billing/subscriptions/policy'
 import { ENTITLED_SUBSCRIPTION_STATUSES } from '@/lib/billing/subscriptions/utils'

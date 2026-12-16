@@ -36,8 +36,8 @@ import {
 } from '@/lib/projects/membership'
 import { getAccountDeletionPlan } from '@/lib/users/account-deletion'
 import { disableUserResources } from '@/lib/workflows/lifecycle'
+import { unlinkForkEdge } from '@/lib/workspace-forking/lineage/unlink'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
-import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 
 const isolated = await vi.hoisted(async () => {
   process.env.ADMIN_API_KEY = 'project-fixture-admin-key'

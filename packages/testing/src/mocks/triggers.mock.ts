@@ -105,5 +105,4 @@ export const triggersMock = {
   getTrigger: triggersMockFns.mockGetTrigger,
   getAllTriggers: triggersMockFns.mockGetAllTriggers,
   isTriggerValid: triggersMockFns.mockIsTriggerValid,
-  buildTriggerSubBlocks: triggersMockFns.mockBuildTriggerSubBlocks,
 }

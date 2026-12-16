@@ -11,9 +11,27 @@ import {
   getMainCSPPolicy,
 } from './lib/core/security/csp'
 
+/**
+ * The value every bundle inlines as `process.env.SIM_PLATFORM_FIXTURES`: `'1'` makes a fixture build,
+ * which renders Platform's example data with no sign-in (`app/(product)/_lib/data/mode.ts`).
+ * Always a string, since Next inlines an `env` entry only when it is set and an unset one would
+ * leave the reads to the server's own environment. A production image never carries example data.
+ */
+function platformFixturesBuildValue(): '1' | '' {
+  if (process.env.SIM_PLATFORM_FIXTURES !== '1') return ''
+  if (isTruthyEnv(env.DOCKER_BUILD)) {
+    throw new Error(
+      'SIM_PLATFORM_FIXTURES=1 builds example data that renders with no sign-in; a production image cannot carry it'
+    )
+  }
+  return '1'
+}
+
 const nextConfig: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
+  /** Inlined into every bundle at build time; a normal build compiles its fixture branches away. */
+  env: { SIM_PLATFORM_FIXTURES: platformFixturesBuildValue() },
   // Safe here since this repo's source is already fully public on GitHub -
   // no additional exposure versus Next's default (disabled to avoid leaking
   // source on the client).
@@ -162,6 +180,8 @@ const nextConfig: NextConfig = {
      */
     useTypeScriptCli: true,
     preloadEntriesOnStart: false,
+    /** The app has several root layouts, so unmatched URLs render `app/global-not-found.tsx`. */
+    globalNotFound: true,
     /**
      * Under Turbopack this is not a no-op: the list feeds
      * `side_effect_free_packages` and is force-appended to `transpiledPackages`,
@@ -210,8 +230,8 @@ const nextConfig: NextConfig = {
     '@t3-oss/env-nextjs',
     '@t3-oss/env-core',
     '@sim/db',
-    '@sim/emcn',
-    '@sim/auth-ui',
+    '@sim/emcn-legacy',
+    '@sim/emcn-auth',
     '@sim/workflow-renderer',
   ],
   async headers() {
@@ -228,11 +248,6 @@ const nextConfig: NextConfig = {
             value: 'public, max-age=86400, stale-while-revalidate=604800',
           },
         ],
-      },
-      {
-        /** Content-hashed artwork that delivered newsletters still load, so its URLs are immutable. */
-        source: '/landing/hero-artwork/:path*',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
         source: '/.well-known/:path*',
@@ -264,7 +279,7 @@ const nextConfig: NextConfig = {
         // popup from its opener, leaving it not reliably script-closable and reporting `closed`
         // for a live window.
         source:
-          '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace|api/tools/drive|oauth-error|oauth/chat-complete).*)',
+          '/((?!_next|_vercel|api|favicon.ico|workspace|o/|api/tools/drive|oauth-error|oauth/chat-complete).*)',
         headers: [
           {
             key: 'Cross-Origin-Opener-Policy',
@@ -280,7 +295,7 @@ const nextConfig: NextConfig = {
         // exemption the marketing segments they share gave them), and the root
         // path (the trailing `|$`), which serves the public website's HTML.
         source:
-          '/((?!_next|_vercel|api|favicon.ico|w/.*|workspace/.*|api/tools/drive|enterprise|knowledge|$).*)',
+          '/((?!_next|_vercel|api|favicon.ico|workspace/.*|o/.*|api/tools/drive|enterprise|knowledge|$).*)',
         headers: [
           {
             key: 'Cross-Origin-Embedder-Policy',
@@ -289,11 +304,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // For main app routes, Google Drive Picker, the OAuth popup pages, and Vercel resources -
-        // use permissive policies. The popup pages match their opener's
-        // value so the two stay in one browsing-context group.
+        // For the app surfaces (workspaces and organizations), Google Drive Picker, the OAuth
+        // popup pages, and Vercel resources - use permissive policies. The popup pages match
+        // their opener's value so the two stay in one browsing-context group.
         source:
-          '/(w/.*|workspace.*|api/tools/drive|oauth-error|oauth/chat-complete|_next/.*|_vercel/.*)',
+          '/(workspace.*|o/.*|api/tools/drive|oauth-error|oauth/chat-complete|_next/.*|_vercel/.*)',
         headers: [
           {
             key: 'Cross-Origin-Embedder-Policy',
@@ -441,14 +456,68 @@ const nextConfig: NextConfig = {
       permanent: true,
     })
 
-    // Legacy chat URL support: the workspace chat route was renamed from
-    // `/workspace/:workspaceId/task/:chatId` to `/workspace/:workspaceId/chat/:chatId`.
-    // Preserve existing bookmarks and deeplinks.
-    redirects.push({
-      source: '/workspace/:workspaceId/task/:chatId',
-      destination: '/workspace/:workspaceId/chat/:chatId',
-      permanent: true,
-    })
+    /**
+     * Workspace and organization URLs that moved with the product surface. Saved links, emails,
+     * and stored content still carry them, so every move is permanent. A move that needs the
+     * workspace's organization resolves in a page after authorizing the viewer
+     * (`lib/navigation/legacy-redirects.ts`); `task/:chatId` reaches that page through `chat`.
+     */
+    redirects.push(
+      {
+        source: '/workspace/:workspaceId/w/:path*',
+        destination: '/workspace/:workspaceId/workflows/:path*',
+        permanent: true,
+      },
+      {
+        source: '/workspace/:workspaceId/task/:chatId',
+        destination: '/workspace/:workspaceId/chat/:chatId',
+        permanent: true,
+      },
+      {
+        source: '/workspace/:workspaceId/files/:fileId/view',
+        destination: '/workspace/:workspaceId/files/:fileId',
+        permanent: true,
+      },
+      {
+        source: '/o/:organizationId/links',
+        destination: '/o/:organizationId/settings/links',
+        permanent: true,
+      },
+      {
+        source: '/o/:organizationId/skills',
+        destination: '/o/:organizationId/connect?tab=skills',
+        permanent: true,
+      },
+      /** The organization's Integrations page is Connect (docs/platform-brief.md L353–355). */
+      {
+        source: '/o/:organizationId/integrations/:path*',
+        destination: '/o/:organizationId/connect/:path*',
+        permanent: true,
+      },
+      /**
+       * Sim Search moved into the command palette: a Search conversation is a chat like any other,
+       * and the Search page itself leads Home.
+       */
+      {
+        source: '/o/:organizationId/search/chat/:chatId',
+        destination: '/o/:organizationId/chat/:chatId',
+        permanent: true,
+      },
+      {
+        source: '/o/:organizationId/search',
+        destination: '/o/:organizationId/home',
+        permanent: true,
+      },
+      {
+        source: '/o/:organizationId/benchmark',
+        destination: '/benchmark?organization=:organizationId',
+        permanent: true,
+      },
+      { source: '/org/:path*', destination: '/home', permanent: true }
+    )
+
+    /** Bare `/o` names no organization, so it resolves like the app entry. */
+    redirects.push({ source: '/o', destination: '/home', permanent: false })
 
     /**
      * Model pages moved to the docs at the same paths, generated from the

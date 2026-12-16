@@ -2,9 +2,10 @@ import type { Principal } from '@sim/auth/principal'
 import { scimConnection } from '@sim/db/schema'
 import { queueTableRows, resetDbChainMock } from '@sim/testing'
 import {
-  organizationMembershipMock,
-  organizationMembershipMockFns,
-} from '@sim/testing/mocks/organization-membership.mock'
+  billingIdentityLockMock,
+  billingIdentityLockMockFns,
+} from '@sim/testing/mocks/billing-identity-lock.mock'
+import { organizationMembershipMock } from '@sim/testing/mocks/organization-membership.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const hoistedMocks = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/ee/scim/lib/projection/reconcile-user', () => ({
   reconcileUsersProjection: hoistedMocks.reconcile,
 }))
@@ -51,7 +53,7 @@ import { toGroupResource } from '@/ee/scim/lib/protocol/resources'
 
 const mocks = {
   ...hoistedMocks,
-  locks: organizationMembershipMockFns.mockAcquireOrganizationMutationLock,
+  locks: billingIdentityLockMockFns.mockAcquireOrganizationMutationLock,
 }
 
 const principal: Principal = {

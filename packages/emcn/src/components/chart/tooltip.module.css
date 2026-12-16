@@ -1,0 +1,28 @@
+.tooltip {
+  display: grid;
+  gap: var(--gap-item);
+  inline-size: max-content;
+  max-inline-size: min(100%, var(--size-menu));
+  padding: calc((var(--size-control) - var(--leading-base)) / 2) var(--padding-control);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popup);
+}
+
+.tooltip > span,
+.detail > span:first-child {
+  color: var(--color-text-muted);
+}
+
+.detail > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+}

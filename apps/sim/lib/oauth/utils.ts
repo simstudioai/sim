@@ -1091,7 +1091,7 @@ for (const [baseProviderId, providerConfig] of Object.entries(OAUTH_PROVIDERS)) 
  * Parse a provider string into its base provider and feature type.
  * Uses the pre-computed mapping from OAUTH_PROVIDERS for accuracy.
  */
-export function parseProvider(provider: OAuthProvider): ProviderConfig {
+export function parseProvider(provider: string): ProviderConfig {
   const mapping = PROVIDER_ID_TO_BASE_PROVIDER[provider]
   if (mapping) {
     return {

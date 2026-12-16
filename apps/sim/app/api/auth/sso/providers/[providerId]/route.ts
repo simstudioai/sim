@@ -6,9 +6,9 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { internalSsoErrorPolicy } from '@/lib/api/server/routes/sso'
-import { ssoProviderOperations, ssoSettingsOperations } from '@/lib/auth/sso/application/operations'
-import { deleteSsoProvider } from '@/lib/auth/sso/application/provider-settings'
-import { setPrimarySsoProvider } from '@/lib/auth/sso/application/set-primary-provider'
+import { ssoProviderOperations, ssoSettingsOperations } from '@/ee/sso/lib/application/operations'
+import { deleteSsoProvider } from '@/ee/sso/lib/application/provider-settings'
+import { setPrimarySsoProvider } from '@/ee/sso/lib/application/set-primary-provider'
 
 export const PATCH = defineInternalJsonRoute({
   contract: setPrimarySsoProviderContract,

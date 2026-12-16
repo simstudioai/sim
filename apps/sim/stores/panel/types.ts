@@ -7,7 +7,7 @@ import type { FileOperationOwner } from '@/lib/mothership/generated/file-owner'
  * Available panel tabs
  */
 
-export type PanelTab = 'copilot' | 'editor' | 'toolbar' | 'code'
+type PanelTab = 'editor' | 'toolbar' | 'code'
 
 /**
  * Panel state interface
@@ -15,12 +15,8 @@ export type PanelTab = 'copilot' | 'editor' | 'toolbar' | 'code'
 export interface PanelState {
   panelWidth: number
   setPanelWidth: (width: number) => void
-  isMobilePanelOpen: boolean
-  setIsMobilePanelOpen: (open: boolean) => void
   activeTab: PanelTab
   setActiveTab: (tab: PanelTab) => void
-  _hasHydrated: boolean
-  setHasHydrated: (hasHydrated: boolean) => void
 }
 
 export interface BrowserTextSelection {

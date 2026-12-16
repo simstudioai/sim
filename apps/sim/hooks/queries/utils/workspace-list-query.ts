@@ -7,7 +7,7 @@ export const WORKSPACE_LIST_STALE_TIME = 30 * 1000
  * only the invite fields are optional on the wire; everything else is
  * guaranteed by the contract schema.
  */
-export function normalizeWorkspace(workspace: Workspace): Workspace {
+function normalizeWorkspace(workspace: Workspace): Workspace {
   return {
     ...workspace,
     inviteMembersEnabled: workspace.inviteMembersEnabled ?? false,

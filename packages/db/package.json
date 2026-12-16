@@ -50,6 +50,14 @@
       "types": "./testing/explain.ts",
       "default": "./testing/explain.ts"
     },
+    "./testing/lock-waits": {
+      "types": "./testing/lock-waits.ts",
+      "default": "./testing/lock-waits.ts"
+    },
+    "./testing/outbox-fixtures": {
+      "types": "./testing/outbox-fixtures.ts",
+      "default": "./testing/outbox-fixtures.ts"
+    },
     "./testing/statements": {
       "types": "./testing/statements.ts",
       "default": "./testing/statements.ts"

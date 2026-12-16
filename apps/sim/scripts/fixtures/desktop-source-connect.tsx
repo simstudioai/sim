@@ -1,13 +1,14 @@
 import { StrictMode, useEffect, useRef, useState } from 'react'
-import { ToastProvider } from '@sim/emcn'
+import { ToastProvider } from '@sim/emcn-legacy'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { isCredentialGroupOAuthFailure } from '@/lib/credential-groups/oauth-completion'
 import { startDesktopSourceBrowser } from '@/lib/desktop/source-browser'
 import { connectDesktopSource } from '@/lib/desktop/source-connect'
-import { CredentialGroupCompletionHandoff } from '@/app/credential-groups/complete/completion-handoff'
-import { SlackCompletion } from '@/app/credential-groups/slack-complete/slack-completion'
-import { SourceCompletion } from '@/app/desktop/connect/source-completion'
+import { ToastSink } from '@/app/_shell/toast-sink'
+import { CredentialGroupCompletionHandoff } from '@/app/(site)/credential-groups/complete/completion-handoff'
+import { SlackCompletion } from '@/app/(site)/credential-groups/slack-complete/slack-completion'
+import { SourceCompletion } from '@/app/(site)/desktop/connect/source-completion'
 import {
   useConnectOrganizationAccount,
   useOrganizationAccounts,
@@ -164,7 +165,7 @@ const content =
     <CredentialGroupCompletionHandoff
       completionId={params.get('completionId')!}
       failure={failure}
-      returnHref={params.has('organizationId') ? '/o/fixture-organization/integrations' : undefined}
+      returnHref={params.has('organizationId') ? '/o/fixture-organization/connect' : undefined}
     />
   ) : location.pathname === '/desktop/connect' ? (
     <BrowserLauncher />
@@ -189,7 +190,10 @@ createRoot(root).render(
         })
       }
     >
-      <ToastProvider>{content}</ToastProvider>
+      <ToastProvider>
+        <ToastSink />
+        {content}
+      </ToastProvider>
     </QueryClientProvider>
   </StrictMode>
 )

@@ -1,16 +1,13 @@
 import { db } from '@sim/db'
-import { foldedEmail, member, user } from '@sim/db/schema'
+import { foldedEmail, member, organization, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq } from 'drizzle-orm'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
 import { resolveOrganizationPlan } from '@/lib/billing/core/subscription'
-import {
-  acquireOrganizationMutationLock,
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import {
@@ -24,6 +21,7 @@ import {
   type WorkspaceInvitationResult,
 } from '@/lib/invitations/workspace-invitations'
 import { quickValidateEmail } from '@/lib/messaging/email/validation'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 
 const logger = createLogger('OrganizationInvitations')
@@ -88,16 +86,28 @@ export async function createOrganizationInvitation({
     })
   }
   const { organizationId } = context
+  const [target] = await db
+    .select({ kind: organization.kind })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+  if (target?.kind === 'personal') {
+    throw new WorkspaceInvitationError({
+      message: 'A personal organization has no members to invite. Start a team to invite people.',
+      status: 403,
+      email: normalizedEmail,
+    })
+  }
   const [invitee] = await db
     .select({ id: user.id })
     .from(user)
     .where(eq(foldedEmail(user.email), normalizedEmail))
     .limit(1)
-  const observedMembership = invitee ? await getUserOrganization(invitee.id) : null
-  if (observedMembership) {
+  const teamMembership = invitee ? await getUserTeamMembership(invitee.id) : null
+  if (teamMembership) {
     throw new WorkspaceInvitationError({
       message:
-        observedMembership.organizationId === organizationId
+        teamMembership.organizationId === organizationId
           ? `${normalizedEmail} is already a member of this organization.`
           : `${normalizedEmail} already belongs to another organization and must leave it before joining.`,
       status: 409,
@@ -139,7 +149,7 @@ export async function createOrganizationInvitation({
           status: 409,
         })
       }
-      if (invitee && (await getUserOrganization(invitee.id, tx))) {
+      if (invitee && (await getUserTeamMembership(invitee.id, tx))) {
         throw new WorkspaceInvitationError({
           message: 'The invitee joined an organization. Refresh and try again.',
           status: 409,

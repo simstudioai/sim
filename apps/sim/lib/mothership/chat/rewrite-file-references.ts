@@ -2,7 +2,7 @@ import { isPlainRecord } from '@sim/utils/object'
 import type { PersistedContentBlock } from '@/lib/api/contracts/copilot-messages'
 import type { PersistedMessage } from '@/lib/mothership/chat/persisted-message'
 import type { MothershipResource } from '@/lib/mothership/resources/types'
-import { rewriteForkContentRefs } from '@/ee/workspace-forking/lib/remap/remap-content-refs'
+import { rewriteForkContentRefs } from '@/lib/workspace-forking/remap/content-refs'
 
 /**
  * Old->new translation tables produced while copying a chat's files

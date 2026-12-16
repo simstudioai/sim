@@ -32,13 +32,13 @@ import {
   listProjects,
   renameProject,
 } from '@/lib/projects/application'
+import { createFork } from '@/lib/workspace-forking/create-fork'
+import { unlinkForkEdge } from '@/lib/workspace-forking/lineage/unlink'
 import { createWorkspaceInTransaction } from '@/lib/workspaces/create'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { detachOrganizationWorkspacesTx } from '@/lib/workspaces/organization-workspaces'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceCreationPolicy } from '@/lib/workspaces/policy'
-import { createFork } from '@/ee/workspace-forking/lib/create-fork'
-import { unlinkForkEdge } from '@/ee/workspace-forking/lib/lineage/unlink'
 
 const isolated = await vi.hoisted(async () => {
   process.env.ADMIN_API_KEY = 'project-fixture-admin-key'
@@ -455,6 +455,7 @@ describe('Project foundation at the database and application boundary', () => {
       })
       await db.update(project).set({ ownerId: f.teammateId }).where(eq(project.id, f.projectId))
       const result = await removeUserFromOrganization({
+        actor: { type: 'system', name: 'Test' },
         userId: f.teammateId,
         organizationId: organizationId,
         memberId,

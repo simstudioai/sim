@@ -7,6 +7,10 @@ on:
         description: Optional comparison commit for a scoped manual check
         type: string
         required: false
+    secrets:
+      SIM_CI_LICENSE_KEY:
+        description: License key the e2e suites' self-hosted enterprise features need
+        required: false
   workflow_dispatch:
     inputs:
       base:
@@ -281,8 +285,9 @@ jobs:
     if: needs.changes.outputs.http == 'true'
     runs-on: ubuntu-24.04
     # Wait 9 + suite 11 + about 4 for setup (p95 1.3), download (p99 1.1) and teardown. Measured:
-    # p95 9.0 min, slowest 13.3 apart from the stalled download.
-    timeout-minutes: 24
+    # p95 9.0 min, slowest 13.3 apart from the stalled download. The organization redesign suite
+    # runs two app phases and keeps its longer bound.
+    timeout-minutes: ${{ matrix.group == 'org-redesign' && 45 || 24 }}
     permissions:
       contents: read
       actions: read
@@ -412,11 +417,17 @@ jobs:
         if: matrix.group == 'scim'
         run: printf '127.0.0.1 scim-e2e.sim.ai\n' | sudo tee -a /etc/hosts
 
+      - name: Map the hosted organization fixture to loopback
+        if: matrix.group == 'org-redesign'
+        run: printf '127.0.0.1 org-redesign.sim.ai\n' | sudo tee -a /etc/hosts
+
       # p95 5.9 min, slowest 8.1, browser installs included.
       # Cut short, it fails the step, so the report and server-log uploads below still run.
       - name: Run end-to-end suites
-        timeout-minutes: 11
+        timeout-minutes: ${{ matrix.group == 'org-redesign' && 40 || 11 }}
         working-directory: apps/sim
+        env:
+          SIM_CI_LICENSE_KEY: ${{ secrets.SIM_CI_LICENSE_KEY }}
         run: bash ../../.github/scripts/http-e2e.sh "${{ matrix.group }}"
 
       - name: Save apt downloads

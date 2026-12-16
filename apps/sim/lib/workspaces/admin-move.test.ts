@@ -9,6 +9,7 @@ import {
 } from '@sim/db/schema'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing'
 import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import {
   billingPayerTransferMock,
   billingPayerTransferMockFns,
@@ -106,6 +107,7 @@ const EMPTY_CREDENTIALS = {
 
 vi.mock('@sim/audit', () => auditMock)
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 vi.mock('@/lib/billing/storage/payer-transfer', () => billingPayerTransferMock)
 vi.mock('@/lib/billing/validation/seat-management', () => ({
   countPendingSeatInvitations,
@@ -147,6 +149,7 @@ const movedWorkspace = {
   ownerEmail: 'workspace-owner@example.com',
   workspaceMode: WORKSPACE_MODE.ORGANIZATION,
   organizationId: 'org-1',
+  organizationKind: 'team',
   billedAccountUserId: 'org-owner',
   archivedAt: null,
 }
@@ -156,6 +159,7 @@ const personalWorkspace = {
   name: 'Personal workspace',
   workspaceMode: WORKSPACE_MODE.PERSONAL,
   organizationId: null,
+  organizationKind: null,
   billedAccountUserId: 'workspace-owner',
   storageUsedBytes: 128,
 }
@@ -235,7 +239,7 @@ describe('classifyWorkspaceMoveState', () => {
         {
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
           organizationId: 'org-1',
-          archivedAt: new Date(),
+          organizationKind: 'team',
         },
         'org-1'
       )
@@ -248,7 +252,7 @@ describe('classifyWorkspaceMoveState', () => {
         {
           workspaceMode: WORKSPACE_MODE.ORGANIZATION,
           organizationId: null,
-          archivedAt: null,
+          organizationKind: null,
         },
         'org-destination'
       )
@@ -259,13 +263,21 @@ describe('classifyWorkspaceMoveState', () => {
     )
   })
 
-  it('keeps archived personal workspaces movable so they cannot dodge organization purview', () => {
-    expect(
+  it('rejects a personal-mode workspace assigned to a team', () => {
+    expect(() =>
       classifyWorkspaceMoveState(
-        { workspaceMode: WORKSPACE_MODE.PERSONAL, organizationId: null, archivedAt: new Date() },
-        'org-1'
+        {
+          workspaceMode: WORKSPACE_MODE.PERSONAL,
+          organizationId: 'org-1',
+          organizationKind: 'team',
+        },
+        'org-destination'
       )
-    ).toBe('move')
+    ).toThrowError(
+      expect.objectContaining<Partial<WorkspaceMoveError>>({
+        code: 'already-organization-workspace',
+      })
+    )
   })
 })
 

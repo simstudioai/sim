@@ -1,0 +1,12 @@
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+}
+
+.position {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}

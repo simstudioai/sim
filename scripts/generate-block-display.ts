@@ -22,7 +22,7 @@
  * template walks return.
  *
  * Icons are emitted as named imports. Every block icon is an export of
- * `@/components/icons` or `@sim/emcn/icons`; an icon from anywhere else fails
+ * `@/components/icons` or `@sim/emcn-legacy/icons`; an icon from anywhere else fails
  * generation, since the artifact could not reference it.
  *
  * Usage:
@@ -46,7 +46,7 @@ const ROOT = resolve(SCRIPT_DIR, '..')
 const GENERATED_DIR = resolve(ROOT, 'apps/sim/blocks/generated')
 const CHECK_MODE = process.argv.includes('--check')
 
-const ICON_MODULES = ['@/components/icons', '@sim/emcn/icons'] as const
+const ICON_MODULES = ['@/components/icons', '@sim/emcn-legacy/icons'] as const
 type IconModule = (typeof ICON_MODULES)[number]
 
 /** Resolves icon components back to the export they were imported from. */
@@ -208,12 +208,12 @@ async function main() {
       import('../apps/sim/blocks/registry-maps'),
       import('../apps/sim/triggers'),
       import('../apps/sim/components/icons'),
-      import('@sim/emcn/icons'),
+      import('@sim/emcn-legacy/icons'),
     ])
   const registry = BLOCK_REGISTRY as Record<string, BlockConfig>
   const moduleExports = {
     '@/components/icons': appIcons,
-    '@sim/emcn/icons': emcnIcons,
+    '@sim/emcn-legacy/icons': emcnIcons,
   } as Record<IconModule, Record<string, unknown>>
 
   const artifacts = [

@@ -91,7 +91,7 @@ export class ComputerUseError extends Error {
 }
 
 /** The macOS privacy permissions Computer Use can ask for. */
-export const COMPUTER_USE_PERMISSIONS = [
+const COMPUTER_USE_PERMISSIONS = [
   'accessibility',
   'screenCapture',
   'reminders',
@@ -131,7 +131,7 @@ interface SimDesktopComputerUseApi {
 }
 
 /** Boolean results preserve compatibility with older installed desktop shells. */
-export type TerminalPasteResult = boolean | 'too-large'
+type TerminalPasteResult = boolean | 'too-large'
 
 const DESKTOP_SCOPE_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
 const PENDING_DESKTOP_SCOPE_PATTERN = /^pending:[A-Za-z0-9_-]{1,128}$/
@@ -564,7 +564,7 @@ interface SimDesktopBrowserImportApi {
 }
 
 /** Why a page could not be continued in another browser. */
-export type BrowserContinueSignInError =
+type BrowserContinueSignInError =
   | 'chrome-not-found'
   | 'unsupported-page'
   | 'launch-failed'
@@ -1122,7 +1122,7 @@ export function isQuickChatShortcut(value: unknown): value is QuickChatShortcut 
   return (QUICK_CHAT_SHORTCUTS as readonly unknown[]).includes(value)
 }
 
-export const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
+const DESKTOP_ZOOM_PERCENTS = [67, 75, 80, 90, 100, 110, 125, 150, 175, 200] as const
 
 export type DesktopZoomPercent = (typeof DESKTOP_ZOOM_PERCENTS)[number]
 
@@ -1337,7 +1337,10 @@ export interface DesktopExecutorDevice {
 
 /** The background executor in the desktop main process. */
 interface SimDesktopExecutorApi {
-  /** Null until the device registers, and whenever Sim reports the executor off. */
+  /**
+   * Null until the device registers, and whenever Sim reports the executor off. Asked while a
+   * registration is due (just after sign-in), it answers once that registration has.
+   */
   getDevice(): Promise<DesktopExecutorDevice | null>
 }
 
@@ -1589,14 +1592,9 @@ export {
 } from './local-files'
 export {
   describeRecording,
+  MEETING_PHASES,
   MEETING_REFUSALS,
-  type MeetingMessage,
   type MeetingRemedy,
 } from './meetings'
-export {
-  applyDesktopTitleBarMode,
-  DESKTOP_TITLE_BAR_ATTRIBUTE,
-  type DesktopTitleBarMode,
-  observeDesktopTitleBar,
-} from './title-bar'
+export { DESKTOP_TITLE_BAR_ATTRIBUTE, observeDesktopTitleBar } from './title-bar'
 export { DESKTOP_UPDATE_ARTIFACTS, type DesktopUpdateArtifacts } from './update-artifacts'

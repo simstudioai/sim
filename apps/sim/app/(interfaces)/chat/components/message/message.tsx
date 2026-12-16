@@ -1,8 +1,9 @@
 'use client'
 
 import { memo, useState } from 'react'
-import { Button, Check, cn, Duplicate, handleKeyboardActivation, Tooltip } from '@sim/emcn'
-import { File as FileIcon, FileText, ImageUp as ImageIcon } from '@sim/emcn/icons'
+import { Button, Check, cn, Duplicate, handleKeyboardActivation, Tooltip } from '@sim/emcn-legacy'
+import { File as FileIcon, FileText, ImageUp as ImageIcon } from '@sim/emcn-legacy/icons'
+import { escapeHtml } from '@sim/utils/string'
 import {
   AgentStreamThinkingChrome,
   AgentStreamToolCallsChrome,
@@ -74,21 +75,6 @@ export function isMessageVisible(message: ChatMessage): boolean {
       message.toolCalls?.length ||
       message.notice
   )
-}
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-} as const
-
-/**
- * Escapes HTML entities so untrusted strings are safe to interpolate into markup.
- */
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] || c)
 }
 
 /**

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Ratchets block mappers that read the operation from their params down to zero, file by file.
+ * Fails when a block mapper reads the operation from its params.
  *
  * A block's `tools.config.params` mapper runs on two paths with different inputs. On the canvas it
  * receives the block's serialized inputs, `operation` included, and no second argument. On a tool
@@ -23,22 +23,15 @@
  * - a destructured `operation` binding that is used. Strip-only destructuring
  *   (`const { operation, ...rest } = params` with `operation` unused) is not a read.
  *
- * - A file whose count rises, or a file that gains its first read, fails.
- * - A file whose count drops fails until the baseline is rewritten, so the baseline only shrinks.
- *
- * Regenerate after fixing mappers: `bun run scripts/check-mapper-operation.ts --update` (it refuses to
- * raise any file's count).
- *
  * Run: `bun run check:mapper-operation`
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from '@typescript/typescript6'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const BLOCKS_DIR = path.join(ROOT, 'apps/sim/blocks/blocks')
-const BASELINE = path.join(ROOT, 'scripts/check-mapper-operation.baseline.json')
 
 type Fn = ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration | ts.MethodDeclaration
 
@@ -350,62 +343,18 @@ function collect(): Record<string, number> {
 
 if (import.meta.main) {
   const current = collect()
-  const init = process.argv.includes('--init')
-  if (!existsSync(BASELINE) && !init) {
-    console.error(
-      `✗ ${path.relative(ROOT, BASELINE)} is missing. Restore it from git; create one only with --update --init.`
-    )
-    process.exit(1)
-  }
-  const baseline: Record<string, number> = existsSync(BASELINE)
-    ? JSON.parse(readFileSync(BASELINE, 'utf8'))
-    : current
-
-  if (process.argv.includes('--update')) {
-    const raised = Object.entries(current).filter(([file, count]) => count > (baseline[file] ?? 0))
-    if (raised.length) {
-      console.error(
-        `✗ Refused to raise the baseline for ${raised.length} file(s); fix them instead:`
-      )
-      for (const [file, count] of raised)
-        console.error(`  ${file}: ${count} (baseline ${baseline[file] ?? 0})`)
-      process.exit(1)
-    }
-    writeFileSync(BASELINE, `${JSON.stringify(current, null, 2)}\n`)
-    const total = Object.values(current).reduce((sum, count) => sum + count, 0)
-    console.log(`Wrote ${Object.keys(current).length} files (${total} reads) to ${BASELINE}`)
-    process.exit(0)
-  }
-
-  const rose: string[] = []
-  const dropped: string[] = []
-  for (const file of new Set([...Object.keys(baseline), ...Object.keys(current)])) {
-    const was = baseline[file] ?? 0
-    const now = current[file] ?? 0
-    if (now > was) rose.push(`  ${file}: ${was} → ${now}`)
-    else if (now < was) dropped.push(`  ${file}: ${was} → ${now}`)
-  }
-
-  if (rose.length) {
+  const files = Object.entries(current)
+  if (files.length > 0) {
     console.error(
       '✗ Block mappers read the operation from params, which is undefined on tool calls:'
     )
-    for (const line of rose) console.error(line)
+    for (const [file, count] of files) console.error(`  ${file}: ${count}`)
     console.error(
       'Read it with `mapperOperation(params, context)` from `@/blocks/utils` (declare the mapper as ' +
         '`(params, context?: BlockToolParamsContext)`), and keep model args in branches that become live ' +
         'with `dedicated ?? toolCallArg(context, params.x)`.'
     )
+    process.exit(1)
   }
-  if (dropped.length) {
-    console.error('✗ Mapper operation reads dropped; shrink the baseline:')
-    for (const line of dropped) console.error(line)
-    console.error('Run: bun run scripts/check-mapper-operation.ts --update')
-  }
-  if (rose.length || dropped.length) process.exit(1)
-
-  const total = Object.values(current).reduce((sum, count) => sum + count, 0)
-  console.log(
-    `✓ Mapper operation reads match the baseline (${total} in ${Object.keys(current).length} files)`
-  )
+  console.log('✓ No block mapper reads the operation from params')
 }

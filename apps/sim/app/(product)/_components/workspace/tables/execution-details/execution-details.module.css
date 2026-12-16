@@ -1,0 +1,39 @@
+.overview,
+.trace {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--ui-content-gap);
+}
+.note {
+  margin: 0;
+  color: var(--ui-secondary);
+}
+
+/* The trace's summary: status, duration, spans and cost, then Jump to error at the end. */
+.traceHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  gap: var(--spacing-4) var(--ui-row-gap);
+  color: var(--ui-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.traceHeaderAction {
+  margin-inline-start: auto;
+}
+
+/*
+ * The span tree on one clock, bounded so the selected span's details stay in reach beneath it. It
+ * scrolls, so it reaches one row inset past the column edge and pads that back for the rows' hover
+ * surfaces.
+ */
+.tree {
+  min-inline-size: 0;
+  max-block-size: var(--spacing-320);
+  margin-inline: calc(-1 * var(--ui-row-inset));
+  padding-inline: var(--ui-row-inset);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

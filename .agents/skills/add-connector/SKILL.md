@@ -405,7 +405,7 @@ export const CONNECTOR_REGISTRY: ConnectorRegistry = {
 } satisfies Record<ConnectorId, ConnectorConfig>
 ```
 
-The `satisfies Record<ConnectorId, ConnectorConfig>` makes type-check fail when the two registries list different ids.
+The `satisfies Record<ConnectorId, ConnectorConfig>` makes type-check fail when the two registries list different ids. `registry.ts` exports `CONNECTOR_META_REGISTRY` (built from `CONNECTOR_METAS`), the `ConnectorId` type, and `getConnectorMeta(id)`.
 
 ## Reference Implementations
 

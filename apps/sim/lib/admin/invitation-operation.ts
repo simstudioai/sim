@@ -1,13 +1,14 @@
 import { AuditAction, AuditResourceType, recordAuditOnce } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, outboxEvent, user, workspace } from '@sim/db/schema'
+import { member, organization, outboxEvent, user, workspace } from '@sim/db/schema'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, count, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { ADMIN_INVITATION_OPERATION_EVENT_TYPE } from '@/lib/admin/invitation-operation-event'
+import { PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL } from '@/lib/admin/organizations/personal'
 import { enterpriseInvitePeoplePayloadSchema } from '@/lib/billing/enterprise-outbox'
 import { ENTERPRISE_INVITE_PEOPLE_EVENT_TYPE } from '@/lib/billing/enterprise-outbox-events'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import {
   deferOutboxHandler,
   enqueueOutboxEvent,
@@ -280,12 +281,17 @@ export async function createAdminInvitationOperation(input: {
     }
 
     const [owner] = await tx
-      .select({ id: user.id })
+      .select({ id: user.id, organizationKind: organization.kind })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
       .where(and(eq(member.organizationId, input.organizationId), eq(member.role, 'owner')))
       .limit(1)
     if (!owner) throw new Error('Organization owner not found')
+    /** A personal organization takes no member but its owner: refused before the batch is queued. */
+    if (owner.organizationKind === 'personal') {
+      throw new Error(PERSONAL_ORGANIZATION_CONFIGURATION_REFUSAL)
+    }
     const selected = await tx
       .select({ id: workspace.id })
       .from(workspace)

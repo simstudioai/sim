@@ -1,0 +1,172 @@
+'use client'
+
+import { ContextMenu, type MenuAction } from '@sim/emcn/menu'
+
+/**
+ * Props for CanvasMenu component
+ */
+interface CanvasMenuProps {
+  isOpen: boolean
+  position: { x: number; y: number }
+  onClose: () => void
+  onUndo: () => void
+  onRedo: () => void
+  onPaste: () => void
+  onAddBlock: () => void
+  /** The shared Auto layout action, with its own guards. */
+  autoLayout: { run: () => unknown; disabled: boolean; disabledReason?: string }
+  onFitToView: () => void
+  onOpenLogs: () => void
+  onOpenSearchReplace: () => void
+  onToggleVariables: () => void
+  onToggleWorkflowLock?: () => void
+  isVariablesOpen?: boolean
+  hasClipboard?: boolean
+  disableEdit?: boolean
+  canAdmin?: boolean
+  canUndo?: boolean
+  canRedo?: boolean
+  /** Whether all blocks in the workflow are locked */
+  allBlocksLocked?: boolean
+  /** Whether the workflow has any blocks */
+  hasBlocks?: boolean
+}
+
+/**
+ * Context menu for the workflow canvas: canvas-level actions when right-clicking empty space. The
+ * legacy rows and enabled rules, without the floating chat's toggle.
+ */
+export function CanvasMenu({
+  isOpen,
+  position,
+  onClose,
+  onUndo,
+  onRedo,
+  onPaste,
+  onAddBlock,
+  autoLayout,
+  onFitToView,
+  onOpenLogs,
+  onOpenSearchReplace,
+  onToggleVariables,
+  onToggleWorkflowLock,
+  isVariablesOpen = false,
+  hasClipboard = false,
+  disableEdit = false,
+  canAdmin = false,
+  canUndo = false,
+  canRedo = false,
+  allBlocksLocked = false,
+  hasBlocks = false,
+}: CanvasMenuProps) {
+  const buildActions = (): MenuAction[] => {
+    const actions: MenuAction[] = [
+      // History actions
+      {
+        id: 'undo',
+        label: 'Undo',
+        disabled: disableEdit || !canUndo,
+        onSelect: () => {
+          onUndo()
+          onClose()
+        },
+      },
+      {
+        id: 'redo',
+        label: 'Redo',
+        disabled: disableEdit || !canRedo,
+        onSelect: () => {
+          onRedo()
+          onClose()
+        },
+      },
+      {
+        id: 'paste',
+        label: 'Paste',
+        disabled: disableEdit || !hasClipboard,
+        onSelect: () => {
+          onPaste()
+          onClose()
+        },
+      },
+      // Edit and creation actions
+      {
+        id: 'add-block',
+        label: 'Add block',
+        separatorBefore: true,
+        disabled: disableEdit,
+        onSelect: () => {
+          onAddBlock()
+          onClose()
+        },
+      },
+      {
+        id: 'auto-layout',
+        label: 'Auto layout',
+        disabled: autoLayout.disabled,
+        disabledReason: autoLayout.disabledReason,
+        onSelect: () => {
+          void autoLayout.run()
+          onClose()
+        },
+      },
+    ]
+    if (canAdmin && onToggleWorkflowLock) {
+      actions.push({
+        id: 'toggle-workflow-lock',
+        label: allBlocksLocked ? 'Unlock workflow' : 'Lock workflow',
+        disabled: !hasBlocks,
+        onSelect: () => {
+          onToggleWorkflowLock()
+          onClose()
+        },
+      })
+    }
+    actions.push(
+      {
+        id: 'fit-to-view',
+        label: 'Fit to view',
+        onSelect: () => {
+          onFitToView()
+          onClose()
+        },
+      },
+      // Navigation actions
+      {
+        id: 'search-replace',
+        label: 'Search and replace',
+        separatorBefore: true,
+        onSelect: () => {
+          onOpenSearchReplace()
+          onClose()
+        },
+      },
+      {
+        id: 'open-logs',
+        label: 'Open logs',
+        onSelect: () => {
+          onOpenLogs()
+          onClose()
+        },
+      },
+      {
+        id: 'toggle-variables',
+        label: isVariablesOpen ? 'Close variables' : 'Open variables',
+        onSelect: () => {
+          onToggleVariables()
+          onClose()
+        },
+      }
+    )
+    return actions
+  }
+
+  return (
+    <ContextMenu
+      label='Canvas actions'
+      point={isOpen ? position : null}
+      onClose={onClose}
+      actions={buildActions}
+    />
+  )
+}

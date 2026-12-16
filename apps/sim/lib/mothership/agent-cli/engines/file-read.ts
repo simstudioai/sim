@@ -5,7 +5,11 @@ import { v2ReadFileTextContract, v2ReadFileTextQuerySchema } from '@/lib/api/con
 import { ContentRefusedError } from '@/lib/core/application'
 import { readOriginalKnowledgeDocument } from '@/lib/knowledge/application/read-original-document'
 import { enginePrincipal } from '@/lib/mothership/agent-cli/engine-principal'
-import { fileReadFailure, readFileVisual } from '@/lib/mothership/agent-cli/engines/file-view'
+import {
+  fileReadFailure,
+  readFileVisual,
+  workspaceChatUploadRead,
+} from '@/lib/mothership/agent-cli/engines/file-view'
 import {
   observeMedia,
   understandableMediaKind,
@@ -26,7 +30,10 @@ import {
   agentCliFail,
   agentCliOk,
 } from '@/lib/mothership/agent-cli/types'
-import { readChatAttachment } from '@/lib/mothership/chat/application/read-attachment'
+import {
+  readChatAttachment,
+  readWorkspaceFileOrChatUpload,
+} from '@/lib/mothership/chat/application/read-attachment'
 import {
   type WorkspaceFileRecord,
   workspaceFileVfsPath,
@@ -48,8 +55,8 @@ export const fileReadCommand: AgentCliEngine = {
       return agentCliFail(
         'files read requires a workspace file reference or absolute sandbox path.'
       )
-    if (!runtime.principal)
-      return agentCliFail('Workspace authentication is unavailable. Retry the read.')
+    const { principal } = runtime
+    if (!principal) return agentCliFail('Workspace authentication is unavailable. Retry the read.')
     for (const key of ['max-bytes', 'offset', 'limit']) {
       if (flags[key] === true) return agentCliFail(`--${key} requires a value.`)
     }
@@ -135,13 +142,25 @@ export const fileReadCommand: AgentCliEngine = {
           { billingAttribution: runtime.billingAttribution, signal: runtime.signal }
         )
       }
-      const file = await resolveWorkspaceFileReference({
-        principal: runtime.principal,
-        operation: fileOperations.readContent,
-        workspaceId: runtime.workspaceId,
-        reference,
-        ...(runtime.chatId !== undefined ? { chatId: runtime.chatId } : {}),
-      })
+      const resolved = await readWorkspaceFileOrChatUpload(
+        () =>
+          resolveWorkspaceFileReference({
+            principal,
+            operation: fileOperations.readContent,
+            workspaceId: runtime.workspaceId,
+            reference,
+            ...(runtime.chatId !== undefined ? { chatId: runtime.chatId } : {}),
+          }),
+        workspaceChatUploadRead(runtime, reference, query.data.maxBytes)
+      )
+      if (resolved.attachment)
+        return observePrivateFile(
+          { ...resolved.attachment, path: reference, source: 'upload' },
+          flags,
+          query.data,
+          runtime
+        )
+      const { file } = resolved
       runtime.signal?.throwIfAborted()
       const type = observedMediaType(file.type, file.name)
       if (visual || (!textRange && isDefaultVisualMediaType(type))) {
@@ -188,7 +207,6 @@ export const fileReadCommand: AgentCliEngine = {
         type: file.type,
       }
       const mediaKind = understandableMediaKind(type)
-      const principal = runtime.principal
       const media = mediaKind
         ? await observeMedia(
             {

@@ -277,6 +277,12 @@ interface WorkerInfo {
   retiring: boolean
 }
 
+/**
+ * A worker that cannot start in this runtime at all, such as one whose native module fails to load.
+ * Respawning cannot help, so the executions waiting on it fail instead of waiting out the queue.
+ */
+class WorkerUnavailableError extends Error {}
+
 interface QueuedExecution {
   id: number
   ownerKey: string
@@ -485,13 +491,15 @@ function scheduleSpawnRetry() {
   )
 }
 
-function unavailableResult(): IsolatedVMExecutionResult {
+const HOST_UNAVAILABLE_MESSAGE =
+  'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.'
+
+function unavailableResult(message = HOST_UNAVAILABLE_MESSAGE): IsolatedVMExecutionResult {
   return {
     result: null,
     stdout: '',
     error: {
-      message:
-        'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.',
+      message,
       name: 'Error',
       isSystemError: true,
     },
@@ -510,13 +518,14 @@ function markTargetUnavailable(error: unknown) {
   if (!hasLiveWorker()) failQueuedExecutions()
 }
 
-function failQueuedExecutions() {
+/** Settles every queued execution as a system error, by default that the host is unreachable. */
+function failQueuedExecutions(message?: string) {
   for (const queueId of [...queueNodes.keys()]) {
     const queued = removeQueuedExecutionById(queueId)
     if (!queued) continue
     clearTimeout(queued.queueTimeout)
     queued.state.queueId = undefined
-    queued.resolve(unavailableResult())
+    queued.resolve(unavailableResult(message))
   }
 }
 
@@ -1508,7 +1517,9 @@ function spawnWorker(): Promise<WorkerInfo> {
             if (!settleSpawnInProgress()) return
 
             let errorMessage = proc.exitReason ?? 'Worker process exited unexpectedly'
-            if (stderrData.includes('isolated_vm') || stderrData.includes('MODULE_NOT_FOUND')) {
+            const moduleFailed =
+              stderrData.includes('isolated_vm') || stderrData.includes('MODULE_NOT_FOUND')
+            if (moduleFailed) {
               errorMessage =
                 'Code execution requires the isolated-vm native module which failed to load. ' +
                 'This usually means the module needs to be rebuilt for your Node.js version. ' +
@@ -1519,7 +1530,9 @@ function spawnWorker(): Promise<WorkerInfo> {
               logger.error('Worker process failed', { stderr: stderrData, workerId })
             }
 
-            reject(new Error(errorMessage))
+            reject(
+              moduleFailed ? new WorkerUnavailableError(errorMessage) : new Error(errorMessage)
+            )
             return
           }
 
@@ -1890,6 +1903,10 @@ function drainQueue() {
           })
           .catch((err) => {
             logger.error('Failed to spawn worker during drain', { err })
+            if (err instanceof WorkerUnavailableError && !hasLiveWorker()) {
+              failQueuedExecutions(err.message)
+              return
+            }
             scheduleDrainRetry()
           })
       }

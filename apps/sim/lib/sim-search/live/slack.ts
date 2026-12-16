@@ -32,7 +32,7 @@ import {
   type NativePage,
   type NativeSearchInput,
 } from '@/lib/sim-search/live/types'
-import { formatFileSize } from '@/lib/uploads/utils/file'
+import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import { fileBrowserTypeLabel } from '@/lib/workspace-files/browser'
 

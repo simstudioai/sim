@@ -1,6 +1,6 @@
 'use client'
 
-import { AuthTextLink } from '@sim/auth-ui'
+import { AuthTextLink } from '@sim/emcn-auth/text-link'
 import { SIM_SUPPORT_EMAIL } from '@sim/utils/site'
 
 export function SupportFooter() {

@@ -80,8 +80,6 @@ export interface ClientCredentialAccountField {
    * without them would silently not appear.
    */
   options?: ReadonlyArray<ClientCredentialAccountOption>
-  /** Always-visible guidance, for a field whose value is not self-explanatory. */
-  hint?: string
   /** Soft-format hint shown while the current value doesn't match `hintPattern`. */
   hintPattern?: RegExp
   hintMessage?: string
@@ -126,6 +124,11 @@ export interface ClientCredentialAccountDescriptor {
    * without an `orgId` field puts its guidance in a field `hint` instead.
    */
   helpText?: string
+  /**
+   * What the provider needs before the credential can work that no field can say, shown as the
+   * setup dialog's description.
+   */
+  setupNote?: string
 }
 
 export const ZOOM_SERVICE_ACCOUNT_PROVIDER_ID = 'zoom-service-account' as const
@@ -656,7 +659,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Create the API client in Jamf Pro under Settings > System > API roles and clients.',
       },
       {
         id: 'clientSecret',
@@ -679,7 +681,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Create a client credentials app in the ZoomInfo Developer Portal. Its integration user and scopes apply to every call.',
       },
       {
         id: 'clientSecret',
@@ -710,7 +711,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Use an API client with the client credentials grant, or a personal access token.',
       },
       {
         id: 'clientSecret',
@@ -734,21 +734,18 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         placeholder: 'Select a site',
         secret: false,
         options: DATADOG_SITES.map((site) => ({ value: site, label: DATADOG_SITE_LABELS[site] })),
-        hint: 'The site in the address you sign in to Datadog with.',
       },
       {
         id: 'clientId',
         label: 'API key',
         placeholder: 'Paste the API key',
         secret: true,
-        hint: 'Create keys in Datadog under Organization Settings > API Keys and Application Keys.',
       },
       {
         id: 'clientSecret',
         label: 'Application key',
         placeholder: 'Paste the application key',
         secret: true,
-        hint: 'Workflows act with this key and its scopes. Datadog checks it on the first request that needs it.',
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/datadog',
@@ -765,14 +762,12 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         // The Falcon console names each cloud by its id in upper case (US-1, US-GOV-1).
         options: CROWDSTRIKE_CLOUDS.map((cloud) => ({ value: cloud, label: cloud.toUpperCase() })),
-        hint: 'The Falcon cloud your console signs in to.',
       },
       {
         id: 'clientId',
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Create the API client in Falcon under Support and resources > API clients and keys, with the scopes your workflows need.',
       },
       {
         id: 'clientSecret',
@@ -799,14 +794,13 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
     fields: [
       {
         id: 'dataCenter',
-        label: 'Environment',
-        placeholder: 'Select an environment',
+        label: 'Integration key environment',
+        placeholder: 'Select where the integration key was created',
         secret: false,
         options: (Object.keys(DOCUSIGN_ENVIRONMENTS) as DocuSignEnvironment[]).map((id) => ({
           value: id,
           label: DOCUSIGN_ENVIRONMENTS[id].label,
         })),
-        hint: 'Where the integration key was created. Keys start in the developer environment until they go live.',
       },
       {
         id: 'clientId',
@@ -825,7 +819,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         hintPattern: DOCUSIGN_GUID_REGEX,
         hintNormalize: (value) => value.trim(),
         hintMessage: 'Expected the User ID GUID from Apps and Keys, not an email address.',
-        hint: 'Every call runs as this user, with their DocuSign permissions.',
       },
       {
         id: 'privateKey',
@@ -890,7 +883,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [ZENDESK_AUTH_METHODS.clientCredentials],
-        hint: 'Create a confidential OAuth client in Admin Center under Apps and integrations > APIs > OAuth Clients.',
       },
       {
         id: 'clientSecret',
@@ -908,7 +900,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         optional: true,
         requiredForAuthMethods: [ZENDESK_AUTH_METHODS.clientCredentials],
         options: ZENDESK_SCOPE_OPTIONS,
-        hint: 'Every call runs as the user the OAuth client belongs to, with that user’s Zendesk role.',
       },
       {
         id: 'username',
@@ -917,7 +908,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [ZENDESK_AUTH_METHODS.apiToken],
-        hint: 'Every call runs as this agent or admin, with their Zendesk role.',
       },
       {
         id: 'apiToken',
@@ -926,7 +916,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: true,
         optional: true,
         requiredForAuthMethods: [ZENDESK_AUTH_METHODS.apiToken],
-        hint: 'Zendesk has deprecated API tokens in favor of OAuth. Use an OAuth client unless you cannot create one.',
       },
     ],
     defaultAuthMethod: ZENDESK_AUTH_METHODS.clientCredentials,
@@ -948,7 +937,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
           value: platform.id,
           label: `${platform.label} (${platform.gateway})`,
         })),
-        hint: 'The Qualys platform your subscription is on, listed at qualys.com/platform-identification.',
       },
       {
         id: 'authMethod',
@@ -960,7 +948,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
           { value: QUALYS_AUTH_METHODS.apiClient, label: 'API client' },
           { value: QUALYS_AUTH_METHODS.password, label: 'Username and password' },
         ],
-        hint: 'Every call runs as one Qualys user with API access. That user must not sign in through SAML SSO, since Qualys refuses API calls from SSO users. Username and password reads Patch Management and asset inventory only; vulnerability and host reads need an API client.',
       },
       {
         id: 'clientId',
@@ -969,7 +956,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         requiredForAuthMethods: [QUALYS_AUTH_METHODS.apiClient],
-        hint: 'The Qualys user creates a user-level API client under My Profile > Auth ID Client Management. Token-based authentication must be enabled for the subscription first.',
       },
       {
         id: 'username',
@@ -985,12 +971,13 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         placeholder: 'Paste the client secret or password',
         secret: true,
         preserveWhitespace: true,
-        hint: 'The API client’s secret, or the user’s password when signing in with a username.',
       },
     ],
     defaultAuthMethod: QUALYS_AUTH_METHODS.apiClient,
     docsUrl:
       'https://docs.qualys.com/en/pm/api/mergedProjects/oauth_idp/oauth_ui/generate_authentication_token.htm',
+    setupNote:
+      'Use a Qualys user with API access who does not sign in through SAML SSO. An API client needs token-based authentication on for the subscription; a username and password reads Patch Management and assets only',
   },
   [RAMP_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: RAMP_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1042,7 +1029,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'Client ID',
         placeholder: 'Paste the client ID',
         secret: false,
-        hint: 'Create a Server-to-Server app in the APS developer portal (aps.autodesk.com > Applications).',
       },
       {
         id: 'clientSecret',
@@ -1056,7 +1042,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         placeholder: 'Select permissions',
         secret: false,
         options: AUTODESK_APP_SCOPE_OPTIONS,
-        hint: 'Workflows act as the app, not a person. For ACC and BIM 360 data, an account admin must add the client ID under Account Admin > Custom Integrations.',
       },
       {
         id: 'dataCenter',
@@ -1068,11 +1053,12 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
           value: region,
           label: `${AUTODESK_REGION_LABELS[region]} (${region})`,
         })),
-        hint: 'The data center your Autodesk account stores projects in. A block can override it.',
       },
     ],
     docsUrl:
       'https://aps.autodesk.com/en/docs/oauth/v2/developers_guide/App-types/Machine-to-machine/',
+    setupNote:
+      'For ACC and BIM 360 data, ask an account admin to add this client ID under Custom Integrations',
   },
   [HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID]: {
     providerId: HELPSCOUT_SERVICE_ACCOUNT_PROVIDER_ID,
@@ -1084,7 +1070,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'App ID',
         placeholder: 'Paste the App ID',
         secret: false,
-        hint: 'Create the app in Help Scout under Your Profile > My Apps.',
       },
       {
         id: 'clientSecret',
@@ -1144,7 +1129,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         label: 'API key',
         placeholder: 'Paste the API key',
         secret: true,
-        hint: 'In Fivetran, click your username, then API Key > Generate API key. The key acts with your Fivetran permissions.',
       },
       {
         id: 'clientSecret',
@@ -1250,7 +1234,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         requiredForAuthMethods: ['jwt_bearer'],
         hintPattern: SALESFORCE_PRIVATE_KEY_REGEX,
         hintMessage: 'Expected a PEM private key (server.key), not the certificate.',
-        hint: 'Must match the certificate uploaded to the app.',
       },
       {
         id: 'username',
@@ -1314,7 +1297,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         optional: true,
         options: ZOHO_DESK_DATA_CENTER_OPTIONS,
-        hint: 'The region your Zoho account signs in to. New credentials default to the United States.',
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/zoho-desk-service-account',
@@ -1356,7 +1338,6 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         multiline: true,
         hintPattern: /-----BEGIN (?:EC |RSA )?PRIVATE KEY-----/,
         hintMessage: 'Expected the PEM private key paired with the uploaded certificate.',
-        hint: 'Must match the certificate mapping in this NetSuite account and environment.',
       },
     ],
     docsUrl: 'https://docs.sim.ai/integrations/netsuite-service-account',
@@ -1375,14 +1356,12 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         hintPattern: /^https:\/\//,
         hintMessage: 'Expected the HTTPS REST base URL for one Oracle EPM environment.',
-        hint: 'Enter the HTTPS base URL for your environment without /epmcloud or an API endpoint path. Include a gateway prefix only if your deployment requires it.',
       },
       {
         id: 'clientId',
-        label: 'Integration username',
+        label: 'Integration username (no MFA)',
         placeholder: 'integration.user@example.com',
         secret: false,
-        hint: 'Basic authentication requires a user without MFA. Credentials are checked on the first product request.',
       },
       {
         id: 'clientSecret',
@@ -1456,11 +1435,10 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'clientId',
         label: 'Client ID',
-        placeholder: 'Enter the application client ID',
+        placeholder: 'Enter the client ID of a Developer Console backend service',
         secret: false,
         optional: true,
         requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.clientCredentials],
-        hint: 'In Developer Console, create a backend service that uses application permissions. Its service user starts with no access, so grant it what your workflows need.',
       },
       {
         id: 'clientSecret',
@@ -1473,11 +1451,10 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
       {
         id: 'apiToken',
         label: 'Personal token',
-        placeholder: 'Enter your Foundry token',
+        placeholder: 'Enter a token from Account > Settings > Tokens',
         secret: true,
         optional: true,
         requiredForAuthMethods: [FOUNDRY_AUTH_METHODS.userToken],
-        hint: 'Create one in Foundry under Account > Settings > Tokens. Every call acts as you, with all of your access, until the token expires. Palantir advises against personal tokens in production.',
       },
     ],
     defaultAuthMethod: FOUNDRY_AUTH_METHODS.clientCredentials,
@@ -1495,14 +1472,12 @@ export const CLIENT_CREDENTIAL_ACCOUNT_DESCRIPTORS: Record<
         secret: false,
         hintPattern: /^https:\/\//i,
         hintMessage: 'Expected the HTTPS URL of your P6 EPPM web services.',
-        hint: 'The address your P6 web services are deployed at, usually ending in /p6ws. It must be reachable from Sim over https.',
       },
       {
         id: 'clientId',
         label: 'Database name',
         placeholder: 'PMDB',
         secret: false,
-        hint: 'The P6 database to sign in to, as listed on the P6 sign-in page or by your P6 administrator.',
       },
       {
         id: 'username',

@@ -1,0 +1,94 @@
+/* Every value is a registry token (styles/system.css). */
+
+/* Every widget is one height (--size-widget), so neighbors line up; a list scrolls inside it. */
+.widget {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  block-size: var(--size-widget);
+  gap: var(--gap-icon);
+}
+.widget > :last-child {
+  min-block-size: 0;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  padding-inline: var(--padding-control);
+}
+
+/* Title over figure, `--gap-item` apart (L231). */
+.heading {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.title,
+.figure,
+.prompt {
+  margin: 0;
+}
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  min-block-size: var(--size-control);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-icon);
+}
+.icon > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.figure {
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-xl) / var(--leading-xl) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+
+/* The action sits on the title line; its button overhangs the line rather than adding height. */
+.action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--size-control);
+}
+
+/* The connect screen: a section of muted text over its options, centered on both axes with its rows
+ * and columns the same gap apart, filling the widget's body (L331). */
+.connect {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-icon);
+  padding: var(--padding-dialog);
+  text-align: center;
+}
+/* In a widget the connect screen is a bordered box, so a source not yet connected still fills the
+ * widget's body as its content would. */
+.widget > .connect {
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+}
+.prompt {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap-icon);
+}

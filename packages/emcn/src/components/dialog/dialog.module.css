@@ -1,0 +1,154 @@
+/* Every value is a registry token (styles/system.css) except the command palette's, held for its own pass. */
+
+.progress,
+.description {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+
+.modalBody,
+.heading,
+.modalLayout {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.modal {
+  position: fixed;
+  text-align: start;
+  inset: 0;
+  width: min(var(--size-dialog), calc(100% - 2 * var(--padding-dialog)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--padding-dialog));
+  margin: auto;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-dialog);
+  color: var(--color-text);
+}
+
+.modal::backdrop {
+  background: var(--color-scrim);
+}
+
+/* A tabbed dialog keeps its top edge, so a taller or shorter tab never moves the tabs under the pointer. */
+.modal:has(.modalBody [role="tablist"]) {
+  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
+  margin-block: var(--padding-page-block) auto;
+}
+
+.modal:has(.modalBody [role="tablist"]) .modalLayout {
+  max-height: calc(100dvh - var(--padding-page-block) - var(--padding-dialog));
+}
+
+.modalLayout {
+  max-height: calc(100dvh - 2 * var(--padding-dialog));
+  padding: var(--padding-dialog);
+  overflow-y: auto;
+  gap: var(--gap-form);
+}
+
+.modalHeader,
+.modalFooter {
+  display: flex;
+}
+
+.modalHeader {
+  align-items: flex-start;
+  gap: var(--gap-icon);
+}
+
+/* Title over description, `--gap-item` apart (L231). */
+.heading {
+  flex: 1;
+  gap: var(--gap-item);
+}
+.heading > * {
+  margin: 0;
+}
+.title {
+  display: flex;
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--color-text);
+  font: var(--font-weight-medium) var(--text-lg) / var(--leading-lg) var(--font-sans);
+  letter-spacing: var(--tracking-tight);
+}
+
+.modalBody {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--gap-form);
+}
+
+.modalBody[hidden],
+.modalBody:empty {
+  display: none;
+}
+
+.modalFooter {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--gap-item);
+}
+
+.progress {
+  flex: 1;
+}
+
+.footerStart {
+  margin-inline-end: auto;
+}
+
+.footerEnd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap-item);
+  margin-inline-start: auto;
+}
+
+.progress ~ .footerEnd button:last-child {
+  min-width: min(100%, var(--width-sm));
+}
+
+@media (pointer: coarse) {
+  .modalFooter button,
+  .modalHeader button {
+    position: relative;
+  }
+}
+
+@media (pointer: coarse) {
+  .modalFooter button::after,
+  .modalHeader button::after {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: max(100%, var(--size-touch));
+    height: max(100%, var(--size-touch));
+    content: "";
+  }
+}
+
+.modal[data-presentation="command"] {
+  inline-size: min(var(--size-reading), calc(100% - 2 * var(--padding-dialog)));
+  overflow: clip;
+}
+.modal[data-presentation="command"] .modalLayout {
+  padding: 0;
+  gap: 0;
+}
+
+.error {
+  color: var(--color-destructive);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}

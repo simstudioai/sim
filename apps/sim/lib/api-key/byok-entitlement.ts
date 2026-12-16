@@ -1,4 +1,5 @@
 import { LRUCache } from 'lru-cache'
+import { isTeamOrganization } from '@/lib/billing/core/payer-organization'
 import { resolveOrganizationPlan } from '@/lib/billing/core/subscription'
 import { coalesceLocally } from '@/lib/concurrency/singleflight'
 import { isHosted } from '@/lib/core/config/env-flags'
@@ -38,7 +39,11 @@ const entitlementCache = new LRUCache<string, boolean>({
  * {@link isOrganizationBYOKEntitledCached} instead.
  */
 export async function isOrganizationBYOKEntitled(organizationId: string): Promise<boolean> {
-  return isHosted && (await resolveOrganizationPlan(organizationId))
+  return (
+    isHosted &&
+    (await isTeamOrganization(organizationId)) &&
+    (await resolveOrganizationPlan(organizationId))
+  )
 }
 
 /**
@@ -77,8 +82,11 @@ export async function isOrganizationBYOKEntitledCached(organizationId: string): 
    * outage distinguishable, since the resolver otherwise maps a failed read to
    * `false` exactly like a real lapse.
    */
-  const entitled = await coalesceLocally(`byok-entitlement:${organizationId}`, () =>
-    resolveOrganizationPlan(organizationId, { onError: 'throw' })
+  const entitled = await coalesceLocally(
+    `byok-entitlement:${organizationId}`,
+    async () =>
+      (await isTeamOrganization(organizationId)) &&
+      (await resolveOrganizationPlan(organizationId, { onError: 'throw' }))
   )
   entitlementCache.set(organizationId, entitled)
   return entitled

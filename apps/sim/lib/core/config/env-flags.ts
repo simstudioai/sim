@@ -3,8 +3,13 @@
  * config-boundary dependencies use workspace packages or relative imports.
  */
 
+import { LICENSED_FEATURES, verifyLicenseKey } from '@sim/deployment-config/ee/license-key'
+import { LICENSE_PUBLIC_KEYS } from '@sim/deployment-config/ee/license-public-keys'
 import {
+  ENTERPRISE_FEATURE_KEYS,
+  ENTERPRISE_FEATURES,
   ENTERPRISE_MASTER_ENV_VAR,
+  type EnterpriseFeature,
   type EnterpriseFeatureState,
   isEnterpriseFeatureConfigured,
   resolveEnterpriseFeatures,
@@ -88,13 +93,6 @@ export const isHosted = forceHosted || isSimHostedHostname(appHostname)
  * `useState`/`useEffect` would render chat surfaces before removing them.
  */
 export const isChatEnabled = !isTruthyEnv(getEnv('NEXT_PUBLIC_CHAT_DISABLED'))
-
-/**
- * Forces the sidebar service-status notice into its critical preview state.
- * This is an explicit testing override; when unset, hosted deployments read
- * the live status page and other deployments do not mount the notice.
- */
-export const isStatusNoticePreviewEnabled = isTruthyEnv(getEnv('NEXT_PUBLIC_STATUS_NOTICE_PREVIEW'))
 
 /**
  * Holds tools the catalog marks `requiresApproval` — shell commands, workflow
@@ -323,13 +321,56 @@ export const isSlackExtendedScopesEnabled = resolveServerSwitch(
 export const isTriggerDevEnabled = isTruthyEnv(env.TRIGGER_DEV_ENABLED)
 
 /**
+ * The deployment's Sim Enterprise license, checked once at load on the server
+ * (see `@sim/deployment-config/ee/license-key`). Self-hosted, a licensed feature runs only when
+ * this key grants it; its own flag can then switch it off but never on, and
+ * `ENTERPRISE_ENABLED` no longer reaches it. The browser cannot check the key:
+ * it learns the result through the deployment shape.
+ */
+const deploymentLicense =
+  typeof window === 'undefined' && env.SIM_LICENSE_KEY
+    ? verifyLicenseKey(env.SIM_LICENSE_KEY, LICENSE_PUBLIC_KEYS, new Date())
+    : null
+
+/** The license checked at load, for startup to report; `null` when no key is set. */
+export function getDeploymentLicense() {
+  return deploymentLicense
+}
+
+const licensedFeatures: ReadonlySet<string> = new Set(
+  deploymentLicense?.valid ? deploymentLicense.claims.features : []
+)
+
+const LICENSED_ENTERPRISE_FEATURES: ReadonlySet<string> = new Set(LICENSED_FEATURES)
+
+/** Each licensed enterprise feature, keyed by the server variable that sets it. */
+const LICENSED_FEATURE_BY_ENV_VAR: ReadonlyMap<string, EnterpriseFeature> = new Map(
+  ENTERPRISE_FEATURE_KEYS.filter((feature) => LICENSED_ENTERPRISE_FEATURES.has(feature)).map(
+    (feature) => [ENTERPRISE_FEATURES[feature].envVar, feature]
+  )
+)
+
+/**
+ * Reads one enterprise feature's own flag on the server. Without billing, a
+ * licensed feature resolves to whether the deployment's license grants it, which
+ * its flag can switch off but never on; every other feature reads its flag as-is.
+ */
+function readServerEnterpriseFlag(envVar: string): boolean | undefined {
+  const explicit = envBoolean(getEnv(envVar))
+  const licensedFeature = LICENSED_FEATURE_BY_ENV_VAR.get(envVar)
+  if (isBillingEnabled || isHosted || !licensedFeature) return explicit
+  return licensedFeatures.has(licensedFeature) && (explicit ?? true)
+}
+
+/**
  * Every enterprise feature, resolved once for this runtime.
  *
  * The server resolves the registry in `@sim/deployment-config/enterprise-features`
  * against its own environment: each feature is one server variable, plus the
  * `ENTERPRISE_ENABLED` master switch. With billing on, plans decide entitlement and
- * an unset flag stays off; with billing off, an unset flag falls through the master
- * switch to the feature's documented self-hosted default.
+ * an unset flag stays off; with billing off, a licensed feature follows the license
+ * key and an unset flag otherwise falls through the master switch to the feature's
+ * documented self-hosted default.
  *
  * The browser never reads those variables. It takes the server's answer from the
  * deployment-shape projection on `<html>` (`./deployment-projection`), present from
@@ -341,7 +382,7 @@ export const isTriggerDevEnabled = isTruthyEnv(env.TRIGGER_DEV_ENABLED)
 const enterpriseFeatures: EnterpriseFeatureState =
   typeof window === 'undefined'
     ? resolveEnterpriseFeatures({
-        readFlag: (envVar) => envBoolean(getEnv(envVar)),
+        readFlag: readServerEnterpriseFlag,
         billingEnabled: isBillingEnabled,
         hosted: isHosted,
         masterEnabled: isTruthyEnv(getEnv(ENTERPRISE_MASTER_ENV_VAR)),

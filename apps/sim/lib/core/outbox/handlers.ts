@@ -15,6 +15,7 @@ import {
 import { ENTERPRISE_OWNER_ACTIVATION_EVENT_TYPE } from '@/lib/billing/enterprise-owner-claim-events'
 import { SUBSCRIPTION_OFFER_EMAIL_EVENT_TYPE } from '@/lib/billing/issued-subscriptions/offers/events'
 import { MEMBER_BILLING_RECONCILIATION_EVENT_TYPE } from '@/lib/billing/organizations/membership-reconciliation-event'
+import { TEAM_PLAN_WORKSPACE_ATTACH_EVENT } from '@/lib/billing/organizations/team-plan-attach-event'
 import {
   SPONSORED_TEAM_ISSUE_EVENT_TYPE,
   SPONSORSHIP_END_EVENT_TYPE,
@@ -51,6 +52,7 @@ import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/docume
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
+import { CHAT_RESCOPE_EVENT } from '@/lib/mothership/chat/rescope-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import {
@@ -59,6 +61,7 @@ import {
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
 import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
+import { PERSONAL_ORGANIZATION_AUDIT_EVENT } from '@/lib/organizations/lifecycle-audit-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -74,6 +77,7 @@ import {
   ACCOUNT_WORKSPACE_STORAGE_SWEEP_EVENT,
 } from '@/lib/users/storage-sweep-events'
 import { WORKFLOW_DEPLOYMENT_OUTBOX_EVENTS } from '@/lib/workflows/deployment-outbox-events'
+import { FORK_CONTENT_COPY_EVENT } from '@/lib/workspace-forking/application/content-outbox-event'
 import { MIGRATED_INVITATION_EMAIL_EVENT_TYPE } from '@/lib/workspaces/admin-move-event'
 import {
   MEMBER_WORKSPACE_BACKFILL_EVENT,
@@ -90,7 +94,6 @@ import {
   PERMISSION_ACCESS_REQUEST_NOTIFY_ADMIN_EVENT,
   PERMISSION_ACCESS_REQUEST_NOTIFY_FILER_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
-import { FORK_CONTENT_COPY_EVENT } from '@/ee/workspace-forking/application/content-outbox-event'
 
 /**
  * Every handler module the outbox processor serves, with the event types its handler map
@@ -284,6 +287,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     },
   },
   {
+    events: [PERSONAL_ORGANIZATION_AUDIT_EVENT],
+    load: async () => {
+      const { personalOrganizationAuditOutboxHandlers } = await import(
+        '@/lib/organizations/lifecycle-audit'
+      )
+      return personalOrganizationAuditOutboxHandlers
+    },
+  },
+  {
     events: [
       ORGANIZATION_WEBHOOK_FANOUT_EVENT,
       ORGANIZATION_WEBHOOK_DRAIN_EVENT,
@@ -321,6 +333,20 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/cleanup/chat-backend-cleanup-outbox'
       )
       return chatBackendCleanupOutboxHandlers
+    },
+  },
+  {
+    events: [TEAM_PLAN_WORKSPACE_ATTACH_EVENT],
+    load: async () => {
+      const { teamPlanWorkspaceAttachOutboxHandlers } = await import('@/lib/billing/organization')
+      return teamPlanWorkspaceAttachOutboxHandlers
+    },
+  },
+  {
+    events: [CHAT_RESCOPE_EVENT],
+    load: async () => {
+      const { chatRescopeOutboxHandlers } = await import('@/lib/mothership/chat/rescope-outbox')
+      return chatRescopeOutboxHandlers
     },
   },
   {
@@ -430,7 +456,7 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
     events: [FORK_CONTENT_COPY_EVENT],
     load: async () => {
       const { forkContentOutboxHandlers } = await import(
-        '@/ee/workspace-forking/application/content-outbox'
+        '@/lib/workspace-forking/application/content-outbox'
       )
       return forkContentOutboxHandlers
     },

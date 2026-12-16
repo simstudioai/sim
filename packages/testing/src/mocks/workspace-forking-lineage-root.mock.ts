@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 /**
- * Controllable mock functions for `@/ee/workspace-forking/lib/lineage/lineage-root`.
+ * Controllable mock functions for `@/lib/workspace-forking/lineage/root`.
  *
  * Both default to a standalone lineage: `resolveForkLineageRootId` returns the workspace it
  * was asked about, and `resolveForkLineageWorkspaceIds` returns the root alone. Override per
@@ -22,12 +22,12 @@ export const workspaceForkingLineageRootMockFns = {
 }
 
 /**
- * Static mock module for `@/ee/workspace-forking/lib/lineage/lineage-root`. Covers every runtime
+ * Static mock module for `@/lib/workspace-forking/lineage/root`. Covers every runtime
  * export production code imports.
  *
  * @example
  * ```ts
- * vi.mock('@/ee/workspace-forking/lib/lineage/lineage-root', () => workspaceForkingLineageRootMock)
+ * vi.mock('@/lib/workspace-forking/lineage/root', () => workspaceForkingLineageRootMock)
  * ```
  */
 export const workspaceForkingLineageRootMock = {

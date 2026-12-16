@@ -3,20 +3,19 @@
 import { useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSettingsNavigationTarget } from '@/components/settings/settings-navigation-provider'
+import { useOptionalWorkspaceHostContext } from '@/components/workspace-providers/workspace-host-context'
 import type { WorkspaceHostContext } from '@/lib/api/contracts/workspaces'
 import { useSession } from '@/lib/auth/client'
 import { canManageWorkspaceBilling } from '@/lib/billing/workspace-permissions'
-import { APP_ENTRY_PATH } from '@/lib/navigation/paths'
+import { APP_ENTRY_PATH, organizationRoutes, workspacePath } from '@/lib/navigation/paths'
 import { popSettingsReturnUrl, rememberSettingsReturnUrl } from '@/lib/navigation/settings-return'
-import { useOptionalWorkspaceHostContext } from '@/app/workspace/[workspaceId]/providers/workspace-host-provider'
-import type { SettingsSection } from '@/app/workspace/[workspaceId]/settings/navigation'
+
+/** The workspace Settings sections legacy surfaces open, and Billing, which may leave the workspace. */
+type SettingsNavigationSection = 'general' | 'billing' | 'secrets' | 'workflow-mcp-servers'
 
 interface SettingsNavigationOptions {
-  section?: SettingsSection
+  section?: SettingsNavigationSection
   mcpServerId?: string
-  browserView?: 'passwords'
-  browserImport?: boolean
-  browserClear?: boolean
 }
 
 interface UseSettingsNavigationReturn {
@@ -45,14 +44,14 @@ export function resolveSettingsHref({
     hostContext &&
     !canManageWorkspaceBilling(hostContext, viewerUserId)
   ) {
-    return `/workspace/${workspaceId}/upgrade`
+    // The workspace's own organization pays for it; `/upgrade` would open the viewer's plans.
+    return hostContext.hostOrganizationId
+      ? organizationRoutes(hostContext.hostOrganizationId).settingsSection('billing/plans')
+      : workspacePath(workspaceId, 'upgrade')
   }
 
   const searchParams = new URLSearchParams()
   if (options?.mcpServerId) searchParams.set('mcpServerId', options.mcpServerId)
-  if (options?.browserView) searchParams.set('browserView', options.browserView)
-  if (options?.browserImport) searchParams.set('browserImport', '1')
-  if (options?.browserClear) searchParams.set('browserClear', '1')
   const query = searchParams.toString()
   const pathname = `/workspace/${workspaceId}/settings/${section}`
   return query ? `${pathname}?${query}` : pathname

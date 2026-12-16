@@ -1,0 +1,114 @@
+/* Every value here is a registry token (styles/system.css). */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-icon);
+  min-inline-size: 0;
+  container: section / inline-size;
+}
+
+/*
+ * The header is a text line; its small actions overhang it equally above and below, so the
+ * heading gap is measured from the text, the same as a form label's (L229).
+ */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+  block-size: var(--leading-sm);
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+
+.title {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.title[data-collapsible] {
+  cursor: pointer;
+}
+.chevron {
+  display: inline-flex;
+  visibility: hidden;
+}
+.chevron > svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.header:hover .chevron,
+.title:focus-visible .chevron {
+  visibility: visible;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-item);
+}
+/* A small header's small actions sit centered where a default control would end the line, the
+ * nested inset in from the end, so they share the column of its rows' options (L137). */
+.header[data-size="sm"] > .actions {
+  margin-inline-end: var(--inset-control-nested);
+}
+/* A default header (pages, Recents) is set in body text; its gaps and colors stay the sm header's (L421). */
+.header[data-size="default"] {
+  block-size: var(--leading-base);
+  font-size: var(--text-base);
+  line-height: var(--leading-base);
+}
+.header[data-size="default"] .chevron > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-item);
+  min-inline-size: 0;
+}
+.items[data-layout="row"] {
+  flex-direction: row;
+}
+/* Two columns of rows (L381, L387), `--gap-section` apart between their hover surfaces, one column
+ * once the section is too narrow for two readable rows. */
+.items[data-layout="columns"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap-item) var(--gap-section);
+}
+@container section (width < 40rem) {
+  .items[data-layout="columns"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.items {
+  margin: 0;
+  padding: 0;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  block-size: var(--size-control);
+  margin: 0;
+  padding-inline-start: var(--padding-control);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+
+.panel[hidden] {
+  display: none;
+}

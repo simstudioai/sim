@@ -498,7 +498,12 @@ describe('losing the right to record', () => {
       .select()
       .from(member)
       .where(and(eq(member.userId, person), eq(member.organizationId, organizationId)))
-    await removeUserFromOrganization({ userId: person, organizationId, memberId })
+    await removeUserFromOrganization({
+      userId: person,
+      organizationId,
+      memberId,
+      actor: { type: 'user', userId: person },
+    })
     await mac.say('Not a member')
     await pass(35 * SECOND_MS)
     expect((await mac.recording())?.phase).toBe('stopped')

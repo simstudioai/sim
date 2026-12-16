@@ -15,7 +15,7 @@ import {
   Table,
   Task,
   Webhook,
-} from '@sim/emcn/icons'
+} from '@sim/emcn-legacy/icons'
 import {
   A2AIcon,
   AffinityIcon,

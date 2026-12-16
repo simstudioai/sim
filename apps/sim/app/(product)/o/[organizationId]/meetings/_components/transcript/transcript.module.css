@@ -1,0 +1,93 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). The transcript fills its panel: the control
+ * bar stays put while its own scroller moves the lines. */
+.transcript {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--gap-section);
+  min-block-size: 0;
+}
+.frame {
+  position: relative;
+  display: grid;
+  min-block-size: 0;
+}
+.scroller {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  outline: none;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A line: its time in a fixed lane on the text edge, the speaker over the words beside it. */
+.line {
+  display: grid;
+  grid-template-columns: var(--width-xs) minmax(0, 1fr);
+  gap: var(--gap-icon);
+  padding-block-end: var(--gap-item);
+}
+.line[data-first] {
+  padding-block-start: var(--gap-icon);
+}
+.line[data-selected] {
+  border-radius: var(--radius-control);
+  background: var(--color-subtle);
+}
+.time {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+}
+.words {
+  display: grid;
+  min-inline-size: 0;
+}
+.speaker,
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.speaker {
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.text {
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+/* What is being said right now reads muted until it settles into a line. */
+.line[data-saying] .text {
+  color: var(--color-text-muted);
+}
+.match {
+  border-radius: var(--radius-control);
+  background: var(--color-warning-soft);
+  color: inherit;
+}
+/* A resume, an untranscribed stretch or the end of what was kept, centered between rules. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-icon);
+  margin: 0;
+  padding-block: var(--gap-icon);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: var(--stroke-border) solid var(--color-subtle);
+}
+.jump {
+  position: absolute;
+  inset-block-end: var(--gap-form);
+  inset-inline: 0;
+  display: flex;
+  inline-size: max-content;
+  margin-inline: auto;
+}

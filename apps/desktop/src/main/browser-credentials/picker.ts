@@ -14,7 +14,8 @@ import type {
 } from '@/shared/browser-credentials'
 
 const logger = createLogger('CredentialPicker')
-const WIDTH = 320
+/** EMCN's one menu width (`--size-menu`); a wider transparent window would swallow page clicks. */
+const WIDTH = 240
 const PARTITION = 'credential-picker'
 
 interface CredentialPickerOptions {

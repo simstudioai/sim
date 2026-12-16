@@ -26,6 +26,11 @@ export type AtlassianProduct = z.output<typeof atlassianProductSchema>
 
 const ENV_VAR_NAME_REGEX = /^[A-Za-z0-9_]+$/
 
+/** Whether a normalized env key is a name an env credential can carry: letters, numbers and underscores. */
+export function isCredentialEnvKey(key: string): boolean {
+  return ENV_VAR_NAME_REGEX.test(key)
+}
+
 export function normalizeCredentialEnvKey(raw: string): string {
   const trimmed = raw.trim()
   const wrappedMatch = /^\{\{\s*([A-Za-z0-9_]+)\s*\}\}$/.exec(trimmed)
@@ -272,7 +277,7 @@ export function refineCredentialCreate(
     return
   }
 
-  if (!ENV_VAR_NAME_REGEX.test(normalizedEnvKey)) {
+  if (!isCredentialEnvKey(normalizedEnvKey)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       message: 'envKey must contain only letters, numbers, and underscores',
@@ -281,8 +286,20 @@ export function refineCredentialCreate(
   }
 }
 
-export const createCredentialBodySchema =
-  createCredentialFieldsSchema.superRefine(refineCredentialCreate)
+export const createCredentialBodySchema = createCredentialFieldsSchema
+  .extend({
+    /** A new workspace secret's value, stored with its credential in one transaction. */
+    value: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    refineCredentialCreate(data, ctx)
+    if (data.value !== undefined && data.type !== 'env_workspace')
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'value is supported only for a workspace secret',
+        path: ['value'],
+      })
+  })
 
 export const updateCredentialByIdBodySchema = z
   .object({
@@ -459,6 +476,12 @@ const upsertWorkspaceCredentialMemberBodySchema = z.object({
   role: workspaceCredentialRoleSchema.default('member'),
 })
 
+const setWorkspaceCredentialMembersBodySchema = z.object({
+  members: z
+    .array(z.object({ userId: z.string().min(1), role: workspaceCredentialRoleSchema }))
+    .max(1000),
+})
+
 const removeWorkspaceCredentialMemberQuerySchema = z.object({
   userId: z.string().min(1),
 })
@@ -569,10 +592,6 @@ export const getCredentialWorkflowUsageContract = defineRouteContract({
     }),
   },
 })
-
-export type CredentialWorkflowUsage = z.output<
-  typeof getCredentialWorkflowUsageContract.response.schema
->
 
 export const createCredentialDraftContract = defineRouteContract({
   method: 'POST',
@@ -729,6 +748,41 @@ export const upsertWorkspaceCredentialMemberContract = defineRouteContract({
       success: z.literal(true),
       member: workspaceCredentialMemberSchema.optional(),
     }),
+  },
+})
+
+/** The most people one Add people request may name. */
+const MAX_CREDENTIAL_MEMBERS_PER_ADD = 100
+
+/** Grants several workspace members one role in one change; each is refused or granted on their own. */
+export const addWorkspaceCredentialMembersContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/credentials/[id]/members/batch',
+  params: credentialIdParamsSchema,
+  body: z.object({
+    userIds: z.array(z.string().min(1)).min(1).max(MAX_CREDENTIAL_MEMBERS_PER_ADD),
+    role: workspaceCredentialRoleSchema,
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      added: z.array(z.string()),
+      updated: z.array(z.string()),
+      unchanged: z.array(z.string()),
+      refused: z.array(z.object({ userId: z.string(), reason: z.string() })),
+    }),
+  },
+})
+
+/** Replaces a credential's explicit grants with the list the access table proposes, atomically. */
+export const setWorkspaceCredentialMembersContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/credentials/[id]/members',
+  params: credentialIdParamsSchema,
+  body: setWorkspaceCredentialMembersBodySchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.literal(true) }),
   },
 })
 

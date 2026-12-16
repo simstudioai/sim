@@ -13,7 +13,7 @@ import { omit } from '@sim/utils/object'
 import { escapeLikePattern } from '@sim/utils/string'
 import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import { isOrganizationFeatureEntitled } from '@/lib/billing/core/subscription'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { isBillingEnabled, isCustomBlocksEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { extractInputFieldsFromBlocks, type WorkflowInputField } from '@/lib/workflows/input-format'
@@ -140,6 +140,26 @@ function toCustomBlockRow({
   enabled: boolean
 }): CustomBlockRow & { enabled: boolean } {
   return { ...row, exposedOutputs: outputs ?? [] }
+}
+
+/**
+ * The org's custom blocks for the server overlay (`withCustomBlockOverlay`).
+ * Includes DISABLED rows (carrying `enabled`) so a still-placed disabled block
+ * stays resolvable — it survives serialization and fails loudly at run via
+ * `getCustomBlockAuthority` instead of being silently dropped from the graph; the
+ * overlay marks it `hideFromToolbar` so no new instance can be placed. No input
+ * fields: the server's `inputMapping` is schema-agnostic and the handler's remap
+ * filters every value against the child's live deployed Start.
+ */
+export async function getCustomBlockRowsForOrg(
+  organizationId: string
+): Promise<Array<CustomBlockRow & { enabled: boolean }>> {
+  const rows = await db
+    .select(CUSTOM_BLOCK_ROW_COLUMNS)
+    .from(customBlock)
+    .where(eq(customBlock.organizationId, organizationId))
+
+  return rows.map(toCustomBlockRow)
 }
 
 /**

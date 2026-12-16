@@ -3,7 +3,7 @@ title: Guardrails
 description: Validate JSON, match a pattern, assess grounding, or detect PII.
 ---
 
-import { Callout } from '@/components/ui/callout'
+import { Callout } from '@sim/emcn-docs/callout'
 import { BlockPreview, WorkflowPreview, GUARDRAILS_JSON_WORKFLOW, GUARDRAILS_HALLUCINATION_WORKFLOW, GUARDRAILS_PII_WORKFLOW } from '@/components/workflow-preview'
 
 The **Guardrails block** checks content. Each block runs one validation type; chain blocks for multiple checks. A passing check continues along the normal output. A failed check leaves through the block's **error port**, so connect the error port to handle it.

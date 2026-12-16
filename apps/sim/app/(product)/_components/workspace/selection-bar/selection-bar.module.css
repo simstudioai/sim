@@ -1,0 +1,28 @@
+/* Wraps rather than overflowing, so a narrow surface never pushes a command past its edge. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  gap: var(--gap-item);
+  padding: var(--padding-control);
+  border: var(--stroke-border) solid var(--color-subtle);
+  border-radius: var(--radius-popup);
+  pointer-events: auto;
+}
+.label {
+  display: flex;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: var(--padding-control);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-item);
+}

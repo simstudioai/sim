@@ -16,7 +16,7 @@
 @source '../../lib';
 @source '../../ee';
 @source '../../content';
-@source '../../../../packages/emcn/src';
+@source '../../../../packages/emcn-legacy/src';
 @source '../../../../packages/workflow-renderer/src';
 
 /* Tests are not production styling sources. */
@@ -233,8 +233,6 @@
   --color-orange-400: #fb923c;
   --color-pink-400: #f472b6;
   --color-purple-400: #c084fc;
-  --color-violet-500: #8b5cf6;
-  --color-cool-gray-500: #6b7280;
 }
 
 /**
@@ -252,16 +250,6 @@
   }
   to {
     transform: translateX(0);
-  }
-}
-
-@keyframes placeholder-pulse {
-  0%,
-  100% {
-    opacity: 0.5;
-  }
-  50% {
-    opacity: 0.8;
   }
 }
 
@@ -296,27 +284,19 @@
 }
 
 /**
- * CSS-based sidebar and panel widths to prevent SSR hydration mismatches.
- * Default widths are set here and updated via blocking script before React hydrates.
+ * CSS-based panel widths to prevent SSR hydration mismatches.
  *
  * @important These values must stay in sync with stores/constants.ts
  * @see stores/constants.ts for the source of truth
  */
 :root {
-  --sidebar-width: 0px; /* 0 outside workspace; blocking script always sets actual value on workspace pages */
-  --sidebar-collapsed-width: 48px; /* icon rail on web; desktop overrides to 0 before first paint */
-  --sidebar-expanded-width: 256px; /* SIDEBAR_WIDTH.DEFAULT; the width to restore to, held even while collapsed */
+  --sidebar-width: 0px; /* the site root renders no app sidebar */
   --desktop-title-bar-height: 0px; /* macOS traffic-light lane; desktop overrides before first paint */
   --workspace-content-title-bar-inset: 0px; /* lane the content pane must leave clear; only non-zero when the pane, not the sidebar, sits under it */
-  --desktop-title-bar-inset-x: 0px; /* clearance past the traffic lights; desktop overrides */
-  --desktop-title-bar-control-offset: 0px; /* centres a lane control; desktop overrides */
-  --desktop-title-bar-control-size: 0px; /* control seated in the lane; desktop overrides */
-  --desktop-title-bar-control-icon-size: 0px; /* its glyph; desktop overrides */
   --panel-width: 320px; /* PANEL_WIDTH.DEFAULT */
-  --editor-connections-height: 172px; /* EDITOR_CONNECTIONS_HEIGHT.DEFAULT */
   --terminal-height: 206px; /* TERMINAL_HEIGHT.DEFAULT */
   /**
-   * Distance between `.workspace-content-shell` and the viewport edge
+   * Distance between the workspace content pane and the viewport edge
    * (CONTENT_WINDOW_GAP). The shell sits flush, so this is zero; it stays
    * published because surfaces portalled to `<body>` — the toast stack — and
    * the panel and terminal geometry all read it rather than assuming a value.
@@ -340,12 +320,9 @@
   --z-modal: 200;
   --z-popover: 300;
   --z-tooltip: 400;
-  /* Full-screen takeovers replace the app entirely, so they sit above every
-     other layer including poppers. The desktop shell gate is the outermost of
-     them: an incompatible shell invalidates everything the web app renders
-     inside it, so it outranks in-app takeovers rather than tying with them and
-     letting document order decide. */
-  --z-takeover: 500;
+  /* The desktop shell gate replaces the app entirely: an incompatible shell
+     invalidates everything the web app renders inside it, so it sits above
+     every other layer including poppers. */
   --z-shell-gate: 600;
 
   /* Shadow scale */
@@ -379,27 +356,17 @@
 
 /**
  * The lane scales with page zoom like the rest of the UI (Codex-style): the
- * 38px/81px terms are CSS px, so zooming in grows the lane and its controls
- * with the content while the OS-drawn traffic lights hold their physical size
- * inside it. The `env(titlebar-area-*)` terms — which Chromium rescales under
- * zoom to keep physical geometry — act only as a floor, so zooming OUT can
- * never shrink the lane under the lights or slide the controls beneath them.
- * Fallbacks are the platform's measured values, for a shell predating the
+ * 38px term is CSS px, so zooming in grows the lane with the content while the
+ * OS-drawn traffic lights hold their physical size inside it. The
+ * `env(titlebar-area-height)` term — which Chromium rescales under zoom to keep
+ * physical geometry — acts only as a floor, so zooming OUT can never shrink the
+ * lane under the lights.
+ * The fallback is the platform's measured value, for a shell predating the
  * overlay; the `:root` zeros cover the different case of the attribute being
  * absent entirely, where this block never matches.
  */
 html[data-sim-desktop-title-bar="inset"] {
-  --sidebar-collapsed-width: 0px;
   --desktop-title-bar-height: max(env(titlebar-area-height, 38px), 38px);
-  --desktop-title-bar-inset-x: max(env(titlebar-area-x, 81px), 81px);
-  /* 30px of the 38px lane, and 16px of that — CSS px on purpose, so the
-     controls zoom with the page instead of staying pinned to physical size. */
-  --desktop-title-bar-control-size: 30px;
-  --desktop-title-bar-control-icon-size: 16px;
-  --desktop-title-bar-control-offset: calc(
-    (var(--desktop-title-bar-height) - var(--desktop-title-bar-control-size)) /
-    2
-  );
 }
 
 /** The macOS desktop login shell reserves the native traffic-light lane. */
@@ -426,42 +393,8 @@ html[data-sim-desktop-title-bar="inset"] {
   background: inherit;
 }
 
-.desktop-workspace-window-drag-region {
-  position: absolute;
-  inset: 0 0 auto;
-  display: none;
-}
-
-html[data-sim-desktop-title-bar="inset"] .desktop-workspace-window-drag-region {
-  display: block;
-}
-
-html[data-sim-desktop-title-bar="inset"]
-  .desktop-workspace-window-frame
-  :is(
-    a,
-    button,
-    input,
-    select,
-    textarea,
-    [contenteditable="true"],
-    [role="button"],
-    [role="link"],
-    [role="menuitem"],
-    [role="tab"]
-  ) {
-  -webkit-app-region: no-drag;
-}
-
 .workspace-root {
   letter-spacing: 0.02em;
-}
-
-/* The pane owns the lane whenever the sidebar is not there to own it: collapsed to
-   zero width, or slid away for a fullscreen route. */
-.workspace-content-shell[data-sidebar-collapsed],
-.workspace-content-shell[data-content-fullscreen] {
-  --workspace-content-title-bar-inset: var(--desktop-title-bar-height);
 }
 
 .workspace-root code,
@@ -470,56 +403,6 @@ html[data-sim-desktop-title-bar="inset"]
 .workspace-root pre,
 .workspace-root .font-mono {
   letter-spacing: normal;
-}
-
-.sidebar-container {
-  width: var(--sidebar-width);
-}
-
-/**
- * Collapsed width is driven by the server-rendered `data-collapsed` attribute —
- * the same cookie source as the collapsed structure — so the rail can never paint
- * at the expanded width and then snap narrow. Overrides `--sidebar-width` for the
- * shell subtree (outer, inner, and the aside cascade from it). Must equal
- * `--sidebar-collapsed-width` is set once per host: the web app uses the
- * SIDEBAR_WIDTH.COLLAPSED icon rail, while macOS desktop uses a full collapse.
- */
-.sidebar-shell-outer[data-collapsed] {
-  --sidebar-width: var(--sidebar-collapsed-width);
-}
-
-/**
- * Hover-peek: the shell floats out of flow as a card, so its subtree reads the restore
- * width instead of the collapsed one. Re-declaring the same variable the rule above
- * sets carries the inner shell and the aside along with no per-element overrides.
- *
- * Lives here rather than on the component because a Tailwind arbitrary property is one
- * class (0,1,0) and would lose to that rule's (0,2,0) selector.
- */
-.sidebar-shell-outer[data-collapsed][data-peek] {
-  --sidebar-width: var(--sidebar-expanded-width);
-}
-
-/* The card is a flex column sized to its content, so the shell must be allowed to
-   shrink for the sidebar's own scroll region to bound itself once the card hits its
-   max height. Docked, this element is not a flex item and the rule is inert. */
-.sidebar-shell-outer[data-peek] .sidebar-shell-inner {
-  min-height: 0;
-  flex-shrink: 1;
-}
-
-.sidebar-container span,
-.sidebar-container .text-small {
-  white-space: nowrap;
-}
-
-.sidebar-container[data-collapsed] span,
-.sidebar-container[data-collapsed] .text-small {
-  opacity: 0;
-}
-
-.sidebar-container[data-collapsed] .sidebar-collapse-hide {
-  opacity: 0;
 }
 
 .panel-container {
@@ -642,10 +525,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-foreground: #1a1a1a;
     --code-line-number: #737373;
 
-    /* Workspace: additional text */
-    --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
-
     /* Status / semantic colors */
     --error: #dc2626;
     --error-muted: #fecaca;
@@ -655,11 +534,9 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
-    --selection-dark: #264f78;
 
     /* Terminal status badges */
     --terminal-status-error-bg: #fef2f2;
-    --terminal-status-error-border: #f87171;
     --terminal-status-info-bg: #f7f7f7;
     --terminal-status-info-border: #a3a3a3;
     --terminal-status-info-color: #525252;
@@ -780,10 +657,6 @@ html[data-sim-desktop-title-bar="inset"]
     --code-foreground: #eeeeee;
     --code-line-number: #a8a8a8;
 
-    /* Workspace text */
-    --text-placeholder: #8d8d8d;
-    --text-success: #22c55e;
-
     /* Status / semantic (dark overrides where needed) */
     --error: #f87171;
     --error-muted: #f6d2d2;
@@ -793,11 +666,9 @@ html[data-sim-desktop-title-bar="inset"]
 
     /* Brand extended */
     --brand-knowledge: #00b0b0;
-    --selection-dark: #264f78;
 
     /* Terminal status badges */
     --terminal-status-error-bg: #491515;
-    --terminal-status-error-border: #883827;
     --terminal-status-info-bg: #383838;
     --terminal-status-info-border: #686868;
     --terminal-status-info-color: #b7b7b7;
@@ -963,45 +834,6 @@ html[data-sim-desktop-title-bar="inset"]
   .dark * {
     scrollbar-color: var(--scrollbar-thumb-color) transparent;
   }
-
-  .copilot-scrollable {
-    scrollbar-gutter: stable;
-  }
-}
-
-/**
- * Panel tab styles
- */
-.panel-tab-base {
-  color: var(--base-muted-foreground);
-}
-
-.panel-tab-active {
-  background-color: var(--surface-5);
-  color: var(--text-primary);
-  border-color: var(--border-muted);
-}
-
-.dark .panel-tab-active {
-  background-color: var(--surface-1);
-  color: var(--white);
-  border-color: var(--border-muted);
-}
-
-.panel-tab-inactive:hover {
-  background-color: var(--surface-5);
-  color: var(--text-primary);
-}
-
-/**
- * Subblock divider visibility
- * Hides dividers when adjacent subblocks render empty content (e.g., schedule-info without data).
- * Uses CSS :has() to detect empty .subblock-content elements and hide associated dividers.
- * Selectors ordered by ascending specificity: (0,4,0) then (0,5,0)
- */
-.subblock-row:has(> .subblock-content:empty) > .subblock-divider,
-.subblock-row:has(+ .subblock-row > .subblock-content:empty) > .subblock-divider {
-  display: none;
 }
 
 /**
@@ -1095,15 +927,6 @@ input[type="search"]::-ms-clear {
  * Animation keyframes are defined in the `@keyframes` blocks above
  */
 @layer utilities {
-  .scrollbar-none {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .scrollbar-none::-webkit-scrollbar {
-    display: none;
-  }
-
   .scrollbar-hide {
     -webkit-scrollbar: none;
     -webkit-scrollbar-width: none;
@@ -1131,95 +954,8 @@ input[type="search"]::-ms-clear {
     background: transparent;
   }
 
-  .gradient-text {
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
   .bg-input-background {
     background-color: hsl(var(--input-background));
-  }
-
-  .transition-ring {
-    transition-property: box-shadow, transform;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 300ms;
-  }
-
-  .loading-placeholder::placeholder {
-    animation: placeholder-pulse 1.5s ease-in-out infinite;
-  }
-
-  /**
-   * Panel tab visibility and styling to prevent hydration flash
-   */
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="editor"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-content="code"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="editor"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-content="code"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-content="code"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="copilot"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="toolbar"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-content="editor"] {
-    display: none !important;
-  }
-
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="copilot"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="editor"],
-  html[data-panel-active-tab="copilot"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="toolbar"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="editor"],
-  html[data-panel-active-tab="toolbar"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="editor"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="editor"] .panel-container [data-tab-button="code"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
-  }
-
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="code"] {
-    background-color: var(--border-1) !important;
-    color: var(--text-primary) !important;
-  }
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="copilot"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="toolbar"],
-  html[data-panel-active-tab="code"] .panel-container [data-tab-button="editor"] {
-    background-color: transparent !important;
-    color: var(--text-tertiary) !important;
   }
 }
 
@@ -1335,54 +1071,6 @@ input[type="search"]::-ms-clear {
   }
 }
 
-/* WandPromptBar status indicator */
-@keyframes smoke-pulse {
-  0%,
-  100% {
-    transform: scale(0.8);
-    opacity: 0.4;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 0.8;
-  }
-}
-
-.status-indicator {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  overflow: hidden;
-  background-color: hsl(var(--muted-foreground) / 0.5);
-  transition: background-color 0.3s ease;
-}
-
-.status-indicator.streaming {
-  background-color: transparent;
-}
-
-.status-indicator.streaming::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    hsl(var(--primary) / 0.9) 0%,
-    hsl(var(--primary) / 0.4) 60%,
-    transparent 80%
-  );
-  animation: smoke-pulse 1.8s ease-in-out infinite;
-  opacity: 0.9;
-}
-
-.dark .status-indicator.streaming::before {
-  background: #6b7280;
-  opacity: 0.9;
-  animation: smoke-pulse 1.8s ease-in-out infinite;
-}
-
 /* MessageContainer loading dot */
 @keyframes growShrink {
   0%,
@@ -1396,13 +1084,6 @@ input[type="search"]::-ms-clear {
 
 .loading-dot {
   animation: growShrink 1.5s infinite ease-in-out;
-}
-
-/* Subflow node drag-over styles */
-.loop-node-drag-over,
-.parallel-node-drag-over {
-  box-shadow: 0 0 0 1.75px var(--brand-secondary) !important;
-  border-radius: 8px !important;
 }
 
 /* React Flow v12 no longer emits data-parent-node-id; the app stamps

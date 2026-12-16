@@ -1,0 +1,90 @@
+/* Registry tokens (styles/system.css). A search is a default button's height, inset, gap and type
+ * (L373): the icon and placeholder muted, what is typed in text ink. */
+.search {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 var(--stroke-border) var(--color-subtle);
+  background: var(--color-background);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.search > svg {
+  flex: none;
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.search[data-variant="quiet"] {
+  box-shadow: none;
+  background: transparent;
+}
+.queryFrame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  align-items: center;
+  min-inline-size: 0;
+}
+/* The underline (L373): the platform's one underline, a border-weight rule beneath the typing edge
+ * that appears on hover or focus. */
+.queryFrame::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  border-block-end: var(--stroke-border) solid transparent;
+  pointer-events: none;
+}
+.search:is(:hover, :focus-within) .queryFrame::after {
+  border-block-end-color: var(--color-subtle);
+}
+/* A menu's search is set exactly as a menu item is (L293): a button's height, inset, gap and type,
+ * with its placeholder and icon in muted ink and what is typed in text ink. */
+.menuSearch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+  gap: var(--gap-icon);
+  color: var(--color-text-muted);
+  font: var(--font-weight-regular) var(--text-base) / var(--leading-base) var(--font-sans);
+}
+.menuSearch > svg {
+  inline-size: var(--size-icon);
+  block-size: var(--size-icon);
+}
+.menuSearch input,
+.query {
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  appearance: none;
+  color: var(--color-text);
+  font: inherit;
+  background: transparent;
+}
+.menuSearch input::placeholder,
+.query::placeholder {
+  color: var(--color-text-muted);
+}
+.menuSearch input::-webkit-search-cancel-button,
+.query::-webkit-search-cancel-button {
+  display: none;
+}
+.shortcut {
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--size-control-sm);
+  block-size: var(--size-control-sm);
+  justify-content: center;
+  align-items: center;
+  font: var(--font-weight-regular) var(--text-sm) / var(--leading-sm) var(--font-sans);
+}

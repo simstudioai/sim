@@ -44,6 +44,5 @@ export const workflowsApiUtilsMockFns = {
 export const workflowsApiUtilsMock = {
   createSuccessResponse: workflowsApiUtilsMockFns.mockCreateSuccessResponse,
   createCodedErrorResponse: workflowsApiUtilsMockFns.mockCreateCodedErrorResponse,
-  checkNeedsRedeployment: workflowsApiUtilsMockFns.mockCheckNeedsRedeployment,
   verifyWorkspaceMembership: workflowsApiUtilsMockFns.mockVerifyWorkspaceMembership,
 }

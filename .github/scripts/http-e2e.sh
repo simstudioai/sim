@@ -3,7 +3,7 @@
 # CI groups, which reuse the production build from `e2e-build`.
 # The job extracts it into apps/sim/.next before running these suites.
 #
-# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>   (run from apps/sim)
+# Usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes|platform-live|platform-live-self-hosted>   (run from apps/sim)
 #
 # The job provides DATABASE_URL, BETTER_AUTH_SECRET, ENCRYPTION_KEY and a Redis on 127.0.0.1:6379
 # (Redis is required, so every app and realtime server gets REDIS_URL); each group sets the rest of
@@ -21,14 +21,13 @@
 # telemetry flush runs detached and still writes .next/dev).
 set -euo pipefail
 
-group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes>}
+group=${1:?usage: http-e2e.sh <scim|cli|stop-after|desktop-inbox|assistant-actions|organization-search|search-permissions|org-redesign|browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access|project-files|markdown-viewer|markdown-viewer-chromium|markdown-viewer-webkit|workflow-code-ui|mobile|public-routes|platform-live|platform-live-self-hosted>}
 
 # The Playwright browsers each group drives, as install-playwright.sh arguments (mobile chooses its
 # own below). `http-e2e.sh <group> --install-browsers` installs just these and exits, so CI can
 # install them while it waits for the production build rather than after it.
 case "$group" in
-  scim) group_browsers=(chromium) ;;
-  assistant-actions|organization-search|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
+  assistant-actions|organization-search|org-redesign|workflow-code-ui) group_browsers=(--only-shell chromium) ;;
   browser-extension|browser-extension-*) group_browsers=(--no-shell chromium) ;;
   markdown-viewer) group_browsers=(--only-shell chromium webkit) ;;
   markdown-viewer-chromium) group_browsers=(--only-shell chromium) ;;
@@ -54,6 +53,7 @@ status_log=''
 realtime_pid=''
 realtime_tag=''
 realtime_log=''
+agent_pid=''
 browsers_pid=''
 local_app_url=''
 # `dev` or `start`; a group sets it before start_app.
@@ -84,6 +84,10 @@ finish() {
     if [ "$status" -ne 0 ]; then
       tail -n 100 "$realtime_log"
     fi
+  fi
+  if [ -n "$agent_pid" ]; then
+    kill "$agent_pid" 2>/dev/null || true
+    wait "$agent_pid" 2>/dev/null || true
   fi
   if [ -n "$browsers_pid" ]; then
     kill -- "-$browsers_pid" 2>/dev/null || true
@@ -154,6 +158,88 @@ start_realtime() {
   wait_ready "$realtime_pid" "http://127.0.0.1:$port/health" "$name realtime server"
 }
 
+# start_scripted_agent <name> <port>: the scripted Mothership worker at the app's SIM_AGENT_API_URL,
+# ready before the app starts so no chat turn can reach a port nothing listens on yet.
+start_scripted_agent() {
+  local name=$1 port=$2
+  bun --no-env-file scripts/platform-e2e/live/support/scripted-agent.ts "$port" \
+    > "$report_dir/$name-agent.log" 2>&1 &
+  agent_pid=$!
+  wait_ready "$agent_pid" "http://127.0.0.1:$port/health" 'scripted agent'
+}
+
+# stop_app: stops the app start_app started, so a group can start it again under other flags.
+stop_app() {
+  bash "$GITHUB_WORKSPACE/.github/scripts/stop-session.sh" "$server_pid" "$app_tag"
+  wait "$server_pid" 2>/dev/null || true
+  server_pid=''
+}
+
+# platform_live_environment: one hosted Enterprise organization, the deterministic seed its specs
+# read, and a scripted worker in place of the model. Hosted is decided by the app's hostname, which
+# the job maps to loopback. Google and Microsoft answer only to real credentials, so those clients
+# are fixtures, and what no fixture can reach is reported by the specs as a skip. Each group starts
+# the realtime server after its app, as org-redesign does, and holds the same tripwire and tool
+# permissions, so a route that passes one suite cannot fail on the same stack in the other.
+platform_live_environment() {
+  app_server=start
+  export REDIS_URL=redis://127.0.0.1:6379
+  export E2E_APP_PUBLIC_URL=http://platform-live.sim.ai:3027
+  export NEXT_PUBLIC_APP_URL="$E2E_APP_PUBLIC_URL"
+  export INTERNAL_API_BASE_URL=http://127.0.0.1:3027 TRUSTED_ORIGINS=http://127.0.0.1:3027
+  export BILLING_ENABLED=true NEXT_PUBLIC_BILLING_ENABLED=true
+  export ENTERPRISE_ENABLED=true NEXT_PUBLIC_ENTERPRISE_ENABLED=true
+  export SSO_ENABLED=true NEXT_PUBLIC_SSO_ENABLED=true
+  export SCIM_ENABLED=true NEXT_PUBLIC_SCIM_ENABLED=true
+  export ORGANIZATIONS_ENABLED=true NEXT_PUBLIC_ORGANIZATIONS_ENABLED=true
+  export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
+  export NEXT_PUBLIC_ACCESS_CONTROL_ENABLED=true
+  export SIM_LINKS=true PEOPLE=true
+  # The rollout flags of the workspace tabs the Platform removed, on so the live suite proves no
+  # flag brings them back (`concealment.spec.ts`).
+  export DASHBOARDS=true CHANGELOG=true WORKFLOW_TESTS=true
+  # The extension panel serves only a deployment that names its extension (`boundaries.spec.ts`).
+  export BROWSER_EXTENSION_IDS=abcdefghijklmnopabcdefghijklmnop
+  export INTERNAL_API_SECRET=platform-live-ci-local-secret-at-least-32-characters
+  export COPILOT_TOOL_PERMISSIONS_ENABLED=true
+  export DB_TX_TRIPWIRE=throw
+  export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3030 SOCKET_SERVER_URL=http://127.0.0.1:3030
+  export COPILOT_API_KEY=platform-live-ci-local-copilot-key MOTHERSHIP_SIM_TRANSPORT=direct
+  export SIM_AGENT_API_URL=http://127.0.0.1:3029
+  export GOOGLE_CLIENT_ID=platform-live-google-client GOOGLE_CLIENT_SECRET=platform-live-google-secret
+  export MICROSOFT_CLIENT_ID=platform-live-microsoft-client MICROSOFT_CLIENT_SECRET=platform-live-microsoft-secret
+  export STRIPE_SECRET_KEY=sk_test_platform_live STRIPE_WEBHOOK_SECRET=whsec_platform_live
+
+  export PLATFORM_LIVE_ORIGIN="$E2E_APP_PUBLIC_URL"
+  export PLATFORM_LIVE_PASSWORD=platform-live-password-1
+  export PLATFORM_LIVE_ORGANIZATION_ID=platform-live-organization
+  export PLATFORM_LIVE_ORGANIZATION_NAME='Sim Live Org'
+  export PLATFORM_LIVE_OWNER_EMAIL=olive@platform-live.test
+  export PLATFORM_LIVE_EMAIL=ada@platform-live.test
+  export PLATFORM_LIVE_MEMBER_EMAIL=mia@platform-live.test
+  export PLATFORM_LIVE_CONNECTED_EMAIL=cory@platform-live.test
+  export PLATFORM_LIVE_ROLE_TARGET_EMAIL=rae@platform-live.test
+  export PLATFORM_LIVE_REFUSED_INVITE_EMAIL=otto@platform-live.test
+  export PLATFORM_LIVE_OFF_ORGANIZATION_ID=platform-live-organization-off
+  export PLATFORM_LIVE_OFF_EMAIL=odessa@platform-live.test
+  export PLATFORM_LIVE_NO_CHAT_EMAIL=noor@platform-live.test
+  export PLATFORM_LIVE_ORCHESTRATOR=1
+  # The scripted agent's gated tool answers to this text (`scripted-agent.ts`).
+  export PLATFORM_LIVE_APPROVAL_PROMPT='Run the approval probe'
+  # Checks seed their own sessions and rows there and put back what they change, so the shared seed
+  # stays as it was. The secret signs those sessions' cookies, as the app's sign-in does.
+  export PLATFORM_LIVE_DATABASE_URL="$DATABASE_URL"
+  export PLATFORM_LIVE_AUTH_SECRET="$BETTER_AUTH_SECRET"
+  bun --no-env-file scripts/platform-live-seed.ts
+}
+
+# run_platform_live <project> <report-name>
+run_platform_live() {
+  local project=$1 name=$2
+  PLATFORM_LIVE_REPORT_PATH="$report_dir/$name/report.json" \
+    bun run test:platform:live --project="$project" ${PLATFORM_LIVE_GREP:+--grep "$PLATFORM_LIVE_GREP"}
+}
+
 # wait_ready <pid> <health-url> <label>
 wait_ready() {
   local pid=$1 url=$2 label=$3
@@ -186,10 +272,7 @@ case "$group" in
     export SIM_LINKS=true
     export PEOPLE=true
     export CRON_SECRET=people-directory-sync-local-e2e-secret
-    start_browser_install people "${group_browsers[@]}"
     start_app scim 3017 SCIM record-http-status
-    wait_for_browsers
-    export PEOPLE_E2E_SCREENSHOT_DIR="$report_dir/people-ui-report.json.artifacts"
     SCIM_E2E_BASE_URL="$local_app_url" \
     SCIM_E2E_DATABASE_URL="$DATABASE_URL" \
     SCIM_E2E_REDIS_URL="$REDIS_URL" \
@@ -274,6 +357,8 @@ case "$group" in
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export COPILOT_TOOL_PERMISSIONS_ENABLED=true
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
+    # Self-hosted permission groups need a license key; CI's comes from the SIM_CI_LICENSE_KEY secret.
+    export SIM_LICENSE_KEY="${SIM_CI_LICENSE_KEY:-}"
     if [ "${#group_browsers[@]}" -gt 0 ]; then start_browser_install "$group" "${group_browsers[@]}"; fi
     export INTERNAL_API_SECRET=desktop-inbox-http-ci-local-secret-at-least-32-characters
     export DB_TX_TRIPWIRE=throw
@@ -313,12 +398,63 @@ case "$group" in
     esac
     ;;
 
+  # One hosted Enterprise organization, a scripted worker in place of the
+  # model, and the app twice: with People off, then on. Hosted is decided by the
+  # app's hostname, which the job maps to loopback. Both phases report, whichever fails.
+  org-redesign)
+    app_server=start
+    export REDIS_URL=redis://127.0.0.1:6379
+    export E2E_APP_PUBLIC_URL=http://org-redesign.sim.ai:3029
+    export NEXT_PUBLIC_APP_URL="$E2E_APP_PUBLIC_URL"
+    export INTERNAL_API_BASE_URL=http://127.0.0.1:3029 TRUSTED_ORIGINS=http://127.0.0.1:3029
+    export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3030 SOCKET_SERVER_URL=http://127.0.0.1:3030
+    export BILLING_ENABLED=true NEXT_PUBLIC_BILLING_ENABLED=true
+    export ENTERPRISE_ENABLED=true NEXT_PUBLIC_ENTERPRISE_ENABLED=true
+    export ORGANIZATIONS_ENABLED=true NEXT_PUBLIC_ORGANIZATIONS_ENABLED=true
+    export SSO_ENABLED=true NEXT_PUBLIC_SSO_ENABLED=true
+    export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
+    export NEXT_PUBLIC_ACCESS_CONTROL_ENABLED=true SIM_LINKS=true
+    export COPILOT_TOOL_PERMISSIONS_ENABLED=true
+    export INTERNAL_API_SECRET=org-redesign-ci-local-secret-at-least-32-characters
+    export COPILOT_API_KEY=org-redesign-ci-local-copilot-key MOTHERSHIP_SIM_TRANSPORT=direct
+    export SIM_AGENT_API_URL=http://127.0.0.1:3031
+    export GOOGLE_CLIENT_ID=org-redesign-google-client GOOGLE_CLIENT_SECRET=org-redesign-google-secret
+    export JIRA_CLIENT_ID=org-redesign-jira-client JIRA_CLIENT_SECRET=org-redesign-jira-secret
+    export CONFLUENCE_CLIENT_ID=org-redesign-confluence-client CONFLUENCE_CLIENT_SECRET=org-redesign-confluence-secret
+    export STRIPE_SECRET_KEY=sk_test_org_redesign STRIPE_WEBHOOK_SECRET=whsec_org_redesign
+    export DB_TX_TRIPWIRE=throw
+    export BROWSER_EXTENSION_IDS=abcdefghijklmnopabcdefghijklmnop
+    bun --no-env-file scripts/org-redesign-seed.ts
+    start_browser_install org-redesign "${group_browsers[@]}"
+    start_scripted_agent org-redesign 3031
+    start_app org-redesign 3029 'organization redesign' record-http-status
+    start_realtime org-redesign 3030
+    wait_for_browsers
+    run_status=0
+    ORG_REDESIGN_E2E_ORIGIN="$E2E_APP_PUBLIC_URL" \
+    ORG_REDESIGN_E2E_DATABASE_URL="$DATABASE_URL" \
+    ORG_REDESIGN_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    ORG_REDESIGN_E2E_REPORT_PATH="$report_dir/org-redesign-ui-report.json" \
+      bun --no-env-file scripts/test-org-redesign-e2e.ts || run_status=$?
+    stop_app
+    export PEOPLE=true
+    start_app org-redesign-people 3029 'organization redesign, People on'
+    ORG_REDESIGN_E2E_PHASE=people \
+    ORG_REDESIGN_E2E_ORIGIN="$E2E_APP_PUBLIC_URL" \
+    ORG_REDESIGN_E2E_DATABASE_URL="$DATABASE_URL" \
+    ORG_REDESIGN_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
+    ORG_REDESIGN_E2E_REPORT_PATH="$report_dir/org-redesign-people-ui-report.json" \
+      bun --no-env-file scripts/test-org-redesign-e2e.ts || run_status=$?
+    exit "$run_status"
+    ;;
+
   browser-extension|browser-extension-native|browser-extension-navigation|browser-extension-composer|browser-extension-capture|browser-extension-access)
     extension_group=all
     if [ "$group" != browser-extension ]; then extension_group=${group#browser-extension-}; fi
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export KNOWLEDGE_MEMBER_ACCESS=true CREDENTIAL_GROUPS=true ACCESS_CONTROL_ENABLED=true
     export SIM_LINKS=true
+    export SIM_LICENSE_KEY="${SIM_CI_LICENSE_KEY:-}"
     export API_ENCRYPTION_KEY="$ENCRYPTION_KEY"
     start_browser_install "$group" "${group_browsers[@]}"
     extension_identity=$(bun - <<'JS'
@@ -332,6 +468,12 @@ JS
     )
     export SIM_EXTENSION_KEY="${extension_identity%%$'\n'*}"
     export BROWSER_EXTENSION_IDS="${extension_identity#*$'\n'}"
+    # The scripted worker answers the one turn the suite lets the server admit; every other send is
+    # answered in the browser.
+    export INTERNAL_API_SECRET=browser-extension-ci-local-secret-at-least-32-characters
+    export COPILOT_API_KEY=browser-extension-ci-local-copilot-key MOTHERSHIP_SIM_TRANSPORT=direct
+    export SIM_AGENT_API_URL=http://127.0.0.1:3029
+    start_scripted_agent "$group" 3029
     start_app "$group" 3007 'browser extension' record-http-status
     wait_for_browsers
     EXTENSION_APP_E2E_BASE_URL="$local_app_url" \
@@ -393,6 +535,8 @@ JS
     app_server=start
     export NEXT_PUBLIC_FORCE_HOSTED=false
     export INTERNAL_API_SECRET=mobile-http-ci-local-secret-at-least-32-characters
+    # No Enterprise member access or credential groups: the suite's personal organization proves
+    # Integrations and Skills work for every organization.
     export NEXT_PUBLIC_SOCKET_URL=http://127.0.0.1:3025 SOCKET_SERVER_URL=http://127.0.0.1:3025
     read -ra browsers <<< "${MOBILE_E2E_BROWSER:-chromium webkit}"
     if [ "${PLAYWRIGHT_WEBKIT_WS_ENDPOINT+x}" = x ]; then
@@ -413,6 +557,32 @@ JS
     MOBILE_E2E_AUTH_SECRET="$BETTER_AUTH_SECRET" \
     MOBILE_E2E_REPORT_PATH="$report_dir/mobile-e2e-report.json" \
       bun run test:mobile:e2e
+    ;;
+
+  # The product routes on the hosted Enterprise stack: the main app's production build, its realtime
+  # server and a scripted worker in place of the model.
+  platform-live)
+    platform_live_environment
+    start_browser_install platform-live --only-shell chromium
+    start_scripted_agent platform-live 3029
+    start_app platform-live 3027 'Product' record-http-status
+    start_realtime platform-live 3030
+    wait_for_browsers
+    run_platform_live product platform-live
+    ;;
+
+  # That build as a self-hoster runs it: not on a Sim hostname, billing and Enterprise off.
+  platform-live-self-hosted)
+    platform_live_environment
+    unset BILLING_ENABLED NEXT_PUBLIC_BILLING_ENABLED ENTERPRISE_ENABLED NEXT_PUBLIC_ENTERPRISE_ENABLED
+    export E2E_APP_PUBLIC_URL=http://127.0.0.1:3027 PLATFORM_LIVE_ORIGIN=http://127.0.0.1:3027
+    export ALLOWED_ORIGINS=http://127.0.0.1:3027
+    start_browser_install platform-live --only-shell chromium
+    start_scripted_agent platform-live-self-hosted 3029
+    start_app platform-live-self-hosted 3027 'Self-hosted' record-http-status
+    start_realtime platform-live-self-hosted 3030
+    wait_for_browsers
+    run_platform_live self-hosted platform-live-self-hosted
     ;;
 
   public-routes)

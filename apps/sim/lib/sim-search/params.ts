@@ -34,9 +34,3 @@ export const managedSourceParam = {
   key: 'manage-source',
   parser: parseAsString,
 } as const
-
-/** A setup detour carries intent, never an arbitrary redirect URL. */
-export const searchSetupReturnParam = {
-  key: 'search-setup',
-  parser: parseAsStringLiteral([...SEARCH_SETUP_SOURCES, 'search']),
-} as const

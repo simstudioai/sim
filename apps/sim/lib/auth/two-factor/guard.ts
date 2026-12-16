@@ -26,7 +26,6 @@ import {
   TWO_FACTOR_SETUP_REQUIRED_ERROR_CODE,
   TWO_FACTOR_SETUP_REQUIRED_MESSAGE,
 } from '@/lib/auth/constants'
-import { isSsoCallbackPath } from '@/lib/auth/sso/callback-provider'
 import { recordTwoFactorAudit } from '@/lib/auth/two-factor/audit'
 import {
   isValidBackupCode,
@@ -38,6 +37,7 @@ import { notifyTwoFactorChange } from '@/lib/auth/two-factor/notify'
 import { getTwoFactorState, needsTwoFactorSetup } from '@/lib/auth/two-factor/policy'
 import type { DbOrTx } from '@/lib/db/types'
 import { revokeAllUserSessions } from '@/lib/organizations/members/revocation'
+import { isSsoCallbackPath } from '@/ee/sso/lib/callback-provider'
 
 const logger = createLogger('TwoFactorGuard')
 

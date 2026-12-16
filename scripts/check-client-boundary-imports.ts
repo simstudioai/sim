@@ -41,7 +41,7 @@
  * Fix: move the imported query-key factory / standalone fetcher / mapper /
  * constant into a non-`'use client'` module (e.g. `hooks/queries/utils/*-keys.ts`
  * or `hooks/queries/utils/fetch-*.ts`) and import it from there. See the rule in
- * `.claude/rules/sim-queries.md`.
+ * `.agents/skills/react-best-practices/references/react-query.md`.
  *
  * Escape hatch: `// client-boundary-allow: <reason>` on the line directly above
  * the import (reason required). Use only for a genuinely browser-only code path.
@@ -49,12 +49,15 @@
  * ## Deployment-shape flags in client code
  *
  * Client code — `stores/`, `hooks/`, `blocks/`, and any `'use client'` module or hook
- * under the workspace, organization, or standalone settings surfaces — must not import the
+ * anywhere under `app/` but `app/api`, in Platform data and shared code (`app/(product)/_lib`,
+ * `app/(product)/_lib/shared`), or in legacy settings (`components/settings`, `ee`) — must not import the
  * deployment-shape flags from `env-flags`; it reads them through
  * `@/lib/core/config/deployment-shape`. The flag list is that module's own `env-flags`
  * import, so it cannot drift. A namespace import (`* as flags`) is refused outright: its reads
  * (`flags.x`, `flags['x']`, destructuring) cannot be enumerated, and named imports cover every
- * legitimate use. Same escape hatch as above. Why: CLAUDE.md "Deployment flags
+ * legitimate use. Reading a flag's `NEXT_PUBLIC_*` variable directly (`getEnv('NEXT_PUBLIC_X')`
+ * or `env.NEXT_PUBLIC_X`) is the same read by another route, so the variables those flags are
+ * built from are refused too. Same escape hatch as above. Why: CLAUDE.md "Deployment flags
  * in the browser".
  *
  * Usage:
@@ -64,7 +67,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
-const ROOT = path.resolve(import.meta.dir, '..')
+const ROOT = path.resolve(import.meta.dirname, '..')
 
 /** A lone directive statement, e.g. `'use server'` or `"use client";`. */
 const DIRECTIVE_STATEMENT = /^(['"])(use [a-z-]+)\1\s*;?$/
@@ -113,8 +116,8 @@ const ENV_FLAGS_MODULE = path.join(APP_DIR, 'lib/core/config/env-flags.ts')
 const DEPLOYMENT_SHAPE_MODULE = path.join(APP_DIR, 'lib/core/config/deployment-shape.ts')
 
 /** Surfaces whose shell seeds the server-resolved deployment shape (paths relative to apps/sim). */
-function isDeploymentShapeSurface(rel: string): boolean {
-  return /^(?:app\/(?:workspace|o|account|selfhost\/settings)|components\/settings|ee)\//.test(rel)
+export function isDeploymentShapeSurface(rel: string): boolean {
+  return /^(?:app\/(?!api\/)|(?:components\/settings|ee)\/)/.test(rel)
 }
 
 /**
@@ -125,7 +128,23 @@ async function isDeploymentShapeClient(rel: string, absFile: string): Promise<bo
   if (/\.(?:test|spec|integration)\.tsx?$/.test(rel)) return false
   if (/^(?:stores|hooks|blocks)\//.test(rel)) return true
   if (!isDeploymentShapeSurface(rel)) return false
-  return /(?:^|\/)(?:hooks\/|use-[^/]+\.tsx?$)/.test(rel) || isUseClientModule(absFile)
+  // `use-cases.ts` names an application layer, not a hook.
+  return /(?:^|\/)(?:hooks\/|use-(?!cases?\.)[^/]+\.tsx?$)/.test(rel) || isUseClientModule(absFile)
+}
+
+/**
+ * The `NEXT_PUBLIC_*` variables the given env-flags exports are built from, read off each
+ * `export const` statement (up to the next blank line).
+ */
+export function shapeEnvVariables(envFlagsSource: string, flags: ReadonlySet<string>): string[] {
+  const variables = new Set<string>()
+  for (const match of envFlagsSource.matchAll(
+    /^export const (\w+)\b([\s\S]*?)(?=\n\s*\n|(?![\s\S]))/gm
+  )) {
+    if (!flags.has(match[1])) continue
+    for (const variable of match[2].matchAll(/NEXT_PUBLIC_[A-Z0-9_]+/g)) variables.add(variable[0])
+  }
+  return [...variables]
 }
 
 /** The named members an import clause brings in. */
@@ -347,7 +366,7 @@ async function main() {
       `\n✗ ${violations.length} server file(s) import a runtime value from a 'use client' module.\n` +
         `  On the server these resolve to client-reference stubs and throw when called (e.g. 'X.list is not a function').\n` +
         `  Move the imported factory/fetcher/constant into a non-'use client' module (hooks/queries/utils/*-keys.ts or fetch-*.ts).\n` +
-        `  See .claude/rules/sim-queries.md. Escape hatch: // ${ALLOW_DIRECTIVE}: <reason> above the import.\n`
+        `  See .agents/skills/react-best-practices/references/react-query.md. Escape hatch: // ${ALLOW_DIRECTIVE}: <reason> above the import.\n`
     )
     for (const v of violations) {
       console.error(`  ${v.file}:${v.line}  imports from '${v.specifier}'`)
@@ -367,6 +386,7 @@ async function main() {
       `${DEPLOYMENT_SHAPE_MODULE} no longer imports from env-flags; update this check`
     )
   }
+  const shapeVariables = shapeEnvVariables(await readSource(ENV_FLAGS_MODULE), shapeFlags)
   const shapeViolations: Array<Violation & { flags: string[] }> = []
   for (const absFile of allFiles) {
     if (!absFile.startsWith(`${APP_DIR}${path.sep}`)) continue
@@ -382,6 +402,14 @@ async function main() {
       if (flags.length === 0 || hasAllowDirective(content, imp.line)) continue
       shapeViolations.push({ file: rel, line: imp.line, specifier: imp.specifier, flags })
     }
+    const lines = content.split('\n')
+    lines.forEach((text, index) => {
+      const variables = shapeVariables.filter((variable) =>
+        new RegExp(`getEnv\\(\\s*['"\`]${variable}['"\`]|\\benv\\.${variable}\\b`).test(text)
+      )
+      if (variables.length === 0 || hasAllowDirective(content, index + 1)) return
+      shapeViolations.push({ file: rel, line: index + 1, specifier: 'env', flags: variables })
+    })
   }
 
   if (shapeViolations.length === 0) {
@@ -401,7 +429,9 @@ async function main() {
   if (failed && checkMode) process.exit(1)
 }
 
-main().catch((error) => {
-  console.error(error)
-  process.exit(1)
-})
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error)
+    process.exit(1)
+  })
+}

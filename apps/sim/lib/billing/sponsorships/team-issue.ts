@@ -19,6 +19,7 @@ import {
   IssuedSubscriptionError,
   type IssuedSubscriptionKind,
   isNonterminalSubscriptionStatus,
+  issuingAdminActor,
   normalizeIssuanceSelection,
   type OwnerMembershipSnapshot,
   readOwnerMembershipSnapshot,
@@ -52,6 +53,7 @@ import {
   patchOutboxEventPayload,
 } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
+import type { PersonalOrganizationAuditActor } from '@/lib/organizations/lifecycle-audit'
 
 const logger = createLogger('SponsoredTeamIssue')
 
@@ -136,7 +138,11 @@ function requireMonthlyTeamPrice(plan: string): string {
  */
 export async function startSponsoredTeamIssue(
   tx: DbTransaction,
-  input: IssueSponsoredTeamInput & { membershipSnapshot: OwnerMembershipSnapshot | null }
+  input: IssueSponsoredTeamInput & {
+    membershipSnapshot: OwnerMembershipSnapshot | null
+    /** Who converting the owner's personal organization is recorded as. */
+    organizationActor: PersonalOrganizationAuditActor
+  }
 ): Promise<SponsoredTeamIssueResult> {
   if (!Number.isInteger(input.seats) || input.seats < 1 || input.seats > MAX_SPONSORED_TEAM_SEATS) {
     throw new IssuedSubscriptionError(
@@ -155,6 +161,7 @@ export async function startSponsoredTeamIssue(
     ownerUserId: input.ownerUserId,
     organizationName: input.organizationName,
     membershipSnapshot: input.membershipSnapshot,
+    actor: input.organizationActor,
   })
   await assertNoUnresolvedEnterpriseIssuance(tx, resolved.organizationId)
 
@@ -291,7 +298,11 @@ export async function issueSponsoredTeam(
 ): Promise<SponsoredTeamIssueResult> {
   const membershipSnapshot = await readOwnerMembershipSnapshot(input.ownerUserId)
   const result = await db.transaction((tx) =>
-    startSponsoredTeamIssue(tx, { ...input, membershipSnapshot })
+    startSponsoredTeamIssue(tx, {
+      ...input,
+      membershipSnapshot,
+      organizationActor: issuingAdminActor(input),
+    })
   )
   recordSponsoredTeamIssued(input, result)
   return result

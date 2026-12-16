@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
+import { permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
@@ -25,6 +25,7 @@ import {
   changeWorkspaceStoragePayerInTx,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
+import { getUserTeamMembership } from '@/lib/organizations/membership-read'
 import { workspaceOrMemberSearch } from '@/lib/organizations/queries'
 import { listedForOrganizationAdmin } from '@/lib/workspaces/member-workspaces/scope'
 
@@ -70,9 +71,10 @@ export async function getWorkspaceBilledAccountUserId(workspaceId: string): Prom
 }
 
 /**
- * Workspaces the user administers purely through organization owner/admin role,
- * with no explicit permission row required. Empty when the user is not an org
- * owner/admin. Implements the workspace-permission inheritance model.
+ * Workspaces the user administers purely through team organization owner/admin
+ * role, with no explicit permission row required. Empty when the user is not a
+ * team owner/admin: a personal organization derives nothing, matching
+ * `resolveEffectiveWorkspacePermission`.
  */
 async function getOrgAdminWorkspaceRows(
   userId: string,
@@ -84,18 +86,12 @@ async function getOrgAdminWorkspaceRows(
   organizationId: string | null
   rows: Array<typeof workspaceTable.$inferSelect>
 }> {
-  const [membership] = await db
-    .select({ organizationId: member.organizationId, role: member.role })
-    .from(member)
-    .where(
-      and(
-        eq(member.userId, userId),
-        organizationId ? eq(member.organizationId, organizationId) : undefined
-      )
-    )
-    .limit(1)
-
-  if (!membership || !isOrgAdminRole(membership.role)) {
+  const membership = await getUserTeamMembership(userId)
+  if (
+    !membership ||
+    !isOrgAdminRole(membership.role) ||
+    (organizationId && membership.organizationId !== organizationId)
+  ) {
     return { organizationId: null, rows: [] }
   }
 
@@ -143,33 +139,34 @@ export async function listAccessibleWorkspaceRowsForUser(
     viaOrgAdmin: boolean
   }>
 > {
-  const explicit = await db
-    .select({ workspace: workspaceTable, permissionType: permissions.permissionType })
-    .from(permissions)
-    .innerJoin(workspaceTable, eq(permissions.entityId, workspaceTable.id))
-    .where(
-      scope === 'all'
-        ? and(eq(permissions.userId, userId), eq(permissions.entityType, 'workspace'))
-        : scope === 'archived'
-          ? and(
-              eq(permissions.userId, userId),
-              eq(permissions.entityType, 'workspace'),
-              sql`${workspaceTable.archivedAt} IS NOT NULL`
-            )
-          : and(
-              eq(permissions.userId, userId),
-              eq(permissions.entityType, 'workspace'),
-              isNull(workspaceTable.archivedAt)
-            )
-    )
-    .orderBy(desc(workspaceTable.createdAt))
-
-  const { organizationId: adminOrganizationId, rows: orgRows } = await getOrgAdminWorkspaceRows(
-    userId,
-    scope,
-    organizationId,
-    options.omitDerivedMemberWorkspaces ?? false
-  )
+  const [explicit, { organizationId: adminOrganizationId, rows: orgRows }] = await Promise.all([
+    db
+      .select({ workspace: workspaceTable, permissionType: permissions.permissionType })
+      .from(permissions)
+      .innerJoin(workspaceTable, eq(permissions.entityId, workspaceTable.id))
+      .where(
+        scope === 'all'
+          ? and(eq(permissions.userId, userId), eq(permissions.entityType, 'workspace'))
+          : scope === 'archived'
+            ? and(
+                eq(permissions.userId, userId),
+                eq(permissions.entityType, 'workspace'),
+                sql`${workspaceTable.archivedAt} IS NOT NULL`
+              )
+            : and(
+                eq(permissions.userId, userId),
+                eq(permissions.entityType, 'workspace'),
+                isNull(workspaceTable.archivedAt)
+              )
+      )
+      .orderBy(desc(workspaceTable.createdAt)),
+    getOrgAdminWorkspaceRows(
+      userId,
+      scope,
+      organizationId,
+      options.omitDerivedMemberWorkspaces ?? false
+    ),
+  ])
   if (!adminOrganizationId) {
     return explicit.map((row) => readOnlyWhenRetired({ ...row, viaOrgAdmin: false }))
   }
@@ -283,7 +280,7 @@ export interface ReassignWorkflowOwnershipResult {
   unresolved: string[]
 }
 
-export const WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR =
+const WORKSPACE_BILLING_ACCOUNT_REMOVAL_ERROR =
   'Cannot remove the workspace billing account. Please reassign billing first.'
 
 export class WorkspaceBillingAccountRemovalError extends Error {

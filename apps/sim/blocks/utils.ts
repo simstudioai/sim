@@ -20,6 +20,7 @@ import type {
 import { runsOnHostedWorkspaceKey } from '@/providers/byok-only'
 import { DEFAULT_BLOCK_MODEL } from '@/providers/default-model'
 import { resolveModelDefaults } from '@/providers/deployment-default-model'
+import { isAutoModel, SIM_AUTO_MODEL_ID } from '@/providers/model-lookup'
 import {
   findProviderFromModel,
   getBaseModelProviders,
@@ -27,12 +28,10 @@ import {
   getModelSunsetStatus,
   getProviderIcon,
   getProviderModels,
-  isAutoModel,
   isCustomModelId,
   isEvaluationModel,
   orderModelIdsByReleaseDate,
   resolveTuningModelId,
-  SIM_AUTO_MODEL_ID,
 } from '@/providers/models'
 import { getOpenModelPresentation } from '@/providers/open-models'
 import { isPiSupportedModel } from '@/providers/pi-providers'

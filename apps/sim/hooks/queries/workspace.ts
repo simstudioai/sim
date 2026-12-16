@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react'
 import type { QueryClient } from '@tanstack/react-query'
 import {
-  keepPreviousData,
   queryOptions,
+  useInfiniteQuery,
   useMutation,
   useMutationState,
   useQuery,
@@ -15,56 +15,41 @@ import {
   createPinnedItemContract,
   createWorkspaceContract,
   deletePinnedItemContract,
-  deleteWorkspaceContract,
   getWorkspaceContract,
   getWorkspaceMembersContract,
   getWorkspacePermissionsContract,
   listWorkspacesContract,
-  recordWorkspaceVisitContract,
+  listWorkspaceTeammatesContract,
   updateWorkspaceContract,
   type Workspace,
-  type WorkspaceCreationPolicy,
   type WorkspaceMember,
   type WorkspacePermissions,
   type WorkspaceQueryScope,
   type WorkspacesResponse,
 } from '@/lib/api/contracts'
+import { keepPreviousDataWithin } from '@/hooks/queries/utils/placeholder'
+import { workspaceKeys } from '@/hooks/queries/utils/workspace-keys'
+import { useWorkspaceListOrganizationId } from '@/hooks/queries/utils/workspace-list-organization'
 import {
-  normalizeWorkspace,
   normalizeWorkspacesResponse,
   WORKSPACE_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workspace-list-query'
 
-/**
- * Query key factory for workspace-related queries.
- * Provides hierarchical cache keys for workspaces, settings, and permissions.
- */
-export const workspaceKeys = {
-  all: ['workspace'] as const,
-  lists: () => [...workspaceKeys.all, 'list'] as const,
-  list: (scope: WorkspaceQueryScope = 'active') =>
-    [...workspaceKeys.lists(), 'user', scope] as const,
-  details: () => [...workspaceKeys.all, 'detail'] as const,
-  detail: (id: string) => [...workspaceKeys.details(), id] as const,
-  settings: (id: string) => [...workspaceKeys.detail(id), 'settings'] as const,
-  permissions: (id: string) => [...workspaceKeys.detail(id), 'permissions'] as const,
-  members: (id: string) => [...workspaceKeys.detail(id), 'members'] as const,
-  adminLists: () => [...workspaceKeys.all, 'adminList'] as const,
-  adminList: (userId: string | undefined) => [...workspaceKeys.adminLists(), userId ?? ''] as const,
-}
+export type { Workspace, WorkspaceMember, WorkspacePermissions }
 
-export type { Workspace, WorkspaceCreationPolicy, WorkspaceMember, WorkspacePermissions }
-
-export const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
+const WORKSPACE_PERMISSIONS_STALE_TIME = 30 * 1000
 const WORKSPACE_SETTINGS_STALE_TIME = 30 * 1000
-export const WORKSPACE_MEMBERS_STALE_TIME = 5 * 60 * 1000
-const WORKSPACE_ADMIN_LIST_STALE_TIME = 60 * 1000
+const WORKSPACE_MEMBERS_STALE_TIME = 5 * 60 * 1000
 
 async function fetchWorkspaces(
-  scope: WorkspaceQueryScope = 'active',
+  scope: WorkspaceQueryScope,
+  organizationId: string | undefined,
   signal?: AbortSignal
 ): Promise<WorkspacesResponse> {
-  const data = await requestJson(listWorkspacesContract, { query: { scope }, signal })
+  const data = await requestJson(listWorkspacesContract, {
+    query: { scope, organizationId },
+    signal,
+  })
   return normalizeWorkspacesResponse(data)
 }
 
@@ -76,13 +61,14 @@ const selectWorkspaces = (data: WorkspacesResponse): Workspace[] => data.workspa
  * you also need `lastActiveWorkspaceId`.
  */
 export function useWorkspacesQuery(enabled = true, scope: WorkspaceQueryScope = 'active') {
+  const organizationId = useWorkspaceListOrganizationId()
   return useQuery({
-    queryKey: workspaceKeys.list(scope),
-    queryFn: ({ signal }) => fetchWorkspaces(scope, signal),
+    queryKey: workspaceKeys.list(scope, organizationId),
+    queryFn: ({ signal }) => fetchWorkspaces(scope, organizationId, signal),
     select: selectWorkspaces,
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousDataWithin(workspaceKeys.organizationLists(organizationId)),
   })
 }
 
@@ -91,25 +77,27 @@ export function useWorkspacesQuery(enabled = true, scope: WorkspaceQueryScope = 
  * Used by the redirect page to determine which workspace to open.
  */
 export function useWorkspacesWithMetadata(enabled = true) {
+  const organizationId = useWorkspaceListOrganizationId()
   return useQuery({
-    queryKey: workspaceKeys.list('active'),
-    queryFn: ({ signal }) => fetchWorkspaces('active', signal),
+    queryKey: workspaceKeys.list('active', organizationId),
+    queryFn: ({ signal }) => fetchWorkspaces('active', organizationId, signal),
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
   })
 }
 
 export function useWorkspaceCreationPolicy(enabled = true) {
+  const organizationId = useWorkspaceListOrganizationId()
   return useQuery({
-    queryKey: workspaceKeys.list('active'),
-    queryFn: ({ signal }) => fetchWorkspaces('active', signal),
+    queryKey: workspaceKeys.list('active', organizationId),
+    queryFn: ({ signal }) => fetchWorkspaces('active', organizationId, signal),
     select: (data) => data.creationPolicy,
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
   })
 }
 
-export const EMPTY_PINNED_WORKSPACE_IDS: ReadonlySet<string> = new Set()
+const EMPTY_PINNED_WORKSPACE_IDS: ReadonlySet<string> = new Set()
 
 const selectPinnedWorkspaceIds = (data: WorkspacesResponse): ReadonlySet<string> =>
   data.pinnedWorkspaceIds.length ? new Set(data.pinnedWorkspaceIds) : EMPTY_PINNED_WORKSPACE_IDS
@@ -127,9 +115,10 @@ function selectOrderedWorkspaces(data: WorkspacesResponse): Workspace[] {
  * `pinnedResourceTypeSchema` for why that is the one kind read this way.
  */
 export function usePinnedWorkspaceIds(enabled = true) {
+  const organizationId = useWorkspaceListOrganizationId()
   return useQuery({
-    queryKey: workspaceKeys.list('active'),
-    queryFn: ({ signal }) => fetchWorkspaces('active', signal),
+    queryKey: workspaceKeys.list('active', organizationId),
+    queryFn: ({ signal }) => fetchWorkspaces('active', organizationId, signal),
     select: selectPinnedWorkspaceIds,
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
@@ -161,6 +150,7 @@ function useLeavingWorkspaceIds(): ReadonlySet<string> {
 
 /** The viewer's active workspaces in switcher order: pinned, then most recently visited. */
 export function useOrderedWorkspacesQuery(enabled = true) {
+  const organizationId = useWorkspaceListOrganizationId()
   const leaving = useLeavingWorkspaceIds()
   const select = useCallback(
     (data: WorkspacesResponse) => {
@@ -170,51 +160,11 @@ export function useOrderedWorkspacesQuery(enabled = true) {
     [leaving]
   )
   return useQuery({
-    queryKey: workspaceKeys.list('active'),
-    queryFn: ({ signal }) => fetchWorkspaces('active', signal),
+    queryKey: workspaceKeys.list('active', organizationId),
+    queryFn: ({ signal }) => fetchWorkspaces('active', organizationId, signal),
     select,
     enabled,
     staleTime: WORKSPACE_LIST_STALE_TIME,
-  })
-}
-
-/** Identifies visits in the mutation cache so `onSettled` can tell whether it is the last one. */
-const WORKSPACE_VISIT_MUTATION_KEY = ['workspace', 'record-visit'] as const
-
-/**
- * Records that the viewer opened a workspace, moving it to the front of the cached
- * list at once. `scope` sends visits one at a time so the server stamps them in the
- * order they happened.
- */
-export function useRecordWorkspaceVisit() {
-  const queryClient = useQueryClient()
-  const queryKey = workspaceKeys.list('active')
-
-  return useMutation({
-    mutationKey: WORKSPACE_VISIT_MUTATION_KEY,
-    scope: { id: 'workspace-visit' },
-    mutationFn: (workspaceId: string) =>
-      requestJson(recordWorkspaceVisitContract, { params: { id: workspaceId } }),
-    onMutate: async (workspaceId) => {
-      await queryClient.cancelQueries({ queryKey })
-      queryClient.setQueryData<WorkspacesResponse>(queryKey, (old) => {
-        const visited = old?.workspaces.find((ws) => ws.id === workspaceId)
-        if (!old || !visited) return old
-        return {
-          ...old,
-          lastActiveWorkspaceId: workspaceId,
-          workspaces: [visited, ...old.workspaces.filter((ws) => ws !== visited)],
-        }
-      })
-    },
-    /**
-     * Reconciles once no later visit is queued behind the scope — refetching earlier
-     * would render the server's intermediate order over the later optimistic one.
-     */
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: WORKSPACE_VISIT_MUTATION_KEY }) > 1) return
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-    },
   })
 }
 
@@ -245,7 +195,7 @@ function applyPinToggle(pinnedWorkspaceIds: string[], workspaceId: string, pinne
  */
 export function useToggleWorkspacePin() {
   const queryClient = useQueryClient()
-  const queryKey = workspaceKeys.list('active')
+  const queryKey = workspaceKeys.list('active', useWorkspaceListOrganizationId())
 
   return useMutation({
     mutationKey: WORKSPACE_PIN_MUTATION_KEY,
@@ -312,7 +262,39 @@ export function useToggleWorkspacePin() {
   })
 }
 
-type CreateWorkspaceParams = Pick<ContractBodyInput<typeof createWorkspaceContract>, 'name'>
+/**
+ * Merges a just-created workspace into the active list the shell reads, so navigating into it
+ * cannot race a stale list. A workspace created in another organization stays out of this list.
+ */
+export function mergeIntoActiveWorkspaceList(
+  queryClient: QueryClient,
+  listOrganizationId: string | undefined,
+  newWorkspace: Workspace
+) {
+  if (listOrganizationId && newWorkspace.organizationId !== listOrganizationId) return
+  queryClient.setQueryData<WorkspacesResponse>(
+    workspaceKeys.list('active', listOrganizationId),
+    (previous) => {
+      if (!previous) {
+        return {
+          workspaces: [newWorkspace],
+          lastActiveWorkspaceId: null,
+          pinnedWorkspaceIds: [],
+          creationPolicy: null,
+        }
+      }
+      if (previous.workspaces.some((w) => w.id === newWorkspace.id)) {
+        return previous
+      }
+      return { ...previous, workspaces: [newWorkspace, ...previous.workspaces] }
+    }
+  )
+}
+
+type CreateWorkspaceParams = Pick<
+  ContractBodyInput<typeof createWorkspaceContract>,
+  'name' | 'organizationId'
+>
 
 /**
  * Creates a new workspace.
@@ -321,54 +303,17 @@ type CreateWorkspaceParams = Pick<ContractBodyInput<typeof createWorkspaceContra
  */
 export function useCreateWorkspace() {
   const queryClient = useQueryClient()
+  const listOrganizationId = useWorkspaceListOrganizationId()
 
   return useMutation({
-    mutationFn: async ({ name }: CreateWorkspaceParams) => {
-      const data = await requestJson(createWorkspaceContract, { body: { name } })
+    mutationFn: async ({ name, organizationId }: CreateWorkspaceParams) => {
+      const data = await requestJson(createWorkspaceContract, { body: { name, organizationId } })
       return data.workspace
     },
     onSuccess: (newWorkspace) => {
-      queryClient.setQueryData<WorkspacesResponse>(workspaceKeys.list('active'), (previous) => {
-        if (!previous) {
-          return {
-            workspaces: [newWorkspace],
-            lastActiveWorkspaceId: null,
-            pinnedWorkspaceIds: [],
-            creationPolicy: null,
-          }
-        }
-        if (previous.workspaces.some((w) => w.id === newWorkspace.id)) {
-          return previous
-        }
-        return { ...previous, workspaces: [newWorkspace, ...previous.workspaces] }
-      })
+      mergeIntoActiveWorkspaceList(queryClient, listOrganizationId, newWorkspace)
       queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
       queryClient.invalidateQueries({ queryKey: workspaceKeys.adminLists() })
-    },
-  })
-}
-
-interface DeleteWorkspaceParams {
-  workspaceId: string
-}
-
-/**
- * Deletes a workspace.
- * Automatically invalidates the workspace list cache on success.
- */
-export function useDeleteWorkspace() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({ workspaceId }: DeleteWorkspaceParams) => {
-      return requestJson(deleteWorkspaceContract, {
-        params: { id: workspaceId },
-        body: {},
-      })
-    },
-    onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: workspaceKeys.detail(variables.workspaceId) })
     },
   })
 }
@@ -430,6 +375,28 @@ export function useWorkspacePermissionsQuery(workspaceId: string | null | undefi
   })
 }
 
+/**
+ * The workspace's members, then its pending invitations, fifty at a time. `search` runs on the
+ * server, so a workspace of thousands never loads whole; a new term keeps the previous rows on
+ * screen until its first page arrives, within the same workspace only.
+ */
+export function useWorkspaceTeammates(workspaceId: string, search: string) {
+  return useInfiniteQuery({
+    queryKey: workspaceKeys.teammateList(workspaceId, search),
+    queryFn: ({ signal, pageParam }) =>
+      requestJson(listWorkspaceTeammatesContract, {
+        params: { id: workspaceId },
+        query: { search: search || undefined, cursor: pageParam },
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    enabled: Boolean(workspaceId),
+    staleTime: WORKSPACE_PERMISSIONS_STALE_TIME,
+    placeholderData: keepPreviousDataWithin(workspaceKeys.teammates(workspaceId)),
+  })
+}
+
 async function fetchWorkspaceMembers(
   workspaceId: string,
   signal?: AbortSignal
@@ -466,23 +433,11 @@ async function fetchWorkspaceSettings(workspaceId: string, signal?: AbortSignal)
   }
 }
 
-/**
- * Prefetch a workspace's settings (and permissions) into the cache. Use on
- * hover to warm data before navigating to a settings-style route.
- * @param queryClient - The active QueryClient
- * @param workspaceId - The workspace ID to prefetch settings for
- */
-export function prefetchWorkspaceSettings(queryClient: QueryClient, workspaceId: string) {
-  if (!workspaceId) return
-  queryClient.prefetchQuery(workspaceSettingsQueryOptions(workspaceId))
-}
-
 export function workspaceSettingsQueryOptions(workspaceId: string) {
   return queryOptions({
     queryKey: workspaceKeys.settings(workspaceId),
     queryFn: ({ signal }) => fetchWorkspaceSettings(workspaceId, signal),
     staleTime: WORKSPACE_SETTINGS_STALE_TIME,
-    placeholderData: keepPreviousData,
   })
 }
 
@@ -498,66 +453,5 @@ export function useWorkspaceSettings(workspaceId: string, options?: UseWorkspace
   return useQuery({
     ...workspaceSettingsQueryOptions(workspaceId),
     enabled: !!workspaceId && (options?.enabled ?? true),
-  })
-}
-
-/** Workspace with admin access metadata. */
-export interface AdminWorkspace {
-  id: string
-  name: string
-  isOwner: boolean
-  ownerId?: string
-  canInvite: boolean
-  organizationId: string | null
-  workspaceMode: Workspace['workspaceMode']
-}
-
-async function fetchAdminWorkspaces(
-  userId: string | undefined,
-  organizationId: string | undefined,
-  signal?: AbortSignal
-): Promise<AdminWorkspace[]> {
-  if (!userId) {
-    return []
-  }
-
-  const workspacesData = await requestJson(listWorkspacesContract, { query: {}, signal })
-  const allUserWorkspaces = workspacesData.workspaces.map(normalizeWorkspace)
-
-  return allUserWorkspaces
-    .filter((workspace: Workspace) => workspace.permissions === 'admin')
-    .filter((workspace: Workspace) =>
-      organizationId
-        ? workspace.organizationId === organizationId && workspace.workspaceMode === 'organization'
-        : true
-    )
-    .map((workspace: Workspace) => ({
-      id: workspace.id,
-      name: workspace.name,
-      isOwner: workspace.ownerId === userId,
-      ownerId: workspace.ownerId,
-      canInvite: workspace.inviteMembersEnabled ?? false,
-      organizationId: workspace.organizationId,
-      workspaceMode: workspace.workspaceMode,
-    }))
-}
-
-/**
- * Fetches workspaces where the user has admin access, optionally narrowed to
- * one organization's shared workspaces.
- * @param userId - The user ID to check admin access for
- * @param organizationId - Restrict to this organization's workspaces
- */
-export function useAdminWorkspaces(
-  userId: string | undefined,
-  organizationId?: string,
-  options?: { enabled?: boolean }
-) {
-  return useQuery({
-    queryKey: [...workspaceKeys.adminList(userId), organizationId ?? ''] as const,
-    queryFn: ({ signal }) => fetchAdminWorkspaces(userId, organizationId, signal),
-    enabled: Boolean(userId) && (options?.enabled ?? true),
-    staleTime: WORKSPACE_ADMIN_LIST_STALE_TIME,
-    placeholderData: keepPreviousData,
   })
 }

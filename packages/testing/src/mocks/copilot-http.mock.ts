@@ -1,19 +1,6 @@
 import { vi } from 'vitest'
 
 /**
- * Frozen mirror of the `NotificationStatus` const from
- * `@/lib/mothership/request/http`. Matches the real values so route code using
- * e.g. `NotificationStatus.success` keeps resolving under mock.
- */
-const NotificationStatusMock = {
-  pending: 'pending',
-  background: 'background',
-  success: 'success',
-  error: 'error',
-  cancelled: 'cancelled',
-} as const
-
-/**
  * Controllable mock functions for `@/lib/mothership/request/http`.
  * Response helpers default to returning minimal Response-like objects so
  * handler tests can assert `res.status` and `await res.json()`.
@@ -56,8 +43,6 @@ export const copilotHttpMockFns = {
     ok: false,
     json: async () => ({ error: message }),
   })),
-  mockCreateRequestId: vi.fn(() => 'test-request-id'),
-  mockCreateShortRequestId: vi.fn(() => 'test-req'),
   mockCreateRequestTracker: vi.fn(() => ({
     requestId: 'test-req',
     startTime: 0,
@@ -76,14 +61,11 @@ export const copilotHttpMockFns = {
  * ```
  */
 export const copilotHttpMock = {
-  NotificationStatus: NotificationStatusMock,
   createUnauthorizedResponse: copilotHttpMockFns.mockCreateUnauthorizedResponse,
   createBadRequestResponse: copilotHttpMockFns.mockCreateBadRequestResponse,
   createForbiddenResponse: copilotHttpMockFns.mockCreateForbiddenResponse,
   createNotFoundResponse: copilotHttpMockFns.mockCreateNotFoundResponse,
   createInternalServerErrorResponse: copilotHttpMockFns.mockCreateInternalServerErrorResponse,
-  createRequestId: copilotHttpMockFns.mockCreateRequestId,
-  createShortRequestId: copilotHttpMockFns.mockCreateShortRequestId,
   createRequestTracker: copilotHttpMockFns.mockCreateRequestTracker,
   authenticateCopilotRequestSessionOnly:
     copilotHttpMockFns.mockAuthenticateCopilotRequestSessionOnly,

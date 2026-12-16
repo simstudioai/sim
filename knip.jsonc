@@ -25,7 +25,21 @@
         // Container bootstrap and Trigger's directory-discovered task graph.
         "bootstrap.ts",
         "trigger.config.ts",
+        // Playwright discovers the Platform browser checks.
+        "scripts/platform-e2e/**/*.spec.ts",
+        // Started by .github/scripts/http-e2e.sh as the live suite's scripted worker.
+        "scripts/platform-e2e/live/support/scripted-agent.ts",
         "background/**/*.ts",
+        // People's data layer: the org chart reads its directory, while the import, sync, edit and
+        // provisioning hooks stay for the UI that returns them (docs/platform-plan.md, People
+        // decision). Remove this entry when those hooks have callers or go.
+        "app/(product)/_lib/data/people.ts",
+        "app/(product)/_lib/shared/people.ts",
+        // Hooks kept after the UI that read them was deleted for not being in the brief: the
+        // workspace Tests and Home's Workspaces (docs/platform-brief.md L662: "APIs, libs, schema
+        // and hooks stay intact for now"). Remove each entry when its UI returns or its logic goes.
+        "hooks/queries/workflow-tests.ts",
+        "hooks/queries/organization-home.ts",
         "scripts/**/*.{ts,tsx}",
         "**/*.integration.ts",
         "vitest.integration.setup.ts",
@@ -55,6 +69,10 @@
         "lib/api/contracts/project-files.ts": ["types"],
         "lib/api/contracts/project-file-folders.ts": ["types"],
         "lib/api/contracts/project-file-lifecycle.ts": ["types"],
+        // Client aliases kept after the workspace Tests UI that read them was deleted
+        // (docs/platform-brief.md L662: "APIs, libs, schema and hooks stay intact for now"). Remove
+        // the entry when its UI returns.
+        "lib/api/contracts/workflow-tests.ts": ["types"],
         "sandboxes/index.ts": ["files"],
         "lib/api/contracts/file-copy.ts": ["exports", "types"],
         "lib/api/contracts/file-copy-input.ts": ["exports", "types"],
@@ -65,7 +83,6 @@
         "lib/api/contracts/project-file-extraction.ts": ["exports", "types"],
         "lib/api/contracts/v2/project-file-downloads.ts": ["exports", "types"],
         "lib/api/contracts/v2/project-file-extraction.ts": ["exports", "types"],
-        "components/mcp/index.ts": ["files"],
         "triggers/quickbooks/index.ts": ["files"],
         "lib/api/contracts/selectors/index.ts": ["files"],
         "lib/api/contracts/tools/index.ts": ["files"],
@@ -75,9 +92,12 @@
         "lib/api/contracts/v1/index.ts": ["files"]
       },
       "ignoreDependencies": [
+        // Holds the hoisted copy at the version zustand/traditional resolved to before @base-ui/react
+        // required ^1.7.0, which it now takes as a nested copy.
+        "use-sync-external-store",
         // docker/app.Dockerfile invokes this binary to rebuild isolated-vm.
         "node-gyp",
-        // Imported inside the generated source string in sandbox/bundles/build.ts.
+        // Imported inside the generated source strings in sandbox/bundles/build.ts.
         "pptxgenjs",
         "@vitest/expect",
         "@vitest/spy",
@@ -142,7 +162,7 @@
       ],
       // scripts/generate-docs.ts copies this verbatim from apps/sim/components/icons.tsx, whose
       // export surface is already ratcheted there; docs consumes only the icons it maps.
-      "ignoreIssues": { "components/icons.tsx": ["exports", "types", "duplicates"] }
+      "ignoreIssues": { "components/icons/icons.tsx": ["exports", "types", "duplicates"] }
     },
     "apps/pii": { "includeEntryExports": false },
     "packages/db": {

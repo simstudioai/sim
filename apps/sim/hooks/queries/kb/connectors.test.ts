@@ -7,7 +7,7 @@ import { reactQueryMock, reactQueryMockFns } from '@sim/testing/mocks/react-quer
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('react', () => ({ useEffect: vi.fn() }))
-vi.mock('@sim/emcn', () => emcnMock)
+vi.mock('@sim/emcn-legacy', () => emcnMock)
 
 vi.mock('@tanstack/react-query', () => reactQueryMock)
 

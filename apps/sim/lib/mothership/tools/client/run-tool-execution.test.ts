@@ -14,8 +14,8 @@ import {
 } from '@sim/testing/mocks/workflow-registry-store.mock'
 import { sleep } from '@sim/utils/helpers'
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import type { WorkflowExecutionOptions } from '@/components/workflow-editor/utils/workflow-execution'
 import { getWorkflowExecutionContract } from '@/lib/api/contracts/workflows'
-import type { WorkflowExecutionOptions } from '@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution'
 import { useExecutionStore } from '@/stores/execution/store'
 
 const {
@@ -69,7 +69,7 @@ vi.mock('@sim/utils/retry', () => ({
 }))
 vi.mock('@/lib/api/client/request', () => apiClientRequestMock)
 
-vi.mock('@/app/workspace/[workspaceId]/w/[workflowId]/utils/workflow-execution', () => ({
+vi.mock('@/components/workflow-editor/utils/workflow-execution', () => ({
   executeWorkflowWithFullLogging,
 }))
 
@@ -113,7 +113,6 @@ import {
   isRunToolActiveForId,
   isRunToolActiveForWorkflow,
   stopRunToolExecutions,
-  stopRunToolForExecution,
   subscribeToRunToolRelease,
 } from './run-tool-execution'
 
@@ -280,12 +279,10 @@ describe('run tool execution cancellation', () => {
     )
     executeRunToolOnClient('tool-override', 'run_workflow', { workflowId: 'wf-1' })
     const executionId = await launchedExecutionId()
-    expect(stopRunToolForExecution('wf-1', 'newer-manual-execution')).toBe(false)
-    expect(mockRequestJson).not.toHaveBeenCalled()
     getCurrentExecutionId.mockReturnValue('newer-manual-execution')
     setCurrentExecutionId.mockClear()
     setIsExecuting.mockClear()
-    expect(stopRunToolForExecution('wf-1', executionId)).toBe(true)
+    stopRunToolExecutions(new Set(['tool-override']))
 
     expect(mockRequestJson).toHaveBeenCalledWith(expect.anything(), {
       params: { id: 'wf-1', executionId },

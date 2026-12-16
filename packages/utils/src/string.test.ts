@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compareStrings,
+  escapeHtml,
   escapeRegExp,
   forEachSearchOccurrence,
   projectEscapedMarkdownForSearch,
@@ -87,6 +88,18 @@ describe('forEachSearchOccurrence', () => {
     // '\u0130'.toLowerCase() is TWO characters. A plain lowercase would slide every later index by
     // one, so the caller would slice the wrong span out of the string it passed in.
     expect(spans('\u0130xyz target', 'target')).toEqual(['target'])
+  })
+})
+
+describe('escapeHtml', () => {
+  it('escapes the five HTML special characters', () => {
+    expect(escapeHtml(`<script>alert("x & y's")</script>`)).toBe(
+      '&lt;script&gt;alert(&quot;x &amp; y&#39;s&quot;)&lt;/script&gt;'
+    )
+  })
+
+  it('escapes ampersands first so an entity in the input is not left live', () => {
+    expect(escapeHtml('&lt;b&gt;')).toBe('&amp;lt;b&amp;gt;')
   })
 })
 

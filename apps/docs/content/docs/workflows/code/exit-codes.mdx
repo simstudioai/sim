@@ -3,7 +3,7 @@ title: Exit codes
 description: What the sim workflows source and sim workspaces source commands exit with, and what to run next.
 ---
 
-import { Tab, Tabs } from '@/components/ui/tabs'
+import { Tab, Tabs } from '@sim/emcn-docs/tabs'
 
 The `sim workflows source` and `sim workspaces source` commands exit with a code a script or CI job can branch on. Findings print on stderr, and the result of a command goes to stdout. A code of its own is set aside for each outcome a script handles differently, so test for the code you act on, not for any non-zero status.
 

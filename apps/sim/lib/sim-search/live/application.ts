@@ -123,6 +123,7 @@ import {
 } from '@/lib/sim-search/live/reference'
 import { queryRelevance } from '@/lib/sim-search/live/text-match'
 import type { LiveAccount, LiveContributor, NativeDocument } from '@/lib/sim-search/live/types'
+import { resolveAccessibleWorkspaceShellOrganizationId } from '@/lib/workspaces/shell-organization'
 import type { ResolvedSecretTraceRegistry } from '@/executor/utils/resolved-secret-trace-registry'
 
 const boundContinuationSchema = z
@@ -455,7 +456,7 @@ function targetsAccount(query: NativeSearchQuery, account: LiveAccount): boolean
 /** The page where the caller connects their own accounts in this scope. */
 function liveIntegrationsUrl(owner: ResourceOwner): string {
   const path = owner.organizationId
-    ? organizationRoutes(owner.organizationId).integrations
+    ? organizationRoutes(owner.organizationId).connect
     : `/workspace/${owner.workspaceId}/integrations`
   return new URL(path, getBaseUrl()).href
 }
@@ -494,6 +495,17 @@ export function notConnectedSources(
   )
 }
 
+/** The organization whose Integrations page connects accounts for this search's owner. */
+async function integrationsOrganizationId(
+  owner: ResourceOwner,
+  userId: string
+): Promise<string | null> {
+  if (owner.organizationId) return owner.organizationId
+  return owner.workspaceId
+    ? resolveAccessibleWorkspaceShellOrganizationId(owner.workspaceId, userId)
+    : null
+}
+
 /** `partial` when any source was cut short, needs reconnecting, or failed. */
 export function liveCoverage(statuses: readonly Pick<LiveSourceStatus, 'status'>[]) {
   return statuses.some(
@@ -516,14 +528,14 @@ export function connectHint(provider: LiveSearchProvider, owner: ResourceOwner) 
  * an empty result would otherwise read as a search that found nothing.
  */
 function nothingSearchedGuidance(
-  owner: ResourceOwner,
+  organizationId: string,
   source: string | undefined,
   hasOtherAccounts: boolean,
   searchedFirstParty: boolean
 ): string {
   if (source && isFirstPartySearchSource(source))
     return `Nothing was searched: ${FIRST_PARTY_SEARCH_SOURCES[source].title} cannot be searched here.`
-  const connect = liveIntegrationsUrl(owner)
+  const connect = new URL(organizationRoutes(organizationId).connect, getBaseUrl()).href
   return source && hasOtherAccounts
     ? `Nothing was searched: you have no connected ${source} account here. Connect one at ${connect}, or search without the source filter.`
     : `${searchedFirstParty ? 'Only Sim itself' : 'Nothing'} was searched: you have no connected sources here. Connect your accounts at ${connect}, then search again.`
@@ -1081,11 +1093,14 @@ const liveKnowledgeSearch = defineAuthorizedKnowledgeUseCase({
       }
     })
     /** Live coverage guides the providers this call searched or tried to search. */
+    const connectOrganizationId = nothingSearched
+      ? await integrationsOrganizationId(input, userId)
+      : null
     const guidance = [
-      ...(nothingSearched
+      ...(connectOrganizationId
         ? [
             nothingSearchedGuidance(
-              input,
+              connectOrganizationId,
               filters?.source,
               allAccounts.length > 0,
               searchedFirstParty

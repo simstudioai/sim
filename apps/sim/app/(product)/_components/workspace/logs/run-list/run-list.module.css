@@ -1,0 +1,21 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). Logs has no search (L601): its filters run
+ * before sort and Export at the end of the table's toolbar, wrapping from the trailing edge. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-inline-size: 0;
+  gap: var(--gap-item);
+}
+.name {
+  display: block;
+  min-inline-size: 0;
+  /* The run revealed on return clears the scroller's edge fade. */
+  scroll-margin-block: calc(var(--fade-size) + var(--size-control));
+}
+.secondary {
+  display: block;
+  min-inline-size: 0;
+  color: var(--color-text-muted);
+}

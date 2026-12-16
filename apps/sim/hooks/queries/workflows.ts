@@ -4,14 +4,7 @@
 
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
-import {
-  keepPreviousData,
-  skipToken,
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query'
+import { skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import { revertToDeploymentVersionContract } from '@/lib/api/contracts/deployments'
 import {
@@ -19,18 +12,16 @@ import {
   deleteWorkflowContract,
   duplicateWorkflowContract,
   type GetWorkflowResponseData,
-  type ImportWorkflowAsSuperuserBody,
-  type ImportWorkflowAsSuperuserResponse,
-  importWorkflowAsSuperuserContract,
   reorderWorkflowsContract,
   restoreWorkflowContract,
   updateWorkflowContract,
 } from '@/lib/api/contracts/workflows'
-import { deploymentKeys } from '@/hooks/queries/deployments'
+import { deploymentKeys } from '@/hooks/queries/utils/deployment-keys'
 import { fetchDeploymentVersionState } from '@/hooks/queries/utils/fetch-deployment-version-state'
 import { fetchWorkflowEnvelope } from '@/hooks/queries/utils/fetch-workflow-envelope'
 import { getFolderMap } from '@/hooks/queries/utils/folder-cache'
 import { invalidateWorkflowLists } from '@/hooks/queries/utils/invalidate-workflow-lists'
+import { keepPreviousDataWithin } from '@/hooks/queries/utils/placeholder'
 import { recentlyDeletedKeys } from '@/hooks/queries/utils/recently-deleted-keys'
 import { getTopInsertionSortOrder } from '@/hooks/queries/utils/top-insertion-sort-order'
 import { getWorkflows, removeWorkflowFromActiveCache } from '@/hooks/queries/utils/workflow-cache'
@@ -41,7 +32,6 @@ import {
   WORKFLOW_LIST_STALE_TIME,
 } from '@/hooks/queries/utils/workflow-list-query'
 import { workflowSourceKeys } from '@/hooks/queries/workflow-source'
-import { useFolderStore } from '@/stores/folders/store'
 import { useWorkflowRegistry } from '@/stores/workflows/registry/store'
 import type { WorkflowMetadata } from '@/stores/workflows/registry/types'
 import { generateCreativeWorkflowName } from '@/stores/workflows/registry/utils'
@@ -49,9 +39,9 @@ import type { WorkflowState } from '@/stores/workflows/workflow/types'
 
 const logger = createLogger('WorkflowQueries')
 
-export { type WorkflowQueryScope, workflowKeys } from '@/hooks/queries/utils/workflow-keys'
+export type { WorkflowQueryScope } from '@/hooks/queries/utils/workflow-keys'
 
-export const WORKFLOW_STATE_STALE_TIME = 30 * 1000
+const WORKFLOW_STATE_STALE_TIME = 30 * 1000
 const WORKFLOW_DEPLOYMENT_VERSION_STATE_STALE_TIME = 5 * 60 * 1000
 
 /**
@@ -127,7 +117,7 @@ export function useWorkflows(
     queryKey: workflowKeys.list(workspaceId, scope),
     queryFn: workspaceId ? getWorkflowListQueryOptions(workspaceId, scope).queryFn : skipToken,
     enabled: options?.enabled ?? true,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousDataWithin(workflowKeys.workspaceLists(workspaceId)),
     staleTime: WORKFLOW_LIST_STALE_TIME,
   })
 }
@@ -146,7 +136,7 @@ export function useWorkflowMap(workspaceId?: string, options?: { scope?: Workflo
   return useQuery({
     queryKey: workflowKeys.list(workspaceId, scope),
     queryFn: workspaceId ? getWorkflowListQueryOptions(workspaceId, scope).queryFn : skipToken,
-    placeholderData: keepPreviousData,
+    placeholderData: keepPreviousDataWithin(workflowKeys.workspaceLists(workspaceId)),
     staleTime: WORKFLOW_LIST_STALE_TIME,
     select: selectWorkflowMap,
   })
@@ -281,17 +271,6 @@ export function useCreateWorkflow() {
               : w
           )
       )
-
-      if (tempId !== data.id) {
-        useFolderStore.setState((state) => {
-          const selectedWorkflows = new Set(state.selectedWorkflows)
-          if (selectedWorkflows.has(tempId)) {
-            selectedWorkflows.delete(tempId)
-            selectedWorkflows.add(data.id)
-          }
-          return { selectedWorkflows }
-        })
-      }
 
       const { subBlockValues } = data
       if (subBlockValues) {
@@ -455,17 +434,6 @@ export function useDuplicateWorkflowMutation() {
               : w
           )
       )
-
-      if (tempId !== data.id) {
-        useFolderStore.setState((state) => {
-          const selectedWorkflows = new Set(state.selectedWorkflows)
-          if (selectedWorkflows.has(tempId)) {
-            selectedWorkflows.delete(tempId)
-            selectedWorkflows.add(data.id)
-          }
-          return { selectedWorkflows }
-        })
-      }
 
       logger.info(`[DuplicateWorkflow] Success, replaced temp entry ${tempId}`)
     },
@@ -687,24 +655,6 @@ export function useReorderWorkflows() {
     },
     onSettled: (_data, _error, variables) => {
       return invalidateWorkflowLists(queryClient, variables.workspaceId)
-    },
-  })
-}
-
-export function useImportWorkflow() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({
-      workflowId,
-      targetWorkspaceId,
-    }: ImportWorkflowAsSuperuserBody): Promise<ImportWorkflowAsSuperuserResponse> => {
-      return requestJson(importWorkflowAsSuperuserContract, {
-        body: { workflowId, targetWorkspaceId },
-      })
-    },
-    onSettled: (_data, _error, variables) => {
-      return invalidateWorkflowLists(queryClient, variables.targetWorkspaceId)
     },
   })
 }

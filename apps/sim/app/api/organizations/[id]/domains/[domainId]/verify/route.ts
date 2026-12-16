@@ -6,11 +6,11 @@ import {
   internalRateLimits,
   internalSessionAuth,
 } from '@/lib/api/server/routes'
-import { toDomainResponse } from '@/lib/auth/sso/domain-verification'
 import {
   DomainVerificationLookupError,
   verifyOrganizationDomain,
 } from '@/lib/organizations/application/domain-settings'
+import { toDomainResponse } from '@/ee/sso/lib/domain-verification'
 
 export const POST = defineInternalJsonRoute({
   contract: verifyOrganizationDomainContract,

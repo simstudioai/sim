@@ -1,7 +1,8 @@
+import { adminMutated } from '@/lib/admin/operation'
 import {
-  removeOrganizationMemberUseCase,
-  updateOrganizationMemberUseCase,
-} from '@/lib/admin/dashboard-members'
+  removeAdminOrganizationMember,
+  updateAdminOrganizationMember,
+} from '@/lib/admin/organizations/members'
 import {
   adminDashboardRemoveMemberContract,
   adminDashboardUpdateMemberContract,
@@ -12,21 +13,23 @@ import { defineInternalJsonRoute } from '@/lib/api/server/routes'
 export const PATCH = defineInternalJsonRoute({
   ...adminRoute,
   contract: adminDashboardUpdateMemberContract,
-  operation: updateOrganizationMemberUseCase.operation,
-  useCase: updateOrganizationMemberUseCase,
+  operation: updateAdminOrganizationMember.operation,
+  useCase: updateAdminOrganizationMember,
   errorPolicy: adminDashboardErrorPolicy('Failed to update member'),
   mapInput: ({ params, body }) => ({
     organizationId: params.id,
     memberId: params.memberId,
-    values: body,
+    ...body,
   }),
+  present: () => adminMutated,
 })
 
 export const DELETE = defineInternalJsonRoute({
   ...adminRoute,
   contract: adminDashboardRemoveMemberContract,
-  operation: removeOrganizationMemberUseCase.operation,
-  useCase: removeOrganizationMemberUseCase,
+  operation: removeAdminOrganizationMember.operation,
+  useCase: removeAdminOrganizationMember,
   errorPolicy: adminDashboardErrorPolicy('Failed to remove member'),
   mapInput: ({ params }) => ({ organizationId: params.id, memberId: params.memberId }),
+  present: () => adminMutated,
 })

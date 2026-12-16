@@ -133,6 +133,32 @@ describe('organization-owned Search retention dispatch', () => {
     expect(mockEnqueue).not.toHaveBeenCalled()
   })
 
+  it("keeps a personal organization's content for its owner's paid plan, not the free window", async () => {
+    setEnvFlags({ isBillingEnabled: true })
+    vi.mocked(getHighestPriorityPersonalSubscription).mockResolvedValueOnce({
+      id: 'sub-pro',
+      plan: 'pro',
+      status: 'active',
+      referenceId: 'owner-1',
+    } as Awaited<ReturnType<typeof getHighestPriorityPersonalSubscription>>)
+    queueTableRows(schemaMock.organization, [
+      { id: 'org-personal', kind: 'personal', ownerId: 'owner-1', settings: null },
+    ])
+    queueTableRows(schemaMock.organization, [])
+
+    await dispatchCleanupJobs('cleanup-soft-deletes')
+
+    expect(mockEnqueue).toHaveBeenCalledWith(
+      'cleanup-soft-deletes',
+      expect.objectContaining({
+        plan: 'pro',
+        organizationIds: ['org-personal'],
+        retentionHours: 90 * 24,
+      }),
+      expect.any(Object)
+    )
+  })
+
   it('fails closed after an organization plan lookup error', async () => {
     setEnvFlags({ isBillingEnabled: true })
     mockGetOrganizationSubscription.mockRejectedValue(new Error('subscription unavailable'))

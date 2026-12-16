@@ -1,8 +1,6 @@
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiClientError } from '@/lib/api/client/errors'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { contractUrl, requestJson } from '@/lib/api/client/request'
 import {
   type BulkChunkOperationData,
@@ -65,6 +63,7 @@ import {
   resourceScopeKey,
 } from '@/lib/core/resource-scope'
 import type { DocumentSortField, SortOrder } from '@/lib/knowledge/documents/types'
+import { toast } from '@/lib/toast/sink'
 import { connectorKeys } from '@/hooks/queries/kb/connectors'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
 import {
@@ -87,7 +86,7 @@ export type {
 }
 
 export const KNOWLEDGE_BASE_DETAIL_STALE_TIME = 60 * 1000
-const KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME = 60 * 1000
+export const KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME = 60 * 1000
 const KNOWLEDGE_DOCUMENT_LIST_STALE_TIME = 60 * 1000
 const KNOWLEDGE_CHUNK_LIST_STALE_TIME = 60 * 1000
 const KNOWLEDGE_CHUNK_SEARCH_STALE_TIME = 60 * 1000
@@ -127,18 +126,11 @@ async function fetchDocument(
   documentId: string,
   signal?: AbortSignal
 ): Promise<DocumentData> {
-  try {
-    const result = await requestJson(getKnowledgeDocumentContract, {
-      params: { id: knowledgeBaseId, documentId },
-      signal,
-    })
-    return result.data
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 404) {
-      throw new Error('Document not found')
-    }
-    throw error
-  }
+  const result = await requestJson(getKnowledgeDocumentContract, {
+    params: { id: knowledgeBaseId, documentId },
+    signal,
+  })
+  return result.data
 }
 
 export interface KnowledgeDocumentsParams {
@@ -265,12 +257,19 @@ export function useKnowledgeBaseQuery(knowledgeBaseId?: string) {
   })
 }
 
+/** One document's read, for a caller that checks several documents at once. */
+export function documentQueryOptions(knowledgeBaseId: string, documentId: string) {
+  return queryOptions({
+    queryKey: knowledgeKeys.document(knowledgeBaseId, documentId),
+    queryFn: ({ signal }) => fetchDocument(knowledgeBaseId, documentId, signal),
+    staleTime: KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME,
+  })
+}
+
 export function useDocumentQuery(knowledgeBaseId?: string, documentId?: string) {
   return useQuery({
-    queryKey: knowledgeKeys.document(knowledgeBaseId ?? '', documentId ?? ''),
-    queryFn: ({ signal }) => fetchDocument(knowledgeBaseId as string, documentId as string, signal),
+    ...documentQueryOptions(knowledgeBaseId ?? '', documentId ?? ''),
     enabled: Boolean(knowledgeBaseId && documentId),
-    staleTime: KNOWLEDGE_DOCUMENT_DETAIL_STALE_TIME,
   })
 }
 
@@ -321,18 +320,28 @@ export const serializeChunkParams = (params: KnowledgeChunksParams) =>
     sortOrder: params.sortOrder ?? 'asc',
   })
 
+/** One page of a document's chunks, shared by the list's query and an imperative page read. */
+export function knowledgeChunksQueryOptions(params: KnowledgeChunksParams) {
+  return queryOptions({
+    queryKey: knowledgeKeys.chunks(
+      params.knowledgeBaseId,
+      params.documentId,
+      serializeChunkParams(params)
+    ),
+    queryFn: ({ signal }) => fetchKnowledgeChunks(params, signal),
+    staleTime: KNOWLEDGE_CHUNK_LIST_STALE_TIME,
+  })
+}
+
 export function useKnowledgeChunksQuery(
   params: KnowledgeChunksParams,
   options?: {
     enabled?: boolean
   }
 ) {
-  const paramsKey = serializeChunkParams(params)
   return useQuery({
-    queryKey: knowledgeKeys.chunks(params.knowledgeBaseId, params.documentId, paramsKey),
-    queryFn: ({ signal }) => fetchKnowledgeChunks(params, signal),
+    ...knowledgeChunksQueryOptions(params),
     enabled: (options?.enabled ?? true) && Boolean(params.knowledgeBaseId && params.documentId),
-    staleTime: KNOWLEDGE_CHUNK_LIST_STALE_TIME,
     placeholderData: (previous, previousQuery) =>
       knowledgeKeys
         .document(params.knowledgeBaseId, params.documentId)
@@ -1036,7 +1045,7 @@ export function useDocumentTagDefinitionsQuery(
   })
 }
 
-export interface DocumentTagDefinitionInput {
+interface DocumentTagDefinitionInput {
   tagSlot: string
   displayName: string
   fieldType: string

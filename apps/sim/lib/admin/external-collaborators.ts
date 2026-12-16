@@ -1,31 +1,25 @@
 import { AuditAction, AuditResourceType, recordAudit } from '@sim/audit'
 import { db } from '@sim/db'
-import { member, permissions, workspace } from '@sim/db/schema'
+import { permissions, workspace } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
+import type { AdminMutationActor } from '@/lib/admin/dashboard'
+import { requireAdminTeamOrganization } from '@/lib/admin/organizations/personal'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
-
-interface AdminActor {
-  id: string | null
-  name: string
-  email: string | null
-}
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 
 export async function updateDashboardExternalCollaboratorUsageLimit(
   organizationId: string,
   userId: string,
   usageLimitDollars: number | null,
-  actor: AdminActor
+  actor: AdminMutationActor
 ): Promise<void> {
+  /** A personal organization's collaborators are its owner's own: it caps none of them. */
+  await requireAdminTeamOrganization(organizationId)
   await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
 
-    const [internalMember] = await tx
-      .select({ id: member.id })
-      .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-      .limit(1)
-    if (internalMember) {
+    if (await getOrganizationMemberRole(organizationId, userId, tx)) {
       throw new Error('Target user is an internal organization member')
     }
 

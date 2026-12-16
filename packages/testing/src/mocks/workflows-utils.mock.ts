@@ -13,17 +13,12 @@ import { vi } from 'vitest'
  */
 export const workflowsUtilsMockFns = {
   mockGetWorkflowById: vi.fn(),
-  mockListWorkflows: vi.fn(),
   mockDeduplicateWorkflowName: vi.fn(),
   mockResolveWorkflowIdForUser: vi.fn(),
   mockUpdateWorkflowRunCounts: vi.fn(),
   mockWorkflowHasResponseBlock: vi.fn(),
   mockCreateHttpResponseFromBlock: vi.fn(),
   mockValidateWorkflowPermissions: vi.fn(),
-  mockUpdateWorkflowRecord: vi.fn(),
-  mockDeleteWorkflowRecord: vi.fn(),
-  mockSetWorkflowVariables: vi.fn(),
-  mockListFolders: vi.fn(),
 }
 
 /**
@@ -45,15 +40,10 @@ export const workflowsUtilsMockFns = {
  */
 export const workflowsUtilsMock = {
   getWorkflowById: workflowsUtilsMockFns.mockGetWorkflowById,
-  listWorkflows: workflowsUtilsMockFns.mockListWorkflows,
   deduplicateWorkflowName: workflowsUtilsMockFns.mockDeduplicateWorkflowName,
   resolveWorkflowIdForUser: workflowsUtilsMockFns.mockResolveWorkflowIdForUser,
   updateWorkflowRunCounts: workflowsUtilsMockFns.mockUpdateWorkflowRunCounts,
   workflowHasResponseBlock: workflowsUtilsMockFns.mockWorkflowHasResponseBlock,
   createHttpResponseFromBlock: workflowsUtilsMockFns.mockCreateHttpResponseFromBlock,
   validateWorkflowPermissions: workflowsUtilsMockFns.mockValidateWorkflowPermissions,
-  updateWorkflowRecord: workflowsUtilsMockFns.mockUpdateWorkflowRecord,
-  deleteWorkflowRecord: workflowsUtilsMockFns.mockDeleteWorkflowRecord,
-  setWorkflowVariables: workflowsUtilsMockFns.mockSetWorkflowVariables,
-  listFolders: workflowsUtilsMockFns.mockListFolders,
 }

@@ -3,7 +3,7 @@ import { DOCS_REDIRECTS } from '@/lib/redirects'
 
 const config: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ['@sim/emcn', '@sim/workflow-renderer'],
+  transpilePackages: ['@sim/emcn', '@sim/emcn-docs', '@sim/emcn-legacy', '@sim/workflow-renderer'],
   outputFileTracingIncludes: {
     '/**': ['./.content/catalog.json'],
     '/api/search': ['./.content/search.json'],

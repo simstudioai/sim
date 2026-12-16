@@ -11,7 +11,6 @@ export type {
   PublishCustomBlockBody,
   UpdateCustomBlockBody,
 } from '@/lib/workflows/custom-blocks/settings-input'
-export { updateCustomBlockBodySchema } from '@/lib/workflows/custom-blocks/settings-input'
 
 const customBlockIdParamsSchema = z.object({ id: z.string().min(1) })
 

@@ -21,8 +21,10 @@ import {
 
 export const BROWSER_SESSION_COMPONENTS = join(
   SIM_DIR,
-  'app/workspace/[workspaceId]/home/components/mothership-view/components/resource-content/components/browser-session'
+  'app/(product)/_components/chat/panel/browser-session'
 )
+
+export const BROWSER_PANEL_OCCLUSION = join(SIM_DIR, 'lib/browser-agent/panel-occlusion.ts')
 
 interface ShellFixtureOptions {
   heading: string

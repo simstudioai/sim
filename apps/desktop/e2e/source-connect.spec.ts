@@ -531,7 +531,7 @@ test('source authorization returns to its desktop screen and refreshes live', as
     })
     const web = await context.newPage()
     web.on('pageerror', (error) => pageErrors.push(error.message))
-    await web.goto(`${origin}/o/fixture-organization/integrations?search=fixture`)
+    await web.goto(`${origin}/o/fixture-organization/connect?search=fixture`)
     await test.step('web authorization preserves the origin and refreshes after an isolated provider window', async () => {
       accountConnected = false
       mcpAccountConnected = false
@@ -545,7 +545,7 @@ test('source authorization returns to its desktop screen and refreshes live', as
       await expect(web.getByLabel('Account count')).toHaveText('1')
       await expect(web.getByLabel('Account authorization', { exact: true })).toHaveText('success')
       await expect(web.getByLabel('Source draft')).toHaveValue('Web draft retained')
-      expect(web.url()).toBe(`${origin}/o/fixture-organization/integrations?search=fixture`)
+      expect(web.url()).toBe(`${origin}/o/fixture-organization/connect?search=fixture`)
     })
     await test.step('overlapping connect and reconnect preserve the active authorization', async () => {
       const popupReady = context.waitForEvent('page')
@@ -593,7 +593,7 @@ test('source authorization returns to its desktop screen and refreshes live', as
       })
       await web.getByRole('button', { name: 'Connect account', exact: true }).click()
       await web.getByRole('link', { name: 'Authorize account' }).click()
-      await expect(web).toHaveURL(`${origin}/o/fixture-organization/integrations`)
+      await expect(web).toHaveURL(`${origin}/o/fixture-organization/connect`)
       await expect(web.getByLabel('Account count')).toHaveText('1')
     })
     await test.step('canceling Slack setup aborts the pending web HTTP request', async () => {

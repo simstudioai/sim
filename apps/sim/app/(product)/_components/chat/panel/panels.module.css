@@ -1,0 +1,201 @@
+.frame {
+  display: flex;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  min-inline-size: 0;
+  container: panel-frame / inline-size;
+}
+.conversation {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 0;
+  height: 100%;
+}
+/*
+ * Half the frame until the divider pins a width, which the resize hook writes inline. Expanded and
+ * compact layouts grow from a zero basis instead, so a pinned width never limits them.
+ */
+.panel {
+  display: flex;
+  flex: none;
+  inline-size: 50%;
+  min-inline-size: 0;
+  min-block-size: 0;
+  flex-direction: column;
+  border-inline-start: var(--stroke-border) solid var(--color-subtle);
+  background: var(--color-background);
+}
+.frame[data-expanded="true"] > .panel {
+  flex: 1;
+  border: 0;
+}
+/* The narrowest the chat beside the panel may be; the resize hook clamps to the same rule. */
+.frame[data-panel-open="true"] > .conversation {
+  min-inline-size: min(var(--shell-panel-min), 50%);
+}
+/* The panel's leading edge: an 8px grab area centered on the rule, taking no layout space. */
+.divider {
+  position: relative;
+  z-index: var(--layer-raised);
+  flex: none;
+  inline-size: var(--padding-control);
+  margin-inline: calc(var(--padding-control) / -2);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.frame[data-panel-open="true"] .openTrigger {
+  visibility: hidden;
+}
+.browserTools[hidden],
+.divider[hidden],
+.panel[hidden],
+.frame[data-expanded="true"] > .conversation {
+  display: none;
+}
+/* A launcher fills its tab and scrolls, edge-faded, when its sections outgrow it. */
+.start {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+/* Under the tabs the launcher reads as the sidebar's sections do (L503, L557): one padding on every
+ * side, so its hover surfaces share the tab buttons' edge and its text their labels', and Recents
+ * and what the tab opens stacked from the top, a section gap apart. */
+.startBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gap-section);
+  padding: var(--padding-control);
+}
+/* Back sits a header's gap above the section it steps out of. */
+.level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap-icon);
+}
+.back {
+  display: flex;
+}
+/* A chosen workspace page fills the tab beneath the tab strip (L555): Back where the launcher's
+ * stood, its surface on the tab buttons' edge and its glyph on the page's text edge, then the page. */
+.workspacePage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.workspacePageBack {
+  flex: none;
+  padding-inline: var(--padding-control);
+}
+.article > div,
+.article dl > div {
+  display: grid;
+  gap: var(--gap-item);
+}
+.article dt,
+.article > div > p {
+  color: var(--color-text-muted);
+}
+.document {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+}
+.article,
+.transcript {
+  padding-inline: var(--padding-page-inline);
+}
+.article {
+  margin-inline: auto;
+  display: grid;
+  max-width: var(--size-reading);
+  gap: var(--gap-section);
+}
+.article dl {
+  display: flex;
+  gap: var(--gap-section);
+  flex-wrap: wrap;
+}
+.article section {
+  display: grid;
+  gap: var(--gap-item);
+}
+.transcript {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The browser bar sits a heading gap under the tabs, inset as they are (L545). */
+.browserTools,
+.tool {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--gap-item);
+  min-block-size: var(--size-control);
+  padding-inline: var(--padding-control);
+}
+.browserTools {
+  padding-block-end: var(--gap-icon);
+}
+.browserTools form {
+  flex: 1;
+  min-width: 0;
+}
+.forward svg {
+  transform: scaleX(-1);
+}
+.website {
+  overflow-y: auto;
+}
+.zoomViewport {
+  overflow-x: auto;
+}
+.website img {
+  width: 100%;
+  max-width: none;
+  height: auto;
+}
+.website[data-zoom="75"] img {
+  width: 75%;
+}
+.website[data-zoom="125"] img {
+  width: 125%;
+}
+.website[data-zoom="150"] img {
+  width: 150%;
+}
+.website[data-zoom="200"] img {
+  width: 200%;
+}
+.website p {
+  padding-inline: var(--padding-page-inline);
+  color: var(--color-text-muted);
+}
+@container panel-frame (max-width: 48rem) {
+  .panel {
+    flex: 1;
+    border: 0;
+  }
+  .divider {
+    display: none;
+  }
+  .frame[data-panel-open="true"] > .conversation {
+    display: none;
+  }
+}
+.sources {
+  overflow-y: auto;
+  padding: var(--padding-dialog) var(--padding-page-inline);
+}
+.sourceList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--gap-item);
+}

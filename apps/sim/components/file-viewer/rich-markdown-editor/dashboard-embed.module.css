@@ -1,0 +1,48 @@
+.embed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  padding-block-start: var(--spacing-32);
+  container: dashboard / inline-size;
+}
+
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-4) var(--spacing-16);
+  min-inline-size: 0;
+}
+
+.title {
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--ui-ink);
+}
+
+.range {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+  margin-inline-start: auto;
+  color: var(--ui-muted);
+}
+
+.notice,
+.message {
+  margin: 0;
+  color: var(--ui-muted);
+}
+
+.message {
+  padding: var(--spacing-16);
+  overflow: auto;
+  border-radius: var(--radius-panel);
+  background: var(--control-muted-fill);
+  white-space: pre-wrap;
+}
+
+.message[data-failed] {
+  color: var(--control-danger);
+}

@@ -51,12 +51,7 @@ export const knowledgeSearchUseCaseMockFns = {
  * ```
  */
 export const knowledgeSearchUseCaseMock = {
-  KNOWLEDGE_SEARCH_COST_POLICY: { maxKnowledgeBases: 20, maxTopK: 100 } as const,
   KnowledgeSearchProvenanceUnavailableError: MockKnowledgeSearchProvenanceUnavailableError,
-  validateKnowledgeSearchInput: knowledgeSearchUseCaseMockFns.mockValidateKnowledgeSearchInput,
-  buildKnowledgeSearchContext: knowledgeSearchUseCaseMockFns.mockBuildKnowledgeSearchContext,
-  runKnowledgeSearch: knowledgeSearchUseCaseMockFns.mockRunKnowledgeSearch,
-  afterKnowledgeSearch: knowledgeSearchUseCaseMockFns.mockAfterKnowledgeSearch,
   searchKnowledge: {
     operation: { id: 'knowledge.search' },
     authorize: knowledgeSearchUseCaseMockFns.mockSearchKnowledgeAuthorize,

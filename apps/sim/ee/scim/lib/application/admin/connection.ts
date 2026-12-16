@@ -4,7 +4,7 @@ import { type ScimConnectionSettings, scimConnection, scimRequestLog } from '@si
 import { generateId } from '@sim/utils/id'
 import { desc, eq } from 'drizzle-orm'
 import type { ScimConnectionSettingsInput } from '@/lib/api/contracts/organization-scim'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { markScimPeopleChanged } from '@/lib/people/sync/scim-changes'
 import {

@@ -1,4 +1,4 @@
-import { member, session as sessionTable, user } from '@sim/db/schema'
+import { session as sessionTable, user } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { Session } from 'better-auth'
 import { APIError } from 'better-auth/api'
@@ -9,6 +9,7 @@ import { getAuthDatabase } from '@/lib/auth/database-context'
 import { clampExpiryForSession } from '@/lib/auth/session-policy'
 import { assertSsoRequirementSatisfied, satisfiesSsoRequirement } from '@/lib/auth/sso-policy'
 import { assertTwoFactorAllowsSession } from '@/lib/auth/two-factor/guard'
+import { getUserOrganization, type UserMembership } from '@/lib/organizations/membership-read'
 
 const logger = createLogger('SessionHooks')
 
@@ -85,14 +86,9 @@ export async function prepareSessionForCreation<T extends Session>(
    * other path keeps the old behavior of continuing without an organization, so a database blip
    * does not cost a sign-in to people this setting has nothing to say about.
    */
-  let membership: { organizationId: string; role: string } | undefined
+  let membership: UserMembership | null
   try {
-    /** Users belong to at most one organization, the same assumption the expiry clamp makes. */
-    ;[membership] = await executor
-      .select({ organizationId: member.organizationId, role: member.role })
-      .from(member)
-      .where(eq(member.userId, session.userId))
-      .limit(1)
+    membership = await getUserOrganization(session.userId, executor)
   } catch (error) {
     if (!satisfiesSsoRequirement(context?.path)) throw error
     logger.error('Error reading organization membership', { error, userId: session.userId })
@@ -100,6 +96,10 @@ export async function prepareSessionForCreation<T extends Session>(
   }
 
   if (!membership) return { data: session }
+  /** The session carries any organization; only a team sets sign-in or expiry policy. */
+  if (membership.kind === 'personal') {
+    return { data: { ...session, activeOrganizationId: membership.organizationId } }
+  }
 
   /**
    * Outside the fallback below on purpose: a requirement that cannot be read is not a requirement
@@ -107,7 +107,7 @@ export async function prepareSessionForCreation<T extends Session>(
    * bypass the setting exists to prevent.
    */
   await assertSsoRequirementSatisfied(
-    { userId: session.userId, ...membership },
+    { userId: session.userId, organizationId: membership.organizationId, role: membership.role },
     context?.path,
     executor
   )

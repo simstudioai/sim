@@ -20,7 +20,7 @@ import { GitlabIcon } from '@/components/icons'
 import { getServiceAccountConnectNoun } from '@/lib/credentials/service-account-provider-ids'
 import { CANONICAL_SERVICE_ACCOUNT_SLUGS } from '@/lib/integrations/oauth-service'
 import { OAUTH_PROVIDERS } from '@/lib/oauth/oauth'
-import type { OAuthProvider, OAuthServiceConfig } from '@/lib/oauth/types'
+import type { OAuthServiceConfig } from '@/lib/oauth/types'
 import { getServiceConfigByProviderId, parseProvider } from '@/lib/oauth/utils'
 
 /**
@@ -131,7 +131,7 @@ function isFamilyServiceAccount(providerId: string): boolean {
  */
 function getFamilyProvider(providerId: string) {
   if (!isFamilyServiceAccount(providerId)) return null
-  const { baseProvider } = parseProvider(providerId as OAuthProvider)
+  const { baseProvider } = parseProvider(providerId)
   return OAUTH_PROVIDERS[baseProvider] ?? null
 }
 
@@ -144,8 +144,7 @@ export function getServiceAccountFamilyName(providerId: string): string | null {
 export function getServiceAccountFamilyIcon(
   providerId: string
 ): ComponentType<{ className?: string }> | null {
-  const icon = getFamilyProvider(providerId)?.icon
-  return (icon as ComponentType<{ className?: string }> | undefined) ?? null
+  return getFamilyProvider(providerId)?.icon ?? null
 }
 
 /**
@@ -267,10 +266,7 @@ export function resolveCredentialDisplay(credential: DisplayableCredential): Cre
     service,
     integration,
     blockType: integration?.type ?? '',
-    icon:
-      getServiceAccountFamilyIcon(providerId) ??
-      (service?.icon as ComponentType<{ className?: string }> | undefined) ??
-      null,
+    icon: getServiceAccountFamilyIcon(providerId) ?? service?.icon ?? null,
     familyName,
     coveredIntegrations,
     subtitle,

@@ -1,4 +1,5 @@
 import { auditMock } from '@sim/testing/mocks/audit.mock'
+import { billingIdentityLockMock } from '@sim/testing/mocks/billing-identity-lock.mock'
 import { dbChainMockFns, queueTableRows, resetDbChainMock } from '@sim/testing/mocks/database.mock'
 import { emailMailerMock } from '@sim/testing/mocks/email-mailer.mock'
 import { emailTemplatesMock } from '@sim/testing/mocks/email-templates.mock'
@@ -26,6 +27,7 @@ vi.mock('@sim/utils/id', () => idMock)
 vi.mock('@/components/emails', () => emailTemplatesMock)
 
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
+vi.mock('@/lib/billing/organizations/identity-lock', () => billingIdentityLockMock)
 
 vi.mock('@/lib/billing/issued-subscriptions', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/issued-subscriptions')>()),

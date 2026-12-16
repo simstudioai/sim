@@ -16,7 +16,10 @@ import {
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { loadAccessRequestMembership } from '@/ee/access-requests/lib/application/authorization'
-import { getMyAccessRequestHref } from '@/ee/access-requests/lib/navigation'
+import {
+  getAccessRequestsSettingsHref,
+  getMyAccessRequestHref,
+} from '@/ee/access-requests/lib/navigation'
 import {
   PERMISSION_ACCESS_REQUEST_CREATED_EVENT,
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
@@ -111,8 +114,10 @@ function requestLink(request: NotificationRequest, recipient: NotificationRecipi
     ).toString()
   }
 
-  const url = new URL('/access-requests', getBaseUrl())
-  url.searchParams.set('organizationId', request.organizationId)
+  const url = new URL(
+    getAccessRequestsSettingsHref({ kind: 'organization', organizationId: request.organizationId }),
+    getBaseUrl()
+  )
   url.searchParams.set('view', 'review')
   url.searchParams.set('request-id', request.id)
   return url.toString()

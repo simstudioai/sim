@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import type { Dialog, Page } from '@playwright/test'
 import type { BrowserPageDialog, BrowserPanelAction, BrowserToolName } from '@sim/browser-protocol'
 import {
+  BROWSER_PANEL_OCCLUSION,
   BROWSER_SESSION_COMPONENTS,
   focusedPageUrl,
   inPage,
@@ -44,12 +45,14 @@ type FixtureGlobals = DesktopBridge & {
 test('page dialogs wait for the user on their page and stay automatic for the agent', async ({
   desktop,
 }) => {
-  const bundle = await bundleSimFixture({
-    source: `import { createElement } from 'react';
+  const bundle = await bundleSimFixture(
+    {
+      source: `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useBrowserSessionStore as store } from ${JSON.stringify(join(SIM_DIR, 'stores/browser-session/store.ts'))};
-import { BrowserPageDialogModal } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'browser-page-dialog.tsx'))};
-import { useBrowserPanelOcclusion } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'browser-panel-occlusion.ts'))};
+import { PlatformSurface } from '@sim/emcn-platform/surface/platform-surface';
+import { PageDialogModal } from ${JSON.stringify(join(BROWSER_SESSION_COMPONENTS, 'page-prompts.tsx'))};
+import { useBrowserPanelOcclusion } from ${JSON.stringify(BROWSER_PANEL_OCCLUSION)};
 const scope = ${JSON.stringify(SCOPE)};
 const api = globalThis.simDesktop.browserAgent;
 api.onPageState(state => store.getState().setPageState(state));
@@ -60,14 +63,17 @@ store.subscribe(state => {
 function Fixture() {
   const page = store(state => state.sessions[scope]?.pageState);
   useBrowserPanelOcclusion(scope, page?.tabId ?? null, true, () => document.getElementById('native-panel')?.getBoundingClientRect() ?? null);
-  return createElement(BrowserPageDialogModal, {
-    dialog: page?.dialog,
-    open: Boolean(page?.dialog),
-    onAnswer: (requestId, allowed) => api.panelAction({action:'respond-dialog',requestId,allowed},scope),
-  });
+  return createElement(PlatformSurface, { theme: 'light' },
+    page?.dialog ? createElement(PageDialogModal, {
+      key: page.dialog.requestId,
+      dialog: page.dialog,
+      onAnswer: (requestId, allowed) => api.panelAction({action:'respond-dialog',requestId,allowed},scope),
+    }) : null);
 }
 createRoot(document.getElementById('root')).render(createElement(Fixture));`,
-  })
+    },
+    { external: ['postgres'], product: true }
+  )
   const authorizer = new ToolAuthorizer('browser-dialogs')
   const server = await serveShellAndSite({
     ...SHELL,

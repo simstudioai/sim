@@ -1,0 +1,8 @@
+.mark {
+  display: contents;
+}
+.mark svg {
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+}

@@ -1,4 +1,4 @@
-import { getUserOrganization } from '@/lib/billing/organizations/membership'
+import { getUserOrganization } from '@/lib/organizations/membership-read'
 import type { StaticPermissionGroupCapability } from '@/lib/permission-groups/capabilities'
 import {
   isOrganizationCapabilityWithheld,

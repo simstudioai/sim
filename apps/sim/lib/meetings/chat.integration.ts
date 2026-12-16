@@ -23,7 +23,6 @@ import { eq, sql } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
-import { copilotChatsSource } from '@/lib/data-drains/sources/copilot-chats'
 import { listMyChatHistory } from '@/lib/knowledge/application/chat-history'
 import { openMeetingChat } from '@/lib/meetings/application/chat'
 import {
@@ -54,14 +53,15 @@ import { LiveReferencesResponse } from '@/lib/mothership/generated/chat-policy'
 import { ChatPayloadSchema } from '@/lib/mothership/generated/protocol'
 import { SimControlResult } from '@/lib/mothership/generated/sim-transport'
 import { readChatStream } from '@/lib/mothership/request/application/recover-stream'
+import { steerRun } from '@/lib/mothership/request/application/steer-run'
 import { createStreamingContext } from '@/lib/mothership/request/context/request-context'
 import { prePersistClientExecutableToolCall, sseHandlers } from '@/lib/mothership/request/handlers'
 import { runHeadlessCopilotLifecycle } from '@/lib/mothership/request/lifecycle/headless'
 import type { StreamEvent } from '@/lib/mothership/request/types'
 import { executeTool } from '@/lib/mothership/tool-executor'
 import { executeSimControl } from '@/lib/mothership/transport/control'
-import { GET as listTrayChats } from '@/app/api/copilot/chats/route'
 import { POST as readLiveReferencesRoute } from '@/app/api/mothership/live-references/route'
+import { copilotChatsSource } from '@/ee/data-drains/lib/sources/copilot-chats'
 
 const { flags, worker, session } = vi.hoisted(() => ({
   flags: { meetings: true },
@@ -815,6 +815,34 @@ describe('what it may do', () => {
     ).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('refuses steering its live turn with context, recording and sending nothing', async () => {
+    const chatId = await open()
+    const streamId = generateId()
+    await db.insert(copilotRuns).values({
+      executionId: generateId(),
+      chatId,
+      userId: owner,
+      organizationId: org.organizationId,
+      streamId,
+      status: 'active',
+    })
+    const steeringId = generateId()
+
+    await expect(
+      steerRun.execute({
+        principal: as(owner),
+        input: {
+          streamId,
+          chatId,
+          steeringId,
+          content: 'Also check the roadmap',
+          contexts: [{ kind: 'docs', label: 'Docs' }],
+        },
+      })
+    ).rejects.toMatchObject({ code: 'validation' })
+    expect(await db.$count(copilotMessages, eq(copilotMessages.messageId, steeringId))).toBe(0)
+  })
+
   it('reaches the worker restricted whatever its request carried, and a worker that refuses that runs nothing', async () => {
     const bodies: unknown[] = []
     const server = createServer(async (request, response) => {
@@ -898,15 +926,6 @@ describe('where it appears', () => {
           includePlanChats: true,
           limit: 50,
         })
-      ).map(({ id }) => id),
-      tray: (
-        (
-          await (
-            await listTrayChats(new NextRequest('http://localhost/api/copilot/chats'), {
-              params: Promise.resolve({}),
-            })
-          ).json()
-        ).chats as { id: string }[]
       ).map(({ id }) => id),
       history: (
         await listMyChatHistory.execute({ principal: as(owner), input: { organizationId } })

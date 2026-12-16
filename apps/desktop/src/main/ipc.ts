@@ -430,7 +430,7 @@ export interface IpcDeps {
     setOrigin: (origin: string) => Promise<DesktopServerChangeResult>
   }
   /** The device a new chat turn may bind to, or null while Sim has not enabled one. */
-  getExecutorDevice: () => DesktopExecutorDevice | null
+  getExecutorDevice: () => Promise<DesktopExecutorDevice | null>
   /** Absent where the platform cannot record meetings. */
   meetings?: Meetings
   /** Selects the {@link desktopFeatures} whose channels are registered. Defaults to the host. */

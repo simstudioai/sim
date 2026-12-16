@@ -9,7 +9,7 @@
 import { SITE_URL } from '@/lib/core/utils/urls'
 
 /** The limit categories that can route a user to the upgrade page. */
-export const UPGRADE_REASONS = ['credits', 'storage', 'tables', 'seats'] as const
+const UPGRADE_REASONS = ['credits', 'storage', 'tables', 'seats'] as const
 
 export type UpgradeReason = (typeof UPGRADE_REASONS)[number]
 
@@ -79,13 +79,22 @@ export function isUpgradeReason(value: string | null | undefined): value is Upgr
   return value != null && (UPGRADE_REASONS as readonly string[]).includes(value)
 }
 
+/** The upgrade reason a page's search params carry, if it is a known one. */
+export function parseUpgradeReason(
+  query: Record<string, string | string[] | undefined>
+): UpgradeReason | undefined {
+  const raw = query[UPGRADE_REASON_PARAM]
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return isUpgradeReason(value) ? value : undefined
+}
+
 /**
- * Build a link to the workspace upgrade page, optionally tagged with the reason
- * that sent the user there so the page can swap its header.
+ * Build a link to the plans of the viewer's organization, through the account-scoped `/upgrade`
+ * entry, optionally tagged with the reason that sent the user there so the page can swap its
+ * header. Every workspace the viewer opens renders in that organization.
  */
-export function buildUpgradeHref(workspaceId: string, reason?: UpgradeReason): string {
-  const base = `/workspace/${workspaceId}/upgrade`
-  return reason ? `${base}?${UPGRADE_REASON_PARAM}=${reason}` : base
+export function buildUpgradeHref(reason?: UpgradeReason): string {
+  return reason ? `/upgrade?${UPGRADE_REASON_PARAM}=${reason}` : '/upgrade'
 }
 
 /**
@@ -102,5 +111,9 @@ export function buildHostedUpgradeUrl(reason?: UpgradeReason): string {
   return reason ? `${base}?${UPGRADE_REASON_PARAM}=${reason}` : base
 }
 
-/** Account billing settings on the hosted app, for raising a usage limit. */
+/**
+ * Billing on the hosted app, for raising a usage limit. A self-hosted deployment cannot know the
+ * viewer's hosted organization, so this is the hosted entry that redirects the signed-in viewer
+ * to their organization's Subscription settings.
+ */
 export const HOSTED_BILLING_SETTINGS_URL = `${SITE_URL}/account/settings/billing` as const

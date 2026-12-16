@@ -10,12 +10,10 @@ import {
 import { isOrgAdminRole, permissionSatisfies } from '@sim/platform-authz/workspace'
 import { normalizeEmail } from '@sim/utils/string'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import type { OrganizationRole } from '@/lib/api/contracts/primitives'
 import { isOrganizationOwnerOrAdmin } from '@/lib/billing/core/organization'
-import {
-  acquireOrganizationMutationLock,
-  acquireOrganizationUserMutationLocks,
-  getUserOrganization,
-} from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
+import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { validateSeatAvailability } from '@/lib/billing/validation/seat-management'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { OrchestrationRequestContext } from '@/lib/core/orchestration/types'
@@ -37,6 +35,11 @@ import {
   revertPendingInvitationGrants,
   sendInvitationEmail,
 } from '@/lib/invitations/send'
+import {
+  getUserOrganization,
+  getUserTeamMembership,
+  toOrganizationRole,
+} from '@/lib/organizations/membership-read'
 import { captureServerEvent } from '@/lib/posthog/server'
 import {
   getEffectiveWorkspacePermission,
@@ -136,12 +139,12 @@ async function ensureExistingMemberOrganizationRole({
   organizationId: string
   memberId: string
   userId: string
-  currentRole: string
+  currentRole: OrganizationRole
   requestedRole: 'admin' | 'member'
   email: string
   request?: OrchestrationRequestContext
   validateLockedWorkspace?: GrantWorkspaceAccessDirectlyInput['validateLockedWorkspace']
-}): Promise<{ role: string; updated: boolean }> {
+}): Promise<{ role: OrganizationRole; updated: boolean }> {
   if (requestedRole !== 'admin' && !isOrgAdminRole(currentRole)) {
     return { role: currentRole, updated: false }
   }
@@ -190,7 +193,7 @@ async function ensureExistingMemberOrganizationRole({
         executor: tx,
         forUpdate: true,
       })
-      if (!workspaceDetails || workspaceDetails.organizationId !== organizationId) {
+      if (!workspaceDetails || workspaceDetails.teamOrganizationId !== organizationId) {
         throw new WorkspaceInvitationError({
           message:
             'A selected workspace changed organizations. Review the selection and try again.',
@@ -224,7 +227,7 @@ async function ensureExistingMemberOrganizationRole({
       await tx.update(member).set({ role: 'admin' }).where(eq(member.id, memberId))
     }
     return {
-      role: needsPromotion ? 'admin' : targetMembership.role,
+      role: needsPromotion ? 'admin' : toOrganizationRole(targetMembership.role),
       updated: needsPromotion,
       previousRole: targetMembership.role,
     }
@@ -321,8 +324,9 @@ export async function prepareWorkspaceInvitationContext({
     targets.push({ workspaceId, workspaceDetails, invitePolicy })
   }
 
-  const organizationId = targets[0].workspaceDetails.organizationId
-  if (targets.some((target) => target.workspaceDetails.organizationId !== organizationId)) {
+  /** A workspace in a personal organization is invited to exactly as a personal workspace. */
+  const organizationId = targets[0].workspaceDetails.teamOrganizationId
+  if (targets.some((target) => target.workspaceDetails.teamOrganizationId !== organizationId)) {
     throw new WorkspaceInvitationError({
       message: 'Select workspaces from a single organization',
       status: 400,
@@ -417,7 +421,7 @@ async function validateLockedWorkspaceInvitationContext({
       executor: tx,
       forUpdate: true,
     })
-    if (!workspaceDetails || workspaceDetails.organizationId !== organizationId) {
+    if (!workspaceDetails || workspaceDetails.teamOrganizationId !== organizationId) {
       throw new WorkspaceInvitationError({
         message: 'A selected workspace changed organizations. Review the selection and try again.',
         status: 409,
@@ -484,8 +488,9 @@ async function validateLockedWorkspaceInvitationContext({
   }
 
   if (existingUserId) {
-    const currentInviteeMembership = await getUserOrganization(existingUserId, tx)
-    if ((currentInviteeMembership?.organizationId ?? null) !== observedInviteeOrganizationId) {
+    const currentInviteeTeamId =
+      (await getUserTeamMembership(existingUserId, tx))?.organizationId ?? null
+    if (currentInviteeTeamId !== observedInviteeOrganizationId) {
       throw new WorkspaceInvitationError({
         message: 'The invitee changed organizations. Review the invitation and try again.',
         status: 409,
@@ -584,7 +589,8 @@ export async function createWorkspaceInvitation({
     .where(eq(foldedEmail(user.email), normalizedEmail))
     .then((rows) => rows[0])
 
-  const existingMembership = existingUser ? await getUserOrganization(existingUser.id) : null
+  /** A personal organization is retired on joining, so its member counts as belonging nowhere. */
+  const existingMembership = existingUser ? await getUserTeamMembership(existingUser.id) : null
   const isExistingMember =
     organizationId !== null && existingMembership?.organizationId === organizationId
 

@@ -1,0 +1,17 @@
+/* A version's cell: its number, then its name or the field renaming it, then its state. */
+.version {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-row-gap);
+  min-inline-size: 0;
+}
+.number {
+  flex: none;
+  color: var(--ui-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.rename {
+  display: flex;
+  flex: 1;
+  min-inline-size: 0;
+}

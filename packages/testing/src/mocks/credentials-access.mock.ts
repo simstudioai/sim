@@ -72,9 +72,8 @@ export const credentialsAccessMockFns = {
 }
 
 /**
- * Static mock module for `@/lib/credentials/access`. `MANAGED_CREDENTIAL_TYPES` and
- * `SHARED_CREDENTIAL_TYPES` carry the real values (every `credential_type` enum value except
- * `env_personal` and `personal_token`).
+ * Static mock module for `@/lib/credentials/access`. `SHARED_CREDENTIAL_TYPES` carries the real
+ * values (every `credential_type` enum value except `env_personal` and `personal_token`).
  *
  * @example
  * ```ts
@@ -82,13 +81,10 @@ export const credentialsAccessMockFns = {
  * ```
  */
 export const credentialsAccessMock = {
-  MANAGED_CREDENTIAL_TYPES,
   SHARED_CREDENTIAL_TYPES,
-  isManagedCredentialType: credentialsAccessMockFns.mockIsManagedCredentialType,
   requireOrdinaryCredentialType: credentialsAccessMockFns.mockRequireOrdinaryCredentialType,
   resolveCredentialTokenIdentity: credentialsAccessMockFns.mockResolveCredentialTokenIdentity,
   isSharedCredentialType: credentialsAccessMockFns.mockIsSharedCredentialType,
-  deriveCredentialAdmin: credentialsAccessMockFns.mockDeriveCredentialAdmin,
   canUseCredential: credentialsAccessMockFns.mockCanUseCredential,
   getCredentialActorContext: credentialsAccessMockFns.mockGetCredentialActorContext,
   lockCredentialForAdminWrite: credentialsAccessMockFns.mockLockCredentialForAdminWrite,

@@ -144,7 +144,6 @@ export const mothershipOtelMockFns = {
  * ```
  */
 export const mothershipOtelMock = {
-  isExplicitUserStopError: mothershipOtelMockFns.mockIsExplicitUserStopError,
   isActionableErrorStatus: mothershipOtelMockFns.mockIsActionableErrorStatus,
   markSpanForError: mothershipOtelMockFns.mockMarkSpanForError,
   getCopilotTracer: mothershipOtelMockFns.mockGetCopilotTracer,

@@ -72,7 +72,6 @@ const {
   mockIsRenderableDocumentName: mockIsRenderable,
 } = fileUtilsMockFns
 
-fileUtilsMockFns.mockFormatFileSize.mockImplementation((bytes: number) => `${bytes} bytes`)
 fileUtilsMockFns.mockNeedsRenderedArtifact.mockImplementation(
   (contentType: string | null | undefined, fileName: string) =>
     contentType ? mockIsGenerated(contentType) : mockIsRenderable(fileName)

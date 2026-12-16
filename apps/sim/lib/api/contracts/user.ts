@@ -442,7 +442,6 @@ export const exportUsageLogsContract = defineRouteContract({
 
 export type UsageLogSource = z.output<typeof usageLogSourceSchema>
 export type UsageLogPeriod = z.output<typeof usageLogPeriodSchema>
-export type UsageLogEntry = z.output<typeof usageLogEntrySchema>
 export type UsageLogsApiResponse = z.output<typeof usageLogsApiResponseSchema>
 
 const subscriptionTransferParamsSchema = z.object({

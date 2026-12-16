@@ -3,7 +3,7 @@ title: Environment variables
 description: Deployment configuration, feature prerequisites, and limits
 ---
 
-import { Callout } from '@/components/ui/callout'
+import { Callout } from '@sim/emcn-docs/callout'
 
 Set these in `.env` on Compose or through your [secret strategy](/platform/self-hosting/kubernetes#secret-stores) on Helm, then recreate the containers or pods; a running process does not reread them. Compose derives `DATABASE_URL`, and Helm derives the database URL and the internal service URLs. [Docker](/platform/self-hosting/docker#production-setup) has a complete `.env` for a new installation. Leave the `TRIGGER_*` variables unset; a self-hosted deployment runs background jobs in the app.
 
@@ -259,11 +259,12 @@ Plain JavaScript without imports runs in isolated-vm workers in the app containe
 
 ## Enterprise features
 
-On billing-disabled self-hosted deployments, configuration enables enterprise features, and per-feature flags override the suite switch. Billing-enabled deployments also have plan gates.
+On billing-disabled self-hosted deployments, a license key unlocks the licensed enterprise features and configuration enables the free ones; per-feature flags override the suite switch. Billing-enabled deployments also have plan gates; see [Self-hosted enterprise features](/platform/enterprise/self-hosted).
 
 | Variable | Description |
 |----------|-------------|
-| `ENTERPRISE_ENABLED` | Enable the whole enterprise feature set. See [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
+| `SIM_LICENSE_KEY` | Sim Enterprise license key from [ee@sim.ai](mailto:ee@sim.ai). Unlocks the licensed features it grants; their flags below can only switch them off |
+| `ENTERPRISE_ENABLED` | Enable the free enterprise features: organizations, custom blocks, workspace forks, credential groups. See [the feature flag reference](/platform/enterprise/self-hosted#feature-flag-reference) |
 | `SSO_ENABLED` | Enable SAML and OIDC single sign-on on its own. See [Authentication](/platform/self-hosting/authentication#sso-saml-and-oidc) |
 | `SSO_SKIP_DOMAIN_VERIFICATION` | Skip the DNS challenge when an administrator clicks Verify on a domain. Self-hosted only; trusts administrator claims for SSO and SCIM across the instance. See [Verified domains](/platform/enterprise/verified-domains#skip-dns-verification) |
 | `SCIM_ENABLED` | Enable directory provisioning on its own. Needs SSO. See [Directory provisioning](/platform/enterprise/scim) |

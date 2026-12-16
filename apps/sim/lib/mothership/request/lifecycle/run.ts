@@ -10,6 +10,7 @@ import { getBenchmarkMothershipUrl } from '@/lib/benchmarks/config'
 import {
   type AttributedBillingRequestEnvelope,
   assertBillingAttributionSnapshot,
+  attributionMatchesOrganizationScope,
   type BillingAttributionSnapshot,
   checkAttributedUsageLimits,
   createAttributedBillingRequestEnvelope,
@@ -554,7 +555,7 @@ export async function runCopilotLifecycle(
         billingAttribution.actorUserId !== execContext.userId ||
         billingAttribution.workspaceId !== (execContext.workspaceId ?? null) ||
         (execContext.organizationId !== undefined &&
-          billingAttribution.organizationId !== execContext.organizationId)
+          !attributionMatchesOrganizationScope(billingAttribution, execContext.organizationId))
       ) {
         throw new Error('Copilot billing attribution does not match its actor and workspace')
       }
@@ -697,6 +698,8 @@ export async function runCopilotLifecycle(
         ...(endedWithoutReason ? { error: ENDED_RUN_MESSAGE } : {}),
         ...(failure ? { error: failure.userMessage, errorCode: failure.code } : {}),
         errors: !succeeded && context.errors.length ? context.errors : undefined,
+        /* Forwarded as the error frame's code, so the view reads the refusal as delivered. */
+        ...(context.inputApplied ? { inputApplied: true, errorCode: 'input_applied' } : {}),
         usage: context.usage,
         cost: context.cost,
       }
@@ -915,7 +918,10 @@ async function runCheckpointLoop(
     // Enterprise BYOK rides EVERY leg, resume included: a resume that lands on a dead
     // run becomes a continuation with no closure holding the key. Re-resolved per leg so
     // revocation is immediate (key rows are read fresh; entitlement is cached).
-    payload = await withEnterpriseByokKey(payload, route, lifecycleWorkspaceId)
+    payload = await withEnterpriseByokKey(payload, route, {
+      workspaceId: lifecycleWorkspaceId,
+      organizationId: lifecycleOrganizationId,
+    })
 
     if (isAborted(options, context)) {
       cancelPendingTools(context)
@@ -1438,10 +1444,10 @@ const BYOK_ROUTES = [
 async function withEnterpriseByokKey(
   payload: Record<string, unknown>,
   route: string,
-  workspaceId?: string
+  scope: { workspaceId?: string; organizationId?: string }
 ): Promise<Record<string, unknown>> {
   if (!BYOK_ROUTES.includes(route)) return payload
-  const byokApiKey = await resolveEnterpriseByokKey(workspaceId)
+  const byokApiKey = await resolveEnterpriseByokKey(scope)
   const refreshed = omit(payload, [
     'byokApiKey',
     /** The hidden hosted default must not override the customer-key provider pin. */

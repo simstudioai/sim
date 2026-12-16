@@ -175,6 +175,7 @@ describe('retired member workspaces in PostgreSQL', () => {
       organizationId,
       memberId: membership.id,
       skipBillingLogic: true,
+      actor: { type: 'system', name: 'Test' },
     })
     expect(removed.success).toBe(true)
   }
@@ -362,6 +363,7 @@ describe('retired member workspaces in PostgreSQL', () => {
       userId: leaverId,
       organizationId,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     expect(rejoined.success).toBe(true)
     expect(await rt.ensureMemberWorkspace({ organizationId, userId: leaverId })).toBe('restored')
@@ -577,7 +579,12 @@ describe('retired member workspaces in PostgreSQL', () => {
       .set({ memberWorkspacesEnabled: false })
       .where(rt.eq(rt.schema.organization.id, organizationId))
 
-    await rt.ensureUserInOrganization({ userId: leaverId, organizationId, role: 'member' })
+    await rt.ensureUserInOrganization({
+      userId: leaverId,
+      organizationId,
+      role: 'member',
+      actor: { type: 'system', name: 'Test' },
+    })
     const events = await rt.db
       .select({ payload: rt.schema.outboxEvent.payload })
       .from(rt.schema.outboxEvent)

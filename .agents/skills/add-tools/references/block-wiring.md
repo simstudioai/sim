@@ -33,7 +33,7 @@ If the block uses an operation dropdown, add an option for each new tool:
 
 For each new tool, add subBlocks covering all its required user-facing params (and optional ones where useful). Skip `visibility: 'hidden'` params such as `accessToken`: the block's credential subBlock supplies them. Apply `condition` to show them only for the right operation, and mark required params with `required`:
 
-```typescript
+```typescript illustrative
 // Required param for new_action
 {
   id: 'someParam',
@@ -94,7 +94,7 @@ Name each subBlock (or its `canonicalParamId`) exactly after the tool param it f
 
 Add any new fields returned by the new tools to the block `outputs`:
 
-```typescript
+```typescript illustrative
 outputs: {
   // existing outputs...
   newField: { type: 'string', description: 'Description of new field' },
@@ -105,7 +105,7 @@ outputs: {
 
 Add the new serialized param IDs to the block `inputs` section: the subBlock `id`, or for a basic/advanced pair its `canonicalParamId` (the serializer deletes the pair's subBlock IDs):
 
-```typescript
+```typescript illustrative
 inputs: {
   // existing inputs...
   someParam: { type: 'string', description: 'Param description' },

@@ -4,7 +4,6 @@
  * React Query hooks for managing user-defined tables.
  */
 
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { omit } from '@sim/utils/object'
 import {
@@ -25,10 +24,7 @@ import {
 import { requestJson } from '@/lib/api/client/request'
 import type { ContractJsonResponse } from '@/lib/api/contracts'
 import {
-  cancelTableImportResourceContract,
-  completeTableImportResourceContract,
   createTableExportResourceContract,
-  createTableImportPartUrlsContract,
   createTableImportResourceContract,
   downloadTableExportResourceContract,
 } from '@/lib/api/contracts/table-transfers'
@@ -50,14 +46,12 @@ import {
   cancelTableRunsContract,
   createTableContract,
   createTableRowContract,
-  createTableViewContract,
   type DeleteTableRowsAsyncBody,
   deleteTableColumnContract,
   deleteTableContract,
   deleteTableRowContract,
   deleteTableRowsAsyncContract,
   deleteTableRowsContract,
-  deleteTableViewContract,
   deleteWorkflowGroupContract,
   findTableRowsContract,
   getEnrichmentDetailContract,
@@ -67,7 +61,6 @@ import {
   listTableJobsContract,
   listTableRowsContract,
   listTablesContract,
-  listTableViewsContract,
   type RunLimit,
   type RunMode,
   renameTableContract,
@@ -79,8 +72,6 @@ import {
   type TableLocksInput,
   type TableRowParamsInput,
   type TableRowsQueryInput,
-  type TableViewConfigInput,
-  type TableViewWire,
   type UpdateTableColumnBodyInput,
   type UpdateTableRowBodyInput,
   type UpdateWorkflowGroupBodyInput,
@@ -88,13 +79,10 @@ import {
   updateTableContract,
   updateTableMetadataContract,
   updateTableRowContract,
-  updateTableViewContract,
   updateWorkflowGroupContract,
 } from '@/lib/api/contracts/tables'
-import type { V2TableImportSource, V2TableImportTarget } from '@/lib/api/contracts/v2/tables'
 import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import type {
-  CsvHeaderMapping,
   EnrichmentRunDetail,
   RowData,
   RowExecutionMetadata,
@@ -116,14 +104,12 @@ import {
   optimisticallyScheduleNewlyEligibleGroups,
 } from '@/lib/table/deps'
 import { sanitizeName } from '@/lib/table/import'
-import type { UploadProgressEvent } from '@/lib/uploads/client/types'
-import { uploadFileSession } from '@/lib/uploads/client/upload-session'
+import { toast } from '@/lib/toast/sink'
 import { useTimezone } from '@/hooks/queries/general-settings'
 import { folderKeys } from '@/hooks/queries/utils/folder-keys'
 import { recentlyDeletedKeys } from '@/hooks/queries/utils/recently-deleted-keys'
 import {
   TABLE_LIST_STALE_TIME,
-  TABLE_VIEWS_STALE_TIME,
   type TableQueryScope,
   tableKeys,
 } from '@/hooks/queries/utils/table-keys'
@@ -663,7 +649,7 @@ export function useRenameTable(workspaceId: string) {
 /**
  * Toggle a table's mutation locks (admin-only; the server enforces the role).
  * Optimistically patches the detail cache so the settings switches respond
- * instantly, reconciling on settle. Uses `exact` on the detail invalidation so
+ * instantly, reconciling on settle. A failure rejects to the caller, whose dialog shows it. Uses `exact` on the detail invalidation so
  * the rows pages (nested under detail) aren't needlessly refetched.
  */
 export function useUpdateTableLocks(workspaceId: string) {
@@ -693,55 +679,14 @@ export function useUpdateTableLocks(workspaceId: string) {
       }
       return { previousDetail }
     },
-    onError: (error, { tableId }, context) => {
+    onError: (_error, { tableId }, context) => {
       if (context?.previousDetail) {
         queryClient.setQueryData(tableKeys.detail(tableId), context.previousDetail)
       }
-      toast.error(error.message, { duration: 5000 })
     },
     onSettled: (_data, _error, { tableId }) => {
       queryClient.invalidateQueries({ queryKey: tableKeys.detail(tableId), exact: true })
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
-    },
-  })
-}
-
-/**
- * Move a table into a folder, or to the workspace root with `folderId: null`.
- *
- * Optimistically repoints `folderId` in the cached active list so the row leaves
- * the current folder the instant the move is issued; the list is the only surface
- * that renders folder placement, so no other cache entry needs patching.
- */
-export function useMoveTable(workspaceId: string) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({ tableId, folderId }: { tableId: string; folderId: string | null }) => {
-      return requestJson(updateTableContract, {
-        params: { tableId },
-        body: { workspaceId, folderId },
-      })
-    },
-    onMutate: async ({ tableId, folderId }) => {
-      const listKey = tableKeys.list(workspaceId, 'active')
-      await queryClient.cancelQueries({ queryKey: listKey })
-      const snapshot = queryClient.getQueryData<TableDefinition[]>(listKey)
-      queryClient.setQueryData<TableDefinition[]>(listKey, (old) =>
-        old?.map((table) => (table.id === tableId ? { ...table, folderId } : table))
-      )
-      return { snapshot }
-    },
-    onError: (error, _variables, context) => {
-      if (context?.snapshot) {
-        queryClient.setQueryData(tableKeys.list(workspaceId, 'active'), context.snapshot)
-      }
-      if (isValidationError(error)) return
-      toast.error(error.message, { duration: 5000 })
-    },
-    onSettled: (_data, _error, { tableId }) => {
-      queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: tableKeys.detail(tableId), exact: true })
     },
   })
 }
@@ -871,7 +816,7 @@ export function useCreateTableRow({
       if (handleTableLockRejection(error, queryClient, tableId, { silent: suppressErrorToast }))
         return
       if (suppressErrorToast) return
-      notifyRowWriteError(error, () => router.push(buildUpgradeHref(workspaceId, 'tables')))
+      notifyRowWriteError(error, () => router.push(buildUpgradeHref('tables')))
     },
     onSettled: () => {
       // `reconcileCreatedRow` (onSuccess) is the source of truth for the rows
@@ -1057,7 +1002,7 @@ export function useBatchCreateTableRows({ workspaceId, tableId }: RowMutationCon
     },
     onError: (error) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
-      notifyRowWriteError(error, () => router.push(buildUpgradeHref(workspaceId, 'tables')))
+      notifyRowWriteError(error, () => router.push(buildUpgradeHref('tables')))
     },
     onSettled: () => {
       invalidateRowCount(queryClient, tableId)
@@ -1554,142 +1499,6 @@ export function useUpdateTableMetadata({ workspaceId, tableId }: RowMutationCont
   })
 }
 
-/**
- * Saved views on a table. The built-in "All" entry is the absence of a view and
- * is rendered client-side, so this list contains only user-created views and is
- * legitimately empty for a table nobody has saved a view on.
- */
-export function useTableViews({ workspaceId, tableId }: RowMutationContext) {
-  // rq-lint-allow: tableId is a globally-unique id; workspaceId is only an authz scope on the fetch and cannot collide across workspaces
-  return useQuery({
-    queryKey: tableKeys.views(tableId),
-    queryFn: async ({ signal }) => {
-      const response = await requestJson(listTableViewsContract, {
-        params: { tableId },
-        query: { workspaceId },
-        signal,
-      })
-      return response.data.views
-    },
-    enabled: Boolean(workspaceId && tableId),
-    staleTime: TABLE_VIEWS_STALE_TIME,
-  })
-}
-
-export function useCreateTableView({ workspaceId, tableId }: RowMutationContext) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({ name, config }: { name: string; config: TableViewConfigInput }) => {
-      const response = await requestJson(createTableViewContract, {
-        params: { tableId },
-        body: { workspaceId, name, config },
-      })
-      return response.data.view
-    },
-    // Seed the new view into the list before the refetch lands, so the URL can
-    // select it immediately without naming a view the dropdown doesn't have yet.
-    onSuccess: (view) => {
-      queryClient.setQueryData<TableViewWire[]>(tableKeys.views(tableId), (prev) =>
-        prev ? [...prev, view] : [view]
-      )
-    },
-    // Keep creation pending until the refetch settles so the newly selected
-    // view does not briefly resolve against an incomplete list.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: tableKeys.views(tableId) }),
-  })
-}
-
-interface UpdateTableViewParams {
-  viewId: string
-  name?: string
-  /** Full replacement for API consumers. Mutually exclusive with `configPatch`. */
-  config?: TableViewConfigInput
-  /** Server-side shallow merge — used for the grid's incremental layout writes. */
-  configPatch?: TableViewConfigInput
-  isDefault?: boolean
-}
-
-/**
- * Patches one view — overwrite its config, rename it, or promote it to default.
- * `isDefault: true` demotes the previous default server-side, so the whole list
- * is invalidated rather than just the edited row.
- */
-export function useUpdateTableView({ workspaceId, tableId }: RowMutationContext) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    // View config and layout patches can touch the same top-level JSON keys.
-    // Preserve gesture order so rapid visibility toggles cannot finish out of
-    // order and leave an older snapshot stored last.
-    scope: { id: `table-view:${tableId}` },
-    mutationFn: async ({ viewId, name, config, configPatch, isDefault }: UpdateTableViewParams) => {
-      const response = await requestJson(updateTableViewContract, {
-        params: { tableId, viewId },
-        body: { workspaceId, name, config, configPatch, isDefault },
-      })
-      return response.data.view
-    },
-    // Keep the active view's server baseline current immediately; the refetch
-    // remains the authoritative reconciliation for concurrent collaborators.
-    onSuccess: (view) => {
-      queryClient.setQueryData<TableViewWire[]>(tableKeys.views(tableId), (prev) => {
-        if (!prev) return prev
-        // Layout and view controls auto-save concurrently, and their
-        // responses can arrive out of order. The DB merge is authoritative, so
-        // only let a response at least as new as the cached row win — for
-        // installing the row AND for demoting the previous default. A stale
-        // response applies nothing; otherwise it would rewind the cache (or
-        // strip isDefault from a newer default, leaving none) until the
-        // refetch lands.
-        const cached = prev.find((existing) => existing.id === view.id)
-        const currentDefault = view.isDefault
-          ? prev.find((existing) => existing.id !== view.id && existing.isDefault)
-          : undefined
-        const responseTime = new Date(view.updatedAt)
-        if (
-          (cached && responseTime < new Date(cached.updatedAt)) ||
-          (currentDefault && responseTime < new Date(currentDefault.updatedAt))
-        ) {
-          return prev
-        }
-        return prev.map((existing) => {
-          if (view.isDefault && existing.id !== view.id && existing.isDefault) {
-            return { ...existing, isDefault: false }
-          }
-          return existing.id === view.id ? view : existing
-        })
-      })
-    },
-    onSettled: () => {
-      // A scoped mutation only needs the database write ahead of the next
-      // patch. Let reconciliation run alongside the queue instead of making
-      // every rapid visibility toggle wait for a full list refetch.
-      void queryClient.invalidateQueries({ queryKey: tableKeys.views(tableId) })
-    },
-  })
-}
-
-export function useDeleteTableView({ workspaceId, tableId }: RowMutationContext) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async (viewId: string) => {
-      await requestJson(deleteTableViewContract, {
-        params: { tableId, viewId },
-        body: { workspaceId },
-      })
-      return viewId
-    },
-    onSuccess: (viewId) => {
-      queryClient.setQueryData<TableViewWire[]>(tableKeys.views(tableId), (prev) =>
-        prev?.filter((view) => view.id !== viewId)
-      )
-    },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: tableKeys.views(tableId) }),
-  })
-}
-
 interface CancelRunsParams {
   scope: 'all' | 'row'
   rowId?: string
@@ -1854,127 +1663,10 @@ export function useRestoreTable() {
   })
 }
 
-interface ImportCsvAsyncParams {
-  workspaceId: string
-  /** Folder to create the imported table in; omitted imports to the workspace root. */
-  folderPath?: string
-  file: File
-  onCreated?: (importId: string) => void
-  onProgress?: (percent: number) => void
-}
-
-async function createAndUploadTableImport(params: {
-  workspaceId: string
-  source: V2TableImportSource
-  target: V2TableImportTarget
-  file?: File
-  mapping?: CsvHeaderMapping
-  createColumns?: string[]
-  timezone: string
-  onCreated?: (importId: string) => void
-  onProgress?: (percent: number) => void
-}) {
-  const created = await requestJson(createTableImportResourceContract, {
-    body: {
-      workspaceId: params.workspaceId,
-      source: params.source,
-      target: params.target,
-      mapping: params.mapping,
-      createColumns: params.createColumns,
-      timezone: params.timezone,
-    },
-  })
-  const { session, uploadToken, transfer } = created.data
-  params.onCreated?.(session.id)
-  if (params.source.type === 'workspace_file') return session
-  if (!params.file || !uploadToken || !transfer) {
-    throw new Error('Upload-backed table import returned no upload session')
-  }
-  const getPartUrls = async (partNumbers: number[]) => {
-    const response = await requestJson(createTableImportPartUrlsContract, {
-      params: { importId: session.id },
-      query: { workspaceId: params.workspaceId },
-      headers: { 'upload-token': uploadToken },
-      body: { partNumbers },
-    })
-    return response.data.parts
-  }
-  const common = {
-    file: params.file,
-    onProgress: params.onProgress
-      ? (event: UploadProgressEvent) => params.onProgress?.(event.percent)
-      : undefined,
-    complete: async () => {
-      const response = await requestJson(completeTableImportResourceContract, {
-        params: { importId: session.id },
-        query: { workspaceId: params.workspaceId },
-        headers: { 'upload-token': uploadToken },
-      })
-      return response.data
-    },
-    abort: async () => {
-      await requestJson(cancelTableImportResourceContract, {
-        params: { importId: session.id },
-        query: { workspaceId: params.workspaceId },
-        headers: { 'upload-token': uploadToken },
-      })
-    },
-  }
-  return transfer.method === 'put'
-    ? uploadFileSession({ ...common, transfer })
-    : uploadFileSession({ ...common, transfer, getPartUrls })
-}
-
-/** Uploads a CSV/TSV through a signed upload session and creates a table from it. */
-export function useImportCsv() {
-  const queryClient = useQueryClient()
-  const timezone = useTimezone()
-  return useMutation({
-    mutationFn: async ({
-      workspaceId,
-      folderPath,
-      file,
-      onCreated,
-      onProgress,
-    }: ImportCsvAsyncParams) => {
-      const imported = await createAndUploadTableImport({
-        workspaceId,
-        source: {
-          type: 'upload',
-          name: file.name,
-          contentType: file.type || 'text/csv',
-          size: file.size,
-        },
-        target: {
-          type: 'new',
-          name: sanitizeName(file.name.replace(/\.[^.]+$/, ''), 'imported_table').slice(
-            0,
-            TABLE_LIMITS.MAX_TABLE_NAME_LENGTH
-          ),
-          folderPath,
-        },
-        file,
-        timezone,
-        onCreated,
-        onProgress,
-      })
-      return { tableId: imported.tableId, importId: imported.id }
-    },
-    onError: (error) => {
-      logger.error('Failed to start CSV import:', error)
-      toast.error(extractValidationIssues(error)[0]?.message ?? error.message, { duration: 5000 })
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
-    },
-  })
-}
-
 interface ImportFileAsTableParams {
   workspaceId: string
   fileId: string
   fileName: string
-  onCreated?: (importId: string) => void
 }
 
 /**
@@ -1988,21 +1680,23 @@ export function useImportFileAsTable() {
   const queryClient = useQueryClient()
   const timezone = useTimezone()
   return useMutation({
-    mutationFn: async ({ workspaceId, fileId, fileName, onCreated }: ImportFileAsTableParams) => {
-      const imported = await createAndUploadTableImport({
-        workspaceId,
-        source: { type: 'workspace_file', fileId },
-        target: {
-          type: 'new',
-          name: sanitizeName(fileName.replace(/\.[^.]+$/, ''), 'imported_table').slice(
-            0,
-            TABLE_LIMITS.MAX_TABLE_NAME_LENGTH
-          ),
+    mutationFn: async ({ workspaceId, fileId, fileName }: ImportFileAsTableParams) => {
+      const created = await requestJson(createTableImportResourceContract, {
+        body: {
+          workspaceId,
+          source: { type: 'workspace_file', fileId },
+          target: {
+            type: 'new',
+            name: sanitizeName(fileName.replace(/\.[^.]+$/, ''), 'imported_table').slice(
+              0,
+              TABLE_LIMITS.MAX_TABLE_NAME_LENGTH
+            ),
+          },
+          timezone,
         },
-        timezone,
-        onCreated,
       })
-      return { tableId: imported.tableId, importId: imported.id }
+      const { session } = created.data
+      return { tableId: session.tableId, importId: session.id }
     },
     onError: (error) => {
       logger.error('Failed to start import from file:', error)
@@ -2011,72 +1705,6 @@ export function useImportFileAsTable() {
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: tableKeys.lists() })
     },
-  })
-}
-
-export type CsvImportMode = 'append' | 'replace'
-
-interface ImportCsvIntoTableAsyncParams {
-  workspaceId: string
-  tableId: string
-  file: File
-  mode: CsvImportMode
-  mapping?: CsvHeaderMapping
-  createColumns?: string[]
-  onCreated?: (importId: string) => void
-  onProgress?: (percent: number) => void
-}
-
-/** Imports a CSV/TSV into an existing table through the same durable resource for every size. */
-export function useImportCsvIntoTable() {
-  const queryClient = useQueryClient()
-  const timezone = useTimezone()
-  return useMutation({
-    mutationFn: async ({
-      workspaceId,
-      tableId,
-      file,
-      mode,
-      mapping,
-      createColumns,
-      onCreated,
-      onProgress,
-    }: ImportCsvIntoTableAsyncParams) => {
-      const imported = await createAndUploadTableImport({
-        workspaceId,
-        source: {
-          type: 'upload',
-          name: file.name,
-          contentType: file.type || 'text/csv',
-          size: file.size,
-        },
-        target: { type: 'existing', tableId, mode },
-        file,
-        mapping,
-        createColumns,
-        timezone,
-        onCreated,
-        onProgress,
-      })
-      return { tableId: imported.tableId, importId: imported.id }
-    },
-    onError: (error, variables) => {
-      if (handleTableLockRejection(error, queryClient, variables.tableId)) return
-      logger.error('Failed to start CSV import:', error)
-      toast.error(extractValidationIssues(error)[0]?.message ?? error.message, { duration: 5000 })
-    },
-    onSettled: (_data, _error, variables) => {
-      invalidateRowCount(queryClient, variables.tableId)
-    },
-  })
-}
-
-/** Cancels an in-flight table import resource. */
-export async function cancelTableImport(workspaceId: string, importId: string): Promise<void> {
-  await requestJson(cancelTableImportResourceContract, {
-    params: { importId },
-    query: { workspaceId },
-    headers: {},
   })
 }
 
@@ -2120,31 +1748,28 @@ export function consumeInitiatedExport(jobId: string): boolean {
 }
 
 /**
- * Creates an export resource. The server completes small exports before responding and processes
- * large exports in the background; the client follows the same path for both.
+ * Creates a table's CSV export. The server completes small exports before responding and processes
+ * large ones in the background; a failure raises one toast here, so callers only handle success.
  */
-export function useExportTable({ workspaceId, tableId }: RowMutationContext) {
+export function useExportTable(workspaceId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ format }: { format: 'csv' | 'json' }) => {
-      return createTableExport(workspaceId, tableId, format)
-    },
+    mutationFn: ({ tableId }: { tableId: string }) => createTableCsvExport(workspaceId, tableId),
     onSettled: () => {
       // Reconcile failed creation and seed polling after a successful background export.
       void queryClient.invalidateQueries({ queryKey: tableKeys.exportJobs(workspaceId) })
     },
-    onError: (error) => {
+    onError: (error, { tableId }) => {
       if (handleTableLockRejection(error, queryClient, tableId)) return
-      if (isValidationError(error)) return
       toast.error(error.message, { duration: 5000 })
     },
   })
 }
 
-async function createTableExport(workspaceId: string, tableId: string, format: 'csv' | 'json') {
+async function createTableCsvExport(workspaceId: string, tableId: string) {
   const response = await requestJson(createTableExportResourceContract, {
     params: { tableId },
-    body: { workspaceId, format },
+    body: { workspaceId, format: 'csv' },
   })
   if (response.data.status !== 'completed') initiatedExportJobIds.add(response.data.id)
   return response.data
@@ -2162,20 +1787,6 @@ export async function downloadExportResult(workspaceId: string, exportId: string
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
-}
-
-/** Creates one export resource and downloads it immediately when the server completed it inline. */
-export async function exportTable(
-  workspaceId: string,
-  tableId: string,
-  format: 'csv' | 'json' = 'csv'
-): Promise<'completed' | 'processing'> {
-  const exported = await createTableExport(workspaceId, tableId, format)
-  if (exported.status === 'completed') {
-    await downloadExportResult(workspaceId, exported.id)
-    return 'completed'
-  }
-  return 'processing'
 }
 
 export function useDeleteColumn({ workspaceId, tableId }: RowMutationContext) {

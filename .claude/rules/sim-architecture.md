@@ -6,11 +6,13 @@ paths:
 
 # Sim App Architecture
 
+The `'use client'` boundary and the app/worker env split below hold for all of `apps/sim`, the Platform included. Platform views, its data seam and its styling follow `apps/sim/app/(product)/AGENTS.md`.
+
 Repository layout, package boundaries, the application operation boundary, naming, and utils placement are in the root `CLAUDE.md`. This file holds the app-internal boundaries.
 
 ## The `'use client'` server boundary
 
-Server-evaluated code (RSC pages/layouts, `prefetch.ts`, route handlers, block definitions, triggers) can render an export of a `'use client'` module but never call it; the call throws at runtime and `next build` does not catch it. Keep anything a server module calls (key factories, fetchers, mappers, constants) in a non-`'use client'` module. Detail and the escape hatch: `.claude/rules/sim-queries.md`. `bun run check:client-boundary` checks the direct imports of `prefetch*.ts`, API route handlers, triggers, and blocks; it does not follow transitive imports, and nothing checks pages and layouts.
+Server-evaluated code (RSC pages/layouts, `prefetch-*.ts` modules, route handlers, block definitions, triggers) can render an export of a `'use client'` module but never call it; the call throws at runtime and `next build` does not catch it. Keep anything a server module calls (key factories, fetchers, mappers, constants) in a non-`'use client'` module. Detail and the escape hatch: `.agents/skills/react-best-practices/references/react-query.md`. `bun run check:client-boundary` checks the direct imports of `prefetch*.ts`, API route handlers, triggers, and blocks; it does not follow transitive imports, and nothing checks pages and layouts.
 
 ## The app/worker runtime boundary
 
@@ -39,13 +41,20 @@ alone — verify the env, then convert.
 
 ## Feature Organization
 
-Features live under `app/workspace/[workspaceId]/`:
+Product pages live in the `app/(product)/` route group: organization pages under
+`o/[organizationId]/`, workspace pages under `workspace/[workspaceId]/`. A route keeps its
+`page.tsx` thin and colocates each feature component with its CSS Module and private helpers:
 
 ```
-feature/
-├── components/          # Feature components
-├── hooks/               # Feature-scoped hooks
-├── utils/               # Feature-scoped utilities (2+ consumers)
-├── feature.tsx          # Main component
-└── page.tsx             # Next.js page entry
+<segment>/
+├── _components/
+│   └── <component>/
+│       ├── <component>.tsx         # Entry
+│       └── <component>.module.css  # Styles owned by this component
+└── page.tsx                        # Next.js page entry
 ```
+
+Parts shared by several routes go in the nearest common `_components/` (`app/(product)/_components/`
+for the shell and both surfaces). Data and logic live in `apps/sim/app/(product)/_lib/data`; the full
+contract is `apps/sim/app/(product)/AGENTS.md`. Legacy features outside the product keep their
+`components/<feature>/` folders.

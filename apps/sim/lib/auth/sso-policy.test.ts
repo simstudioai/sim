@@ -12,7 +12,7 @@ const { mockHasProvider } = vi.hoisted(() => ({
 
 vi.mock('@/lib/billing/core/subscription', () => billingSubscriptionMock)
 
-vi.mock('@/lib/auth/sso/verified-provider', () => ({
+vi.mock('@/ee/sso/lib/verified-provider', () => ({
   hasSignInCapableSsoProvider: mockHasProvider,
 }))
 

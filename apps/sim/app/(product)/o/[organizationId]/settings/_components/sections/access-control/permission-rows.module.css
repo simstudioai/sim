@@ -1,0 +1,27 @@
+.permission {
+  display: grid;
+  min-inline-size: 0;
+}
+
+.nested {
+  display: grid;
+  gap: var(--gap-icon);
+  padding-block: var(--padding-control);
+  padding-inline-start: var(--padding-dialog);
+  min-inline-size: 0;
+}
+
+.grid {
+  display: grid;
+  gap: var(--gap-item);
+  max-block-size: var(--size-popover);
+  overflow-y: auto;
+  min-inline-size: 0;
+}
+
+.memberPicker {
+  display: grid;
+  gap: var(--gap-icon);
+  max-block-size: var(--size-popover);
+  overflow-y: auto;
+}

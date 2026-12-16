@@ -4,10 +4,10 @@ import { mothershipChatStopBodySchema } from '@/lib/api/contracts/mothership-cha
 import { isChatContext } from '@/lib/mothership/chat/context'
 import { toDisplayMessage } from '@/lib/mothership/chat/display-message'
 import { getLiveAssistantMessageId } from '@/lib/mothership/chat/live-message-id'
+import { resolveMessageCitations } from '@/lib/mothership/chat/resolve-citations'
 import type { OrchestratorResult } from '@/lib/mothership/request/types'
 import { readCallActivity } from '@/lib/mothership/tools/activity'
 import { getToolDisplayTitle } from '@/lib/mothership/tools/display'
-import { resolveMessageCitations } from '@/app/workspace/[workspaceId]/home/components/message-content/resolve-citations'
 import {
   buildPersistedAssistantMessage,
   buildPersistedUserMessage,

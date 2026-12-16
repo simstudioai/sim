@@ -22,6 +22,7 @@ import {
 import { rewriteBlockNameReferences } from '@/lib/workflows/references/block-rename'
 import { normalizeName } from '@/executor/constants'
 import { provideOperationTargetCheck } from '@/stores/operation-queue/store'
+import { registerUserDataReset } from '@/stores/user-data-reset-registry'
 import { onWorkflowScopeReset } from '@/stores/workflows/registry/store'
 import { useSubBlockStore } from '@/stores/workflows/subblock/store'
 import {
@@ -32,7 +33,6 @@ import {
   mergeSubblockState,
   remapConditionIds,
 } from '@/stores/workflows/utils'
-import { provideCanvasBlockNames } from '@/stores/workflows/workflow/block-names'
 import type {
   Position,
   SubBlockState,
@@ -1321,7 +1321,7 @@ export const useWorkflowStore = create<WorkflowStore>()(
   )
 )
 
-onWorkflowScopeReset('workflow', () => {
+function resetWorkflowStore() {
   useWorkflowStore.setState({
     currentWorkflowId: null,
     blocks: {},
@@ -1330,9 +1330,10 @@ onWorkflowScopeReset('workflow', () => {
     parallels: {},
     lastSaved: Date.now(),
   })
-})
+}
 
-provideCanvasBlockNames((blockId) => useWorkflowStore.getState().blocks[blockId]?.name)
+onWorkflowScopeReset('workflow', resetWorkflowStore)
+registerUserDataReset('workflow-store', resetWorkflowStore)
 
 provideOperationTargetCheck('block', (blockId) =>
   Boolean(useWorkflowStore.getState().blocks[blockId])

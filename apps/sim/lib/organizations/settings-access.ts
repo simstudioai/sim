@@ -1,13 +1,11 @@
 import { cache } from 'react'
-import { db } from '@sim/db'
-import { member } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
-import { and, eq } from 'drizzle-orm'
+import type { OrganizationRole } from '@/lib/api/contracts/primitives'
+import { getOrganizationMemberRole } from '@/lib/organizations/membership-read'
 import {
   type OrganizationSettingsSection,
-  resolveOrganizationSectionAccess,
-} from '@/components/settings/navigation'
-import { type OrganizationRole, organizationRoleSchema } from '@/lib/api/contracts/primitives'
+  organizationMemberSectionAccess,
+} from '@/lib/settings/section-availability'
 
 interface OrganizationSettingsAccess {
   isAdmin: boolean
@@ -23,13 +21,7 @@ async function resolveOrganizationSettingsAccess(
   organizationId: string,
   userId: string
 ): Promise<OrganizationSettingsAccess> {
-  const [membership] = await db
-    .select({ role: member.role })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
-    .limit(1)
-
-  const role = membership ? organizationRoleSchema.parse(membership.role) : null
+  const role = await getOrganizationMemberRole(organizationId, userId)
   return {
     role,
     isMember: role !== null,
@@ -53,10 +45,6 @@ export async function canOpenOrganizationSettingsSection(
 ): Promise<boolean> {
   const access = await getOrganizationSettingsAccess(organizationId, userId)
   return (
-    resolveOrganizationSectionAccess({
-      section,
-      isTargetOrganizationMember: access.isMember,
-      isTargetOrganizationAdmin: access.isAdmin,
-    }) !== 'unavailable'
+    access.isMember && organizationMemberSectionAccess(section, access.isAdmin) !== 'unavailable'
   )
 }

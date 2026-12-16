@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react'
-import { toast } from '@sim/emcn'
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { isRecordLike } from '@sim/utils/object'
@@ -36,6 +35,7 @@ import {
   updateWorkspaceFileDimensionsContract,
   workspaceFileFolderStatsContract,
 } from '@/lib/api/contracts/workspace-files'
+import { toast } from '@/lib/toast/sink'
 import { uploadWorkspaceFileSession } from '@/lib/uploads/client/session-upload'
 import { FileTextSizeError, readFileText } from '@/lib/uploads/client/text-content'
 import type { UploadProgressEvent } from '@/lib/uploads/client/types'
@@ -903,12 +903,17 @@ export function useWorkspaceFileContent(
   })
   return {
     data: query.data,
+    isFetching: query.isFetching,
+    refetch: query.refetch,
     ...useStaleKeyRecoveryState(workspaceId, fileId, query.isLoading, query.error),
   }
 }
 
 export interface WorkspaceFileContentResult {
   data: string | undefined
+  isFetching: boolean
+  /** Reads the content again, as a failure's Retry asks. */
+  refetch: () => Promise<unknown>
   /** True while there is nothing to show yet — including the re-resolution window below. */
   isLoading: boolean
   /** The failure worth showing the reader, or `null` while the address is still being re-resolved. */

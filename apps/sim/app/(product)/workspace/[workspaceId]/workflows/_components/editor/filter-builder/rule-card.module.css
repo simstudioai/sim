@@ -1,0 +1,69 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border: var(--spacing-stroke-default) solid var(--ui-border);
+  border-radius: var(--radius-12);
+}
+
+/* The fold toggle reaches one hit inset into the start padding, so its title keeps the card's 8px inset. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-action-gap);
+  min-inline-size: 0;
+  padding: var(--spacing-4) var(--spacing-4) var(--spacing-4) var(--spacing-8);
+}
+
+.heading {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--spacing-4);
+  min-inline-size: 0;
+  min-block-size: var(--spacing-24);
+}
+
+.title,
+.detail {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title {
+  color: var(--ui-ink);
+}
+
+.detail {
+  color: var(--ui-secondary);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ui-action-gap);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-12);
+  min-inline-size: 0;
+  padding: var(--spacing-4) var(--spacing-8) var(--spacing-8);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-8);
+  min-inline-size: 0;
+}
+
+.listAction {
+  display: flex;
+  align-self: flex-start;
+}

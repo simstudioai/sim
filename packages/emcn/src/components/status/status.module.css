@@ -1,0 +1,101 @@
+.tag,
+.notice {
+  background: var(--color-subtle);
+  color: var(--color-text-muted);
+}
+
+:is(.tag, .notice)[data-intent="info"] {
+  background: var(--color-accent-hover);
+  color: var(--color-accent);
+}
+
+:is(.tag, .notice)[data-intent="success"] {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+:is(.tag, .notice)[data-intent="warning"] {
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+}
+
+:is(.tag, .notice)[data-intent="danger"] {
+  background: var(--color-destructive-hover);
+  color: var(--color-destructive);
+}
+
+.text {
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.text[data-intent="info"] {
+  color: var(--color-accent);
+}
+.text[data-intent="success"] {
+  color: var(--color-success);
+}
+.text[data-intent="warning"] {
+  color: var(--color-warning);
+}
+.text[data-intent="danger"] {
+  color: var(--color-destructive);
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-item);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline: var(--padding-control);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-icon);
+  padding: var(--padding-control);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.copy {
+  display: grid;
+  flex: 1;
+  min-inline-size: min(100%, var(--size-menu));
+  gap: var(--gap-item);
+}
+
+.action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-inline-size: 100%;
+  gap: var(--gap-item);
+  color: var(--color-text);
+}
+.spinner {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+  /* One ring in two tones (L197): a quiet track with the moving arc in text ink. */
+  border: var(--stroke-focus) solid var(--color-subtle);
+  border-block-start-color: var(--color-text);
+  border-radius: var(--radius-full);
+  animation: spinner-turn var(--duration-spin) linear infinite;
+}
+@keyframes spinner-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

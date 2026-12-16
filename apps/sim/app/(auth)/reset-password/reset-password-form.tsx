@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { cn } from '@sim/auth-ui'
+import { cn } from '@sim/emcn/lib/cn'
 import {
   AuthField,
   AuthFormMessage,
@@ -13,8 +13,8 @@ interface SetNewPasswordFormProps {
   token: string | null
   onSubmit: (password: string) => Promise<void>
   isSubmitting: boolean
-  statusType: 'success' | 'error' | null
-  statusMessage: string
+  /** Why the reset failed, or why the link cannot be used. */
+  error: string | null
   className?: string
 }
 
@@ -22,8 +22,7 @@ export function SetNewPasswordForm({
   token,
   onSubmit,
   isSubmitting,
-  statusType,
-  statusMessage,
+  error,
   className,
 }: SetNewPasswordFormProps) {
   const [password, setPassword] = useState('')
@@ -81,8 +80,11 @@ export function SetNewPasswordForm({
   )
 
   return (
-    <form onSubmit={handleSubmit} className={cn('au:space-y-[var(--auth-group-gap)]', className)}>
-      <div className='au:space-y-5'>
+    <form
+      onSubmit={handleSubmit}
+      className={cn('au:flex au:flex-col au:gap-[var(--auth-group-gap)]', className)}
+    >
+      <div className='au:flex au:flex-col au:gap-5'>
         <AuthField
           htmlFor='password'
           label='New password'
@@ -120,16 +122,16 @@ export function SetNewPasswordForm({
           />
         </AuthField>
 
-        {statusType && statusMessage && (
-          <AuthFormMessage type={statusType === 'success' ? 'success' : 'error'}>
-            <p>{statusMessage}</p>
+        {error && (
+          <AuthFormMessage type='error'>
+            <p>{error}</p>
           </AuthFormMessage>
         )}
       </div>
 
       <AuthSubmitButton
         loading={isSubmitting}
-        loadingLabel='Resetting...'
+        loadingLabel='Resetting…'
         disabled={!token || password.length === 0 || confirmPassword.length === 0}
       >
         Reset password

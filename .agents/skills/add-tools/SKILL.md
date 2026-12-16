@@ -59,7 +59,7 @@ case with trusted execution context; use the `migrate-application-operation` ski
 
 Use this structure only for an absolute external provider API:
 
-```typescript
+```typescript illustrative
 import type {
   {ServiceName}{Action}Params,
   {ServiceName}{Action}Response,
@@ -332,7 +332,7 @@ Each response interface is imported by its tool's config: `ToolConfig<Params, Re
 
 ## Index.ts Barrel Export Pattern
 
-```typescript
+```typescript illustrative
 // Export all tools
 export { serviceTool1 } from './{action1}'
 export { serviceTool2 } from './{action2}'
@@ -346,7 +346,7 @@ export * from './types'
 After creating tools:
 1. Import tools in `apps/sim/tools/registry.ts`
 2. Add to the `tools` object with snake_case keys (alphabetically):
-```typescript
+```typescript illustrative
 import { serviceActionTool } from '@/tools/{service}'
 
 export const tools = {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { workspaceSearchFiltersSchema } from '@/lib/api/contracts/knowledge/search'
+import { chatContextsSchema } from '@/lib/api/contracts/mothership-chat-context'
 import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { usageUpgradePayloadSchema } from '@/lib/api/contracts/subscription'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
@@ -80,18 +81,28 @@ const copilotToolPermissionBodySchema = z.object({
     .max(50, 'Too many decisions in one request'),
 })
 
-const createWorkflowCopilotChatBodySchema = z.object({
-  workspaceId: z.string().min(1),
-  workflowId: z.string().min(1),
+/** A file the composer already uploaded, as a turn's body carries it. */
+const copilotChatSteerFileAttachmentSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  filename: z.string(),
+  media_type: z.string(),
+  size: z.number(),
+  path: z.string().optional(),
 })
 
+/** A steering message: what a turn sends, sent into a running turn. Contexts share the turn's cap. */
 const copilotChatSteerBodySchema = z.object({
   streamId: z.string().min(1, 'streamId is required'),
   chatId: z.string().min(1, 'chatId is required'),
-  steeringId: z.string().min(1, 'steeringId is required'),
+  steeringId: z.string().uuid(),
   content: z.string().min(1, 'content is required').max(32_768, 'content is too long'),
+  contexts: chatContextsSchema.optional(),
+  fileAttachments: z.array(copilotChatSteerFileAttachmentSchema).max(100).optional(),
 })
 export type CopilotChatSteerBody = z.input<typeof copilotChatSteerBodySchema>
+/** The steer body as the route hands it to its use case, once parsed. */
+export type CopilotChatSteerInput = z.output<typeof copilotChatSteerBodySchema>
 
 export const copilotToolExecuteInternalBodySchema = z
   .object({
@@ -122,10 +133,6 @@ export const copilotToolExecuteInternalBodySchema = z
         'Organization tools require an explicit mode and a private chat without workspace or workflow owner scope',
     }
   )
-
-const deleteCopilotChatBodySchema = z.object({
-  chatId: z.string(),
-})
 
 const validateCopilotApiKeyHeadersSchema = z.object({
   [BILLING_ACCOUNT_DECISION_HEADER]: z
@@ -216,28 +223,6 @@ export const listCopilotApiKeysContract = defineRouteContract({
   },
 })
 
-const copilotChatListItemSchema = z.object({
-  id: z.string(),
-  title: z.string().nullable(),
-  workflowId: z.string().nullable().optional(),
-  workspaceId: z.string().nullable().optional(),
-  activeStreamId: z.string().nullable(),
-  updatedAt: z.string().nullable(),
-})
-export type CopilotChatListItem = z.output<typeof copilotChatListItemSchema>
-
-export const listCopilotChatsContract = defineRouteContract({
-  method: 'GET',
-  path: '/api/copilot/chats',
-  response: {
-    mode: 'json',
-    schema: z.object({
-      success: z.literal(true),
-      chats: z.array(copilotChatListItemSchema),
-    }),
-  },
-})
-
 export const generateCopilotApiKeyContract = defineRouteContract({
   method: 'POST',
   path: '/api/copilot/api-keys/generate',
@@ -283,8 +268,6 @@ export const submitCopilotFeedbackContract = defineRouteContract({
 
 export type SubmitCopilotFeedbackResult = ContractJsonResponse<typeof submitCopilotFeedbackContract>
 
-const successFlagSchema = z.object({ success: z.literal(true) })
-
 export const validateCopilotApiKeyContract = defineRouteContract({
   method: 'POST',
   path: '/api/copilot/api-keys/validate',
@@ -317,19 +300,6 @@ export const validateCopilotByokContract = defineRouteContract({
   path: '/api/copilot/byok/validate',
   body: validateCopilotByokBodySchema,
   response: { mode: 'empty' },
-})
-
-export const createWorkflowCopilotChatContract = defineRouteContract({
-  method: 'POST',
-  path: '/api/copilot/chats',
-  body: createWorkflowCopilotChatBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({
-      success: z.literal(true),
-      id: z.string(),
-    }),
-  },
 })
 
 export const copilotConfirmContract = defineRouteContract({
@@ -368,19 +338,63 @@ export const copilotToolPermissionContract = defineRouteContract({
   },
 })
 
-export const deleteCopilotChatContract = defineRouteContract({
-  method: 'DELETE',
-  path: '/api/copilot/chat/delete',
-  body: deleteCopilotChatBodySchema,
-  response: { mode: 'json', schema: successFlagSchema },
+/**
+ * What became of a steering message, keyed by its `steeringId`. Re-sending the
+ * same id and content reads it again. `not_applied` (the run closed first), like
+ * a 409 (no live run to steer, or a worker that refused it), means the sender
+ * delivers the message as its own turn instead.
+ */
+const copilotChatSteerDispositionSchema = z.discriminatedUnion('status', [
+  z.object({ steeringId: z.string(), status: z.literal('queued') }),
+  z.object({
+    steeringId: z.string(),
+    status: z.literal('applied'),
+    eventSeq: z.number().int().nonnegative().optional(),
+    textOffset: z.number().int().nonnegative().optional(),
+  }),
+  z.object({ steeringId: z.string(), status: z.literal('not_applied') }),
+])
+
+/**
+ * Drops a steering message the user gave up on. `dismissed`: nothing holds it any
+ * more. `applied`: a run already applied it, so it stays in the conversation.
+ * `busy`: the running turn `streamId` still holds it and may yet apply it.
+ */
+export const copilotChatDismissSteeringContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/copilot/chat/steer/dismiss',
+  body: z.object({
+    chatId: z.string().min(1, 'chatId is required'),
+    steeringId: z.string().uuid(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.discriminatedUnion('status', [
+      z.object({ status: z.literal('dismissed') }),
+      z.object({ status: z.literal('applied') }),
+      z.object({ status: z.literal('busy'), streamId: z.string() }),
+    ]),
+  },
+})
+
+/**
+ * What became of a steering message, read without sending it: `queued` while a run
+ * holds it, `applied` once one did, and `not_applied` when none holds it or ever
+ * will, so its sender may deliver it as a turn of its own.
+ */
+export const copilotChatReadSteeringContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/copilot/chat/steer/disposition',
+  body: z.object({
+    chatId: z.string().min(1, 'chatId is required'),
+    steeringId: z.string().uuid(),
+  }),
+  response: { mode: 'json', schema: copilotChatSteerDispositionSchema },
 })
 
 export const copilotChatSteerContract = defineRouteContract({
   method: 'POST',
   path: '/api/copilot/chat/steer',
   body: copilotChatSteerBodySchema,
-  response: {
-    mode: 'json',
-    schema: z.object({ ok: z.boolean(), queued: z.boolean(), workerStatus: z.number().optional() }),
-  },
+  response: { mode: 'json', schema: copilotChatSteerDispositionSchema },
 })

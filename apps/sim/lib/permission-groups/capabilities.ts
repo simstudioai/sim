@@ -4,6 +4,7 @@ import type {
   PermissionGroupConfig,
   PermissionGroupConfigKey,
 } from '@/lib/permission-groups/fields'
+import { asModelVendorId } from '@/lib/permission-groups/model-vendors'
 import { isOAuthRedirectAllowed } from '@/lib/permission-groups/oauth-apps'
 
 /**
@@ -133,6 +134,20 @@ export function refuseCapability(capability: PermissionGroupCapability): never {
 /** An allowlist denies a member when it is set and does not name it; `null` names everything. */
 export function allowlistDenies(allowed: readonly string[] | null, member: string): boolean {
   return allowed !== null && !allowed.includes(member)
+}
+
+/**
+ * Whether a group lets its members use a provider's models: a non-chat vendor by
+ * `deniedModelVendors`, any other provider by the `allowedModelProviders` allowlist.
+ */
+export function isModelProviderAllowedBy(
+  config: Pick<PermissionGroupConfig, 'allowedModelProviders' | 'deniedModelVendors'>,
+  providerId: string
+): boolean {
+  const vendor = asModelVendorId(providerId)
+  return vendor
+    ? !config.deniedModelVendors.includes(vendor)
+    : !allowlistDenies(config.allowedModelProviders, providerId)
 }
 
 /**

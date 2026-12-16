@@ -3,7 +3,6 @@ import {
   buildMimeMessage,
   buildSimpleEmailMessage,
   encodeRfc2047,
-  escapeHtml,
   htmlToPlainText,
   plainTextToHtml,
   sanitizeHeaderValue,
@@ -55,14 +54,6 @@ describe('sanitizeHeaderValue', () => {
   it('collapses embedded bare LF or CR to a single space', () => {
     expect(sanitizeHeaderValue('foo\nbar')).toBe('foo bar')
     expect(sanitizeHeaderValue('foo\rbar')).toBe('foo bar')
-  })
-})
-
-describe('escapeHtml', () => {
-  it('escapes the five HTML special characters', () => {
-    expect(escapeHtml(`<script>alert("x & y's")</script>`)).toBe(
-      '&lt;script&gt;alert(&quot;x &amp; y&#39;s&quot;)&lt;/script&gt;'
-    )
   })
 })
 

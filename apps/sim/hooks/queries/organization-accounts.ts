@@ -3,8 +3,6 @@
 import { useEffect, useRef } from 'react'
 import { generateId } from '@sim/utils/id'
 import {
-  isServer,
-  keepPreviousData,
   type QueryClient,
   queryOptions,
   useInfiniteQuery,
@@ -13,44 +11,22 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
+import type { ContractBodyInput } from '@/lib/api/contracts'
+import type { UpdateCredentialGroupBody } from '@/lib/api/contracts/credential-groups'
 import type { DesktopSourceRequest } from '@/lib/api/contracts/desktop-source-connect'
 import {
-  type AddOrganizationAccountMcpProviderBody,
-  addOrganizationAccountMcpProviderContract,
-  type ConfigureOrganizationHexBody,
-  type ConfigureOrganizationMcpBody,
-  configureOrganizationHexContract,
-  configureOrganizationMcpContract,
   disconnectPersonalOrganizationAccountContract,
-  type EnsureOrganizationAccountsBody,
   ensureOrganizationAccountsContract,
   getOrganizationAccountsContract,
-  getOrganizationAccountWorkspaceAccessContract,
   getOrganizationConnectionRequestPolicyContract,
-  getOrganizationDatabricksSetupContract,
-  getOrganizationHexSetupContract,
   getWorkspaceOrganizationAccountsContract,
-  type InviteOrganizationAccountPeopleBody,
-  inviteOrganizationAccountPeopleContract,
-  listOrganizationAccountPeopleContract,
   listPersonalOrganizationAccountsContract,
-  type OrganizationAccountPeopleQuery,
-  type RemoveOrganizationAccountMcpProviderParams,
-  type ResendOrganizationAccountInvitationQuery,
   reconnectPersonalOrganizationAccountContract,
-  removeOrganizationAccountMcpProviderContract,
-  resendOrganizationAccountInvitationContract,
-  revokeOrganizationAccountEnrollmentContract,
   type StartOrganizationAccountConnectionBody,
-  searchOrganizationAccountWorkspacesContract,
   startOrganizationAccountConnectionContract,
-  type UpdateOrganizationAccountsBody,
-  type UpdateOrganizationAccountWorkspaceAccessBody,
   type UpdateOrganizationConnectionRequestPolicyBody,
   updateOrganizationAccountsContract,
-  updateOrganizationAccountWorkspaceAccessContract,
   updateOrganizationConnectionRequestPolicyContract,
 } from '@/lib/api/contracts/organization-accounts'
 import { connectCredentialGroupInPopup } from '@/lib/credential-groups/oauth-popup'
@@ -65,6 +41,7 @@ import {
   ORGANIZATION_ACCOUNTS_STALE_TIME,
   organizationAccountsKeys,
 } from '@/hooks/queries/utils/organization-accounts-keys'
+import { organizationHomeKeys } from '@/hooks/queries/utils/organization-home-keys'
 import { resetOrganizationSearchAccess } from '@/hooks/queries/utils/reset-organization-search-access'
 import { searchSourceKeys } from '@/hooks/queries/utils/search-source-keys'
 import { invalidateSelectorQueries } from '@/hooks/queries/utils/selector-keys'
@@ -95,24 +72,24 @@ function useAccountConnectionMutation<Variables>(
           : { ...input, completionId }
       if (isDesktopApp()) {
         await connectDesktopSource(request, controller.signal)
-      } else {
-        await connectCredentialGroupInPopup(
-          completionId,
-          (signal) =>
-            request.kind === 'organization-account'
-              ? requestJson(startOrganizationAccountConnectionContract, {
-                  params: { id: request.organizationId },
-                  body: request.body,
-                  signal,
-                })
-              : requestJson(reconnectPersonalOrganizationAccountContract, {
-                  params: { credentialId: request.credentialId },
-                  query: { oauthCompletionId: completionId },
-                  signal,
-                }),
-          controller.signal
-        )
+        return true
       }
+      return connectCredentialGroupInPopup(
+        completionId,
+        (signal) =>
+          request.kind === 'organization-account'
+            ? requestJson(startOrganizationAccountConnectionContract, {
+                params: { id: request.organizationId },
+                body: request.body,
+                signal,
+              })
+            : requestJson(reconnectPersonalOrganizationAccountContract, {
+                params: { credentialId: request.credentialId },
+                query: { oauthCompletionId: completionId },
+                signal,
+              }),
+        controller.signal
+      )
     },
     onSettled: () => refreshConnectedAccounts(client),
   })
@@ -160,13 +137,11 @@ export function useDisconnectPersonalOrganizationAccount() {
     onSuccess: async (_data, { organizationId }) => {
       await Promise.all([
         resetOrganizationSearchAccess(queryClient, organizationId),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
+        invalidateOrganizationAccounts(queryClient, organizationId),
         queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
+          queryKey: organizationHomeKeys.organization(organizationId),
         }),
+        queryClient.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.personal() }),
       ])
       router.refresh()
@@ -174,7 +149,7 @@ export function useDisconnectPersonalOrganizationAccount() {
   })
 }
 
-function organizationAccountsQueryOptions(organizationId?: string) {
+export function organizationAccountsQueryOptions(organizationId?: string) {
   return queryOptions({
     queryKey: organizationAccountsKeys.detail(organizationId),
     staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
@@ -201,70 +176,10 @@ export function useEnsureOrganizationAccounts() {
     mutationFn: ({
       organizationId,
       ...body
-    }: { organizationId: string } & EnsureOrganizationAccountsBody) =>
+    }: { organizationId: string } & ContractBodyInput<typeof ensureOrganizationAccountsContract>) =>
       requestJson(ensureOrganizationAccountsContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
       queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
-  })
-}
-
-export function useOrganizationDatabricksSetup(organizationId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: organizationAccountsKeys.databricks(organizationId),
-    enabled,
-    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
-    queryFn: ({ signal }) =>
-      requestJson(getOrganizationDatabricksSetupContract, {
-        params: { id: organizationId },
-        signal,
-      }),
-  })
-}
-
-/** Refreshes everything that lists or connects the organization's managed MCP providers. */
-function invalidateOrganizationMcpProviders(queryClient: QueryClient, organizationId: string) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
-    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-    queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-    queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-    invalidateSelectorQueries(queryClient),
-  ])
-}
-
-export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: organizationAccountsKeys.hex(organizationId),
-    enabled,
-    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
-    queryFn: ({ signal }) =>
-      requestJson(getOrganizationHexSetupContract, { params: { id: organizationId }, signal }),
-  })
-}
-
-export function useConfigureOrganizationHex() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      ...body
-    }: { organizationId: string } & ConfigureOrganizationHexBody) =>
-      requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
-    onSuccess: (_, { organizationId }) =>
-      invalidateOrganizationMcpProviders(queryClient, organizationId),
-  })
-}
-
-export function useConfigureOrganizationMcp() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      ...body
-    }: { organizationId: string } & ConfigureOrganizationMcpBody) =>
-      requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
-    onSuccess: (_, { organizationId }) =>
-      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 
@@ -278,7 +193,7 @@ export function useUpdateOrganizationAccounts() {
     }: {
       organizationId: string
       groupId: string
-      update: UpdateOrganizationAccountsBody
+      update: UpdateCredentialGroupBody
     }) =>
       requestJson(updateOrganizationAccountsContract, {
         params: { id: organizationId, groupId },
@@ -286,13 +201,7 @@ export function useUpdateOrganizationAccounts() {
       }),
     onSuccess: (_, { organizationId }) =>
       Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
+        invalidateOrganizationAccounts(queryClient, organizationId),
         queryClient.invalidateQueries({
           queryKey: slackSearchKeys.organizationManifests(organizationId),
         }),
@@ -301,10 +210,26 @@ export function useUpdateOrganizationAccounts() {
   })
 }
 
-/** Everything a newly connected account changes, including what Search can now reach. */
+/**
+ * Everything an organization's account configuration feeds: its accounts, their workspace access,
+ * people and setup, the viewer's personal credentials, the managed MCP catalog and the credential
+ * selectors. Every mutation of that configuration invalidates this one list.
+ */
+export function invalidateOrganizationAccounts(queryClient: QueryClient, organizationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
+    queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    invalidateSelectorQueries(queryClient),
+  ])
+}
+
+/** Everything a newly connected account changes, including what Search and Home can now reach. */
 export async function refreshConnectedAccounts(client: ReturnType<typeof useQueryClient>) {
   await Promise.all([
     client.invalidateQueries({ queryKey: organizationAccountsKeys.all }),
+    client.invalidateQueries({ queryKey: organizationHomeKeys.all }),
     client.invalidateQueries({ queryKey: assistantActionKeys.permissions() }),
     client.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
     client.invalidateQueries({ queryKey: personalSearchIntegrationKeys.lists() }),
@@ -342,63 +267,7 @@ export function useWorkspaceOrganizationAccounts(workspaceId?: string, enabled =
     },
   })
 }
-export function useOrganizationAccountWorkspaceAccess(organizationId: string) {
-  return useQuery({
-    queryKey: organizationAccountsKeys.access(organizationId),
-    enabled: Boolean(organizationId),
-    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
-    queryFn: ({ signal }) =>
-      requestJson(getOrganizationAccountWorkspaceAccessContract, {
-        params: { id: organizationId },
-        signal,
-      }),
-  })
-}
-/**
- * Active workspaces without access whose name matches `search`, for the Add workspace picker.
- * Pass `enabled: false` while the picker is closed so it searches only once opened.
- */
-export function useOrganizationAccountWorkspaceSearch(
-  organizationId: string,
-  search: string,
-  { enabled }: { enabled: boolean }
-) {
-  return useQuery({
-    queryKey: organizationAccountsKeys.accessWorkspaceSearch(organizationId, search),
-    enabled: Boolean(organizationId) && enabled,
-    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
-    placeholderData: keepPreviousData,
-    queryFn: ({ signal }) =>
-      requestJson(searchOrganizationAccountWorkspacesContract, {
-        params: { id: organizationId },
-        query: { search },
-        signal,
-      }),
-  })
-}
-export function useUpdateOrganizationAccountWorkspaceAccess() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      ...body
-    }: { organizationId: string } & UpdateOrganizationAccountWorkspaceAccessBody) =>
-      requestJson(updateOrganizationAccountWorkspaceAccessContract, {
-        params: { id: organizationId },
-        body,
-      }),
-    onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.access(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
-  })
-}
+
 export function useOrganizationConnectionRequestPolicy(organizationId: string) {
   return useQuery({
     queryKey: organizationAccountsKeys.connectionRequests(organizationId),
@@ -411,6 +280,7 @@ export function useOrganizationConnectionRequestPolicy(organizationId: string) {
       }),
   })
 }
+
 export function useUpdateOrganizationConnectionRequestPolicy() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -427,132 +297,5 @@ export function useUpdateOrganizationConnectionRequestPolicy() {
       queryClient.invalidateQueries({
         queryKey: organizationAccountsKeys.connectionRequests(organizationId),
       }),
-  })
-}
-export function useOrganizationAccountPeople(
-  organizationId: string,
-  search?: OrganizationAccountPeopleQuery['search'],
-  options?: { enabled?: boolean; optionId?: OrganizationAccountPeopleQuery['optionId'] }
-) {
-  const normalizedSearch = search?.trim() || undefined
-  return useInfiniteQuery({
-    queryKey: organizationAccountsKeys.peopleList(
-      organizationId,
-      normalizedSearch,
-      options?.optionId
-    ),
-    enabled: Boolean(organizationId) && (options?.enabled ?? true),
-    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
-    retry: (failureCount, error) =>
-      !isServer &&
-      failureCount < 1 &&
-      (!isApiClientError(error) ||
-        error.status === 408 ||
-        error.status === 429 ||
-        error.status >= 500),
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ signal, pageParam }) =>
-      requestJson(listOrganizationAccountPeopleContract, {
-        params: { id: organizationId },
-        query: {
-          limit: 50,
-          cursor: pageParam,
-          search: normalizedSearch,
-          ...(options?.optionId ? { optionId: options.optionId } : {}),
-        },
-        signal,
-      }),
-    getNextPageParam: (page) => page.nextCursor ?? undefined,
-  })
-}
-export function useInviteOrganizationAccountPeople() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      ...body
-    }: { organizationId: string } & InviteOrganizationAccountPeopleBody) =>
-      requestJson(inviteOrganizationAccountPeopleContract, {
-        params: { id: organizationId },
-        body,
-      }),
-    onSuccess: (_, { organizationId }) =>
-      queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.people(organizationId) }),
-  })
-}
-export function useResendOrganizationAccountInvitation() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      enrollmentId,
-      ...query
-    }: {
-      organizationId: string
-      enrollmentId: string
-    } & ResendOrganizationAccountInvitationQuery) =>
-      requestJson(resendOrganizationAccountInvitationContract, {
-        params: { id: organizationId, enrollmentId },
-        query,
-      }),
-    onSuccess: (_, { organizationId }) =>
-      queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.people(organizationId) }),
-  })
-}
-export function useRevokeOrganizationAccountEnrollment() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      enrollmentId,
-    }: {
-      organizationId: string
-      enrollmentId: string
-    }) =>
-      requestJson(revokeOrganizationAccountEnrollmentContract, {
-        params: { id: organizationId, enrollmentId },
-      }),
-    onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        resetOrganizationSearchAccess(queryClient, organizationId),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-      ]),
-  })
-}
-export function useAddOrganizationAccountMcpProvider() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      ...body
-    }: { organizationId: string } & AddOrganizationAccountMcpProviderBody) =>
-      requestJson(addOrganizationAccountMcpProviderContract, {
-        params: { id: organizationId },
-        body,
-      }),
-    onSuccess: (_, { organizationId }) =>
-      invalidateOrganizationMcpProviders(queryClient, organizationId),
-  })
-}
-export function useRemoveOrganizationAccountMcpProvider() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      organizationId,
-      connectorId,
-    }: { organizationId: string } & Pick<
-      RemoveOrganizationAccountMcpProviderParams,
-      'connectorId'
-    >) =>
-      requestJson(removeOrganizationAccountMcpProviderContract, {
-        params: { id: organizationId, connectorId },
-      }),
-    onSuccess: (_, { organizationId }) =>
-      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }

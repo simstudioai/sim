@@ -1,0 +1,101 @@
+/* Registry tokens (packages/emcn/src/styles/system.css). A workspace tab shares Connect's layout
+ * (docs/platform-brief.md L563–571): page-y, the heading, the tabs `--gap-block` below it, the
+ * control bar `--gap-icon` below the tabs and the content `--gap-block` below that. */
+.page,
+.body {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--gap-block);
+}
+.page {
+  box-sizing: border-box;
+  min-block-size: 100%;
+  padding-block: var(--padding-page-block);
+}
+.body {
+  flex: 1;
+}
+/* A table whose toolbar is the tab's control bar follows the tabs at the control bar's gap (L579). */
+.body[data-table] {
+  gap: var(--gap-icon);
+}
+.toolbar {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+}
+.empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-block-size: var(--size-popover);
+}
+.empty > * {
+  inline-size: min(100%, var(--size-dialog));
+}
+/* A bounded tab: the heading, tabs and controls hold their place and the content below scrolls itself. */
+.page[data-bounded] {
+  block-size: 100%;
+  min-block-size: 0;
+  padding-block-end: 0;
+}
+.fillContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+/* A working surface keeps the column's heading and controls and takes the pane's full width below them. */
+.canvasPage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.canvasChrome {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: var(--gap-block);
+  padding-block: var(--padding-page-block) var(--gap-block);
+}
+.canvasContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+/* A page shown in a chat panel tab: its controls above content bounded to the tab, inset by the
+ * sidebar's padding plus the surface overhang, so hover surfaces stay inside the tab. */
+.embedded {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  gap: var(--gap-icon);
+  padding-block-start: var(--gap-icon);
+}
+.embeddedControls {
+  min-inline-size: 0;
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
+}
+.embeddedContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.embeddedScroll {
+  overflow: auto;
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
+  gap: var(--gap-block);
+}
+.embeddedInset {
+  padding-inline: calc(var(--padding-control) + var(--padding-control));
+}

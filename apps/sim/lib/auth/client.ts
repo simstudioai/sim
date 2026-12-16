@@ -13,10 +13,10 @@ import {
 } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 import type { auth } from '@/lib/auth'
+import { SessionContext, type SessionHookResult } from '@/lib/auth/session-context'
 import type { twoFactorGuardPlugin } from '@/lib/auth/two-factor/guard'
 import { isBillingEnabled, isOrganizationsEnabled, isSsoEnabled } from '@/lib/core/config/env-flags'
 import { getBaseUrl, getBrowserOrigin } from '@/lib/core/utils/urls'
-import { SessionContext, type SessionHookResult } from '@/app/_shell/providers/session-provider'
 
 /** Types Sim's two-factor endpoints: `client.twoFactor.setup` and `client.admin.resetTwoFactor`. */
 const twoFactorGuardClient = () =>
@@ -65,11 +65,16 @@ export const client = createAuthClient({
   ],
 })
 
+/**
+ * The viewer's session. Where the server seeded it (the Platform shell), server HTML and hydration
+ * already name the viewer, so a view that reads browser storage for that viewer reads it through
+ * `useClientStored`.
+ */
 export function useSession(): SessionHookResult {
   const ctx = useContext(SessionContext)
   if (!ctx) {
     throw new Error(
-      'SessionProvider is not mounted. Wrap your app with <SessionProvider> in app/layout.tsx.'
+      'SessionProvider is not mounted. Wrap your app with <SessionProvider> from @/lib/auth/session-provider.'
     )
   }
   return ctx

@@ -14,7 +14,6 @@ import { vi } from 'vitest'
  * ```
  */
 export const billingOrganizationMockFns = {
-  mockGetOrgMemberLedgerByUser: vi.fn(),
   mockGetOrganizationMemberUsageSnapshot: vi.fn(),
   mockGetOrganizationBillingData: vi.fn(),
   mockUpdateOrganizationUsageLimit: vi.fn(),
@@ -30,7 +29,6 @@ export const billingOrganizationMockFns = {
  * ```
  */
 export const billingOrganizationMock = {
-  getOrgMemberLedgerByUser: billingOrganizationMockFns.mockGetOrgMemberLedgerByUser,
   getOrganizationMemberUsageSnapshot:
     billingOrganizationMockFns.mockGetOrganizationMemberUsageSnapshot,
   getOrganizationBillingData: billingOrganizationMockFns.mockGetOrganizationBillingData,

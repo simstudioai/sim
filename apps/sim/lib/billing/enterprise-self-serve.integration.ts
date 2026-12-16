@@ -342,11 +342,13 @@ describe('the seat cap', () => {
       userId: await createUser(),
       organizationId: selfServeOrg.id,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
     const joinedFixed = await ensureUserInOrganization({
       userId: await createUser(),
       organizationId: fixedOrg.id,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
 
     expect(joinedSelfServe.success).toBe(true)
@@ -366,6 +368,7 @@ describe('the seat cap', () => {
       userId: await createUser(),
       organizationId: org.id,
       role: 'member',
+      actor: { type: 'system', name: 'Test' },
     })
 
     expect(joined).toMatchObject({ success: false, failureCode: 'no-seats-available' })

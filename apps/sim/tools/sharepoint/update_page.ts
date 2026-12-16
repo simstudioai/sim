@@ -1,11 +1,12 @@
 import { createLogger } from '@sim/logger'
+import { escapeHtml } from '@sim/utils/string'
 import { microsoftGraphUrl } from '@/lib/credentials/microsoft-endpoints'
 import type {
   CanvasLayout,
   SharepointToolParams,
   SharepointUpdatePageResponse,
 } from '@/tools/sharepoint/types'
-import { escapeHtml, graphPathSegment, optionalTrim } from '@/tools/sharepoint/utils'
+import { graphPathSegment, optionalTrim } from '@/tools/sharepoint/utils'
 import type { ToolConfig } from '@/tools/types'
 
 const logger = createLogger('SharePointUpdatePage')

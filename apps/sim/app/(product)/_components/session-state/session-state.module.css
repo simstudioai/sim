@@ -1,0 +1,28 @@
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-form);
+  flex-wrap: wrap;
+  padding: var(--padding-control) var(--padding-dialog);
+  background: var(--color-destructive-hover);
+}
+
+/* An offer is good news, not a warning: the accent tint, as the accent button is. */
+.banner[data-tone="offer"] {
+  background: var(--color-accent-hover);
+}
+
+.takeover {
+  position: fixed;
+  z-index: var(--layer-overlay);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-form);
+  padding: var(--gap-section);
+  text-align: center;
+  background: var(--color-background);
+}
