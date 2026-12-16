@@ -258,9 +258,7 @@ export function readLiveReference(value: string, owner: string): LiveReference {
   if (!mintedFor(owner))
     throw new OrchestrationError(
       'not_found',
-      value.startsWith(LIVE_V2_PREFIX)
-        ? `Document not found in this search scope. ${SEARCH_OR_LINK}`
-        : 'Document not found in this search scope'
+      `Document not found in this search scope. ${SEARCH_OR_LINK}`
     )
   return reference
 }

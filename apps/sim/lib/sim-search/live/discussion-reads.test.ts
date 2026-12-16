@@ -1,4 +1,5 @@
-import { createDeferred, flushMacrotask } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { readDrive } from '@/lib/sim-search/live/google'
