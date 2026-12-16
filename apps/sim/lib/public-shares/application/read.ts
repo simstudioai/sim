@@ -32,7 +32,7 @@ import {
   isCompiledDocumentBuffer,
 } from '@/lib/uploads/documents/compile'
 import { storedObjectEtag } from '@/lib/uploads/server/delivery'
-import { hasEmbeddedFileRef } from '@/lib/uploads/server/embedded-image-refs'
+import { embedScanFormat, hasEmbeddedFileRef } from '@/lib/uploads/server/embedded-image-refs'
 import { resolveServableImageBytes } from '@/lib/uploads/server/image-derivative'
 import { type ByteRange, MAX_BUFFERED_TRANSFER_BYTES } from '@/lib/uploads/shared/types'
 import { resolveEffectiveMimeType } from '@/lib/uploads/utils/file'
@@ -549,12 +549,9 @@ export async function readPublicFileShareInline({
                 source,
                 reference,
                 snapshot.owner,
-                resolveEffectiveMimeType(
-                  snapshot.file.contentType,
-                  snapshot.file.originalName
-                ).startsWith('text/html')
-                  ? 'html'
-                  : 'markdown'
+                embedScanFormat(
+                  resolveEffectiveMimeType(snapshot.file.contentType, snapshot.file.originalName)
+                )
               ))
         if (!embedded) throw new OrchestrationError('not_found', 'Embedded image not found')
         const [file] = await tx

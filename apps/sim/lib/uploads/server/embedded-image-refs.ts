@@ -82,6 +82,12 @@ export function hasEmbeddedFileRef(
     : visitEmbeddedFileRefs(content, matches, owner)
 }
 
+/** How a document stored as `mimeType` is displayed, for {@link hasEmbeddedFileRef}. */
+export function embedScanFormat(mimeType: string): 'markdown' | 'html' {
+  const type = mimeType.split(';')[0].trim().toLowerCase()
+  return type === 'text/html' || type === 'application/xhtml+xml' ? 'html' : 'markdown'
+}
+
 /** Stops at the first accepted `<img>` reference in an HTML document. */
 function visitHtmlFileRefs(
   content: string,

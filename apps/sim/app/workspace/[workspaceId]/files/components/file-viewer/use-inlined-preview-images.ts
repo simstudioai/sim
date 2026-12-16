@@ -24,8 +24,7 @@ const IMAGE_TYPE_RE = /^image\/[a-z0-9.+-]+$/
 export function useInlinedPreviewImages(content: string): string {
   const { resolveImageSrc } = useFileContentSource()
   const [inlined, setInlined] = useState<ReadonlyMap<string, string>>(new Map())
-  const requestedRef = useRef(new Set<string>())
-  const controllerRef = useRef<AbortController | null>(null)
+  const downloadsRef = useRef<{ controller: AbortController; requested: Set<string> } | null>(null)
 
   const inlineUrls = useMemo(() => {
     const urls = new Map<string, string>()
@@ -38,19 +37,15 @@ export function useInlinedPreviewImages(content: string): string {
 
   useEffect(() => {
     const controller = new AbortController()
-    const requested = requestedRef.current
-    controllerRef.current = controller
-    return () => {
-      controller.abort()
-      requested.clear()
-    }
+    downloadsRef.current = { controller, requested: new Set() }
+    return () => controller.abort()
   }, [])
 
   /** Downloads outlive a content change, so a slow image still lands while a page streams in. */
   useEffect(() => {
-    const signal = controllerRef.current?.signal
-    if (!signal) return
-    const requested = requestedRef.current
+    if (!downloadsRef.current) return
+    const { controller, requested } = downloadsRef.current
+    const { signal } = controller
     for (const url of new Set(inlineUrls.values())) {
       if (requested.has(url)) continue
       requested.add(url)

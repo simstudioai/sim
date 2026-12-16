@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  embedScanFormat,
   extractEmbeddedFileRefs,
   hasEmbeddedFileRef,
 } from '@/lib/uploads/server/embedded-image-refs'
@@ -163,5 +164,15 @@ describe('hasEmbeddedFileRef', () => {
     const html =
       '<!-- <img src="/api/files/view/wf_a"> --><script>"<img src=/api/files/view/wf_a>"</script><a href="/api/files/view/wf_a">a</a>'
     expect(hasEmbeddedFileRef(html, { fileId: 'wf_a' }, undefined, 'html')).toBe(false)
+  })
+})
+
+describe('embedScanFormat', () => {
+  it('scans both HTML media types as HTML, with or without parameters', () => {
+    expect(
+      ['text/html', 'Text/HTML; charset=utf-8', 'application/xhtml+xml', 'text/markdown'].map(
+        embedScanFormat
+      )
+    ).toEqual(['html', 'html', 'html', 'markdown'])
   })
 })

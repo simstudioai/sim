@@ -2,7 +2,8 @@
  * @vitest-environment jsdom
  */
 import { act, type ReactNode } from 'react'
-import { flushMacrotask } from '@sim/testing'
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useInlinedPreviewImages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-inlined-preview-images'
@@ -19,7 +20,11 @@ let root: Root
 let output: string
 let fetchMock: ReturnType<typeof vi.fn>
 
-function Probe({ content }: { content: string }) {
+interface ProbeProps {
+  content: string
+}
+
+function Probe({ content }: ProbeProps) {
   output = useInlinedPreviewImages(content)
   return null
 }
@@ -141,14 +146,14 @@ describe('useInlinedPreviewImages', () => {
   })
 
   it('keeps one download going when the content changes before its bytes arrive', async () => {
-    let finish = (_body: Blob) => {}
-    const body = new Promise<Blob>((resolve) => {
-      finish = resolve
+    const body = createDeferred<Blob>()
+    fetchMock.mockResolvedValue({
+      ...fakeResponse('image/png', new Blob()),
+      blob: () => body.promise,
     })
-    fetchMock.mockResolvedValue({ ...fakeResponse('image/png', new Blob()), blob: () => body })
 
     await render('<img src="/api/files/view/file-1">', inWorkspace)
-    finish(new Blob([PNG_BYTES]))
+    body.resolve(new Blob([PNG_BYTES]))
     await render('<img src="/api/files/view/file-1"><p>more</p>', inWorkspace)
 
     expect(requestedUrls()).toHaveLength(1)
