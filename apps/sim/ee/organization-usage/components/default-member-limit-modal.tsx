@@ -31,20 +31,42 @@ export function DefaultMemberLimitModal({
   onOpenChange,
   organizationId,
 }: DefaultMemberLimitModalProps) {
-  const { data, error } = useOrganizationDefaultMemberUsageLimit(organizationId, open)
-
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Default member limit'>
       <ChipModalHeader onClose={() => onOpenChange(false)}>Default member limit</ChipModalHeader>
-      {/* Remounts per open and once loaded, so the draft starts from the saved value. */}
-      <DefaultMemberLimitForm
-        key={`${open}-${data ? 'ready' : 'loading'}`}
-        organizationId={organizationId}
-        savedLimit={data?.creditLimit}
-        loadError={error ? getErrorMessage(error, 'Failed to load the default limit') : null}
-        onClose={() => onOpenChange(false)}
-      />
+      {open && (
+        <DefaultMemberLimitContent
+          organizationId={organizationId}
+          onClose={() => onOpenChange(false)}
+        />
+      )}
     </ChipModal>
+  )
+}
+
+/**
+ * Mounted per open, so the draft is seeded only from a value fetched since opening: a cached
+ * default may be stale, and saving a stale draft would undo another admin's change.
+ */
+function DefaultMemberLimitContent({
+  organizationId,
+  onClose,
+}: {
+  organizationId: string
+  onClose: () => void
+}) {
+  const { data, error, isFetchedAfterMount } =
+    useOrganizationDefaultMemberUsageLimit(organizationId)
+  const loaded = isFetchedAfterMount && data !== undefined
+
+  return (
+    <DefaultMemberLimitForm
+      key={loaded ? 'ready' : 'loading'}
+      organizationId={organizationId}
+      savedLimit={loaded ? data.creditLimit : undefined}
+      loadError={error ? getErrorMessage(error, 'Failed to load the default limit') : null}
+      onClose={onClose}
+    />
   )
 }
 

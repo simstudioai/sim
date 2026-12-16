@@ -81,38 +81,57 @@ function readDollars(value: string | null): number | null {
  * organization default applies to everyone, owners and admins included. Independent of
  * `user_stats.current_usage_limit` (the user's personal subscription cap), so it covers
  * external members without clobbering their personal limit.
+ *
+ * With `forUpdate`, the read holds what it decided from until commit: the organization row
+ * FOR SHARE (conflicting with a default change, which takes it FOR NO KEY UPDATE), then the
+ * member's cap row FOR UPDATE. Postgres cannot lock the outer side of a join, so that read
+ * takes two queries.
  */
 export async function getOrgMemberUsageLimit(
   organizationId: string,
   userId: string,
-  executor: DbOrTx = db
+  executor: DbOrTx = db,
+  options: { forUpdate?: boolean } = {}
 ): Promise<OrgMemberUsageLimit> {
-  const [row] = await executor
-    .select({
-      defaultLimit: organization.defaultMemberUsageLimit,
-      memberRowId: organizationMemberUsageLimit.id,
-      memberLimit: organizationMemberUsageLimit.usageLimit,
-    })
-    .from(organization)
-    .leftJoin(
-      organizationMemberUsageLimit,
-      and(
-        eq(organizationMemberUsageLimit.organizationId, organization.id),
-        eq(organizationMemberUsageLimit.userId, userId)
-      )
-    )
-    .where(eq(organization.id, organizationId))
-    .limit(1)
+  const memberWhere = and(
+    eq(organizationMemberUsageLimit.organizationId, organizationId),
+    eq(organizationMemberUsageLimit.userId, userId)
+  )
+  let defaultValue: string | null = null
+  let memberRow: { usageLimit: string | null } | undefined
+  if (options.forUpdate) {
+    const [org] = await executor
+      .select({ defaultLimit: organization.defaultMemberUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, organizationId))
+      .for('share')
+      .limit(1)
+    defaultValue = org?.defaultLimit ?? null
+    ;[memberRow] = await executor
+      .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
+      .from(organizationMemberUsageLimit)
+      .where(memberWhere)
+      .for('update')
+      .limit(1)
+  } else {
+    const [row] = await executor
+      .select({
+        defaultLimit: organization.defaultMemberUsageLimit,
+        memberRowId: organizationMemberUsageLimit.id,
+        memberLimit: organizationMemberUsageLimit.usageLimit,
+      })
+      .from(organization)
+      .leftJoin(organizationMemberUsageLimit, memberWhere)
+      .where(eq(organization.id, organizationId))
+      .limit(1)
+    defaultValue = row?.defaultLimit ?? null
+    memberRow = row?.memberRowId ? { usageLimit: row.memberLimit } : undefined
+  }
 
-  const defaultLimit = readDollars(row?.defaultLimit ?? null)
-  if (row?.memberRowId) {
-    const memberLimit = readDollars(row.memberLimit)
-    return {
-      limit: memberLimit,
-      source: 'member',
-      memberLimit,
-      defaultLimit,
-    }
+  const defaultLimit = readDollars(defaultValue)
+  if (memberRow) {
+    const memberLimit = readDollars(memberRow.usageLimit)
+    return { limit: memberLimit, source: 'member', memberLimit, defaultLimit }
   }
   return {
     limit: defaultLimit,

@@ -217,7 +217,7 @@ beforeEach(async () => {
       ('admin', 'Admin', 'admin@example.test'), ('member', 'Member', 'member@example.test'),
       ('peer', 'Peer', 'peer@example.test'), ('external', 'External', 'external@example.test'),
       ('outsider', 'Outsider', 'outsider@example.test');
-    INSERT INTO organization VALUES ('org'), ('other');
+    INSERT INTO organization (id) VALUES ('org'), ('other');
     INSERT INTO organization_api_key VALUES
       ('org-key', 'org', 'Provisioning bot'), ('other-key', 'other', 'Other bot');
     INSERT INTO member VALUES

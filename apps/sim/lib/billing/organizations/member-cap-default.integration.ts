@@ -14,19 +14,22 @@ import {
 } from '@sim/db/schema'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDeferred } from '@sim/testing'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   type UpdateOrganizationMemberUsageLimitInput,
+  updateOrganizationDefaultMemberUsageLimit,
   updateOrganizationMemberUsageLimit,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   prepareWorkflowExecutionAdmission,
   WorkflowExecutionAdmissionError,
@@ -188,6 +191,49 @@ describe('default member credit cap on PostgreSQL', () => {
     })
 
     expect(await check(f.memberId)).toEqual({ isExceeded: false, currentUsage: 0, limit: null })
+  })
+
+  it('refuses a default change by an admin demoted while the change waited', async () => {
+    await seed(null)
+    const ready = createDeferred<void>()
+    const release = createDeferred<void>()
+    const demotion = db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, f.orgId)
+      await tx.update(member).set({ role: 'member' }).where(eq(member.userId, f.ownerId))
+      ready.resolve()
+      await release.promise
+    })
+    await ready.promise
+    const update = updateOrganizationDefaultMemberUsageLimit
+      .execute({
+        principal: { kind: 'session', userId: f.ownerId, sessionId: `session-${f.ownerId}` },
+        input: { organizationId: f.orgId, creditLimit: 400 },
+      })
+      .then(
+        () => ({ error: null }),
+        (error: unknown) => ({ error })
+      )
+    try {
+      await vi.waitFor(
+        async () => {
+          const [waiting] = await db.execute<{ count: number }>(
+            sql`SELECT count(*)::int AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock'`
+          )
+          expect(waiting.count).toBeGreaterThan(0)
+        },
+        { timeout: 5000 }
+      )
+    } finally {
+      release.resolve()
+      await demotion
+    }
+
+    expect((await update).error).toBeTruthy()
+    const [org] = await db
+      .select({ defaultLimit: organization.defaultMemberUsageLimit })
+      .from(organization)
+      .where(eq(organization.id, f.orgId))
+    expect(org.defaultLimit).toBeNull()
   })
 
   it('admits only as many parallel runs as the default leaves headroom for', async () => {

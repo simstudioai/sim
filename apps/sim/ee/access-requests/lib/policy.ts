@@ -1,9 +1,7 @@
-import { organizationMemberUsageLimit } from '@sim/db/schema'
 import { permissionSatisfies } from '@sim/platform-authz/workspace'
-import { and, eq } from 'drizzle-orm'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
-import { getOrgDefaultMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import { getOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { resolveDefaultGroup, resolveWorkspaceGroup } from '@/lib/permission-groups/resolve.server'
@@ -20,10 +18,9 @@ import {
 } from '@/ee/access-requests/lib/targets'
 
 /**
- * The requester's effective member credit cap: their own, else the organization default, which
- * applies to everyone without their own row. Null when no cap applies, including the explicit
- * no-cap override. A lock covers only the member's own row; a default changed meanwhile moves the
- * fingerprint, and applying writes the member's own cap, which outranks any default.
+ * The requester's effective member credit cap, by {@link getOrgMemberUsageLimit}'s rules; null
+ * when no cap applies. `forUpdate` holds the organization default and the member's own row until
+ * commit, so neither can change between the fingerprint check and the write that applies.
  */
 export async function loadMemberLimit(
   executor: DbOrTx,
@@ -31,36 +28,9 @@ export async function loadMemberLimit(
   userId: string,
   forUpdate = false
 ) {
-  const query = executor
-    .select({
-      usageLimit: organizationMemberUsageLimit.usageLimit,
-      updatedAt: organizationMemberUsageLimit.updatedAt,
-    })
-    .from(organizationMemberUsageLimit)
-    .where(
-      and(
-        eq(organizationMemberUsageLimit.organizationId, organizationId),
-        eq(organizationMemberUsageLimit.userId, userId)
-      )
-    )
-  const [row] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
-  if (row) {
-    return row.usageLimit === null
-      ? null
-      : {
-          source: 'member' as const,
-          updatedAt: row.updatedAt,
-          credits: dollarsToCredits(Number(row.usageLimit)),
-        }
-  }
-  const defaultLimit = await getOrgDefaultMemberUsageLimit(organizationId, executor)
-  return defaultLimit === null
-    ? null
-    : {
-        source: 'organization_default' as const,
-        updatedAt: null,
-        credits: dollarsToCredits(defaultLimit),
-      }
+  const cap = await getOrgMemberUsageLimit(organizationId, userId, executor, { forUpdate })
+  if (cap.limit === null || cap.source === 'none') return null
+  return { source: cap.source, credits: dollarsToCredits(cap.limit) }
 }
 
 export async function loadAccessRequestPolicy(

@@ -386,8 +386,11 @@ export function useUpdateOrganizationMemberUsageLimit() {
   })
 }
 
-/** The organization's default member credit cap (credits), read while its modal is open. */
-export function useOrganizationDefaultMemberUsageLimit(orgId: string, enabled = true) {
+/**
+ * The organization's default member credit cap (credits), read while its modal is open.
+ * Refetched on every open, since the modal seeds an editable draft from it.
+ */
+export function useOrganizationDefaultMemberUsageLimit(orgId: string) {
   return useQuery({
     queryKey: organizationKeys.defaultMemberUsageLimit(orgId),
     queryFn: async ({ signal }) => {
@@ -397,8 +400,9 @@ export function useOrganizationDefaultMemberUsageLimit(orgId: string, enabled = 
       })
       return response.data
     },
-    enabled: Boolean(orgId) && enabled,
+    enabled: Boolean(orgId),
     staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+    refetchOnMount: 'always',
   })
 }
 

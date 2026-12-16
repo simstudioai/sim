@@ -12,7 +12,10 @@ import {
   setOrgDefaultMemberUsageLimit,
   setOrgMemberUsageLimit,
 } from '@/lib/billing/organizations/member-limits'
-import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
+import {
+  acquireOrganizationMutationLock,
+  acquireOrganizationUserMutationLocks,
+} from '@/lib/billing/organizations/membership'
 import { resolveBillingInterval } from '@/lib/billing/subscriptions/utils'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -155,10 +158,13 @@ export const updateOrganizationDefaultMemberUsageLimit = defineAuthorizedOrganiz
   operation: memberUsageLimitOperations.updateDefault,
   authorizeResource: requireHostedMemberUsageLimits,
   /**
-   * Authorized by the use case before this runs, like the other organization settings writes;
-   * the transaction locks only the organization row, to read the previous value for the audit.
+   * Same lock order as the member cap write: the organization mutation lock first (which role
+   * changes also take, so a demotion cannot land mid-write), then the actor's admin role is
+   * rechecked under its member row lock, then the organization row is locked to read the
+   * previous default for the audit and written.
    */
   async execute({
+    principal,
     input,
   }: OrganizationUseCaseContext<
     UpdateOrganizationDefaultMemberUsageLimitInput,
@@ -166,6 +172,16 @@ export const updateOrganizationDefaultMemberUsageLimit = defineAuthorizedOrganiz
   >) {
     const { organizationId, creditLimit } = input
     const previousCreditLimit = await db.transaction(async (tx) => {
+      await acquireOrganizationMutationLock(tx, organizationId)
+      await authorizeOrganizationAuthority(
+        principal,
+        memberUsageLimitOperations.updateDefault,
+        input,
+        {
+          executor: tx,
+          forUpdate: true,
+        }
+      )
       const previous = await getOrgDefaultMemberUsageLimit(organizationId, tx, { forUpdate: true })
       await setOrgDefaultMemberUsageLimit(
         organizationId,
