@@ -93,9 +93,9 @@ export const readOrganizationRoster: OperationUseCase<
     await expireStalePendingInvitationsForOrganization(organizationId)
 
     /**
-     * Team workspaces: the roster's sections and what an admin reaches through their role. Member
-     * workspaces, retired ones included, are left out so the roster does not grow a section and an
-     * admin entry per member; a member still sees their own through its permission row.
+     * Team workspaces: what an admin reaches through their role, and a section each. Member
+     * workspaces, retired ones included, get neither, so the roster does not grow an admin entry
+     * and a section per member; one gets a section only once it is shared (see `sharedWorkspaces`).
      */
     const orgWorkspaces = await db
       .select({
@@ -128,6 +128,7 @@ export const readOrganizationRoster: OperationUseCase<
         workspaceId: permissions.entityId,
         permission: permissions.permissionType,
         workspaceName: workspace.name,
+        workspaceMemberUserId: workspace.memberUserId,
         ownerId: workspace.ownerId,
         billedAccountUserId: workspace.billedAccountUserId,
       })
@@ -194,6 +195,7 @@ export const readOrganizationRoster: OperationUseCase<
         permission: permissions.permissionType,
         createdAt: permissions.createdAt,
         workspaceName: workspace.name,
+        workspaceMemberUserId: workspace.memberUserId,
         ownerId: workspace.ownerId,
         billedAccountUserId: workspace.billedAccountUserId,
       })
@@ -278,6 +280,7 @@ export const readOrganizationRoster: OperationUseCase<
               workspaceId: invitationWorkspaceGrant.workspaceId,
               permission: invitationWorkspaceGrant.permission,
               workspaceName: workspace.name,
+              liveWorkspaceId: workspace.id,
             })
             .from(invitationWorkspaceGrant)
             .leftJoin(
@@ -305,6 +308,20 @@ export const readOrganizationRoster: OperationUseCase<
       grantsByInvitation.set(row.invitationId, list)
     }
 
+    /**
+     * Member workspaces shared with someone other than their member, or offered by a pending
+     * invitation, get a section, so an admin can see and manage those grants.
+     */
+    const sharedWorkspaces = new Map<string, string>()
+    for (const row of [...memberPermissions, ...externalPermissionRows]) {
+      if (!teamWorkspaceIds.has(row.workspaceId) && row.userId !== row.workspaceMemberUserId)
+        sharedWorkspaces.set(row.workspaceId, row.workspaceName)
+    }
+    for (const row of pendingGrants) {
+      if (row.liveWorkspaceId && row.workspaceName && !teamWorkspaceIds.has(row.liveWorkspaceId))
+        sharedWorkspaces.set(row.liveWorkspaceId, row.workspaceName)
+    }
+
     const pendingInvitations = pendingInvitationRows.map((row) => ({
       id: row.id,
       email: row.email,
@@ -321,7 +338,10 @@ export const readOrganizationRoster: OperationUseCase<
     const data = {
       members: rosterMembers,
       pendingInvitations,
-      workspaces: orgWorkspaces.map((ws) => ({ id: ws.id, name: ws.name })),
+      workspaces: [
+        ...orgWorkspaces.map((ws) => ({ id: ws.id, name: ws.name })),
+        ...[...sharedWorkspaces].map(([id, name]) => ({ id, name })),
+      ],
     } satisfies OrganizationRoster
     return data
   },

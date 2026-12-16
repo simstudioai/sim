@@ -372,7 +372,8 @@ export const listOrganizationWorkspacesContract = defineRouteContract({
   query: z.object({
     search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
-    cursor: z.string().min(1).max(512).optional(),
+    /** Unbounded like other keyset cursors: it carries the last workspace name, which has no cap. */
+    cursor: z.string().min(1).optional(),
     includeArchived: booleanQueryFlagSchema.optional(),
   }),
   response: {

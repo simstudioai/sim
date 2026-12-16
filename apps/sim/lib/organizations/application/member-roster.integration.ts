@@ -107,25 +107,42 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
     })
   }
 
-  it('gives an admin no entry and the roster no section per member workspace', async () => {
-    const [adminId, memberId, leaverId] = await seedUsers(['Admin', 'Member', 'Leaver'])
+  it('gives an admin no entry and the roster no section per unshared member workspace', async () => {
+    const [adminId, memberId, leaverId, sharerId] = await seedUsers([
+      'Admin',
+      'Member',
+      'Leaver',
+      'Sharer',
+    ])
     const organizationId = await seedOrganization(true)
     await rt.db.insert(rt.schema.member).values([
       { id: generateId(), organizationId, userId: adminId, role: 'admin' },
       { id: generateId(), organizationId, userId: memberId, role: 'member' },
+      { id: generateId(), organizationId, userId: sharerId, role: 'member' },
     ])
-    const [teamId, adminOwnId, memberOwnId] = await seedWorkspaces(organizationId, adminId, [
-      { name: 'Team' },
-      { name: "Admin's Workspace", memberUserId: adminId },
-      { name: "Member's Workspace", memberUserId: memberId },
-      { name: "Leaver's Workspace", memberUserId: leaverId, retiredAt: new Date() },
-    ])
+    const [teamId, adminOwnId, memberOwnId, , sharedId] = await seedWorkspaces(
+      organizationId,
+      adminId,
+      [
+        { name: 'Team' },
+        { name: "Admin's Workspace", memberUserId: adminId },
+        { name: "Member's Workspace", memberUserId: memberId },
+        { name: "Leaver's Workspace", memberUserId: leaverId, retiredAt: new Date() },
+        { name: "Sharer's Workspace", memberUserId: sharerId },
+      ]
+    )
     await grant(adminId, adminOwnId, 'admin')
     await grant(memberId, memberOwnId, 'admin')
+    await grant(sharerId, sharedId, 'admin')
+    await grant(memberId, sharedId, 'write')
 
     const result = await roster(organizationId, adminId)
 
-    expect(result.workspaces).toEqual([{ id: teamId, name: 'Team' }])
+    /** Only the member workspace shared with someone else gets a section. */
+    expect(result.workspaces).toEqual([
+      { id: teamId, name: 'Team' },
+      { id: sharedId, name: "Sharer's Workspace" },
+    ])
     const byUser = new Map(result.members.map((row) => [row.userId, row.workspaces]))
     expect(byUser.get(adminId)).toEqual([
       {
@@ -143,15 +160,25 @@ describe('organization roster with member workspaces in PostgreSQL', () => {
         isBilledAccount: true,
       },
     ])
-    expect(byUser.get(memberId)).toEqual([
-      {
-        workspaceId: memberOwnId,
-        workspaceName: "Member's Workspace",
-        permission: 'admin',
-        roleSource: 'owner',
-        isBilledAccount: false,
-      },
-    ])
+    expect(byUser.get(memberId)).toEqual(
+      expect.arrayContaining([
+        {
+          workspaceId: memberOwnId,
+          workspaceName: "Member's Workspace",
+          permission: 'admin',
+          roleSource: 'owner',
+          isBilledAccount: false,
+        },
+        {
+          workspaceId: sharedId,
+          workspaceName: "Sharer's Workspace",
+          permission: 'write',
+          roleSource: 'explicit',
+          isBilledAccount: false,
+        },
+      ])
+    )
+    expect(byUser.get(memberId)).toHaveLength(2)
   })
 
   it('reads an organization without member workspaces exactly as before', async () => {
