@@ -79,6 +79,7 @@ const link = (externalId: string, values: Partial<GleanGoLinkItem> = {}): GleanG
   alias: externalId,
   destinationUrl: 'https://example.test/',
   unlisted: false,
+  editableByEveryone: true,
   ...values,
 })
 
