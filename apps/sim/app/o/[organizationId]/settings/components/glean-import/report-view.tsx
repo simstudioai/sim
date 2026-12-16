@@ -14,13 +14,14 @@ import {
   describeLeftToDo,
   describeNote,
   describeNotImportable,
+  describeOutcome,
   formatDay,
   formatMoment,
   IMPORTED_SECTIONS,
   type ImportedSection,
-  ITEM_REASONS,
   SECTION_COPY,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { folderedResourceListHref } from '@/app/workspace/[workspaceId]/components/folders'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -38,10 +39,13 @@ const PROBLEMS = [
   { filter: 'skipped', count: 'skipped', label: 'Skipped', variant: 'gray' },
 ] as const
 
+/** Glean has changed these since, and Sim left the person's own version alone. */
+const KEPT = { filter: 'kept_sim_edit', label: 'Kept', variant: 'gray' } as const
+
 interface ProblemItemsProps {
   organizationId: string
   section: ImportedSection
-  problem: (typeof PROBLEMS)[number]
+  problem: (typeof PROBLEMS)[number] | typeof KEPT
   asOf: string
   /** Null where trying again cannot work now. */
   onRetry: ((id: string) => void) | null
@@ -79,8 +83,7 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
           <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
             <OverflowText label={item.title || 'Untitled'} className='text-[var(--text-body)]' />
             <span className='text-pretty text-[var(--text-muted)] text-caption'>
-              {item.simObject && 'An earlier version came over. '}
-              {item.reason ? ITEM_REASONS[item.reason] : "It didn't come over."}
+              {describeOutcome(item, problem.filter === KEPT.filter)}
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
@@ -143,6 +146,7 @@ export function ReportView({
   const problems = sections.flatMap(({ section, counts }) =>
     PROBLEMS.filter(({ count }) => counts[count] > 0).map((problem) => ({ section, problem }))
   )
+  const kept = sections.filter(({ counts }) => counts.keptSimEdit > 0)
   const notes = sections.flatMap(({ section, counts }) => [
     ...counts.notes.map(({ note, count }) => ({
       key: `${section}-${note}`,
@@ -216,10 +220,17 @@ export function ReportView({
                     Open Meetings
                   </ChipLink>
                 ) : (
-                  counts.destination && (
-                    <span className='text-[var(--text-muted)]'>
-                      {SECTION_COPY[section].landsIn}
-                    </span>
+                  counts.destination?.id &&
+                  counts.destination.workspaceId && (
+                    <ChipLink
+                      href={folderedResourceListHref(
+                        'file',
+                        counts.destination.workspaceId,
+                        counts.destination.id
+                      )}
+                    >
+                      Open folder
+                    </ChipLink>
                   )
                 )}
               </span>
@@ -227,6 +238,23 @@ export function ReportView({
           ))}
         </ul>
       </SettingsSection>
+
+      {kept.length > 0 && (
+        <SettingsSection label='Kept as you changed it'>
+          <ul className='flex flex-col'>
+            {kept.map(({ section }) => (
+              <ProblemItems
+                key={section}
+                organizationId={organizationId}
+                section={section}
+                problem={KEPT}
+                asOf={asOf}
+                onRetry={null}
+              />
+            ))}
+          </ul>
+        </SettingsSection>
+      )}
 
       {problems.length > 0 && (
         <SettingsSection

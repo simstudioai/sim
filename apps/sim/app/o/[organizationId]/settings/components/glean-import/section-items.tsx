@@ -24,6 +24,8 @@ interface SectionItemsProps {
   label: string
   asOf: string
   found: number
+  /** Whether items that appear in Glean later come over by themselves. */
+  newComeOver: boolean
   onTick: (id: string, selected: boolean) => void
 }
 
@@ -34,6 +36,7 @@ export function SectionItems({
   label,
   asOf,
   found,
+  newComeOver,
   onTick,
 }: SectionItemsProps) {
   const [search, setSearch] = useState('')
@@ -116,8 +119,13 @@ export function SectionItems({
           })}
         </ul>
       )}
-      {hasMore && (
-        <div>
+      <div className='flex flex-wrap items-center justify-between gap-2'>
+        <p className='order-last text-[var(--text-muted)] text-caption'>
+          {newComeOver
+            ? 'New ones come over too. Unticked ones stay out.'
+            : 'Only the ones you tick come over.'}
+        </p>
+        {hasMore && (
           <Chip onClick={showMore} disabled={list.isFetchingNextPage}>
             {list.isFetchingNextPage
               ? 'Loading'
@@ -125,8 +133,8 @@ export function SectionItems({
                 ? 'Show more'
                 : `Show ${Math.min(remaining, SHOWN_MORE).toLocaleString()} more`}
           </Chip>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

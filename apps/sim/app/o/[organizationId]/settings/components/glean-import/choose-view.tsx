@@ -106,6 +106,7 @@ function SectionRow({
             label={label}
             asOf={asOf}
             found={found}
+            newComeOver={counts?.mode === 'all_except_excluded'}
             onTick={onTick}
           />
         </ExpandableContent>

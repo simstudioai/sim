@@ -209,7 +209,8 @@ function tickReport(
     ...report,
     sections: report.sections.map((section) => {
       const mode = body.sections?.find((change) => change.section === section.section)?.mode
-      if (mode) return { ...section, selected: mode === 'all_except_excluded' ? section.found : 0 }
+      if (mode)
+        return { ...section, mode, selected: mode === 'all_except_excluded' ? section.found : 0 }
       if (section.section !== sectionOfItems || !body.items) return section
       const change = body.items.reduce((sum, { selected }) => sum + (selected ? 1 : -1), 0)
       const selected = Math.min(section.found, Math.max(0, section.selected + change))

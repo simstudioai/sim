@@ -44,7 +44,7 @@ export function describeNotImportable(section: ImportedSection, count: number): 
   return `${count.toLocaleString()} more can't come over.`
 }
 
-export const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
+const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string> = {
   already_in_sim: 'Already in Sim.',
   name_conflict: 'Something else in Sim has this name.',
   not_owned: 'It belongs to someone else.',
@@ -58,6 +58,17 @@ export const ITEM_REASONS: Record<NonNullable<GleanImportItem['reason']>, string
   missing_date: "Glean didn't say when it happened.",
   rejected: "Sim couldn't save it.",
   edited_in_sim: "You changed it in Sim, so Glean's newer version was left out.",
+}
+
+/** What became of an item the report singles out, and why. */
+export function describeOutcome(item: GleanImportItem, wasKept: boolean): string {
+  if (wasKept) {
+    return item.conflictObjectId
+      ? "You changed it in Sim, so Glean's newer version came over as a separate copy."
+      : ITEM_REASONS.edited_in_sim
+  }
+  const reason = item.reason ? ITEM_REASONS[item.reason] : "It didn't come over."
+  return item.simObject ? `An earlier version came over. ${reason}` : reason
 }
 
 /** Why an import stopped, by the code its run carries. */
