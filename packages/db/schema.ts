@@ -11012,6 +11012,12 @@ export const sourceImportItem = pgTable(
     /** The group its source's preview lists it in, such as documents other people own. */
     section: text('section').notNull(),
     ownedByCaller: boolean('owned_by_caller').notNull(),
+    /**
+     * The email of whoever owns it in the source, so an admin can see who each item will belong to.
+     * Only for the organization's import, which a check here cannot tell: a person's leaves it null
+     * and has `ownedByCaller`.
+     */
+    ownerEmail: text('owner_email'),
     title: text('title').notNull(),
     sourceUrl: text('source_url'),
     /** The person's tick. Listing the item again never changes it. */

@@ -1,5 +1,5 @@
 {
-  "id": "631dfcca-d520-4876-a7e9-36aaa157e392",
+  "id": "fb5ff0bb-be97-452d-a259-39f321d94da7",
   "prevId": "9a3b2c8b-53d4-4b57-9b5f-6d30aa445162",
   "version": "7",
   "dialect": "postgresql",
@@ -28397,6 +28397,12 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
+        },
+        "owner_email": {
+          "name": "owner_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "title": {
           "name": "title",

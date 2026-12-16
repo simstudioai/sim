@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS "source_import_item" (
 	"notes_external_id" text,
 	"section" text NOT NULL,
 	"owned_by_caller" boolean NOT NULL,
+	"owner_email" text,
 	"title" text NOT NULL,
 	"source_url" text,
 	"selected" boolean NOT NULL,

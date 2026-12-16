@@ -2711,6 +2711,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'notesExternalId',
     'section',
     'ownedByCaller',
+    'ownerEmail',
     'title',
     'sourceUrl',
     'selected',
