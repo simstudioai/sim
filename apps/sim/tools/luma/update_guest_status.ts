@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { LumaUpdateGuestStatusParams, LumaUpdateGuestStatusResponse } from '@/tools/luma/types'
 import { LUMA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -73,8 +74,10 @@ export const updateGuestStatusTool: ToolConfig<
         status: params.status,
       }
       if (params.eventId) body.event_id = params.eventId.trim()
-      if (typeof params.shouldRefund === 'boolean') body.should_refund = params.shouldRefund
-      if (typeof params.sendEmail === 'boolean') body.send_email = params.sendEmail
+      const shouldRefund = toBooleanFromInput(params.shouldRefund)
+      if (shouldRefund !== undefined) body.should_refund = shouldRefund
+      const sendEmail = toBooleanFromInput(params.sendEmail)
+      if (sendEmail !== undefined) body.send_email = sendEmail
       return body
     },
   },

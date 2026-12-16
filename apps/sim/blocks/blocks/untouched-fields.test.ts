@@ -166,14 +166,6 @@ describe('an update leaves fields nobody set alone', () => {
       tool: updateGuestStatusTool,
       leftAlone: ['send_email', 'should_refund'],
     },
-    {
-      field: 'Luma cancellation refund',
-      operation: 'cancel_event',
-      chosen: CANCELLATION,
-      emptied: ['shouldRefund'],
-      tool: cancelEventTool,
-      leftAlone: ['should_refund'],
-    },
   ])(
     'does not send the $field a saved advanced-mode block holds empty',
     ({ operation, chosen, emptied, tool, leftAlone }) => {
@@ -183,7 +175,14 @@ describe('an update leaves fields nobody set alone', () => {
     }
   )
 
-  it('does not send the Notion archived flag an Agent tool call passes as null', () => {
+  it('keeps no refund on a Luma cancellation a saved advanced-mode block holds empty', () => {
+    const block = savedWithAdvancedMode(configureInPanel('luma', 'cancel_event', CANCELLATION), [
+      'shouldRefund',
+    ])
+    expect(requestBody(block, cancelEventTool as ToolConfig)).toHaveProperty('should_refund', false)
+  })
+
+  it('does not send a Notion archived flag the block mapper receives as null', () => {
     const args = { ...NOTION_BLOCK, archived: null }
     const mapped =
       getBlock('notion')?.tools.config?.params?.(
@@ -218,6 +217,32 @@ describe('an update leaves fields nobody set alone', () => {
     ({ tool, params, leftAlone }) => {
       const body = sentBody(tool as ToolConfig, params)
       for (const path of leftAlone) expect(body).not.toHaveProperty(path)
+    }
+  )
+
+  it.each([
+    {
+      field: 'Luma guest notification and refund',
+      tool: updateGuestStatusTool,
+      params: { apiKey: 'key', ...GUEST, sendEmail: 'false', shouldRefund: 'true' },
+      expected: { send_email: false, should_refund: true },
+    },
+    {
+      field: 'Luma cancellation refund',
+      tool: cancelEventTool,
+      params: { apiKey: 'key', ...CANCELLATION, shouldRefund: 'true' },
+      expected: { should_refund: true },
+    },
+    {
+      field: 'Notion archived flag',
+      tool: notionUpdateBlockTool,
+      params: { ...NOTION_BLOCK, archived: 'true' },
+      expected: { archived: true },
+    },
+  ])(
+    'sends the $field a Copilot tool call passes as a string, with no block mapper',
+    ({ tool, params, expected }) => {
+      expect(sentBody(tool as ToolConfig, params)).toMatchObject(expected)
     }
   )
 

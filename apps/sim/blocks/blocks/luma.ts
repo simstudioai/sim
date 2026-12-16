@@ -2,6 +2,7 @@ import { LumaIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import {
   defaultFor,
+  mapperOperation,
   noChangeOptionsUnless,
   parseOptionalBooleanInput,
   withSavedCredential,
@@ -528,10 +529,14 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
     ],
     config: {
       tool: (params) => `luma_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
         const result: Record<string, unknown> = {}
         if (params.paginationLimit) result.paginationLimit = Number(params.paginationLimit)
-        result.shouldRefund = parseOptionalBooleanInput(params.shouldRefund)
+        // A cancellation keeps "No refund" when the choice is empty, as the editor fills it:
+        // Luma refuses to cancel an event with paid registrations without one.
+        result.shouldRefund =
+          parseOptionalBooleanInput(params.shouldRefund) ??
+          (mapperOperation(params, context) === 'cancel_event' ? false : undefined)
         result.sendEmail = parseOptionalBooleanInput(params.sendEmail)
         return result
       },

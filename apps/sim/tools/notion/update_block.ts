@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import { isRecordLike } from '@sim/utils/object'
 import type { NotionUpdateBlockParams } from '@/tools/notion/types'
 import { BLOCK_OUTPUT_PROPERTIES } from '@/tools/notion/types'
@@ -87,7 +88,8 @@ export const notionUpdateBlockTool: ToolConfig<NotionUpdateBlockParams, NotionUp
       },
       body: (params: NotionUpdateBlockParams) => {
         const body: Record<string, any> = parseBlock(params.block)
-        if (typeof params.archived === 'boolean') body.archived = params.archived
+        const archived = toBooleanFromInput(params.archived)
+        if (archived !== undefined) body.archived = archived
         return body
       },
     },
