@@ -21,6 +21,8 @@ export const organizationMemberLimitsMockFns = {
   mockSetOrgDefaultMemberUsageLimit: vi.fn(),
   mockGetOrgMemberUsageForBillingPeriod: vi.fn(),
   mockGetOrgMemberUsageForCurrentPeriod: vi.fn(),
+  mockLoadActorUsageCaps: vi.fn(),
+  mockGetWorkspaceBudgetUsage: vi.fn(),
 }
 
 /**
@@ -41,4 +43,6 @@ export const organizationMemberLimitsMock = {
     organizationMemberLimitsMockFns.mockGetOrgMemberUsageForBillingPeriod,
   getOrgMemberUsageForCurrentPeriod:
     organizationMemberLimitsMockFns.mockGetOrgMemberUsageForCurrentPeriod,
+  loadActorUsageCaps: organizationMemberLimitsMockFns.mockLoadActorUsageCaps,
+  getWorkspaceBudgetUsage: organizationMemberLimitsMockFns.mockGetWorkspaceBudgetUsage,
 }

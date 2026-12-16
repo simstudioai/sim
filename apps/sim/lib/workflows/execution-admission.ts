@@ -1,3 +1,4 @@
+import { secondaryReservationConstraint } from '@/lib/billing/calculations/reservation-constraint'
 import {
   reserveExecutionSlot,
   UsageReservationUnavailableError,
@@ -66,6 +67,8 @@ const TARGET_RESERVATION_DENIAL_MESSAGE = {
   member_headroom: 'Target workspace member usage headroom is currently exhausted',
   payer_limit_reached: 'Target workspace payer usage limit is reached',
   member_limit_reached: 'Target workspace member usage limit is reached',
+  workspace_headroom: 'Target workspace credit budget headroom is currently exhausted',
+  workspace_limit_reached: 'Target workspace credit budget is reached',
 } as const satisfies Record<ReservationDenialReason, string>
 
 export async function prepareWorkflowExecutionAdmission(
@@ -88,7 +91,11 @@ export async function prepareWorkflowExecutionAdmission(
   const usage = await checkExecutionUsageLimits(billingAttribution)
   if (usage.isExceeded) {
     const descriptor = getReservationDenialDescriptor(
-      usage.scope === 'member' ? 'member_headroom' : 'payer_headroom'
+      usage.scope === 'member'
+        ? 'member_headroom'
+        : usage.scope === 'workspace'
+          ? 'workspace_headroom'
+          : 'payer_headroom'
     )
     throw new WorkflowExecutionAdmissionError(
       usage.message ?? 'Target workspace usage limit exceeded',
@@ -109,18 +116,7 @@ export async function prepareWorkflowExecutionAdmission(
     enterpriseConcurrencyLimit: billingAttribution.payerSubscription?.enterpriseConcurrencyLimit,
     currentUsage: payerUsage.currentUsage,
     limit: payerUsage.limit,
-    ...(billingAttribution.organizationId &&
-    usage.memberUsage?.limit !== null &&
-    usage.memberUsage?.limit !== undefined
-      ? {
-          member: {
-            organizationId: billingAttribution.organizationId,
-            actorUserId: billingAttribution.actorUserId,
-            currentUsage: usage.memberUsage.currentUsage,
-            limit: usage.memberUsage.limit,
-          },
-        }
-      : {}),
+    constraint: secondaryReservationConstraint(billingAttribution, usage),
   })
   if (!reservation.reserved) {
     const descriptor = getReservationDenialDescriptor(reservation.reason)

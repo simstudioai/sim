@@ -141,6 +141,10 @@ describe('Cumulative billing with PostgreSQL', () => {
       CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
       WHERE event_key IS NOT NULL;
       CREATE TABLE driver_probe (id text PRIMARY KEY);
+      CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+      CREATE TABLE workspace_usage_budget (
+        workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
+      );
       CREATE TABLE subscription (
         id text PRIMARY KEY, period_start timestamp, period_end timestamp,
         last_closed_period_start timestamp, allowance_period_start timestamp, allowance_seats integer, allowance_seat_months numeric, metadata json

@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { z } from 'zod'
+import type { UsageLimitScope } from '@/lib/billing/core/attribution'
 import { env } from '@/lib/core/config/env'
 import { OutboundRoutingError } from '@/lib/core/network/routing'
 
@@ -16,7 +17,7 @@ export class SpeechTokenError extends Error {
   constructor(
     readonly reason: 'usage_limit' | 'unconfigured' | 'provider_failed',
     message: string,
-    readonly scope?: 'actor' | 'payer' | 'member'
+    readonly scope?: UsageLimitScope
   ) {
     super(message)
     this.name = 'SpeechTokenError'

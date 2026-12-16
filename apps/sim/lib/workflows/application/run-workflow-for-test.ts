@@ -7,6 +7,7 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
+import { secondaryReservationConstraint } from '@/lib/billing/calculations/reservation-constraint'
 import {
   releaseExecutionSlot,
   reserveExecutionSlot,
@@ -106,18 +107,7 @@ export async function runWorkflowForTest(
       currentUsage: usage.payerUsage.currentUsage,
       limit: usage.payerUsage.limit,
       expiresAt: Date.now() + getExecutionTimeout(plan, 'sync') + RESERVATION_TTL_BUFFER_MS,
-      ...(billingAttribution.organizationId &&
-      usage.memberUsage?.limit !== null &&
-      usage.memberUsage?.limit !== undefined
-        ? {
-            member: {
-              organizationId: billingAttribution.organizationId,
-              actorUserId: billingAttribution.actorUserId,
-              currentUsage: usage.memberUsage.currentUsage,
-              limit: usage.memberUsage.limit,
-            },
-          }
-        : {}),
+      constraint: secondaryReservationConstraint(billingAttribution, usage),
     })
     if (!reservation.reserved) {
       throw new OrchestrationError(
