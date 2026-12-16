@@ -832,13 +832,51 @@ export const QualysBlockMeta = {
       category: 'operations',
       tags: ['enterprise', 'reporting'],
     },
+    {
+      icon: QualysIcon,
+      title: 'Qualys remediation planner',
+      prompt:
+        'Create a workflow that lists severe Qualys host detections, uses remediation insights to find the patches that fix them on each device, and writes a prioritized patch plan to a table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys new CVE briefing',
+      prompt:
+        'Build a workflow that takes a list of CVE IDs, reads their Qualys scores and contributing factors, and emails the security team a short briefing on which ones to handle first.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'research'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys asset inventory sync',
+      prompt:
+        'Create a scheduled weekly workflow that searches Qualys assets and keeps a table of each asset and its operating system up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys scan coverage check',
+      prompt:
+        'Build a scheduled workflow that compares Qualys assets with the computers in Jamf, finds computers Qualys has never seen, and posts them to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['jamf', 'slack'],
+    },
   ],
   skills: [
     {
       name: 'explain-cve-exposure',
       description: 'Show how exposed the estate is to one CVE in Qualys.',
       content:
-        '# Explain CVE Exposure\n\nShow where a CVE is present and how serious it is.\n\n## Steps\n1. Run Get CVE Scores for the CVE.\n2. Find the QIDs that cover the CVE: run List Patches for the CVE and read the QIDs on each patch, or ask for them when no patch lists the CVE. Never guess a QID.\n3. Run Get Vulnerability Details for those QIDs with Details set to All to read the title, impact, and solution.\n4. Run List Host Detections filtered to those QIDs to list affected hosts.\n\n## Output\nThe CVE, its score, the fix, and the affected hosts.',
+        '# Explain CVE Exposure\n\nShow where a CVE is present and how serious it is.\n\n## Steps\n1. Run Get CVE Scores for the CVE.\n2. Find the QIDs that cover the CVE: run List Patches for the CVE, once for Windows and once for Linux, and read the QIDs on each patch, or ask for them when no patch lists the CVE. Never guess a QID.\n3. Run Get Vulnerability Details for those QIDs with Details set to All to read the title, impact, and solution.\n4. Run List Host Detections filtered to those QIDs to list affected hosts.\n\n## Output\nThe CVE, its score, the fix, and the affected hosts.',
     },
     {
       name: 'host-vulnerability-summary',

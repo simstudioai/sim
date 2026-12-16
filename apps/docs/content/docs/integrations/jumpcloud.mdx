@@ -140,29 +140,8 @@ Set a JumpCloud user to SUSPENDED, the usual first offboarding step. Restore the
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -184,29 +163,8 @@ Activate a STAGED JumpCloud user and, by default, email them a welcome or activa
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -227,29 +185,8 @@ Send a JumpCloud user's activation email again, to their own address or another 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -269,29 +206,8 @@ Unlock a JumpCloud user whose account was locked after too many failed sign-in a
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -313,29 +229,8 @@ Reset a JumpCloud user's TOTP key and start a new MFA enrollment; they set MFA u
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -355,29 +250,8 @@ Expire a JumpCloud user's password so they must set a new one at their next sign
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
+| `userId` | string | The user the action was applied to |
 | `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
 
 </ReferenceDetails>
 
@@ -422,29 +296,11 @@ List the users who are members of a JumpCloud user group. Returns user IDs; read
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
 
@@ -466,29 +322,11 @@ List the user groups a JumpCloud user is a member of. Returns group IDs; find na
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
 
@@ -509,29 +347,9 @@ Add a JumpCloud user to a user group, giving them the access bound to that group
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `groupId` | string | The user group |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 
@@ -552,29 +370,9 @@ Remove a JumpCloud user from a user group, taking away the access bound to that 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `groupId` | string | The user group |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 
@@ -641,29 +439,11 @@ List the devices a JumpCloud user can sign in to, directly or through groups. Re
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
 
@@ -685,29 +465,11 @@ List the JumpCloud users who can sign in to a device, directly or through groups
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
 
@@ -775,29 +537,11 @@ List the user groups with access to a JumpCloud application, directly or through
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `items` | array | Related objects on this page |
+|   ↳ `id` | string | Related object ID |
+|   ↳ `type` | string | Related object type, such as user |
+|   ↳ `paths` | array | Each path from the requested object to this one, as the list of hops \(id and type\) it passes through. A single hop means a direct link. |
+| `count` | number | Results on this page; when it equals the limit, read the next page with skip |
 
 </ReferenceDetails>
 
@@ -818,29 +562,9 @@ Give a user group access to a JumpCloud application.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `applicationId` | string | The application |
+| `groupId` | string | The user group |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 
@@ -861,29 +585,9 @@ Remove a user group's direct access to a JumpCloud application. Access its membe
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `applicationId` | string | The application |
+| `groupId` | string | The user group |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 
@@ -904,29 +608,9 @@ Give a single user access to a JumpCloud application. To manage access for sever
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `applicationId` | string | The application |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 
@@ -947,29 +631,9 @@ Remove a single user's direct access to a JumpCloud application. Access the user
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `users` | json | Users \(id, username, email, firstname, lastname, displayname, state, activated, suspended, accountLocked, passwordExpired, passwordExpirationDate, mfaStatus, totpEnabled, department, jobTitle, employeeIdentifier, company, location, manager, created\) |
-| `user` | json | User, with the same fields as each entry in users |
-| `totalCount` | number | Total results JumpCloud reports |
-| `userId` | string | User an action was applied to |
-| `groupId` | string | User group a change applied to |
-| `applications` | json | Applications \(id, name, displayName, displayLabel, description, active, ssoUrl, created\) |
-| `applicationId` | string | Application an access change applied to |
-| `deviceId` | string | Device an action was sent to |
-| `deviceIds` | json | Devices a command was sent to |
-| `queueIds` | json | IDs of the queued command runs |
-| `workflowInstanceId` | string | ID JumpCloud gave a command run |
-| `commands` | json | Saved commands \(id, name, description, commandType, launchType, trigger, schedule, scheduleRepeatType, managedBy, createdAt, updatedAt\) |
-| `results` | json | Command results \(id, name, deviceId, deviceName, user, sudo, exitCode, output, error, requestTime, responseTime, workflowId\); output and error hold their first 40 characters |
-| `result` | json | Command result, with the same fields as each entry in results and the full output |
-| `success` | boolean | Whether JumpCloud accepted the action |
-| `groups` | json | User groups \(id, name, description, email, membershipMethod\) |
-| `items` | json | Related objects \(id, type, paths\); each path lists the id and type of every hop, and a single hop is a direct link |
-| `count` | number | Results on this page |
-| `devices` | json | Devices \(id, displayName, hostname, serialNumber, os, osFamily, version, arch, active, lastContact, agentVersion, primaryUserId, fdeActive, fdeKeyPresent, mdmVendor, created\) |
-| `device` | json | Device, with the same fields as each entry in devices |
-| `events` | json | Directory Insights events; fields vary by event type, and each has a timestamp |
-| `hasMore` | boolean | Whether another page of events may follow |
-| `searchAfter` | json | Cursor to pass as Search After to read the next page of events |
+| `applicationId` | string | The application |
+| `userId` | string | The user |
+| `success` | boolean | Whether JumpCloud accepted the change |
 
 </ReferenceDetails>
 

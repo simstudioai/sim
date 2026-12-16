@@ -4549,6 +4549,9 @@ export async function getToolInfo(
         description: typeof param.description === 'string' ? param.description : '',
       }))
 
+    /** Source parsing drops outputs it cannot resolve, so it is used only when it found them all. */
+    const sourceOutputs = sourceInfo?.outputs
+
     return {
       description: metadata.description ?? sourceInfo?.description ?? 'No description available',
       params,
@@ -4563,7 +4566,10 @@ export async function getToolInfo(
         toolName === 'file_edit' ||
         hasWrappedToolBase(toolName, toolFileContent)
           ? (generatedOutputs ?? sourceInfo?.outputs ?? {})
-          : (sourceInfo?.outputs ?? generatedOutputs ?? {}),
+          : sourceOutputs &&
+              Object.keys(generatedOutputs ?? {}).every((key) => key in sourceOutputs)
+            ? sourceOutputs
+            : (generatedOutputs ?? {}),
     }
   } catch (error) {
     console.error(`Error getting info for tool ${toolName}:`, error)

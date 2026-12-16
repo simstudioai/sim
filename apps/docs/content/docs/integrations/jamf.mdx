@@ -35,6 +35,36 @@ Search Mac inventory in Jamf Pro, one page at a time
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `computers` | array | Computers on this page |
+|   ↳ `id` | string | Jamf Pro computer ID |
+|   ↳ `udid` | string | Hardware UDID |
+|   ↳ `general` | object | General section |
+|     ↳ `name` | string | Computer name |
+|     ↳ `managementId` | string | Management ID used for MDM commands |
+|     ↳ `assetTag` | string | Asset tag |
+|     ↳ `lastIpAddress` | string | Last IP address |
+|     ↳ `jamfBinaryVersion` | string | Jamf binary version |
+|     ↳ `supervised` | boolean | Whether the computer is supervised |
+|     ↳ `reportDate` | string | Last inventory report |
+|     ↳ `lastContact` | string | Last contact |
+|     ↳ `lastEnrolledDate` | string | Last enrollment |
+|   ↳ `hardware` | object | Hardware section |
+|     ↳ `serialNumber` | string | Serial number |
+|     ↳ `model` | string | Model |
+|     ↳ `modelIdentifier` | string | Model identifier |
+|     ↳ `macAddress` | string | MAC address |
+|     ↳ `appleSilicon` | boolean | Whether it has Apple silicon |
+|   ↳ `operatingSystem` | object | Operating system section |
+|     ↳ `name` | string | OS name |
+|     ↳ `version` | string | OS version |
+|     ↳ `build` | string | OS build |
+|     ↳ `fileVault2Status` | string | FileVault status |
+|   ↳ `userAndLocation` | object | User and location section |
+|     ↳ `username` | string | Assigned username |
+|     ↳ `realname` | string | Full name |
+|     ↳ `email` | string | Email |
+|     ↳ `departmentId` | string | Department ID |
+|     ↳ `buildingId` | string | Building ID |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -112,6 +142,12 @@ Search iPhone, iPad, Apple TV, and Vision Pro inventory in Jamf Pro, one page at
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `mobileDevices` | array | Mobile devices on this page |
+|   ↳ `mobileDeviceId` | string | Jamf Pro mobile device ID |
+|   ↳ `deviceType` | string | Device type, such as iOS |
+|   ↳ `general` | object | General section, including managementId and displayName |
+|   ↳ `hardware` | object | Hardware section, including serialNumber and model |
+|   ↳ `userAndLocation` | object | Assigned person and location |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -196,6 +232,7 @@ List the computer and mobile device groups in Jamf Pro, both smart and static
 |   ↳ `groupType` | string | COMPUTER or MOBILE |
 |   ↳ `smart` | boolean | Whether membership is calculated |
 |   ↳ `membershipCount` | number | Number of members |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -256,6 +293,7 @@ List the mobile devices in a smart or static group, one page at a time
 |   ↳ `osVersion` | string | OS version |
 |   ↳ `username` | string | Assigned username |
 |   ↳ `managed` | boolean | Whether Jamf Pro manages the device |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -278,48 +316,7 @@ Add devices to, or remove them from, a static computer group without touching it
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `updated` | boolean | Jamf Pro saved the group change |
 
 </ReferenceDetails>
 
@@ -342,48 +339,7 @@ Add devices to, or remove them from, a static mobile device group without touchi
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `updated` | boolean | Jamf Pro saved the group change |
 
 </ReferenceDetails>
 
@@ -456,6 +412,7 @@ List OS update plans and how far each has got
 |   ↳ `specificVersion` | string | Target version, for a SPECIFIC_VERSION plan |
 |   ↳ `maxDeferrals` | number | Allowed deferrals |
 |   ↳ `status` | object | Plan state and errorReasons |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -513,6 +470,7 @@ Check the status of MDM commands sent to devices
 |   ↳ `dateCompleted` | string | When it finished |
 |   ↳ `client` | object | Target device: managementId and clientType |
 |   ↳ `commandError` | object | Error code and description |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -553,48 +511,8 @@ Reinstall the Jamf management framework on a Mac that stopped checking in
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `accepted` | boolean | Jamf Pro queued the action; it runs when the device checks in |
+| `commandUuid` | string | UUID of the queued command, usable as a uuid filter in List MDM Commands |
 
 </ReferenceDetails>
 
@@ -749,48 +667,8 @@ Permanently erase one Mac. This cannot be undone
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `accepted` | boolean | Jamf Pro queued the action; it runs when the device checks in |
+| `commandUuid` | string | UUID of the queued command, usable as a uuid filter in List MDM Commands |
 
 </ReferenceDetails>
 
@@ -814,48 +692,8 @@ Permanently erase one mobile device. This cannot be undone
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `accepted` | boolean | Jamf Pro queued the action; it runs when the device checks in |
+| `commandUuid` | string | UUID of the queued command, usable as a uuid filter in List MDM Commands |
 
 </ReferenceDetails>
 
@@ -964,6 +802,7 @@ List the departments in Jamf Pro, to find the department ID a device update take
 | `departments` | array | Departments on this page |
 |   ↳ `id` | string | Department ID |
 |   ↳ `name` | string | Department name |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -995,6 +834,7 @@ List the buildings in Jamf Pro, to find the building ID a device update takes
 |   ↳ `stateProvince` | string | State or province |
 |   ↳ `zipPostalCode` | string | ZIP or postal code |
 |   ↳ `country` | string | Country |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1047,6 +887,7 @@ List the computer extension attributes in Jamf Pro, to find the definition ID Up
 |   ↳ `inventoryDisplayType` | string | Inventory section the attribute is shown in, such as GENERAL |
 |   ↳ `enabled` | boolean | Whether the attribute is enabled |
 |   ↳ `popupMenuChoices` | array | Allowed values of a POPUP attribute |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1077,6 +918,7 @@ List the mobile device extension attributes in Jamf Pro, to find the name and ty
 |   ↳ `inputType` | string | How the value is collected: TEXT, POPUP, or DIRECTORY_SERVICE_ATTRIBUTE_MAPPING. Only TEXT and POPUP values can be set by hand |
 |   ↳ `inventoryDisplayType` | string | Inventory section the attribute is shown in, such as GENERAL |
 |   ↳ `popupMenuChoices` | array | Allowed values of a POPUP attribute |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1191,6 +1033,7 @@ List the installed version of a patch title on each Mac. To find the Macs behind
 |   ↳ `departmentName` | string | Department |
 |   ↳ `siteName` | string | Site |
 |   ↳ `version` | string | Installed version of the title |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1220,6 +1063,7 @@ List the versions of a patch title with the macOS each needs, whether it restart
 |   ↳ `killApps` | array | Apps that must quit before the update installs |
 |     ↳ `appName` | string | App name |
 |   ↳ `absoluteOrderId` | string | Position of the version in Jamf's ordering of the title |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1254,6 +1098,7 @@ List patch policies with their target version and how many Macs are pending, com
 |   ↳ `completed` | number | Macs that installed it |
 |   ↳ `deferred` | number | Macs where the user deferred it |
 |   ↳ `failed` | number | Macs where it failed |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1284,6 +1129,7 @@ List the status of one patch policy on each Mac, optionally for one Mac. Each en
 |   ↳ `statusEnum` | string | Status: UNKNOWN, PENDING, COMPLETED, or FAILED |
 |   ↳ `statusDate` | string | When the status was recorded |
 |   ↳ `attemptNumber` | number | Attempt number |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1419,9 +1265,18 @@ List the scripts in Jamf Pro with their parameter labels. Script contents are le
 |   ↳ `notes` | string | Notes |
 |   ↳ `priority` | string | When it runs in a policy: BEFORE, AFTER, or AT_REBOOT |
 |   ↳ `categoryName` | string | Category |
+|   ↳ `parameter4` | string | Label of script parameter4 |
+|   ↳ `parameter5` | string | Label of script parameter5 |
+|   ↳ `parameter6` | string | Label of script parameter6 |
+|   ↳ `parameter7` | string | Label of script parameter7 |
+|   ↳ `parameter8` | string | Label of script parameter8 |
+|   ↳ `parameter9` | string | Label of script parameter9 |
+|   ↳ `parameter10` | string | Label of script parameter10 |
+|   ↳ `parameter11` | string | Label of script parameter11 |
 |   ↳ `osRequirements` | string | macOS versions it runs on |
 |   ↳ `scriptContents` | string | Script body, only when Include Contents is on |
 |   ↳ `scriptContentsTruncated` | boolean | Whether the script body was cut short |
+| `totalCount` | number | Total matching records across all pages |
 
 </ReferenceDetails>
 
@@ -1440,48 +1295,10 @@ List the macOS, iOS and iPadOS, tvOS, and visionOS versions Jamf Pro can offer n
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `computers` | json | Computers \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\), or group members \(id, name, serialNumber, macAddress\) |
-| `computer` | json | Computer record \(id, udid, general, hardware, operatingSystem, userAndLocation; or the requested sections\) |
-| `mobileDevices` | json | Mobile devices \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\), or group members \(mobileDeviceId, managementId, displayName, serialNumber, model, osVersion, username, managed\) |
-| `mobileDevice` | json | Mobile device record \(mobileDeviceId, deviceType, general, hardware, userAndLocation; or the requested sections\) |
-| `groups` | json | Groups \(groupPlatformId, groupJamfProId, groupName, groupType, smart, membershipCount\) |
-| `group` | json | Computer group \(id, name, isSmart\) |
-| `policies` | json | Policies \(id, name\) |
-| `history` | json | Computer history of the requested type |
-| `plans` | json | Update plans \(planUuid, device, updateAction, versionType, specificVersion, status\) |
-| `planId` | string | Update plan UUID |
-| `commands` | json | MDM commands \(uuid, commandType, commandState, dateSent, dateCompleted, client, commandError\) |
-| `departments` | json | Departments \(id, name\) |
-| `buildings` | json | Buildings \(id, name, streetAddress1, streetAddress2, city, stateProvince, zipPostalCode, country\) |
-| `sites` | json | Sites \(id, name\) |
-| `extensionAttributes` | json | Extension attribute definitions \(id, name, description, dataType, inputType, inventoryDisplayType, popupMenuChoices; enabled for computers\) |
-| `totalCount` | number | Total matching records across all pages |
-| `updated` | boolean | Whether Jamf Pro saved the change |
-| `deleted` | boolean | Whether Jamf Pro removed the computer record |
-| `accepted` | boolean | Whether Jamf Pro accepted the request. Device actions run when the device checks in; Jamf does not document when a patch retry runs |
-| `commandId` | string | ID of the queued command |
-| `commandUuid` | string | UUID of the queued command |
-| `failedIds` | json | Management IDs the push could not be sent to |
-| `versions` | json | Installed versions of the app \(number, computerCount; computers unless a below version is entered\) |
-| `uniqueComputers` | json | Every Mac with the app, once each \(id, name, udid, serialNumber\) |
-| `matchingComputers` | json | With a below version: Macs on an older version \(id, name, udid, serialNumber\) |
-| `unparsedVersions` | json | With a below version: installed versions that could not be compared \(version, computerCount\) |
-| `truncated` | boolean | Whether a list of Macs was cut at 500 |
-| `titles` | json | Patch titles \(id, displayName, softwareTitleName, softwareTitlePublisher, softwareTitleId, jamfOfficial, patchSourceName, siteId\) |
-| `summary` | json | Patch summary \(title, latestVersion, releaseDate, upToDate, outOfDate\) |
-| `patchReport` | json | Macs with their installed version \(computerName, deviceId, username, operatingSystemVersion, lastCheckIn, buildingName, departmentName, siteName, version\) |
-| `definitions` | json | Versions of the title \(version, minimumOperatingSystem, releaseDate, rebootRequired, killApps, absoluteOrderId\) |
-| `patchPolicies` | json | Patch policies \(id, policyName, policyEnabled, policyTargetVersion, policyDeploymentMethod, softwareTitle, softwareTitleConfigurationId, pending, completed, deferred, failed\) |
-| `logs` | json | Per-Mac status \(patchPolicyId, deviceId, deviceName, statusCode, statusEnum, statusDate, attemptNumber\) |
-| `attempts` | json | Attempts on the Mac \(attemptNumber, actions with actionOrder and action\) |
-| `patchPolicyId` | string | Patch policy the retry was queued for |
-| `deviceIds` | json | Computer IDs the retry was queued for |
-| `policy` | json | Policy \(id, general, scope, selfService, scripts, packages, userInteraction\); script parameter values only when Include Script Parameters is on |
-| `scripts` | json | Scripts \(id, name, info, notes, priority, categoryName, parameter4 to parameter11, osRequirements; scriptContents when asked\) |
-| `macOSVersions` | json | macOS versions Jamf Pro can offer now |
-| `iOSVersions` | json | iOS and iPadOS versions Jamf Pro can offer now |
-| `tvOSVersions` | json | tvOS versions Jamf Pro can offer now |
-| `visionOSVersions` | json | visionOS versions Jamf Pro can offer now |
+| `macOSVersions` | array | macOS versions available to install |
+| `iOSVersions` | array | iOS and iPadOS versions available to install |
+| `tvOSVersions` | array | tvOS versions available to install |
+| `visionOSVersions` | array | visionOS versions available to install |
 
 </ReferenceDetails>
 

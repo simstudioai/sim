@@ -3376,6 +3376,35 @@ export const FreshserviceBlockMeta = {
       tags: ['reporting', 'support'],
       alsoIntegrations: ['gmail'],
     },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice change risk summary',
+      prompt:
+        'Build a scheduled daily workflow that lists Freshservice changes planned for the next week, summarizes the risk and impact of each, and posts the summary to the IT Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice knowledge article drafter',
+      prompt:
+        'Create a workflow that takes a resolved Freshservice ticket, reads its conversations, and creates a draft solution article with the problem, cause, and fix.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'content'],
+    },
+    {
+      icon: FreshserviceIcon,
+      title: 'Freshservice new-hire requests',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that adds them as a Freshservice requester and raises service requests for their laptop and standard software.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['bamboohr'],
+    },
   ],
   skills: [
     {

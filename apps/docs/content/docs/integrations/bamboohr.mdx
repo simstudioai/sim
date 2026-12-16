@@ -353,6 +353,10 @@ Query a BambooHR reporting dataset for chosen fields across many employees, with
 | `rows` | array | Rows on this page |
 |   ↳ `fields` | json | Values by field name |
 |   ↳ `restrictedFields` | array | Fields your BambooHR access hides in this row |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 
@@ -401,6 +405,10 @@ List the fields of a BambooHR dataset.
 |   ↳ `parentType` | string | Type of the section the field belongs to |
 |   ↳ `parentName` | string | Section the field belongs to |
 |   ↳ `entityName` | string | Entity the field belongs to |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 
@@ -447,6 +455,10 @@ List the saved custom reports in BambooHR.
 | `reports` | array | Reports on this page |
 |   ↳ `id` | string | Report ID |
 |   ↳ `name` | string | Report name |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 
@@ -474,6 +486,10 @@ Run a saved BambooHR report and get its rows, with every field saved in the repo
 |   ↳ `label` | string | Column label |
 | `missingFields` | array | Requested fields the report does not have |
 | `rows` | array | Report rows on this page, keyed by field name |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 
@@ -601,6 +617,22 @@ List BambooHR time off requests you may see, filtered by employee, dates, or sta
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
 | `requests` | array | Time off requests |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 
@@ -621,49 +653,19 @@ Read one BambooHR time off request, including its current status.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -689,49 +691,19 @@ Request time off for an employee in BambooHR. It starts as REQUESTED and goes th
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -757,49 +729,19 @@ Change a BambooHR time off request. Editing a REQUESTED request replaces it and 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -821,49 +763,19 @@ Approve a BambooHR time off request. It completes your approval step, and stays 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -885,49 +797,19 @@ Deny a BambooHR time off request. A denial is final.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -947,49 +829,19 @@ Cancel a BambooHR time off request that is still requested, or approved but not 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `request` | object | Time off request |
+|   ↳ `id` | string | Time off request ID |
+|   ↳ `employeeId` | string | Internal employee ID |
+|   ↳ `categoryId` | string | Time off category ID |
+|   ↳ `startDate` | string | First day \(YYYY-MM-DD\) |
+|   ↳ `endDate` | string | Last day \(YYYY-MM-DD\) |
+|   ↳ `amount` | number | Amount requested |
+|   ↳ `unit` | string | HOURS or DAYS |
+|   ↳ `status` | string | REQUESTED, APPROVED, DENIED, or CANCELED |
+|   ↳ `requestedAt` | string | When it was requested |
+|   ↳ `statusUpdatedAt` | string | When its status last changed |
+|   ↳ `employeeNote` | string | The requester's note; only when notes are included |
+|   ↳ `managerNote` | string | The approver's note; only when notes are included |
 
 </ReferenceDetails>
 
@@ -1030,49 +882,11 @@ Add a comment to a BambooHR time off request.
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `employeeId` | string | Internal employee ID |
-| `employee` | json | Requested employee fields, by name |
-| `missingFields` | json | Requested fields BambooHR did not return |
-| `employees` | json | List Employees: employeeId, firstName, lastName, preferredName, jobTitleName, status, fields, restrictedFields. List Changed Table Rows: employeeId, lastChanged, rows. Get Directory: keyed by the company directory fields |
-| `total` | number | Employees matching the filters |
-| `nextCursor` | string | Cursor for the next page of employees |
-| `latest` | string | Time of the newest change |
-| `changes` | json | Changes \(employeeId, action, lastChanged\) |
-| `table` | string | Table that was written |
-| `rowId` | string | Deleted table row ID |
-| `deleted` | boolean | Whether the table row was deleted |
-| `rows` | json | Table or report rows, or dataset rows \(fields, restrictedFields\) |
-| `fields` | json | Field definitions |
-| `tables` | json | Employee tables \(alias, fields\) |
-| `lists` | json | List fields \(fieldId, name, alias, multiple, options\) |
-| `options` | json | Allowed dataset field values by field \(id, value\) |
-| `datasets` | json | Datasets \(name, label\) |
-| `reports` | json | Saved reports \(id, name\) |
-| `users` | json | Users \(id, employeeId, firstName, lastName, email, status, lastLogin\) |
-| `pagination` | json | Page position \(page, totalPages, totalItems\) |
-| `request` | json | Time off request \(id, employeeId, categoryId, startDate, endDate, amount, unit, status, requestedAt, statusUpdatedAt\) |
-| `requests` | json | Time off requests, shaped like request |
-| `comments` | json | Time off request comments \(id, employeeId, comment, createdAt\) |
-| `comment` | json | Added time off request comment \(id, employeeId, comment, createdAt\) |
-| `entries` | json | Who's out \(id, employeeId, displayName, timeOffTypeId, start, end\) |
-| `balances` | json | Balances \(timeOffTypeId, name, units, balance, usedYearToDate, policyType, asOf\) |
-| `types` | json | Time off types \(id, name, units, source\) |
-| `categories` | json | File sections \(id, name, canUploadFiles, files\) |
-| `file` | file | Downloaded employee file |
-| `fileId` | string | Uploaded file ID |
-| `jobs` | json | Job openings |
-| `applications` | json | Applications |
-| `nextPage` | number | Next page of applications |
-| `application` | json | Application |
-| `applicationId` | string | Application ID |
-| `statusId` | string | Application status ID |
-| `commentId` | string | Added application comment ID |
-| `statuses` | json | Application statuses \(id, code, name, enabled\) |
-| `eventType` | string | Trigger event, such as employee.updated |
-| `timestamp` | string | When the trigger event happened |
-| `companyId` | string | BambooHR company the trigger event is from |
-| `changedFields` | json | Watched fields that changed |
-| `payload` | json | Complete trigger payload |
+| `comment` | object | Comment on a time off request |
+|   ↳ `id` | string | Comment ID |
+|   ↳ `employeeId` | string | Internal ID of the employee who wrote it; null for a system account |
+|   ↳ `comment` | string | Comment text |
+|   ↳ `createdAt` | string | When it was written |
 
 </ReferenceDetails>
 
@@ -1104,6 +918,10 @@ List approved time off overlapping a date range, for the employees you may see.
 |   ↳ `timeOffTypeId` | string | Time off type ID |
 |   ↳ `start` | string | First day |
 |   ↳ `end` | string | Last day |
+| `pagination` | object | Page position |
+|   ↳ `page` | number | Current page |
+|   ↳ `totalPages` | number | Number of pages |
+|   ↳ `totalItems` | number | Number of items |
 
 </ReferenceDetails>
 

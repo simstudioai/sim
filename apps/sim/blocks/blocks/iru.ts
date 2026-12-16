@@ -801,6 +801,44 @@ export const IruBlockMeta = {
       category: 'operations',
       tags: ['enterprise', 'reporting'],
     },
+    {
+      icon: IruIcon,
+      title: 'Iru app inventory audit',
+      prompt:
+        'Create a scheduled monthly workflow that lists the apps installed on each Iru device, compares them with an approved software table, and writes unapproved apps to a review table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru admin activity digest',
+      prompt:
+        'Build a scheduled daily workflow that lists Iru audit events from the last day, summarizes who changed what, and posts anything unusual to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru device help desk agent',
+      prompt:
+        'Create an agent that takes a device problem from an employee, finds their Iru device, checks its status and recent commands, and runs a daily check-in or blank push when the device looks stuck.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+    },
+    {
+      icon: IruIcon,
+      title: 'Iru offboarding device lock',
+      prompt:
+        'Build a workflow that takes a departing employee email, finds their Iru devices, locks each Mac, and opens a Jira ticket to collect the hardware.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
   ],
   skills: [
     {

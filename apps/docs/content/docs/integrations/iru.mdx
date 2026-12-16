@@ -369,25 +369,7 @@ Lock one Apple or Android device. A Mac restarts and needs a PIN to unlock; Iru 
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `devices` | json | Devices \(deviceId, deviceName, model, serialNumber, platform, osVersion, lastCheckIn, user, assetTag, blueprintId, blueprintName, mdmEnabled, agentInstalled, isMissing, isRemoved, tags\) |
-| `device` | json | Device \(deviceId, deviceName, model, serialNumber, platform, osVersion, lastCheckIn, user, assetTag, blueprintId, blueprintName, mdmEnabled, agentInstalled, isMissing, isRemoved, tags\) |
-| `details` | json | Device inventory by section; sections differ by platform |
-| `apps` | json | Installed apps; fields differ by platform |
-| `libraryItems` | json | Library items and their status \(itemId, name, type, status, reportedAt, log, lastAuditLog\); empty when Iru reports none, which leaves their status unknown |
-| `parameters` | json | Compliance parameters and their status \(itemId, name, category, subcategory, status\) |
-| `activity` | json | Activity entries \(id, createdAt, actionType, details, blueprint\), without fields named as a PIN, passcode, recovery key, or enrollment code |
-| `commands` | json | MDM commands \(uuid, commandType, requestType, status 1 pending to 5 "Not Now", attempts, dateRequested, dateCompleted, lastPushed, errorChain\) |
 | `accepted` | boolean | Iru accepted the command; this does not confirm the device ran it |
-| `users` | json | Directory users \(id, name, email, department, jobTitle, active, archived, deviceCount, integration\) |
-| `user` | json | Directory user \(id, name, email, department, jobTitle, active, archived, deviceCount, integration\) |
-| `blueprints` | json | Blueprints \(id, name, description, type, deviceCount\) |
-| `vulnerabilities` | json | Vulnerabilities \(cveId, severity, cvssScore, kevScore, cveLink, firstDetectionDate, latestDetectionDate, deviceCount, software, status\) |
-| `vulnerability` | json | Vulnerability \(cveId, severity, cvssScore, kevScore, epssScore, cveLink, description, firstDetectionDate, latestDetectionDate, deviceCount, softwareCount, publishedAt, modifiedAt\) |
-| `affectedDevices` | json | Affected devices \(deviceId, deviceName, serialNumber, model, osVersion, blueprintId, blueprintName, assignedUser, installCount, software\) |
-| `events` | json | Audit events \(id, action, occurredAt, actorId, actorType, targetId, targetType, targetComponent, newState, metadata\), without fields named as a PIN, passcode, recovery key, or enrollment code |
-| `count` | number | Devices on this page, or total results for other list operations |
-| `hasMore` | boolean | Whether more results may follow at the next offset or page |
-| `nextCursor` | string | Cursor for the next page, or null on the last page |
 
 </ReferenceDetails>
 

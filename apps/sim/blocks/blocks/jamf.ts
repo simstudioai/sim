@@ -1498,6 +1498,35 @@ export const JamfBlockMeta = {
       category: 'operations',
       tags: ['enterprise', 'monitoring'],
     },
+    {
+      icon: JamfIcon,
+      title: 'Jamf failed patch follow-up',
+      prompt:
+        'Build a scheduled daily workflow that reads Jamf patch policy logs, finds computers where a patch failed, retries the policy for them, and opens a Jira ticket for computers that keep failing.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf stale computer review',
+      prompt:
+        'Create a scheduled monthly workflow that lists Jamf computers that have not checked in for 30 days and emails IT the list with each computer, its user, and its last check-in.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: JamfIcon,
+      title: 'Jamf macOS update planner',
+      prompt:
+        'Build a workflow that takes a macOS version, finds the Jamf computers below it, and creates software update plans for them after IT approves the list.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
   ],
   skills: [
     {

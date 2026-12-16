@@ -967,6 +967,44 @@ export const JumpCloudBlockMeta = {
       category: 'operations',
       tags: ['legal', 'enterprise'],
     },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud locked account helper',
+      prompt:
+        'Create an agent that takes a locked-out employee from a Slack request, finds their JumpCloud user, unlocks the account, and replies with the next steps.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'automation'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud failed sign-in digest',
+      prompt:
+        'Build a scheduled daily workflow that queries JumpCloud events for failed sign-ins, groups them by user and source address, and posts the suspicious ones to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud application access request',
+      prompt:
+        'Create a workflow that takes an access request for an application, waits for a manager to approve it, adds the user to the application in JumpCloud, and records the grant in an access table.',
+      modules: ['tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'automation'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud device inventory sync',
+      prompt:
+        'Build a scheduled workflow that searches JumpCloud devices, reads the users of each device, and keeps a device inventory table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'sync'],
+    },
   ],
   skills: [
     {

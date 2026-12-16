@@ -38,85 +38,13 @@ Ask a person to confirm on their phone with Duo, and wait for the answer. Contin
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `verified` | boolean | True only when the person really approved, or for an identity check, when Duo confirmed their identity. False for a denial, timeout, skip, or bypass |
-| `accepted` | boolean | Whether Duo accepted the passcode, which may have been a bypass code. Not proof that the person approved |
-| `checked` | boolean | Whether the passcode was checked |
-| `found` | boolean | Whether a user or an identity verification was found |
-| `prompted` | boolean | Whether Duo was asked to check the person |
-| `result` | string | Result from Duo |
-| `status` | string | Detail behind the result |
+| `verified` | boolean | True only when the person really approved. False for a denial, a timeout, a skip or bypass, and anything Duo reports that is not a clear approval |
+| `prompted` | boolean | Whether Duo was asked to check the person. False when Duo would skip or refuse |
+| `result` | string | allow, deny, or waiting from Duo; not_prompted when Duo would not ask the person; verified_push_required when they must type a code |
+| `status` | string | Detail from Duo \(such as timeout or fraud\), or Duo's pre-check answer |
 | `statusMessage` | string | Readable detail from Duo |
-| `txid` | string | Push transaction ID, when not waiting |
-| `verificationCode` | string | Code the person types into Duo Mobile \(Verified Duo Push\) |
-| `devices` | json | Devices the person can use \(device, type, displayName, name, number, capabilities\) |
-| `enrollmentLinkSecret` | string | Enrollment link. Keep it private |
-| `accessCodeSecret` | string | Identity verification access code. Keep it private |
-| `pushId` | string | Verification push ID |
-| `confirmationCode` | string | Code shown in the verification push |
-| `users` | json | Users \(same fields as user\) |
-| `user` | json | User \(userId, username, email, realName, firstName, lastName, status, lockoutReason, isEnrolled, created, lastLogin, lastDirectorySync, directoryKey, notes, aliases, customAttributes, groups, phones, hardwareTokens, webauthnCredentials\) |
-| `results` | json | Outcome for each user \(userId, success, error\) |
-| `failedCount` | number | Users not sent to the trash |
-| `message` | string | Summary from Duo |
-| `enrollmentCodeSecret` | string | Enrollment code. Keep it private |
-| `directorySyncs` | json | Directory syncs \(directoryKey, name, type, paused, lastFullSyncResult, lastFullSyncTime\) |
-| `codes` | json | New bypass codes \(secret\). Keep them private |
-| `bypassCodes` | json | Bypass code details \(bypassCodeId, adminEmail, created, expiration, reuseCount, userId, username\) |
-| `bypassCodeId` | string | Deleted bypass code ID |
-| `groups` | json | Groups \(groupId, name, description, status\) |
-| `group` | json | Group \(groupId, name, description, status\) |
-| `members` | json | Group members \(userId, username\) |
-| `phones` | json | Phones \(same fields as phone\) |
-| `phone` | json | Phone \(phoneId, number, name, extension, type, platform, model, osVersion, appVersion, activated, capabilities, quarantined, tampered, screenLock, encrypted, lastSeen, users\) |
-| `activationLinkSecret` | string | Activation link. Keep it private |
-| `activationQrCodeSecret` | string | Activation QR code URL. Keep it private |
-| `installationUrl` | string | Link to install Duo Mobile |
-| `validSecs` | number | Seconds the link works |
-| `quarantined` | boolean | Whether the phone is quarantined |
-| `userId` | string | User ID |
-| `groupId` | string | Group ID |
-| `phoneId` | string | Phone ID |
-| `added` | boolean | Whether it was added |
-| `removed` | boolean | Whether it was removed |
-| `deleted` | boolean | Whether it was deleted |
-| `sent` | boolean | Whether the text was sent |
-| `token` | json | Hardware token \(tokenId, type, serial, users, admins\) |
-| `tokens` | json | Hardware tokens \(tokenId, type, serial, users, admins\) |
-| `resynced` | boolean | Whether the token was resynchronized |
-| `credentials` | json | Security keys \(webauthnKey, name, label, dateAdded, dateLastUsed, registeredAs, userVerificationCapable, backupEligible, user, adminId\) |
-| `authenticators` | json | Desktop authenticators \(dakey, deviceName, osFamily, duoDesktopVersion\) |
-| `endpoints` | json | Endpoints \(same fields as endpoint\) |
-| `endpoint` | json | Endpoint \(epkey, deviceName, username, email, type, model, osFamily, osVersion, osSoftwareStatus, trustedEndpoint, diskEncryptionStatus, firewallStatus, passwordStatus, duoDesktopVersion, lastUpdated, browsers, securityAgents\) |
-| `registeredDevices` | json | Registered devices \(compkey, deviceName, deviceOs, identifier, users\) |
-| `blocked` | json | Keys of the devices blocked |
-| `unblocked` | boolean | Whether the devices were unblocked |
-| `applications` | json | Applications \(same fields as application\) |
-| `application` | json | Application \(integrationKey, name, type, notes, userAccess, groupsAllowed, policyKey, sensitivityLevel, complianceRequirements, networksForApiAccess, selfServiceAllowed, permissions\) |
-| `policies` | json | Policies \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
-| `policy` | json | Policy \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
-| `sections` | json | Effective settings by section |
-| `sourcePolicies` | json | Policies combined \(policyKey, name, type\) |
-| `admins` | json | Administrators \(same fields as admin\) |
-| `admin` | json | Administrator \(adminId, name, email, phone, role, status, created, lastLogin, lastDirectorySync, passwordChangeRequired, restrictedByAdminUnits, adminUnits\) |
-| `edition` | string | Duo edition |
-| `userCount` | number | Users |
-| `userPendingDeletionCount` | number | Users in the trash |
-| `licensedUserCount` | number | User licenses |
-| `adminCount` | number | Administrators |
-| `integrationCount` | number | Applications |
-| `telephonyCreditsRemaining` | number | Telephony credits left |
-| `events` | json | Log events |
-| `inquiryId` | string | Identity verification ID |
-| `flowType` | string | web or mobile |
-| `expiresAt` | string | When the verification expires |
-| `updatedAt` | string | Last update |
-| `identifier` | string | Username the person entered at verify.duo.com \(web flow only\) |
-| `canceled` | boolean | Whether the verification was canceled |
-| `tokenId` | string | Hardware token ID |
-| `webauthnKey` | string | Security key ID |
-| `dakey` | string | Desktop authenticator key |
-| `nextOffset` | any | Next page: a number for lists, a string for logs, or null on the last page |
-| `totalObjects` | number | Total matching records |
+| `txid` | string | Transaction to check with Get Push Status, when not waiting |
+| `verificationCode` | string | Code to show the person, who types it into Duo Mobile \(Verified Duo Push\) |
 
 </ReferenceDetails>
 
@@ -136,6 +64,7 @@ Check how a Duo push sent without waiting ended. Waits for the next update, so c
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `verified` | boolean | True only when the person really approved. False for a denial, a timeout, a skip or bypass, and anything Duo reports that is not a clear approval |
 | `result` | string | Result from Duo |
 | `status` | string | Detail from Duo, such as pushed, timeout, or fraud |
 | `statusMessage` | string | Readable detail from Duo |
@@ -161,85 +90,11 @@ Check a passcode a person gives you, from Duo Mobile, a hardware token, or a tex
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
-| `verified` | boolean | True only when the person really approved, or for an identity check, when Duo confirmed their identity. False for a denial, timeout, skip, or bypass |
 | `accepted` | boolean | Whether Duo accepted the passcode, which may have been a bypass code. Not proof that the person approved |
-| `checked` | boolean | Whether the passcode was checked |
-| `found` | boolean | Whether a user or an identity verification was found |
-| `prompted` | boolean | Whether Duo was asked to check the person |
-| `result` | string | Result from Duo |
-| `status` | string | Detail behind the result |
+| `checked` | boolean | Whether the passcode was checked. False when Duo would skip or refuse the person |
+| `result` | string | allow or deny from Duo, or not_prompted when Duo would not ask the person |
+| `status` | string | Detail from Duo |
 | `statusMessage` | string | Readable detail from Duo |
-| `txid` | string | Push transaction ID, when not waiting |
-| `verificationCode` | string | Code the person types into Duo Mobile \(Verified Duo Push\) |
-| `devices` | json | Devices the person can use \(device, type, displayName, name, number, capabilities\) |
-| `enrollmentLinkSecret` | string | Enrollment link. Keep it private |
-| `accessCodeSecret` | string | Identity verification access code. Keep it private |
-| `pushId` | string | Verification push ID |
-| `confirmationCode` | string | Code shown in the verification push |
-| `users` | json | Users \(same fields as user\) |
-| `user` | json | User \(userId, username, email, realName, firstName, lastName, status, lockoutReason, isEnrolled, created, lastLogin, lastDirectorySync, directoryKey, notes, aliases, customAttributes, groups, phones, hardwareTokens, webauthnCredentials\) |
-| `results` | json | Outcome for each user \(userId, success, error\) |
-| `failedCount` | number | Users not sent to the trash |
-| `message` | string | Summary from Duo |
-| `enrollmentCodeSecret` | string | Enrollment code. Keep it private |
-| `directorySyncs` | json | Directory syncs \(directoryKey, name, type, paused, lastFullSyncResult, lastFullSyncTime\) |
-| `codes` | json | New bypass codes \(secret\). Keep them private |
-| `bypassCodes` | json | Bypass code details \(bypassCodeId, adminEmail, created, expiration, reuseCount, userId, username\) |
-| `bypassCodeId` | string | Deleted bypass code ID |
-| `groups` | json | Groups \(groupId, name, description, status\) |
-| `group` | json | Group \(groupId, name, description, status\) |
-| `members` | json | Group members \(userId, username\) |
-| `phones` | json | Phones \(same fields as phone\) |
-| `phone` | json | Phone \(phoneId, number, name, extension, type, platform, model, osVersion, appVersion, activated, capabilities, quarantined, tampered, screenLock, encrypted, lastSeen, users\) |
-| `activationLinkSecret` | string | Activation link. Keep it private |
-| `activationQrCodeSecret` | string | Activation QR code URL. Keep it private |
-| `installationUrl` | string | Link to install Duo Mobile |
-| `validSecs` | number | Seconds the link works |
-| `quarantined` | boolean | Whether the phone is quarantined |
-| `userId` | string | User ID |
-| `groupId` | string | Group ID |
-| `phoneId` | string | Phone ID |
-| `added` | boolean | Whether it was added |
-| `removed` | boolean | Whether it was removed |
-| `deleted` | boolean | Whether it was deleted |
-| `sent` | boolean | Whether the text was sent |
-| `token` | json | Hardware token \(tokenId, type, serial, users, admins\) |
-| `tokens` | json | Hardware tokens \(tokenId, type, serial, users, admins\) |
-| `resynced` | boolean | Whether the token was resynchronized |
-| `credentials` | json | Security keys \(webauthnKey, name, label, dateAdded, dateLastUsed, registeredAs, userVerificationCapable, backupEligible, user, adminId\) |
-| `authenticators` | json | Desktop authenticators \(dakey, deviceName, osFamily, duoDesktopVersion\) |
-| `endpoints` | json | Endpoints \(same fields as endpoint\) |
-| `endpoint` | json | Endpoint \(epkey, deviceName, username, email, type, model, osFamily, osVersion, osSoftwareStatus, trustedEndpoint, diskEncryptionStatus, firewallStatus, passwordStatus, duoDesktopVersion, lastUpdated, browsers, securityAgents\) |
-| `registeredDevices` | json | Registered devices \(compkey, deviceName, deviceOs, identifier, users\) |
-| `blocked` | json | Keys of the devices blocked |
-| `unblocked` | boolean | Whether the devices were unblocked |
-| `applications` | json | Applications \(same fields as application\) |
-| `application` | json | Application \(integrationKey, name, type, notes, userAccess, groupsAllowed, policyKey, sensitivityLevel, complianceRequirements, networksForApiAccess, selfServiceAllowed, permissions\) |
-| `policies` | json | Policies \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
-| `policy` | json | Policy \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
-| `sections` | json | Effective settings by section |
-| `sourcePolicies` | json | Policies combined \(policyKey, name, type\) |
-| `admins` | json | Administrators \(same fields as admin\) |
-| `admin` | json | Administrator \(adminId, name, email, phone, role, status, created, lastLogin, lastDirectorySync, passwordChangeRequired, restrictedByAdminUnits, adminUnits\) |
-| `edition` | string | Duo edition |
-| `userCount` | number | Users |
-| `userPendingDeletionCount` | number | Users in the trash |
-| `licensedUserCount` | number | User licenses |
-| `adminCount` | number | Administrators |
-| `integrationCount` | number | Applications |
-| `telephonyCreditsRemaining` | number | Telephony credits left |
-| `events` | json | Log events |
-| `inquiryId` | string | Identity verification ID |
-| `flowType` | string | web or mobile |
-| `expiresAt` | string | When the verification expires |
-| `updatedAt` | string | Last update |
-| `identifier` | string | Username the person entered at verify.duo.com \(web flow only\) |
-| `canceled` | boolean | Whether the verification was canceled |
-| `tokenId` | string | Hardware token ID |
-| `webauthnKey` | string | Security key ID |
-| `dakey` | string | Desktop authenticator key |
-| `nextOffset` | any | Next page: a number for lists, a string for logs, or null on the last page |
-| `totalObjects` | number | Total matching records |
 
 </ReferenceDetails>
 
@@ -313,6 +168,7 @@ Read the answer to a verification push. Duo keeps it for 120 seconds after sendi
 
 | Parameter | Type | Description |
 | --------- | ---- | ----------- |
+| `verified` | boolean | True only when the person really approved. False for a denial, a timeout, a skip or bypass, and anything Duo reports that is not a clear approval |
 | `result` | string | Result from Duo |
 | `pushId` | string | Push ID |
 

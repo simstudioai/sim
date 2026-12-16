@@ -1254,6 +1254,34 @@ export const BambooHRBlockMeta = {
       category: 'operations',
       tags: ['hr', 'sync'],
     },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR time off approval helper',
+      prompt:
+        'Build a scheduled daily workflow that lists pending BambooHR time off requests, checks each employee balance and who else is out on those dates, and sends the manager a summary with a recommendation by email.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['gmail'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR applicant screening',
+      prompt:
+        'Create a scheduled workflow that lists new BambooHR job applications, compares each one with the job opening, and adds a comment to the application with a short fit summary for the recruiter.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR employee document filing',
+      prompt:
+        'Build a workflow that takes a signed document and an employee name, finds the employee in BambooHR, uploads the document to the right section of their employee files, and confirms where it was saved.',
+      modules: ['files', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'automation'],
+    },
   ],
   skills: [
     {

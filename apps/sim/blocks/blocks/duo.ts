@@ -1785,6 +1785,35 @@ export const DuoBlockMeta = {
       tags: ['hr', 'enterprise'],
       alsoIntegrations: ['jira'],
     },
+    {
+      icon: DuoIcon,
+      title: 'Duo help desk caller check',
+      prompt:
+        'Create a workflow that takes a caller username, sends them a Duo verification push, checks the result, and records whether the caller was verified in a Jira ticket before the help desk continues.',
+      modules: ['agent', 'workflows'],
+      category: 'support',
+      tags: ['support', 'enterprise'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo administrator access review',
+      prompt:
+        'Build a scheduled monthly workflow that lists Duo administrators with their roles and last sign-in, flags accounts that look unused, and writes the review to a compliance table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+    {
+      icon: DuoIcon,
+      title: 'Duo stale bypass code cleanup',
+      prompt:
+        'Create a scheduled weekly workflow that lists Duo bypass codes, finds the ones that never expire, and posts them with their users to the security Slack channel for review.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
   ],
   skills: [
     {
