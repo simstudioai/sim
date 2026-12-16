@@ -82,7 +82,7 @@ export const v2ListSearchSourcesContract = defineRouteContract({
   method: 'GET',
   path: collectionPath,
   params: organizationParams,
-  query: v2ListKnowledgeConnectorsQuerySchema.omit({ workspaceId: true }),
+  query: v2ListKnowledgeConnectorsQuerySchema.omit({ workspaceId: true, state: true }),
   response: { mode: 'json', schema: v2CursorListResponse(v2SearchSourceSchema) },
 })
 

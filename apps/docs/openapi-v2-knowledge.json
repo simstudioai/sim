@@ -1233,6 +1233,18 @@
             }
           },
           {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "description": "Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).",
+            "schema": {
+              "default": "live",
+              "description": "Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).",
+              "type": "string",
+              "enum": ["live", "restorable"]
+            }
+          },
+          {
             "name": "sortBy",
             "in": "query",
             "required": false,
@@ -1321,6 +1333,7 @@
                           "lastSyncDocCount": 42,
                           "nextSyncAt": "2026-06-21T14:02:11.000Z",
                           "consecutiveFailures": 0,
+                          "restorableUntil": null,
                           "createdAt": "2026-06-01T09:14:00.000Z",
                           "updatedAt": "2026-06-20T14:02:11.000Z"
                         }
@@ -1447,6 +1460,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:02:11.000Z"
                       }
@@ -1580,6 +1594,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:02:11.000Z",
                         "syncLogs": []
@@ -1711,6 +1726,7 @@
                         "lastSyncDocCount": 42,
                         "nextSyncAt": "2026-06-21T14:02:11.000Z",
                         "consecutiveFailures": 0,
+                        "restorableUntil": null,
                         "createdAt": "2026-06-01T09:14:00.000Z",
                         "updatedAt": "2026-06-20T14:03:00.000Z"
                       }
@@ -7256,6 +7272,19 @@
             "maximum": 9007199254740991,
             "description": "Number of consecutive synchronization failures."
           },
+          "restorableUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7283,6 +7312,7 @@
           "lastSyncDocCount",
           "nextSyncAt",
           "consecutiveFailures",
+          "restorableUntil",
           "createdAt",
           "updatedAt"
         ],
@@ -7335,6 +7365,7 @@
                 "lastSyncDocCount": 42,
                 "nextSyncAt": "2026-06-21T14:02:11.000Z",
                 "consecutiveFailures": 0,
+                "restorableUntil": null,
                 "createdAt": "2026-06-01T09:14:00.000Z",
                 "updatedAt": "2026-06-20T14:02:11.000Z"
               }
@@ -7373,6 +7404,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:02:11.000Z"
             }
@@ -7654,6 +7686,19 @@
             "maximum": 9007199254740991,
             "description": "Number of consecutive synchronization failures."
           },
+          "restorableUntil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -7688,6 +7733,7 @@
           "lastSyncDocCount",
           "nextSyncAt",
           "consecutiveFailures",
+          "restorableUntil",
           "createdAt",
           "updatedAt",
           "syncLogs"
@@ -7726,6 +7772,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:02:11.000Z",
               "syncLogs": []
@@ -7763,6 +7810,7 @@
               "lastSyncDocCount": 42,
               "nextSyncAt": "2026-06-21T14:02:11.000Z",
               "consecutiveFailures": 0,
+              "restorableUntil": null,
               "createdAt": "2026-06-01T09:14:00.000Z",
               "updatedAt": "2026-06-20T14:03:00.000Z"
             }

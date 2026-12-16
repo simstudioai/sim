@@ -192,7 +192,9 @@ describe('disconnecting a source under a document retention policy', () => {
       principal,
       input: { knowledgeBaseId: ids.knowledgeBaseId, state: 'restorable' },
     })
-    expect(restorable.connectors.map((connector) => connector.id)).toEqual([ids.connectorId])
+    expect(
+      restorable.connectors.map(({ id, restorableUntil }) => ({ id, restorableUntil }))
+    ).toEqual([{ id: ids.connectorId, restorableUntil: row.restorableUntil }])
     const live = await listKnowledgeConnectors.execute({
       principal,
       input: { knowledgeBaseId: ids.knowledgeBaseId },
@@ -442,8 +444,7 @@ describe('a restore racing the expiry of the same source', () => {
     const holderPid = await locked.promise
     /** Waits until `count` sessions queue behind the holder, directly or behind another waiter. */
     const waitForWaiters = async (count: number) => {
-      const deadline = Date.now() + 10_000
-      while (Date.now() < deadline) {
+      for (let attempt = 0; attempt < 1_000; attempt++) {
         const queued = new Set<number>()
         let frontier = [holderPid]
         while (frontier.length > 0) {
@@ -471,18 +472,28 @@ describe('a restore racing the expiry of the same source', () => {
       detachedConnectorDocumentRetentionHours: SEVEN_DAYS_HOURS,
     })
     await deleteKnowledgeConnector.execute({ principal, input: target })
-    const deadline = new Date(Date.now() + 500)
+    const deadline = new Date(Date.now() + 60 * 60 * 1000)
     await setDeadline(ids, deadline)
 
+    /**
+     * The restore takes its request time before the deadline and the expiry its snapshot after it.
+     * Only `Date` is faked, so the clock moves exactly when the test moves it while database waits
+     * and timers keep running for real.
+     */
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() })
     let restore: Promise<unknown> = Promise.resolve()
     let expiry: Promise<unknown> = Promise.resolve()
-    await withConnectorLocked(ids, async (waitForWaiters) => {
-      restore = settle(restoreKnowledgeConnector.execute({ principal, input: target }))
-      await waitForWaiters(1)
-      await sleep(Math.max(0, deadline.getTime() - Date.now() + 50))
-      expiry = expireRestorableConnectors()
-      await waitForWaiters(2)
-    })
+    try {
+      await withConnectorLocked(ids, async (waitForWaiters) => {
+        restore = settle(restoreKnowledgeConnector.execute({ principal, input: target }))
+        await waitForWaiters(1)
+        vi.setSystemTime(deadline.getTime() + 1000)
+        expiry = expireRestorableConnectors()
+        await waitForWaiters(2)
+      })
+    } finally {
+      vi.useRealTimers()
+    }
     expect(await restore).toBe('fulfilled')
     await expiry
 

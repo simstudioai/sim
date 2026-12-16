@@ -1804,6 +1804,11 @@ export const v2KnowledgeConnectorSchema = z
       .int()
       .nonnegative()
       .describe('Number of consecutive synchronization failures.'),
+    restorableUntil: v2TimestampSchema
+      .nullable()
+      .describe(
+        "For a connector deleted while the organization's retention policy held its documents: when they are deleted unless it is restored first. Null for a connected connector."
+      ),
     createdAt: v2TimestampSchema.describe('Time the connector was created.'),
     updatedAt: v2TimestampSchema.describe('Time the connector was last updated.'),
   })
@@ -1900,6 +1905,13 @@ const v2KnowledgeConnectorSortFields = ['connectorType', 'createdAt', 'updatedAt
 
 export const v2ListKnowledgeConnectorsQuerySchema = v2KnowledgeConnectorWorkspaceQuerySchema
   .extend({
+    state: z
+      .enum(['live', 'restorable'])
+      .optional()
+      .default('live')
+      .describe(
+        'Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).'
+      ),
     ...v2SortFields(v2KnowledgeConnectorSortFields, {
       sortBy: 'createdAt',
       sortOrder: 'desc',

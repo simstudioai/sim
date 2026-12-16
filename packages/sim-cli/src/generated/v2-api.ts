@@ -3645,6 +3645,7 @@ type CreateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -8369,6 +8370,7 @@ type GetKnowledgeConnectorResponseRef1 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
   syncLogs: Array<GetKnowledgeConnectorResponseRef0>
@@ -12754,6 +12756,7 @@ export type ListKnowledgeConnectorsParams = {
 
 export type ListKnowledgeConnectorsQuery = {
   workspaceId: string
+  state?: 'live' | 'restorable'
   sortBy?: 'connectorType' | 'createdAt' | 'updatedAt'
   sortOrder?: 'asc' | 'desc'
   limit?: number
@@ -12774,6 +12777,7 @@ type ListKnowledgeConnectorsResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -20509,6 +20513,7 @@ type UpdateKnowledgeConnectorResponseRef0 = {
   lastSyncDocCount: number | null
   nextSyncAt: string | null
   consecutiveFailures: number
+  restorableUntil: string | null
   createdAt: string
   updatedAt: string
 }
@@ -27479,6 +27484,13 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe: 'Workspace that owns the knowledge base.',
+      },
+      state: {
+        kind: 'enum',
+        values: ['live', 'restorable'] as const,
+        default: 'live',
+        describe:
+          'Which connectors to list: connected ones (`live`), or deleted ones whose documents can still be restored (`restorable`).',
       },
       sortBy: {
         kind: 'enum',

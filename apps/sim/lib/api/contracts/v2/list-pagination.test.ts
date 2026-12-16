@@ -294,7 +294,12 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
   ],
   'GET /api/v2/knowledge': ['workspaceId', 'scope', 'folderPath', 'search', 'sortBy', 'sortOrder'],
   'GET /api/v2/organizations/[organizationId]/search/sources': ['sortBy', 'sortOrder'],
-  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors': ['workspaceId', 'sortBy', 'sortOrder'],
+  'GET /api/v2/knowledge/[knowledgeBaseId]/connectors': [
+    'workspaceId',
+    'sortBy',
+    'sortOrder',
+    'state',
+  ],
   'GET /api/v2/knowledge/[knowledgeBaseId]/connectors/[connectorId]/documents': [
     'workspaceId',
     'includeExcluded',
