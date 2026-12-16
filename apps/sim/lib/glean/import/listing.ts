@@ -13,10 +13,14 @@ import {
   searchFilter,
   textKey,
 } from '@/lib/api/list-query'
-import { itemFailed, itemMatches, itemRetryable } from '@/lib/glean/import/conditions'
+import {
+  type GleanImportActor,
+  itemFailed,
+  itemMatches,
+  itemRetryable,
+} from '@/lib/glean/import/conditions'
 import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 const PAGE_SIZE = 50
 /** A search or a filter reads all of one person's items of a section: no index narrows either. */
@@ -63,12 +67,12 @@ export interface GleanItemsQuery {
   cursorKeys?: CursorKey[]
 }
 
-/** One page of a person's items in one section, newest first. */
+/** One page of an import's items in one section, newest first. */
 export async function listItems(
-  person: GleanImportPerson,
+  actor: GleanImportActor,
   { section, filter, search, cursorKeys }: GleanItemsQuery
 ) {
-  const own = await readImport(person)
+  const own = await readImport(actor)
   if (!own) return { data: [], nextCursorKeys: null }
   const rows = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT set_config('statement_timeout', ${String(LIST_TIMEOUT_MS)}, true)`)

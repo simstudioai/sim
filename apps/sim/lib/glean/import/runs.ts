@@ -1,15 +1,23 @@
 import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
+import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, desc, eq, exists, inArray, or, type SQL, sql } from 'drizzle-orm'
-import { OrganizationMembershipNotFoundError } from '@/lib/core/application/organization-authorization'
+import { and, asc, desc, eq, inArray, ne, or, type SQL, sql } from 'drizzle-orm'
+import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import {
+  OrganizationMembershipNotFoundError,
+  requireOrganizationSubjectMembership,
+} from '@/lib/core/application/organization-authorization'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { enqueueOutboxEvents } from '@/lib/core/outbox/service'
 import type { DbTransaction } from '@/lib/db/types'
 import {
+  type GleanImportActor,
   IMPORT_SOURCE,
   itemFailed,
   itemHasObject,
+  itemLive,
   itemMayBeRetried,
   itemPending,
   itemRetryable,
@@ -32,7 +40,7 @@ import {
 import { nextRunAfter, SIGN_IN_RECHECK_MINUTES } from '@/lib/glean/import/schedule'
 import { type GleanImportSettingsRow, holdSettings, turnOff } from '@/lib/glean/import/settings'
 import { GleanRunStoppedError } from '@/lib/glean/import/source'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { type GleanItemTick, tickItems } from '@/lib/glean/import/ticking'
 import { holdMembership } from '@/lib/meetings/access'
 
 /** A run whose worker has not been heard from for this long is taken over. */
@@ -46,6 +54,8 @@ export type GleanRunError =
   | 'not_signed_in'
   | 'needs_reauth'
   | 'different_glean_person'
+  | 'different_glean_host'
+  | 'not_an_admin'
   | 'glean_unavailable'
   | 'stalled'
 
@@ -57,39 +67,59 @@ export class GleanRunLostError extends GleanRunStoppedError {
   }
 }
 
+/** Who started the organization's run is no longer an admin, so nothing more of it may be written. */
+export class GleanAdminLostError extends GleanRunStoppedError {
+  constructor() {
+    super('The run has no admin any more')
+    this.name = 'GleanAdminLostError'
+  }
+}
+
 /** One worker's hold on a run. Every write it makes checks that the hold still stands. */
 export interface GleanRunLease {
   runId: string
   importId: string
   lease: number
-  person: GleanImportPerson
+  /** For the organization's import, the admin who started the run. */
+  person: GleanImportActor
   trigger: GleanImportRunTrigger
 }
 
+/** Holds the membership that lets the actor change the import: an admin's for the organization's. */
+export async function holdActor(tx: DbTransaction, actor: GleanImportActor): Promise<void> {
+  if (actor.scope !== 'organization') return holdMembership(tx, actor)
+  const { userId, organizationId } = actor
+  await requireOrganizationSubjectMembership(userId, organizationId, 'admin', 'none', undefined, {
+    executor: tx,
+    forShare: true,
+  })
+}
+
 /**
- * The person's import, created if this is the first that is heard of them, and locked, with the
+ * The actor's import, created if this is the first that is heard of it, and locked, with the
  * settings held. Refused while the organization has importing turned off.
  */
 export async function lockImport(
   tx: DbTransaction,
-  person: GleanImportPerson,
+  actor: GleanImportActor,
   now: Date
 ): Promise<{ settings: GleanImportSettingsRow; row: GleanImportRow }> {
-  const settings = await holdSettings(tx, person.organizationId)
+  const { organizationId, userId, scope } = actor
+  const settings = await holdSettings(tx, organizationId)
   if (!settings?.enabled) throw turnedOff()
-  await holdMembership(tx, person)
+  await holdActor(tx, actor)
   await tx
     .insert(sourceImport)
     .values({
       id: generateId(),
-      organizationId: person.organizationId,
-      userId: person.userId,
+      organizationId,
       source: IMPORT_SOURCE,
+      ...(scope === 'organization' ? { scope, keepImporting: false } : { userId }),
       createdAt: now,
       updatedAt: now,
     })
     .onConflictDoNothing()
-  const [row] = await tx.select().from(sourceImport).where(ownImport(person)).for('update')
+  const [row] = await tx.select().from(sourceImport).where(ownImport(actor)).for('update')
   if (row.ownerLeftAt !== null) {
     /** They came back, so what was recorded of them is no longer to be deleted. */
     await tx.update(sourceImport).set({ ownerLeftAt: null }).where(eq(sourceImport.id, row.id))
@@ -97,8 +127,8 @@ export async function lockImport(
   return { settings, row }
 }
 
-export async function readImport(person: GleanImportPerson): Promise<GleanImportRow | null> {
-  const [row] = await db.select().from(sourceImport).where(ownImport(person))
+export async function readImport(actor: GleanImportActor): Promise<GleanImportRow | null> {
+  const [row] = await db.select().from(sourceImport).where(ownImport(actor))
   return row ?? null
 }
 
@@ -112,7 +142,17 @@ export async function readLatestRun(importId: string): Promise<GleanImportRunRow
   return row ?? null
 }
 
-/** Makes items due again that a retry may help: the named ones, or all of the person's that may do better now. */
+/** The items a retry is for: the named ones, or all that may do better now. */
+const toRetry = (itemIds: string[] | undefined) =>
+  itemIds
+    ? and(
+        inArray(sourceImportItem.id, itemIds),
+        eq(sourceImportItem.selected, true),
+        itemMayBeRetried
+      )
+    : itemRetryable
+
+/** Makes items due again that a retry may help. */
 async function reopenForRetry(
   tx: DbTransaction,
   importId: string,
@@ -122,28 +162,152 @@ async function reopenForRetry(
   await tx
     .update(sourceImportItem)
     .set({ handledVersionKey: null, attempts: 0, updatedAt: now })
-    .where(
-      and(
-        eq(sourceImportItem.importId, importId),
-        itemIds
-          ? and(
-              inArray(sourceImportItem.id, itemIds),
-              eq(sourceImportItem.selected, true),
-              itemMayBeRetried
-            )
-          : itemRetryable
-      )
-    )
+    .where(and(eq(sourceImportItem.importId, importId), toRetry(itemIds)))
 }
 
-/** Starts a run for a person, or answers with the one already going. */
+/**
+ * The run's progress with these changes. What an admin confirmed is stored with it and is kept as
+ * it is: it can be long, and no worker has a reason to read it or send it back.
+ */
+function progressWith(held: GleanImportActor, progress: GleanRunProgress): GleanRunProgress | SQL {
+  if (held.scope !== 'organization') return progress
+  return sql`${JSON.stringify(progress)}::jsonb || jsonb_strip_nulls(jsonb_build_object('confirmedIds', ${sourceImportRun.progress} -> 'confirmedIds'))`
+}
+
+/** Whether the item is one the admin confirmed when they started this run. */
+const isConfirmed = ({ runId }: Pick<GleanRunLease, 'runId'>) =>
+  sql<boolean>`${sourceImportItem.id} IN (SELECT jsonb_array_elements_text(${sourceImportRun.progress} -> 'confirmedIds') FROM ${sourceImportRun} WHERE ${sourceImportRun.id} = ${runId})`
+
+/**
+ * An item the run still has to deal with. A person's follows their ticks as they change. The
+ * organization's follows what its admin confirmed and nothing ticked or found since.
+ */
+export function itemDue(held: GleanRunLease): SQL | undefined {
+  if (held.person.scope !== 'organization') return itemPending
+  return and(isConfirmed(held), itemStillDue(held))
+}
+
+/**
+ * The same of an item taken from the queue a moment ago. It is not looked for again among those
+ * confirmed, which never change and can be thousands.
+ */
+export function itemStillDue(held: GleanRunLease): SQL | undefined {
+  if (held.person.scope !== 'organization') return itemPending
+  return and(
+    itemLive,
+    sql`${sourceImportItem.handledVersionKey} IS DISTINCT FROM ${sourceImportItem.versionKey}`
+  )
+}
+
+/** Saves what the organization's run may write, while ticking and listing wait for the import. */
+async function confirmItems(
+  tx: DbTransaction,
+  run: { id: string; importId: string },
+  wanted: SQL | undefined
+): Promise<void> {
+  const ids = tx
+    .select({ ids: sql`coalesce(jsonb_agg(${sourceImportItem.id}), '[]'::jsonb)` })
+    .from(sourceImportItem)
+    .where(and(eq(sourceImportItem.importId, run.importId), wanted))
+  await tx
+    .update(sourceImportRun)
+    .set({
+      progress: sql`${sourceImportRun.progress} || jsonb_build_object('confirmedIds', (${ids}))`,
+    })
+    .where(eq(sourceImportRun.id, run.id))
+}
+
+/** Whether they are an admin. In a transaction their role then stays as it is until it ends. */
+const isAdmin = async (
+  organizationId: string,
+  userId: string | null,
+  tx?: DbTransaction
+): Promise<boolean> =>
+  userId !== null &&
+  isOrgAdminRole(
+    await readOrganizationRole(userId, organizationId, {
+      executor: tx ?? db,
+      lock: tx && 'share',
+    })
+  )
+
+/**
+ * Ends the organization's unfinished run if whoever started it is no longer an admin, so that it
+ * does not keep another admin from starting one. Roles cannot change while it is decided. It locks
+ * the run and not the import, which its worker takes in that order.
+ */
+async function endRunWithoutAdmin(actor: GleanImportActor): Promise<void> {
+  const { organizationId } = actor
+  const [seen] = await db
+    .select({ id: sourceImportRun.id, startedBy: sourceImportRun.startedBy })
+    .from(sourceImportRun)
+    .innerJoin(sourceImport, eq(sourceImport.id, sourceImportRun.importId))
+    .where(and(ownImport(actor), runUnfinished))
+  if (!seen || (await isAdmin(organizationId, seen.startedBy))) return
+  await db.transaction(async (tx) => {
+    const settings = await holdSettings(tx, organizationId)
+    if (!settings) return
+    await acquireSharedOrganizationMutationLock(tx, organizationId)
+    if (await isAdmin(organizationId, seen.startedBy, tx)) return
+    const [run] = await tx
+      .select()
+      .from(sourceImportRun)
+      .where(and(eq(sourceImportRun.id, seen.id), runUnfinished))
+      .for('update')
+    if (!run) return
+    const trigger = run.trigger as GleanImportRunTrigger
+    await endRun(
+      tx,
+      { runId: run.id, importId: run.importId, trigger, person: actor },
+      'not_an_admin',
+      { settings, now: new Date() }
+    )
+  })
+}
+
+/**
+ * Refuses a confirmation of anything but what was listed last, and in full. A run lists first
+ * unless it is a retry, so the last other one says which listing that is.
+ */
+async function requireLastListing(
+  tx: DbTransaction,
+  importId: string,
+  listing: string
+): Promise<void> {
+  const [last] = await tx
+    .select({ id: sourceImportRun.id, status: sourceImportRun.status })
+    .from(sourceImportRun)
+    .where(and(eq(sourceImportRun.importId, importId), ne(sourceImportRun.trigger, 'retry')))
+    .orderBy(desc(sourceImportRun.createdAt), desc(sourceImportRun.id))
+    .limit(1)
+  if (last?.id !== listing || last.status !== 'completed') {
+    throw new OrchestrationError('conflict', 'Glean has been looked at again since')
+  }
+}
+
+interface StartOptions {
+  /** What a retry is for; everything that may do better now, unless given. */
+  itemIds?: string[]
+  /** Ticks to save with the start, so that nothing is changed unless it starts. */
+  items?: GleanItemTick[]
+  /** The run whose listing was looked at; the start is refused once there is a later one. */
+  listing?: string
+  now?: Date
+}
+
+/**
+ * Starts a run of the actor's import, or answers with the one already going. An import of the
+ * organization's is refused instead while one is: that run does not bring what was just confirmed.
+ */
 export async function startRun(
-  person: GleanImportPerson,
+  actor: GleanImportActor,
   trigger: GleanImportRunTrigger,
-  { itemIds, now = new Date() }: { itemIds?: string[]; now?: Date } = {}
+  { itemIds, items = [], listing, now = new Date() }: StartOptions = {}
 ): Promise<{ run: GleanImportRunRow; started: boolean }> {
+  const ofOrganization = actor.scope === 'organization'
+  if (ofOrganization) await endRunWithoutAdmin(actor)
   return db.transaction(async (tx) => {
-    const { settings, row } = await lockImport(tx, person, now)
+    const { settings, row } = await lockImport(tx, actor, now)
     if (trigger === 'scheduled') {
       /** Found due before this lock: turned off since, or another sweep has started it. */
       const due = row.keepImporting && row.nextRunAt !== null && row.nextRunAt <= now
@@ -153,7 +317,13 @@ export async function startRun(
       .select()
       .from(sourceImportRun)
       .where(and(eq(sourceImportRun.importId, row.id), runUnfinished))
+    const confirms = ofOrganization && trigger !== 'preview'
+    if (unfinished && confirms) {
+      throw new OrchestrationError('conflict', 'An import is already under way')
+    }
     if (unfinished) return { run: unfinished, started: false }
+    if (listing !== undefined) await requireLastListing(tx, row.id, listing)
+    await tickItems(tx, row.id, items, now)
     if (trigger === 'retry') await reopenForRetry(tx, row.id, itemIds, now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
@@ -168,11 +338,16 @@ export async function startRun(
         id: generateId(),
         importId: row.id,
         trigger,
+        startedBy: trigger === 'scheduled' ? null : actor.userId,
         progress: itemIds ? { retryIds: itemIds } : {},
         heartbeatAt: now,
         createdAt: now,
       })
       .returning()
+    if (confirms) {
+      const ticked = and(eq(sourceImportItem.selected, true), itemLive)
+      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : ticked)
+    }
     return { run, started: true }
   })
 }
@@ -186,13 +361,24 @@ export async function claimRun(
 ): Promise<{ lease: GleanRunLease; progress: GleanRunProgress } | null> {
   return db.transaction(async (tx) => {
     const now = new Date()
-    const [person] = await tx
-      .select({ organizationId: sourceImport.organizationId, userId: sourceImport.userId })
+    const [found] = await tx
+      .select({
+        organizationId: sourceImport.organizationId,
+        scope: sourceImport.scope,
+        userId: sourceImport.userId,
+        startedBy: sourceImportRun.startedBy,
+      })
       .from(sourceImportRun)
       .innerJoin(sourceImport, eq(sourceImport.id, sourceImportRun.importId))
       .where(and(eq(sourceImportRun.id, runId), eq(sourceImport.source, IMPORT_SOURCE)))
-    const settings = person && (await holdSettings(tx, person.organizationId))
+    const settings = found && (await holdSettings(tx, found.organizationId))
     if (!settings?.enabled) return null
+    const { organizationId } = found
+    const ofOrganization = found.scope === 'organization'
+    const userId = ofOrganization ? found.startedBy : found.userId
+    /** So that a role given back meanwhile counts. */
+    if (ofOrganization) await acquireSharedOrganizationMutationLock(tx, organizationId)
+    const mayRun = !ofOrganization || (await isAdmin(organizationId, userId, tx))
     const [run] = await tx
       .select()
       .from(sourceImportRun)
@@ -205,15 +391,16 @@ export async function claimRun(
     const progress = readProgress(run.progress)
     if (progress.resumeAt && new Date(progress.resumeAt) > now) return null
 
-    if (progress.claims >= MAX_IDLE_CLAIMS) {
-      await endRun(
-        tx,
-        { runId, importId: run.importId, trigger: run.trigger as GleanImportRunTrigger },
-        'stalled',
-        { settings, now }
-      )
+    const trigger = run.trigger as GleanImportRunTrigger
+    const { importId } = run
+    const scope = ofOrganization ? 'organization' : undefined
+    const stalled = progress.claims >= MAX_IDLE_CLAIMS
+    if (stalled || !mayRun || userId === null) {
+      const error = stalled ? 'stalled' : 'not_an_admin'
+      await endRun(tx, { runId, importId, trigger, person: { scope } }, error, { settings, now })
       return null
     }
+    const person: GleanImportActor = { organizationId, userId, scope }
     const claimed = { ...progress, claims: progress.claims + 1, resumeAt: undefined }
     const lease = run.lease + 1
     await tx
@@ -221,51 +408,62 @@ export async function claimRun(
       .set({
         status: 'running',
         lease,
-        progress: claimed,
+        progress: progressWith(person, claimed),
         heartbeatAt: now,
         startedAt: run.startedAt ?? now,
       })
       .where(eq(sourceImportRun.id, runId))
     return {
-      lease: {
-        runId,
-        importId: run.importId,
-        lease,
-        person,
-        trigger: run.trigger as GleanImportRunTrigger,
-      },
+      lease: { runId, importId, lease, person, trigger },
       progress: claimed,
     }
   })
 }
 
-/** The same question inside a statement that takes no lock, for what does no harm a moment late. */
-export function stillHeld({ runId, lease }: GleanRunLease): SQL {
-  return exists(
-    db
-      .select({ id: sourceImportRun.id })
-      .from(sourceImportRun)
-      .where(
-        and(
-          eq(sourceImportRun.id, runId),
-          eq(sourceImportRun.lease, lease),
-          eq(sourceImportRun.status, 'running')
-        )
-      )
-  )
+interface RunHold {
+  /** Members the work has to find as they are, besides the one it acts as. */
+  alsoHold?: readonly string[]
+  /** For ending a run, or handing it back, which takes no one's authority. */
+  letsGo?: boolean
+}
+
+/**
+ * Holds the memberships the organization's run writes under, of the admin who started it first of
+ * all. Several are taken in one order, and with the lock that whoever changes memberships takes.
+ */
+async function holdAdmin(
+  tx: DbTransaction,
+  { organizationId, userId }: GleanImportActor,
+  alsoHold: readonly string[]
+): Promise<void> {
+  const userIds = [...new Set([userId, ...alsoHold])]
+  if (userIds.length > 1) await acquireSharedOrganizationMutationLock(tx, organizationId)
+  const rows = await tx
+    .select({ userId: member.userId, role: member.role })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, userIds)))
+    .orderBy(asc(member.userId))
+    .for('share')
+  const admin = rows.find((row) => row.userId === userId)
+  if (!isOrgAdminRole(admin?.role)) throw new GleanAdminLostError()
 }
 
 /** Refuses a worker that no longer has the run, and keeps the run its own until commit. */
 async function holdRun(
   tx: DbTransaction,
   held: GleanRunLease,
-  strength: 'share' | 'update'
+  strength: 'share' | 'update',
+  { alsoHold = [], letsGo = false }: RunHold = {}
 ): Promise<void> {
-  try {
-    await holdMembership(tx, held.person)
-  } catch (error) {
-    if (error instanceof OrganizationMembershipNotFoundError) throw new GleanRunLostError()
-    throw error
+  if (held.person.scope === 'organization') {
+    if (!letsGo) await holdAdmin(tx, held.person, alsoHold)
+  } else {
+    try {
+      await holdMembership(tx, held.person)
+    } catch (error) {
+      if (error instanceof OrganizationMembershipNotFoundError) throw new GleanRunLostError()
+      throw error
+    }
   }
   const [run] = await tx
     .select({ lease: sourceImportRun.lease, status: sourceImportRun.status })
@@ -277,16 +475,17 @@ async function holdRun(
 
 /**
  * Runs `work` only if this worker still has the run, and keeps it that way until commit: turning
- * the import off, a takeover, or the person leaving waits for it. `update` is for work that saves
- * the run itself.
+ * the import off, a takeover, or the person leaving waits for it, and so does an admin's losing the
+ * role where the import is the organization's. `update` is for work that saves the run itself.
  */
 export async function withRun<T>(
   held: GleanRunLease,
   strength: 'share' | 'update',
-  work: (tx: DbTransaction) => Promise<T>
+  work: (tx: DbTransaction) => Promise<T>,
+  hold?: RunHold
 ): Promise<T> {
   return db.transaction(async (tx) => {
-    await holdRun(tx, held, strength)
+    await holdRun(tx, held, strength, hold)
     return work(tx)
   })
 }
@@ -300,7 +499,11 @@ export async function saveProgressInTx(
 ): Promise<void> {
   await tx
     .update(sourceImportRun)
-    .set({ progress: { ...progress, claims: 0 }, heartbeatAt: new Date(), ...values })
+    .set({
+      progress: progressWith(held.person, { ...progress, claims: 0 }),
+      heartbeatAt: new Date(),
+      ...values,
+    })
     .where(eq(sourceImportRun.id, held.runId))
 }
 
@@ -315,7 +518,11 @@ async function countRun(
     .select({
       section: sourceImportItem.section,
       found: sql<number>`count(*)::int`,
-      selected: tally(eq(sourceImportItem.selected, true)),
+      selected: tally(
+        held.person.scope === 'organization'
+          ? isConfirmed(held)
+          : eq(sourceImportItem.selected, true)
+      ),
       imported: tally(and(settled, itemUpToDate)),
       skipped: tally(and(settled, eq(sourceImportItem.status, 'skipped'))),
       waiting: tally(and(settled, itemWaiting)),
@@ -325,7 +532,7 @@ async function countRun(
     .where(
       and(
         eq(sourceImportItem.importId, held.importId),
-        sql`(${sourceImportItem.lastSeenRunId} = ${held.runId} OR ${settled} OR ${itemPending})`
+        sql`(${sourceImportItem.lastSeenRunId} = ${held.runId} OR ${settled} OR ${itemDue(held)})`
       )
     )
     .groupBy(sourceImportItem.section)
@@ -361,31 +568,37 @@ export async function handBackRun(
   progress: GleanRunProgress,
   resumeAt?: Date
 ): Promise<void> {
-  await withRun(held, 'update', async (tx) =>
-    saveProgressInTx(
-      tx,
-      held,
-      { ...progress, resumeAt: resumeAt?.toISOString() },
-      { status: 'queued', counts: await countRun(tx, held, progress) }
-    )
+  await withRun(
+    held,
+    'update',
+    async (tx) =>
+      saveProgressInTx(
+        tx,
+        held,
+        { ...progress, resumeAt: resumeAt?.toISOString() },
+        { status: 'queued', counts: await countRun(tx, held, progress) }
+      ),
+    { letsGo: true }
   )
 }
 
-/**
- * What a person has from an import so far, for the overviews that do not read the items. Anything
- * at all makes them someone who has imported. The caller has the import locked.
- */
-async function totalsOf(tx: DbTransaction, importId: string, now: Date, finished = false) {
+/** What an import has brought so far, for the overviews that do not read the items. */
+async function totalsOf(tx: DbTransaction, importId: string) {
   const [totals] = await tx
     .select({ importedCount: tally(itemHasObject), failedCount: tally(itemFailed) })
     .from(sourceImportItem)
     .where(eq(sourceImportItem.importId, importId))
+  return totals
+}
+
+/** The same of a person's. Anything at all makes them someone who has imported. */
+async function totalsOfPerson(tx: DbTransaction, importId: string, now: Date, finished = false) {
+  const totals = await totalsOf(tx, importId)
+  if (!finished && totals.importedCount === 0) return totals
   const { firstImportedAt } = sourceImport
   return {
     ...totals,
-    ...((finished || totals.importedCount > 0) && {
-      firstImportedAt: sql`coalesce(${firstImportedAt}, ${sql.param(now, firstImportedAt)})`,
-    }),
+    firstImportedAt: sql`coalesce(${firstImportedAt}, ${sql.param(now, firstImportedAt)})`,
   }
 }
 
@@ -397,7 +610,9 @@ async function totalsOf(tx: DbTransaction, importId: string, now: Date, finished
  */
 async function endRun(
   tx: DbTransaction,
-  run: Pick<GleanRunLease, 'runId' | 'importId' | 'trigger'>,
+  run: Pick<GleanRunLease, 'runId' | 'importId' | 'trigger'> & {
+    person: Pick<GleanImportActor, 'scope'>
+  },
   error: GleanRunError | null,
   {
     settings,
@@ -409,6 +624,19 @@ async function endRun(
     .update(sourceImportRun)
     .set({ status: error ? 'failed' : 'completed', error, heartbeatAt: now, completedAt: now })
     .where(eq(sourceImportRun.id, run.runId))
+  if (run.person.scope === 'organization') {
+    if (run.trigger === 'preview') return
+    /** Nobody is reminded of it, and only an admin starts the next one. */
+    await tx
+      .update(sourceImport)
+      .set({
+        ...(await totalsOf(tx, run.importId)),
+        ...(finished && { lastRunCompletedAt: now }),
+        updatedAt: now,
+      })
+      .where(eq(sourceImport.id, run.importId))
+    return
+  }
   const signIn = error === 'not_signed_in' || error === 'needs_reauth'
   if (run.trigger === 'preview' && !signIn) return
   const [row] = await tx
@@ -424,7 +652,7 @@ async function endRun(
     await tx.update(sourceImport).set(told).where(eq(sourceImport.id, run.importId))
     return
   }
-  const totals = await totalsOf(tx, run.importId, now, finished)
+  const totals = await totalsOfPerson(tx, run.importId, now, finished)
   /** After a lost sign-in it is tried again the same day, so reconnecting is all there is to do. */
   const next = nextRunAfter(now, signIn ? SIGN_IN_RECHECK_MINUTES : settings.syncIntervalMinutes)
   await tx
@@ -447,7 +675,7 @@ async function endHeldRun(
   await db.transaction(async (tx) => {
     const settings = await holdSettings(tx, held.person.organizationId)
     if (!settings) throw new GleanRunLostError()
-    await holdRun(tx, held, 'update')
+    await holdRun(tx, held, 'update', { letsGo: true })
     await end(tx, settings)
   })
 }
@@ -457,7 +685,11 @@ export async function finishRun(held: GleanRunLease, progress: GleanRunProgress)
   await endHeldRun(held, async (tx, settings) => {
     await saveProgressInTx(tx, held, progress, { counts: await countRun(tx, held, progress) })
     const error = progress.unlisted.length > 0 ? 'glean_unavailable' : null
-    await endRun(tx, held, error, { settings, now: new Date(), finished: true })
+    await endRun(tx, held, error, {
+      settings,
+      now: new Date(),
+      finished: true,
+    })
   })
 }
 
@@ -473,7 +705,7 @@ export async function failRun(held: GleanRunLease, error: GleanRunError): Promis
  */
 export async function cancelOwnRun(
   tx: DbTransaction,
-  person: GleanImportPerson,
+  person: GleanImportActor,
   now: Date
 ): Promise<void> {
   const [run] = await tx
@@ -499,7 +731,7 @@ export async function cancelOwnRun(
     .for('update')
   await tx
     .update(sourceImport)
-    .set({ ...(await totalsOf(tx, importId, now)), updatedAt: now })
+    .set({ ...(await totalsOfPerson(tx, importId, now)), updatedAt: now })
     .where(eq(sourceImport.id, importId))
 }
 
@@ -514,7 +746,7 @@ export async function stopForRegistration(held: GleanRunLease): Promise<void> {
   await db.transaction(async (tx) => {
     const settings = await holdSettings(tx, organizationId, 'update')
     if (!settings?.enabled) return
-    await holdRun(tx, held, 'update')
+    await holdRun(tx, held, 'update', { letsGo: true })
     await turnOff(tx, organizationId)
     const admins = await tx
       .select({ userId: member.userId })

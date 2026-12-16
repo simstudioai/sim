@@ -5,20 +5,29 @@ import {
   sourceImportChoice,
   sourceImportItem,
 } from '@sim/db/schema'
-import { and, eq, inArray, ne, sql } from 'drizzle-orm'
+import { and, eq, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { askedToImport, ownImport, tally } from '@/lib/glean/import/conditions'
+import {
+  askedToImport,
+  type GleanImportActor,
+  ownImport,
+  tally,
+} from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_SECTIONS, type GleanImportSection } from '@/lib/glean/import/ledger'
-import { cancelOwnRun } from '@/lib/glean/import/runs'
+import { cancelOwnRun, holdActor } from '@/lib/glean/import/runs'
 import { nextRunAfter } from '@/lib/glean/import/schedule'
 import { holdSettings } from '@/lib/glean/import/settings'
-import { readModes, tickedWithSection, ticks } from '@/lib/glean/import/ticking'
-import type { GleanImportPerson } from '@/lib/glean/import/writer'
-import { holdMembership } from '@/lib/meetings/access'
+import {
+  type GleanItemTick,
+  readModes,
+  tickedWithSection,
+  tickItems,
+  ticks,
+} from '@/lib/glean/import/ticking'
 
 export interface GleanSelectionChange {
   sections?: { section: GleanImportSection; mode: SourceImportChoiceMode }[]
-  items?: { id: string; selected: boolean }[]
+  items?: GleanItemTick[]
   keepImporting?: boolean
 }
 
@@ -37,18 +46,22 @@ export interface GleanSelection {
  * the same lock, so an item found meanwhile starts the way the person has just said.
  */
 export async function changeSelection(
-  person: GleanImportPerson,
+  actor: GleanImportActor,
   { sections = [], items = [], keepImporting }: GleanSelectionChange
 ): Promise<GleanSelection> {
+  const { organizationId, scope } = actor
+  if (scope === 'organization' && keepImporting !== undefined) {
+    throw new OrchestrationError('validation', "The organization's import does not run by itself")
+  }
   return db.transaction(async (tx) => {
     const now = new Date()
     /** Stopping keeps runs from starting meanwhile, or one could slip past being canceled. */
     const stops = keepImporting === false
-    const settings = await holdSettings(tx, person.organizationId, stops ? 'update' : 'share')
-    await holdMembership(tx, person)
+    const settings = await holdSettings(tx, organizationId, stops ? 'update' : 'share')
+    await holdActor(tx, actor)
     /** Before the import is locked: a worker takes its run first too. */
-    if (stops) await cancelOwnRun(tx, person, now)
-    const [row] = await tx.select().from(sourceImport).where(ownImport(person)).for('update')
+    if (stops) await cancelOwnRun(tx, actor, now)
+    const [row] = await tx.select().from(sourceImport).where(ownImport(actor)).for('update')
     if (!row || !settings) {
       throw new OrchestrationError('conflict', 'Look at what is in Glean before choosing from it')
     }
@@ -73,23 +86,11 @@ export async function changeSelection(
             eq(sourceImportItem.section, section),
             ne(sourceImportItem.selected, selected),
             /** What belongs to someone else comes over only when ticked by itself. */
-            selected ? tickedWithSection() : undefined
+            selected ? tickedWithSection(scope) : undefined
           )
         )
     }
-    const unticked = new Set<string>()
-    for (const selected of [true, false]) {
-      const ids = items.filter((item) => item.selected === selected).map(({ id }) => id)
-      if (ids.length === 0) continue
-      const changed = await tx
-        .update(sourceImportItem)
-        .set({ selected, updatedAt: now })
-        .where(
-          and(inImport, inArray(sourceImportItem.id, ids), ne(sourceImportItem.selected, selected))
-        )
-        .returning({ section: sourceImportItem.section })
-      if (!selected) for (const { section } of changed) unticked.add(section)
-    }
+    const unticked = await tickItems(tx, row.id, items, now)
     if (keepImporting !== undefined && keepImporting !== row.keepImporting) {
       await tx
         .update(sourceImport)
@@ -112,10 +113,14 @@ export async function changeSelection(
       .where(inImport)
       .groupBy(sourceImportItem.section)
     const countOf = new Map(counts.map((count) => [count.section, count]))
-    /** Nothing is left ticked, so nothing new is wanted either, unless the person just said so. */
+    /**
+     * Nothing is left ticked, so nothing new is wanted either, unless the person just said so. The
+     * organization's new items are ticked all the same: each is an admin's to leave out.
+     */
     for (const { section } of sections) unticked.delete(section)
     for (const section of unticked) {
-      if (countOf.get(section)?.selected === 0) await choose(section, 'only_selected')
+      const none = countOf.get(section)?.selected === 0
+      if (none && scope !== 'organization') await choose(section, 'only_selected')
     }
     const modeOf = await readModes(tx, row.id)
     return {

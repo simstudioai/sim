@@ -18,6 +18,7 @@ import {
   claimRun,
   failRun,
   finishRun,
+  GleanAdminLostError,
   type GleanRunError,
   type GleanRunLease,
   GleanRunLostError,
@@ -105,7 +106,9 @@ class Slice {
   ) {}
 
   async work(): Promise<void> {
-    for (const kindImport of gleanImportWiring.kinds) {
+    const { kinds, organizationKinds } = gleanImportWiring
+    const ofOrganization = this.held.person.scope === 'organization'
+    for (const kindImport of ofOrganization ? organizationKinds : kinds) {
       const { kind } = kindImport
       if (this.progress.done.includes(kind)) continue
       const available = await kindImport.isAvailable(this.held.person.organizationId)
@@ -277,26 +280,39 @@ class Slice {
 }
 
 /**
- * Notes who the person is in Glean and what their sign-in can read. Their items are only ever
- * compared with the same person's Glean: someone else's would make every item of theirs look gone.
+ * Notes where the items come from before any is listed, and answers why it must not be read if so.
+ * Items are only ever compared with the Glean they were listed from: any other would make every one
+ * look gone. For a person that is their own account. For the organization, which any admin may read
+ * for, it is the address.
  */
 async function recordSignIn(
   held: GleanRunLease,
   host: string,
   capabilities: GleanCapabilities
-): Promise<boolean> {
+): Promise<GleanRunError | null> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
       .select({
         externalAccountId: sourceImport.externalAccountId,
+        externalHost: sourceImport.externalHost,
         connectedAt: sourceImport.connectedAt,
       })
       .from(sourceImport)
       .where(eq(sourceImport.id, held.importId))
       .for('update')
-    const { gleanPersonId: externalAccountId } = capabilities.person
-    if (row.externalAccountId !== null && row.externalAccountId !== externalAccountId) return false
     const now = new Date()
+    if (held.person.scope === 'organization') {
+      if (row.externalHost !== null && row.externalHost !== host) return 'different_glean_host'
+      await tx
+        .update(sourceImport)
+        .set({ externalHost: host, updatedAt: now })
+        .where(eq(sourceImport.id, held.importId))
+      return null
+    }
+    const { gleanPersonId: externalAccountId } = capabilities.person
+    if (row.externalAccountId !== null && row.externalAccountId !== externalAccountId) {
+      return 'different_glean_person'
+    }
     await tx
       .update(sourceImport)
       .set({
@@ -308,7 +324,7 @@ async function recordSignIn(
         updatedAt: now,
       })
       .where(eq(sourceImport.id, held.importId))
-    return true
+    return null
   })
 }
 
@@ -332,8 +348,8 @@ async function workOn(
     glean = await gleanImportWiring.source.open(held.person, signal)
     const { session } = glean
     const capabilities = await session.probe()
-    if (!(await recordSignIn(held, glean.host, capabilities)))
-      return await fail('different_glean_person')
+    const refused = await recordSignIn(held, glean.host, capabilities)
+    if (refused) return await fail(refused)
     slice = new Slice(held, progress, session, capabilities, Date.now() + budgetMs, signal)
     await slice.work()
     await finishRun(held, slice.progress)
@@ -346,6 +362,7 @@ async function workOn(
       return { next: 'nothing' }
     }
     if (error instanceof GleanSignInError) return fail(error.reason)
+    if (error instanceof GleanAdminLostError) return fail('not_an_admin')
     if (slice) throw error
     if (isSignInLost(error)) return fail('needs_reauth')
     logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })

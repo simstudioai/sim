@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { member, sourceImport } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { and, asc, eq, lt } from 'drizzle-orm'
+import { and, asc, eq, lt, sql } from 'drizzle-orm'
 import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import { departedCutoff } from '@/lib/meetings/retention'
 
@@ -22,7 +22,8 @@ export async function deleteDepartedImports(now: Date): Promise<number> {
     .select({
       id: sourceImport.id,
       organizationId: sourceImport.organizationId,
-      userId: sourceImport.userId,
+      /** Only people leave. */
+      userId: sql<string>`${sourceImport.userId}`,
     })
     .from(sourceImport)
     .where(lt(sourceImport.ownerLeftAt, cutoff))

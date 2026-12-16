@@ -9,6 +9,8 @@ import type { GleanItem, GleanItemKind, GleanItemOf } from '@/lib/glean/types'
 
 /** One item, staged and ready to be written in the import's transaction. */
 export interface PreparedGleanItem {
+  /** Members the write needs to find as they are, besides the one it acts as. */
+  alsoHolds: readonly string[]
   write(
     tx: DbTransaction,
     input: Pick<GleanWriteInput<GleanItemKind, unknown>, 'prior' | 'destinations'>
@@ -32,7 +34,13 @@ export interface GleanKindImport {
 /** Joins a writer to the import, keeping what it staged to itself. */
 export function importWith<K extends GleanItemKind, Staged>(
   writer: GleanItemWriter<K, Staged>,
-  { isAvailable = async () => true }: Partial<Pick<GleanKindImport, 'isAvailable'>> = {}
+  {
+    isAvailable = async () => true,
+    alsoHolds = () => [],
+  }: Partial<Pick<GleanKindImport, 'isAvailable'>> & {
+    /** User IDs whose memberships are locked with the run, for the writer to ask about. */
+    alsoHolds?: (staged: Staged) => readonly string[]
+  } = {}
 ): GleanKindImport {
   return {
     kind: writer.kind,
@@ -44,6 +52,7 @@ export function importWith<K extends GleanItemKind, Staged>(
       const stageInput = { ...input, item: item as GleanItemOf<K> }
       const staged = (await writer.stage?.(stageInput)) as Staged
       return {
+        alsoHolds: alsoHolds(staged),
         write: (tx, rest) => writer.write(tx, { ...stageInput, ...rest, staged }),
         discard: async () => writer.discard?.(staged),
       }

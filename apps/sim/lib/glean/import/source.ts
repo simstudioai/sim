@@ -1,3 +1,4 @@
+import type { GleanImportActor } from '@/lib/glean/import/conditions'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import type { GleanSession } from '@/lib/glean/types'
@@ -18,12 +19,13 @@ export interface GleanImportSource {
   isRegistered(organizationId: string): Promise<boolean>
   connection(person: GleanImportPerson): Promise<GleanConnection>
   /**
-   * Opens the person's own Glean, and nobody else's. Whoever opens it closes it.
+   * Opens Glean with the person's own sign-in, and nobody else's. For the organization's import it
+   * lists what everyone there can see, and otherwise the person's own. Whoever opens it closes it.
    *
    * @throws {GleanSignInError} When they have to sign in first.
    * @throws {GleanRegistrationError} When the organization's registration no longer works.
    */
-  open(person: GleanImportPerson, signal: AbortSignal): Promise<OpenGlean>
+  open(actor: GleanImportActor, signal: AbortSignal): Promise<OpenGlean>
 }
 
 /** Something that ends a worker's hold on the whole run, whatever item it was on. */
