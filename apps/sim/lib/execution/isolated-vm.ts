@@ -346,6 +346,10 @@ let lastSpawnFailureAt = 0
  * nothing new is opened, and the last of them to fail makes the target unavailable.
  */
 let awaitingOpeningSpawns = false
+/** Why the current failure run's last spawn failed, for the log when the run ends. */
+let lastSpawnFailureError: unknown
+/** Spawns still opening, by {@link workerTargetKey}: only the current target's decide its runs. */
+const spawnsOpeningByTarget = new Map<string, number>()
 /** No new remote connection before this (epoch ms): the backoff before a retry. */
 let nextSpawnAt = 0
 let spawnRetryTimeout: ReturnType<typeof setTimeout> | null = null
@@ -400,6 +404,20 @@ function inUnavailableWindow(): boolean {
   return Date.now() < targetUnavailableUntil
 }
 
+function spawnsOpeningOnCurrentTarget(): number {
+  return spawnsOpeningByTarget.get(workerTargetKey(workerTarget)) ?? 0
+}
+
+/**
+ * Ends a wait on opening spawns once none is left on the current target, whatever settled last:
+ * the run failed, so the target is unavailable.
+ */
+function reconcileAwaitingSpawns() {
+  if (awaitingOpeningSpawns && spawnsOpeningOnCurrentTarget() === 0) {
+    markTargetUnavailable(lastSpawnFailureError)
+  }
+}
+
 /** True while no new worker may be opened: the target is unavailable or a retry is waiting. */
 function spawnBlocked(): boolean {
   return inUnavailableWindow() || awaitingOpeningSpawns || Date.now() < nextSpawnAt
@@ -429,13 +447,14 @@ function recordSpawnFailure(targetKey: string, startedAt: number, error: unknown
   if (consecutiveSpawnFailures === 0) spawnFailureRunStartedAt = startedAt
   consecutiveSpawnFailures++
   lastSpawnFailureAt = Date.now()
+  lastSpawnFailureError = error
   const exhausted =
     consecutiveSpawnFailures >= REMOTE_SPAWN_ATTEMPTS ||
     (consecutiveSpawnFailures >= 2 &&
       lastSpawnFailureAt - spawnFailureRunStartedAt >= REMOTE_SPAWN_FAILURE_BUDGET_MS)
   if (exhausted) {
     // Spawns opened alongside this one may reach a healthy host behind the same address.
-    if (spawnInProgress > 0) {
+    if (spawnsOpeningOnCurrentTarget() > 0) {
       awaitingOpeningSpawns = true
       return
     }
@@ -1393,6 +1412,8 @@ function spawnWorker(): Promise<WorkerInfo> {
   let spawnSettled = false
   let childProcess: IsolatedVMWorkerProcess | null = null
   const target = workerTarget
+  const targetKey = workerTargetKey(target)
+  spawnsOpeningByTarget.set(targetKey, (spawnsOpeningByTarget.get(targetKey) ?? 0) + 1)
 
   const settleSpawnInProgress = () => {
     if (spawnSettled) {
@@ -1400,6 +1421,9 @@ function spawnWorker(): Promise<WorkerInfo> {
     }
     spawnSettled = true
     spawnInProgress--
+    const opening = (spawnsOpeningByTarget.get(targetKey) ?? 1) - 1
+    if (opening > 0) spawnsOpeningByTarget.set(targetKey, opening)
+    else spawnsOpeningByTarget.delete(targetKey)
     return true
   }
 
@@ -1417,7 +1441,7 @@ function spawnWorker(): Promise<WorkerInfo> {
     idleTimeout: null,
     maxAgeTimeout: null,
     id: workerId,
-    targetKey: workerTargetKey(target),
+    targetKey,
     lifetimeExecutions: 0,
     retiring: false,
   }
@@ -1516,15 +1540,17 @@ function spawnWorker(): Promise<WorkerInfo> {
 
   return workerInfo.readyPromise.then(
     () => {
-      if (workerInfo.targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+      if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+      reconcileAwaitingSpawns()
       return workerInfo
     },
     (error: unknown) => {
       if (target.kind === 'remote') {
         // A busy refusal comes after authentication: the host is reachable and takes the token.
-        if (!childProcess?.hostBusy) recordSpawnFailure(workerInfo.targetKey, startedAt, error)
-        else if (workerInfo.targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
+        if (!childProcess?.hostBusy) recordSpawnFailure(targetKey, startedAt, error)
+        else if (targetKey === workerTargetKey(workerTarget)) resetSpawnFailures()
       }
+      reconcileAwaitingSpawns()
       throw error
     }
   )

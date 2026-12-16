@@ -282,13 +282,36 @@ async function streamUnauthenticated(host: Host, firstFrame?: string): Promise<'
  * Upgrades a raw socket the way the load balancer forwards one, carrying `forwardedFor`, sends a
  * refused auth frame, and resolves once the host answers with its close frame.
  */
-async function refuseThroughBalancer(host: Host, forwardedFor: string): Promise<void> {
+async function refuseThroughBalancer(
+  host: Host,
+  forwardedFor: string,
+  presentedToken: string
+): Promise<void> {
   const socket = await rawUpgrade(host, [`X-Forwarded-For: ${forwardedFor}`])
-  const payload = Buffer.from(authFrame(generateRandomHex(32)))
+  const payload = Buffer.from(authFrame(presentedToken))
   const closeFrame = new Promise<void>((resolve) => socket.once('data', () => resolve()))
   socket.write(Buffer.concat([maskedTextFrameHeader(payload.length), payload]))
   await closeFrame
   socket.destroy()
+}
+
+/** The host's refusal log lines that name `needle`, once at least one has arrived. */
+async function refusalLogs(host: Host, needle: string): Promise<string[]> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const lines = host.logs.filter(
+      (line) => line.includes('Rejected worker connection') && line.includes(needle)
+    )
+    if (lines.length > 0) return lines
+    await sleep(50)
+  }
+  return []
+}
+
+/** Asserts no log line of `host` contains any of `tokens`. */
+function assertNoTokenLogged(host: Host, tokens: string[]) {
+  for (const token of tokens) {
+    assert(!host.logs.some((line) => line.includes(token)), 'A host log line carries a token')
+  }
 }
 
 /** Opens a connection and sends `firstFrame`; resolves with the socket once it opens. */
@@ -721,13 +744,12 @@ async function run() {
     // The load balancer appends the address it saw after whatever the client sent, however long.
     const clientAddress = '203.0.113.7'
     const forwardedFor = `${'198.51.100.1, '.repeat(30)}${clientAddress}`
-    await refuseThroughBalancer(probeHost, forwardedFor)
-    const refusal = probeHost.logs.find(
-      (line) => line.includes('Rejected worker connection') && line.includes(clientAddress)
-    )
+    const presented = generateRandomHex(32)
+    await refuseThroughBalancer(probeHost, forwardedFor, presented)
+    const [refusal] = await refusalLogs(probeHost, clientAddress)
     assert(refusal, 'No refusal log names the forwarded client address')
     assert.match(refusal, /"peerAddress":"[^"]+"/)
-    assert(!refusal.includes('"token"'), 'The refusal log carries a token')
+    assertNoTokenLogged(probeHost, [presented, probeHost.token])
   })
 
   await check('accepts the previous token while one is being rotated', async () => {
@@ -737,6 +759,10 @@ async function run() {
     ws.close()
     const refused = await openSocket(rotating, authFrame(generateRandomHex(32)))
     assert.equal(await closeCode(refused), 4401)
+    const presented = generateRandomHex(32)
+    await refuseThroughBalancer(rotating, '203.0.113.9', presented)
+    assert((await refusalLogs(rotating, '203.0.113.9')).length > 0, 'No refusal was logged')
+    assertNoTokenLogged(rotating, [presented, previous, rotating.token])
     rotating.process.kill('SIGTERM')
   })
 
