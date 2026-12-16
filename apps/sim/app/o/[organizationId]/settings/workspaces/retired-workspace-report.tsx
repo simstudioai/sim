@@ -143,8 +143,10 @@ export function RetiredWorkspaceReport({
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
   const notFound = isApiClientError(report.error) && report.error.status === 404
-  /** A cached report outlives a workspace another admin has since transferred or deleted. */
+  /** A cached report outlives a workspace since transferred or restored. */
   const workspace = notFound ? undefined : report.data?.workspace
+  /** The workspace while it can still be transferred or deleted; another admin may have done it. */
+  const actionable = workspace?.deletedAt ? undefined : workspace
   const counts = report.data?.counts
   /** Deleted with nothing recorded, which zeros would state as having held nothing. */
   const unrecorded =
@@ -170,7 +172,7 @@ export function RetiredWorkspaceReport({
             : undefined
         }
         actions={
-          workspace && !workspace.deletedAt
+          actionable
             ? [
                 { text: 'Transfer', onSelect: () => setAction('transfer') },
                 { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
@@ -189,7 +191,8 @@ export function RetiredWorkspaceReport({
         )}
         {notFound ? (
           <SettingsEmptyState variant='inline'>
-            This workspace is no longer retired. It was transferred or restored.
+            This report is no longer available. The workspace may have been transferred, restored or
+            moved out of the organization.
           </SettingsEmptyState>
         ) : report.error && !report.data ? (
           <SettingsQueryErrorState
@@ -275,16 +278,16 @@ export function RetiredWorkspaceReport({
         )}
       </SettingsPanel>
 
-      {action === 'transfer' && workspace && (
+      {action === 'transfer' && actionable && (
         <TransferWorkspaceModal
           organizationId={organizationId}
-          workspace={workspace}
+          workspace={actionable}
           onClose={() => setAction(null)}
           onTransferred={onClose}
         />
       )}
       <ChipConfirmModal
-        open={action === 'delete' && Boolean(workspace)}
+        open={action === 'delete' && Boolean(actionable)}
         onOpenChange={(open) => {
           if (open || deleteWorkspace.isPending) return
           setAction(null)
@@ -292,11 +295,11 @@ export function RetiredWorkspaceReport({
         }}
         title='Delete workspace'
         text={
-          workspace
+          actionable
             ? [
                 'Delete ',
-                { text: workspace.name, bold: true },
-                ` now instead of on ${formatDate(new Date(workspace.deletesAt))}? Its workflows, files and history are deleted with it.`,
+                { text: actionable.name, bold: true },
+                ` now instead of on ${formatDate(new Date(actionable.deletesAt))}? Its workflows, files and history are deleted with it.`,
               ]
             : undefined
         }
