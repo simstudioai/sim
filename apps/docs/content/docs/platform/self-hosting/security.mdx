@@ -63,7 +63,7 @@ Sealing limits which releases you can roll back to, and opting out does not unse
 Secrets typed into workflow fields (API keys, bot tokens, passwords) and webhook trigger configs are sealed at rest with `ENCRYPTION_KEY` the same way. Values that only reference an environment variable (`{{MY_KEY}}`) are stored as written. Connected-account id tokens and inbox signing secrets are sealed with the account tokens and follow `ENCRYPT_ACCOUNT_TOKENS`.
 
 - **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. The app, realtime, and background workers each log `Workflow secret sealing: enabled` with a key id at startup.
-- **Realtime needs the app's `ENCRYPTION_KEY`** and refuses to start without a usable one while sealing is on.
+- **Realtime needs the app's `ENCRYPTION_KEY`** to open sealed values. Without a usable one it still starts, as the app does, and logs a warning; its writes stay unsealed, and opening a value that is sealed fails.
 - **Values stored earlier**: id tokens, inbox secrets, and webhook configs are sealed during `migrate`. The rest is large, so seal it from `packages/db` once every app, realtime, and worker runs a release that reads sealed values:
 
   ```bash

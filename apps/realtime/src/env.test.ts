@@ -33,24 +33,25 @@ describe('realtime environment', () => {
     ['base64', 'q2VjcmV0LWtleS1vZi10aGlydHktdHdvLWJ5dGVzLWxvbmc='],
     ['empty', ''],
   ])(
-    'refuses to start without a usable ENCRYPTION_KEY (%s) while sealing is on',
+    'starts with an unusable ENCRYPTION_KEY (%s) and warns once, as the app does',
     async (_, value) => {
-      await expect(
-        loadEnv({ ENCRYPTION_KEY: value, ENCRYPT_WORKFLOW_SECRETS: undefined })
-      ).rejects.toThrow(/ENCRYPTION_KEY/)
+      const warn = vi.fn()
+      vi.doMock('@sim/logger', () => ({
+        createLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+      }))
+      try {
+        const { env } = await loadEnv({
+          ENCRYPTION_KEY: value,
+          ENCRYPT_WORKFLOW_SECRETS: undefined,
+        })
+        expect(env.ENCRYPTION_KEY).toBeUndefined()
+        expect(warn).toHaveBeenCalledTimes(1)
+        expect(warn.mock.calls[0][0]).toMatch(/ENCRYPTION_KEY/)
+      } finally {
+        vi.doUnmock('@sim/logger')
+      }
     }
   )
-
-  it('starts without a key once workflow secret sealing is turned off', async () => {
-    const { env } = await loadEnv({ ENCRYPTION_KEY: undefined, ENCRYPT_WORKFLOW_SECRETS: 'false' })
-    expect(env.ENCRYPT_WORKFLOW_SECRETS).toBe('false')
-  })
-
-  it('refuses a malformed key even with sealing turned off, since sealed values still need it', async () => {
-    await expect(
-      loadEnv({ ENCRYPTION_KEY: 'not-a-hex-key', ENCRYPT_WORKFLOW_SECRETS: 'false' })
-    ).rejects.toThrow(/ENCRYPTION_KEY/)
-  })
 
   it('keeps a 64-hex ENCRYPTION_KEY', async () => {
     const { env } = await loadEnv({ ENCRYPTION_KEY: 'b'.repeat(64) })

@@ -39,7 +39,7 @@ Read every entry between your current release and the target. Chart-only value c
 
 | Change | What to do |
 | --- | --- |
-| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY` (follows `ENCRYPT_WORKFLOW_SECRETS`), so are id tokens and inbox signing secrets (follow `ENCRYPT_ACCOUNT_TOKENS`), and realtime refuses to start without the app's key while workflow secret sealing is on. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. To keep writing them unsealed, set `ENCRYPT_WORKFLOW_SECRETS=false` (and `ENCRYPT_ACCOUNT_TOKENS=false` for id tokens and inbox secrets) everywhere. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
+| Secrets typed into workflow fields and webhook configs are sealed with `ENCRYPTION_KEY` (follows `ENCRYPT_WORKFLOW_SECRETS`), so are id tokens and inbox signing secrets (follow `ENCRYPT_ACCOUNT_TOKENS`). Realtime opens them with the app's key: without it, realtime starts but cannot open sealed values. Releases before v0.9.82 cannot read them. | Upgrade to v0.9.82 first and let every app, realtime, and worker pod run it, give realtime the app's `ENCRYPTION_KEY`, then upgrade. Never roll back below v0.9.82 afterwards. To keep writing them unsealed, set `ENCRYPT_WORKFLOW_SECRETS=false` (and `ENCRYPT_ACCOUNT_TOKENS=false` for id tokens and inbox secrets) everywhere. See [Workflow secret sealing](/platform/self-hosting/security#workflow-secret-sealing). |
 
 ### v0.9.81
 
