@@ -3571,6 +3571,13 @@
       "when": 1797384281294,
       "tag": "0510_organization_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1797386072858,
+      "tag": "0511_account_tenant_domain",
+      "breakpoints": true
     }
   ]
 }

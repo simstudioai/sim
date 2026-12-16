@@ -28,6 +28,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core'
 import { DEFAULT_FREE_CREDITS, TAG_SLOTS } from './constants'
+import { sealedJson } from './sealed-json'
 import { sealedText } from './sealed-text'
 
 /**
@@ -209,7 +210,17 @@ export const account = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     accessToken: sealedText('account', 'access_token'),
     refreshToken: sealedText('account', 'refresh_token'),
-    idToken: text('id_token'),
+    /**
+     * The provider's OIDC id token. Reads open sealed values; writes stay plaintext until every
+     * reader can open them (SIM-1390). Shopify kept its shop domain here before `tenant_domain`.
+     */
+    idToken: sealedText('account', 'id_token', { sealWrites: false }),
+    /**
+     * The provider tenant's host the account is bound to, for a provider that addresses each
+     * install by host (Shopify's `<shop>.myshopify.com`), stored lowercase. Not a secret, so
+     * lookups may compare it in SQL.
+     */
+    tenantDomain: text('tenant_domain'),
     accessTokenExpiresAt: timestamp('access_token_expires_at'),
     refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
     scope: text('scope'),
@@ -1584,7 +1595,8 @@ export const webhook = pgTable(
     routingKey: text('routing_key'),
     /** e.g., "whatsapp", "github", etc. */
     provider: text('provider'),
-    providerConfig: json('provider_config'),
+    /** Secret leaves may be sealed at rest; reads open them (`sealedJson`). */
+    providerConfig: sealedJson('provider_config', { dataType: 'json' }),
     isActive: boolean('is_active').notNull().default(true),
     /** Track consecutive failures */
     failedCount: integer('failed_count').default(0),
@@ -2333,7 +2345,7 @@ export const chat = pgTable(
 
     /** 'public', 'password', 'email', 'sso' */
     authType: text('auth_type').notNull().default('public'),
-    /** Stored hashed, populated when authType is 'password' */
+    /** AES-256-GCM encrypted (`encryptSecret`), populated when authType is 'password'. */
     password: text('password'),
     /** Array of allowed emails or domains when authType is 'email' or 'sso' */
     allowedEmails: json('allowed_emails').default('[]'),
@@ -9817,7 +9829,8 @@ export const mothershipInboxWebhook = pgTable('mothership_inbox_webhook', {
     .unique()
     .references(() => workspace.id, { onDelete: 'cascade' }),
   webhookId: text('webhook_id').notNull(),
-  secret: text('secret').notNull(),
+  /** The AgentMail signing secret. Reads open sealed values; writes stay plaintext (SIM-1390). */
+  secret: sealedText('mothership_inbox_webhook', 'secret', { sealWrites: false }).notNull(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 
