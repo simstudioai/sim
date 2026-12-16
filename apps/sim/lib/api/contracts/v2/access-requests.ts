@@ -11,10 +11,12 @@ import {
 } from '@/lib/api/contracts/access-requests'
 import {
   noInputSchema,
+  nonEmptyIdSchema,
   organizationIdSchema,
   workspaceIdSchema,
 } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
+import { v2RequestContextSchema } from '@/lib/api/contracts/v2/request-context'
 import {
   v2CursorListResponse,
   v2DataResponse,
@@ -78,12 +80,24 @@ const v2DiscoverAccessRequestsQuerySchema = z
       .enum(['allowed', 'requestable', 'unavailable'])
       .optional()
       .describe(
-        'Filter by the acting user’s current access. Requestable items can be submitted for review.'
+        'Filter by the current access of the acting user, or with `forUserId` the named member. Requestable items can be submitted for review.'
+      ),
+    forUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to discover for, as they see it in Sim. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
       ),
     ...v2SortFields(['label'] as const, { sortBy: 'label', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum access items to return per page.' }),
   })
   .strict()
+const v2AccessRequestContextSchema = v2RequestContextSchema({
+  externalRef: 'Your reference for the request, such as an approval or ticket identifier.',
+  reason: 'Why your system filed the request. Stored with the request and its audit record.',
+  context:
+    'Your record of the request, stored with it and its audit record. Every field is optional. For organization owners and Admins, and organization API keys with `access-requests:create`.',
+})
+
 const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
   .omit({ scope: true })
   .extend({
@@ -91,8 +105,14 @@ const v2CreateAccessRequestBodySchema = createAccessRequestBodySchema
       'Target returned by Discover Workspace Access Requests or Discover Organization Access Requests. The target must currently be requestable.'
     ),
     reason: createAccessRequestBodySchema.shape.reason.describe(
-      'Why the acting user needs this access.'
+      'Why the requester needs this access. Shown to reviewers.'
     ),
+    requesterUserId: nonEmptyIdSchema
+      .optional()
+      .describe(
+        'User identifier of the organization member to file the request for; the request is theirs. For organization owners and Admins, and organization API keys with `access-requests:create`, which must name a member.'
+      ),
+    context: v2AccessRequestContextSchema.optional(),
   })
   .strict()
 export const v2ResolveAccessRequestBodySchema = z.discriminatedUnion('action', [
@@ -149,7 +169,7 @@ export const v2CreateWorkspaceAccessRequestContract = defineRouteContract({
   params: v2WorkspaceAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelWorkspaceAccessRequestContract = defineRouteContract({
@@ -182,7 +202,7 @@ export const v2CreateOrganizationAccessRequestContract = defineRouteContract({
   params: v2OrganizationAccessRequestParamsSchema,
   query: noInputSchema,
   body: v2CreateAccessRequestBodySchema,
-  response: { mode: 'json', schema: v2DataResponse(v2AccessRequestSchema) },
+  response: { mode: 'json', status: [201, 200], schema: v2DataResponse(v2AccessRequestSchema) },
 })
 
 export const v2CancelOrganizationAccessRequestContract = defineRouteContract({

@@ -10,7 +10,12 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Hex](https://hex.tech/) to run analytics projects, inspect results and run status, and manage workspace collections and groups. Connect with a Hex API token.
+Use [Hex](https://hex.tech/) to run analytics projects, inspect results and run status, and manage workspace collections and groups.
+
+Hex offers two ways to connect:
+
+- **API token (this block):** save a Hex credential with a personal access token or a workspace token. Set **Workspace host** to the hex.tech address your workspace signs in at, such as `eu.hex.tech` or `your-company.hex.tech`; pasting the browser address works too. A workspace token can have any scope, but each action needs the scope Hex requires for it.
+- **OAuth through Hex's MCP server:** to sign in with each person's own Hex account instead of a shared token, [add an MCP server](/agents/mcp#add-a-server) with the URL `https://<your Hex host>/mcp`, such as `https://app.hex.tech/mcp`, and select **Authorize**. Hex's MCP server searches projects, runs Threads, and edits notebooks; it does not offer this block's admin actions. Hex requires the Explorer role or higher to use it.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -226,7 +231,7 @@ Get metadata and details for a specific Hex project by its ID.
 | `title` | string | Project title |
 | `description` | string | Project description |
 | `status` | object | Project status |
-|   ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|   ↳ `name` | string | Workspace status name |
 | `type` | string | Project type \(PROJECT or COMPONENT\) |
 | `creator` | object | Project creator |
 |   ↳ `email` | string | Creator email |
@@ -449,7 +454,7 @@ List all projects in your Hex workspace with optional filtering by status.
 | --------- | ---- | -------- | ----------- |
 | `limit` | number | No | Maximum number of projects to return \(1-100, default: 25\) |
 | `includeArchived` | boolean | No | Include archived projects in results |
-| `statusFilter` | string | No | Filter by status: PUBLISHED, DRAFT, or ALL |
+| `statusFilter` | string | No | Only return projects with this workspace status name |
 | `includeComponents` | boolean | No | Include components in results |
 | `includeTrashed` | boolean | No | Include trashed projects in results |
 | `creatorEmail` | string | No | Filter by creator email |
@@ -470,7 +475,7 @@ List all projects in your Hex workspace with optional filtering by status.
 |   ↳ `title` | string | Project title |
 |   ↳ `description` | string | Project description |
 |   ↳ `status` | object | Project status |
-|     ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|     ↳ `name` | string | Workspace status name |
 |   ↳ `type` | string | Project type \(PROJECT or COMPONENT\) |
 |   ↳ `creator` | object | Project creator |
 |     ↳ `email` | string | Creator email |
@@ -629,7 +634,7 @@ Update a Hex project status label (e.g., endorsement or custom workspace statuse
 | `title` | string | Project title |
 | `description` | string | Project description |
 | `status` | object | Updated project status |
-|   ↳ `name` | string | Status name \(e.g., PUBLISHED, DRAFT\) |
+|   ↳ `name` | string | Workspace status name |
 | `type` | string | Project type \(PROJECT or COMPONENT\) |
 | `creator` | object | Project creator |
 |   ↳ `email` | string | Creator email |

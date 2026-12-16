@@ -1,7 +1,18 @@
 import { db } from '@sim/db'
-import { type GleanImportObjectType, gleanImportItem } from '@sim/db/schema'
-import { and, eq, sql } from 'drizzle-orm'
-import { itemFailed, itemHasObject, itemWaiting, tally } from '@/lib/glean/import/conditions'
+import {
+  folder,
+  type GleanImportChoiceMode,
+  type GleanImportObjectType,
+  gleanImportItem,
+} from '@sim/db/schema'
+import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import {
+  itemFailed,
+  itemHasObject,
+  itemKeptSimEdit,
+  itemWaiting,
+  tally,
+} from '@/lib/glean/import/conditions'
 import { GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import {
   GLEAN_IMPORT_NOTES,
@@ -13,7 +24,9 @@ import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/
 import { readImport } from '@/lib/glean/import/runs'
 import { reportKeptUntil } from '@/lib/glean/import/schedule'
 import { readSettings } from '@/lib/glean/import/settings'
+import { readModes } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 /** Steps only the person can take once their import is done. */
 type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
@@ -21,12 +34,37 @@ type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
 export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
-    destination: { type: GleanImportObjectType; id: string | null } | null
+    mode: GleanImportChoiceMode
+    keptSimEdit: number
+    separateCopies: number
+    destination: {
+      type: GleanImportObjectType
+      id: string | null
+      workspaceId: string | null
+    } | null
     notes: { note: GleanImportNote; count: number }[]
   })[]
   whatsLeft: { action: GleanLeftToDo; count: number }[]
   lastRunCompletedAt: Date | null
   availableUntil: Date | null
+}
+
+/** The workspace of each folder that is still there, where the person can open it. */
+async function openableFolders(
+  { userId }: GleanImportPerson,
+  folderIds: string[]
+): Promise<Map<string, string>> {
+  if (folderIds.length === 0) return new Map()
+  const rows = await db
+    .select({ id: folder.id, workspaceId: folder.workspaceId })
+    .from(folder)
+    .where(and(inArray(folder.id, folderIds), isNull(folder.deletedAt)))
+  const open = new Map<string, string>()
+  for (const workspaceId of new Set(rows.map((row) => row.workspaceId))) {
+    if (!workspaceId || !(await checkWorkspaceAccess(workspaceId, userId)).hasAccess) continue
+    for (const row of rows) if (row.workspaceId === workspaceId) open.set(row.id, workspaceId)
+  }
+  return open
 }
 
 /**
@@ -42,7 +80,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
   if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null, availableUntil }
 
   const inImport = eq(gleanImportItem.importId, row.id)
-  const [counts, noted] = await Promise.all([
+  const [counts, noted, modeOf, workspaceOf] = await Promise.all([
     db
       .select({
         section: gleanImportItem.section,
@@ -52,6 +90,8 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         skipped: tally(eq(gleanImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
+        keptSimEdit: tally(itemKeptSimEdit),
+        separateCopies: tally(and(itemKeptSimEdit, isNotNull(gleanImportItem.conflictObjectId))),
         shareable: tally(
           and(eq(gleanImportItem.status, 'imported'), gleanImportItem.ownedByCaller)
         ),
@@ -70,6 +110,8 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
       .innerJoin(sql`jsonb_array_elements_text(${gleanImportItem.notes}) AS note(value)`, sql`true`)
       .where(and(inImport, itemHasObject))
       .groupBy(gleanImportItem.section, sql`note.value`),
+    readModes(db, row.id),
+    openableFolders(person, Object.values(row.destinations)),
   ])
   const state = Object.values(readDiscoveryState(row.discoveryState))
   const notImportable = (section: GleanImportSection) =>
@@ -80,7 +122,10 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     const left = notImportable(section)
     if (!found && left === 0) return []
     const { type, folder } = GLEAN_LANDINGS[section]
-    const id = folder ? (row.destinations[folder] ?? null) : null
+    const folderId = folder && row.destinations[folder]
+    const workspaceId = (folderId && workspaceOf.get(folderId)) || null
+    /** Named only where it can be opened, so a page never links to a folder that is gone. */
+    const id = (workspaceId && folderId) || null
     return [
       {
         section,
@@ -91,7 +136,10 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         waiting: found?.waiting ?? 0,
         failed: found?.failed ?? 0,
         notImportable: left,
-        destination: found && found.imported > 0 ? { type, id } : null,
+        mode: modeOf(section),
+        keptSimEdit: found?.keptSimEdit ?? 0,
+        separateCopies: found?.separateCopies ?? 0,
+        destination: found && found.imported > 0 ? { type, id, workspaceId } : null,
         notes: GLEAN_IMPORT_NOTES.flatMap((note) => {
           const match = noted.find((entry) => entry.section === section && entry.note === note)
           return match ? [{ note, count: match.count }] : []

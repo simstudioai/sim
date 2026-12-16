@@ -74,4 +74,12 @@ describe('wand route provider failures', () => {
     expect(response.status).toBe(404)
     await expect(response.json()).resolves.toEqual({ success: false, error })
   })
+
+  it("answers a provider's 402 as a provider failure, never as Sim's own billing refusal", async () => {
+    mockGenerateInWorkspace.mockRejectedValueOnce(
+      new WandUpstreamError(402, 'Insufficient Balance', 'deepseek', 'deepseek-chat')
+    )
+    const response = await POST(wandRequest(false), createRouteContext({}))
+    expect(response.status).toBe(502)
+  })
 })

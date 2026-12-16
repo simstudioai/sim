@@ -37,6 +37,13 @@ const objectType = z.enum(GLEAN_IMPORT_OBJECT_TYPES)
 const note = z.enum(GLEAN_IMPORT_NOTES)
 
 /**
+ * The views of a person's items. `kept_sim_edit` is an item Glean has changed since, while the one
+ * in Sim was left as the person made it.
+ */
+const itemFilter = z.enum([...GLEAN_IMPORT_ITEM_FILTERS, 'kept_sim_edit'])
+export type GleanImportItemView = z.output<typeof itemFilter>
+
+/**
  * Where a person's Glean sign-in stands. `not_registered` is the organization's to fix, the rest
  * are the person's.
  */
@@ -143,7 +150,7 @@ export const listGleanImportItemsContract = defineRouteContract({
   params,
   query: z.object({
     section,
-    filter: z.enum(GLEAN_IMPORT_ITEM_FILTERS).optional(),
+    filter: itemFilter.optional(),
     /** Matches any part of the title, whatever its case. */
     search: z.string().trim().min(1).max(200).optional(),
     cursor,
@@ -232,8 +239,22 @@ export const getGleanImportRunContract = defineRouteContract({
 })
 
 const reportSectionSchema = sectionCountsSchema.extend({
+  /** How the section's new items start, so whether they will come over by themselves. */
+  mode,
+  /** Items Glean has changed since, while the one in Sim was left as the person made it. */
+  keptSimEdit: count,
+  /** How many of those have Glean's newer version in a separate copy beside them. */
+  separateCopies: count,
   /** Where the section's items landed, such as the person's "From Glean" folder; null when nowhere yet. */
-  destination: z.object({ type: objectType, id: z.string().nullable() }).nullable(),
+  destination: z
+    .object({
+      type: objectType,
+      /** The folder; null when it is gone, cannot be opened, or the items are not in one. */
+      id: z.string().nullable(),
+      /** The workspace the folder is in. Null exactly when `id` is. */
+      workspaceId: z.string().nullable(),
+    })
+    .nullable(),
   /** Items that came over with something missing, by note. */
   notes: z.array(z.object({ note, count })).max(GLEAN_IMPORT_NOTES.length),
 })

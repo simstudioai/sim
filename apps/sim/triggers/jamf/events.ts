@@ -13,6 +13,10 @@ export const jamfComputerPolicyFinishedTrigger: TriggerConfig = createJamfTrigge
   'jamf_computer_policy_finished'
 )
 
+export const jamfComputerPatchPolicyCompletedTrigger: TriggerConfig = createJamfTrigger(
+  'jamf_computer_patch_policy_completed'
+)
+
 export const jamfDeviceAddedToDepTrigger: TriggerConfig = createJamfTrigger(
   'jamf_device_added_to_dep'
 )

@@ -176,6 +176,11 @@ const defaultHandler: WebhookProviderHandler = {
   },
 }
 
+/** Every registered provider with its handler. */
+export function listProviderHandlers(): [string, WebhookProviderHandler][] {
+  return Object.entries(PROVIDER_HANDLERS)
+}
+
 /** Look up the provider handler, falling back to the default bearer token handler. */
 export function getProviderHandler(provider: string): WebhookProviderHandler {
   return PROVIDER_HANDLERS[provider] ?? defaultHandler

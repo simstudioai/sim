@@ -4,7 +4,7 @@
  * anything of anyone else's.
  */
 import { db } from '@sim/db'
-import { auditLog, gleanImportItem } from '@sim/db/schema'
+import { auditLog, folder, gleanImportItem, permissions } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,10 +31,13 @@ import {
   DAY_MS,
   document,
   FakeGlean,
+  filesIn,
   withGleanFixtures,
 } from '@/lib/glean/import/fixtures.test-helpers'
 import { importWith } from '@/lib/glean/import/kinds'
+import type { GleanReport } from '@/lib/glean/import/report'
 import { addMember } from '@/lib/meetings/fixtures.test-helpers'
+import { updateWorkspaceFileContent } from '@/lib/uploads/contexts/workspace/file-manager'
 import * as membersRoute from '@/app/api/organizations/[id]/glean-import/adoption/members/route'
 import * as remindersRoute from '@/app/api/organizations/[id]/glean-import/adoption/reminders/route'
 import * as adoptionRoute from '@/app/api/organizations/[id]/glean-import/adoption/route'
@@ -176,7 +179,12 @@ describe('a person’s import, from start to report', () => {
       expect.objectContaining({
         section: 'artifact',
         imported: 1,
-        destination: { type: 'workspace_folder', id: expect.any(String) },
+        mode: 'all_except_excluded',
+        destination: {
+          type: 'workspace_folder',
+          id: expect.any(String),
+          workspaceId: person.workspaceId,
+        },
       })
     )
     expect(report.whatsLeft).toEqual([{ action: 'share_again', count: 1 }])
@@ -241,6 +249,96 @@ describe('a person’s import, from start to report', () => {
     )
 
     expect(report.sections).toContainEqual(expect.objectContaining({ imported: 1 }))
+  })
+})
+
+describe('the report', () => {
+  const section = async (name: string) => {
+    const { report } = await ok<{ report: { sections: GleanReport['sections'] } }>(
+      call(person.userId, reportRoute.GET)
+    )
+    return report.sections.find(({ section }) => section === name)
+  }
+
+  it('counts and lists what Glean changed that an edit in Sim held back', async () => {
+    const [kept, plain] = [document('kept'), document('plain')]
+    glean.items = [kept, plain]
+    await importAll()
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
+    const files = await filesIn(person.workspaceId)
+    const edited = files.find(({ name }) => name === 'Document kept.md')
+    if (!edited || !person.workspaceId) throw new Error('The document did not come over')
+    await updateWorkspaceFileContent(
+      person.workspaceId,
+      edited.id,
+      person.userId,
+      Buffer.from('my words'),
+      undefined,
+      { version: { source: 'user', authorUserId: person.userId }, syncLiveDoc: false }
+    )
+
+    glean.items = [document('kept', { body: 'newer' }), document('plain', { body: 'newer' })]
+    await importAll()
+
+    expect(await section('artifact')).toMatchObject({
+      imported: 2,
+      keptSimEdit: 1,
+      separateCopies: 1,
+    })
+    const { items } = await list('section=artifact&filter=kept_sim_edit')
+    expect(items).toMatchObject([
+      { title: 'Document kept', reason: 'edited_in_sim', conflictObjectId: expect.any(String) },
+    ])
+
+    /** A later attempt that has to wait replaces the reason, and the change is still not applied. */
+    await db
+      .update(gleanImportItem)
+      .set({ reason: 'rate_limited' })
+      .where(eq(gleanImportItem.id, items[0].id))
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 1, separateCopies: 1 })
+    await db
+      .update(gleanImportItem)
+      .set({ status: 'deleted_in_sim', reason: null })
+      .where(eq(gleanImportItem.id, items[0].id))
+    expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
+  })
+
+  it('says how new items start, as the person last chose', async () => {
+    glean.items = [document('mine'), document('theirs', { ownedByCaller: false })]
+    await preview()
+    expect(await section('artifact')).toMatchObject({ mode: 'all_except_excluded' })
+    expect(await section('shared_artifact')).toMatchObject({ mode: 'only_selected' })
+
+    await ok(
+      call(person.userId, selectionRoute.PATCH, {
+        method: 'PATCH',
+        body: { sections: [{ section: 'artifact', mode: 'only_selected' }] },
+      })
+    )
+
+    expect(await section('artifact')).toMatchObject({ mode: 'only_selected' })
+  })
+
+  it('names the folder and its workspace only while the folder is there and the person can open it', async () => {
+    glean.items = [document('a')]
+    await importAll()
+    const destination = (await section('artifact'))?.destination
+    if (!destination?.id || !person.workspaceId) throw new Error('It landed nowhere')
+    expect(destination.workspaceId).toBe(person.workspaceId)
+    const noLink = { destination: { type: 'workspace_folder', id: null, workspaceId: null } }
+
+    await db.update(folder).set({ deletedAt: new Date() }).where(eq(folder.id, destination.id))
+    expect(await section('artifact'), 'deleted').toMatchObject(noLink)
+    await db.update(folder).set({ deletedAt: null }).where(eq(folder.id, destination.id))
+
+    const access = and(
+      eq(permissions.entityId, person.workspaceId),
+      eq(permissions.userId, person.userId)
+    )
+    const [grant] = await db.delete(permissions).where(access).returning()
+    expect(await section('artifact'), 'access taken away').toMatchObject(noLink)
+    await db.insert(permissions).values(grant)
+    expect((await section('artifact'))?.destination).toEqual(destination)
   })
 })
 

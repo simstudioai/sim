@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import { gleanImportItem } from '@sim/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
+import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   type CursorKey,
   type KeysetKey,
@@ -13,7 +14,7 @@ import {
   textKey,
 } from '@/lib/api/list-query'
 import { itemFailed, itemMatches } from '@/lib/glean/import/conditions'
-import type { GleanImportItemFilter, GleanImportSection } from '@/lib/glean/import/ledger'
+import type { GleanImportSection } from '@/lib/glean/import/ledger'
 import { readImport } from '@/lib/glean/import/runs'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
@@ -56,7 +57,7 @@ const keys = [
 
 export interface GleanItemsQuery {
   section: GleanImportSection
-  filter?: GleanImportItemFilter
+  filter?: GleanImportItemView
   search?: string
   cursorKeys?: CursorKey[]
 }

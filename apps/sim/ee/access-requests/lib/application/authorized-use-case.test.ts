@@ -21,6 +21,7 @@ const hoistedMocks = vi.hoisted(() => ({
 }))
 vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
   authorizeAccessRequestScope: hoistedMocks.authorize,
+  authorizeAccessRequestAdministration: vi.fn(),
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
 vi.mock(
@@ -52,11 +53,16 @@ const context = {
   membershipId: '["member","grant"]',
   role: 'read',
 }
+const authorization = {
+  actor: { kind: 'user', userId: 'requester' },
+  subjectUserId: 'requester',
+  context,
+}
 const transaction = { select: vi.fn() } as unknown as DbOrTx
 const input = { workspaceId: 'workspace' }
 
 beforeEach(() => {
-  mocks.authorize.mockResolvedValue(context)
+  mocks.authorize.mockResolvedValue(authorization)
   mocks.lock.mockResolvedValue(undefined)
   mocks.outbound.mockImplementation((_organizationId: string, run: () => Promise<unknown>) => run())
   vi.mocked(db.transaction).mockImplementation(async (run) => run(transaction as never))
@@ -112,24 +118,23 @@ describe('authorized access request execution', () => {
       await expect(useCase.execute({ principal: caller, input })).resolves.toBe('result')
       expect(prepare).toHaveBeenCalledWith({
         principal: caller,
-        actorUserId: 'requester',
+        ...authorization,
         input,
-        context,
       })
       expect(mocks.authorize).toHaveBeenNthCalledWith(
         2,
         caller,
         accessRequestOperations.create,
         scope,
+        undefined,
         transaction,
         true,
-        context
+        authorization
       )
       expect(execute).toHaveBeenCalledWith({
         principal: caller,
-        actorUserId: 'requester',
+        ...authorization,
         input,
-        context,
         executor: transaction,
         prepared: true,
       })
@@ -202,9 +207,8 @@ describe('authorized access request execution', () => {
     await expect(useCase.execute({ principal, input })).resolves.toEqual({ id: 'request' })
     expect(prepare).toHaveBeenCalledExactlyOnceWith({
       principal,
-      actorUserId: 'requester',
+      ...authorization,
       input,
-      context,
     })
     expect(prepare.mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(db.transaction).mock.invocationCallOrder[0]
@@ -215,18 +219,18 @@ describe('authorized access request execution', () => {
       principal,
       accessRequestOperations.create,
       scope,
+      undefined,
       transaction,
       true,
-      context
+      authorization
     )
     expect(mocks.lock.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.authorize.mock.invocationCallOrder[1]
     )
     expect(execute).toHaveBeenCalledExactlyOnceWith({
       principal,
-      actorUserId: 'requester',
+      ...authorization,
       input,
-      context,
       executor: transaction,
       prepared,
     })
@@ -234,7 +238,7 @@ describe('authorized access request execution', () => {
 
   it('never executes or audits after membership is removed during preparation', async () => {
     mocks.authorize
-      .mockResolvedValueOnce(context)
+      .mockResolvedValueOnce(authorization)
       .mockRejectedValueOnce(new OrchestrationError('not_found', 'Access request scope not found'))
     const execute = vi.fn()
     const projectAudit = vi.fn().mockReturnValue([])

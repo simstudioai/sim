@@ -45,6 +45,7 @@ const hoistedMocks = vi.hoisted(() => ({
 
 vi.mock('@/ee/access-requests/lib/application/authorization', () => ({
   authorizeAccessRequestScope: hoistedMocks.authorize,
+  authorizeAccessRequestAdministration: vi.fn(),
   loadAccessRequestMembership: hoistedMocks.membership,
 }))
 vi.mock('@/lib/billing/organizations/membership', () => organizationMembershipMock)
@@ -99,6 +100,14 @@ const context = {
   role: 'write',
 } as const
 const target = { kind: 'feature', configKey: 'hideTablesTab' } as const
+
+function authorizedAs(scopeContext: typeof context | Record<string, unknown>) {
+  return {
+    actor: { kind: 'user', userId: 'requester' },
+    subjectUserId: 'requester',
+    context: scopeContext,
+  }
+}
 const catalog = createAccessRequestCatalog({
   integrations: [{ id: 'slack_v2', label: 'Slack' }],
   providers: [],
@@ -134,6 +143,11 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     decidedAt: null,
+    filedByKind: null,
+    filedByUserId: null,
+    filedByApiKeyId: null,
+    filedByName: null,
+    requestContext: null,
     ...overrides,
   }
 }
@@ -152,6 +166,8 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     decidedAt: row.decidedAt?.toISOString() ?? null,
     groupName: row.groupName,
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
+    filedBy: null,
+    context: null,
   }
 }
 
@@ -161,7 +177,7 @@ beforeEach(() => {
   permissionGroupsResolveMockFns.mockResolveDefaultGroup.mockImplementation((...args) =>
     mocks.group(...args)
   )
-  mocks.authorize.mockResolvedValue(context)
+  mocks.authorize.mockResolvedValue(authorizedAs(context))
   mocks.membership.mockResolvedValue(null)
   mocks.enabled.mockResolvedValue(true)
   mocks.enterprise.mockResolvedValue(true)
@@ -223,7 +239,7 @@ describe('create access requests', () => {
   })
 
   it('rejects an action unavailable to the baseline workspace role', async () => {
-    mocks.authorize.mockResolvedValue({ ...context, role: 'read' })
+    mocks.authorize.mockResolvedValue(authorizedAs({ ...context, role: 'read' }))
     await expect(
       createAccessRequest.execute({
         principal,
@@ -284,11 +300,9 @@ describe('create access requests', () => {
         scopeKey: 'organization:organization:member-limit',
       })
     )
-    mocks.authorize.mockResolvedValue({
-      ...context,
-      workspaceId: 'another-workspace',
-      membershipId: 'another-grant',
-    })
+    mocks.authorize.mockResolvedValue(
+      authorizedAs({ ...context, workspaceId: 'another-workspace', membershipId: 'another-grant' })
+    )
     queueTableRows(organizationMemberUsageLimit, [{ usageLimit: '10', updatedAt: new Date() }])
     queueTableRows(permissionAccessRequest, [cap])
     const second = await createAccessRequest.execute({

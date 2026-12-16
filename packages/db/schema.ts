@@ -1740,7 +1740,13 @@ export const apiKey = pgTable(
 )
 
 /** Scopes an organization API key may be granted; each operation that admits keys adds its own. */
-export type OrganizationApiKeyScope = 'org-members:read' | 'workspaces:create'
+export type OrganizationApiKeyScope =
+  | 'org-members:read'
+  | 'workspaces:create'
+  | 'workspace-members:write'
+  | 'usage:read'
+  | 'access-requests:create'
+  | 'access-requests:review'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -2942,6 +2948,19 @@ export const permissionAccessRequest = pgTable(
     decisionReason: text('decision_reason'),
     decidedBy: text('decided_by').references(() => user.id, { onDelete: 'set null' }),
     decision: jsonb('decision'),
+    /**
+     * Who filed the request for the requester: an organization owner or admin, or an organization
+     * API key. All null when the requester filed it. `filed_by_name` is snapshotted at filing, so
+     * the request still names its filer once the user or key is deleted.
+     */
+    filedByKind: text('filed_by_kind', { enum: ['user', 'organization_api_key'] }),
+    filedByUserId: text('filed_by_user_id').references(() => user.id, { onDelete: 'set null' }),
+    filedByApiKeyId: text('filed_by_api_key_id').references(() => organizationApiKey.id, {
+      onDelete: 'set null',
+    }),
+    filedByName: text('filed_by_name'),
+    /** The filer's own record of the request (external reference, approver, evidence), as given. */
+    requestContext: jsonb('request_context'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
     decidedAt: timestamp('decided_at'),
@@ -2966,6 +2985,10 @@ export const permissionAccessRequest = pgTable(
     statusCheck: check(
       'permission_access_request_status_check',
       sql`${table.status} in ('pending', 'fulfilled', 'declined', 'cancelled', 'closed')`
+    ),
+    filedByKindCheck: check(
+      'permission_access_request_filed_by_kind_check',
+      sql`${table.filedByKind} IS NULL OR ${table.filedByKind} IN ('user', 'organization_api_key')`
     ),
   })
 )

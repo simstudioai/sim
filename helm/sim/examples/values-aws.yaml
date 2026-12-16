@@ -34,71 +34,53 @@ global:
 
 # Main application
 app:
-  enabled: true
   replicaCount: 2
 
   # Node selector for application pods
   # Uncomment and customize based on your EKS node labels:
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "t3.large"
-  
+
   resources:
     limits:
       memory: "4Gi"
-      cpu: "2000m"
     requests:
       memory: "2Gi"
-      cpu: "1000m"
-  
-  # Production URLs (REQUIRED - update with your actual domain names)
+
+  # BETTER_AUTH_SECRET, ENCRYPTION_KEY, INTERNAL_API_SECRET and CRON_SECRET are REQUIRED:
+  # pass them with --set (see Install above) or a secret manager; the install fails while
+  # any is empty. Generate each with: openssl rand -hex 32. API_ENCRYPTION_KEY (same
+  # command) is optional but recommended: it encrypts stored API keys.
   env:
+    # Production URLs (REQUIRED - update with your actual domain names)
     NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
     # SOCKET_SERVER_URL is auto-detected (uses internal service http://sim-realtime:3002)
     NEXT_PUBLIC_SOCKET_URL: "https://simstudio-ws.acme.com"  # Public WebSocket URL for browsers
-    
-    # Security settings (REQUIRED - pass with --set or an external secret manager;
-    # the install fails while any is empty). Generate using: openssl rand -hex 32
-    BETTER_AUTH_SECRET: ""
-    ENCRYPTION_KEY: ""
-    INTERNAL_API_SECRET: ""
-    CRON_SECRET: ""
-
-    # Optional: API Key Encryption (RECOMMENDED for production)
-    # Generate 64-character hex string using: openssl rand -hex 32
-    API_ENCRYPTION_KEY: ""  # Optional but recommended
-    
-    NODE_ENV: "production"
-    NEXT_TELEMETRY_DISABLED: "1"
 
     # AWS Bedrock - with IRSA (see serviceAccount below), lend the role to Bedrock calls that bring
     # no access keys or saved AWS credential. This also hides the AWS key fields in the editor.
     BEDROCK_USE_DEPLOYMENT_CREDENTIALS: "true"          # Remove to make every Bedrock call bring its own AWS credentials
 
     # AWS S3 Cloud Storage Configuration (RECOMMENDED for production)
-    # Create S3 buckets in your AWS account and configure IAM permissions
+    # Create S3 buckets in your AWS account and grant the IRSA role access to them
+    # (or set AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY instead of IRSA).
     STORAGE_PROVIDER: "s3"
     AWS_REGION: "us-west-2"
-    AWS_ACCESS_KEY_ID: ""                               # AWS access key (or use IRSA for EKS)
-    AWS_SECRET_ACCESS_KEY: ""                           # AWS secret key (or use IRSA for EKS)
     S3_BUCKET_NAME: "workspace-files"         # Workspace files
     S3_EXECUTION_FILES_BUCKET_NAME: "execution-files"  # Workflow execution outputs
     # For S3-compatible storage (Cloudflare R2, MinIO, Backblaze B2) instead of AWS S3:
     #   S3_ENDPOINT: "https://<account>.r2.cloudflarestorage.com"  # custom endpoint; set AWS_REGION: "auto" for R2
     #   S3_FORCE_PATH_STYLE: "true"                                 # required for MinIO/Ceph; omit for AWS S3 and R2
 
-# Realtime service
+# Realtime service. Safe to scale past 1 replica: Socket.IO bridges cross-pod events
+# through its Redis adapter. Sim requires Redis — the chart bundles it unless you set
+# redis.enabled=false and supply REDIS_URL yourself.
 realtime:
-  enabled: true
-  # Safe to scale past 1: Socket.IO bridges cross-pod events through its Redis
-  # adapter. Sim requires Redis — the chart bundles it unless you set
-  # redis.enabled=false and supply REDIS_URL yourself.
-  replicaCount: 1
-
   # Node selector for realtime pods
   # Uncomment and customize based on your EKS node labels:
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "t3.medium"
-  
+
   resources:
     limits:
       memory: "4Gi"
@@ -106,15 +88,9 @@ realtime:
     requests:
       memory: "2Gi"
       cpu: "500m"
-  
-  env:
-    NEXT_PUBLIC_APP_URL: "https://simstudio.acme.com"
-    NODE_ENV: "production"
 
 # Database migrations
 migrations:
-  enabled: true
-  
   resources:
     limits:
       memory: "2Gi"
@@ -125,18 +101,14 @@ migrations:
 
 # PostgreSQL database
 postgresql:
-  enabled: true
-
   # Node selector for database pods
   # Uncomment and customize (recommended: memory-optimized EC2 instances like r5.large):
   # nodeSelector:
   #   node.kubernetes.io/instance-type: "r5.large"
-  
-  # Database authentication (REQUIRED - set secure credentials)
+
   auth:
-    password: ""  # Set via --set flag or external secret manager
     database: simstudio
-  
+
   # Resource allocation optimized for AWS EKS
   resources:
     limits:
@@ -145,65 +117,34 @@ postgresql:
     requests:
       memory: "2Gi"
       cpu: "1000m"
-  
+
   # Persistent storage using AWS EBS volumes
   persistence:
-    enabled: true
     storageClass: "gp3"  # Matches the global gp3 StorageClass above
     size: 50Gi
-  # SSL/TLS configuration (requires cert-manager to be installed)
-  tls:
-    enabled: false  # Set to true if cert-manager is installed
   # PostgreSQL performance tuning for AWS infrastructure
   config:
     sharedBuffers: "2GB"
     maxWalSize: "8GB"
     minWalSize: "160MB"
 
-# Ollama AI models with GPU acceleration (AWS EC2 GPU instances)
-# Set ollama.enabled: false if you don't need local AI models
-ollama:
-  enabled: false
-  # GPU node targeting - uncomment and customize for GPU instances
-  # Recommended: g4dn.xlarge or p3.2xlarge instances
-  # nodeSelector:
-  #   node.kubernetes.io/instance-type: "g4dn.xlarge"
-  
-  tolerations:
-    - key: "nvidia.com/gpu"
-      operator: "Equal"
-      value: "true"
-      effect: "NoSchedule"
-  
-  # GPU resource allocation for AI model serving
-  gpu:
-    enabled: true
-  resources:
-    limits:
-      memory: "16Gi"
-      cpu: "4000m"
-      nvidia.com/gpu: "1"
-    requests:
-      memory: "8Gi"
-      cpu: "2000m"
-  
-  # High-performance storage for AI models
-  persistence:
-    enabled: true
-    storageClass: "gp3"  # Matches the global gp3 StorageClass above
+# Ollama (local models) is off by default. To run it on EC2 GPU instances
+# (e.g. g4dn.xlarge), set ollama.enabled, ollama.gpu.enabled, and
+# ollama.nodeSelector / ollama.tolerations to match your GPU nodes; see values.yaml.
 
 # Ingress using AWS Application Load Balancer (ALB)
 ingress:
   enabled: true
   className: alb
-  
+
   annotations:
+    nginx.ingress.kubernetes.io/force-ssl-redirect: null  # Drop the chart's nginx default; ALB redirects with ssl-redirect below
     alb.ingress.kubernetes.io/scheme: internet-facing
     alb.ingress.kubernetes.io/target-type: ip
     alb.ingress.kubernetes.io/ssl-redirect: "443"
     alb.ingress.kubernetes.io/certificate-arn: "arn:aws:acm:us-west-2:123456789012:certificate/your-cert-arn"
     alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600
-  
+
   # Main application
   app:
     host: simstudio.acme.com
@@ -213,7 +154,7 @@ ingress:
     paths:
       - path: /
         pathType: Prefix
-  
+
   # TLS configuration
   tls:
     enabled: true
@@ -222,8 +163,9 @@ ingress:
 # Pod disruption budget for high availability
 podDisruptionBudget:
   enabled: true
-  maxUnavailable: 1  
-  unhealthyPodEvictionPolicy: AlwaysAllow 
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+
 # Network policies
 networkPolicy:
   enabled: true
@@ -251,6 +193,5 @@ affinity:
 
 # Service Account with IAM roles for service account (IRSA) integration
 serviceAccount:
-  create: true
   annotations:
     eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/SimStudioServiceRole"
