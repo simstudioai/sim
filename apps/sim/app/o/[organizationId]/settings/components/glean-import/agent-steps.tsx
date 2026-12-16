@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Chip, ChipLink, cn, Expandable, ExpandableContent, OverflowText } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { GleanImportItem, GleanImportReport } from '@/lib/api/contracts/glean-import'
@@ -20,8 +20,8 @@ interface StepItemProps {
   item: GleanImportItem
   /** The person's own, where the files are. Null when they have none now. */
   workspaceId: string | null
-  /** Called at once, while the button can still be found among the others. */
-  onPress: (button: HTMLButtonElement) => void
+  /** Called at once, while the button can still be found among the others. True when it was the last. */
+  onPress: (button: HTMLButtonElement) => boolean
   onDone: (title: string) => void
 }
 
@@ -30,6 +30,15 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
   const title = item.title || 'Untitled'
   /** Until the list is read again and it goes away. A newer version takes its place in the same row. */
   const isFinished = finish.isSuccess && finish.variables.version === item.version
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  /** Where the keyboard went when no other agent was left to go on to. */
+  const wentToRef = useRef<Element | null>(null)
+
+  /** It stays when saving fails, so the keyboard comes back to it, unless the person has moved on. */
+  useEffect(() => {
+    if (finish.isError && wentToRef.current === document.activeElement) buttonRef.current?.focus()
+  }, [finish.isError])
+
   /** Beside a file the person changed is a copy with what is new in Glean, which is what is left. */
   const copyId = item.conflictObjectId
   const files = [
@@ -59,13 +68,15 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
           ))}
         <GleanSourceLink item={item} />
         <Chip
+          ref={buttonRef}
           variant='border'
           data-finish-step
           aria-label={`Done: ${title}`}
           disabled={finish.isPending || isFinished}
           onClick={(event) => {
             if (!item.version) return
-            onPress(event.currentTarget)
+            const wasLast = onPress(event.currentTarget)
+            wentToRef.current = wasLast ? document.activeElement : null
             /** Not `mutate`: this is gone by the end, and its callbacks with it. The hook says what failed. */
             finish.mutateAsync({ itemId: item.id, step, version: item.version }).then(
               () => onDone(title),
@@ -107,7 +118,7 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
   ]
 
   /** The button pressed goes away with its agent, so the keyboard moves on before it does. */
-  const moveOn = (pressed: HTMLButtonElement) => {
+  const moveOn = (pressed: HTMLButtonElement): boolean => {
     const waiting = [
       ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
         '[data-finish-step]:not(:disabled)'
@@ -117,6 +128,7 @@ function StepList({ how, asOf, onLast, ...itemProps }: StepListProps) {
     const next = waiting[at + 1] ?? waiting[at - 1]
     if (next) next.focus()
     else onLast(lists.some(({ list }) => list.hasNextPage))
+    return next === undefined
   }
 
   return (
