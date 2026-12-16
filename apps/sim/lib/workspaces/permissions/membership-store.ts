@@ -253,6 +253,12 @@ export async function setWorkspaceMembershipTx(
   if (!targetMember || !target) {
     throw new OrchestrationError('not_found', 'User is not a member of this organization')
   }
+  /**
+   * May take the permission-group lock ahead of the target's `permissions` row below. Safe: any
+   * other writer of that row is already serialized with this one, by the workspace row locked
+   * above or by the workspace's invitation key and organization mutation lock, which
+   * {@link acquireWorkspaceMembershipLocks} took.
+   */
   await input.validateLocked?.(tx)
 
   const [existing] = await tx

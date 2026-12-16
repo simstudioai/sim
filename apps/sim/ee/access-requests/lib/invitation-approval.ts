@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { member, workspace } from '@sim/db/schema'
-import { isOrgAdminRole } from '@sim/platform-authz/workspace'
+import { isOrgAdminRole, resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
 import { and, eq, inArray } from 'drizzle-orm'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
@@ -61,6 +61,55 @@ export async function readInvitationApproval(
 }
 
 /**
+ * Whether an invitation `inviterId` sent can add someone to the workspace only with an organization
+ * admin's approval: their group there requires it and they do not approve, or they have since left
+ * the organization while a group governing the workspace requires it. Acceptance honours an
+ * invitation by this rule, and resending it checks the same one. Pass the inviter's
+ * {@link InvitationApproval} when already read in the same transaction.
+ */
+export async function invitationNeedsApproval(
+  inviterId: string,
+  workspaceId: string,
+  executor: DbOrTx = db,
+  approval?: InvitationApproval
+): Promise<boolean> {
+  approval ??= await readInvitationApproval(inviterId, workspaceId, { executor })
+  if (needsInvitationApproval(approval)) return true
+  const { organizationId } = approval
+  if (!organizationId || approval.isApprover) return false
+  /** Leaving deletes their group memberships, so their own group no longer answers. */
+  if (await readOrganizationRole(inviterId, organizationId, { executor })) return false
+  if (
+    (await resolveEffectiveWorkspacePermission(
+      inviterId,
+      workspaceId,
+      organizationId,
+      executor
+    )) === 'admin'
+  )
+    return false
+  return workspaceRequiresInvitationApproval(workspaceId, executor)
+}
+
+/**
+ * Locks `userIds`' membership rows in the organization in one statement ordered by user, the
+ * first row locks of the order {@link lockInvitationApprovalGroups} documents, so two writers
+ * locking the same people cannot take them the other way round.
+ */
+export async function lockOrganizationMemberRows(
+  tx: DbTransaction,
+  organizationId: string,
+  userIds: readonly string[]
+): Promise<void> {
+  await tx
+    .select({ id: member.id })
+    .from(member)
+    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, [...userIds])))
+    .orderBy(member.userId)
+    .for('update')
+}
+
+/**
  * Takes the permission-group lock of each organization owning `workspaceIds`, so the approval
  * read that follows holds until commit: no group can start or stop requiring approval in between.
  *
@@ -68,9 +117,11 @@ export async function readInvitationApproval(
  * filing a membership request, accepting an invitation, editing a pending invitation's grants, the
  * role editor): advisory locks first (invitation and workspace keys, then organization mutation,
  * billing identity and membership), then rows (organization `member` rows, the workspace, then
- * `permissions`), and this lock last. It is a leaf advisory lock: nothing is taken after it but
- * rows the workspace's invitation key already guards. Taking it ahead of a `member` row would
- * deadlock against an invitation write by the same person in another workspace.
+ * `permissions`), and this lock last. It is a leaf advisory lock: after it a caller takes only
+ * `permissions` rows of a workspace whose other writers it is already serialized with, by the
+ * workspace row, the workspace's invitation key, or the organization mutation lock. Taking it ahead
+ * of a `member` row would deadlock against an invitation write by the same person in another
+ * workspace.
  */
 export async function lockInvitationApprovalGroups(
   tx: DbTransaction,
@@ -78,18 +129,7 @@ export async function lockInvitationApprovalGroups(
   /** Membership rows a later step locks, taken here first so they precede the group lock. */
   members?: { organizationId: string; userIds: readonly string[] }
 ): Promise<void> {
-  if (members)
-    await tx
-      .select({ id: member.id })
-      .from(member)
-      .where(
-        and(
-          eq(member.organizationId, members.organizationId),
-          inArray(member.userId, [...members.userIds])
-        )
-      )
-      .orderBy(member.userId)
-      .for('update')
+  if (members) await lockOrganizationMemberRows(tx, members.organizationId, members.userIds)
   if (workspaceIds.length === 0) return
   const rows = await tx
     .selectDistinct({ organizationId: workspace.organizationId })
@@ -106,7 +146,7 @@ export async function lockInvitationApprovalGroups(
  * Whether any group governing someone in the organization's shared workspace requires invitation
  * approval there. For an inviter who has left the organization, whose own group is gone.
  */
-export async function workspaceRequiresInvitationApproval(
+async function workspaceRequiresInvitationApproval(
   workspaceId: string,
   executor: DbOrTx = db
 ): Promise<boolean> {
