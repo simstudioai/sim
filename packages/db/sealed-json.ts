@@ -160,8 +160,21 @@ export function reportWorkflowSecretSealing(): void {
   })
 }
 
+/**
+ * Seals a leaf, leaving one that is already an envelope this column opens under `key`. A string
+ * that only has an envelope's shape (typed by someone, or sealed for another key or context) is
+ * sealed like any other value, so the shape alone never lets a secret through unsealed.
+ */
 function leafSealer(key: Buffer) {
-  return (value: unknown) => seal(JSON.stringify(value), key, SEALED_JSON_CONTEXT)
+  return (value: unknown) => {
+    if (typeof value === 'string' && isSealed(value)) {
+      try {
+        unseal(value, key, SEALED_JSON_CONTEXT)
+        return value
+      } catch {}
+    }
+    return seal(JSON.stringify(value), key, SEALED_JSON_CONTEXT)
+  }
 }
 
 /**

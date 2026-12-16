@@ -1,4 +1,3 @@
-import { isSealed } from '@sim/security/encryption'
 import { isRecordLike } from '@sim/utils/object'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import {
@@ -18,7 +17,11 @@ import {
  */
 export type SecretLeafShape = 'subBlocks' | 'workflowState' | 'pausedSnapshot' | 'webhookConfig'
 
-type SealLeaf = (value: unknown) => string
+/**
+ * Seals one value; given a string that is already an envelope the column can open, it returns that
+ * string unchanged (a value merely shaped like one is sealed like any other).
+ */
+type SealLeaf = (value: unknown) => unknown
 
 const UNAMBIGUOUS = new Set(UNAMBIGUOUS_SECRET_IDS)
 const WEBHOOK_KEYS = new Set(WEBHOOK_CONFIG_SECRET_KEYS)
@@ -70,11 +73,11 @@ function isEnvReferencesOnly(text: string): boolean {
  * `{{ENV}}` references is sealed, including text that looks like a `<block.output>` reference
  * (`<S3cr3t>` is a valid password): reads open it before resolution, so sealing a real reference
  * changes nothing. `{{ENV}}`-only text stays readable because it holds no secret and the
- * secret-reference scan finds it by text. An envelope is left as is.
+ * secret-reference scan finds it by text. An envelope that opens is left as is (`SealLeaf`).
  */
 function sealIfLiteral(value: unknown, sealLeaf: SealLeaf): unknown {
   if (value === null || value === undefined || value === '') return value
-  if (typeof value === 'string' && (isSealed(value) || isEnvReferencesOnly(value))) return value
+  if (typeof value === 'string' && isEnvReferencesOnly(value)) return value
   return sealLeaf(value)
 }
 

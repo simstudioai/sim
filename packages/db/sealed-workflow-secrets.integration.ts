@@ -206,6 +206,22 @@ describe('sealing typed secrets in workflow columns', () => {
       expect(stored).toContain('"eventType": "message"')
     })
 
+    it("seals a secret that only has an envelope's shape instead of trusting the shape", async () => {
+      const lookalike = `enc:v1:00000000:${'0'.repeat(24)}::${'0'.repeat(32)}`
+      const foreign = seal(JSON.stringify('x'), KEY, 'account.access_token')
+      const draft = {
+        apiKey: { id: 'apiKey', type: 'short-input', value: lookalike },
+        botToken: { id: 'botToken', type: 'short-input', value: foreign },
+      }
+      const id = await insertBlock(draft, 'openai')
+
+      const stored = await storedText('workflow_blocks', 'sub_blocks', id)
+      const [row] = await db.select().from(workflowBlocks).where(eq(workflowBlocks.id, id))
+      expect(stored).not.toContain(lookalike)
+      expect(stored).not.toContain(foreign)
+      expect(row.subBlocks).toEqual(draft)
+    })
+
     it('seals an id that is a secret only in some blocks when the writer names the block type', async () => {
       const draft = { url: { id: 'url', type: 'short-input', value: REDIS_URL } }
       const unnamed = await insertBlock(draft, 'redis')
