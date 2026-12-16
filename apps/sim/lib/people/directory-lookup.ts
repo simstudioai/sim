@@ -139,7 +139,10 @@ type DirectoryQuery = DirectoryLookupInput &
     startedBefore?: string
   }
 
-/** The People use cases' scope for a query, and what to say when no one is in it. */
+/**
+ * The People use cases' scope for a query. Under a person, finding no one may mean the wrong
+ * person, so an empty answer says so.
+ */
 function directoryScope({
   organizationId,
   query,
@@ -160,7 +163,7 @@ function directoryScope({
       startedBefore,
     },
     datesSet: Boolean(startedAfter || startedBefore),
-    noMatchNote: managerPersonId || underPersonId ? NO_REPORT_MATCH_NOTE : NO_PEOPLE_MATCH_NOTE,
+    reportNote: managerPersonId || underPersonId ? NO_REPORT_MATCH_NOTE : undefined,
   }
 }
 
@@ -177,7 +180,7 @@ export async function findDirectoryPeople({
   cursor,
   ...filters
 }: DirectoryQuery & { cursor?: string }) {
-  const { scope, datesSet, noMatchNote } = directoryScope(filters)
+  const { scope, datesSet, reportNote } = directoryScope(filters)
   const { organizationId, query, ...cursorFilters } = filters
   const cursorScope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
     search: query,
@@ -207,6 +210,10 @@ export async function findDirectoryPeople({
       ...withoutStartDate,
     }
   const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', cursorScope)
+  // No one starting in a date range is an answer, not a sign the person is outside the organization.
+  const note = page.data.length
+    ? undefined
+    : (reportNote ?? (datesSet ? undefined : NO_PEOPLE_MATCH_NOTE))
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
@@ -214,13 +221,14 @@ export async function findDirectoryPeople({
     })),
     ...(nextCursor ? { nextCursor } : {}),
     ...withoutStartDate,
-    ...(page.data.length ? {} : { note: noMatchNote }),
+    ...(note ? { note } : {}),
   }
 }
 
 /**
  * Counts the people {@link findDirectoryPeople} would list for the same filters, broken down by a
- * field's values or by manager.
+ * field's values or by manager. A count of zero is itself the answer, so only one under a person
+ * carries a note.
  */
 async function countDirectoryPeople({
   principal,
@@ -228,7 +236,7 @@ async function countDirectoryPeople({
   groupBy,
   ...filters
 }: DirectoryQuery & { groupBy: PeopleGroupField }) {
-  const { scope, datesSet, noMatchNote } = directoryScope(filters)
+  const { scope, datesSet, reportNote } = directoryScope(filters)
   const { total, groups, unset, other, withoutStartDate } = await countPeople.execute({
     principal,
     input: { ...scope, groupBy },
@@ -242,7 +250,7 @@ async function countDirectoryPeople({
     unset,
     ...(other ? { other } : {}),
     ...(datesSet ? { withoutStartDate } : {}),
-    ...(total ? {} : { note: noMatchNote }),
+    ...(!total && reportNote ? { note: reportNote } : {}),
   }
 }
 

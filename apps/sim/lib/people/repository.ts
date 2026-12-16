@@ -257,18 +257,29 @@ function tidied(value: SQL) {
   return sql`nullif(btrim(regexp_replace(${value}, '${sql.raw(WHITESPACE_CHARACTER_CLASS)}+', ' ', 'g')), '')`
 }
 
+const WHITESPACE_RUN = new RegExp(`${WHITESPACE_CHARACTER_CLASS}+`, 'g')
+
+/** A filter's text tidied as {@link tidied} tidies the values it is matched against. */
+function tidiedText(text: string) {
+  return text.replace(WHITESPACE_RUN, ' ').trim()
+}
+
 /**
- * The scope's conditions on `people p`, apart from its start dates ({@link startedFilter}). An
- * employee type matches ignoring case and spacing, as a count by employee type groups it.
+ * The scope's conditions on `people p`, apart from its start dates ({@link startedFilter}). Field
+ * filters ignore case and spacing, as a count groups values, so listing a group finds everyone
+ * the count put in it.
  */
 function scopeFilters({ search, fields, managerId, underId }: PeopleScope) {
   const terms = search?.trim().split(/\s+/).filter(Boolean).slice(0, PEOPLE_SEARCH_MAX_TERMS) ?? []
   return [
     ...terms.map((term) => or(...SEARCHED_COLUMNS.map((column) => searchFilter(column, term)))),
-    ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
+    ...FIELD_COLUMNS.map(([field, column]) => {
+      const text = fields?.[field]
+      return text === undefined ? undefined : searchFilter(tidied(column), tidiedText(text))
+    }),
     fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
     fields?.employeeType
-      ? sql`lower(${tidied(sql`p.employee_type`)}) = lower(${tidied(sql`${fields.employeeType}`)})`
+      ? sql`lower(${tidied(sql`p.employee_type`)}) = lower(${tidiedText(fields.employeeType)})`
       : undefined,
     managerId
       ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`

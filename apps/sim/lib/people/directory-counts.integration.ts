@@ -17,7 +17,7 @@ import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { searchPeopleInputSchema } from '@/lib/api/contracts/mothership-assistant-tools'
-import { NO_PEOPLE_MATCH_NOTE, searchDirectoryPeople } from '@/lib/people/directory-lookup'
+import { searchDirectoryPeople } from '@/lib/people/directory-lookup'
 
 vi.hoisted(() => vi.stubEnv('PEOPLE', 'true'))
 
@@ -186,7 +186,7 @@ it('counts exactly the people a listing with the same filters returns', async ()
   }
 })
 
-it('merges values that differ only in case or spacing under their most common spelling, counts blank ones as unset, and filters employee type alike', async () => {
+it('merges values that differ only in case or spacing under their most common spelling, counts blank ones as unset, and lists each group back in full', async () => {
   expect(await count({ underPersonId: chief, groupBy: 'division' })).toMatchObject({
     total: 6,
     groups: [{ value: 'Engineering', count: 4 }],
@@ -203,7 +203,21 @@ it('merges values that differ only in case or spacing under their most common sp
     ],
     unset: 1,
   })
-  expect(await listAll({ underPersonId: chief, employeeType: 'Employee' })).toEqual([leadA, leadB])
+  expect(await listAll({ underPersonId: chief, location: 'New York' })).toEqual([
+    leadA,
+    leadB,
+    contractorOne,
+  ])
+  for (const field of ['division', 'location', 'employeeType']) {
+    for (const group of (await count({ underPersonId: chief, groupBy: field })).groups) {
+      const listed = await listAll({ underPersonId: chief, [field]: group.value })
+      expect({ field, value: group.value, listed: listed.length }).toEqual({
+        field,
+        value: group.value,
+        listed: group.count,
+      })
+    }
+  }
 })
 
 it('counts time zones as each profile shows them, from Slack when the directory has none', async () => {
@@ -279,14 +293,17 @@ it('keeps start dates on both bounds, and says how many people have no start dat
     person: { personId: leadB },
     withoutStartDate: 1,
   })
-  expect(await find({ startedAfter: '2030-01-01' })).toMatchObject({
-    people: [],
+  // No one started then: that is the answer, so nothing points at people outside the organization.
+  expect(await find({ startedAfter: '2030-01-01' })).toEqual({ people: [], withoutStartDate: 60 })
+  expect(await count({ startedAfter: '2030-01-01', groupBy: 'division' })).toEqual({
+    total: 0,
+    groups: [],
+    unset: 0,
     withoutStartDate: 60,
-    note: NO_PEOPLE_MATCH_NOTE,
   })
 })
 
-it('rejects counts asked for one person or a page, start dates out of order, and year 0000', () => {
+it('rejects counts asked for one person or a page and start dates out of order or in year 0000, and trims start dates', () => {
   const message = (input: Record<string, unknown>) =>
     searchPeopleInputSchema.safeParse(input).error?.issues.map((issue) => issue.message)
   expect(message({ personId: chief, groupBy: 'manager' })).toEqual([
@@ -299,4 +316,7 @@ it('rejects counts asked for one person or a page, start dates out of order, and
     'startedBefore must be on or after startedAfter.',
   ])
   expect(message({ startedBefore: '0000-12-31' })).toEqual(['There is no year 0000.'])
+  expect(searchPeopleInputSchema.parse({ startedAfter: ' 2026-01-01 ' })).toEqual({
+    startedAfter: '2026-01-01',
+  })
 })

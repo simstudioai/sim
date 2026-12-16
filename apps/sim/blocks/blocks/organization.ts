@@ -43,7 +43,11 @@ export const OrganizationBlock: BlockConfig = {
           { text: 'in', field: 'source' },
         ],
         read_document: [{ text: 'Read', field: 'documentId', core: true }],
-        search_people: ['Find people', { text: 'matching', field: 'query' }],
+        search_people: [
+          'Find people',
+          { text: 'matching', field: 'query' },
+          { text: ', counted by', field: 'groupBy' },
+        ],
         list_my_chat_history: [
           'List my questions to Sim',
           { text: 'since', field: 'historyStartDate' },

@@ -484,13 +484,15 @@ function peopleFieldFilter(description: string) {
 }
 
 /**
- * A start date bound, inclusive. Postgres has no year 0000, so it is refused here rather than as
- * a failed query.
+ * A start date bound, inclusive, with surrounding spaces ignored. Postgres has no year 0000, so it
+ * is refused here rather than as a failed query.
  */
 function startDateBound(side: 'after' | 'before') {
-  return z.iso
-    .date()
-    .refine((date) => !date.startsWith('0000'), 'There is no year 0000.')
+  return z
+    .string()
+    .trim()
+    .pipe(z.iso.date().refine((date) => !date.startsWith('0000'), 'There is no year 0000.'))
+    .meta({ format: 'date' })
     .optional()
     .describe(
       `Only people whose start date is on or ${side} this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.`
@@ -560,7 +562,7 @@ export const searchPeopleInputSchema = z
       ])
       .optional()
       .describe(
-        'Count the people the filters match instead of listing them: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId.'
+        'Count the people the filters match instead of listing them, by department, division, costCenter, employeeType, location, timezone or manager: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId. Field filters match text a value contains, so listing a group with its field filter can also return values that contain it (such as Platform Engineering for Engineering); list a manager’s group exactly with managerPersonId.'
       ),
     cursor: z
       .string()
