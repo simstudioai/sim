@@ -162,7 +162,14 @@ async function approveSave(
       },
       late_save: [saving, late].find((save) => mayStillLand(save, now)),
     })
-    await tx.update(sourceImportItem).set({ extraObjects }).where(isItem)
+    await tx
+      .update(sourceImportItem)
+      .set({
+        extraObjects,
+        /** So that it stays due until this is settled, also if Glean goes back to the version before. */
+        handledVersionKey: null,
+      })
+      .where(isItem)
     return { id, at: Date.now(), before }
   })
 }
