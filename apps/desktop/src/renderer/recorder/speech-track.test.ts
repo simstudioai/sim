@@ -573,6 +573,63 @@ describe('rotating', () => {
     ])
   })
 
+  it('knows a word the new session reported though the old one timed it a little apart', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(
+      ['a', startMs + 630, startMs + 650],
+      ['b', startMs + 660, startMs + 670],
+      ['c', startMs + 690, startMs + 710]
+    )
+    sessions[1].hear(['a', 600, 620], ['c', 680, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['a c', 'b'])
+  })
+
+  it('reports what the old session set aside when it is lost mid hand-over', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['past', startMs + 600, startMs + 700])
+    sessions[0].die()
+    expect(lines().map(({ text }) => text)).toEqual(['past'])
+  })
+
+  it('does not take a word for another the new session reported at the same moment', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['hello', startMs + 610, startMs + 690])
+    sessions[1].hear(['world', 600, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['world', 'hello'])
+  })
+
+  it('keeps a word said twice when the new session reported it once', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(['no', startMs + 560, startMs + 580], ['no', startMs + 700, startMs + 720])
+    sessions[1].hear(['no', 560, 580])
+    sessions[1].hear(['yes', 800, 820])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['no', 'yes', 'no'])
+  })
+
+  it('sends again to the next session what the new one transcribed, if the old one is lost', async () => {
+    await listen(MAX_SESSION_MS * 0.75 - 8 * SECOND)
+    await overlap()
+    await listen(750)
+    sessions[1].hear(['taken', 600, 700])
+    sessions[0].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    const liveFromMs = nowMs
+    await listen(5 * SECOND)
+    // The old session settled none of the last seconds it heard, so all of them go again.
+    expect(sessions[2].sentMs - (nowMs - liveFromMs)).toBeGreaterThanOrEqual(5 * SECOND)
+  })
+
   it('reports what the old session set aside when the meeting stops mid hand-over', async () => {
     await overlap()
     const startMs = sessions[0].sentMs
