@@ -401,6 +401,7 @@ describe('the report', () => {
       {
         ...theirs,
         externalId: 'own',
+        title: 'Own',
         ownedByCaller: true,
         parts: { notes: { externalId: 'own', versionKey: 'v1', markdown: 'Text' } },
       },
@@ -408,9 +409,6 @@ describe('the report', () => {
       document('b'),
     ]
     await preview()
-    expect(await section('meeting')).toMatchObject({ found: 2, tickable: 1 })
-
-    const [a, b] = (await list('section=artifact')).items.map(({ id }) => id)
     const tick = (id: string, selected: boolean) =>
       ok(
         call(person.userId, selectionRoute.PATCH, {
@@ -418,6 +416,22 @@ describe('the report', () => {
           body: { items: [{ id, selected }] },
         })
       )
+    expect(await section('meeting')).toMatchObject({
+      found: 2,
+      selected: 1,
+      tickable: 1,
+      tickableSelected: 1,
+    })
+    for (const { id, title } of (await list('section=meeting')).items) {
+      await tick(id, title === 'Theirs')
+    }
+    expect(await section('meeting'), 'only someone else’s is picked').toMatchObject({
+      selected: 1,
+      tickable: 1,
+      tickableSelected: 0,
+    })
+
+    const [a, b] = (await list('section=artifact')).items.map(({ id }) => id)
     await tick(b, false)
     await importAll()
     await tick(b, true)

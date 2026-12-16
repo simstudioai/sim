@@ -36,6 +36,7 @@ export interface GleanReport {
     section: GleanImportSection
     mode: GleanImportChoiceMode
     tickable: number
+    tickableSelected: number
     importedSelected: number
     retryable: number
     notSynced: number
@@ -95,6 +96,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
         tickable: tally(tickedWithSection()),
+        tickableSelected: tally(and(gleanImportItem.selected, tickedWithSection())),
         importedSelected: tally(and(gleanImportItem.selected, itemHasObject)),
         retryable: tally(and(itemFailed, gleanImportItem.selected, isNull(gleanImportItem.goneAt))),
         notSynced: tally(
@@ -152,6 +154,7 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
         notImportable: left,
         mode: modeOf(section),
         tickable: found?.tickable ?? 0,
+        tickableSelected: found?.tickableSelected ?? 0,
         importedSelected: found?.importedSelected ?? 0,
         retryable: found?.retryable ?? 0,
         notSynced: found?.notSynced ?? 0,
