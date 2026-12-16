@@ -131,6 +131,7 @@ export function IntegrationDetail({
 
   const accountActions = (account: IntegrationAccount) => (
     <AccountConnectionActions
+      key={account.credentialId}
       organizationId={organizationId}
       integrationName={integration.name}
       account={account}
