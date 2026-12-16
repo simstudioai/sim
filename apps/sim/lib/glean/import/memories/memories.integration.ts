@@ -829,7 +829,10 @@ describe('who it may save for', () => {
     expect(await item(person, 'Likes')).toMatchObject({ reason: 'memory_erasing' })
 
     memory.memories.clear()
-    await db.update(outboxEvent).set({ status: 'completed' })
+    await db
+      .update(outboxEvent)
+      .set({ status: 'completed' })
+      .where(eq(outboxEvent.eventType, MEMORY_CLEANUP_EVENT))
     await run(person)
     expect(memory.of(person)).toEqual(['At 9', 'Tea'])
   })
@@ -845,7 +848,7 @@ describe('who it may save for', () => {
     expect(memory.of(person)).toEqual(['Tea'])
   })
 
-  it('never mixes two people, or one person in two organizations', async () => {
+  it('never mixes two people of one organization', async () => {
     const person = await addPerson({ withWorkspace: false })
     const other = { ...person, userId: await addMember(person.organizationId) }
     glean.items = [topic('Likes', 'Tea')]
