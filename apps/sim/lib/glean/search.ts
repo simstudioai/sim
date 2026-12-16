@@ -15,7 +15,7 @@ export const GLEAN_CLOCK_SLACK_MS = 5 * 60 * 1000
 
 export interface GleanListing {
   /** Omitted only where Glean's own filter already names the source. */
-  app?: 'artifacts'
+  app?: 'artifacts' | 'assistant'
   owner?: 'me'
   filter?: string
   /** `YYYY-MM-DD`; Glean lists what was updated after that day. */
@@ -32,7 +32,7 @@ export const gleanListingPositionSchema = z.object({
   cursor: z.string(),
 })
 
-type GleanListingPosition = z.infer<typeof gleanListingPositionSchema>
+export type GleanListingPosition = z.infer<typeof gleanListingPositionSchema>
 
 /**
  * One page of everything a filter matches, newest first. Glean wants the same filters with every

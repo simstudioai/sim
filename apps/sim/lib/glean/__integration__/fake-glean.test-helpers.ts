@@ -21,7 +21,9 @@ export interface FakeArtifact {
   files?: { id: string; name: string; mimeType: string; bytes: Buffer; size?: number }[]
   threads?: string
   /** Its versions before the latest, oldest first. Its `created` is then the first one's. */
-  earlier?: { updated: string; text: string }[]
+  earlier?: { updated: string; text: string; untouched?: boolean }[]
+  /** Set when its latest version was saved once and never changed in place. */
+  untouched?: boolean
   deleted?: boolean
   /** Set for one that opens but that no search finds. */
   unlisted?: boolean
@@ -80,6 +82,7 @@ export const toolFailure = (message: string) => ({ ...toolText(message), isError
 export class FakeGlean {
   artifacts: FakeArtifact[] = []
   transcripts: FakeTranscript[] = []
+  chats: { id: string; updated: string }[] = []
   events = 'events[0]:\nhas_more_results: false'
   tools = [...FAKE_TOOLS]
   pageSize = 100
@@ -232,7 +235,12 @@ export class FakeGlean {
         ...version,
         created: index === 0 ? created : version.updated,
       })),
-      { created: earlier.length === 0 ? created : updated, updated, text },
+      {
+        created: earlier.length === 0 ? created : updated,
+        updated,
+        text,
+        untouched: artifact.untouched,
+      },
     ]
     switch (name) {
       case 'list_artifact_versions':
@@ -240,13 +248,14 @@ export class FakeGlean {
           [
             `artifactId: ${artifact.id}`,
             `versions[${versions.length}]:`,
-            ...versions.flatMap(({ created, updated, text }, index) => [
+            ...versions.flatMap(({ created, updated, text, untouched }, index) => [
               `  - contentSize: ${text?.length ?? 0}`,
               `    createdAt: ${quote(created)}`,
               `    updatedAt: ${quote(updated)}`,
               '    createdBy:',
               `      email: ${(artifact.mine ?? artifact.owner === ME.name) ? ME.email : 'kim@acme.example'}`,
               `      name: ${artifact.owner}`,
+              `    hasInPlaceUpdates: ${!untouched}`,
               `    version: ${index + 1}`,
             ]),
           ].join('\n')
@@ -288,25 +297,36 @@ export class FakeGlean {
 
   private search(args: Record<string, unknown>): string {
     const filter = args.dynamic_search_result_filters
+    const chats = this.chats.map((chat) => ({
+      ...chat,
+      created: chat.updated,
+      title: 'A chat',
+      owner: ME.name,
+      type: 'chat',
+      text: '',
+      link: `${this.origin}/chat/${chat.id}`,
+    }))
     const listed =
-      filter === 'app:meetingnotes'
-        ? this.transcripts
-            .filter(({ mine }) => args.owner !== 'me' || mine !== false)
-            .map((item) => ({
-              ...item,
-              owner: ME.name,
-              type: 'scribe',
-              link: this.link(`transcript/${item.id}`),
-            }))
-        : this.artifacts
-            .filter(({ deleted, unlisted }) => !deleted && !unlisted)
-            .filter(({ type }) => filter === undefined || filter === `type:${type}`)
-            .filter(({ owner, mine }) => args.owner !== 'me' || (mine ?? owner === ME.name))
-            .map((item) => ({
-              ...item,
-              text: item.snippet ?? item.text,
-              link: item.path ? `${this.origin}${item.path}` : this.link(item.id),
-            }))
+      args.app === 'assistant'
+        ? chats
+        : filter === 'app:meetingnotes'
+          ? this.transcripts
+              .filter(({ mine }) => args.owner !== 'me' || mine !== false)
+              .map((item) => ({
+                ...item,
+                owner: ME.name,
+                type: 'scribe',
+                link: this.link(`transcript/${item.id}`),
+              }))
+          : this.artifacts
+              .filter(({ deleted, unlisted }) => !deleted && !unlisted)
+              .filter(({ type }) => filter === undefined || filter === `type:${type}`)
+              .filter(({ owner, mine }) => args.owner !== 'me' || (mine ?? owner === ME.name))
+              .map((item) => ({
+                ...item,
+                text: item.snippet ?? item.text,
+                link: item.path ? `${this.origin}${item.path}` : this.link(item.id),
+              }))
     const found = listed
       .filter(({ updated }) => !args.after || updated.slice(0, 10) > String(args.after))
       .sort((a, b) => (a.updated < b.updated ? 1 : -1))

@@ -41,6 +41,8 @@ const versionsSchema = z.object({
         updatedAt: dateSchema.optional(),
         createdBy: personSchema.optional(),
         contentSize: z.number().optional(),
+        /** Whether it was changed after it was saved. */
+        hasInPlaceUpdates: z.boolean().optional(),
       })
     )
     .min(1),
@@ -52,7 +54,7 @@ const versionSchema = z.object({
   files: z.array(z.looseObject({ uri: z.string().optional() })).optional(),
 })
 
-type GleanArtifactVersion = z.infer<typeof versionsSchema>['versions'][number]
+export type GleanArtifactVersion = z.infer<typeof versionsSchema>['versions'][number]
 
 export const gleanDocumentsSchema = z.object({
   documents: z.array(
@@ -111,6 +113,9 @@ function ownerOf(person: z.infer<typeof personSchema> | undefined): GleanOwner |
   }
 }
 
+/** Whether `read_document` says it no longer has the item, rather than that it failed. */
+export const isGoneProblem = (problemType: string) => /NOT_FOUND|DELETED/i.test(problemType)
+
 async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtifactLocation) {
   if (!sourceUrl || !URL.canParse(sourceUrl)) {
     throw new GleanUnreadableError('unexpected_shape', 'search: link')
@@ -126,7 +131,7 @@ async function readDocument(mcp: GleanMcp, { artifactId, sourceUrl }: GleanArtif
     throw new GleanUnreadableError('unexpected_shape', 'read_document: documents')
   }
   if (document.problemType) {
-    if (/NOT_FOUND|DELETED/i.test(document.problemType)) throw new GleanGoneError()
+    if (isGoneProblem(document.problemType)) throw new GleanGoneError()
     throw new GleanToolError('read_document', 'provider_unavailable')
   }
   if (document.artifactId && document.artifactId !== artifactId) {
@@ -174,6 +179,23 @@ async function readVersion(mcp: GleanMcp, artifactId: string, version: number) {
   }
   const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
   return { type: fields.type, content, uris, links: answer.links }
+}
+
+/**
+ * The text of one version of an artifact.
+ *
+ * @throws {GleanUnreadableError} If Glean does not give it.
+ */
+export async function readGleanArtifactVersionText(
+  mcp: GleanMcp,
+  artifactId: string,
+  version: number
+): Promise<string> {
+  const { content } = await readVersion(mcp, artifactId, version)
+  if (content === undefined) {
+    throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: content')
+  }
+  return content
 }
 
 /**

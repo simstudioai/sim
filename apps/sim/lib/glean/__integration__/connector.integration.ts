@@ -2,6 +2,7 @@ import { sleep } from '@sim/utils/helpers'
 import { generateId } from '@sim/utils/id'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
+  type FakeArtifact,
   FakeGlean,
   type FakeReply,
   toolFailure,
@@ -281,6 +282,23 @@ describe('meetings', () => {
     expect(await session.read(ref)).toMatchObject({
       status: 'ok',
       item: { startedAt: undefined, attendees: [] },
+    })
+  })
+
+  it('takes no times from an event that ends before it starts', async () => {
+    glean.artifacts = [notesPart()]
+    glean.events = [
+      'events[1]:',
+      '  - endTime: "2026-03-02T09:55:00Z"',
+      '    startTime: "2026-03-02T10:05:00Z"',
+      '    title: Harbour review',
+    ].join('\n')
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'ok',
+      item: { startedAt: undefined, endedAt: undefined },
     })
   })
 
@@ -576,7 +594,7 @@ describe('meetings', () => {
     })
 
     const updated = '2026-03-02T10:31:00Z'
-    const text = '# Paint\n\n---\n\nKim said yes'
+    const text = '# Paint\n\n---\n\nAsk Kim  about paint\nShe said yes'
     glean.artifacts = [
       {
         ...first,
@@ -595,6 +613,360 @@ describe('meetings', () => {
         parts: { notes: { externalId: NOTES, markdown: text } },
         createdAt: new Date('2026-03-02T10:00:00Z'),
       },
+    })
+  })
+
+  describe('a summary regenerated over the notes', () => {
+    const TYPED = 'Ask Kim about paint'
+    const REGENERATED = '# The blue boat\n\nIt was chosen for its paint.'
+    const regeneratedAt = '2026-03-02T10:31:00Z'
+    const notes = (changes: Partial<FakeArtifact> = {}) => ({
+      ...notesPart(),
+      unlisted: true,
+      pageless: true,
+      updated: regeneratedAt,
+      text: REGENERATED,
+      untouched: true,
+      earlier: [{ updated: '2026-03-02T10:30:40Z', text: TYPED }],
+      ...changes,
+    })
+    const readMeeting = async () => {
+      const session = openSession()
+      const { refs } = await session.discover('meeting', {})
+      expect(refs).toHaveLength(1)
+      const results = [await session.read(refs[0]), await openSession().read(refs[0])]
+      expect(results[1]).toEqual(results[0])
+      const [result] = results
+      if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
+      const { summary, notes } = result.item.parts
+      return { ref: asMeeting(refs[0]), summary, notes }
+    }
+    beforeEach(() => {
+      glean.transcripts = [transcript([SUMMARY, NOTES])]
+      glean.chats = [{ id: 'ff', updated: regeneratedAt }]
+    })
+
+    it('keeps the typed notes the notes and takes the new text for the summary', async () => {
+      glean.artifacts = [placeholder(), { ...notesPart(), unlisted: true, pageless: true }]
+      const before = await readMeeting()
+      expect([before.summary?.markdown, before.notes?.markdown]).toEqual([undefined, TYPED])
+
+      glean.artifacts = [placeholder(), notes()]
+      const after = await readMeeting()
+      expect(after.notes).toMatchObject({ externalId: NOTES, markdown: TYPED })
+      expect(after.summary).toMatchObject({ externalId: SUMMARY, markdown: REGENERATED })
+      expect(after.ref.externalId).toBe(before.ref.externalId)
+      expect(after.ref.parts.notes?.versionKey).not.toBe(before.ref.parts.notes?.versionKey)
+    })
+
+    it('takes the newest of several', async () => {
+      glean.chats = [{ id: 'ff', updated: '2026-03-02T10:40:00Z' }]
+      glean.artifacts = [
+        placeholder(),
+        notes({
+          updated: '2026-03-02T10:40:00Z',
+          text: '# Second try',
+          earlier: [
+            { updated: '2026-03-02T10:30:40Z', text: TYPED },
+            { updated: regeneratedAt, text: REGENERATED, untouched: true },
+          ],
+        }),
+      ]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual(['# Second try', TYPED])
+    })
+
+    it('keeps both what was typed before it and what was typed after it', async () => {
+      glean.artifacts = [
+        placeholder(),
+        notes({
+          updated: '2026-03-02T10:50:00Z',
+          text: '# The blue boat\n\nNo, green.',
+          untouched: false,
+          earlier: [
+            { updated: '2026-03-02T10:30:40Z', text: TYPED },
+            { updated: regeneratedAt, text: REGENERATED, untouched: true },
+          ],
+        }),
+      ]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect(summary?.markdown).toBe(REGENERATED)
+      expect(kept?.markdown).toBe(`${TYPED}\n\n# The blue boat\n\nNo, green.`)
+    })
+
+    it('puts it before a real summary', async () => {
+      glean.artifacts = [summaryPart(), notes()]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([REGENERATED, TYPED])
+    })
+
+    it('leaves the notes out when nobody had typed any', async () => {
+      glean.artifacts = [
+        placeholder(),
+        notes({ earlier: [{ updated: '2026-03-02T10:30:09Z', text: '' }] }),
+      ]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([REGENERATED, undefined])
+    })
+
+    it('needs no summary part of its own', async () => {
+      glean.artifacts = [notes()]
+
+      const { ref, summary, notes: kept } = await readMeeting()
+      expect(ref.parts.summary).toBeUndefined()
+      expect([summary?.markdown, kept?.markdown]).toEqual([REGENERATED, TYPED])
+    })
+
+    it.each([
+      [
+        'the chat was last used before it',
+        { chats: [{ id: 'ff', updated: '2026-03-02T10:30:10Z' }] },
+      ],
+      ['the chat is not found', { chats: [] }],
+      ['it was changed in place', { version: { untouched: false } }],
+      ['its transcript is gone', { transcripts: [] }],
+      ['the recording is of another meeting', { transcripts: [transcript([SUMMARY])] }],
+      [
+        'it was made while the meeting was still on',
+        { transcripts: [{ ...transcript([NOTES]), updated: '2026-03-02T10:45:00Z' }] },
+      ],
+    ])('calls it the notes, beside what was typed, when %s', async (_name, unclear) => {
+      const { version, ...rest } = { version: {}, ...unclear }
+      Object.assign(glean, rest)
+      glean.artifacts = [notes({ ...version, unlisted: false, pageless: false })]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([undefined, `${TYPED}\n\n${REGENERATED}`])
+    })
+
+    it('keeps the first and last text typed before it, and nothing twice', async () => {
+      const typed = (...texts: string[]) =>
+        texts.map((text) => ({ updated: '2026-03-02T10:30:40Z', text }))
+      glean.artifacts = [notes({ earlier: typed(TYPED, 'Green, not blue') })]
+      expect((await readMeeting()).notes?.markdown).toBe(`${TYPED}\n\nGreen, not blue`)
+
+      glean.artifacts = [notes({ earlier: typed(TYPED, 'Ask Kim') })]
+      expect((await readMeeting()).notes?.markdown).toBe(TYPED)
+    })
+
+    it('keeps the typed notes when the transcript goes before they are read', async () => {
+      glean.artifacts = [notes({ text: SUMMARY_TEXT })]
+      const { refs } = await openSession().discover('meeting', {})
+      glean.transcripts = []
+
+      const result = await openSession().read(refs[0])
+      expect(result).toMatchObject({
+        status: 'ok',
+        item: { parts: { notes: { markdown: `${TYPED}\n\n${SUMMARY_TEXT}` } } },
+      })
+    })
+
+    it('keeps what was typed before and between each of them', async () => {
+      glean.chats = [{ id: 'ff', updated: '2026-03-02T10:50:00Z' }]
+      const at = (minute: number) => `2026-03-02T10:${minute}:00Z`
+      const regenerated = (minute: number, text: string) => ({
+        updated: at(minute),
+        text,
+        untouched: true,
+      })
+      glean.artifacts = [
+        placeholder(),
+        notes({
+          updated: at(50),
+          text: '# Third try',
+          earlier: [
+            { updated: '2026-03-02T10:30:40Z', text: TYPED },
+            { updated: '2026-03-02T10:30:45Z', text: 'Ask Lee' },
+            regenerated(31, REGENERATED),
+            { updated: at(35), text: 'Green, not blue' },
+            regenerated(40, '# Second try'),
+            { updated: at(45), text: 'Or red' },
+          ],
+        }),
+      ]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([
+        '# Third try',
+        [TYPED, 'Ask Lee', 'Green, not blue', 'Or red'].join('\n\n'),
+      ])
+    })
+
+    it('reads again when the person types while it is being read', async () => {
+      glean.artifacts = [placeholder(), notes()]
+      const session = openSession()
+      const [ref] = (await session.discover('meeting', {})).refs
+      glean.overrides.set('get_artifact_version', ({ artifact_id }) => {
+        if (artifact_id === NOTES) glean.artifacts = [placeholder(), notes({ untouched: false })]
+        return undefined
+      })
+      await expect(session.read(ref)).rejects.toThrow('Glean is not answering')
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([undefined, `${TYPED}\n\n${REGENERATED}`])
+    })
+
+    it('does not lose a short note typed while it is being read', async () => {
+      glean.artifacts = [placeholder(), notes()]
+      const session = openSession()
+      const [ref] = (await session.discover('meeting', {})).refs
+      glean.overrides.set('get_artifact_version', ({ artifact_id }) => {
+        if (artifact_id === NOTES)
+          glean.artifacts = [placeholder(), notes({ text: 'Call Lee', untouched: false })]
+        return undefined
+      })
+      await expect(session.read(ref)).rejects.toThrow('Glean is not answering')
+    })
+
+    it('reads again when the notes are deleted while they are being read', async () => {
+      glean.artifacts = [summaryPart(), notes()]
+      const session = openSession()
+      const [ref] = (await session.discover('meeting', {})).refs
+      glean.overrides.set('get_artifact_version', ({ artifact_id }) => {
+        if (artifact_id !== NOTES) return undefined
+        glean.artifacts = [summaryPart()]
+        return toolText(
+          `${REGENERATED}\n\n---\nartifactId: ${NOTES}\ntype: scribe\nversion: 2\nrevision: 1`
+        )
+      })
+      await expect(session.read(ref)).rejects.toThrow('Glean is not answering')
+      glean.overrides.clear()
+      expect(await session.read(ref)).toMatchObject({
+        status: 'ok',
+        item: { parts: { summary: { markdown: SUMMARY_TEXT } } },
+      })
+    })
+
+    it('takes a short one that search finds', async () => {
+      glean.artifacts = [
+        placeholder(),
+        notes({ text: 'Blue it is', unlisted: false, pageless: false }),
+      ]
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual(['Blue it is', TYPED])
+    })
+
+    it('keeps the first text typed on a page that was saved blank', async () => {
+      const earlier = ['', TYPED, 'Ask Lee'].map((text) => ({
+        updated: '2026-03-02T10:30:40Z',
+        text,
+      }))
+      glean.artifacts = [placeholder(), notes({ earlier })]
+      expect((await readMeeting()).notes?.markdown).toBe(`${TYPED}\n\nAsk Lee`)
+    })
+
+    it('goes by whichever of its chats was updated last', async () => {
+      const { attachments, ...rest } = transcript([SUMMARY, NOTES])
+      glean.transcripts = [{ ...rest, attachments: [...attachments, 'ASSISTANT_chat_ee'] }]
+      glean.chats = [
+        { id: 'ff', updated: '2026-03-02T10:30:10Z' },
+        { id: 'ee', updated: regeneratedAt },
+      ]
+      glean.artifacts = [placeholder(), notes()]
+      expect((await readMeeting()).summary?.markdown).toBe(REGENERATED)
+    })
+
+    it('waits for a transcript that Glean could not open', async () => {
+      glean.artifacts = [placeholder(), notes()]
+      const session = openSession()
+      const [ref] = (await session.discover('meeting', {})).refs
+      glean.overrides.set('read_document', ({ urls }) =>
+        (urls as string[])[0].includes('/transcript/')
+          ? toolText(
+              `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((urls as string[])[0])}`
+            )
+          : undefined
+      )
+      await expect(session.read(ref)).rejects.toThrow('read_document')
+    })
+
+    it('keeps typed notes whose latest version is blank', async () => {
+      glean.artifacts = [notes({ text: '' })]
+      expect((await readMeeting()).notes?.markdown).toBe(TYPED)
+    })
+
+    it('reads the list of chats once for all meetings, as far as it needs to', async () => {
+      glean.pageSize = 2
+      glean.chats = [
+        { id: 'a1', updated: '2026-03-09T10:00:00Z' },
+        { id: 'a2', updated: '2026-03-08T10:00:00Z' },
+        { id: 'ff', updated: regeneratedAt },
+        { id: 'a3', updated: '2026-02-20T10:00:00Z' },
+        { id: 'a4', updated: '2026-02-19T10:00:00Z' },
+        { id: 'a5', updated: '2026-02-18T10:00:00Z' },
+        { id: 'a6', updated: '2026-02-17T10:00:00Z' },
+      ]
+      const chatPages = () =>
+        glean.callsTo('search').filter(({ args }) => args.app === 'assistant').length
+      glean.artifacts = [placeholder(), notes()]
+      const session = openSession()
+      const [ref] = (await session.discover('meeting', {})).refs
+      await Promise.all([session.read(ref), session.read(ref)])
+      expect(chatPages()).toBe(2)
+
+      glean.chats = glean.chats.filter(({ id: chat }) => chat !== 'ff')
+      const other = openSession()
+      await other.read(ref)
+      expect(chatPages()).toBe(4)
+    })
+
+    it.each([
+      ['leaves out a placeholder saved over the notes', regeneratedAt, TYPED],
+      [
+        'keeps a short note saved before a later chat',
+        '2026-03-02T11:00:00Z',
+        `${TYPED}\n\nCall Lee`,
+      ],
+    ])('%s', async (_name, chatUpdated, expected) => {
+      glean.chats = [{ id: 'ff', updated: chatUpdated }]
+      glean.artifacts = [placeholder(), notes({ text: 'Call Lee' })]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([undefined, expected])
+    })
+
+    it('keeps the typed notes when the transcript is gone and the new text is listed as a summary', async () => {
+      // Another meeting of the same name, an hour before.
+      glean.transcripts = [
+        {
+          ...transcript([]),
+          id: id('9'),
+          created: '2026-03-02T09:00:00Z',
+          updated: '2026-03-02T09:30:00Z',
+        },
+      ]
+      glean.artifacts = [notes({ text: SUMMARY_TEXT, unlisted: false, pageless: false })]
+
+      const { summary, notes: kept } = await readMeeting()
+      expect([summary?.markdown, kept?.markdown]).toEqual([
+        undefined,
+        `${TYPED}\n\n${SUMMARY_TEXT}`,
+      ])
+    })
+
+    it('takes a summary the person edited for the summary alone', async () => {
+      const edited = `${SUMMARY_TEXT}\n\nAnd green`
+      const listed = { unlisted: false, pageless: false, text: edited }
+      for (const [transcripts, first] of [
+        [[], SUMMARY_TEXT],
+        [[transcript([SUMMARY])], 'This one was too short'],
+      ] as const) {
+        glean.transcripts = [...transcripts]
+        glean.artifacts = [
+          {
+            ...summaryPart(),
+            ...listed,
+            updated: regeneratedAt,
+            earlier: [{ updated: '2026-03-02T10:30:10Z', text: first }],
+          },
+        ]
+        const { summary, notes: kept } = await readMeeting()
+        expect([summary?.markdown, kept?.markdown]).toEqual([edited, undefined])
+      }
     })
   })
 
@@ -653,6 +1025,32 @@ describe('meetings', () => {
     const unread = await openSession().discover('meeting', {})
     expect(unread.refs).toHaveLength(1)
     expect(unread.coverage).toBe('since')
+  })
+
+  it('keeps notes that read as a summary private under a title of their own', async () => {
+    const own = scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')
+    glean.artifacts = [{ ...own, title: 'Renamed' }]
+    glean.transcripts = [transcript([NOTES])]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    const result = await session.read(ref)
+    if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
+    expect(Object.keys(result.item.parts)).toEqual(['notes'])
+  })
+
+  it('keeps notes that read as a summary private when their transcript could not be read', async () => {
+    glean.artifacts = [scribe(NOTES, '2026-03-02T10:00:01Z', '# Meeting Flow\nPrivate thought')]
+    glean.transcripts = [transcript([NOTES])]
+    glean.overrides.set('read_document', ({ urls }) =>
+      toolText(
+        `documents[1]{problemType,url}:\n  UNKNOWN_ERROR_LINK,${JSON.stringify((urls as string[])[0])}`
+      )
+    )
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    const result = await session.read(ref)
+    if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
+    expect(Object.keys(result.item.parts)).toEqual(['notes'])
   })
 
   it('keeps lone notes private when they were opened with a recording, also in a new session', async () => {
