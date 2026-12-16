@@ -120,7 +120,7 @@ export async function changeSelection(
      */
     for (const { section } of sections) unticked.delete(section)
     for (const section of unticked) {
-      const none = countOf.get(section)?.selected === 0
+      const none = (countOf.get(section)?.selected ?? 0) === 0
       if (none && scope !== 'organization') await choose(section, 'only_selected')
     }
     const modeOf = await readModes(tx, row.id)

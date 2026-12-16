@@ -535,6 +535,25 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({ failed: 0, retryable: 0 })
   })
 
+  it('starts nothing new after the last untick, also of one Glean has dropped since', async () => {
+    glean.items = [document('only')]
+    await preview()
+    const { items } = await list('section=artifact')
+    await db
+      .update(sourceImportItem)
+      .set({ goneAt: new Date() })
+      .where(eq(sourceImportItem.id, items[0].id))
+
+    await ok(
+      call(person.userId, selectionRoute.PATCH, {
+        method: 'PATCH',
+        body: { items: [{ id: items[0].id, selected: false }] },
+      })
+    )
+
+    expect(await section('artifact')).toMatchObject({ mode: 'only_selected' })
+  })
+
   it('says how new items start, as the person last chose', async () => {
     glean.items = [document('mine'), document('theirs', { ownedByCaller: false })]
     await preview()
