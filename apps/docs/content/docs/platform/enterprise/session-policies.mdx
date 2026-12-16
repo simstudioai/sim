@@ -3,7 +3,7 @@ title: Session policies
 description: Limit member session lifetimes and revoke organization sessions
 ---
 
-Session policies control how long organization members stay signed in. Organization owners and admins can configure them on Enterprise plans, or on self-hosted deployments where session policies are enabled.
+Session policies control how long organization members stay signed in. Organization owners and **Admins** can configure them on Enterprise plans, or on self-hosted deployments where session policies are enabled.
 
 The limits apply to member sign-in sessions across devices, including SSO sessions. Your identity provider can enforce additional session rules.
 
@@ -23,7 +23,7 @@ The idle minimum is 48 hours because session activity refreshes are recorded at 
 ## How enforcement works
 
 - New sign-ins receive an expiry constrained by the current policy.
-- Saving a tighter policy shortens existing member sessions. Changes reach other application instances within about a minute.
+- Saving a tighter policy shortens existing member sessions; the change can take up to about a minute to apply everywhere.
 - Saving a looser policy does not immediately extend stored session expiries. Later session refreshes and new sign-ins use the current limits.
 
 When a session expires, the member must sign in again on their next request. Workflow changes that have already synced remain saved; don't rely on session recovery to preserve an edit that has not synced.

@@ -191,11 +191,15 @@ beforeAll(async () => {
     id text PRIMARY KEY, user_id text, category text, source text, description text,
     metadata jsonb, cost numeric NOT NULL, event_key text, billing_entity_type text,
     billing_entity_id text, billing_period_start timestamp, billing_period_end timestamp,
-    workspace_id text, workflow_id text, execution_id text,
+    workspace_id text, workflow_id text, execution_id text, budget_workspace_id text,
     created_at timestamp NOT NULL DEFAULT now()
   );
   CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key)
-  WHERE event_key IS NOT NULL`)
+  WHERE event_key IS NOT NULL;
+  CREATE TABLE workspace (id text PRIMARY KEY, organization_id text);
+  CREATE TABLE workspace_usage_budget (
+    workspace_id text PRIMARY KEY, organization_id text NOT NULL, usage_limit numeric NOT NULL
+  )`)
   transaction.mockImplementation((callback) => database.transaction(callback))
 })
 

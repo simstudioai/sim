@@ -62,6 +62,7 @@ import {
   ORGANIZATION_WEBHOOK_DRAIN_EVENT,
   ORGANIZATION_WEBHOOK_FANOUT_EVENT,
 } from '@/lib/organization-webhooks/events'
+import { INACTIVE_WORKSPACE_REPORT_EVENT } from '@/lib/organizations/inactive-workspace-report-event'
 import { ORGANIZATION_RESOURCE_CLEANUP_EVENT } from '@/lib/organizations/resource-cleanup-event'
 import {
   PROJECT_FILE_DOCUMENT_RETIRE_EVENT,
@@ -297,6 +298,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/organization-webhooks/outbox'
       )
       return organizationWebhookOutboxHandlers
+    },
+  },
+  {
+    events: [INACTIVE_WORKSPACE_REPORT_EVENT],
+    load: async () => {
+      const { inactiveWorkspaceReportOutboxHandlers } = await import(
+        '@/lib/organizations/inactive-workspace-report'
+      )
+      return inactiveWorkspaceReportOutboxHandlers
     },
   },
   {

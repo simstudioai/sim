@@ -98,8 +98,32 @@ rule in this file applies in both modes.
 - `fetch()` and brokers always run in the app. The host only relays the
   worker's messages, so it needs no network access of its own and never gets
   a broker implementation.
-- A remote target never falls back to a local child process. An unreachable
-  host fails executions with a system error; keep it that way.
+- A remote target never falls back to a local child process. A failed
+  connection (unreachable, token refused, worker never ready) is retried on a
+  fresh connection after a short backoff, so a load balancer can route around
+  one dead host. The host counts as unavailable after 3 failures in a row with
+  no worker becoming ready, or a second failure once they have lasted 5 s,
+  and only after the other connections still opening have failed too. Then
+  queued and new executions with no live worker fail at once with a system
+  error, and nothing reconnects for 5 s; the first execution after that window
+  reconnects, so recovery is automatic. A busy refusal restarts the count, and
+  a failure more than 5 s after the previous one starts a new run. A busy
+  host accepts the upgrade and then closes with 1013 (at capacity) or 1012
+  (draining), and the app keeps those executions queued, up to
+  `IVM_QUEUE_TIMEOUT_MS`. Never refuse the upgrade itself to signal busy: a
+  WebSocket client cannot read the HTTP status, so the app treats every refused
+  upgrade as an unreachable host.
+- One frame is capped at 128 MiB, the isolate's memory limit:
+  `REMOTE_WORKER_MAX_MESSAGE_BYTES` in the app and `MAX_MESSAGE_BYTES` on the
+  host, which a boundary test keeps equal. The app refuses to send a larger
+  frame, so it fails only its own execution, fetch or broker call. If the host
+  received one, it would close the connection and fail every execution on it.
+- The host accepts `IVM_HOST_TOKEN` and, during a rotation,
+  `IVM_HOST_TOKEN_PREVIOUS`. When it turns a connection away (bad token,
+  invalid frame, too much data before auth, capacity, draining), it logs the
+  peer address and `X-Forwarded-For`, never the token. The `IVM_REMOTE_WORKER_*`
+  settings never sync to Trigger.dev (`TRIGGER_OWNED_KEYS`), whose runs cannot
+  reach the host and so use local workers.
 - Changes to the worker message protocol must stay compatible with the
   previous release: the host and its clients roll out independently.
 

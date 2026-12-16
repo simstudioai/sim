@@ -100,6 +100,8 @@ services:
       - BETTER_AUTH_URL=${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       - 'BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?is required and must match the value used by the simstudio service}'
       - 'INTERNAL_API_SECRET=${INTERNAL_API_SECRET:?is required and must match the value used by the simstudio service}'
+      # Opens workflow secrets sealed at rest; must match the simstudio service's key.
+      - 'ENCRYPTION_KEY=${ENCRYPTION_KEY:?is required and must match the value used by the simstudio service}'
       - REDIS_URL=${REDIS_URL:-redis://redis:6379}
     depends_on:
       db:

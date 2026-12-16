@@ -2,7 +2,7 @@ import { meetingRecorderRoutePolicy } from '@/lib/api/server/meeting-routes'
 import { extendInternalErrorPolicy, internalErrorResponse } from '@/lib/api/server/routes'
 import { RateLimiter, type TokenBucketConfig } from '@/lib/core/rate-limiter'
 import { MeetingUsageExceededError } from '@/lib/meetings/errors'
-import { SpeechTokenError } from '@/lib/speech/provider-token'
+import { SpeechTokenError } from '@/lib/speech/realtime'
 
 /** One track: a dozen reconnects in a burst, then one a minute. */
 const TRACK_RATE_LIMIT = {

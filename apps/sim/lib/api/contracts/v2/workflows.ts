@@ -619,7 +619,7 @@ const v2DeployWorkflowDataSchema = v2DeploymentStateSchema
     lint: v2WorkflowLintSchema
       .nullable()
       .describe(
-        'Advisory lint for the admitted version, checked as the deploying member. Findings never block deployment. Null when lint exceeds its time budget or cannot complete; the deployment proceeds.'
+        'Advisory lint for the version being deployed, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds.'
       ),
   })
   .meta({
@@ -1698,7 +1698,7 @@ const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
         .boolean()
         .optional()
         .describe(
-          "Dry run: a call that could change something outside the run (a tool call not declared `read`, every MCP call, an HTTP request other than a GET, HEAD or OPTIONS without a method-override header) is not sent but answered with a correctly shaped placeholder, and the run returns what it held back in `sideEffects`, each list described there. Reads, model calls, credential resolution and code run for real. Child workflows inherit it; custom, Mothership, Pi, Human in the loop and Wait blocks are answered whole, so the run never pauses. Agents read their memory but write none, and nothing else beyond the run's own log is kept: it raises no workspace event, does not count as a run of the workflow, and is logged under the `test` trigger. Synchronous only: cannot be combined with `stream` or `waitTimeoutSeconds`."
+          "Dry run: a call that could change something outside the run (a tool call not declared `read`, every MCP call, an HTTP request other than a GET, HEAD or OPTIONS without a method-override header) is not sent but answered with a correctly shaped placeholder, and the run returns what it held back in `sideEffects`, each list described there. Reads, model calls, credential resolution and code run for real. Child workflows inherit it; custom, Sim Chat, Pi Coding Agent, Human, and Wait blocks are answered whole, so the run never pauses. Agents read their memory but write none, and nothing else beyond the run's own log is kept: it raises no workspace event, does not count as a run of the workflow, and is logged under the `test` trigger. Synchronous only: cannot be combined with `stream` or `waitTimeoutSeconds`."
         ),
       allow: z
         .array(
@@ -1713,7 +1713,7 @@ const v2WorkflowRunSelectionSchema = z.discriminatedUnion('source', [
         .max(MAX_RUN_OVERRIDES, `run.allow names at most ${MAX_RUN_OVERRIDES} blocks`)
         .optional()
         .describe(
-          `Blocks whose writes a dry run sends for real, listed in \`sideEffects.allowed\`. Requires \`dry\`. Name a block of this workflow by id, display name or reference key, or a block of a workflow it calls as \`<workflow>.<block>\` (the workflow's id or name, then the block's id, name or key), at most ${MAX_BLOCK_SELECTOR_LENGTH} characters. A selector holding a dot names a block of this workflow only by its exact id or display name; otherwise its workflow part is matched against the workflows its Workflow blocks call at any depth, then, for a child chosen as the run goes, a workflow of this workspace by id or exact name. A selector matching several blocks is refused with them. A child's entry applies wherever that workflow runs, at every depth. A Human in the loop or Wait block, a block that runs another workflow (a Workflow or custom block), a loop or parallel, a disabled block, or a block of a workflow reached only as a custom block's cannot be allowed. Allowing an Agent sends only its own tool calls: a workflow or custom block it calls stays stubbed. An entry the run never reaches is listed in \`sideEffects.unreached\`.`
+          `Blocks whose writes a dry run sends for real, listed in \`sideEffects.allowed\`. Requires \`dry\`. Name a block of this workflow by id, display name or reference key, or a block of a workflow it calls as \`<workflow>.<block>\` (the workflow's id or name, then the block's id, name or key), at most ${MAX_BLOCK_SELECTOR_LENGTH} characters. A selector holding a dot names a block of this workflow only by its exact id or display name; otherwise its workflow part is matched against the workflows its Workflow blocks call at any depth, then, for a child chosen as the run goes, a workflow of this workspace by id or exact name. A selector matching several blocks is refused with them. A child's entry applies wherever that workflow runs, at every depth. A Human or Wait block, a block that runs another workflow (a Workflow or custom block), a loop or parallel, a disabled block, or a block of a workflow reached only as a custom block's cannot be allowed. Allowing an Agent sends only its own tool calls: a workflow or custom block it calls stays stubbed. An entry the run never reaches is listed in \`sideEffects.unreached\`.`
         ),
       mocks: z
         .record(
@@ -1829,7 +1829,7 @@ export const v2ExecuteWorkflowBodySchema = z
       .max(MAX_WORKFLOW_EXECUTION_TIMEOUT_SECONDS)
       .optional()
       .describe(
-        'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run is admitted under asynchronous limits, and a dropped connection no longer cancels it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.'
+        'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run counts against asynchronous execution limits, and a dropped connection does not cancel it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.'
       ),
     stream: z
       .boolean()

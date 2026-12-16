@@ -11,7 +11,7 @@ import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { asOrchestrationError } from '@/lib/core/orchestration/types'
 import { RateLimiter } from '@/lib/core/rate-limiter'
 import { createSpeechToken, speechTokenOperation } from '@/lib/speech/application/create-token'
-import { SpeechTokenError } from '@/lib/speech/provider-token'
+import { SpeechTokenError } from '@/lib/speech/realtime'
 
 export const dynamic = 'force-dynamic'
 

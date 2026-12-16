@@ -3,7 +3,6 @@ import { nodeReadableToWebStream } from '@/lib/core/utils/node-stream'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { downloadFileStream } from '@/lib/uploads/core/storage-service'
 import type { ByteRange } from '@/lib/uploads/shared/types'
-import { requireAdmittedWorkspaceFile } from '@/lib/workspace-files/application/admit-file-content'
 import { finishFileDelivery } from '@/lib/workspace-files/application/finish-file-delivery'
 import { createFileReadReceipt } from '@/lib/workspace-files/read-receipt'
 
@@ -34,19 +33,14 @@ export async function streamAuthorizedWorkspaceFile(input: {
       range: input.range,
     })
   )
-  const provenance = await finishFileDelivery({
+  await finishFileDelivery({
     principal,
     authorize: input.authorize,
     receipt: createFileReadReceipt({ entityType: 'workspace', entityId: file.workspaceId }, [
       { ...file, contentUpdatedAt: file.contentUpdatedAt ?? file.updatedAt },
     ]),
     stream,
+    admit: { workspaceId: file.workspaceId, file, view: 'opaque' },
   })
-  try {
-    await requireAdmittedWorkspaceFile(principal, file.workspaceId, file, 'opaque', provenance)
-  } catch (error) {
-    await stream.cancel(error).catch(() => undefined)
-    throw error
-  }
   return stream
 }

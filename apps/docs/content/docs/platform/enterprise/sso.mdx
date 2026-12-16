@@ -13,7 +13,7 @@ SSO authenticates accounts. First-sign-in provisioning can add organization memb
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization and an organization owner or admin account.
+- On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - On self-hosted deployments, enable the [SSO flags](#self-hosted-setup) and create an organization.
 - [Verify the email domain](/platform/enterprise/verified-domains) before saving its provider.
 - Choose a **Provider ID** before configuring the identity provider. It is globally unique across Sim organizations, appears in callback URLs, and cannot be changed after saving. Use an organization-specific ID such as `acme-okta`.
@@ -211,7 +211,7 @@ See [Microsoft relying-party setup](https://learn.microsoft.com/en-us/windows-se
 
 ## Save and verify sign-in
 
-Select **Save** for a new provider. Sign out, select **Sign in with SSO** on your deployment's login page, and enter an email in the verified domain. Sim selects the domain's provider, redirects to it, and returns the authenticated account to Sim.
+Select **Save** for a new provider. Sign out, select **Sign in with SSO** on your deployment's sign-in page, and enter an email in the verified domain. Sim selects the domain's provider, redirects to it, and returns the authenticated account to Sim.
 
 If multiple providers serve the domain, ordinary sign-in uses the one marked **Primary**. Other providers can be reached through their **Test sign-in link**.
 
@@ -246,7 +246,7 @@ In **Sign-in**, set **Allowed sign-in methods** to **Single sign-on**. This opti
 - Members who try password, email-code, or social sign-in see a message directing them to the identity provider.
 - Organization owners retain the deployment's other enabled sign-in methods for recovery. An owner who has only used SSO can set a password through **Forgot password** and turn off the requirement if the provider fails.
 - The requirement stops enforcing if no sign-in provider remains on a verified domain, or the organization loses SSO entitlement. It can be switched back to other methods at any time.
-- Desktop handoff from an already authenticated browser remains available because it derives from an admitted session.
+- Signing in to the desktop app from a browser where you're already signed in still works, because the desktop app reuses that browser session.
 
 Turning the requirement off permits the deployment's other configured sign-in methods again. Enabling an SSO provider alone does not disable them.
 

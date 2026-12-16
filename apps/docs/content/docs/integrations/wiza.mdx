@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Wiza](https://wiza.co/) to search prospects, enrich companies, reveal contact details, and check credits. Individual Reveal starts enrichment and polls within one block operation; it fails if the polling window ends before completion.
+Use [Wiza](https://wiza.co/) to search prospects, enrich companies, reveal contact details, and check credits. Individual Reveal starts enrichment and waits for the result in the same step; it fails if the result isn't ready after about two minutes.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -22,13 +22,13 @@ Use [Wiza](https://wiza.co/) to search prospects, enrich companies, reveal conta
 2. Open **Settings → API** and create a key, or copy an existing one.
 3. Paste it into the block's **Wiza API Key** field.
 
-The key is used for each operation. Wiza's [rate-limit guide](https://help.wiza.co/en/articles/12325950-wiza-api-rate-limits) currently lists Individual Reveal at 15 requests per second. Limits vary by endpoint; reduce request frequency after a `429` response.
+The key is used for each operation. Wiza's [rate-limit guide](https://help.wiza.co/en/articles/12325950-wiza-api-rate-limits) lists Individual Reveal at 15 requests per second. Limits vary by endpoint; reduce request frequency after a `429` response.
 
 ## Individual Reveal
 
-Select **Individual Reveal** and supply a LinkedIn URL, a name plus company/domain, or an email. The operation starts enrichment and polls at two-second intervals for up to 60 attempts. It returns contact data, `status`, and `is_complete` when a terminal result arrives. No separate polling block or callback URL is required.
+Select **Individual Reveal** and supply a LinkedIn URL, a name plus company/domain, or an email. The operation starts enrichment and waits about two minutes for it to finish, then returns contact data, `status`, and `is_complete`. No separate polling block or callback URL is required.
 
-An incomplete reveal after that polling window fails the block. Three consecutive failed HTTP polling responses also fail it. Wiza may continue processing an already-started reveal; inspect the reveal in Wiza before submitting it again.
+The block fails if the reveal is still incomplete after about two minutes, or if Wiza repeatedly fails to return its status. Wiza may continue processing an already-started reveal; inspect the reveal in Wiza before submitting it again.
 
 ## Enrichment levels and credits [#enrichment-levels-and-credits]
 
@@ -39,7 +39,7 @@ An incomplete reveal after that polling window fails the block. Three consecutiv
 | `phone` | Phone numbers | 5 credits when a phone is returned |
 | `full` | Emails and phones | Applicable email and phone charges |
 
-Check `wiza_get_credits` before large batches and inspect the response's `credits` object. Wiza documents deductions when data is found; see its [API guide](https://help.wiza.co/en/articles/14115896-wiza-api-everything-you-need-to-know) for current credit rules. Sim-provided API keys have their own metering; distinguish that charge from the provider balance on a key you supply.
+Run **Get Credits** before large batches and inspect the response's `credits` object. Wiza documents deductions when data is found; see its [API guide](https://help.wiza.co/en/articles/14115896-wiza-api-everything-you-need-to-know) for current credit rules. Sim-provided API keys have their own metering; distinguish that charge from the provider balance on a key you supply.
 {/* MANUAL-CONTENT-END */}
 
 
@@ -138,7 +138,7 @@ Enrich a company by name, domain, LinkedIn ID, or LinkedIn slug with detailed fi
 
 ### Wiza Individual Reveal
 
-Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and polls at two-second intervals for up to 60 attempts, failing if it remains incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal.
+Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and waits about two minutes for the result, failing if it is still incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal.
 
 <ReferenceDetails>
 

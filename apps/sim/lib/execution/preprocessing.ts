@@ -3,6 +3,10 @@ import { createLogger } from '@sim/logger'
 import { getActiveWorkflowRecord } from '@sim/platform-authz/workflow'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import {
+  type SecondaryReservationConstraint,
+  secondaryReservationConstraint,
+} from '@/lib/billing/calculations/reservation-constraint'
+import {
   reserveExecutionSlot,
   UsageReservationUnavailableError,
 } from '@/lib/billing/calculations/usage-reservation'
@@ -69,6 +73,10 @@ const RESERVATION_DENIAL_MESSAGE = {
     "Usage limit reached: the remaining limit can't cover another execution. Please upgrade your plan or raise your usage limit to continue.",
   member_limit_reached:
     "Your organization member usage limit is reached: the remaining limit can't cover another execution. Ask an administrator to raise your limit.",
+  workspace_headroom:
+    "This workspace's credit budget has no guaranteed base-charge headroom. Wait for in-progress executions to finish or ask a workspace admin to request a higher budget.",
+  workspace_limit_reached:
+    "This workspace's credit budget is reached: the remaining budget can't cover another execution. Ask a workspace admin to request a higher budget.",
 } as const satisfies Record<ReservationDenialReason, string>
 
 export interface PreprocessExecutionOptions {
@@ -173,6 +181,11 @@ export interface PreprocessExecutionError {
    * Internal: unlike `code`, no surface copies it onto a response.
    */
   workflowState?: 'not_found' | 'not_attached' | 'not_deployed' | 'retired'
+  /**
+   * Set when the usage refusal is a billing block (failed payment, dispute) on the actor or
+   * payer, not a spent limit. Internal: the wire still carries `USAGE_LIMIT_EXCEEDED`.
+   */
+  billingBlocked?: boolean
 }
 
 /**
@@ -755,10 +768,7 @@ export async function preprocessExecution(
   interface UsageSnapshot {
     currentUsage: number
     limit: number
-    memberUsage?: {
-      currentUsage: number
-      limit: number
-    }
+    constraint?: SecondaryReservationConstraint
   }
 
   const gateReads = await admission.gateReadsFor(actorUserId, billingAttribution)
@@ -834,15 +844,7 @@ export async function preprocessExecution(
       snapshot = usageCheck.payerUsage
         ? {
             ...usageCheck.payerUsage,
-            ...(usageCheck.memberUsage?.limit !== null &&
-            usageCheck.memberUsage?.limit !== undefined
-              ? {
-                  memberUsage: {
-                    currentUsage: usageCheck.memberUsage.currentUsage,
-                    limit: usageCheck.memberUsage.limit,
-                  },
-                }
-              : {}),
+            constraint: secondaryReservationConstraint(billingAttribution, usageCheck),
           }
         : null
       if (usageCheck.isExceeded) {
@@ -868,6 +870,7 @@ export async function preprocessExecution(
                 ...(usageCheck.reason === 'usage_unavailable'
                   ? { retryable: true }
                   : { code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED }),
+                ...(usageCheck.reason === 'billing_blocked' ? { billingBlocked: true } : {}),
               },
             },
             recordError: {
@@ -1057,16 +1060,7 @@ export async function preprocessExecution(
                 RESERVATION_TTL_BUFFER_MS,
             }
           : {}),
-        ...(billingAttribution.organizationId && usageSnapshot.memberUsage
-          ? {
-              member: {
-                organizationId: billingAttribution.organizationId,
-                actorUserId: billingAttribution.actorUserId,
-                currentUsage: usageSnapshot.memberUsage.currentUsage,
-                limit: usageSnapshot.memberUsage.limit,
-              },
-            }
-          : {}),
+        constraint: usageSnapshot.constraint,
       })
 
       if (!reservation.reserved) {

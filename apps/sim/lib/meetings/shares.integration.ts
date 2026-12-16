@@ -26,7 +26,6 @@ import {
   unshareMeeting,
 } from '@/lib/meetings/application/shares'
 import { getMeeting, listMeetings } from '@/lib/meetings/application/use-cases'
-import { MEETING_STT_MODEL } from '@/lib/meetings/constants'
 import {
   addMember,
   addOrganization,
@@ -70,7 +69,7 @@ async function addMeeting(values: Partial<typeof meeting.$inferInsert> = {}): Pr
     title: 'Roadmap',
     timeZone: 'UTC',
     recorderDeviceId: MAC,
-    sttModel: MEETING_STT_MODEL,
+    sttModel: 'scribe_v3_live',
     status: 'processing',
     startedAt: now,
     endedAt: now,

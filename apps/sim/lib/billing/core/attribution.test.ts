@@ -33,7 +33,7 @@ import {
 const {
   mockCheckBillingBlocked,
   mockCheckBillingEntityBlocked,
-  mockCheckOrganizationMemberUsageLimit,
+  mockCheckActorUsageCaps,
   mockCheckUsageStatus,
 } = billingUsageMonitorMockFns
 const { mockGetOrganizationSubscription } = billingCoreMockFns
@@ -69,7 +69,8 @@ describe('resolveBillingAttribution', () => {
       isWarning: false,
       scope: 'organization',
     })
-    mockCheckOrganizationMemberUsageLimit.mockResolvedValue({
+    mockCheckActorUsageCaps.mockResolvedValue({
+      kind: 'member',
       currentUsage: 5,
       isExceeded: false,
       limit: null,
@@ -429,7 +430,8 @@ describe('checkAttributedUsageLimits', () => {
       isWarning: false,
       scope: 'organization',
     })
-    mockCheckOrganizationMemberUsageLimit.mockResolvedValue({
+    mockCheckActorUsageCaps.mockResolvedValue({
+      kind: 'member',
       currentUsage: 5,
       isExceeded: false,
       limit: 25,
@@ -490,7 +492,7 @@ describe('checkAttributedUsageLimits', () => {
     })
     expect(mockCheckUsageStatus).not.toHaveBeenCalled()
     expect(mockCheckBillingEntityBlocked).not.toHaveBeenCalled()
-    expect(mockCheckOrganizationMemberUsageLimit).not.toHaveBeenCalled()
+    expect(mockCheckActorUsageCaps).not.toHaveBeenCalled()
   })
 
   it('blocks the exact workspace payer before payer usage or member-cap checks', async () => {
@@ -509,7 +511,7 @@ describe('checkAttributedUsageLimits', () => {
       type: 'organization',
     })
     expect(mockCheckUsageStatus).not.toHaveBeenCalled()
-    expect(mockCheckOrganizationMemberUsageLimit).not.toHaveBeenCalled()
+    expect(mockCheckActorUsageCaps).not.toHaveBeenCalled()
   })
 
   it('names a billing block and an unreadable ledger apart from a spent limit', async () => {
@@ -554,11 +556,12 @@ describe('checkAttributedUsageLimits', () => {
       'owner-b',
       expect.objectContaining({ referenceId: 'org-b' })
     )
-    expect(mockCheckOrganizationMemberUsageLimit).not.toHaveBeenCalled()
+    expect(mockCheckActorUsageCaps).not.toHaveBeenCalled()
   })
 
   it('checks the organization-and-actor cap after the payer pool passes', async () => {
-    mockCheckOrganizationMemberUsageLimit.mockResolvedValue({
+    mockCheckActorUsageCaps.mockResolvedValue({
+      kind: 'member',
       currentUsage: 25,
       isExceeded: true,
       limit: 25,
@@ -571,10 +574,15 @@ describe('checkAttributedUsageLimits', () => {
       payerUsage: { currentUsage: 40, limit: 100 },
       scope: 'member',
     })
-    expect(mockCheckOrganizationMemberUsageLimit).toHaveBeenCalledWith('external-a', 'org-b', {
-      end: new Date('2026-08-01T00:00:00.000Z'),
-      start: new Date('2026-07-01T00:00:00.000Z'),
-    })
+    expect(mockCheckActorUsageCaps).toHaveBeenCalledWith(
+      'external-a',
+      'org-b',
+      attribution.workspaceId,
+      {
+        end: new Date('2026-08-01T00:00:00.000Z'),
+        start: new Date('2026-07-01T00:00:00.000Z'),
+      }
+    )
   })
 })
 

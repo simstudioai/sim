@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { sha256Hex } from '@sim/security/hash'
+import { recordContentUse } from '@/lib/content-use/record'
 import { requireAdmittedContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { hashDurableSecretProvenanceValue } from '@/lib/execution/durable-secret-provenance'
@@ -26,6 +27,8 @@ export interface ReadOriginalKnowledgeDocumentInput {
    * parses the bytes; a raw download raises it up to the stored-document limit.
    */
   maxBytes?: number
+  /** False for a read that only hashes the bytes, which is not a use of the document. */
+  recordUse?: boolean
   signal?: AbortSignal
 }
 
@@ -114,5 +117,9 @@ export const readOriginalKnowledgeDocument = defineAuthorizedKnowledgeUseCase({
       await recordDocumentFileSha256(doc.id, doc.storageKey, sha256)
     }
     return { ...metadata, sourceAvailable: true as const, buffer, sha256, hasRecordedSecrets }
+  },
+  afterSuccess: ({ input, result }) => {
+    if (result.sourceAvailable && input.recordUse !== false)
+      recordContentUse({ documentIds: [result.documentId] })
   },
 })

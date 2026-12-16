@@ -199,6 +199,10 @@ app:
     LITELLM_API_KEY: ""                                   # Optional bearer token for the LiteLLM proxy
     PII_URL: ""                                           # Presidio PII service URL; auto-computed when pii.enabled, override here otherwise
     ELEVENLABS_API_KEY: ""                                # ElevenLabs API key for text-to-speech in deployed chat
+    SPEECH_TO_TEXT_PROVIDER: ""                           # Live speech-to-text: elevenlabs | openai | aws-transcribe; empty = ElevenLabs when its key is set. Update every desktop app before naming openai or aws-transcribe: older ones are refused
+    OPENAI_SPEECH_TO_TEXT_MODEL: ""                       # OpenAI transcription model (default gpt-4o-mini-transcribe)
+    AWS_TRANSCRIBE_REGION: ""                             # Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE: ""                      # Amazon Transcribe language code (default en-US)
 
     # Registration Control
     REGISTRATION_MODE: ""                                 # open (default) | no-email-signup | closed | no-email | closed-no-email; no-email* also disables email/password login. Replaces DISABLE_REGISTRATION, DISABLE_EMAIL_SIGNUP, EMAIL_PASSWORD_SIGNUP_ENABLED
@@ -1511,7 +1515,7 @@ cronjobs:
     reconcileInboxEntitlement:
       enabled: true
       name: reconcile-inbox-entitlement
-      description: "Releases Sim Mailer inboxes for workspaces whose plan lapsed"
+      description: "Turns off Sim Mailer and releases its address for workspaces whose plan no longer includes it"
       schedule: "0 3 * * *"
       path: "/api/cron/reconcile-inbox-entitlement"
       requestTimeoutSeconds: 120
@@ -1630,6 +1634,14 @@ cronjobs:
       path: "/api/cron/archive-retired-workspaces"
       requestTimeoutSeconds: 120
 
+    inactiveWorkspaceReport:
+      enabled: true
+      name: inactive-workspace-report
+      description: "Emails organization owners and admins the workspaces nobody has used in 90 days, once a month per organization"
+      schedule: "0 15 * * *"
+      path: "/api/cron/inactive-workspace-report"
+      requestTimeoutSeconds: 120
+
     expireAccessRequests:
       enabled: true
       name: expire-access-requests
@@ -1695,7 +1707,7 @@ cronjobs:
     outboxProcess:
       enabled: true
       name: outbox-process
-      description: "Retries transactional-outbox side effects for billing, membership, and deployments"
+      description: "Completes and retries follow-up work from billing, membership, and deployment changes"
       schedule: "*/1 * * * *"
       path: "/api/webhooks/outbox/process"
       requestTimeoutSeconds: 810
@@ -1720,14 +1732,14 @@ cronjobs:
     activityRollup:
       enabled: true
       name: activity-rollup
-      description: "Maintains the hourly workflow activity rollup; idle unless ACTIVITY_ROLLUP_MAINTENANCE is on"
+      description: "Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on"
       schedule: "*/2 * * * *"
       path: "/api/cron/activity-rollup"
 
     foldTableRowChanges:
       enabled: true
       name: fold-table-row-changes
-      description: "Folds the table row-change log into each table's row count and version"
+      description: "Updates each table's row count and version from recent row changes"
       schedule: "*/1 * * * *"
       path: "/api/cron/fold-table-row-changes"
 
@@ -1737,7 +1749,7 @@ cronjobs:
     cleanupStaleExecutions:
       enabled: true
       name: cleanup-stale-executions
-      description: "Fails runs whose worker died without finishing, and prunes old run bookkeeping"
+      description: "Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records"
       schedule: "*/30 * * * *"
       path: "/api/cron/cleanup-stale-executions"
 

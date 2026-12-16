@@ -46,7 +46,7 @@ Currency stores the number itself, which filters, sorts, and exports use. Changi
 
 ### Expiration
 
-A table can have one Expiration column. Rows with a timestamp at or before the cleanup time are eligible for scheduled deletion; blank values do not expire. Shipped Compose and Helm schedules check every 15 minutes, so deletion is not immediate at the timestamp. Delete locks can prevent cleanup. Set this column only when scheduled removal is intended.
+A table can have one Expiration column. Rows with a timestamp at or before the cleanup time are eligible for scheduled deletion; blank values do not expire. Cleanup runs on a schedule, every 15 minutes by default, so a row can remain for a while after its timestamp. Expired rows are not deleted while **Deleting rows** is set to **Deny** in **Table security**. Set this column only when scheduled removal is intended.
 
 ## Use tables in workflows
 

@@ -70,7 +70,7 @@ export function buildJsmExtraFields(triggerId: string): SubBlockConfig[] {
       type: 'long-input',
       placeholder: 'project = SD AND issuetype = "Service Request"',
       description:
-        "Sim does not filter events with this. Enter the JQL in the Jira webhook's JQL field so Jira only sends matching requests.",
+        "A record of the JQL on your Jira webhook. Jira does the filtering: enter the JQL in the webhook's JQL field so Jira sends only matching requests.",
       required: false,
       mode: 'trigger',
       condition: { field: 'selectedTriggerId', value: triggerId },

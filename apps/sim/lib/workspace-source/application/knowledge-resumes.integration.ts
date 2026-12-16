@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { document } from '@sim/db/schema'
+import { document, documentLastUsed } from '@sim/db/schema'
 import { sha256Hex } from '@sim/security/hash'
 import { featureFlagsMock } from '@sim/testing/mocks/feature-flags.mock'
 import { posthogServerMock } from '@sim/testing/mocks/posthog-server.mock'
@@ -107,6 +107,7 @@ vi.mock('@/lib/knowledge/embeddings', async (importOriginal) => {
   }
 })
 
+import { flushContentUse } from '@/lib/content-use/record'
 import {
   deleteKnowledgeDocument,
   updateKnowledgeDocument,
@@ -277,6 +278,11 @@ describe('knowledge bases as workspace source', () => {
       expect(allReads).toEqual([older.id])
       expect(first.blobs.every((blob) => blob.sha256 !== undefined)).toBe(true)
       expect(second.blobs).toEqual(first.blobs)
+      // Hashing an original to list it is not a use of the document.
+      await flushContentUse()
+      expect(
+        await db.select().from(documentLastUsed).where(eq(documentLastUsed.documentId, older.id))
+      ).toEqual([])
     }
   )
 

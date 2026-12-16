@@ -225,7 +225,7 @@ function buildCostSentence({ a, b }: ModelComparison): string {
   }
 
   const [cheaper, pricier] = costA < costB ? [a, b] : [b, a]
-  return `${cheaper.model.displayName} is ${formatRatio(ratio)} cheaper than ${pricier.model.displayName}: ${workload} cost ${formatPrice(sampleWorkloadCost(cheaper.model))} versus ${formatPrice(sampleWorkloadCost(pricier.model))} at standard rates.`
+  return `${pricier.model.displayName} costs ${formatRatio(ratio)} as much as ${cheaper.model.displayName}: ${workload} cost ${formatPrice(sampleWorkloadCost(pricier.model))} versus ${formatPrice(sampleWorkloadCost(cheaper.model))} at standard rates.`
 }
 
 function buildRateSentence({ a, b }: ModelComparison): string {
@@ -333,8 +333,8 @@ export function buildComparisonFaqs(comparison: ModelComparison): CatalogFaq[] {
       answer: buildComparisonVerdict(comparison).join(' '),
     },
     {
-      question: `Can I use ${a.model.displayName} and ${b.model.displayName} in the same Sim agent?`,
-      answer: `Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One agent can run ${cheaper.model.displayName} on high-volume steps and ${pricier.model.displayName} on the steps that need it, and switching a block's model does not change the rest of the agent.`,
+      question: `Can I use ${a.model.displayName} and ${b.model.displayName} in the same Sim workflow?`,
+      answer: `Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One workflow can run ${cheaper.model.displayName} on high-volume steps and ${pricier.model.displayName} on the steps that need it, and switching a block's model does not change the rest of the workflow.`,
     },
   ]
 }

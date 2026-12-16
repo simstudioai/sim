@@ -371,6 +371,23 @@
               "type": "string",
               "description": "ElevenLabs API key for text-to-speech in deployed chat"
             },
+            "SPEECH_TO_TEXT_PROVIDER": {
+              "type": "string",
+              "enum": ["", "elevenlabs", "openai", "aws-transcribe"],
+              "description": "Live speech-to-text provider; empty uses ElevenLabs when its key is set. OpenAI and Amazon Transcribe are used only when named"
+            },
+            "OPENAI_SPEECH_TO_TEXT_MODEL": {
+              "type": "string",
+              "description": "OpenAI realtime transcription model (default gpt-4o-mini-transcribe)"
+            },
+            "AWS_TRANSCRIBE_REGION": {
+              "type": "string",
+              "description": "Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)"
+            },
+            "AWS_TRANSCRIBE_LANGUAGE_CODE": {
+              "type": "string",
+              "description": "Amazon Transcribe streaming language code (default en-US)"
+            },
             "KB_OPENAI_MODEL_NAME": {
               "type": "string",
               "description": "Azure deployment name serving the configured KB embedding model (used only when AZURE_OPENAI_* credentials are set)."

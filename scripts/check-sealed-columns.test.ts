@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { findViolations, readSealedColumns } from './check-sealed-columns'
+import {
+  findRawJsonReads,
+  findViolations,
+  readSealedColumns,
+  readSealedJsonColumns,
+} from './check-sealed-columns'
 
 const COLUMNS = readSealedColumns(`
 export const account = pgTable(
@@ -67,5 +72,44 @@ describe('check-sealed-columns', () => {
     ])
     expect(found(source, 'lib/file.integration.ts')).toEqual([])
     expect(found(source, 'packages/db/script-migrations/0037_seal_account_tokens.ts')).toEqual([])
+  })
+
+  describe('raw reads of a sealed JSON column', () => {
+    const JSON_COLUMNS = readSealedJsonColumns(`
+export const webhook = pgTable(
+  'webhook',
+  {
+    providerConfig: sealedJson('provider_config', { dataType: 'json', shape: 'webhookConfig' }),
+  }
+)
+`)
+    const flagged = (source: string) =>
+      findRawJsonReads('lib/file.ts', source, JSON_COLUMNS).map(({ line }) => line)
+
+    it('flags a selected raw read unless the sealed-leaf opener or the column decodes it', () => {
+      const source = [
+        'db.select({',
+        "  a: sql`${webhook.providerConfig}->'x'`,",
+        "  b: sql`${webhook.providerConfig}->'x'`.mapWith(openSealedJsonValue),",
+        "  c: sql`${webhook.providerConfig}->'x'`.mapWith(webhook.providerConfig),",
+        "  d: sql`${webhook.providerConfig}->'x'`.mapWith(JSON.parse),",
+        '})',
+      ].join('\n')
+      expect(flagged(source)).toEqual([2, 5])
+    })
+
+    it('accepts an annotation only as a line comment, and ignores filters', () => {
+      const source = [
+        'db.select({',
+        "  note: '// sealed-json-sql: not a comment',",
+        '  raw: sql`${webhook.providerConfig}`,',
+        '  // sealed-json-sql: a byte count of the stored form',
+        '  bytes: sql`octet_length(${webhook.providerConfig}::text)`,',
+        '}).from(webhook).where(and(',
+        "  sql`${webhook.providerConfig}->>'eventType' = 'x'`",
+        '))',
+      ].join('\n')
+      expect(flagged(source)).toEqual([3])
+    })
   })
 })

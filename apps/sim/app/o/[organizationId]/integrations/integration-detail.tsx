@@ -1,8 +1,12 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { toast } from '@sim/emcn'
+import { Chip, toast } from '@sim/emcn'
 import type { MemberIntegration } from '@/lib/credential-groups/member-integrations'
+import {
+  credentialGroupGrantSpansSites,
+  findCredentialGroupProviderFromProviderId,
+} from '@/lib/credential-groups/providers'
 import { liveSearchSavedMemberProvider } from '@/lib/sim-search/live/source-catalog'
 import { AccountConnectionActions } from '@/app/o/[organizationId]/integrations/account-connection-actions'
 import { AccountToolPermissionsContent } from '@/app/o/[organizationId]/integrations/accounts/[credentialId]/tool-permissions'
@@ -57,7 +61,14 @@ function savedProviderIdFor(provider: string) {
     : null
 }
 
-/** The selected account owns every permission and connection action in this view. */
+/** Whether repeating an already connected login succeeds, refreshing that account and its sites. */
+function acceptsRepeatLogin(account: IntegrationAccount) {
+  if (!('providerId' in account)) return false
+  const provider = findCredentialGroupProviderFromProviderId(account.providerId)
+  return provider !== null && credentialGroupGrantSpansSites(provider)
+}
+
+/** One integration's accounts with their connection actions, or the selected account with its permissions. */
 export function IntegrationDetail({
   organizationId,
   integration,
@@ -81,74 +92,101 @@ export function IntegrationDetail({
     credentialId?: string
     displayName?: string
   } | null>(null)
+  const empty = !integration.accounts.length
+  const unavailableReason =
+    empty && !accountId && !integration.managed && !integration.ready
+      ? integration.description
+      : undefined
+  const connectionPending = connect.isPending || reconnect.isPending
+  const canConnect = Boolean(target) && integration.ready && !connectionPending
+
+  const handleConnect = () => {
+    if (!target) return
+    if ('savedProviderId' in target) {
+      if (savedProvider) setSavedConnection({ providerId: savedProvider })
+      return
+    }
+    const message = integration.accounts.some(acceptsRepeatLogin)
+      ? `${integration.name} access updated. If you don't see the account you expected, sign in to it with the provider first, then try again.`
+      : `${integration.name} connected`
+    connect.mutate(
+      { organizationId, ...target },
+      { onError, onSuccess: () => toast.success(message) }
+    )
+  }
+  const handleReconnect = (account: IntegrationAccount) => {
+    if (savedProvider) {
+      setSavedConnection({
+        providerId: savedProvider,
+        credentialId: account.credentialId,
+        displayName: account.displayName,
+      })
+      return
+    }
+    reconnect.mutate(account.credentialId, {
+      onError,
+      onSuccess: () => toast.success(`${integration.name} reconnected`),
+    })
+  }
+
+  const accountActions = (account: IntegrationAccount) => (
+    <AccountConnectionActions
+      key={account.credentialId}
+      organizationId={organizationId}
+      integrationName={integration.name}
+      account={account}
+      saved={Boolean(savedProvider)}
+      onReconnect={() => handleReconnect(account)}
+      canReconnect={integration.reconnectAccountIds.includes(account.credentialId)}
+      connectionPending={connectionPending}
+    />
+  )
+
   return (
-    <CredentialDetailLayout
-      back={back}
-      actions={
-        !integration.managed && (
-          <AccountConnectionActions
-            key={selected?.credentialId ?? integration.id}
-            organizationId={organizationId}
-            integrationName={integration.name}
-            account={selected}
-            saved={Boolean(savedProvider)}
-            connectLabel={integration.accounts.length ? 'Add account' : 'Connect'}
-            onConnect={
-              !target
-                ? undefined
-                : 'savedProviderId' in target
-                  ? () => savedProvider && setSavedConnection({ providerId: savedProvider })
-                  : () =>
-                      connect.mutate(
-                        { organizationId, ...target },
-                        { onError, onSuccess: () => toast.success(`${integration.name} connected`) }
-                      )
-            }
-            onReconnect={() => {
-              if (!selected) return
-              if (savedProvider)
-                setSavedConnection({
-                  providerId: savedProvider,
-                  credentialId: selected.credentialId,
-                  displayName: selected.displayName,
-                })
-              else
-                reconnect.mutate(selected.credentialId, {
-                  onError,
-                  onSuccess: () => toast.success(`${integration.name} reconnected`),
-                })
-            }}
-            connectionPending={connect.isPending || reconnect.isPending}
-            canConnect={integration.ready}
-            canReconnect={Boolean(
-              selected && integration.reconnectAccountIds.includes(selected.credentialId)
-            )}
-          />
-        )
-      }
-    >
+    <CredentialDetailLayout back={back}>
       {children}
       <CredentialDetailHeading
         title={integration.name}
-        subtitle={integration.description}
+        subtitle={unavailableReason ? undefined : integration.description}
         leading={<IntegrationTile blockType={integration.provider} icon={integration.icon} />}
       />
       {integration.managed ? (
         <SettingsEmptyState variant='inline'>Organization managed</SettingsEmptyState>
       ) : (
-        <SettingsSection label={selected ? 'Account' : 'Accounts'}>
+        <SettingsSection
+          label={accountId ? 'Account' : 'Accounts'}
+          action={
+            target && !empty && !accountId ? (
+              <Chip disabled={!canConnect} onClick={handleConnect}>
+                Add account
+              </Chip>
+            ) : undefined
+          }
+        >
           {accountId && !selected ? (
             <SettingsEmptyState variant='inline'>
               This account is no longer connected.
             </SettingsEmptyState>
+          ) : empty ? (
+            <SettingsEmptyState variant='inline'>
+              <div className='flex flex-col items-center gap-2'>
+                <span>{unavailableReason ?? 'No account connected'}</span>
+                <Chip variant='primary' disabled={!canConnect} onClick={handleConnect}>
+                  {`Connect ${integration.name}`}
+                </Chip>
+              </div>
+            </SettingsEmptyState>
           ) : selected ? (
             <div className='flex flex-col gap-4'>
-              <SettingsField
-                label={selected.status === 'needs_reauth' ? 'Reconnect needed' : 'Connected'}
-                breakAll
-              >
-                {selected.displayName}
-              </SettingsField>
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <SettingsField
+                  label={selected.status === 'needs_reauth' ? 'Reconnect needed' : 'Connected'}
+                  breakAll
+                >
+                  {selected.displayName}
+                </SettingsField>
+                {accountActions(selected)}
+              </div>
               {sitesOf(selected).length > 0 && (
                 <SettingsField label='Sites'>
                   <ul className='flex flex-col gap-1'>
@@ -162,21 +200,20 @@ export function IntegrationDetail({
                 </SettingsField>
               )}
             </div>
-          ) : integration.accounts.length ? (
+          ) : (
             <div className={RESOURCE_LIST_STACK}>
               {integration.accounts.map((account) => (
                 <SettingsResourceRow
                   key={account.credentialId}
                   title={account.displayName}
                   description={accountSummary(account)}
+                  trailing={accountActions(account)}
                   href={accountHref(account.credentialId)}
                   clickLabel={`Open ${account.displayName} account`}
                   navigable
                 />
               ))}
             </div>
-          ) : (
-            <SettingsEmptyState variant='inline'>No account connected</SettingsEmptyState>
           )}
         </SettingsSection>
       )}
