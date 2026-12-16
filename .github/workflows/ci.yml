@@ -664,7 +664,23 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
 
+      # The same monotonic rule as `promote`'s guard: re-running this job after a newer push must
+      # never move an environment tag back to older code.
+      - name: Guard against stale copies
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS="$(gh api "repos/${{ github.repository }}/compare/${{ github.sha }}...${GITHUB_REF_NAME}" --jq '.status' || echo "unknown")"
+          if [ "$STATUS" = "identical" ] || { [ "$STATUS" = "ahead" ] && [ "${{ github.run_attempt }}" = "1" ]; }; then
+            echo "fresh=true" >> $GITHUB_OUTPUT
+          else
+            echo "::warning::Skipping the environment image copy for ${{ github.sha }} (branch compare: ${STATUS}, attempt ${{ github.run_attempt }}): a newer push owns the environment tags."
+            echo "fresh=false" >> $GITHUB_OUTPUT
+          fi
+
       - name: Copy the images into the environment's own repositories
+        if: steps.guard.outputs.fresh == 'true'
         env:
           SOURCE_TAG: ${{ github.ref == 'refs/heads/dev' && format('{0}-dev', github.sha) || github.sha }}
           ENVIRONMENT: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'staging' }}
