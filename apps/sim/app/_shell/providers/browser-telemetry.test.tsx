@@ -6,7 +6,7 @@ import { authClientMock, authClientMockFns } from '@sim/testing/mocks/auth-clien
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { session, consent, settings, start, stop } = vi.hoisted(() => {
+const { session, consent, settings, settingsOptions, start, stop } = vi.hoisted(() => {
   const stop = vi.fn()
   return {
     session: {
@@ -16,6 +16,7 @@ const { session, consent, settings, start, stop } = vi.hoisted(() => {
     },
     consent: { isResolved: false, measurement: false },
     settings: { data: undefined as { telemetryEnabled: boolean } | undefined, isError: false },
+    settingsOptions: [] as Array<{ refetchInterval?: number } | undefined>,
     start: vi.fn(() => stop),
     stop,
   }
@@ -23,7 +24,12 @@ const { session, consent, settings, start, stop } = vi.hoisted(() => {
 
 vi.mock('@/lib/auth/client', () => authClientMock)
 vi.mock('@/lib/consent/tracking-consent', () => ({ useTrackingConsent: () => consent }))
-vi.mock('@/hooks/queries/general-settings', () => ({ useGeneralSettings: () => settings }))
+vi.mock('@/hooks/queries/general-settings', () => ({
+  useGeneralSettings: (options?: { refetchInterval?: number }) => {
+    settingsOptions.push(options)
+    return settings
+  },
+}))
 vi.mock('@/lib/telemetry/browser', () => ({ startBrowserTelemetry: start }))
 
 import { setBrowserTelemetryPreference } from '@/lib/telemetry/browser-preference'
@@ -54,6 +60,7 @@ afterEach(() => {
   consent.measurement = false
   settings.data = undefined
   settings.isError = false
+  settingsOptions.length = 0
   setBrowserTelemetryPreference(true)
   localStorage.clear()
 })
@@ -151,5 +158,12 @@ describe('BrowserTelemetry permission boundary', () => {
     expect(start).toHaveBeenCalledTimes(1)
     save(true, false)
     expect(start).toHaveBeenCalledTimes(2)
+  })
+
+  it('re-reads account settings while open, so an organization turning telemetry off reaches open tabs', () => {
+    session.isPending = false
+    session.data = { user: { id: 'user-1' } }
+    render(false, false)
+    expect(settingsOptions.at(-1)?.refetchInterval).toBeLessThanOrEqual(60 * 60 * 1000)
   })
 })

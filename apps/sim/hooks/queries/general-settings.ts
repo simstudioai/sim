@@ -40,12 +40,17 @@ export async function refreshGeneralSettings(queryClient: QueryClient): Promise<
   }
 }
 
+interface GeneralSettingsOptions {
+  /** Refetch on this interval while mounted, for a consumer that must notice changes made elsewhere. */
+  refetchInterval?: number
+}
+
 /**
  * Hook to fetch general settings.
  * TanStack Query is now the single source of truth for general settings.
  */
-export function useGeneralSettings() {
-  const query = useQuery(generalSettingsQuery)
+export function useGeneralSettings({ refetchInterval }: GeneralSettingsOptions = {}) {
+  const query = useQuery({ ...generalSettingsQuery, refetchInterval })
 
   useEffect(() => {
     if (query.data?.theme) syncThemeToNextThemes(query.data.theme)

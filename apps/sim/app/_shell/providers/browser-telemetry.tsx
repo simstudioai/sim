@@ -12,6 +12,7 @@ import {
   getBrowserTelemetryPreference,
   subscribeBrowserTelemetryPreference,
 } from '@/lib/telemetry/browser-preference'
+import { GENERAL_SETTINGS_STALE_TIME } from '@/hooks/queries/current-user-data'
 import { useGeneralSettings } from '@/hooks/queries/general-settings'
 
 interface BrowserTelemetryProps {
@@ -47,7 +48,8 @@ function TelemetryCapture({ enabled, consentRequired }: TelemetryCaptureProps) {
 }
 
 function AccountTelemetry({ consentRequired }: AccountTelemetryProps) {
-  const { data, isError } = useGeneralSettings()
+  // An open tab must notice an organization turning telemetry off without a reload.
+  const { data, isError } = useGeneralSettings({ refetchInterval: GENERAL_SETTINGS_STALE_TIME })
   return (
     <TelemetryCapture
       enabled={!isError && data?.telemetryEnabled === true}
