@@ -128,6 +128,8 @@ export class FakeGlean {
   shortcutsStatus?: number
   /** What Glean's agents API lists, as it writes an agent. */
   agents: Record<string, unknown>[] = []
+  /** Replaces what the listing says of an agent, by its ID. */
+  listed = new Map<string, Record<string, unknown>>()
   /** The newer draft of an agent, by its ID. */
   drafts = new Map<string, Record<string, unknown>>()
   schemas = new Map<string, Record<string, unknown>>()
@@ -247,7 +249,9 @@ export class FakeGlean {
     if (url !== '/api/agents/search') return undefined
     const start = Number(message.cursor ?? 0)
     const end = start + Math.min(message.page_size ?? 100, this.pageSize)
-    const results = this.agents.slice(start, end)
+    const results = this.agents
+      .slice(start, end)
+      .map((agent) => this.listed.get(String(agent.agent_id)) ?? agent)
     const has_more = end < this.agents.length
     return JSON.stringify({
       results,

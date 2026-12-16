@@ -228,11 +228,16 @@ describe('an agent without its instructions', () => {
     expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
   })
 
-  it('does not ask for what the file beside a copy already has', async () => {
-    const [file] = await importNow(own('a'))
-    await buildFileDocSeed(workspaceId, file.id)
-    expect(await importNow(agent('a'))).toHaveLength(2)
-    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+  it('keeps the ones Sim has when Glean later gives only a summary', async () => {
+    const before = await importNow(own('untouched'), own('opened'))
+    await buildFileDocSeed(workspaceId, before[0].id)
+    expect(await importNow(agent('untouched'), agent('opened'))).toEqual(before)
+    expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
+    const after = await importNow(
+      own('untouched', { instructions: 'Plan better.' }),
+      agent('opened')
+    )
+    expect(after.find(({ name }) => name === 'Agent untouched.md')?.text).toContain('Plan better.')
   })
 
   it('does not ask once its file is deleted', async () => {

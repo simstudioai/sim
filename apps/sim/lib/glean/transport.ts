@@ -106,6 +106,9 @@ async function readReply(
   return new Response(reply, { headers })
 }
 
+/** Glean did not get to an answer. It says 408 when something behind it took too long. */
+const isOutage = (status: number) => status >= 500 || status === 408
+
 function isWorthRetrying(error: unknown): boolean {
   if (
     error instanceof GleanTokenFailure ||
@@ -116,7 +119,7 @@ function isWorthRetrying(error: unknown): boolean {
   }
   const status = error instanceof Error && 'status' in error ? error.status : undefined
   return (
-    (typeof status === 'number' && status >= 500) ||
+    (typeof status === 'number' && isOutage(status)) ||
     error instanceof DroppedReplyError ||
     (error instanceof Error && error.name === 'TimeoutError') ||
     isRetryableError(error)
@@ -181,7 +184,7 @@ export function createGleanTransport(options: {
       const throttled =
         response.status === 429 ||
         (response.status === 403 && hasRateLimitEvidence(response.headers))
-      if (throttled || response.status >= 500) {
+      if (throttled || isOutage(response.status)) {
         const error = await createRetryableHttpError(response)
         if (error.retryAfterMs) await pauseGleanRequests(requester, error.retryAfterMs)
         throw error

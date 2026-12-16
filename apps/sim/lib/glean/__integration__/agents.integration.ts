@@ -4,6 +4,15 @@
  */
 import { generateId } from '@sim/utils/id'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+/** Requests are tried again as often as ever, without the waits between. */
+vi.mock('@/lib/knowledge/documents/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/knowledge/documents/utils')>()
+  const retryWithExponentialBackoff: typeof actual.retryWithExponentialBackoff = (work, options) =>
+    actual.retryWithExponentialBackoff(work, { ...options, initialDelayMs: 1, maxDelayMs: 5 })
+  return { ...actual, retryWithExponentialBackoff }
+})
+
 import {
   FakeGlean,
   shortcut,
@@ -220,6 +229,30 @@ describe('listing', () => {
     expect(refs).toHaveLength(2)
     expect(await readOne(refs[0])).toMatchObject({ draftRefused: true, draft: undefined })
     expect(await readOne(refs[1])).toMatchObject({ draftRefused: false })
+  })
+
+  it('reads its own agent whole though the listing says less of it and the draft is refused', async () => {
+    glean.agents = [agent('mine')]
+    glean.listed.set('mine', agent('mine', ME, { instructions: undefined, created_at: undefined }))
+    glean.restStatus = (path) => (path.endsWith('state=DRAFT') ? 403 : undefined)
+    expect((await readOne(await listOne('mine'))).current.instructions).toBe('Answer kindly.')
+  })
+
+  it.each([500, 408])('lists every agent when one keeps failing with %i', async (status) => {
+    glean.agents = [agent('broken'), agent('mine')]
+    glean.restStatus = (path) => (path.includes('broken/schemas') ? status : undefined)
+    const page = await list()
+    expect(owned(page)).toEqual({ broken: true, mine: true })
+    await expect(openSession().read(page.refs[0])).rejects.toMatchObject({
+      category: 'provider_unavailable',
+    })
+    expect(await readOne(page.refs[1])).toMatchObject({ draftRefused: false })
+  })
+
+  it('fails when Glean fails on agent after agent', async () => {
+    glean.agents = ['a', 'b', 'c', 'd'].map((id) => agent(id))
+    glean.restStatus = (path) => (path.includes('/schemas') ? 500 : undefined)
+    await expect(list()).rejects.toMatchObject({ category: 'provider_unavailable' })
   })
 
   it('reads an agent whose ID has to be written another way in an address', async () => {

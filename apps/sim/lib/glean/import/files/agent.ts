@@ -176,7 +176,7 @@ function toolsAndSkills(level: number, definition: GleanAgentDefinition, toolNam
         section(
           level + 1,
           name,
-          content && verbatim(content),
+          content ? verbatim(content) : "Glean didn't give Sim what this skill says.",
           ...files.map((file) => blocks(`\`${line(file.path)}\``, verbatim(file.content)))
         )
       )
@@ -189,11 +189,8 @@ function toolsAndSkills(level: number, definition: GleanAgentDefinition, toolNam
   )
 }
 
-const instructionsOf = (
-  level: number,
-  { instructions }: GleanAgentDefinition,
-  otherwise?: string
-) => section(level, 'Instructions', instructions ? verbatim(instructions) : otherwise)
+const instructionsOf = (level: number, { instructions }: GleanAgentDefinition, otherwise: string) =>
+  section(level, 'Instructions', instructions ? verbatim(instructions) : otherwise)
 
 function versionSections(
   level: number,
@@ -215,7 +212,11 @@ function versionSections(
           level + 1,
           subagent.name ?? 'Untitled subagent',
           bullets(fact('Description', subagent.description)),
-          instructionsOf(level + 2, subagent),
+          instructionsOf(
+            level + 2,
+            subagent,
+            "Glean didn't give Sim this subagent's instructions."
+          ),
           modelAndSearch(level + 2, subagent),
           toolsAndSkills(level + 2, subagent)
         )

@@ -12,10 +12,13 @@ import {
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanRest } from '@/lib/glean/rest'
 import type { GleanAgentItem, GleanOtherRef } from '@/lib/glean/types'
+import { ConnectorSourceError } from '@/connectors/source-error'
 
 const PAGE_SIZE = 100
 /** Agents of the person's own whose details are read at the same time. */
 const DETAIL_CONCURRENCY = 3
+/** Agents on a page that may fail before the listing does. */
+const MAX_FAILED_AGENTS = 2
 
 const agentSchema = z.record(z.string(), z.unknown())
 const pageSchema = z
@@ -65,32 +68,37 @@ export function createAgentReader(
   rest: GleanRest,
   ownId: () => Promise<OwnGleanId>
 ): GleanReader<'agent'> {
-  /** The agent in full, and whether Glean refused any of it. */
-  const complete = async (
-    answer: KnownAgent
-  ): Promise<{ content: AgentContent; refused: boolean }> => {
-    const { agentId, neverPublished, version: current } = answer
+  const readAnswer = async (lookup: 'agent' | 'agent draft', id: string) =>
+    readAgentAnswer((await rest.get(lookup, id, readSchema)).agent)
+
+  /** An agent with all Glean gives of it, and whether Glean refused any of that. */
+  const readAgent = async (agentId: string) => {
+    const answer = await readAnswer('agent', agentId)
+    if (answer.agentId !== agentId) {
+      throw new GleanUnreadableError('unexpected_shape', 'agent: agent_id')
+    }
+    const { neverPublished, version: current } = answer
     const [draft, schemas] = await Promise.all([
       /** Glean does not say that there is a newer draft, only what it holds. */
-      neverPublished ? answer : unlessDenied(() => readAgent('agent draft', agentId)),
+      neverPublished ? answer : unlessDenied(() => readAnswer('agent draft', agentId)),
       unlessDenied(() => rest.get('agent schemas', agentId, agentSchema)),
     ])
     const isNewer = draft && JSON.stringify(draft.version) !== JSON.stringify(current)
+    const content: AgentContent = {
+      current,
+      neverPublished,
+      draft: isNewer ? draft.version : undefined,
+      draftRefused: !draft,
+      schemas: schemas && readAgentSchemas(schemas),
+      leftOut: [...new Set([...answer.leftOut, ...(draft?.leftOut ?? [])])].sort(),
+    }
     return {
-      refused: !draft || !schemas,
-      content: {
-        current,
-        neverPublished,
-        draft: isNewer ? draft.version : undefined,
-        draftRefused: !draft,
-        schemas: schemas && readAgentSchemas(schemas),
-        leftOut: [...new Set([...answer.leftOut, ...(draft?.leftOut ?? [])])].sort(),
-      },
+      answer,
+      content,
+      versionKey: versionOf(answer, content),
+      isWhole: draft !== undefined && schemas !== undefined,
     }
   }
-
-  const readAgent = async (lookup: 'agent' | 'agent draft', id: string) =>
-    readAgentAnswer((await rest.get(lookup, id, readSchema)).agent)
 
   return {
     requiredTools: [],
@@ -107,6 +115,23 @@ export function createAgentReader(
         .filter(isKnown)
       /** Nobody's ID is needed to list nothing. */
       const own = agents.length > 0 ? await ownId() : undefined
+      let failures = 0
+      /**
+       * The version an agent of the person's own would be read with, so that a change in anything
+       * of it is noticed. One that fails is listed all the same, and waits by itself when it is
+       * read. With more than a few, it is Glean that fails.
+       */
+      const fullVersionOf = async (listed: KnownAgent): Promise<string> => {
+        try {
+          const read = await unlessDenied(() => readAgent(listed.agentId))
+          return read?.versionKey ?? versionOf(listed)
+        } catch (error) {
+          const isOutage =
+            error instanceof ConnectorSourceError && error.category === 'provider_unavailable'
+          if (!isOutage || ++failures > MAX_FAILED_AGENTS) throw error
+          return versionOf(listed)
+        }
+      }
       const refs = await mapWithConcurrency(
         agents,
         DETAIL_CONCURRENCY,
@@ -116,9 +141,7 @@ export function createAgentReader(
           return {
             kind: 'agent',
             externalId: agentId,
-            versionKey: ownedByCaller
-              ? versionOf(answer, (await complete(answer)).content)
-              : versionOf(answer),
+            versionKey: ownedByCaller ? await fullVersionOf(answer) : versionOf(answer),
             title: version.name ?? 'Untitled agent',
             sourceUrl: own?.origin && `${own.origin}/chat/agents/${encodeURIComponent(agentId)}`,
             updatedAt,
@@ -140,16 +163,12 @@ export function createAgentReader(
     },
 
     async read(ref) {
-      const answer = await readAgent('agent', ref.externalId)
-      if (!isKnown(answer) || answer.agentId !== ref.externalId) {
-        throw new GleanUnreadableError('unexpected_shape', 'agent: agent_id')
-      }
-      const { content, refused } = await complete(answer)
+      const { answer, content, versionKey, isWhole } = await readAgent(ref.externalId)
       /**
        * The import records the listed version. If that had what is refused now, the agent would
        * stay without it for good, so it is tried again instead.
        */
-      if (refused && ref.ownedByCaller && versionOf(answer, content) !== ref.versionKey) {
+      if (!isWhole && ref.ownedByCaller && versionKey !== ref.versionKey) {
         throw createGleanTransientError('provider_unavailable')
       }
       return {

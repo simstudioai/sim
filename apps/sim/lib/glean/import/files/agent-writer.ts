@@ -5,7 +5,7 @@ import {
   type StagedFiles,
   stageFiles,
 } from '@/lib/glean/import/files/staging'
-import { FileTransaction } from '@/lib/glean/import/files/transaction'
+import { type FileOutcome, FileTransaction } from '@/lib/glean/import/files/transaction'
 import { folderFor } from '@/lib/glean/import/folders'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
 import type { GleanItemWriter } from '@/lib/glean/import/writer'
@@ -13,6 +13,9 @@ import type { GleanItemWriter } from '@/lib/glean/import/writer'
 interface StagedAgent extends StagedFiles<'agent'> {
   notes: GleanImportNote[]
 }
+
+const MISSING: GleanImportNote = 'instructions_missing'
+const lacksInstructions = ({ notes }: { notes: readonly string[] }) => notes.includes(MISSING)
 
 /**
  * Brings a Glean agent into the person's own workspace as a file to rebuild it from. It never makes
@@ -29,15 +32,17 @@ export const agentFileWriter: GleanItemWriter<'agent', StagedAgent | null> = {
     if (!staged?.files.agent) return { outcome: 'waiting', reason: 'no_personal_workspace' }
     const contents = contentsToCommit(staged)
     const files = await FileTransaction.open(tx, staged.workspaceId, person.userId)
-    const result = await files.write(staged.files.agent, prior, folderFor(item, destinations))
+    /** What Sim has is worth more than a later summary, which Glean gives once it says less. */
+    const saysLess = prior !== null && !lacksInstructions(prior) && lacksInstructions(staged)
+    const result: FileOutcome = saysLess
+      ? { outcome: 'unchanged' }
+      : await files.write(staged.files.agent, prior, folderFor(item, destinations))
     await files.finish(contents)
     switch (result.outcome) {
       case 'created':
       case 'updated':
-        return { ...result, notes: staged.notes }
       case 'conflict_copy':
-        /** The file beside the copy may have what the copy is missing. */
-        return { ...result, notes: staged.notes.filter((note) => prior?.notes.includes(note)) }
+        return { ...result, notes: staged.notes }
       default:
         return result
     }

@@ -170,6 +170,20 @@ describe('an agent’s file', () => {
     expect(draft).toContain('### Instructions\n\n```text\nPlan better.')
   })
 
+  it('names a skill and a subagent Glean gives nothing else of', () => {
+    const text = textOf(
+      agent({
+        instructions: 'Plan.',
+        skills: [{ name: 'Budget', content: '', files: [] }],
+        subagents: [version({ name: 'Booker' })],
+      })
+    )
+    expect(text).toContain("### Budget\n\nGlean didn't give Sim what this skill says.")
+    expect(text).toContain(
+      "### Booker\n\n#### Instructions\n\nGlean didn't give Sim this subagent's"
+    )
+  })
+
   it('says what Glean refused, and asks for the export once', () => {
     const text = textOf(agent({}, { draftRefused: true, schemas: undefined, draft: version() }))
     expect(text).toContain("didn't say whether the agent has a newer draft")
