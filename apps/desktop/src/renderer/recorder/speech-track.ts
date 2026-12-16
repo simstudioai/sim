@@ -1,18 +1,19 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import {
+  isSilent,
+  type SpeechConnection,
+  type SpeechSegment,
+  type SpeechSession,
+  type SpeechSessionEvents,
+  type SpokenWord,
+} from '@sim/speech-protocol'
 import { generateShortId } from '@sim/utils/id'
 import { backoffWithJitter } from '@sim/utils/retry'
 import { AudioTimeline } from '@/renderer/recorder/audio-timeline'
-import type {
-  SpeechConnection,
-  SpeechSegment,
-  SpeechSessionEvents,
-  SpokenWord,
-} from '@/renderer/recorder/speech-session'
 import {
   type CaptureEvent,
   MEETING_SAMPLE_RATE,
   type NoSpeechSession,
-  type SpeechSession,
 } from '@/shared/meeting-capture'
 
 const MINUTE_MS = 60_000
@@ -42,8 +43,6 @@ const MAX_BACKLOG_BYTES = 64 * 1024
 const UNANSWERED_MS = 10_000
 /** Past this, what was sent last may not have arrived: answers come every few seconds. */
 const DOUBTFUL_MS = 5_000
-/** Sound whose loudest sample, out of 32,768, is below this holds no speech. */
-const SILENCE_PEAK = 160
 /** How many silent chunks are kept from before something is said. */
 const SILENT_LEAD = 2
 /** How much of a session's allowed length is used, leaving time to fail at replacing it. */
@@ -69,7 +68,7 @@ interface HeldChunk {
 interface SpeechTrackDeps {
   track: DesktopMeetingTrack
   openSession(track: DesktopMeetingTrack): Promise<SpeechSession | NoSpeechSession>
-  connect(url: string, events: SpeechSessionEvents): SpeechConnection
+  connect(session: SpeechSession, events: SpeechSessionEvents): SpeechConnection
   emit(event: CaptureEvent): void
 }
 
@@ -108,12 +107,15 @@ class Listener {
     return connection.backlog < MAX_BACKLOG_BYTES ? 'yes' : 'no'
   }
 
+  /** Whether a stretch of this session's sound, by its middle, is this session's to report. */
+  owns(startMs: number, endMs: number): boolean {
+    const middle = this.timeline.toMeeting((startMs + endMs) / 2, 'start')
+    return middle >= this.fromMs && middle < this.untilMs
+  }
+
   /** The words of a segment that are this session's to report. */
   own(words: SpokenWord[]): SpokenWord[] {
-    return words.filter(({ startMs, endMs }) => {
-      const middle = this.timeline.toMeeting((startMs + endMs) / 2, 'start')
-      return middle >= this.fromMs && middle < this.untilMs
-    })
+    return words.filter(({ startMs, endMs }) => this.owns(startMs, endMs))
   }
 }
 
@@ -122,8 +124,6 @@ const normalized = (text: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-
-const isSilent = (samples: Int16Array) => samples.every((sample) => Math.abs(sample) < SILENCE_PEAK)
 
 /**
  * Turns one track's sound into lines. It opens a speech-to-text session once there is something to
@@ -241,7 +241,7 @@ export class SpeechTrack {
     const now = performance.now()
     if (listener.segmentStartMs === null || now - this.flushedAt < FLUSH_GAP_MS) return
     this.flushedAt = now
-    await this.lastWords(listener)
+    await this.lastWords(listener, 'flush')
   }
 
   /** Ends the track once its last words are in. */
@@ -253,7 +253,7 @@ export class SpeechTrack {
       this.pumpAll()
       // It goes out only after the session was told to settle what it has.
       const late = this.held.filter((chunk) => !chunk.sent)
-      await this.lastWords(listener)
+      await this.lastWords(listener, 'end')
       // Words it heard but has not settled, or sound that it may never have had.
       const cutShort =
         !listener.ready ||
@@ -375,7 +375,8 @@ export class SpeechTrack {
         listener.connection?.close()
         resolve(false)
       }, CONNECT_TIMEOUT_MS)
-      const connection = this.deps.connect(session.url, {
+      const connection = this.deps.connect(session, {
+        replaysUnsettled: true,
         onReady: () => {
           clearTimeout(timeout)
           // Ended, or given up on, while connecting.
@@ -467,13 +468,16 @@ export class SpeechTrack {
       this.listener = next
       this.successor = null
       this.retiring.add(old)
-      void this.lastWords(old).then(() => this.drop(old))
+      void this.lastWords(old, 'end').then(() => this.drop(old))
       this.after(next.rotateAfterMs, () => void this.rotate(next))
     })
   }
 
-  /** Has a session settle what it has heard, and waits for that, though not for long. */
-  private lastWords(listener: Listener): Promise<void> {
+  /**
+   * Has a session settle what it has heard, and waits for that, though not for long: `flush` for
+   * one that goes on, `end` for one about to be closed.
+   */
+  private lastWords(listener: Listener, settle: 'flush' | 'end'): Promise<void> {
     return new Promise((resolve) => {
       let quiet: ReturnType<typeof setTimeout> | undefined
       const done = () => {
@@ -489,7 +493,8 @@ export class SpeechTrack {
         if (listener.connection && listener.ready) quiet = setTimeout(done, LAST_WORDS_QUIET_MS)
         else done()
       }
-      listener.connection?.commit()
+      if (settle === 'flush') listener.connection?.flush()
+      else listener.connection?.end()
     })
   }
 
@@ -515,6 +520,11 @@ export class SpeechTrack {
       if (!last) return
       startMs = timeline.toMeeting(spoken[0].startMs, 'start')
       endMs = timeline.toMeeting(last.endMs, 'end')
+    } else if (segment.startMs !== undefined && segment.endMs !== undefined) {
+      // A session that gives a turn's bounds but no words: the turn is all or nothing its own.
+      if (!listener.owns(segment.startMs, segment.endMs)) return
+      startMs = timeline.toMeeting(segment.startMs, 'start')
+      endMs = timeline.toMeeting(segment.endMs, 'end')
     }
     if (!text || this.isRepeat(listener, text, startMs)) return
     endMs = Math.max(startMs, endMs)
