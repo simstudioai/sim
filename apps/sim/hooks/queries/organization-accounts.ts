@@ -5,6 +5,7 @@ import { generateId } from '@sim/utils/id'
 import {
   isServer,
   keepPreviousData,
+  type QueryClient,
   queryOptions,
   useInfiniteQuery,
   useMutation,
@@ -220,6 +221,17 @@ export function useOrganizationDatabricksSetup(organizationId: string, enabled: 
   })
 }
 
+/** Refreshes everything that lists or connects the organization's managed MCP providers. */
+function invalidateOrganizationMcpProviders(queryClient: QueryClient, organizationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.detail(organizationId) }),
+    queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
+    queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+    invalidateSelectorQueries(queryClient),
+  ])
+}
+
 export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
   return useQuery({
     queryKey: organizationAccountsKeys.hex(organizationId),
@@ -239,15 +251,7 @@ export function useConfigureOrganizationHex() {
     }: { organizationId: string } & ConfigureOrganizationHexBody) =>
       requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 
@@ -260,15 +264,7 @@ export function useConfigureOrganizationMcp() {
     }: { organizationId: string } & ConfigureOrganizationMcpBody) =>
       requestJson(configureOrganizationMcpContract, { params: { id: organizationId }, body }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 
@@ -540,15 +536,7 @@ export function useAddOrganizationAccountMcpProvider() {
         body,
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }
 export function useRemoveOrganizationAccountMcpProvider() {
@@ -565,14 +553,6 @@ export function useRemoveOrganizationAccountMcpProvider() {
         params: { id: organizationId, connectorId },
       }),
     onSuccess: (_, { organizationId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: organizationAccountsKeys.detail(organizationId),
-        }),
-        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
-        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
-        invalidateSelectorQueries(queryClient),
-      ]),
+      invalidateOrganizationMcpProviders(queryClient, organizationId),
   })
 }

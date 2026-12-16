@@ -44,7 +44,8 @@ export function HexMcpConnectorModal({
   const setupError = configured ? setup.error : null
   const error = add.error ?? configure.error ?? setupError
   const fieldAvailable = savedHost !== undefined && !setupError
-  const canSave = fieldAvailable && Boolean(host.trim())
+  const canSave =
+    fieldAvailable && Boolean(host.trim()) && (!configured || host.trim() !== savedHost)
   const title = configured ? 'Configure Hex' : 'Add Hex'
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -86,22 +87,21 @@ export function HexMcpConnectorModal({
           </p>
         )}
         {fieldAvailable && (
-          <>
-            <ChipModalField
-              type='input'
-              title='Workspace host'
-              value={host}
-              onChange={setHostInput}
-              placeholder={DEFAULT_HEX_HOST}
-              disabled={pending}
-              maxLength={2048}
-              required
-            />
-            <p className='px-2 text-[var(--text-muted)] text-caption'>
-              The hex.tech address you sign in to Hex at, such as eu.hex.tech.
-              {configured && ' Changing it requires people to reconnect their Hex accounts.'}
-            </p>
-          </>
+          <ChipModalField
+            type='input'
+            title='Workspace host'
+            value={host}
+            onChange={setHostInput}
+            placeholder={DEFAULT_HEX_HOST}
+            disabled={pending}
+            maxLength={2048}
+            required
+            hint={
+              configured
+                ? 'The hex.tech host you sign in on, such as eu.hex.tech. Changing it requires people to reconnect their Hex accounts.'
+                : 'The hex.tech host you sign in on, such as eu.hex.tech.'
+            }
+          />
         )}
         <ChipModalError>{error ? getErrorMessage(error) : null}</ChipModalError>
       </ChipModalBody>

@@ -30,10 +30,6 @@ describe('managed MCP connectors', () => {
     expect(() => requireManagedMcpConnectorUrl('databricks', url)).toThrow()
   })
 
-  it('keeps app.hex.tech for a Hex provider added without a host', () => {
-    expect(requireManagedMcpConnectorUrl('hex')).toBe('https://app.hex.tech/mcp')
-  })
-
   it.each([
     ['eu.hex.tech', 'https://eu.hex.tech/mcp'],
     ['Acme.hex.tech', 'https://acme.hex.tech/mcp'],
@@ -49,7 +45,7 @@ describe('managed MCP connectors', () => {
     'a.b.hex.tech',
     'docs.hex.tech',
     'acme.hex.tech.example.com',
-    'https://user:pass@example.com/acme.hex.tech',
+    'https://acme.hex.tech@evil.example/',
     '',
   ])('refuses a Hex address outside a single hex.tech workspace host: %s', (address) => {
     expect(() => hexMcpUrlFromAddress(address)).toThrow('hex.tech workspace address')

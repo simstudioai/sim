@@ -8,8 +8,8 @@ import {
 } from '@/lib/core/resource-scope.server'
 import { requireOrganizationAccountsWorkspaceAccess } from '@/lib/credential-groups/application/organization-workspace-access'
 import {
+  isManagedMcpConnectorUrl,
   MANAGED_MCP_CONNECTORS,
-  requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   loadScopedManagedMcpRuntimeCredential,
@@ -25,19 +25,10 @@ import {
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import type { LiveAccount } from '@/lib/sim-search/live/types'
 
-/** Only the caller's grants at fixed trusted providers qualify; org grants obey current workspace policy. */
-/** Hex accounts live on the workspace host the admin configured; other providers on one fixed URL. */
-function hasHexWorkspaceUrl(connectorId: string, url: string | null): boolean {
-  if (connectorId !== 'hex') return true
-  if (!url) return false
-  try {
-    requireManagedMcpConnectorUrl('hex', url)
-    return true
-  } catch {
-    return false
-  }
-}
-
+/**
+ * Only the caller's grants at each provider's trusted endpoint qualify (the fixed URL, or Hex's
+ * configured workspace host); org grants obey current workspace policy.
+ */
 async function listOwnManagedMcpAccounts(
   owner: ResourceOwner,
   userId: string,
@@ -83,16 +74,7 @@ async function listOwnManagedMcpAccounts(
         sameResourceScopeCondition(credential, credentialGroup),
         sameResourceScopeCondition(credential, mcpServers),
         eq(mcpServers.credentialGroupId, credentialGroup.id),
-        or(
-          ...enabledProviders.map((provider) =>
-            provider === 'hex'
-              ? eq(mcpServers.managedConnectorId, provider)
-              : and(
-                  eq(mcpServers.managedConnectorId, provider),
-                  eq(mcpServers.url, MANAGED_MCP_CONNECTORS[provider].url)
-                )
-          )
-        ),
+        inArray(mcpServers.managedConnectorId, enabledProviders),
         eq(mcpServers.enabled, true),
         isNull(mcpServers.deletedAt),
         eq(credential.type, 'managed_mcp'),
@@ -109,7 +91,7 @@ async function listOwnManagedMcpAccounts(
       !row.connectorId ||
       !isManagedSearchMcpProvider(row.connectorId) ||
       !enabledProviders.includes(row.connectorId) ||
-      !hasHexWorkspaceUrl(row.connectorId, row.serverUrl)
+      !isManagedMcpConnectorUrl(row.connectorId, row.serverUrl)
     )
       continue
     if (workspace && row.organizationId) {

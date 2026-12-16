@@ -9,7 +9,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { configureOrganizationMcpOperation } from '@/lib/credential-groups/application/configure-organization-mcp'
-import { getOrganizationDatabricksSetupOperation } from '@/lib/credential-groups/application/organization-databricks-setup'
+import { getOrganizationMcpSetupOperation } from '@/lib/credential-groups/application/organization-databricks-setup'
 import {
   configureOrganizationHex,
   getOrganizationHexSetup,
@@ -18,7 +18,7 @@ import {
 export const GET = defineInternalJsonRoute({
   contract: getOrganizationHexSetupContract,
   auth: internalSessionAuth,
-  operation: getOrganizationDatabricksSetupOperation,
+  operation: getOrganizationMcpSetupOperation,
   rateLimit: internalRateLimits.user({ bucketName: 'organization-hex-setup' }),
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id }),

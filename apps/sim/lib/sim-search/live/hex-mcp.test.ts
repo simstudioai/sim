@@ -133,7 +133,7 @@ describe('Hex source retrieval', () => {
         limit: 10,
         scopes: [],
       })
-    ).rejects.toThrow()
+    ).rejects.toThrow(/unsupported search response or a different workspace/)
   })
 
   it('excludes mismatched project metadata instead of returning stale search titles', async () => {

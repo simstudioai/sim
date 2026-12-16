@@ -17,7 +17,6 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
-  hexHostFromMcpUrl,
   hexMcpUrlFromAddress,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
@@ -33,6 +32,7 @@ import {
 import { getSharedHubSpotMcpClient, getSharedZoomMcpClient } from '@/lib/mcp/oauth/shared-clients'
 import { generateMcpServerId } from '@/lib/mcp/utils'
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
+import { DEFAULT_HEX_HOST } from '@/tools/hex/utils'
 
 export class ManagedMcpConnectorError extends Error {
   constructor(
@@ -55,8 +55,11 @@ export interface ManagedMcpConnectorSummary {
 
 export type CreateManagedMcpConnectorInput =
   | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks' | 'hex'> }
-  /** `host` is the Hex workspace address; absent means app.hex.tech. */
-  | { connectorId: 'hex'; host?: string }
+  | {
+      connectorId: 'hex'
+      /** The Hex workspace address; absent means app.hex.tech. */
+      host?: string
+    }
   | {
       connectorId: 'databricks'
       name: string
@@ -122,7 +125,7 @@ export async function loadOrganizationDatabricksSetup(
   return server
 }
 
-/** The Hex host of the organization's Hex provider. */
+/** The organization's Hex workspace host; app.hex.tech when the stored URL is unreadable. */
 export async function loadOrganizationHexHost(
   organizationId: string,
   credentialGroupId: string
@@ -139,8 +142,13 @@ export async function loadOrganizationHexHost(
       )
     )
     .limit(1)
-  if (!server?.url) throw new ManagedMcpConnectorError('Hex has not been added', 'not_found')
-  return hexHostFromMcpUrl(server.url)
+  if (!server) throw new ManagedMcpConnectorError('Hex has not been added', 'not_found')
+  try {
+    return new URL(hexMcpUrlFromAddress(server.url ?? '')).hostname
+  } catch {
+    // An unreadable stored endpoint shows the default, so Configure can still repair it.
+    return DEFAULT_HEX_HOST
+  }
 }
 
 async function validateServerUrl(url: string): Promise<void> {
@@ -181,14 +189,8 @@ export async function validateManagedMcpConnectorInput(
       'Zoom sign-in is not configured. Ask your Sim administrator to configure the Zoom MCP OAuth client.',
       'validation'
     )
-  const url = resolveManagedMcpConnectorUrl(
-    input.connectorId,
-    input.connectorId === 'databricks'
-      ? input.url
-      : input.connectorId === 'hex'
-        ? input.host
-        : undefined
-  )
+  const address = 'url' in input ? input.url : 'host' in input ? input.host : undefined
+  const url = resolveManagedMcpConnectorUrl(input.connectorId, address)
   await validateServerUrl(url)
   return { input, url }
 }
@@ -434,14 +436,6 @@ export async function updateManagedMcpConnector(params: {
       'validation'
     )
   }
-  if (
-    connectorId === 'hex' &&
-    (params.input.name !== undefined ||
-      params.input.oauthClientId !== undefined ||
-      params.input.oauthClientSecret !== undefined)
-  ) {
-    throw new ManagedMcpConnectorError('Only the Hex workspace host can be changed', 'validation')
-  }
   const current = await db
     .select()
     .from(mcpServers)
@@ -529,7 +523,7 @@ export async function updateManagedMcpConnector(params: {
     const nextName = params.input.name?.trim() ?? locked.name
     const nextOauthClientId = params.input.oauthClientId?.trim() ?? locked.oauthClientId
     if (!nextName) {
-      throw new ManagedMcpConnectorError('Databricks name is required', 'validation')
+      throw new ManagedMcpConnectorError('Name is required', 'validation')
     }
     if (connectorId === 'databricks' && !nextOauthClientId) {
       throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')

@@ -1,4 +1,5 @@
 import { isRecordLike } from '@sim/utils/object'
+import { isSameOrigin } from '@/lib/core/utils/validation'
 import { readSearchCandidates } from '@/lib/sim-search/live/candidates'
 import { dateSortDirection, hasDateBounds, nativeText } from '@/lib/sim-search/live/dates'
 import { NativeSearchError, object } from '@/lib/sim-search/live/http'
@@ -19,15 +20,6 @@ function invalid(message: string): never {
 function hexOrigin(client: ManagedSearchMcpClient): string {
   if (!client.serverUrl) invalid('Hex connection has no workspace host.')
   return new URL(client.serverUrl).origin
-}
-
-function sameOrigin(value: unknown, origin: string): boolean {
-  if (typeof value !== 'string') return false
-  try {
-    return new URL(value).origin === origin
-  } catch {
-    return false
-  }
 }
 
 async function workspace(client: ManagedSearchMcpClient): Promise<string> {
@@ -95,7 +87,8 @@ export async function searchHexMcp(
   const result = object(await client.call('search_projects', { query }))
   if (
     result.orgId !== workspaceId ||
-    !sameOrigin(result.baseUrl, origin) ||
+    typeof result.baseUrl !== 'string' ||
+    !isSameOrigin(result.baseUrl, origin) ||
     !Array.isArray(result.projects) ||
     result.projects.length > 200
   )

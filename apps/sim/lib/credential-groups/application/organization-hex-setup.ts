@@ -1,30 +1,20 @@
 import type { OrganizationMembershipContext } from '@/lib/core/application/organization-authorization'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { configureOrganizationMcpOperation } from '@/lib/credential-groups/application/configure-organization-mcp'
+import {
+  configureOrganizationMcpOperation,
+  evictReconfiguredMcpServers,
+  requireOrganizationAccountsGroupId,
+} from '@/lib/credential-groups/application/configure-organization-mcp'
 import { defineOrganizationAccountsUseCase } from '@/lib/credential-groups/application/organization-accounts'
-import { getOrganizationDatabricksSetupOperation } from '@/lib/credential-groups/application/organization-databricks-setup'
-import { loadScopedAccountsCredentialListContext } from '@/lib/credential-groups/credentials'
+import { getOrganizationMcpSetupOperation } from '@/lib/credential-groups/application/organization-databricks-setup'
 import {
   loadOrganizationHexHost,
   updateManagedMcpConnector,
 } from '@/lib/credential-groups/managed-mcp-service'
-import { clearCredentialGroupMcpOAuthAttempts } from '@/lib/credential-groups/mcp-oauth-state'
-import { evictMcpServerConnections } from '@/lib/mcp/connection-pool'
-
-async function requireOrganizationAccountsGroup(organizationId: string): Promise<string> {
-  const group = await loadScopedAccountsCredentialListContext({
-    kind: 'organization',
-    organizationId,
-  })
-  if (!group)
-    throw new OrchestrationError('not_found', 'Organization connected accounts are not configured')
-  return group.credentialGroupId
-}
 
 export const getOrganizationHexSetup = defineOrganizationAccountsUseCase({
-  operation: getOrganizationDatabricksSetupOperation,
+  operation: getOrganizationMcpSetupOperation,
   async execute({ context }) {
-    const credentialGroupId = await requireOrganizationAccountsGroup(context.organizationId)
+    const credentialGroupId = await requireOrganizationAccountsGroupId(context.organizationId)
     return { host: await loadOrganizationHexHost(context.organizationId, credentialGroupId) }
   },
 })
@@ -44,7 +34,7 @@ export const configureOrganizationHex = defineOrganizationAccountsUseCase({
     input: ConfigureOrganizationHexInput
     context: OrganizationMembershipContext
   }) {
-    const credentialGroupId = await requireOrganizationAccountsGroup(context.organizationId)
+    const credentialGroupId = await requireOrganizationAccountsGroupId(context.organizationId)
     const result = await updateManagedMcpConnector({
       organizationId: context.organizationId,
       credentialGroupId,
@@ -58,12 +48,5 @@ export const configureOrganizationHex = defineOrganizationAccountsUseCase({
     resourceName: 'Connected accounts',
     description: 'Configured the organization Hex workspace host',
   }),
-  async afterSuccess({ result }) {
-    await clearCredentialGroupMcpOAuthAttempts(result.resetMcpServerIds)
-    await Promise.all(
-      [...result.resetMcpServerIds, ...result.retiredMcpConnectionIds].map((id) =>
-        evictMcpServerConnections(id, 'organization MCP configuration changed')
-      )
-    )
-  },
+  afterSuccess: ({ result }) => evictReconfiguredMcpServers(result),
 })

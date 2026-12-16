@@ -3,7 +3,7 @@ import { credentialGroup, mcpServers } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { requireManagedMcpConnectorUrl } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isManagedMcpConnectorUrl } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   createManagedMcpConnector,
   ManagedMcpConnectorError,
@@ -31,16 +31,6 @@ function toSetupError(error: unknown): never {
       error.message
     )
   throw error
-}
-
-/** Hex keeps the workspace host its admin chose; every other provider has one fixed URL. */
-function hasProviderUrl(provider: ManagedSearchMcpProvider, url: string | null): boolean {
-  if (!url) return false
-  try {
-    return url === requireManagedMcpConnectorUrl(provider, provider === 'hex' ? url : undefined)
-  } catch {
-    return false
-  }
 }
 
 async function hasProviderServer(
@@ -130,7 +120,7 @@ export async function addOrganizationSearchMcpProvider(
         'This connection is disabled. Enable it in Connected accounts before adding the source.'
       )
     if (
-      !hasProviderUrl(provider, existing.url) ||
+      !isManagedMcpConnectorUrl(provider, existing.url) ||
       existing.authType !== 'oauth' ||
       existing.transport !== 'streamable-http'
     )

@@ -343,6 +343,7 @@ export function OrganizationAccountProviders({
       )}
       {hexOpen && (
         <HexMcpConnectorModal
+          key={organizationId}
           open
           organizationId={organizationId}
           configured={group.mcpServers.some((server) => server.managedConnectorId === 'hex')}

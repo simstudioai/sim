@@ -378,7 +378,8 @@ export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion(
 const updateCredentialGroupMcpConnectorBodySchema = z
   .object({
     name: z.string().trim().min(1, 'Name is required').max(100).optional(),
-    url: z.string().trim().url('Enter a valid Databricks MCP URL').max(2048).optional(),
+    /** Databricks: the MCP URL. Hex: the workspace host. */
+    url: z.string().trim().min(1, 'Enter the MCP URL or workspace host').max(2048).optional(),
     oauthClientId: z.string().trim().min(1, 'OAuth Client ID is required').max(512).optional(),
     oauthClientSecret: z.string().trim().min(1).max(2048).nullable().optional(),
   })
