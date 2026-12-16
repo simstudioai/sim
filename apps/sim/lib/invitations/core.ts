@@ -45,6 +45,7 @@ import {
   isTrialingSubscription,
 } from '@/lib/billing/subscriptions/utils'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { syncWorkspaceEnvCredentials } from '@/lib/credentials/environment'
@@ -1405,7 +1406,8 @@ async function acceptLockedInvitation(
       if (
         raises &&
         approval.organizationId &&
-        needsInvitationApproval(approval) &&
+        (needsInvitationApproval(approval) ||
+          (await inviterLeftWorkspace(tx, inv.inviterId, grant.workspaceId, approval))) &&
         !permissionSatisfies(
           await resolveEffectiveWorkspacePermission(
             input.userId,
@@ -1469,7 +1471,8 @@ async function acceptLockedInvitation(
       !isOrgAdminRole(inv.role) &&
       inv.grants.length > 0 &&
       acceptedWorkspaceIds.length === 0 &&
-      pendingApproval.length === 0
+      pendingApproval.length === 0 &&
+      withheldWorkspaceIds.length === 0
     ) {
       throw new AllGrantsStaleDuringAcceptError()
     }
@@ -1515,6 +1518,29 @@ async function acceptLockedInvitation(
     redirectPath,
     membershipAlreadyExists,
   }
+}
+
+/**
+ * Whether the inviter has left the workspace's organization and holds no admin standing in the
+ * workspace either. Leaving deletes their group memberships, so their group no longer says whether
+ * they need approval; their invitation then adds no one until an organization admin does.
+ */
+async function inviterLeftWorkspace(
+  tx: DbTransaction,
+  inviterId: string,
+  workspaceId: string,
+  approval: { organizationId: string | null; isApprover: boolean }
+): Promise<boolean> {
+  if (!approval.organizationId || approval.isApprover) return false
+  if (await readOrganizationRole(inviterId, approval.organizationId, { executor: tx })) return false
+  return (
+    (await resolveEffectiveWorkspacePermission(
+      inviterId,
+      workspaceId,
+      approval.organizationId,
+      tx
+    )) !== 'admin'
+  )
 }
 
 /**

@@ -253,8 +253,9 @@ export async function applyMembershipRequest(
  * The locks an apply needs, taken first in the resolve transaction: the workspace membership
  * advisory locks (invitation → organization mutation → billing identity → membership), then the
  * workspace row, and refuses access the directory owns. The resolve then takes the request row,
- * and the apply the member, workspace and permission rows. Archiving a workspace locks its row before its requests, so holding the row
- * ahead of the request row keeps the two from deadlocking.
+ * and the apply the member, workspace and permission rows. Archiving a workspace locks its row
+ * before its requests, so holding the row ahead of the request row keeps the two from
+ * deadlocking.
  */
 export async function lockMembershipRequest(
   executor: DbTransaction,

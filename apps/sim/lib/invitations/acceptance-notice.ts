@@ -1,22 +1,47 @@
-/**
- * What an accepted invitation did not grant yet, for the screens that confirm the acceptance, or
- * null when it granted everything.
- */
-export function describeHeldWorkspaceAccess(accepted: {
-  pendingApprovalWorkspaceIds?: readonly string[]
-  withheldWorkspaceIds?: readonly string[]
-}): string | null {
-  const pending = accepted.pendingApprovalWorkspaceIds?.length ?? 0
-  const withheld = accepted.withheldWorkspaceIds?.length ?? 0
-  const notes = [
-    pending > 0 &&
-      `An organization admin needs to approve your access to ${workspaceCount(pending)}.`,
-    withheld > 0 &&
-      `You weren't added to ${workspaceCount(withheld)}. Ask an organization admin to add you.`,
-  ].filter((note): note is string => typeof note === 'string')
-  return notes.length > 0 ? notes.join(' ') : null
+import { formatQuotedNameList } from '@sim/utils/string'
+
+const MAX_LISTED_WORKSPACE_NAMES = 3
+
+interface AcceptedInvitation {
+  kind: 'organization' | 'workspace'
+  organizationName: string | null
+  grants: ReadonlyArray<{ workspaceId: string; workspaceName: string | null }>
 }
 
-function workspaceCount(count: number): string {
-  return count === 1 ? '1 workspace' : `${count} workspaces`
+interface AcceptanceOutcome {
+  acceptedWorkspaceIds: readonly string[]
+  pendingApprovalWorkspaceIds?: readonly string[]
+  withheldWorkspaceIds?: readonly string[]
+}
+
+/**
+ * What accepting an invitation did, for the screens that confirm it: what the invitee joined, then
+ * the workspaces still waiting for an organization admin's approval and those they were not added
+ * to, named from the invitation's grants.
+ */
+export function describeInvitationAcceptance(
+  invitation: AcceptedInvitation,
+  outcome: AcceptanceOutcome
+): string {
+  const names = (workspaceIds: readonly string[] | undefined) => {
+    const listed = (workspaceIds ?? []).map(
+      (workspaceId) =>
+        invitation.grants.find((grant) => grant.workspaceId === workspaceId)?.workspaceName ??
+        'a workspace'
+    )
+    return listed.length > 0 ? formatQuotedNameList(listed, MAX_LISTED_WORKSPACE_NAMES) : null
+  }
+  const joined =
+    invitation.kind === 'organization'
+      ? (invitation.organizationName ?? 'the organization')
+      : names(outcome.acceptedWorkspaceIds)
+  const pending = names(outcome.pendingApprovalWorkspaceIds)
+  const withheld = names(outcome.withheldWorkspaceIds)
+  return [
+    joined ? `You joined ${joined}.` : 'Invitation accepted.',
+    pending && `An organization admin needs to approve your access to ${pending}.`,
+    withheld && `You weren't added to ${withheld}. Ask an organization admin to add you.`,
+  ]
+    .filter((sentence): sentence is string => Boolean(sentence))
+    .join(' ')
 }

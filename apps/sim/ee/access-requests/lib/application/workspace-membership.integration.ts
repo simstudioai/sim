@@ -15,6 +15,7 @@ import {
   outboxEvent,
   permissionAccessRequest,
   permissionGroup,
+  permissionGroupMember,
   permissionGroupWorkspace,
   permissions,
   scimConnection,
@@ -1158,6 +1159,86 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     })
     expect(await roleOf('outsider')).toBeNull()
     expect(await requestsFor('outsider')).toHaveLength(0)
+  })
+
+  it('withholds a grant from an inviter who has since left the organization', async () => {
+    /** Approval comes from a group the inviter is a member of; the organization default is open. */
+    await setGroupConfig({})
+    await db.insert(permissionGroup).values({
+      id: f.openGroupId,
+      organizationId: f.orgId,
+      name: 'Needs approval',
+      config: APPROVAL_CONFIG,
+      createdBy: f.users.orgOwner,
+    })
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: f.openGroupId,
+      workspaceId: f.workspaceIds.main,
+      organizationId: f.orgId,
+    })
+    await db.insert(permissionGroupMember).values(
+      (['wsAdmin', 'wsAdmin2'] as const).map((name) => ({
+        id: generateId(),
+        permissionGroupId: f.openGroupId,
+        organizationId: f.orgId,
+        userId: f.users[name],
+      }))
+    )
+    const sent = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+    /** Leaving removes the inviter's membership, group memberships and workspace access. */
+    await db
+      .delete(member)
+      .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.wsAdmin)))
+    await db.delete(permissionGroupMember).where(eq(permissionGroupMember.userId, f.users.wsAdmin))
+    await db.delete(permissions).where(eq(permissions.userId, f.users.wsAdmin))
+
+    const accepted = await acceptInvitation({
+      userId: f.users.outsider,
+      userEmail: emailOf('outsider'),
+      invitationId: sent.id,
+      token: sent.token,
+    })
+
+    expect(accepted).toMatchObject({
+      success: true,
+      acceptedWorkspaceIds: [],
+      pendingApproval: [],
+      withheldWorkspaceIds: [f.workspaceIds.main],
+    })
+    expect(await roleOf('outsider')).toBeNull()
+  })
+
+  it('lets the invitee join through an organization invitation whose every grant is withheld', async () => {
+    await db.insert(organizationAccessRequestSettings).values({
+      organizationId: f.orgId,
+      allowRequests: false,
+    })
+    const sent = await insertPendingInvitation('wsAdmin', emailOf('outsider'), [
+      { workspaceId: f.workspaceIds.main, permission: 'write' },
+    ])
+    await db.update(invitation).set({ kind: 'organization' }).where(eq(invitation.id, sent.id))
+
+    const accepted = await acceptInvitation({
+      userId: f.users.outsider,
+      userEmail: emailOf('outsider'),
+      invitationId: sent.id,
+      token: sent.token,
+    })
+
+    expect(accepted).toMatchObject({
+      success: true,
+      acceptedWorkspaceIds: [],
+      withheldWorkspaceIds: [f.workspaceIds.main],
+    })
+    const [joined] = await db
+      .select({ role: member.role })
+      .from(member)
+      .where(and(eq(member.organizationId, f.orgId), eq(member.userId, f.users.outsider)))
+    expect(joined).toEqual({ role: 'member' })
+    expect(await roleOf('outsider')).toBeNull()
   })
 
   it("refuses a workspace admin raising a pending invitation's permission, and lets them lower it", async () => {
