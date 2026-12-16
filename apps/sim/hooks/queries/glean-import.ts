@@ -536,6 +536,9 @@ export function useGleanOrganizationImport(organizationId: string) {
   })
 }
 
+/** The most a page can have, for lists that are read to their end. */
+const WHOLE_LIST_PAGE_SIZE = 500
+
 /** Every page of a list that is searched, sorted and counted as a whole. */
 async function readAllPages<T>(
   readPage: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null }>
@@ -558,7 +561,7 @@ export function useGleanOrganizationItems(organizationId: string, listing: strin
       readAllPages((cursor) =>
         requestJson(listGleanOrganizationItemsContract, {
           params: { id: organizationId },
-          query: { section: 'go_link', cursor },
+          query: { section: 'go_link', cursor, limit: WHOLE_LIST_PAGE_SIZE },
           signal,
         })
       ),
@@ -575,7 +578,7 @@ export function useGleanOrganizationResults(organizationId: string, runId: strin
       readAllPages((cursor) =>
         requestJson(listGleanOrganizationResultsContract, {
           params: { id: organizationId },
-          query: { section: 'go_link', cursor },
+          query: { section: 'go_link', cursor, limit: WHOLE_LIST_PAGE_SIZE },
           signal,
         })
       ),

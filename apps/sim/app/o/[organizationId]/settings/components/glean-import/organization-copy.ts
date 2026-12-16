@@ -80,6 +80,18 @@ const RUN_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error']>, string>
   stalled: 'It stopped partway. Look again to bring the rest.',
 }
 
+/** Why looking for links ended early. Nothing is added by looking. */
+export const LISTING_ERROR_TEXT: Record<NonNullable<GleanOrganizationRun['error']>, string> = {
+  not_registered: 'Glean is no longer set up. Set it up again first.',
+  not_signed_in: 'Your Glean was disconnected while Sim looked. Connect it again first.',
+  needs_reauth: 'Your Glean sign-in ended while Sim looked. Reconnect first.',
+  different_glean_host:
+    'You are signed in to a different Glean than the one your organization brought links from before.',
+  not_an_admin: 'Whoever started looking is no longer an admin. Look again to see the links.',
+  glean_unavailable: "Glean didn't answer. Look again in a few minutes.",
+  stalled: 'Sim stopped before it had looked through every link. Look again.',
+}
+
 export function countLinks(count: number): string {
   return count === 1 ? '1 link' : `${count.toLocaleString()} links`
 }

@@ -23,6 +23,7 @@ import {
   byProblem,
   countLinks,
   describeLinkReason,
+  LISTING_ERROR_TEXT,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
 import {
@@ -41,7 +42,7 @@ interface AddLinksModalProps {
 
 /** The company's links that are not in Sim yet, to choose from before any is added. */
 export function AddLinksModal({ organizationId, state, look, onClose }: AddLinksModalProps) {
-  const { blocked, run, listing } = state
+  const { blocked, run, listing, listingError } = state
   const isLooking = look.isPending || (run?.action === 'listing' && run.status !== 'paused')
   const items = useGleanOrganizationItems(organizationId, isLooking ? null : listing)
   /** Here and not beside the list, which goes away as soon as the import it starts is there. */
@@ -88,7 +89,7 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
             <ChipModalError>
               {look.error?.message ??
                 items.error?.message ??
-                "Sim couldn't look through all of your company's Glean links."}
+                LISTING_ERROR_TEXT[listingError ?? 'stalled']}
             </ChipModalError>
           </ChipModalBody>
           <ChipModalFooter onCancel={onClose} primaryAction={lookAgain} />
