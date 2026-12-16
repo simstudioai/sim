@@ -1,0 +1,316 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import {
+  StreamableHTTPClientTransport,
+  StreamableHTTPError,
+} from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js'
+import { createLogger } from '@sim/logger'
+import { toError } from '@sim/utils/errors'
+import { interruptibleSleep } from '@sim/utils/helpers'
+import { z } from 'zod'
+import {
+  createGleanTransientError,
+  GleanGoneError,
+  GleanTokenFailure,
+  GleanToolError,
+  GleanUnreadableError,
+} from '@/lib/glean/errors'
+import { type GleanTokens, gleanTokenFrom } from '@/lib/glean/token'
+import { decodeToon, ToonDecodeError } from '@/lib/glean/toon'
+import {
+  createGleanTransport,
+  GLEAN_MAX_FILE_BYTES,
+  GLEAN_REQUEST_BUDGET_MS,
+} from '@/lib/glean/transport'
+import { ConnectorSourceError } from '@/connectors/source-error'
+
+const logger = createLogger('GleanMcp')
+
+/**
+ * Every Glean tool a session may call. Glean's server can also list tools that write, share and
+ * delete; a name that is not here cannot be called.
+ */
+export type GleanReadTool =
+  | 'search'
+  | 'read_document'
+  | 'list_artifact_versions'
+  | 'get_artifact_version'
+  | 'read_artifact_comments'
+  | 'meeting_lookup'
+  | 'memory_schema'
+
+/** Glean requires a stated purpose with every call, and shows it to its admins. */
+const USER_GOAL = 'Import into Sim'
+/** Longer than one request's budget, so the transport's own answer arrives first. */
+const CALL_TIMEOUT_MS = GLEAN_REQUEST_BUDGET_MS + 30_000
+const MAX_TOOL_PAGES = 50
+/** The waits before a failed tool is tried again. The transport retries failed requests itself. */
+const TOOL_RETRY_DELAYS_MS = [1_000, 3_000]
+
+const RATE_LIMITED = /rate.?limit|too many requests|\b429\b/i
+const GONE =
+  /(?:\b|_)not[ _]found\b|\b(?:does(?: not|n't) exist|no longer exists|(?:was|been) deleted)\b/i
+const BAD_ARGUMENTS = /parameter extraction failed|invalid (?:arguments|params)/i
+
+const blocksSchema = z.array(
+  z.looseObject({ type: z.string(), text: z.string().optional(), uri: z.string().optional() })
+)
+
+export interface GleanToolAnswer {
+  text: string
+  /** The links to files that came with the answer. */
+  links: { uri: string; name?: string; size?: number }[]
+}
+
+interface GleanResource {
+  bytes: Uint8Array
+  mimeType: string
+}
+
+interface GleanCallOptions {
+  /** The call looks one item up, so "not found" is about the item and nothing else. */
+  looksUpItem?: boolean
+}
+
+export interface GleanMcp {
+  /** The names of the tools the tenant's server lists for this person. */
+  toolNames(): Promise<ReadonlySet<string>>
+  call(
+    tool: GleanReadTool,
+    args: Record<string, unknown>,
+    options?: GleanCallOptions
+  ): Promise<GleanToolAnswer>
+  readResource(link: { uri: string; size?: number }): Promise<GleanResource>
+  close(): Promise<void>
+}
+
+/** What a tool's failure text says. Glean has no codes for this, only wording. */
+function toolFailure(tool: string, message: string, { looksUpItem }: GleanCallOptions = {}): Error {
+  if (RATE_LIMITED.test(message)) return new GleanToolError(tool, 'rate_limit')
+  if (BAD_ARGUMENTS.test(message)) {
+    return new GleanUnreadableError('unexpected_shape', `${tool}: Glean refused the arguments`)
+  }
+  if (looksUpItem && GONE.test(message) && !/\btool\b/i.test(message)) {
+    return new GleanGoneError()
+  }
+  return new GleanToolError(tool, 'provider_unavailable')
+}
+
+/**
+ * Reads an answer's fields. `detail` names the tool and the field that was missing or wrong.
+ *
+ * @throws {GleanUnreadableError} `unexpected_shape` if the answer is not what the schema needs.
+ */
+export function parseGleanAnswer<T>(
+  tool: GleanReadTool,
+  schema: z.ZodType<T>,
+  answer: GleanToolAnswer
+): T {
+  let payload: unknown
+  try {
+    payload = decodeToon(answer.text)
+  } catch (error) {
+    if (!(error instanceof ToonDecodeError)) throw error
+    throw new GleanUnreadableError('unexpected_shape', `${tool}: the answer's format`)
+  }
+  const parsed = schema.safeParse(payload)
+  if (parsed.success) return parsed.data
+  const field = parsed.error.issues[0]?.path.join('.') || 'the answer'
+  throw new GleanUnreadableError('unexpected_shape', `${tool}: ${field}`)
+}
+
+function notOffered(name: string): GleanUnreadableError {
+  return new GleanUnreadableError('toolset_disabled', `Glean's MCP server does not offer ${name}`)
+}
+
+export function createGleanMcp(options: {
+  tokens: GleanTokens
+  userId: string
+  signal: AbortSignal
+}): GleanMcp {
+  const { tokens, signal } = options
+  const transport = createGleanTransport(options)
+  let connection: Promise<Client> | undefined
+  let tools: Promise<ReadonlySet<string>> | undefined
+
+  /**
+   * Without the session's signal: the SDK never takes its listener off it again, and each one holds
+   * on to a whole answer. The transport ends its requests when the signal does.
+   */
+  const callOptions = { timeout: CALL_TIMEOUT_MS }
+
+  const connect = async (): Promise<Client> => {
+    const { mcpServerUrl } = await gleanTokenFrom(tokens.getToken('mcp', signal))
+    const client = new Client({ name: 'sim-platform', version: '1.0.0' }, { capabilities: {} })
+    // No `authProvider`: the SDK would answer an outage during a refresh with "sign in again".
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(mcpServerUrl), { fetch: transport.fetch }),
+      callOptions
+    )
+    return client
+  }
+
+  const connected = (): Promise<Client> => {
+    connection ??= connect().catch((error: unknown) => {
+      connection = undefined
+      throw error
+    })
+    return connection
+  }
+
+  /** Protocol errors carry the same wording as tool errors; timeouts and drops are outages. */
+  const describeFailure = (name: string, error: unknown, options?: GleanCallOptions): unknown => {
+    if (error instanceof GleanTokenFailure) return error.failure
+    if (error instanceof StreamableHTTPError) {
+      return new ConnectorSourceError(
+        "Glean's MCP server is not where it was registered",
+        error.code && error.code > 0 ? error.code : 502,
+        'source_unavailable'
+      )
+    }
+    // The SDK checks envelopes with Zod's core, whose errors are not `z.ZodError`.
+    if (error instanceof z.core.$ZodError || error instanceof SyntaxError) {
+      return new GleanUnreadableError('unexpected_shape', `${name}: the reply's envelope`)
+    }
+    if (!(error instanceof McpError)) return error
+    switch (error.code) {
+      case ErrorCode.RequestTimeout:
+      case ErrorCode.ConnectionClosed:
+        return createGleanTransientError('provider_unavailable')
+      case ErrorCode.MethodNotFound:
+        return notOffered(name)
+      default:
+        return toolFailure(name, error.message, options)
+    }
+  }
+
+  /** A 404 from a connected server means it dropped the session, which a new one replaces. */
+  const request = async <T>(
+    name: string,
+    run: (client: Client) => Promise<T>,
+    options?: GleanCallOptions
+  ): Promise<T> => {
+    for (let attempt = 0; ; attempt++) {
+      const opening = connected()
+      try {
+        return await run(await opening)
+      } catch (error) {
+        signal.throwIfAborted()
+        if (error instanceof StreamableHTTPError && error.code === 404 && attempt === 0) {
+          if (connection === opening) connection = undefined
+          logger.info('Glean ended the MCP session; opening another')
+          continue
+        }
+        throw describeFailure(name, error, options)
+      }
+    }
+  }
+
+  const listTools = (): Promise<ReadonlySet<string>> =>
+    request('tools/list', async (client) => {
+      const names = new Set<string>()
+      let cursor: string | undefined
+      for (let page = 0; page < MAX_TOOL_PAGES; page++) {
+        const listed = await client.listTools(cursor ? { cursor } : undefined, callOptions)
+        for (const tool of listed.tools) names.add(tool.name)
+        cursor = listed.nextCursor
+        if (!cursor) return names
+      }
+      throw new GleanUnreadableError('unexpected_shape', 'tools/list: more pages than expected')
+    })
+
+  const toolNames = (): Promise<ReadonlySet<string>> => {
+    tools ??= listTools().catch((error: unknown) => {
+      tools = undefined
+      throw error
+    })
+    return tools
+  }
+
+  const callOnce = async (
+    tool: GleanReadTool,
+    args: Record<string, unknown>,
+    options?: GleanCallOptions
+  ): Promise<GleanToolAnswer> => {
+    if (!(await toolNames()).has(tool)) throw notOffered(tool)
+    const result = await request(
+      tool,
+      (client) =>
+        client.callTool(
+          { name: tool, arguments: { ...args, _user_goal: USER_GOAL } },
+          undefined,
+          callOptions
+        ),
+      options
+    )
+    const blocks = blocksSchema.safeParse(result.content ?? [])
+    if (!blocks.success) {
+      throw new GleanUnreadableError('unexpected_shape', `${tool}: content`)
+    }
+    const text = blocks.data
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('\n')
+    if (result.isError) throw toolFailure(tool, text, options)
+    return {
+      text,
+      links: blocks.data.flatMap((block) =>
+        block.type === 'resource_link' && block.uri
+          ? [
+              {
+                uri: block.uri,
+                name: typeof block.name === 'string' ? block.name : undefined,
+                size: typeof block.size === 'number' ? block.size : undefined,
+              },
+            ]
+          : []
+      ),
+    }
+  }
+
+  return {
+    toolNames,
+    async call(tool, args, options) {
+      for (const delay of TOOL_RETRY_DELAYS_MS) {
+        try {
+          return await callOnce(tool, args, options)
+        } catch (error) {
+          if (!(error instanceof GleanToolError)) throw error
+          await interruptibleSleep(delay, signal)
+          signal.throwIfAborted()
+        }
+      }
+      return callOnce(tool, args, options)
+    },
+    async readResource({ uri, size = 0 }) {
+      const tooLarge = () =>
+        new GleanUnreadableError('too_large', 'The file is over the size limit')
+      if (size > GLEAN_MAX_FILE_BYTES) throw tooLarge()
+      const { contents } = await request('resources/read', (client) =>
+        client.readResource({ uri }, callOptions)
+      )
+      const [content] = contents
+      if (contents.length !== 1) {
+        throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
+      }
+      const bytes =
+        'blob' in content ? Buffer.from(content.blob, 'base64') : Buffer.from(content.text, 'utf8')
+      if (bytes.byteLength > GLEAN_MAX_FILE_BYTES) throw tooLarge()
+      if (bytes.byteLength === 0) {
+        throw new GleanUnreadableError('unexpected_shape', 'resources/read: contents')
+      }
+      return { bytes, mimeType: content.mimeType ?? 'application/octet-stream' }
+    },
+    async close() {
+      const open = connection
+      connection = undefined
+      try {
+        await (await open)?.close()
+      } catch (error) {
+        logger.warn('Closing the Glean session failed', { errorName: toError(error).name })
+      } finally {
+        await transport.close()
+      }
+    },
+  }
+}
