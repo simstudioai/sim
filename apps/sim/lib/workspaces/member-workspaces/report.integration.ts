@@ -6,7 +6,6 @@ import type { OrganizationApiKeyPrincipal, Principal, SessionPrincipal } from '@
 import { db } from '@sim/db'
 import {
   chat,
-  contentUseTracking,
   document,
   documentLastUsed,
   knowledgeBase,
@@ -80,7 +79,6 @@ import { GET as itemsRoute } from '@/app/api/v2/organizations/[organizationId]/r
 import { GET as reportRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const HOUR_MS = 60 * 60 * 1000
 
 describe('retired workspace report in PostgreSQL', () => {
   let organizationId: string
@@ -239,16 +237,6 @@ describe('retired workspace report in PostgreSQL', () => {
     return emailMailerMockFns.mockSendEmail.mock.calls.map(([options]) => options.to)
   }
 
-  /** When content-use recording began in this database, starting it if nothing has yet. */
-  async function trackingStartedAt(): Promise<Date> {
-    await db
-      .insert(contentUseTracking)
-      .values({ id: 'content-use', trackingStartedAt: new Date(Date.now() - 30 * DAY_MS) })
-      .onConflictDoNothing()
-    const [row] = await db.select().from(contentUseTracking)
-    return row.trackingStartedAt
-  }
-
   /** One of every kind of item, in the leaver's workspace. */
   async function seedItems() {
     const now = new Date()
@@ -355,8 +343,6 @@ describe('retired workspace report in PostgreSQL', () => {
       rowCount: 7,
     })
 
-    const started = await trackingStartedAt()
-    const after = new Date(started.getTime() + HOUR_MS)
     const usedFileId = generateId()
     const file = (name: string, uploadedAt: Date, id = generateId()) => ({
       id,
@@ -372,9 +358,9 @@ describe('retired workspace report in PostgreSQL', () => {
     await db
       .insert(workspaceFiles)
       .values([
-        file('a-used.csv', after, usedFileId),
-        file('b-unused.csv', after),
-        file('c-older.csv', new Date(started.getTime() - DAY_MS)),
+        file('a-used.csv', now, usedFileId),
+        file('b-unused.csv', now),
+        file('c-older.csv', new Date(now.getTime() - DAY_MS)),
       ])
     await db.insert(workspaceFileLastUsed).values({ fileId: usedFileId, lastUsedAt: now })
   }

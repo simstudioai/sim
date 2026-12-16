@@ -140,9 +140,10 @@ export function RetiredWorkspaceReport({
   const [action, setAction] = useState<'transfer' | 'delete' | null>(null)
   const deleteWorkspace = useDeleteRetiredWorkspace()
 
-  const workspace = report.data?.workspace
-  const counts = report.data?.counts
   const notFound = isApiClientError(report.error) && report.error.status === 404
+  /** A cached report outlives a workspace another admin has since transferred or deleted. */
+  const workspace = notFound ? undefined : report.data?.workspace
+  const counts = report.data?.counts
 
   return (
     <>
@@ -270,7 +271,7 @@ export function RetiredWorkspaceReport({
         />
       )}
       <ChipConfirmModal
-        open={action === 'delete'}
+        open={action === 'delete' && Boolean(workspace)}
         onOpenChange={(open) => {
           if (open || deleteWorkspace.isPending) return
           setAction(null)
