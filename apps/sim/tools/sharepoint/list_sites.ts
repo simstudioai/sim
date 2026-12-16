@@ -41,7 +41,8 @@ export const listSitesTool: ToolConfig<SharepointToolParams, SharepointReadSiteR
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site (internal use)',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     groupId: {
       type: 'string',

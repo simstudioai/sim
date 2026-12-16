@@ -24,7 +24,7 @@ Use plain words or a phrase with optional meeting start dates. Native queries su
 | No kind | Searches both artifact types. |
 | `project` | Known `spaces/ID` or meeting code. |
 
-Meet has no title or full-text search endpoint. Sim matches terms locally within at most three recent conferences and five finalized artifacts per call, reporting bounded coverage. Narrow dates or supply a known space; missing results do not establish absence.
+Meet has no title or full-text search, so each search checks only the three most recent meetings that match your dates or space, and at most five of their transcripts or notes. To reach an older meeting, narrow the dates or supply its space or meeting code; a missing result doesn't mean the meeting didn't happen.
 
 Dates use actual conference start, with an exclusive upper bound. Boolean operators, ownership filters, and modification-date filters are unsupported.
 

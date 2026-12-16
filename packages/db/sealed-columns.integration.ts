@@ -140,7 +140,7 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
     const sealLeaf = (value: unknown) => seal(JSON.stringify(value), KEY, SEALED_JSON_CONTEXT)
     const jsonbTable = pgTable('sealed_jsonb_probe', {
       id: text('id').primaryKey(),
-      payload: sealedJson('payload', { dataType: 'jsonb' }),
+      payload: sealedJson('payload', { dataType: 'jsonb', shape: 'webhookConfig' }),
     })
     const legacy = {
       botToken: 'plain-token',

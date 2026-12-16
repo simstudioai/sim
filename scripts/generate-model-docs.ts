@@ -371,7 +371,7 @@ function indexPage() {
         {
           question: 'How do I add a model to a Sim agent?',
           answer:
-            'Add an Agent block and select the model in its model picker. Every model in this directory is available there. Changing a block’s model does not change the rest of the workflow, so you can test models on the same task without rebuilding it.',
+            'Add an Agent block and select the model in its model picker. Every current model in this directory is available there. Changing a block’s model does not change the rest of the workflow, so you can test models on the same task without rebuilding it.',
         },
       ]),
     ]

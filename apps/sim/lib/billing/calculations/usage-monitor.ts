@@ -8,7 +8,10 @@ import { isOrganizationBillingBlocked } from '@/lib/billing/core/access'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { readWithinBudget } from '@/lib/billing/core/ledger-read'
 import { getHighestPrioritySubscription } from '@/lib/billing/core/plan'
-import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
+import {
+  resolveBudgetMonth,
+  resolveSubscriptionUsagePeriod,
+} from '@/lib/billing/core/reporting-period'
 import { readSoftGateUsageCost } from '@/lib/billing/core/reporting-usage-cache'
 import { getUserUsageLimit, type UsageLimitSubscription } from '@/lib/billing/core/usage'
 import {
@@ -17,11 +20,12 @@ import {
   getBillingPeriodUsageCost,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeBillingPeriodUsageWithWeeklyRefresh } from '@/lib/billing/credits/weekly-refresh'
 import {
   getOrgMemberUsageForBillingPeriod,
-  getOrgMemberUsageLimit,
+  getWorkspaceBudgetUsage,
+  loadActorUsageCaps,
 } from '@/lib/billing/organizations/member-limits'
 import { isPaid } from '@/lib/billing/plan-helpers'
 import {
@@ -413,66 +417,97 @@ export async function checkServerSideUsageLimits(
   }
 }
 
-/**
- * Per-member usage cap for an exact `(organizationId, actorUserId)` pair.
- *
- * Hosted-only and independent of the pooled org limit
- * ({@link checkServerSideUsageLimits}). The actor need not have an organization
- * member row; configured limits are keyed directly by organization and user.
- *
- * Fails open on unexpected error: this is a secondary, additive gate, so a
- * transient fault must not block execution that the primary pooled/personal
- * check already allowed.
- */
-export async function checkOrganizationMemberUsageLimit(
-  userId: string,
-  organizationId: string,
-  billingPeriod: UsageQueryPeriod
-): Promise<OrganizationMemberUsageLimitResult> {
-  try {
-    if (!isHosted || !isBillingEnabled || !organizationId) {
-      return { isExceeded: false, currentUsage: 0, limit: null }
+/** The cap an actor's usage in one organization workspace answered to, and its standing. */
+export type ActorUsageCapResult =
+  | {
+      /** The actor's member cap: their own, else the organization default; null for no cap. */
+      kind: 'member'
+      isExceeded: boolean
+      currentUsage: number
+      limit: number | null
+      message?: string
+    }
+  | {
+      /** The workspace's monthly credit budget, which replaces the member cap there. */
+      kind: 'workspace'
+      isExceeded: boolean
+      currentUsage: number
+      limit: number
+      /** When the budget month this standing was summed over ends. */
+      monthEnd: Date
+      message?: string
     }
 
-    return await evaluateOrganizationMemberUsageLimit(organizationId, userId, () =>
-      getOrgMemberUsageForBillingPeriod(organizationId, userId, billingPeriod)
-    )
+const NO_ACTOR_CAP: ActorUsageCapResult = {
+  kind: 'member',
+  isExceeded: false,
+  currentUsage: 0,
+  limit: null,
+}
+
+/**
+ * The secondary cap on an actor's usage in an organization workspace, checked after the pooled
+ * organization limit ({@link checkServerSideUsageLimits}), which a budget never lifts (SIM-1156).
+ * A workspace with a credit budget answers to that budget alone, summed over its budget month
+ * ({@link resolveBudgetMonth}); otherwise the actor's member cap applies over the payer period,
+ * less any usage that counted against a budget. The actor need not have an organization member
+ * row; caps are keyed directly by organization and user.
+ *
+ * Hosted-only. Fails open on unexpected error: this is a secondary, additive gate, so a
+ * transient fault must not block execution that the primary pooled check already allowed. That
+ * includes the budget read, deliberately like the member cap: an unreadable budget admits the run.
+ */
+export async function checkActorUsageCaps(
+  userId: string,
+  organizationId: string,
+  workspaceId: string | null,
+  billingPeriod: UsageQueryPeriod
+): Promise<ActorUsageCapResult> {
+  try {
+    if (!isHosted || !isBillingEnabled || !organizationId) return NO_ACTOR_CAP
+
+    const caps = await loadActorUsageCaps(organizationId, workspaceId, userId)
+    if (caps.workspaceBudget) {
+      const { limit } = caps.workspaceBudget
+      const month = resolveBudgetMonth(billingPeriod)
+      const usage = await getWorkspaceBudgetUsage(
+        organizationId,
+        caps.workspaceBudget.workspaceId,
+        month
+      )
+      const isExceeded = usage >= limit
+      return {
+        kind: 'workspace',
+        isExceeded,
+        currentUsage: usage,
+        limit,
+        monthEnd: month.end,
+        message: isExceeded
+          ? `Workspace credit budget reached: ${formatCredits(usage)} of ${formatCredits(limit)} credits used in this workspace this month. Ask a workspace admin to request a higher budget.`
+          : undefined,
+      }
+    }
+
+    const { limit } = caps.member
+    if (limit === null) return NO_ACTOR_CAP
+    const usage = await getOrgMemberUsageForBillingPeriod(organizationId, userId, billingPeriod)
+    const isExceeded = usage >= limit
+    return {
+      kind: 'member',
+      isExceeded,
+      currentUsage: usage,
+      limit,
+      message: isExceeded
+        ? `Member credit limit exceeded: ${formatCredits(usage)} of ${formatCredits(limit)} credits used for this organization's workspaces. Ask an organization admin to raise your credit limit to continue.`
+        : undefined,
+    }
   } catch (error) {
-    logger.error('Error checking per-member org usage limit', {
+    logger.error('Error checking actor usage caps', {
       error: toError(error).message,
       userId,
       organizationId,
+      workspaceId,
     })
-    return { isExceeded: false, currentUsage: 0, limit: null }
-  }
-}
-
-interface OrganizationMemberUsageLimitResult {
-  isExceeded: boolean
-  currentUsage: number
-  limit: number | null
-  message?: string
-}
-
-async function evaluateOrganizationMemberUsageLimit(
-  organizationId: string,
-  userId: string,
-  getUsage: () => Promise<number>
-): Promise<OrganizationMemberUsageLimitResult> {
-  const limit = await getOrgMemberUsageLimit(organizationId, userId)
-  if (limit === null) {
-    return { isExceeded: false, currentUsage: 0, limit: null }
-  }
-
-  const usage = await getUsage()
-  const isExceeded = usage >= limit
-
-  return {
-    isExceeded,
-    currentUsage: usage,
-    limit,
-    message: isExceeded
-      ? `Member credit limit exceeded: ${dollarsToCredits(usage).toLocaleString()} of ${dollarsToCredits(limit).toLocaleString()} credits used for this organization's workspaces. Ask an organization admin to raise your credit limit to continue.`
-      : undefined,
+    return NO_ACTOR_CAP
   }
 }

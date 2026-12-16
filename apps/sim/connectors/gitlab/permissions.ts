@@ -633,23 +633,39 @@ async function loadSnapshot(
 ): Promise<PermissionSnapshot> {
   await requireAdministrator(token, config, signal)
   const { base, project } = sourceAddress(config)
-  const [record, users, members] = await Promise.all([
-    read<GitLabPermissionProject>(`${base}/projects/${project}`, token, 'project', false, signal),
-    listAll<GitLabPermissionUser>(
-      `${base}/users?pagination=keyset&order_by=id&sort=asc`,
-      token,
-      signal
-    ),
-    listAll<GitLabPermissionMember>(`${base}/projects/${project}/members/all`, token, signal),
-  ])
-  if (
-    !Number.isInteger(record.id) ||
-    !['private', 'internal', 'public'].includes(record.visibility)
-  ) {
-    throw new Error('GitLab did not return an authoritative project identity and visibility')
+  // Policy discovery runs alongside the listings, whose failures are still the ones reported.
+  // Any failure stops the reads still running.
+  const stop = new AbortController()
+  const reads = signal ? AbortSignal.any([signal, stop.signal]) : stop.signal
+  const recordRead = read<GitLabPermissionProject>(
+    `${base}/projects/${project}`,
+    token,
+    'project',
+    false,
+    reads
+  )
+  const policyRead = discoverGitLabPermissionPolicy(token, config, recordRead, false, reads)
+  policyRead.catch(() => {})
+  try {
+    const [record, users, members] = await Promise.all([
+      recordRead,
+      listAll<GitLabPermissionUser>(
+        `${base}/users?pagination=keyset&order_by=id&sort=asc`,
+        token,
+        reads
+      ),
+      listAll<GitLabPermissionMember>(`${base}/projects/${project}/members/all`, token, reads),
+    ])
+    if (
+      !Number.isInteger(record.id) ||
+      !['private', 'internal', 'public'].includes(record.visibility)
+    ) {
+      throw new Error('GitLab did not return an authoritative project identity and visibility')
+    }
+    return { project: record, users, members, policy: await policyRead }
+  } finally {
+    stop.abort()
   }
-  const policy = await discoverGitLabPermissionPolicy(token, config, record, false, signal)
-  return { project: record, users, members, policy }
 }
 
 function snapshot(

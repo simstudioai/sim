@@ -1,7 +1,7 @@
 /**
  * The keyword leg of a search with no signed-in reader behind it, against real PostgreSQL: it
  * answers what ranking each base (or all of them) in the two-step pass does, tie groups compared
- * as sets, and admits nothing the reader may not see.
+ * as sets, admits nothing the reader may not see, and reports where its time went.
  *
  * Every chunk's vector points away from the query vector, so the vector leg of a hybrid search
  * finds nothing under its distance threshold and the fused list is the keyword ranking alone.
@@ -10,9 +10,10 @@ import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { document, embedding, knowledgeBase, organization, user, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { Logger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -22,6 +23,7 @@ import { knowledgeAccessCondition } from '@/lib/knowledge/access/predicate'
 import { resolveKnowledgeAccessScope } from '@/lib/knowledge/access/scope'
 import type { KnowledgeAccessScope } from '@/lib/knowledge/access/types'
 import { FTS_CONFIG, getVisibilityConditions } from '@/lib/knowledge/search/candidates'
+import { withSearchDiagnostics } from '@/lib/knowledge/search/diagnostics'
 import { retrieveKnowledgeSearch } from '@/lib/knowledge/search/queries'
 import { embeddingVectorValues } from '@/lib/knowledge/vector-columns'
 
@@ -397,6 +399,53 @@ describe('unauthenticated keyword ranking', () => {
       }
     )
   })
+
+  it.each([
+    { label: 'one base', baseCount: 1, rankingStatements: 1 },
+    {
+      label: 'every base, ranked base by base',
+      baseCount: allBaseIds.length,
+      rankingStatements: allBaseIds.length,
+    },
+  ])(
+    'reports ranking and hydration time for a workspace key over $label',
+    async ({ baseCount, rankingStatements }) => {
+      const access = await resolveKnowledgeAccessScope(workspaceKey, {
+        workspaceId: ids.workspaceId,
+      })
+      const diagnosticLog = vi.spyOn(Logger.prototype, 'info')
+      try {
+        const { rows } = await withSearchDiagnostics({ surface: 'workflow' }, () =>
+          retrieveKnowledgeSearch({
+            knowledgeBaseIds: allBaseIds.slice(0, baseCount),
+            topK: 5,
+            access,
+            searchMode: 'hybrid',
+            query: QUERY,
+            queryVector,
+          })
+        )
+        expect(rows.length).toBeGreaterThan(0)
+        const completed = diagnosticLog.mock.calls.find(
+          ([message]) => message === 'Knowledge search completed'
+        )
+        const { stages } = completed?.[1] as {
+          stages: Record<string, { count: number; totalMs: number; maxMs: number; errors: number }>
+        }
+        const keyword = stages.keyword
+        const candidates = stages['keyword.candidates']
+        const keywordSql = stages['keyword.sql']
+        expect(candidates).toMatchObject({ count: 1, errors: 0 })
+        /** Every ranking statement, then one hydration. */
+        expect(keywordSql).toMatchObject({ count: rankingStatements + 1, errors: 0 })
+        expect(candidates.totalMs).toBeGreaterThan(0)
+        expect(candidates.totalMs).toBeLessThanOrEqual(keyword.totalMs)
+        expect(keywordSql.maxMs).toBeLessThanOrEqual(keyword.totalMs)
+      } finally {
+        diagnosticLog.mockRestore()
+      }
+    }
+  )
 
   it('ranks a source document only for the reader its groups admit', async () => {
     const restrictedId = hiddenChunkIds.get('restricted-source')

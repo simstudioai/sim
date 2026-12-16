@@ -56,6 +56,7 @@ const unrestricted = {
   entitled: false,
   organizationId: 'owning-org',
   isOrgAdmin: false,
+  invitationApproval: 'none',
 }
 function get(query = '?workspaceId=workspace') {
   return GET(

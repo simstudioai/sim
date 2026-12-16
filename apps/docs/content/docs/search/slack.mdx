@@ -5,7 +5,7 @@ description: Search your Slack messages and ask Sim questions from Slack
 
 Connect Slack as a source to search messages and files your account can access. Install **Sim Search** separately to ask questions from Slack. Installing the bot does not connect each person's source accounts or add Sim organization members.
 
-Slack Search uses **Member accounts** and the member's real-time user token. There is no service mode, admin channel selection, or background message indexing.
+Slack Search uses **Member accounts** and Slack's real-time search with each member's own access. There is no service mode, admin channel selection, or background message indexing.
 
 ## Add Slack as a source
 
@@ -18,7 +18,7 @@ Members need a Sim invitation or SSO membership separately. Provider app/workspa
 
 ## Search messages and files
 
-Sim calls `assistant.search.context` with your user token. Public/private channels, DMs, group DMs, and files follow that account's access and scopes, without an additional organization filter.
+Search runs as your Slack account. Public/private channels, DMs, group DMs, and files follow that account's access and scopes, without an additional organization filter.
 
 Slack search modifiers can narrow the query. Relevance can use semantic matching where available; date ordering uses keyword retrieval and timestamp order. Continue returned provider cursors on the same query and account. Scope, rate-limit, and retrieval failures are reported explicitly.
 

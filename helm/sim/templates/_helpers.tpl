@@ -753,10 +753,6 @@ Validate Copilot configuration
       {{- fail "copilot.postgresql.auth.password is required when copilot.postgresql.enabled=true" -}}
     {{- end -}}
     {{- include "sim.rejectPlaceholderSecret" (list "copilot.postgresql.auth.password" .Values.copilot.postgresql.auth.password) -}}
-    {{- /* The password is written unescaped into DATABASE_URL, a double-quoted YAML string: these characters end or corrupt its userinfo part or the string. */ -}}
-    {{- if regexMatch "[@/:?#%\\[\\]\\s\"\\\\]" (toString .Values.copilot.postgresql.auth.password) -}}
-      {{- fail "copilot.postgresql.auth.password must not contain @ / : ? # % [ ] \" \\ or whitespace: it is written into the Mothership's DATABASE_URL unescaped. Generate one with: openssl rand -hex 24" -}}
-    {{- end -}}
   {{- else -}}
     {{- if and (or (not .Values.copilot.database.existingSecretName) (eq .Values.copilot.database.existingSecretName "")) (or (not .Values.copilot.database.url) (eq .Values.copilot.database.url "")) -}}
       {{- fail "Provide copilot.database.existingSecretName or copilot.database.url when copilot.postgresql.enabled=false" -}}

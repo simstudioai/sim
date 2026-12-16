@@ -150,7 +150,7 @@ export const v2BulkAddPermissionGroupMembersBodySchema = z
       .boolean()
       .optional()
       .describe(
-        'Add every current organization member in bounded batches within one transaction. Cannot be combined with userIds.'
+        'Add every current organization member; either all are added or none are. Cannot be combined with userIds.'
       ),
   })
   .strict()

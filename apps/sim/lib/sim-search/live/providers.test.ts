@@ -1,3 +1,5 @@
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { describe, expect, it, vi } from 'vitest'
 import { readGitHub, searchGitHub } from '@/lib/sim-search/live/github'
 import { searchCalendar, searchDrive, searchGmail } from '@/lib/sim-search/live/google'
@@ -177,6 +179,49 @@ describe('native search endpoints', () => {
     })
     const result = await searchCalendar(api, { ...input, query: '', involving: 'me' })
     expect(result.documents.map(({ id }) => id)).toEqual(['organized', 'attended'])
+  })
+  it('searches every listed calendar at once rather than a few at a time', async () => {
+    const api = client()
+    const calendars = Array.from({ length: 6 }, (_, index) => ({ id: `cal-${index}@example.com` }))
+    const events = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) =>
+      path.endsWith('/calendarList') ? { items: calendars } : events.promise
+    )
+    const search = searchCalendar(api, input)
+    await flushMacrotask()
+    expect(api.json.mock.calls.filter(([path]) => path.endsWith('/events'))).toHaveLength(6)
+    events.resolve({ items: [] })
+    await expect(search).resolves.toMatchObject({ documents: [], partial: false })
+  })
+  it('reads the account address for `me` while the calendar list is still loading', async () => {
+    const api = client()
+    const me = 'member@example.com'
+    const list = createDeferred<unknown>()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendarList')) return list.promise
+      if (path.endsWith('/calendars/primary')) return { id: me }
+      return {
+        items: [
+          { id: 'mine', organizer: { email: me }, start: { dateTime: '2026-09-24T09:00:00Z' } },
+        ],
+      }
+    })
+    const search = searchCalendar(api, { ...input, involving: 'me' })
+    await flushMacrotask()
+    expect(api.json).toHaveBeenCalledWith('/calendar/v3/calendars/primary', { memo: true })
+    list.resolve({ items: [{ id: me, primary: true }] })
+    expect((await search).documents.map(({ id }) => id)).toEqual(['mine'])
+  })
+  it('reports the calendar list failure even when the account address read also fails', async () => {
+    const api = client()
+    api.json.mockImplementation(async (path) => {
+      if (path.endsWith('/calendars/primary')) throw new Error('address failed')
+      await flushMacrotask()
+      throw new Error('calendar list failed')
+    })
+    await expect(searchCalendar(api, { ...input, involving: 'me' })).rejects.toThrow(
+      'calendar list failed'
+    )
   })
   it('bounds GitHub commit search dates to one author-date range', async () => {
     const api = client()

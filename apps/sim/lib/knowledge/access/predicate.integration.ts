@@ -54,7 +54,8 @@ describe('knowledge ACLs in PostgreSQL', () => {
       ALTER TABLE knowledge_connector ADD COLUMN credential_id text,
         ADD COLUMN access_rewrite_pending boolean NOT NULL DEFAULT false,
         ADD COLUMN source_config json NOT NULL DEFAULT '{}',
-        ADD COLUMN credential_group_id text, ADD COLUMN credential_group_option_id text;
+        ADD COLUMN credential_group_id text, ADD COLUMN credential_group_option_id text,
+        ADD COLUMN restorable_until timestamp(3);
       ALTER TABLE credential ADD COLUMN revoked_at timestamp, ADD COLUMN credential_group_option_id text;
       ALTER TABLE credential_group ADD COLUMN options jsonb NOT NULL DEFAULT '[]';
       ALTER TABLE credential_group_enrollment ADD COLUMN user_id text;

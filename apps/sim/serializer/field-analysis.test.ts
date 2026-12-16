@@ -65,13 +65,65 @@ describe('collectBlockFieldIssues', () => {
   it('skips disabled blocks', () => {
     const cfg = config([{ id: 'apiKey', title: 'API Key', type: 'short-input', required: true }])
     const issues = collectBlockFieldIssues(block({ enabled: false }), cfg, {})
-    expect(issues).toEqual({ missingRequiredFields: [], inactiveModeValues: [] })
+    expect(issues).toEqual({
+      missingRequiredFields: [],
+      missingCredentialFields: [],
+      inactiveModeValues: [],
+    })
   })
 
   it('skips trigger-mode blocks', () => {
     const cfg = config([{ id: 'apiKey', title: 'API Key', type: 'short-input', required: true }])
     const issues = collectBlockFieldIssues(block({ triggerMode: true }), cfg, {})
-    expect(issues).toEqual({ missingRequiredFields: [], inactiveModeValues: [] })
+    expect(issues).toEqual({
+      missingRequiredFields: [],
+      missingCredentialFields: [],
+      inactiveModeValues: [],
+    })
+  })
+
+  it('names an empty account picker as a missing credential, but not a plain field', () => {
+    const cfg = config([
+      { id: 'credential', title: 'Account', type: 'oauth-input', required: true },
+      { id: 'apiKey', title: 'API Key', type: 'short-input', required: true },
+    ])
+    const issues = collectBlockFieldIssues(
+      block({ subBlocks: { credential: { value: '' }, apiKey: { value: '' } } }),
+      cfg,
+      { credential: '', apiKey: '' }
+    )
+    expect(issues.missingRequiredFields).toEqual(['Account', 'API Key'])
+    expect(issues.missingCredentialFields).toEqual(['Account'])
+  })
+
+  it('names an empty manual credential ID field as a missing credential', () => {
+    const cfg = config([
+      {
+        id: 'credential',
+        title: 'Account',
+        type: 'oauth-input',
+        canonicalParamId: 'cred',
+        mode: 'basic',
+        required: true,
+      },
+      {
+        id: 'manualCredential',
+        title: 'Account ID',
+        type: 'short-input',
+        canonicalParamId: 'cred',
+        mode: 'advanced',
+        required: true,
+      },
+    ])
+    const issues = collectBlockFieldIssues(
+      block({
+        subBlocks: { manualCredential: { value: '' } },
+        data: { canonicalModes: { cred: 'advanced' } },
+      }),
+      cfg,
+      {}
+    )
+    expect(issues.missingCredentialFields).toEqual(['Account ID'])
   })
 
   it('only flags a condition-gated required field when its condition is met', () => {

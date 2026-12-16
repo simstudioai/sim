@@ -2,6 +2,7 @@ import { type Context, SpanStatusCode } from '@opentelemetry/api'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { toArray, toRecordOrNull } from '@sim/utils/object'
+import type { UsageLimitScope } from '@/lib/billing/core/attribution'
 import { WORKER_STREAM_IDLE_TIMEOUT_MS } from '@/lib/mothership/constants'
 import { MothershipStreamV1EventType } from '@/lib/mothership/generated/mothership-stream-v1'
 import { CopilotSseCloseReason } from '@/lib/mothership/observability/trace-attribute-values'
@@ -127,10 +128,13 @@ function backendErrorMessage(status: number, body: string): string {
 }
 
 export class BillingLimitError extends Error {
-  /** `member` when the actor hit the cap their organization set, so the card names who can raise it. */
+  /**
+   * `member` when the actor hit the cap their organization set, or `workspace` when the workspace
+   * spent its credit budget, so the card names who can raise it.
+   */
   constructor(
     public readonly userId: string,
-    public readonly scope?: 'actor' | 'payer' | 'member'
+    public readonly scope?: UsageLimitScope
   ) {
     super('Usage limit reached')
     this.name = 'BillingLimitError'

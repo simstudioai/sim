@@ -5,10 +5,7 @@ import {
   billingUsageLogMock,
   billingUsageLogMockFns,
 } from '@sim/testing/mocks/billing-usage-log.mock'
-import {
-  organizationMemberLimitsMock,
-  organizationMemberLimitsMockFns,
-} from '@sim/testing/mocks/organization-member-limits.mock'
+import { organizationMemberLimitsMock } from '@sim/testing/mocks/organization-member-limits.mock'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockComputeBillingPeriodUsageWithWeeklyRefresh } = vi.hoisted(() => ({
@@ -28,13 +25,10 @@ vi.mock('@/lib/billing/credits/weekly-refresh', () => ({
 }))
 
 import {
-  checkOrganizationMemberUsageLimit,
   checkServerSideUsageLimits,
   checkUsageStatus,
 } from '@/lib/billing/calculations/usage-monitor'
 
-const { mockGetOrgMemberUsageForBillingPeriod, mockGetOrgMemberUsageLimit } =
-  organizationMemberLimitsMockFns
 const mockGetBillingPeriodUsageCost = billingUsageLogMockFns.mockGetBillingPeriodUsageCost
 const mockGetUserUsageLimit = billingUsageMockFns.mockGetUserUsageLimit
 
@@ -252,53 +246,5 @@ describe('checkServerSideUsageLimits', () => {
         end: subscription.periodEnd,
       })
     )
-  })
-})
-
-describe('checkOrganizationMemberUsageLimit', () => {
-  const billingPeriod = {
-    start: new Date('2026-06-01T00:00:00.000Z'),
-    end: new Date('2026-07-01T00:00:00.000Z'),
-  }
-
-  beforeEach(() => {
-    resetDbChainMock()
-    setEnvFlags({ isHosted: true, isBillingEnabled: true })
-    mockGetOrgMemberUsageLimit.mockResolvedValue(2)
-    mockGetOrgMemberUsageForBillingPeriod.mockResolvedValue(1)
-  })
-
-  it('no-ops when not hosted', async () => {
-    setEnvFlags({ isHosted: false })
-    const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
-    expect(result.isExceeded).toBe(false)
-    expect(mockGetOrgMemberUsageLimit).not.toHaveBeenCalled()
-  })
-
-  it('no-ops without reading usage when the member has no cap set', async () => {
-    mockGetOrgMemberUsageLimit.mockResolvedValue(null)
-    const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
-    expect(result.isExceeded).toBe(false)
-    expect(mockGetOrgMemberUsageForBillingPeriod).not.toHaveBeenCalled()
-  })
-
-  it('blocks when usage meets the cap (>=)', async () => {
-    mockGetOrgMemberUsageForBillingPeriod.mockResolvedValue(2)
-    const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
-    expect(result.isExceeded).toBe(true)
-    expect(result.message).toBeTruthy()
-  })
-
-  it('blocks all usage when the cap is 0', async () => {
-    mockGetOrgMemberUsageLimit.mockResolvedValue(0)
-    mockGetOrgMemberUsageForBillingPeriod.mockResolvedValue(0)
-    const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
-    expect(result.isExceeded).toBe(true)
-  })
-
-  it('fails open when an unexpected error occurs', async () => {
-    mockGetOrgMemberUsageLimit.mockRejectedValue(new Error('db down'))
-    const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
-    expect(result.isExceeded).toBe(false)
   })
 })

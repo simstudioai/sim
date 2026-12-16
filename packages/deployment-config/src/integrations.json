@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "integrations": [
     {
       "type": "onepassword",
@@ -1402,7 +1402,7 @@
         },
         {
           "name": "Run Actor (Async)",
-          "description": "Start an APIFY Actor run and poll it within the same workflow step until completion or the polling deadline"
+          "description": "Start an Apify Actor run and wait for it to finish within the same workflow step, for up to five minutes by default"
         },
         {
           "name": "Run Task",
@@ -1425,7 +1425,7 @@
       "category": "tools",
       "integrationType": "search",
       "tags": ["web-scraping", "automation", "data-analytics"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "apollo_v2",
@@ -1499,7 +1499,7 @@
         },
         {
           "name": "Bulk Update Accounts",
-          "description": "Update up to 1000 existing accounts at once in your Apollo database (higher limit than contacts!). Each account must include an id field. Master key required."
+          "description": "Update up to 1000 existing accounts at once in your Apollo database. Each account must include an id field. Master key required."
         },
         {
           "name": "Create Opportunity",
@@ -1546,7 +1546,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-11-10"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "arxiv",
@@ -4501,7 +4501,7 @@
       "operations": [
         {
           "name": "Look Up Organizations",
-          "description": "Resolve company names or websites to CB Insights organization IDs. The integration contract describes lookup as credit-free; confirm current credit terms with CB Insights before requesting paid datasets."
+          "description": "Resolve company names or websites to CB Insights organization IDs before requesting paid datasets. Lookups are expected not to consume credits; confirm your credit terms with CB Insights."
         },
         {
           "name": "Search Firmographics",
@@ -4608,7 +4608,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "data-analytics"],
-      "updatedAt": "2026-11-12"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "checkr_v2",
@@ -8590,7 +8590,7 @@
       "operations": [
         {
           "name": "Enrich Contact",
-          "description": "Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an async enrichment request, then makes up to 24 polls, waiting five seconds before each attempt. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL."
+          "description": "Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an enrichment request and waits up to about two minutes for the result, then fails if it is still pending. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL."
         }
       ],
       "operationCount": 1,
@@ -8600,7 +8600,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "dspy",
@@ -13658,7 +13658,7 @@
         },
         {
           "name": "Get Company Employees",
-          "description": "List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to hydrate contacts."
+          "description": "List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to fetch full contacts."
         },
         {
           "name": "List People Saved Searches",
@@ -13701,7 +13701,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "automation", "agentic"],
-      "updatedAt": "2026-12-09"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "helpscout",
@@ -23132,7 +23132,7 @@
         },
         {
           "name": "Delete Person",
-          "description": "Request deletion of one PostHog person. Associated event and recording deletion is not requested. Deletion can be queued asynchronously even when the current result reports no person deleted."
+          "description": "Request deletion of one PostHog person. Their events and recordings are not deleted. PostHog may queue the deletion, which is reported as success with the status \"Person deletion queued\"."
         },
         {
           "name": "Run Query (HogQL)",
@@ -23314,14 +23314,14 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "monitoring", "feature-flags"],
-      "updatedAt": "2026-10-21"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "powerbi",
       "slug": "power-bi",
       "name": "Power BI",
       "description": "Query semantic models and manage reports and refreshes",
-      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Self-hosted installations use the shared Microsoft app registration and register /api/auth/oauth2/callback/microsoft-powerbi as a Web redirect URI. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: provider JSON reads are limited to 20 MiB, and workflow tool responses have a stricter 10 MiB inline budget. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are outside this version. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
+      "longDescription": "Connect a home-tenant organizational account through the Power BI Microsoft connection, or run as an app registration with a Microsoft app credential in the global cloud, to list named workspaces, inspect reports and semantic models, execute DAX queries, request standard refreshes, read refresh history, and export reports to files. A Microsoft Graph connection cannot substitute for the Power BI connection or app credential. An app credential needs the Power BI tenant setting that allows service principals to use Power BI APIs and its service principal added to each workspace as a Member or Admin; DAX queries do not run as a service principal against semantic models with row-level security or SSO. Workspace listing supports a result limit, offset, and OData filter; reports and semantic models return flat lists. Read-only models may contain only their ID and name, and paginated reports may omit their semantic-model ID. Missing optional fields are null and do not establish permission or feature availability. Keep results small with summaries or TOPN: action results are limited to 10 MiB. My Workspace, cross-tenant guest configuration, Credential Groups, impersonation, enhanced refresh, dashboards, and triggers are not supported. Export Report needs a workspace on Premium, Embedded, or Fabric capacity (not shared capacity; Premium Per User supports only paginated reports, once per five minutes), waits up to its timeout, and returns the file (up to 100 MB). Paginated report parameters and identities are not supported.",
       "bgColor": "#FFFFFF",
       "iconName": "PowerBIIcon",
       "docsUrl": "https://docs.sim.ai/integrations/powerbi",
@@ -23352,7 +23352,7 @@
         },
         {
           "name": "Execute DAX Query",
-          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. Reported errors fail the action even with HTTP 200. Direct tool responses retain partial rows and typed errors; failed workflows expose only the standard error output. Sim limits workflow tool responses to 10 MiB; use summaries or TOPN for larger results."
+          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results returned to a workflow are limited to 10 MiB; use summaries or TOPN for larger results."
         },
         {
           "name": "Refresh Semantic Model",
@@ -23371,7 +23371,7 @@
       "category": "tools",
       "integrationType": "analytics",
       "tags": ["data-analytics", "microsoft-365", "automation"],
-      "updatedAt": "2026-12-11"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "profound_v2",
@@ -25023,7 +25023,7 @@
         },
         {
           "name": "Get Worker Change",
-          "description": "Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes, so it is unverified on this read."
+          "description": "Get one worker change event by its change event ID (not the worker ID). Beta: needs the Worker Changes API entitlement from Rippling and the worker-changes.read scope. Rippling documents expand (worker, changed_by) only for List Worker Changes and may ignore it here."
         },
         {
           "name": "List Worker Change Fields",
@@ -25398,7 +25398,7 @@
       "category": "tools",
       "integrationType": "hr",
       "tags": ["hiring"],
-      "updatedAt": "2026-12-15"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "rocketlane_v2",
@@ -28076,7 +28076,7 @@
       "slug": "slack",
       "name": "Slack",
       "description": "Manage Slack messages, channels, users, files, Lists, canvases, and Agent Sessions",
-      "longDescription": "Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes use custom Slack bots. Lists require lists:read/lists:write and a paid Slack plan. Native Sim connections retain their existing permissions. Page through list outputs explicitly.",
+      "longDescription": "Build Slack workflows with messages, conversations, files, reactions, pins, bookmarks, user groups, profiles, Lists, canvases, and Agent Sessions. Operations that need additional app scopes require a custom Slack bot; the Sim Bot does not have them. Lists require lists:read/lists:write and a paid Slack plan. Page through list outputs explicitly.",
       "bgColor": "#611f69",
       "iconName": "SlackIcon",
       "docsUrl": "https://docs.sim.ai/integrations/slack",
@@ -28331,7 +28331,7 @@
         },
         {
           "name": "Unarchive Conversation",
-          "description": "Restore an archived Slack channel. Slack does not currently let bot tokens unarchive conversations, so this fails with the Sim app or a custom bot until Slack lifts that limit."
+          "description": "Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, so this fails with the Sim Bot and Custom Bot authentication methods."
         },
         {
           "name": "Close Conversation",
@@ -28476,7 +28476,7 @@
       "category": "tools",
       "integrationType": "communication",
       "tags": ["messaging", "webhooks", "automation"],
-      "updatedAt": "2026-11-16"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "smartlead_v2",
@@ -32661,7 +32661,7 @@
         },
         {
           "name": "Individual Reveal",
-          "description": "Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and polls at two-second intervals for up to 60 attempts, failing if it remains incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal."
+          "description": "Reveal a contact by LinkedIn URL, name plus company/domain, or email. Starts the reveal and waits about two minutes for the result, failing if it is still incomplete. Wiza charges 2 credits for a valid email, 5 for a phone, or 1 for a matched profile-only reveal."
         },
         {
           "name": "Get Credits",
@@ -32675,7 +32675,7 @@
       "category": "tools",
       "integrationType": "sales",
       "tags": ["enrichment", "sales-engagement"],
-      "updatedAt": "2026-10-14"
+      "updatedAt": "2026-12-16"
     },
     {
       "type": "wordpress",

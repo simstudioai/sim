@@ -4,6 +4,7 @@ import {
   HostedKeyRequiresPaidPlanError,
   mayUseHostedKey,
 } from '@/lib/billing/core/hosted-key-access'
+import { recordContentUse } from '@/lib/content-use/record'
 import { isModelProviderAllowlisted } from '@/lib/core/config/model-providers'
 import { FalAccountRefusedError, MAX_MEDIA_BYTES } from '@/lib/media/falai'
 import { generateFalVideo } from '@/lib/media/falai-video'
@@ -131,6 +132,7 @@ export const generateVideoServerTool: BaseServerTool<GenerateVideoArgs, Generate
           },
           { fileId: fileRecord.id }
         )
+        recordContentUse({ fileIds: [fileRecord.id] })
         const mime = fileRecord.type || 'image/png'
         imageDataUri = `data:${mime};base64,${buffer.toString('base64')}`
       }

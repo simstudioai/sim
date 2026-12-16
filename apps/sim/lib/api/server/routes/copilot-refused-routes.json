@@ -281,6 +281,16 @@
   },
   {
     "method": "GET",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.read"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v2/organizations/[organizationId]/usage-limits/default",
+    "operation": "organization_default_member_usage_limit.update"
+  },
+  {
+    "method": "GET",
     "path": "/api/v2/organizations/[organizationId]/usage/breakdown",
     "operation": "organization_usage.breakdown.read"
   },
