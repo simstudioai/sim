@@ -136,9 +136,10 @@ export function createMeetings(deps: MeetingsDeps) {
       hasAnswer = false
       showPill()
     },
-    onMinimized: () => {
-      pillHidden = false
-      showPill()
+    onHidden: restorePill,
+    // Quitting closes it after ending the recording, so only a recording under way needs the pill.
+    onClosed: () => {
+      if (service.isRecording()) restorePill()
     },
   })
 
@@ -150,10 +151,9 @@ export function createMeetings(deps: MeetingsDeps) {
     hide: new GlobalShortcut('hide a meeting', () => {
       if (meetingWindow.visible) {
         meetingWindow.hide()
-        pillHidden = false
-      } else {
-        pillHidden = !pillHidden
+        return
       }
+      pillHidden = !pillHidden
       showPill()
     }),
   }
@@ -197,6 +197,12 @@ export function createMeetings(deps: MeetingsDeps) {
     }
   }
 
+  /** The pill again, in place of a meeting window that has gone. */
+  function restorePill(): void {
+    pillHidden = false
+    showPill()
+  }
+
   function showPill(): void {
     if (pillTimer) clearTimeout(pillTimer)
     pillTimer = null
@@ -205,8 +211,9 @@ export function createMeetings(deps: MeetingsDeps) {
       ? Date.parse(recording.resumableUntil) - Date.now()
       : 0
     const over = recording?.phase === 'stopped' && resumableMs <= 0 && !recording.notice
-    // Something must always show that a recording is under way.
-    const hidden = pillHidden && (deps.isTrayShown() || !service.isRecording())
+    // Something must always show that a recording is under way; the meeting window does too.
+    const hidden =
+      meetingWindow.visible || (pillHidden && (deps.isTrayShown() || !service.isRecording()))
     if (!recording || over || hidden) {
       pill.hide()
       return
