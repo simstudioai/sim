@@ -531,6 +531,8 @@ if (process.argv.includes('--watch')) {
     } catch (error) {
       logger.error('Content compilation failed', error)
     } finally {
+      // A compiler edit can add or drop imports, so the watched set follows the graph.
+      trackPipelineFiles()
       running = false
       if (pending) {
         pending = false
@@ -544,7 +546,7 @@ if (process.argv.includes('--watch')) {
       void refresh()
     }, 150)
   }
-  const pipelineFiles = new Set(pipelineInputs())
+  let pipelineFiles = new Set<string>()
   const openApiSpecs = new Set<string>(OPENAPI_SPEC_FILES)
   watch(DOCS_ROOT, { recursive: true }, (_, filename) => {
     const changed = filename?.toString().replaceAll('\\', '/') ?? ''
@@ -561,13 +563,23 @@ if (process.argv.includes('--watch')) {
   })
   // Pipeline files outside the docs tree: editors save by replacing a file, which ends a watch on
   // the file itself, so each one's folder is watched instead.
-  const outsideDocs = (folder: string) => path.relative(DOCS_ROOT, folder).startsWith('..')
-  for (const folder of new Set([...pipelineFiles].map((file) => path.dirname(file)))) {
-    if (!outsideDocs(folder)) continue
-    watch(folder, (_, filename) => {
-      if (filename && pipelineFiles.has(path.join(folder, filename.toString()))) scheduleRefresh()
-    })
+  const watchedFolders = new Set<string>()
+  function trackPipelineFiles() {
+    try {
+      pipelineFiles = new Set(pipelineInputs())
+    } catch (error) {
+      logger.error('Could not resolve the content compiler inputs', error)
+      return
+    }
+    for (const folder of new Set([...pipelineFiles].map((file) => path.dirname(file)))) {
+      if (!path.relative(DOCS_ROOT, folder).startsWith('..') || watchedFolders.has(folder)) continue
+      watchedFolders.add(folder)
+      watch(folder, (_, filename) => {
+        if (filename && pipelineFiles.has(path.join(folder, filename.toString()))) scheduleRefresh()
+      })
+    }
   }
+  trackPipelineFiles()
   logger.info('Watching documentation source')
   await refresh()
 } else await generate()
