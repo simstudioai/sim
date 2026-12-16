@@ -63,6 +63,7 @@ import {
 import {
   downloadFileFromStorage,
   downloadServableFileFromStorage,
+  recordServableFileUse,
 } from '@/lib/uploads/utils/file.server'
 import { docNotReadyResponse } from '@/lib/uploads/utils/servable-file-response'
 import { buildZipEntryPaths } from '@/lib/uploads/zip-entry-path'
@@ -426,6 +427,8 @@ const extractUserFileTextContent = async (
       maxBytes: MAX_GET_CONTENT_FILE_BYTES,
       filePrincipal: context.principal,
       signal: context.signal,
+      // Recorded by the content operation once it returns the text.
+      recordUse: false,
     }
   )
 
@@ -1223,6 +1226,10 @@ export async function executeFileManageOperation(
         const contents: string[] = []
         const lineRanges: FileTextLineRange[] = []
         let totalBytes = 0
+        const delivered: {
+          file: UserFile
+          contributingFiles?: ExtractedFileText['contributingFiles']
+        }[] = []
         for (const source of sources) {
           signal?.throwIfAborted()
           const denied = source.identity
@@ -1252,6 +1259,7 @@ export async function executeFileManageOperation(
             extracted.truncated
           )
           if (range) lineRanges.push(range)
+          delivered.push({ file: source.file, contributingFiles: extracted.contributingFiles })
           totalBytes += Buffer.byteLength(content, 'utf8')
           if (totalBytes > MAX_GET_CONTENT_TOTAL_BYTES) {
             return contentResponse(
@@ -1272,7 +1280,7 @@ export async function executeFileManageOperation(
           ? await getFileContentProvenance(principal, workspaceId, provenanceSources, signal)
           : undefined
 
-        return contentResponse(
+        const response = await contentResponse(
           {
             success: true,
             data: { contents, ...(lineRanges.length > 0 ? { lineRanges } : {}) },
@@ -1280,6 +1288,11 @@ export async function executeFileManageOperation(
           undefined,
           provenance
         )
+        // Each returned file and every file its text was compiled from.
+        if (response.ok)
+          for (const { file, contributingFiles } of delivered)
+            recordServableFileUse(file, contributingFiles)
+        return response
       }
 
       case 'write': {

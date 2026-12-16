@@ -143,6 +143,20 @@ describe('File block content use', () => {
     expect(await isStamped(source.id)).toBe(true)
   })
 
+  it('stamps a generated document whose text a workflow reads, and the file it was compiled from', async () => {
+    const input = await upload(`input-${generateId()}.txt`, Buffer.from('notes'), 'text/plain')
+    const document = await upload(
+      `report-${generateId()}.pdf`,
+      Buffer.from(
+        `const data = await getFileBase64(${JSON.stringify(input.id)}); pdf.addPage().drawText(data);`
+      ),
+      'text/x-pdflibjs'
+    )
+    await runOperation({ operation: 'content', fileInput: reference(document) })
+    expect(await isStamped(document.id)).toBe(true)
+    expect(await isStamped(input.id)).toBe(true)
+  })
+
   it('does not stamp a file copied into a new one', async () => {
     const source = await upload(`copy-${generateId()}.txt`, Buffer.from('notes'), 'text/plain')
     await runOperation({

@@ -1,7 +1,7 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger, type Logger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
-import { recordStorageKeyUse } from '@/lib/content-use/record'
+import { recordContentUse, recordStorageKeyUse } from '@/lib/content-use/record'
 import { getMaxExecutionTimeout } from '@/lib/core/execution-limits'
 import {
   secureFetchWithPinnedIP,
@@ -456,13 +456,36 @@ export async function downloadServableFileFromStorage(
     signal?: AbortSignal
     ownerKey?: string
     filePrincipal?: Principal
+    /** False for a caller that only copies the bytes, or records their use itself once it succeeds. */
     recordUse?: boolean
   }
+): Promise<ServableFile> {
+  const servable = await resolveServableFile(userFile, requestId, logger, options)
+  // The file and every file its rendered bytes were compiled from, once the render succeeded.
+  if (options.recordUse !== false) recordServableFileUse(userFile, servable.contributingFiles)
+  return servable
+}
+
+/** Records a servable read: the file by its storage key, and each contributor by id. */
+export function recordServableFileUse(
+  userFile: UserFile,
+  contributingFiles: ServableFile['contributingFiles']
+): void {
+  if (userFile.key && !isExecutionFile(userFile))
+    recordStorageKeyUse(resolveTrustedFileContext(userFile.key, userFile.context), userFile.key)
+  recordContentUse({ fileIds: (contributingFiles ?? []).map((source) => source.fileId) })
+}
+
+async function resolveServableFile(
+  userFile: UserFile,
+  requestId: string,
+  logger: Logger,
+  options: { maxBytes: number; signal?: AbortSignal; ownerKey?: string; filePrincipal?: Principal }
 ): Promise<ServableFile> {
   const buffer = await downloadFileFromStorage(userFile, requestId, logger, {
     maxBytes: options.maxBytes,
     signal: options.signal,
-    recordUse: options.recordUse,
+    recordUse: false,
   })
 
   // The pdf model for pages: a page file stores its source and downloads
