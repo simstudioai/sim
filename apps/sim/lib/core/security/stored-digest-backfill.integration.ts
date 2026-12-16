@@ -14,8 +14,9 @@ import {
   workspace,
 } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
-import { eq, inArray } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   convertSnapshotStateHashes,
@@ -196,6 +197,53 @@ describe('rewriting webhook fingerprints', () => {
     expect(afterRun).toBe(digest.value)
     expect(await fingerprintOf()).toBe(digest.value)
   })
+})
+
+describe('a fingerprint row another transaction holds', () => {
+  it('stops at the lock timeout and returns where to resume', async () => {
+    const path = `held-${generateId()}`
+    const id = generateId()
+    await db.insert(webhook).values({
+      id,
+      workflowId,
+      deploymentVersionId: liveVersion,
+      blockId: `trigger-${path}`,
+      path,
+      provider: 'generic',
+      providerConfig: { token: 'held-token-1234567890' },
+      registrationStatus: 'active',
+      registrationGeneration: 0,
+      configFingerprint: 'placeholder',
+    })
+    const [row] = await db.select().from(webhook).where(eq(webhook.id, id))
+    const digest = persistedWebhookFingerprint(row)
+    await db.update(webhook).set({ configFingerprint: digest.alternate }).where(eq(webhook.id, id))
+    const startAfter = id.slice(0, -1)
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT 1 FROM webhook WHERE id = ${id} FOR UPDATE`)
+      locked.resolve()
+      await released.promise
+    })
+    let result: Awaited<ReturnType<typeof convertWebhookFingerprints>>
+    try {
+      await locked.promise
+      result = await convertWebhookFingerprints({ afterId: startAfter, batchSize: 1, pauseMs: 0 })
+    } finally {
+      released.resolve()
+      await holding
+    }
+
+    expect(result).toMatchObject({ stoppedBy: 'lock_timeout', done: false, lastId: startAfter })
+    const resumed = await convertWebhookFingerprints({
+      afterId: result.lastId,
+      batchSize: 1,
+      pauseMs: 0,
+      deadline: 0,
+    })
+    expect(resumed.updated).toBe(1)
+  }, 20_000)
 })
 
 describe('rewriting snapshot hashes', () => {

@@ -8,6 +8,7 @@ import { sealWebhookConfigsMigration } from '@sim/db/script-migrations/0041_seal
 import { runScriptMigrations } from '@sim/db/script-migrations/index'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -194,6 +195,47 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     expect(raced.updated).toBe(0)
     expect((await accountRow(sealedHere)).id_token).toBe('rotated')
   })
+
+  it('seals an envelope that does not open for its column instead of keeping it', async () => {
+    const moved = seal('access-token', KEY, 'account.access_token')
+    const id = await insertAccount('google', moved)
+
+    await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, { mode: 'seal', expectedKeyId: KEY_ID })
+
+    const stored = (await accountRow(id)).id_token as string
+    expect(stored).not.toBe(moved)
+    expect(unseal(stored, KEY, 'account.id_token')).toBe(moved)
+  })
+
+  it('stays pending when the Shopify domain update waits out its lock timeout', async () => {
+    await readerReleaseMigrated('2 hours')
+    const shop = await insertAccount('shopify', 'locked.myshopify.com')
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`SELECT 1 FROM account WHERE id = ${shop} FOR UPDATE`
+      locked.resolve()
+      await released.promise
+    })
+    try {
+      await locked.promise
+      await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
+      expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(false)
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
+    expect((await accountRow(shop)).tenant_domain).toBe('locked.myshopify.com')
+    expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(true)
+  }, 20_000)
 
   describe('webhook configs', () => {
     async function insertWebhook(providerConfig: unknown) {

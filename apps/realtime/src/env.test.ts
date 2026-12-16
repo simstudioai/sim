@@ -41,12 +41,15 @@ describe('realtime environment', () => {
     }
   )
 
-  it('starts without a usable key once workflow secret sealing is turned off', async () => {
-    const { env } = await loadEnv({
-      ENCRYPTION_KEY: 'not-a-hex-key',
-      ENCRYPT_WORKFLOW_SECRETS: 'false',
-    })
+  it('starts without a key once workflow secret sealing is turned off', async () => {
+    const { env } = await loadEnv({ ENCRYPTION_KEY: undefined, ENCRYPT_WORKFLOW_SECRETS: 'false' })
     expect(env.ENCRYPT_WORKFLOW_SECRETS).toBe('false')
+  })
+
+  it('refuses a malformed key even with sealing turned off, since sealed values still need it', async () => {
+    await expect(
+      loadEnv({ ENCRYPTION_KEY: 'not-a-hex-key', ENCRYPT_WORKFLOW_SECRETS: 'false' })
+    ).rejects.toThrow(/ENCRYPTION_KEY/)
   })
 
   it('keeps a 64-hex ENCRYPTION_KEY', async () => {

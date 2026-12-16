@@ -61,7 +61,10 @@ export interface SealedJsonBackfillResult {
   scanned: number
   pending: number
   updated: number
-  /** Rows left untouched because a value in them is sealed under another key. */
+  /**
+   * Rows holding a value sealed under another key. That value is left as it is; the row's other
+   * secrets are still sealed.
+   */
   foreignKey: number
   /** The last row id whose batch finished; pass it as `afterId` to resume. */
   lastId: string
@@ -111,7 +114,8 @@ function takeWithinBytes(sizes: { id: string; size: number }[], maxBatchBytes: n
  * skipped, and a pass stopped by its deadline (or, with `stopOnTimeout`, a timeout) returns the id
  * to resume after. Batches are capped by stored bytes so one large row is read alone. Each row is
  * rewritten only while its stored JSON is still what this pass read, so a concurrent writer wins.
- * Rows holding a value sealed under another key are skipped and counted.
+ * A value sealed under another key is left as it is (and its row counted); the rest of the row is
+ * still sealed, or opened on `unseal`.
  */
 export async function backfillSealedJsonColumn(
   sql: Sql,
@@ -175,10 +179,7 @@ export async function backfillSealedJsonColumn(
 
     const changes: { id: string; stored: string; next: string }[] = []
     for (const row of rows) {
-      if (holdsForeignEnvelope(row.stored, keyId)) {
-        result.foreignKey += 1
-        continue
-      }
+      if (holdsForeignEnvelope(row.stored, keyId)) result.foreignKey += 1
       if (mode === 'unseal' && !row.stored.includes('enc:v1:')) continue
       const value: unknown = JSON.parse(row.stored)
       const next =
@@ -273,7 +274,7 @@ export const WORKFLOW_SECRET_TARGETS = {
     column: 'execution_snapshot',
     dataType: 'jsonb',
     shape: 'pausedSnapshot',
-    where: "status IN ('paused', 'partially_resumed')",
+    where: "status IN ('paused', 'partially_resumed', 'cancelling')",
   },
   paused_executions: {
     table: 'paused_executions',

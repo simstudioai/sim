@@ -1,9 +1,10 @@
 import { db } from '@sim/db'
 import { webhook, workflowExecutionSnapshots } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { getPostgresErrorCode } from '@sim/utils/errors'
+import { getPostgresCancellationReason, getPostgresErrorCode } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
-import { and, asc, eq, gt, isNotNull } from 'drizzle-orm'
+import type { DbOrTx } from '@sim/workflow-persistence/types'
+import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
 import type { WorkflowState } from '@/lib/logs/types'
 import { persistedWebhookFingerprint } from '@/lib/webhooks/registration-store'
@@ -11,6 +12,27 @@ import { persistedWebhookFingerprint } from '@/lib/webhooks/registration-store'
 const logger = createLogger('StoredDigestBackfill', { enabled: true, logLevel: 'INFO' })
 
 const UNIQUE_VIOLATION = '23505'
+const WRITE_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
+
+/**
+ * Runs one row's rewrite under local lock and statement timeouts, so a row another transaction
+ * holds cannot stall the pass past its budget. Returns the Postgres timeout it hit, if any.
+ */
+async function boundedWrite(write: (tx: DbOrTx) => Promise<unknown>): Promise<string | null> {
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT set_config('lock_timeout', '5s', true), set_config('statement_timeout', '30s', true)`
+      )
+      await write(tx)
+    })
+    return null
+  } catch (error) {
+    const reason = getPostgresCancellationReason(error)
+    if (reason && WRITE_TIMEOUTS.has(reason)) return reason
+    throw error
+  }
+}
 
 export interface StoredDigestBackfillOptions {
   dryRun?: boolean
@@ -37,6 +59,8 @@ export interface StoredDigestBackfillResult {
   duplicate: number
   lastId: string
   done: boolean
+  /** Why a pass stopped early (`deadline`, or the Postgres timeout a write hit). */
+  stoppedBy?: string
 }
 
 function emptyResult(afterId: string): StoredDigestBackfillResult {
@@ -77,6 +101,7 @@ export async function convertWebhookFingerprints({
       result.done = true
       break
     }
+    const batchStart = result.lastId
     result.lastId = rows[rows.length - 1].id
     result.scanned += rows.length
 
@@ -94,18 +119,29 @@ export async function convertWebhookFingerprints({
       }
       result.pending += 1
       if (dryRun) continue
-      const updated = await db
-        .update(webhook)
-        .set({ configFingerprint: digest.value })
-        .where(and(eq(webhook.id, row.id), eq(webhook.configFingerprint, digest.alternate)))
-        .returning({ id: webhook.id })
-      result.updated += updated.length
+      const alternate = digest.alternate
+      const stopped = await boundedWrite(async (tx) => {
+        const updated = await tx
+          .update(webhook)
+          .set({ configFingerprint: digest.value })
+          .where(and(eq(webhook.id, row.id), eq(webhook.configFingerprint, alternate)))
+          .returning({ id: webhook.id })
+        result.updated += updated.length
+      })
+      if (stopped) {
+        result.stoppedBy = stopped
+        result.lastId = batchStart
+        return result
+      }
       changed = true
     }
 
     logger.info('Webhook fingerprint batch processed', { dryRun, ...result })
     if (pauseMs > 0 && changed) await sleep(pauseMs)
-    if (deadline !== undefined && Date.now() >= deadline) break
+    if (deadline !== undefined && Date.now() >= deadline) {
+      result.stoppedBy = 'deadline'
+      break
+    }
   }
   return result
 }
@@ -139,6 +175,7 @@ export async function convertSnapshotStateHashes({
       result.done = true
       break
     }
+    const batchStart = result.lastId
     result.lastId = rows[rows.length - 1].id
     result.scanned += rows.length
 
@@ -152,28 +189,41 @@ export async function convertSnapshotStateHashes({
       }
       result.pending += 1
       if (dryRun) continue
+      const alternate = digest.alternate
+      let stopped: string | null
       try {
-        const updated = await db
-          .update(workflowExecutionSnapshots)
-          .set({ stateHash: digest.value })
-          .where(
-            and(
-              eq(workflowExecutionSnapshots.id, row.id),
-              eq(workflowExecutionSnapshots.stateHash, digest.alternate)
+        stopped = await boundedWrite(async (tx) => {
+          const updated = await tx
+            .update(workflowExecutionSnapshots)
+            .set({ stateHash: digest.value })
+            .where(
+              and(
+                eq(workflowExecutionSnapshots.id, row.id),
+                eq(workflowExecutionSnapshots.stateHash, alternate)
+              )
             )
-          )
-          .returning({ id: workflowExecutionSnapshots.id })
-        result.updated += updated.length
-        changed = true
+            .returning({ id: workflowExecutionSnapshots.id })
+          result.updated += updated.length
+        })
       } catch (error) {
         if (getPostgresErrorCode(error) !== UNIQUE_VIOLATION) throw error
         result.duplicate += 1
+        continue
       }
+      if (stopped) {
+        result.stoppedBy = stopped
+        result.lastId = batchStart
+        return result
+      }
+      changed = true
     }
 
     logger.info('Snapshot hash batch processed', { dryRun, ...result })
     if (pauseMs > 0 && changed) await sleep(pauseMs)
-    if (deadline !== undefined && Date.now() >= deadline) break
+    if (deadline !== undefined && Date.now() >= deadline) {
+      result.stoppedBy = 'deadline'
+      break
+    }
   }
   return result
 }

@@ -5,6 +5,7 @@ import {
   workflowBlocks,
   workflowCheckpoints,
   workflowDeploymentVersion,
+  workflowExecutionSnapshots,
 } from '@sim/db/schema'
 import { SEALED_JSON_CONTEXT } from '@sim/db/sealed-json'
 import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
@@ -26,6 +27,7 @@ const TABLES = [
   'workflow_blocks',
   'workflow_deployment_version',
   'workflow_checkpoints',
+  'workflow_execution_snapshots',
   'paused_executions',
 ] as const
 
@@ -172,7 +174,7 @@ describe('backfilling sealed JSON columns', () => {
     expect(JSON.parse(await storedBlock(id))).toEqual(edited)
   })
 
-  it('skips and counts a row holding a value sealed under another key', async () => {
+  it('leaves a value sealed under another key and seals the rest of its row', async () => {
     const foreign = seal(JSON.stringify('k'), OTHER_KEY, SEALED_JSON_CONTEXT)
     const id = await insertLegacyBlock('agent', {
       ...agentDraft(),
@@ -181,8 +183,10 @@ describe('backfilling sealed JSON columns', () => {
 
     const result = await sealBlocks()
 
-    expect(result).toMatchObject({ foreignKey: 1, updated: 0 })
-    expect(await storedBlock(id)).toContain(OPENAI_KEY)
+    const stored = await storedBlock(id)
+    expect(result).toMatchObject({ foreignKey: 1, updated: 1 })
+    expect(stored).not.toContain(OPENAI_KEY)
+    expect(JSON.parse(stored).botToken.value).toBe(foreign)
   })
 
   it('refuses to start under a key other than the expected one', async () => {
@@ -365,5 +369,27 @@ describe('backfilling sealed JSON columns', () => {
     const resumed = await sealBlocks({ afterId: stopped.lastId })
     expect(resumed).toMatchObject({ updated: 1, done: true })
     expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
+  })
+
+  it('seals an execution snapshot state by each block type', async () => {
+    const id = generateId()
+    const state = { blocks: { r: { id: 'r', type: 'redis', subBlocks: redisDraft() } } }
+    await sql`INSERT INTO workflow_execution_snapshots (id, workflow_id, state_hash, state_data)
+      VALUES (${id}, 'wf', 'h', ${JSON.stringify(state)}::text::jsonb)`
+
+    await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.execution_snapshots, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+    })
+
+    const [stored] =
+      await sql`SELECT state_data::text AS text FROM workflow_execution_snapshots WHERE id = ${id}`
+    const [row] = await db
+      .select()
+      .from(workflowExecutionSnapshots)
+      .where(eq(workflowExecutionSnapshots.id, id))
+    expect(stored.text).not.toContain('hunter2')
+    expect(row.stateData).toEqual(state)
   })
 })

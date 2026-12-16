@@ -80,8 +80,12 @@ if (values.unseal && !values['dry-run']) {
   }
 }
 
-/** The pass reads and writes unqualified tables, so a URL-supplied path cannot redirect it. */
+/**
+ * The pass reads and writes unqualified tables, so the path is pinned, and `options` is dropped
+ * because `-c search_path=...` in it would override the pin.
+ */
 const databaseUrl = new URL(url)
+databaseUrl.searchParams.delete('options')
 databaseUrl.searchParams.set('search_path', 'public, pg_temp')
 
 const sql = postgres(databaseUrl.toString(), {
@@ -93,6 +97,12 @@ const sql = postgres(databaseUrl.toString(), {
 })
 
 try {
+  const [schema] = await sql<{ schema: string | null }[]>`select current_schema() as schema`
+  if (schema?.schema !== 'public') {
+    throw new Error(
+      `Refusing to run with current_schema() = ${schema?.schema ?? 'null'}, not public`
+    )
+  }
   const mode = values.unseal ? 'unseal' : 'seal'
   const result = jsonTarget
     ? await backfillSealedJsonColumn(sql, jsonTarget, {

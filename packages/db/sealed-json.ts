@@ -1,6 +1,13 @@
 import { readEncryptionKey } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { isHexEncryptionKey, isSealed, seal, sealingKeyId, unseal } from '@sim/security/encryption'
+import {
+  isHexEncryptionKey,
+  isSealed,
+  seal,
+  sealedKeyId,
+  sealingKeyId,
+  unseal,
+} from '@sim/security/encryption'
 import { isFalsyEnv } from '@sim/utils/coerce'
 import { customType } from 'drizzle-orm/pg-core'
 import { type SecretLeafShape, sealSecretLeaves, sealSubBlocks } from './secret-leaves'
@@ -162,12 +169,16 @@ export function reportWorkflowSecretSealing(): void {
 
 /**
  * Seals a leaf, leaving one that is already an envelope this column opens under `key`. A string
- * that only has an envelope's shape (typed by someone, or sealed for another key or context) is
- * sealed like any other value, so the shape alone never lets a secret through unsealed.
+ * that only has an envelope's shape (typed by someone, or sealed for another context) is sealed
+ * like any other value, so the shape alone never lets a secret through unsealed. With
+ * `keepForeignKeys`, an envelope sealed under another key is left as it is (a backfill must not
+ * wrap what another deployment key sealed); the column's own writes seal it like any other value.
  */
-function leafSealer(key: Buffer) {
+function leafSealer(key: Buffer, { keepForeignKeys = false }: { keepForeignKeys?: boolean } = {}) {
+  const ownKeyId = sealingKeyId(key)
   return (value: unknown) => {
     if (typeof value === 'string' && isSealed(value)) {
+      if (keepForeignKeys && sealedKeyId(value) !== ownKeyId) return value
       try {
         unseal(value, key, SEALED_JSON_CONTEXT)
         return value
@@ -228,7 +239,8 @@ export function sealedJson(name: string, { dataType, shape }: SealedJsonOptions)
 /**
  * `value` (a column's stored JSON) with its literal secrets sealed under `key`, for a backfill that
  * writes past the column codec. `blockType` names a `workflow_blocks` row's block, as
- * {@link sealBlockSubBlocks} does. Returns `value` itself when nothing needs sealing.
+ * {@link sealBlockSubBlocks} does. A value already sealed under another key is left as it is.
+ * Returns `value` itself when nothing needs sealing.
  */
 export function sealStoredJson(
   value: unknown,
@@ -236,7 +248,7 @@ export function sealStoredJson(
   key: Buffer,
   blockType?: string
 ): unknown {
-  const sealLeaf = leafSealer(key)
+  const sealLeaf = leafSealer(key, { keepForeignKeys: true })
   return shape === 'subBlocks' && blockType !== undefined
     ? sealSubBlocks(value, blockType, sealLeaf)
     : sealSecretLeaves(value, shape, sealLeaf)

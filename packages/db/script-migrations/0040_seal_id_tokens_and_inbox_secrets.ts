@@ -8,7 +8,7 @@ import {
   sealText,
 } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { sealedKeyId, sealingKeyId } from '@sim/security/encryption'
+import { isSealed, seal, sealedKeyId, sealingKeyId } from '@sim/security/encryption'
 import { getPostgresCancellationReason } from '@sim/utils/errors'
 import { sleep } from '@sim/utils/helpers'
 import type { Sql } from 'postgres'
@@ -75,7 +75,8 @@ export async function backfillSealedTextColumn(
     deadline,
   }: SealedTextBackfillOptions
 ): Promise<SealedTextBackfillResult> {
-  const keyId = sealingKeyId(readEncryptionKey())
+  const key = readEncryptionKey()
+  const keyId = sealingKeyId(key)
   if ((!dryRun || expectedKeyId !== undefined) && expectedKeyId !== keyId) {
     throw new Error(
       `ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId ?? '(none)'}`
@@ -83,6 +84,20 @@ export async function backfillSealedTextColumn(
   }
   const table = identifier(target.table)
   const column = identifier(target.column)
+  /**
+   * Seals a stored value, keeping one already sealed for this column under this key. An envelope
+   * that does not open here (sealed for another column, or merely shaped like one) is sealed as the
+   * plaintext it is, so the shape alone never lets a value through.
+   */
+  const sealStored = (stored: string) => {
+    if (!isSealed(stored)) return sealText(stored, target.context)
+    try {
+      openText(stored, target.context)
+      return stored
+    } catch {
+      return seal(stored, key, target.context)
+    }
+  }
   const result: SealedTextBackfillResult = {
     keyId,
     scanned: 0,
@@ -113,10 +128,7 @@ export async function backfillSealedTextColumn(
         result.foreignKey += 1
         continue
       }
-      const next =
-        mode === 'seal'
-          ? sealText(row.stored, target.context)
-          : openText(row.stored, target.context)
+      const next = mode === 'seal' ? sealStored(row.stored) : openText(row.stored, target.context)
       if (next !== row.stored) changes.push({ id: row.id, stored: row.stored, next })
     }
     result.pending += changes.length
@@ -154,13 +166,17 @@ export async function backfillSealedTextColumn(
  * domain in SQL. Idempotent, and bounded to Shopify rows.
  */
 export async function backfillShopifyTenantDomains(sql: Sql): Promise<number> {
-  const rows = await sql`
-    UPDATE account SET tenant_domain = lower(id_token)
-    WHERE provider_id = 'shopify'
-      AND tenant_domain IS NULL
-      AND id_token ~* '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.myshopify\\.com$'
-    RETURNING id
-  `
+  const rows = await sql.begin(async (tx) => {
+    await tx`SELECT set_config('lock_timeout', '5s', true),
+      set_config('statement_timeout', '30s', true)`
+    return tx`
+      UPDATE account SET tenant_domain = lower(id_token)
+      WHERE provider_id = 'shopify'
+        AND tenant_domain IS NULL
+        AND id_token ~* '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.myshopify\\.com$'
+      RETURNING id
+    `
+  })
   return rows.length
 }
 
@@ -184,6 +200,17 @@ export const MIGRATE_TIME_BUDGET_MS = 60_000
 
 /** The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run. */
 export const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
+
+/** Runs `work`, turning a lock or statement timeout into a deferral of the whole migration. */
+async function deferOnBatchTimeout<T>(label: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    const reason = getPostgresCancellationReason(error)
+    if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
+    throw new ScriptMigrationDeferred(`a ${label} batch hit its ${reason}`)
+  }
+}
 
 /**
  * Defers within the rollout grace after an upgrade from a release that cannot read sealed values,
@@ -211,7 +238,9 @@ export async function deferDuringReaderRollout(sql: Sql): Promise<void> {
 export const sealIdTokensAndInboxSecretsMigration: ScriptMigration = {
   name: '0040_seal_id_tokens_and_inbox_secrets',
   async up(sql) {
-    const shopifyDomains = await backfillShopifyTenantDomains(sql)
+    const shopifyDomains = await deferOnBatchTimeout('Shopify tenant domain', () =>
+      backfillShopifyTenantDomains(sql)
+    )
     if (shopifyDomains > 0) logger.info('Shopify tenant domains recorded', { shopifyDomains })
 
     const disabledReason = accountTokenSealingDisabledReason()

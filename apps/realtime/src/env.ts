@@ -18,8 +18,8 @@ const deploymentSettings = {
   NEXT_PUBLIC_APP_URL: z.string().url(),
   /**
    * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`): every
-   * workflow read opens them, so realtime refuses to start without a usable one while sealing is
-   * on. With `ENCRYPT_WORKFLOW_SECRETS` turned off a missing or malformed key is tolerated.
+   * workflow read opens them. A supplied key must be 64 hex characters; a missing one is allowed
+   * only with `ENCRYPT_WORKFLOW_SECRETS` turned off.
    */
   ENCRYPTION_KEY: z.string().optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
@@ -47,17 +47,13 @@ const EnvSchema = z
   .superRefine((values, ctx) => {
     const redisError = getRedisConfigurationError(values)
     if (redisError) ctx.addIssue({ code: 'custom', path: ['REDIS_URL'], message: redisError })
-    if (
-      !isFalsyEnv(values.ENCRYPT_WORKFLOW_SECRETS) &&
-      !isHexEncryptionKey(values.ENCRYPTION_KEY)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['ENCRYPTION_KEY'],
-        message:
-          "ENCRYPTION_KEY must be the app's 64-hex-character key: realtime opens workflow secrets sealed with it (ENCRYPT_WORKFLOW_SECRETS=false opts out)",
-      })
-    }
+    const keyIssue =
+      values.ENCRYPTION_KEY !== undefined && !isHexEncryptionKey(values.ENCRYPTION_KEY)
+        ? "ENCRYPTION_KEY must be the app's 64-hex-character key"
+        : values.ENCRYPTION_KEY === undefined && !isFalsyEnv(values.ENCRYPT_WORKFLOW_SECRETS)
+          ? "ENCRYPTION_KEY is required: realtime opens workflow secrets sealed with the app's key (ENCRYPT_WORKFLOW_SECRETS=false opts out of sealing; values already sealed still need the key)"
+          : null
+    if (keyIssue) ctx.addIssue({ code: 'custom', path: ['ENCRYPTION_KEY'], message: keyIssue })
   })
 
 function parseEnv() {
