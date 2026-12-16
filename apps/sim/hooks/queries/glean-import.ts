@@ -38,7 +38,7 @@ import type { GleanImportSection } from '@/lib/glean/import/ledger'
 const GLEAN_IMPORT_STALE_TIME = 10 * 1000
 /** The server counts a running import every few seconds, so asking more often shows nothing new. */
 const GLEAN_IMPORT_POLL_MS = 5 * 1000
-/** A paused run waits for an admin, which can take days. */
+/** A run that stopped when imports were turned off waits for an admin, which can take days. */
 const GLEAN_IMPORT_PAUSED_POLL_MS = 30 * 1000
 
 type AdoptionState = GleanImportAdoptionMember['state']
@@ -110,9 +110,18 @@ export function useGleanImport(organizationId: string) {
       if (!isRunGoing(run)) return false
       return run?.status === 'paused' ? GLEAN_IMPORT_PAUSED_POLL_MS : GLEAN_IMPORT_POLL_MS
     },
-    /** A daily run, another tab or an admin's pause changes this without the page doing anything. */
+    /** A scheduled run, another tab or an admin changes this without the page doing anything. */
     refetchOnWindowFocus: true,
   })
+}
+
+/**
+ * Another tab can change the ticks without starting a run, so coming back reads them again. Not
+ * while a choice is being saved: that shows what the person picked, and reads again once done.
+ */
+function useRefetchChoicesOnFocus(organizationId: string) {
+  const client = useQueryClient()
+  return () => client.isMutating({ mutationKey: gleanImportKeys.selection(organizationId) }) === 0
 }
 
 /** The person's items counted by type, as they are now. */
@@ -121,6 +130,7 @@ export function useGleanImportReport(
   asOf: string,
   { enabled }: { enabled: boolean }
 ) {
+  const refetchOnWindowFocus = useRefetchChoicesOnFocus(organizationId)
   return useQuery({
     queryKey: gleanImportKeys.report(organizationId, asOf),
     queryFn: async ({ signal }) => {
@@ -133,6 +143,7 @@ export function useGleanImportReport(
     enabled,
     staleTime: GLEAN_IMPORT_STALE_TIME,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus,
   })
 }
 
@@ -148,6 +159,7 @@ export function useGleanImportItems(
   organizationId: string,
   { section, filter, search, asOf }: UseGleanImportItemsOptions
 ) {
+  const refetchOnWindowFocus = useRefetchChoicesOnFocus(organizationId)
   return useInfiniteQuery({
     queryKey: gleanImportKeys.items(organizationId, section, filter, search, asOf),
     queryFn: ({ signal, pageParam }) =>
@@ -160,6 +172,7 @@ export function useGleanImportItems(
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     staleTime: GLEAN_IMPORT_STALE_TIME,
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus,
   })
 }
 

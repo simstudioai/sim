@@ -24,7 +24,7 @@ import {
   useScrollEdges,
 } from '@sim/emcn'
 import type { GleanImportAdoptionMember } from '@/lib/api/contracts/glean-import'
-import { formatDay, formatDaysLeft } from '@/lib/core/utils/date-display'
+import { formatDay } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { useOptionalOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import {
@@ -79,9 +79,8 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
       </SettingsSection>
     )
   }
-  if (!data?.shutoffAt) return null
+  if (!data || (!data.enabled && data.connected + data.imported === 0)) return null
 
-  const isOver = new Date(data.shutoffAt) <= new Date()
   const left = data.members - data.imported
   const metrics = [
     { label: 'Imported', value: data.imported },
@@ -101,10 +100,9 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
           <ChipLink href={organizationRoutes(organizationId).gleanImportSetup}>
             Import settings
           </ChipLink>
-          {left > 0 && !isOver && (
+          {left > 0 && data.enabled && (
             <Chip
               variant='border'
-              disabled={data.paused}
               onClick={() => {
                 remind.reset()
                 setIsConfirming(true)
@@ -126,12 +124,9 @@ export function GleanImportAdoption({ organizationId }: GleanImportAdoptionProps
             onRetry={() => void adoption.refetch()}
           />
         )}
-        <p className='text-[var(--text-body)] text-sm'>
-          {isOver
-            ? `Glean shut off on ${formatDay(data.shutoffAt)}.`
-            : `Glean shuts off on ${formatDay(data.shutoffAt)}, ${formatDaysLeft(data.shutoffAt)}.`}
-          {data.paused && ' Importing is paused.'}
-        </p>
+        {!data.enabled && (
+          <p className='text-[var(--text-body)] text-sm'>Importing is turned off.</p>
+        )}
         <div className='grid grid-cols-[repeat(auto-fit,minmax(min(120px,100%),1fr))] gap-4'>
           {metrics.map((metric) => (
             <DashboardMetric key={metric.label} {...metric} />
@@ -204,8 +199,17 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
       <SettingsEmptyState variant='inline'>Loading members</SettingsEmptyState>
     )
   }
+  const refreshError = list.isError && !list.isFetchNextPageError && (
+    <SettingsQueryErrorState
+      variant='inline'
+      error={list.error}
+      fallback='Failed to refresh members'
+      isRetrying={list.isFetching}
+      onRetry={() => void list.refetch()}
+    />
+  )
   if (members.length === 0) {
-    return <SettingsEmptyState variant='inline'>No one here.</SettingsEmptyState>
+    return refreshError || <SettingsEmptyState variant='inline'>No one here.</SettingsEmptyState>
   }
   return (
     <>
@@ -225,7 +229,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
                 Failed
               </TableHead>
               <TableHead scope='col' className='whitespace-nowrap'>
-                Daily
+                Ongoing
               </TableHead>
               <TableHead scope='col' className='whitespace-nowrap'>
                 Reminded
@@ -285,15 +289,7 @@ function AdoptionMembers({ organizationId, state }: AdoptionMembersProps) {
           </TableBody>
         </Table>
       </div>
-      {list.isError && !list.isFetchNextPageError && (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={list.error}
-          fallback='Failed to refresh members'
-          isRetrying={list.isFetching}
-          onRetry={() => void list.refetch()}
-        />
-      )}
+      {refreshError}
       <SettingsListPagination {...list} fallback='Failed to load more members' />
     </>
   )

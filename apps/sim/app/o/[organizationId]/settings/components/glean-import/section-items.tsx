@@ -29,7 +29,6 @@ interface SectionItemsProps {
   newComeOver: boolean
   /** Says what became of each item, for someone who has imported before. */
   hasImported: boolean
-  isReadOnly: boolean
   onTick: (id: string, selected: boolean) => void
 }
 
@@ -42,7 +41,6 @@ export function SectionItems({
   found,
   newComeOver,
   hasImported,
-  isReadOnly,
   onTick,
 }: SectionItemsProps) {
   const [search, setSearch] = useState('')
@@ -88,7 +86,7 @@ export function SectionItems({
       ) : (
         <ul className={cn('flex flex-col', list.isPlaceholderData && 'opacity-60')}>
           {items.slice(0, shown).map((item) => {
-            const date = item.gleanUpdatedAt ?? item.gleanCreatedAt
+            const date = item.sourceUpdatedAt ?? item.sourceCreatedAt
             return (
               <li key={item.id}>
                 <label
@@ -99,7 +97,6 @@ export function SectionItems({
                     id={item.id}
                     size='sm'
                     checked={item.selected}
-                    disabled={isReadOnly}
                     onCheckedChange={(checked) => onTick(item.id, checked === true)}
                   />
                   <OverflowText

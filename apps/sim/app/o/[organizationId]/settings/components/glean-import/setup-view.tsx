@@ -1,18 +1,28 @@
 'use client'
 
 import { type ReactNode, useState } from 'react'
-import { Chip, ChipConfirmModal, ChipDatePicker, ChipModalError, toast } from '@sim/emcn'
+import {
+  Chip,
+  ChipConfirmModal,
+  ChipDropdown,
+  ChipModalError,
+  Label,
+  Switch,
+  toast,
+} from '@sim/emcn'
 import { getErrorMessage } from '@sim/utils/errors'
-import { getBrowserTimezone, zonedWallClock } from '@sim/utils/timezone'
 import { useRouter } from 'next/navigation'
-import { saveDiscardActions } from '@/components/settings/save-discard-actions'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import { useSettingsUnsavedGuard } from '@/components/settings/use-settings-unsaved-guard'
-import type { GleanImportSettings } from '@/lib/api/contracts/glean-import'
-import { formatDay, formatDaysLeft, formatMoment } from '@/lib/core/utils/date-display'
+import type {
+  GleanImportSettings,
+  UpdateGleanImportSettingsBody,
+} from '@/lib/api/contracts/glean-import'
+import {
+  describeInterval,
+  IMPORT_INTERVALS,
+} from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
-import { hasShutOff } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import {
   SettingsEmptyState,
   SettingsQueryErrorState,
@@ -25,15 +35,12 @@ import {
 } from '@/hooks/queries/glean-import'
 import { useRemoveOrganizationAccountMcpProvider } from '@/hooks/queries/organization-accounts'
 
-/** A day picked without a time lasts to its end: Glean is still on for most of it. */
-const END_OF_DAY = 'T23:59'
-
 interface SetupViewProps {
   organizationId: string
   tabs: ReactNode
 }
 
-/** How an admin turns the import on for everyone, says when it ends, and stops it. */
+/** How an admin connects the organization's Glean, turns importing on and says how often it runs. */
 export function SetupView({ organizationId, tabs }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
   if (query.data) {
@@ -68,6 +75,27 @@ export function SetupView({ organizationId, tabs }: SetupViewProps) {
   )
 }
 
+interface SetupRowProps {
+  title: string
+  /** The control's ID, where pressing the title should work it. */
+  htmlFor?: string
+  detail: string
+  children: ReactNode
+}
+
+/** One thing to set about Glean, with its control at the end. */
+function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
+  return (
+    <li className='flex items-center justify-between gap-4 border-[var(--border)] border-b px-3 py-3 last:border-b-0'>
+      <div className='flex min-w-0 flex-col gap-1'>
+        <Label htmlFor={htmlFor}>{title}</Label>
+        <p className='text-pretty text-[var(--text-muted)] text-caption'>{detail}</p>
+      </div>
+      <div className='shrink-0'>{children}</div>
+    </li>
+  )
+}
+
 interface LoadedSetupProps extends SetupViewProps {
   settings: GleanImportSettings
 }
@@ -77,39 +105,33 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
   const update = useUpdateGleanImportSettings(organizationId)
   const remove = useRemoveOrganizationAccountMcpProvider()
   const refresh = useRefreshGleanImport(organizationId)
-  const [draft, setDraft] = useState<string | null>(null)
-  const [dialog, setDialog] = useState<'register' | 'remove' | 'pause' | null>(null)
-  const saved = settings.shutoffAt
-    ? zonedWallClock(new Date(settings.shutoffAt), getBrowserTimezone())
-    : ''
-  const shutoff = draft ?? saved
-  const isDirty = draft !== null && draft !== saved
-  const isPast = isDirty && new Date(shutoff) <= new Date()
-  const isOver = !isDirty && hasShutOff(settings, new Date())
-  useSettingsUnsavedGuard({
-    isDirty,
-    navigationBlocked: update.isPending,
-    onDiscard: () => setDraft(null),
-  })
+  const [dialog, setDialog] = useState<'register' | 'remove' | 'off' | null>(null)
+  const { registered, enabled, syncIntervalMinutes } = settings
+  const interval = String(syncIntervalMinutes)
+  const intervals = IMPORT_INTERVALS.map(({ minutes, label }) => ({
+    value: String(minutes),
+    label,
+  }))
+  const isOffered = intervals.some(({ value }) => value === interval)
 
-  const saveShutoff = () =>
-    update.mutate(
-      { shutoffAt: new Date(shutoff).toISOString() },
-      {
-        onSuccess: () => {
-          setDraft(null)
-          /** The first date is what makes the server show members this page. */
-          if (!settings.shutoffAt) router.refresh()
-        },
-        onError: (error) => toast.error(getErrorMessage(error, "Couldn't save the date")),
-      }
-    )
+  const save = (body: UpdateGleanImportSettingsBody) =>
+    update.mutate(body, {
+      onSuccess: () => {
+        setDialog(null)
+        /** The server decides who sees this page in their settings by whether it is on. */
+        if (body.enabled !== undefined) router.refresh()
+      },
+      onError: (error) => {
+        /** The dialog that turns importing off shows its own error. */
+        if (body.enabled !== false) toast.error(getErrorMessage(error, "Couldn't save the setup"))
+      },
+    })
 
-  const describeShutoff = () => {
-    if (shutoff === '') return 'In your time zone.'
-    if (isPast) return 'That time has passed.'
-    if (isOver) return `Glean shut off on ${formatMoment(shutoff)} your time.`
-    return `${formatMoment(shutoff)} your time, ${formatDaysLeft(shutoff)}. The last daily import starts 4 hours before this time.`
+  const describeImporting = () => {
+    if (enabled) return 'On. Each member chooses what to bring over from their own Glean.'
+    return registered
+      ? 'Off. Nobody can import, and what came over before stays in Sim.'
+      : 'Off. Register Glean first.'
   }
 
   const closeDialog = () => {
@@ -118,95 +140,72 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
 
   return (
     <>
-      <SettingsPanel
-        actions={saveDiscardActions({
-          dirty: isDirty,
-          saving: update.isPending && isDirty,
-          onSave: saveShutoff,
-          onDiscard: () => setDraft(null),
-          saveDisabled: isPast,
-          saveTooltip: isPast ? 'Choose a time that has not passed' : undefined,
-        })}
-      >
+      <SettingsPanel>
         {tabs}
-        <SettingsSection label='Glean connection'>
-          <div className='flex flex-wrap items-center justify-between gap-3'>
-            <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>
-              {settings.registered
-                ? 'Registered. Members can sign in to Glean from here.'
-                : "Register the OAuth client your Glean admin made for Sim. Members can't connect until you do."}
-            </p>
-            {settings.registered ? (
-              <Chip
-                onClick={() => {
-                  remove.reset()
-                  setDialog('remove')
-                }}
-              >
-                Remove
-              </Chip>
-            ) : (
-              <Chip variant='primary' onClick={() => setDialog('register')}>
-                Register Glean
-              </Chip>
-            )}
-          </div>
-        </SettingsSection>
-        <SettingsSection label='Glean shuts off'>
-          <div
-            role='group'
-            aria-label='Glean shuts off'
-            className='flex flex-wrap items-center gap-x-4 gap-y-2'
-          >
-            <ChipDatePicker
-              value={shutoff}
-              onChange={(value) => setDraft(value.includes('T') ? value : `${value}${END_OF_DAY}`)}
-              showTime
-              placeholder='Choose the date and time'
-              disabled={update.isPending}
-            />
-            <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-muted)] text-caption'>
-              {describeShutoff()}
-            </p>
-          </div>
-        </SettingsSection>
-        {settings.shutoffAt && !isOver && (settings.registered || settings.paused) && (
-          <SettingsSection label='Importing'>
-            <div className='flex flex-wrap items-center justify-between gap-3'>
-              <p className='min-w-0 flex-1 basis-[260px] text-pretty text-[var(--text-body)] text-sm'>
-                {settings.paused
-                  ? `Paused for everyone${settings.pausedAt ? ` since ${formatDay(settings.pausedAt)}` : ''}. If no admin paused it, Glean rejected the registration: remove it, register it again, then resume.`
-                  : 'On for everyone.'}
-              </p>
-              {settings.paused ? (
-                <Chip
-                  variant='primary'
-                  disabled={update.isPending}
-                  onClick={() =>
-                    update.mutate(
-                      { paused: false },
-                      {
-                        onError: (error) =>
-                          toast.error(getErrorMessage(error, "Couldn't resume importing")),
-                      }
-                    )
-                  }
-                >
-                  Resume importing
-                </Chip>
-              ) : (
+        <SettingsSection label='Glean'>
+          <ul className='rounded-lg border border-[var(--border)]'>
+            <SetupRow
+              title='Connection'
+              detail={
+                registered
+                  ? 'Registered. Members can sign in to Glean from Sim.'
+                  : "Register the OAuth client your Glean admin made for Sim. Members can't sign in until you do."
+              }
+            >
+              {registered ? (
                 <Chip
                   onClick={() => {
-                    update.reset()
-                    setDialog('pause')
+                    remove.reset()
+                    setDialog('remove')
                   }}
                 >
-                  Pause importing
+                  Remove
+                </Chip>
+              ) : (
+                <Chip variant='primary' onClick={() => setDialog('register')}>
+                  Register Glean
                 </Chip>
               )}
-            </div>
-          </SettingsSection>
-        )}
+            </SetupRow>
+            <SetupRow
+              title='Import into Sim'
+              htmlFor='glean-import-enabled'
+              detail={describeImporting()}
+            >
+              <Switch
+                id='glean-import-enabled'
+                checked={enabled}
+                disabled={update.isPending || (!registered && !enabled)}
+                onCheckedChange={(checked) => {
+                  if (checked) return save({ enabled: true })
+                  update.reset()
+                  setDialog('off')
+                }}
+              />
+            </SetupRow>
+            <SetupRow
+              title='How often'
+              detail='New and changed items come over by themselves. Members can also sync when they want to.'
+            >
+              <ChipDropdown
+                matchTriggerWidth={false}
+                align='end'
+                options={
+                  isOffered
+                    ? intervals
+                    : [
+                        { value: interval, label: describeInterval(syncIntervalMinutes) },
+                        ...intervals,
+                      ]
+                }
+                value={interval}
+                disabled={update.isPending}
+                onChange={(value) => save({ syncIntervalMinutes: Number(value) })}
+                aria-label='How often to import'
+              />
+            </SetupRow>
+          </ul>
+        </SettingsSection>
       </SettingsPanel>
       {dialog === 'register' && (
         <RegistrationModal
@@ -239,16 +238,16 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
         <ChipModalError>{remove.error?.message}</ChipModalError>
       </ChipConfirmModal>
       <ChipConfirmModal
-        open={dialog === 'pause'}
+        open={dialog === 'off'}
         onOpenChange={closeDialog}
-        title='Pause importing'
-        text='Every import in your organization stops where it is, and nobody can start one. They carry on when you resume.'
+        title='Turn off importing'
+        text='Every import stops where it is, and nobody can start one. Nobody is signed out of Glean, and what came over stays in Sim. Imports carry on if you turn it back on.'
         confirm={{
-          label: 'Pause',
-          pendingLabel: 'Pausing',
+          label: 'Turn off',
+          pendingLabel: 'Turning off',
           pending: update.isPending,
           variant: 'primary',
-          onClick: () => update.mutate({ paused: true }, { onSuccess: () => setDialog(null) }),
+          onClick: () => save({ enabled: false }),
         }}
       >
         <ChipModalError>{update.error?.message}</ChipModalError>

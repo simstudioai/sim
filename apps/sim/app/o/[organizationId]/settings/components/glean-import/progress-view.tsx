@@ -51,7 +51,7 @@ function ProgressRows({ rows }: ProgressRowsProps) {
 
 interface ScanningViewProps {
   run: GleanImportRun
-  /** The way out of Glean, which a run an admin has paused must not take away. */
+  /** The way out of Glean, which a run that waits for an admin must not take away. */
   account: ReactNode
 }
 

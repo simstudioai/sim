@@ -98,7 +98,6 @@ const RUN_ERRORS: Record<string, string> = {
     'You signed in to Glean as someone else. Disconnect, then connect with the account you used before.',
   glean_unavailable:
     "Glean didn't answer for part of your content, so some of it may be missing here.",
-  shut_off: 'Glean shut off before this finished.',
   stalled: 'This stopped before it finished. Nothing that came over is lost.',
 }
 
@@ -107,6 +106,22 @@ export function describeRunError(run: GleanImportRun | null): string | null {
   if (run?.status !== 'failed' || !run.error) return null
   if (run.error === 'not_signed_in' || run.error === 'needs_reauth') return null
   return RUN_ERRORS[run.error] ?? RUN_ERRORS.stalled
+}
+
+/** How often an organization's imports can run. Daily is the most Glean's limits leave room for. */
+export const IMPORT_INTERVALS = [
+  { minutes: 24 * 60, label: 'Every day' },
+  { minutes: 3 * 24 * 60, label: 'Every 3 days' },
+  { minutes: 7 * 24 * 60, label: 'Every week' },
+  { minutes: 14 * 24 * 60, label: 'Every 2 weeks' },
+] as const
+
+/** `Every day`, also for a schedule set outside this page. */
+export function describeInterval(minutes: number): string {
+  const offered = IMPORT_INTERVALS.find((interval) => interval.minutes === minutes)
+  if (offered) return offered.label
+  const hours = Math.round(minutes / 60)
+  return hours % 24 === 0 ? `Every ${hours / 24} days` : `Every ${hours} hours`
 }
 
 export function countItems(count: number): string {

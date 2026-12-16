@@ -8,7 +8,6 @@ import {
   ChipModalHeader,
 } from '@sim/emcn'
 import { Check } from '@sim/emcn/icons'
-import { formatDay } from '@/lib/core/utils/date-display'
 
 const READS = [
   'Your meeting notes',
@@ -19,7 +18,6 @@ const READS = [
 interface ConnectModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  shutoffAt: string | null
   isConnecting: boolean
   error: string | undefined
   onConnect: () => void
@@ -29,7 +27,6 @@ interface ConnectModalProps {
 export function ConnectModal({
   open,
   onOpenChange,
-  shutoffAt,
   isConnecting,
   error,
   onConnect,
@@ -52,9 +49,8 @@ export function ConnectModal({
             ))}
           </ul>
           <p className='text-pretty text-[var(--text-muted)] text-caption'>
-            Glean opens in a new window.
-            {shutoffAt &&
-              ` Sim stays connected until Glean shuts off on ${formatDay(shutoffAt)}, and you can disconnect any time.`}
+            Glean opens in a new window. Sim stays connected so it can keep what you import up to
+            date. You can disconnect any time.
           </p>
         </div>
         <ChipModalError>{error && `Glean didn't connect. ${error}`}</ChipModalError>

@@ -7,11 +7,11 @@ import type {
   GleanImportItem,
   GleanImportReport,
 } from '@/lib/api/contracts/glean-import'
-import { formatDay, formatMoment } from '@/lib/core/utils/date-display'
+import { formatMoment } from '@/lib/core/utils/date-display'
 import { isSafeHttpUrl } from '@/lib/core/utils/urls'
 import {
   ContentList,
-  DailyImporting,
+  KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
   describeOutcome,
@@ -46,21 +46,12 @@ interface ProblemItemsProps {
   section: ImportedSection
   problem: (typeof PROBLEMS)[number] | typeof KEPT
   asOf: string
-  /** Glean has shut off, so nothing in it can be opened. */
-  isOver: boolean
   /** Null where trying again cannot work now. */
   onRetry: ((id: string) => void) | null
 }
 
 /** The items of one type that share an outcome, each with its reason. */
-function ProblemItems({
-  organizationId,
-  section,
-  problem,
-  asOf,
-  isOver,
-  onRetry,
-}: ProblemItemsProps) {
+function ProblemItems({ organizationId, section, problem, asOf, onRetry }: ProblemItemsProps) {
   const { filter } = problem
   const list = useGleanImportItems(organizationId, { section, filter, asOf })
   const items = list.data?.pages.flatMap((page) => page.items)
@@ -95,7 +86,7 @@ function ProblemItems({
             </span>
           </div>
           <div className='flex shrink-0 items-center gap-1'>
-            {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && !isOver && (
+            {item.sourceUrl && isSafeHttpUrl(item.sourceUrl) && !item.gone && (
               <ChipLink href={item.sourceUrl} target='_blank' rel='noreferrer'>
                 Open in Glean
               </ChipLink>
@@ -131,7 +122,6 @@ interface ReportViewProps {
   state: GleanImport
   report: GleanImportReport
   asOf: string
-  isOver: boolean
   account: React.ReactNode
   onRetry: ((ids?: string[]) => void) | null
 }
@@ -142,7 +132,6 @@ export function ReportView({
   state,
   report,
   asOf,
-  isOver,
   account,
   onRetry,
 }: ReportViewProps) {
@@ -194,14 +183,8 @@ export function ReportView({
         }
       >
         <div className='flex flex-col gap-2'>
-          <ContentList
-            organizationId={organizationId}
-            state={state}
-            report={report}
-            asOf={asOf}
-            isReadOnly={isOver}
-          />
-          {notSynced > 0 && !activity && !isOver && (
+          <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
+          {notSynced > 0 && !activity && state.enabled && (
             <p className='text-pretty text-[var(--text-body)] text-caption' role='status'>
               {notSynced === 1
                 ? "1 selected item hasn't come over yet. Sync to bring it in."
@@ -221,7 +204,6 @@ export function ReportView({
                 section={section}
                 problem={KEPT}
                 asOf={asOf}
-                isOver={isOver}
                 onRetry={null}
               />
             ))}
@@ -244,7 +226,6 @@ export function ReportView({
                 section={section}
                 problem={problem}
                 asOf={asOf}
-                isOver={isOver}
                 onRetry={onRetry && ((id) => onRetry([id]))}
               />
             ))}
@@ -252,21 +233,12 @@ export function ReportView({
         </SettingsSection>
       )}
 
-      {!isOver && (
-        <DailyImporting organizationId={organizationId} state={state} disabled={!state.available} />
-      )}
+      <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex items-start justify-between gap-4'>
-        <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
-          {report.whatsLeft.some(({ action }) => action === 'share_again') && (
-            <p>Share again anything others need. Everything you imported is private to you.</p>
-          )}
-          {report.availableUntil && (
-            <p>
-              This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
-              affected.
-            </p>
-          )}
-        </div>
+        <p className='text-pretty text-[var(--text-muted)] text-caption'>
+          {report.whatsLeft.some(({ action }) => action === 'share_again') &&
+            'Share again anything others need. Everything you imported is private to you.'}
+        </p>
         {account}
       </div>
     </>

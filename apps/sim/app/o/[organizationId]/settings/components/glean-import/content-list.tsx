@@ -4,9 +4,9 @@ import { type ReactNode, useState } from 'react'
 import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Label, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
-import { formatDay } from '@/lib/core/utils/date-display'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
+  describeInterval,
   describeNotImportable,
   IMPORTED_SECTIONS,
   type ImportedSection,
@@ -55,7 +55,6 @@ interface SectionRowProps {
   asOf: string
   /** Says what has come over, for someone who has imported before. */
   hasImported: boolean
-  isReadOnly: boolean
   onTickAll: (selected: boolean) => void
   onTick: (id: string, selected: boolean) => void
 }
@@ -67,7 +66,6 @@ function SectionRow({
   blocked,
   asOf,
   hasImported,
-  isReadOnly,
   onTickAll,
   onTick,
 }: SectionRowProps) {
@@ -114,7 +112,7 @@ function SectionRow({
             className='mt-0.5'
             aria-label={`Import ${label}`}
             checked={isEmpty ? takesNew : canChoose && selected > 0 && (isAll || 'indeterminate')}
-            disabled={isReadOnly || !(isEmpty || (canChoose && (tickable > 0 || selected > 0)))}
+            disabled={!(isEmpty || (canChoose && (tickable > 0 || selected > 0)))}
             onCheckedChange={() => onTickAll(isEmpty ? !takesNew : !isAll)}
           />
           <button
@@ -185,7 +183,6 @@ function SectionRow({
             found={found}
             newComeOver={takesNew}
             hasImported={hasImported}
-            isReadOnly={isReadOnly}
             onTick={onTick}
           />
         </ExpandableContent>
@@ -199,17 +196,10 @@ interface ContentListProps {
   state: GleanImport
   report: GleanImportReport
   asOf: string
-  isReadOnly?: boolean
 }
 
 /** Everything Sim found by type, to tick whole or item by item, before an import and after it. */
-export function ContentList({
-  organizationId,
-  state,
-  report,
-  asOf,
-  isReadOnly = false,
-}: ContentListProps) {
+export function ContentList({ organizationId, state, report, asOf }: ContentListProps) {
   const update = useUpdateGleanImportSelection(organizationId)
   return (
     <ul className='overflow-hidden rounded-lg border border-[var(--border)]'>
@@ -222,7 +212,6 @@ export function ContentList({
           blocked={blockedReason(state, section)}
           asOf={asOf}
           hasImported={state.firstImportedAt !== null}
-          isReadOnly={isReadOnly}
           onTickAll={(selected) =>
             update.mutate({
               body: {
@@ -237,29 +226,27 @@ export function ContentList({
   )
 }
 
-interface DailyImportingProps {
+interface KeepImportingProps {
   organizationId: string
   state: GleanImport
-  /** Nobody's import runs until an admin registers Glean again. */
-  disabled: boolean
 }
 
-export function DailyImporting({ organizationId, state, disabled }: DailyImportingProps) {
+/** The person's own say in what comes over by itself. An admin decides how often. */
+export function KeepImporting({ organizationId, state }: KeepImportingProps) {
   const update = useUpdateGleanImportSelection(organizationId)
-  const { shutoffAt, keepImporting } = state
   return (
     <div className='flex items-center justify-between gap-4 rounded-lg border border-[var(--border)] px-3 py-3'>
       <div className='flex flex-col gap-1'>
-        <Label htmlFor='glean-keep-importing'>Keep importing until Glean shuts off</Label>
+        <Label htmlFor='glean-keep-importing'>Keep importing</Label>
         <p className='text-pretty text-[var(--text-muted)] text-caption'>
-          New and changed meetings and documents come over each day
-          {shutoffAt && ` until ${formatDay(shutoffAt)}`}. Anything you untick stays out.
+          New and changed meetings and documents come over{' '}
+          {describeInterval(state.syncIntervalMinutes).toLowerCase()}. Anything you untick stays
+          out.
         </p>
       </div>
       <Switch
         id='glean-keep-importing'
-        checked={keepImporting}
-        disabled={disabled}
+        checked={state.keepImporting}
         onCheckedChange={(checked) => update.mutate({ body: { keepImporting: checked } })}
       />
     </div>

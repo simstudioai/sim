@@ -8,7 +8,6 @@ import { useQueryState } from 'nuqs'
 import type { SettingsAction } from '@/components/settings/settings-header'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import type { GleanImport as GleanImportState } from '@/lib/api/contracts/glean-import'
-import { formatDay } from '@/lib/core/utils/date-display'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
 import { ChooseView } from '@/app/o/[organizationId]/settings/components/glean-import/choose-view'
 import { ConnectModal } from '@/app/o/[organizationId]/settings/components/glean-import/connect-modal'
@@ -24,10 +23,7 @@ import {
   ScanningView,
 } from '@/app/o/[organizationId]/settings/components/glean-import/progress-view'
 import { ReportView } from '@/app/o/[organizationId]/settings/components/glean-import/report-view'
-import {
-  gleanImportScreen,
-  hasShutOff,
-} from '@/app/o/[organizationId]/settings/components/glean-import/screen'
+import { gleanImportScreen } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
 import {
@@ -49,7 +45,6 @@ import {
   useOrganizationAccounts,
   useReconnectPersonalOrganizationAccount,
 } from '@/hooks/queries/organization-accounts'
-import { useSettingsDirtyStore } from '@/stores/settings/dirty/store'
 
 interface GleanImportProps {
   organizationId: string
@@ -64,14 +59,13 @@ const ADMIN_TABS = [
 export function GleanImport({ organizationId }: GleanImportProps) {
   const { viewer } = useOrganizationContext()
   const [view, setView] = useQueryState(gleanImportViewParam.key, gleanImportViewParam.parser)
-  const requestLeave = useSettingsDirtyStore((store) => store.requestLeave)
   const isSetup = viewer.isAdmin && view === 'setup'
   const tabs = viewer.isAdmin && (
     <ChipModalTabs
       aria-label='Import from Glean'
       tabs={ADMIN_TABS}
       value={isSetup ? 'setup' : 'import'}
-      onChange={(value) => requestLeave(() => void setView(value === 'setup' ? 'setup' : null))}
+      onChange={(value) => void setView(value === 'setup' ? 'setup' : null)}
     />
   )
   return isSetup ? (
@@ -134,17 +128,23 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     setIsConnectOpen(open)
   }
 
-  const now = new Date()
-  const screen = gleanImportScreen(state, now)
+  const screen = gleanImportScreen(state)
   const showsReport = screen === 'choose' || screen === 'importing' || screen === 'report'
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
-  const isOver = hasShutOff(state, now)
   const isGoing = isRunGoing(run)
-  /** What needs Glean works only for someone signed in to a Glean that is on and not paused. */
-  const canReadGlean =
-    state.available && !isOver && !state.paused && state.connection === 'connected' && !isGoing
-  /** Nothing starts before every tick is saved, or it would go by the ones before. */
-  const canStart = canReadGlean && !isSaving && !start.isPending && !preview.isPending
+  /** On, and registered: what is missing is at most the person's own sign-in. */
+  const canConnect = state.enabled && state.connection !== 'not_registered'
+  const canReadGlean = state.enabled && state.connection === 'connected' && !isGoing
+  /**
+   * Nothing starts before every tick is saved, or it would go by the ones before. Nor while the
+   * counts are still those of the run before, which is not what would come over.
+   */
+  const canStart =
+    canReadGlean &&
+    !isSaving &&
+    !start.isPending &&
+    !preview.isPending &&
+    !(showsReport && reportQuery.isPlaceholderData)
   const server = accounts.data?.credentialGroup?.mcpServers.find(
     ({ managedConnectorId }) => managedConnectorId === 'glean'
   )
@@ -197,7 +197,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       onError: (error) => toast.error(getErrorMessage(error, "Couldn't start the import")),
     })
 
-  const account = own && !isOver && (
+  const account = own && (
     <DisconnectGlean organizationId={organizationId} credentialId={own.credentialId} />
   )
 
@@ -205,12 +205,14 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const notices = (
     <>
       <RefreshFailed queries={showsReport ? [query, accounts, reportQuery] : [query, accounts]} />
-      {state.paused && !isOver && (
+      {!state.enabled && screen !== 'off' && (
         <Notice tone='neutral' icon={CirclePause}>
-          An admin has paused importing from Glean. Yours goes on by itself when they resume it.
+          {isGoing
+            ? 'An admin turned off importing from Glean. Yours carries on from here if they turn it back on.'
+            : 'An admin turned off importing from Glean, so nothing new comes over. What you imported stays in Sim.'}
         </Notice>
       )}
-      {screen !== 'connect' && !isOver && state.available && state.connection !== 'connected' && (
+      {canConnect && screen !== 'connect' && state.connection !== 'connected' && (
         <Notice
           tone='warning'
           icon={CircleAlert}
@@ -225,7 +227,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
             : 'Glean is disconnected, so nothing new is coming over.'}
         </Notice>
       )}
-      {runError && !isOver && (
+      {runError && state.enabled && (
         <Notice
           tone='error'
           icon={CircleAlert}
@@ -247,12 +249,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           {runError}
         </Notice>
       )}
-      {screen === 'report' && !state.available && !isOver && (
+      {screen === 'report' && state.enabled && state.connection === 'not_registered' && (
         <Notice tone='warning' icon={CircleAlert}>
           Glean isn't set up for your organization right now, so nothing new is coming over.
         </Notice>
       )}
-      {accounts.isError && !accounts.data && state.available && !isOver && (
+      {accounts.isError && !accounts.data && canConnect && (
         <Notice
           tone='error'
           icon={CircleAlert}
@@ -269,37 +271,31 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           Couldn't load your Glean connection, so you can't connect or disconnect right now.
         </Notice>
       )}
-      {isOver && screen === 'report' && state.shutoffAt && (
-        <Notice tone='neutral' icon={CircleAlert}>
-          Glean shut off on {formatDay(state.shutoffAt)}. What you imported isn't affected.
-        </Notice>
-      )}
     </>
   )
 
-  const actions: SettingsAction[] =
-    isOver || !state.available
-      ? []
-      : screen === 'choose'
+  const actions: SettingsAction[] = !canConnect
+    ? []
+    : screen === 'choose'
+      ? [
+          {
+            id: 'look-again',
+            text: 'Look again',
+            onSelect: lookThrough,
+            disabled: !canStart,
+            tooltip: 'Check Glean for anything new to choose from',
+          },
+        ]
+      : screen === 'report'
         ? [
             {
-              id: 'look-again',
-              text: 'Look again',
-              onSelect: lookThrough,
+              text: 'Sync',
+              variant: 'primary',
+              onSelect: () => startRun({ action: 'import' }),
               disabled: !canStart,
-              tooltip: 'Check Glean for anything new to choose from',
             },
           ]
-        : screen === 'report'
-          ? [
-              {
-                text: 'Sync',
-                variant: 'primary',
-                onSelect: () => startRun({ action: 'import' }),
-                disabled: !canStart,
-              },
-            ]
-          : []
+        : []
 
   const body = () => {
     if (screen === 'unavailable') {
@@ -309,21 +305,23 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         </SettingsEmptyState>
       )
     }
-    if (screen === 'closed') {
+    if (screen === 'off') {
       return (
-        <SettingsEmptyState variant='inline'>
-          Glean has shut off, so nothing more can be imported.
-        </SettingsEmptyState>
+        <div className='flex items-start justify-between gap-4'>
+          <p className='text-pretty text-[var(--text-muted)] text-sm'>
+            Importing from Glean is turned off for your organization. An admin can turn it on.
+          </p>
+          {account}
+        </div>
       )
     }
     if (screen === 'connect') {
       return (
         <ConnectView
-          shutoffAt={state.shutoffAt}
           action={{
             label: state.connection === 'needs_reauth' ? 'Reconnect Glean' : 'Connect Glean',
             onSelect: openConnect,
-            disabled: !server || state.paused,
+            disabled: !server,
           }}
           account={account}
         />
@@ -332,7 +330,6 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
     if (screen === 'start') {
       return (
         <ConnectView
-          shutoffAt={state.shutoffAt}
           action={{
             label: 'Look through my Glean',
             onSelect: lookThrough,
@@ -379,7 +376,6 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
         state={state}
         report={reportQuery.data}
         asOf={asOf}
-        isOver={isOver}
         account={account}
         onRetry={canStart ? (ids) => startRun({ action: 'retry', ids }) : null}
       />
@@ -396,7 +392,6 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       <ConnectModal
         open={isConnectOpen}
         onOpenChange={changeConnectOpen}
-        shutoffAt={state.shutoffAt}
         isConnecting={isConnecting}
         error={connectError?.message}
         onConnect={() => void signIn()}

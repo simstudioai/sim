@@ -60,14 +60,3 @@ export function formatMoment(iso: string, now = new Date()): string {
   const day = date.toDateString() === now.toDateString() ? 'today' : formatDay(iso, now)
   return `${day} at ${timeFormat.format(date)}`
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000
-
-/** `in 16 days`, counted in calendar days. */
-export function formatDaysLeft(iso: string, now = new Date()): string {
-  const midnight = (date: Date) =>
-    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
-  const days = Math.round((midnight(new Date(iso)) - midnight(now)) / DAY_MS)
-  if (days <= 0) return 'today'
-  return days === 1 ? 'tomorrow' : `in ${days} days`
-}

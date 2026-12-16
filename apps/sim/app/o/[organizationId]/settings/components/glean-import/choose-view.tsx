@@ -5,7 +5,7 @@ import { Chip } from '@sim/emcn'
 import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
 import {
   ContentList,
-  DailyImporting,
+  KeepImporting,
 } from '@/app/o/[organizationId]/settings/components/glean-import/content-list'
 import {
   countItems,
@@ -41,7 +41,7 @@ export function ChooseView({
     const imported = IMPORTED_SECTIONS.find((name) => name === section)
     return imported && blockedReason(state, imported) === null ? sum + selected : sum
   }, 0)
-  /** With nothing ticked there is still a reason to start: what is new comes over each day. */
+  /** With nothing ticked there is still a reason to start: what is new comes over by itself. */
   const canImport = total > 0 || state.keepImporting
 
   return (
@@ -49,7 +49,7 @@ export function ChooseView({
       <SettingsSection label='Choose what to import' action={account}>
         <ContentList organizationId={organizationId} state={state} report={report} asOf={asOf} />
       </SettingsSection>
-      <DailyImporting organizationId={organizationId} state={state} disabled={false} />
+      <KeepImporting organizationId={organizationId} state={state} />
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <p className='text-[var(--text-muted)] text-caption'>
           Everything you import is private to you. Nothing in Glean changes.

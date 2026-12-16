@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { GleanImport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import { gleanImportScreen } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 
-const NOW = new Date('2026-06-01T00:00:00Z')
-
 function run(changes: Partial<GleanImportRun>): GleanImportRun {
   return {
     id: 'run',
@@ -19,21 +17,17 @@ function run(changes: Partial<GleanImportRun>): GleanImportRun {
 }
 
 function screenOf(changes: Partial<GleanImport>) {
-  return gleanImportScreen(
-    {
-      available: true,
-      shutoffAt: '2026-12-31T00:00:00Z',
-      paused: false,
-      connection: 'connected',
-      kinds: [],
-      keepImporting: true,
-      hasPersonalWorkspace: true,
-      latestRun: null,
-      firstImportedAt: null,
-      ...changes,
-    },
-    NOW
-  )
+  return gleanImportScreen({
+    enabled: true,
+    syncIntervalMinutes: 1440,
+    connection: 'connected',
+    kinds: [],
+    keepImporting: true,
+    hasPersonalWorkspace: true,
+    latestRun: null,
+    firstImportedAt: null,
+    ...changes,
+  })
 }
 
 describe('which screen a person’s import calls for', () => {
@@ -42,8 +36,7 @@ describe('which screen a person’s import calls for', () => {
     const going = run({ trigger: 'preview', status: 'running' })
     expect(screenOf({ firstImportedAt, latestRun: going })).toBe('report')
     expect(screenOf({ firstImportedAt, connection: 'not_signed_in' })).toBe('report')
-    expect(screenOf({ firstImportedAt, available: false })).toBe('report')
-    expect(screenOf({ firstImportedAt, shutoffAt: '2026-05-20T00:00:00Z' })).toBe('report')
+    expect(screenOf({ firstImportedAt, enabled: false })).toBe('report')
   })
 
   it('leaves someone whose first import brought nothing a way to start again', () => {
@@ -55,10 +48,15 @@ describe('which screen a person’s import calls for', () => {
     expect(screenOf({ latestRun: run({ status: 'failed', error: 'stalled' }) })).toBe('start')
   })
 
-  it('keeps the screen of a run an admin has paused', () => {
-    expect(screenOf({ latestRun: run({ status: 'paused' }), paused: true })).toBe('scanning')
+  it('keeps the screen of a run that stopped when imports were turned off', () => {
+    expect(screenOf({ latestRun: run({ status: 'paused' }), enabled: false })).toBe('scanning')
     const paused = run({ trigger: 'manual', status: 'paused' })
-    expect(screenOf({ latestRun: paused, paused: true })).toBe('importing')
+    expect(screenOf({ latestRun: paused, enabled: false })).toBe('importing')
+  })
+
+  it('offers nothing to start while imports are off, whatever was chosen before', () => {
+    expect(screenOf({ enabled: false, latestRun: run({}) })).toBe('off')
+    expect(screenOf({ enabled: false, connection: 'not_signed_in' })).toBe('off')
   })
 
   it('asks for the sign-in again before an old preview can be chosen from', () => {
