@@ -516,7 +516,8 @@ export function useRemindGleanImportMembers(organizationId: string) {
       while (hasMore) {
         const next = await remind()
         reminded += next.reminded
-        hasMore = next.hasMore && next.reminded > 0
+        /** None reminded is not the end: another admin can have reminded all of these meanwhile. */
+        hasMore = next.hasMore
       }
       return { reminded, skipped: first.skipped }
     },
@@ -581,20 +582,26 @@ export function useGleanOrganizationItems(organizationId: string, listing: strin
 }
 
 /**
- * What became of everything the latest import was for, read once for whoever looks. Reading it again
- * meanwhile could answer with another admin's import, since the server only knows the latest.
+ * What became of everything an import was for, read once for whoever looks. Null once another was
+ * started since: the server only knows the latest, so what was read can be partly of that one.
  */
 export function useGleanOrganizationResults(organizationId: string, runId: string) {
   return useQuery({
     queryKey: gleanImportKeys.organizationResults(organizationId, runId),
-    queryFn: ({ signal }) =>
-      readAllPages((cursor) =>
+    queryFn: async ({ client, signal }) => {
+      const params = { id: organizationId }
+      const results = await readAllPages((cursor) =>
         requestJson(listGleanOrganizationResultsContract, {
-          params: { id: organizationId },
+          params,
           query: { section: 'go_link', cursor, limit: WHOLE_LIST_PAGE_SIZE },
           signal,
         })
-      ),
+      )
+      const state = await requestJson(getGleanOrganizationImportContract, { params, signal })
+      if (state.last?.id === runId && state.run?.action !== 'import') return results
+      client.setQueryData(gleanImportKeys.organizationImport(organizationId), state)
+      return null
+    },
     staleTime: Number.POSITIVE_INFINITY,
     refetchOnMount: 'always',
   })

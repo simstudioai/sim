@@ -54,6 +54,11 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                   isTicked: null,
                 }))}
             />
+          ) : results.data === null ? (
+            <p className='text-pretty py-4 text-[var(--text-body)] text-sm'>
+              Another admin started adding links since. Close this, and look at the results when
+              that finishes.
+            </p>
           ) : results.isError ? (
             <LoadFailed
               message="Couldn't load the links"
