@@ -82,7 +82,7 @@ function SectionRow({
 }: SectionRowProps) {
   const [open, setOpen] = useState(false)
   const { label, detail, landsIn } = SECTION_COPY[section]
-  const { found = 0, selected = 0, imported = 0, notImportable = 0 } = counts ?? {}
+  const { found = 0, selected = 0, imported = 0, failed = 0, notImportable = 0 } = counts ?? {}
   const canChoose = blocked === null && found > 0
   const isAll = selected === found
   const canOpen = counts?.destination?.type === 'meeting' || Boolean(counts?.destination?.id)
@@ -134,6 +134,11 @@ function SectionRow({
               )}
             >
               {describeCount()}
+              {hasImported && blocked === null && failed > 0 && (
+                <span className='block text-[var(--text-error)] text-caption'>
+                  {failed.toLocaleString()} failed
+                </span>
+              )}
             </span>
           </button>
           <span className='flex h-5 w-[128px] shrink-0 items-center text-[var(--text-muted)] text-sm max-sm:hidden'>

@@ -137,14 +137,7 @@ export function ReportView({
     const counts = report.sections.find((row) => row.section === section)
     return counts && counts.selected + counts.imported > 0 ? [{ section, counts }] : []
   })
-  const sum = (key: 'imported' | 'skipped' | 'waiting' | 'failed') =>
-    sections.reduce((total, { counts }) => total + counts[key], 0)
-  const totals = {
-    imported: sum('imported'),
-    skipped: sum('skipped'),
-    waiting: sum('waiting'),
-    failed: sum('failed'),
-  }
+  const failed = sections.reduce((total, { counts }) => total + counts.failed, 0)
   const problems = sections.flatMap(({ section, counts }) =>
     /** A type that is blocked whole says why on its own row, not again for every item. */
     PROBLEMS.filter(
@@ -169,23 +162,11 @@ export function ReportView({
 
   return (
     <>
-      <div className='flex items-start justify-between gap-3'>
-        <div className='flex flex-col gap-1.5 text-sm'>
-          <p className='text-[var(--text-body)]'>
-            {totals.imported.toLocaleString()} imported
-            {totals.skipped > 0 && `, ${totals.skipped.toLocaleString()} skipped`}
-            {totals.waiting > 0 && `, ${totals.waiting.toLocaleString()} waiting`}
-            {totals.failed > 0 && (
-              <>
-                {', '}
-                <span className='text-[var(--text-error)]'>
-                  {totals.failed.toLocaleString()} failed
-                </span>
-              </>
-            )}
-          </p>
-          <p
-            className='flex items-center gap-2 text-[var(--text-muted)] text-caption'
+      <SettingsSection
+        label='Contents'
+        action={
+          <span
+            className='flex items-center gap-2 text-[var(--text-muted)] text-small'
             role='status'
           >
             {activity ? (
@@ -196,12 +177,9 @@ export function ReportView({
             ) : (
               report.lastRunCompletedAt && `Last synced ${formatMoment(report.lastRunCompletedAt)}`
             )}
-          </p>
-        </div>
-        {account}
-      </div>
-
-      <SettingsSection label='Contents'>
+          </span>
+        }
+      >
         <div className='flex flex-col gap-2'>
           <ContentList
             organizationId={organizationId}
@@ -241,9 +219,7 @@ export function ReportView({
       {problems.length > 0 && (
         <SettingsSection
           label="Didn't come over"
-          action={
-            onRetry && totals.failed > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>
-          }
+          action={onRetry && failed > 1 && <Chip onClick={() => onRetry()}>Retry all failed</Chip>}
         >
           <ul className='flex flex-col'>
             {problems.map(({ section, problem }) => (
@@ -262,16 +238,19 @@ export function ReportView({
       )}
 
       {!isOver && <DailyImporting organizationId={organizationId} state={state} />}
-      <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
-        {leftToDo.map((text) => (
-          <p key={text}>{text}</p>
-        ))}
-        {report.availableUntil && (
-          <p>
-            This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
-            affected.
-          </p>
-        )}
+      <div className='flex items-start justify-between gap-4'>
+        <div className='flex flex-col gap-1 text-pretty text-[var(--text-muted)] text-caption'>
+          {leftToDo.map((text) => (
+            <p key={text}>{text}</p>
+          ))}
+          {report.availableUntil && (
+            <p>
+              This report is kept until {formatDay(report.availableUntil)}. What you imported isn't
+              affected.
+            </p>
+          )}
+        </div>
+        {account}
       </div>
     </>
   )
