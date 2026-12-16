@@ -78,6 +78,8 @@ interface V2DocumentSummarySource {
   characterCount: number
   enabled: boolean
   uploadedAt: Date | string | null | undefined
+  /** Absent on a document just created, which no one has used yet. */
+  lastUsedAt?: Date | string | null
 }
 
 /**
@@ -98,6 +100,7 @@ export function toV2DocumentSummary(document: V2DocumentSummarySource): V2Knowle
     characterCount: document.characterCount,
     enabled: document.enabled,
     createdAt: serializeDate(document.uploadedAt),
+    lastUsedAt: serializeDate(document.lastUsedAt),
   }
 }
 

@@ -16,7 +16,7 @@ import { assertKnownSizeWithinLimit, isPayloadSizeLimitError } from '@/lib/core/
 import type { StorageContext } from '@/lib/uploads/config'
 import { downloadFile } from '@/lib/uploads/core/storage-service'
 import { bufferZipWithinLimit } from '@/lib/uploads/server/zip'
-import { extractEmbeddedFileRef } from '@/lib/uploads/utils/embedded-image-ref'
+import { extractEmbeddedFileRef, storedFileId } from '@/lib/uploads/utils/embedded-image-ref'
 import { formatFileSize } from '@/lib/uploads/utils/file-size'
 import { safeZipLeafName } from '@/lib/uploads/zip-entry-path'
 import type { EditableFileOwner } from '@/lib/workspace-files/ownership'
@@ -179,6 +179,8 @@ export interface MarkdownExportResult {
   contentType: string
   format: 'markdown' | 'zip'
   assetCount: number
+  /** The stored file ids of the embedded files the export carries. */
+  includedAssetIds: string[]
 }
 
 export class MarkdownExportSizeError extends Error {
@@ -228,6 +230,7 @@ export async function createMarkdownExport({
     contentType: 'text/markdown; charset=utf-8',
     format: 'markdown',
     assetCount: 0,
+    includedAssetIds: [],
   }
   if (content.length > MAX_EXPORT_TOTAL_BYTES) throw new MarkdownExportSizeError(content.length)
   if (content.length > MAX_EXPORT_MARKDOWN_PARSE_BYTES) return plainMarkdown
@@ -307,5 +310,6 @@ export async function createMarkdownExport({
     contentType: 'application/zip',
     format: 'zip',
     assetCount: assetMap.size,
+    includedAssetIds: [...assetMap.keys()].map(storedFileId),
   }
 }

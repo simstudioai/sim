@@ -8,6 +8,7 @@ export const knowledgeListChunksTool: InternalToolConfig<any, KnowledgeListChunk
     'List chunks for a document in a knowledge base with optional filtering and pagination',
   version: '1.0.0',
   effect: 'read',
+  contentUse: 'records',
 
   params: {
     knowledgeBaseId: {

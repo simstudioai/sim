@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { getErrorMessage } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import type { AuthorizedWorkspaceUseCaseContext, ContentSourceKind } from '@/lib/core/application'
 import { redactBeforeCutting } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -40,6 +41,8 @@ export interface ReadWorkspaceFileTextInput {
   /** Internal Mothership upload namespace, absent from public request contracts. */
   chatId?: string
   maxBytes?: number
+  /** False for a read that only searches the text (a grep scan), which is not a use of the file. */
+  recordUse?: boolean
   /** First line to return, 1-based. Absent starts at the first line. */
   offset?: number
   /** How many lines to return from `offset`. Absent reads to the end. */
@@ -73,6 +76,8 @@ export interface ExtractedFileText {
 
 export interface ReadWorkspaceFileTextResult extends ExtractedFileText {
   file: WorkspaceFileRecord
+  /** The file and every file its rendered text was compiled from. */
+  usedFileIds: string[]
 }
 
 /** Refuses a text read of a file whose format has no extractor. */
@@ -170,6 +175,7 @@ export async function extractWorkspaceFileRecordText(
    * path, which resolves the same artifact for the same reason.
    */
   let content: Buffer
+  const usedFileIds = [file.id]
   if (needsRenderedArtifact(file.type, file.name)) {
     const rendered = await resolveRenderedWorkspaceArtifact(file, principal, {
       maxBytes,
@@ -182,12 +188,14 @@ export async function extractWorkspaceFileRecordText(
       rendered.contributingFiles,
       'complete'
     )
+    usedFileIds.push(...(rendered.contributingFiles ?? []).map((source) => source.fileId))
     content = rendered.buffer
   } else {
     content = await readSourceBuffer(file, maxBytes, signal)
   }
   return {
     file,
+    usedFileIds,
     ...(await extractFileTextFromBytes(content, extension, file.name, input, {
       principal,
       kind: 'workspace-file',
@@ -294,4 +302,9 @@ export const readWorkspaceFileText = defineAuthorizedWorkspaceFileUseCase({
       includeOwnedFiles: true,
     }),
   execute: executeReadWorkspaceFileText,
+  afterSuccess: ({ input, result }) => {
+    // A degraded read returns a placeholder, not the file's content.
+    if (input.recordUse !== false && !result.degraded)
+      recordContentUse({ fileIds: result.usedFileIds })
+  },
 })

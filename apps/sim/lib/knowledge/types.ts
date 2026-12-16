@@ -156,6 +156,7 @@ export interface DocumentData {
   processingError?: string | null
   enabled: boolean
   uploadedAt: string
+  lastUsedAt?: string | null
   tag1?: string | null
   tag2?: string | null
   tag3?: string | null

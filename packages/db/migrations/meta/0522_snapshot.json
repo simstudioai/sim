@@ -1,6 +1,6 @@
 {
-  "id": "5d3381aa-36ca-449c-9112-78b243696fa2",
-  "prevId": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "id": "a3089f1c-64ef-43f0-894a-5af813075420",
+  "prevId": "8e854d10-4cd6-48f8-a65e-239607289b03",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3008,6 +3008,31 @@
           "with": {}
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.content_use_tracking": {
+      "name": "content_use_tracking",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tracking_started_at": {
+          "name": "tracking_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -8851,6 +8876,45 @@
           "value": "array_position(\"document\".\"acl\", NULL) IS NULL AND (cardinality(\"document\".\"acl\") = 0 OR (cardinality(\"document\".\"acl\") = array_length(string_to_array(array_to_string(\"document\".\"acl\", E'\\n'), E'\\n'), 1) AND array_to_string(\"document\".\"acl\", E'\\n') ~ '^((ws|pub|link|u:[^\\nA-Z]+@[^\\nA-Z]+|[gs]:[^\\n:]+:[^\\n:]+:[^\\n]+)(\\n(ws|pub|link|u:[^\\nA-Z]+@[^\\nA-Z]+|[gs]:[^\\n:]+:[^\\n:]+:[^\\n]+))*)$'))"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.document_last_used": {
+      "name": "document_last_used",
+      "schema": "",
+      "columns": {
+        "document_id": {
+          "name": "document_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_last_used_document_id_document_id_fk": {
+          "name": "document_last_used_document_id_document_id_fk",
+          "tableFrom": "document_last_used",
+          "tableTo": "document",
+          "columnsFrom": [
+            "document_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.document_secret_provenance": {
@@ -35741,12 +35805,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "personal_chats_rehomed_at": {
-          "name": "personal_chats_rehomed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -36469,6 +36527,45 @@
         "workspace_file_collab_state_file_id_workspace_files_id_fk": {
           "name": "workspace_file_collab_state_file_id_workspace_files_id_fk",
           "tableFrom": "workspace_file_collab_state",
+          "tableTo": "workspace_files",
+          "columnsFrom": [
+            "file_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.workspace_file_last_used": {
+      "name": "workspace_file_last_used",
+      "schema": "",
+      "columns": {
+        "file_id": {
+          "name": "file_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "workspace_file_last_used_file_id_workspace_files_id_fk": {
+          "name": "workspace_file_last_used_file_id_workspace_files_id_fk",
+          "tableFrom": "workspace_file_last_used",
           "tableTo": "workspace_files",
           "columnsFrom": [
             "file_id"

@@ -472,4 +472,7 @@ export async function register() {
 
   const { startMemberActivityRecorder } = await import('@/lib/organizations/member-activity/record')
   startMemberActivityRecorder()
+
+  const { startContentUseRecorder } = await import('@/lib/content-use/record')
+  startContentUseRecorder()
 }

@@ -266,7 +266,10 @@ describe('downloadWorkspaceFileItems', () => {
     ])
     mockListFiles.mockResolvedValue([file('f1', 'report.docx', 'folder-2')])
     mockIsGenerated.mockReturnValue(true)
-    mockFetchServable.mockResolvedValue({ buffer: Buffer.from('rendered') })
+    mockFetchServable.mockResolvedValue({
+      buffer: Buffer.from('rendered'),
+      receipt: { owner: { entityType: 'workspace', entityId: 'ws-1' }, files: [] },
+    })
 
     const result = await downloadWorkspaceFileItems.execute({
       principal,

@@ -34,6 +34,7 @@ type AbortFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -86,6 +87,7 @@ type AbortKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type AbortKnowledgeDocumentUploadResponseRef1 = {
@@ -133,6 +135,7 @@ type AbortProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -2807,6 +2810,7 @@ type CompleteFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -2859,6 +2863,7 @@ type CompleteKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CompleteKnowledgeDocumentUploadResponseRef1 = {
@@ -2944,6 +2949,7 @@ type CompleteProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -3096,6 +3102,7 @@ export type CopyFileItemsResponse = {
       uploadedAt: string
       updatedAt: string
       contentUpdatedAt: string | null
+      lastUsedAt?: string | null
       revision: string
       owner: {
         entityType: 'workspace' | 'project'
@@ -3340,6 +3347,7 @@ type CreateFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -3394,6 +3402,7 @@ type CreateFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -3666,6 +3675,7 @@ type CreateKnowledgeDocumentUploadResponseRef1 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CreateKnowledgeDocumentUploadResponseRef2 =
@@ -4441,6 +4451,7 @@ type CreateProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -4510,6 +4521,7 @@ type CreateProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -7339,6 +7351,7 @@ type EditFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -8077,6 +8090,7 @@ type GetFileResponseRef1 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   share: GetFileResponseRef0 | null
   revision?: string
@@ -8136,6 +8150,7 @@ type GetFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -8343,6 +8358,7 @@ type GetKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
   processingError: string | null
   processingStartedAt: string | null
@@ -8966,6 +8982,7 @@ type GetProjectFileMetadataResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -9024,6 +9041,7 @@ type GetProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -12464,6 +12482,7 @@ type ListFilesResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -12699,6 +12718,7 @@ type ListKnowledgeDocumentsResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -13892,6 +13912,7 @@ type ListProjectFilesResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18040,6 +18061,7 @@ type RenameFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18068,6 +18090,7 @@ type RenameProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18564,6 +18587,7 @@ type RestoreFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18667,6 +18691,7 @@ type RestoreProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18914,6 +18939,7 @@ type RevertFileVersionResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18968,6 +18994,7 @@ type RevertProjectFileVersionResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -19968,6 +19995,7 @@ type UpdateFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -20186,6 +20214,7 @@ type UpdateKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -20598,6 +20627,7 @@ type UpdateProjectFileContentResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -21643,6 +21673,7 @@ type UploadKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 export type UploadKnowledgeDocumentResponse = {
