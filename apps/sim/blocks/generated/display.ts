@@ -624,7 +624,6 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#73C41D',
     icon: BambooHRIcon,
-    preview: true,
   },
   bitbucket: {
     type: 'bitbucket',
@@ -1216,14 +1215,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: DuckDuckGoIcon,
   },
-  duo: {
-    type: 'duo',
-    name: 'Duo',
-    category: 'tools',
-    bgColor: '#FFFFFF',
-    icon: DuoIcon,
-    preview: true,
-  },
+  duo: { type: 'duo', name: 'Duo', category: 'tools', bgColor: '#FFFFFF', icon: DuoIcon },
   dynamodb: {
     type: 'dynamodb',
     name: 'Amazon DynamoDB',
@@ -1517,7 +1509,6 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: FreshserviceIcon,
-    preview: true,
   },
   function: {
     type: 'function',
@@ -2121,14 +2112,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: IntuneIcon,
   },
-  iru: {
-    type: 'iru',
-    name: 'Iru',
-    category: 'tools',
-    bgColor: '#FFFFFF',
-    icon: IruIcon,
-    preview: true,
-  },
+  iru: { type: 'iru', name: 'Iru', category: 'tools', bgColor: '#FFFFFF', icon: IruIcon },
   jama: {
     type: 'jama',
     name: 'Jama Connect',
@@ -2136,14 +2120,7 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#FFFFFF',
     icon: JamaIcon,
   },
-  jamf: {
-    type: 'jamf',
-    name: 'Jamf Pro',
-    category: 'tools',
-    bgColor: '#475569',
-    icon: JamfIcon,
-    preview: true,
-  },
+  jamf: { type: 'jamf', name: 'Jamf Pro', category: 'tools', bgColor: '#475569', icon: JamfIcon },
   jina: { type: 'jina', name: 'Jina', category: 'tools', bgColor: '#333333', icon: JinaAIIcon },
   jira: { type: 'jira', name: 'Jira', category: 'tools', bgColor: '#FFFFFF', icon: JiraIcon },
   jira_service_management: {
@@ -2175,7 +2152,6 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: JumpCloudIcon,
-    preview: true,
   },
   jupyter: {
     type: 'jupyter',
@@ -3049,7 +3025,6 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     category: 'tools',
     bgColor: '#FFFFFF',
     icon: QualysIcon,
-    preview: true,
   },
   quartr: {
     type: 'quartr',

@@ -1,5 +1,5 @@
 import { QualysIcon } from '@/components/icons'
-import type { BlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockMeta } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation } from '@/blocks/utils'
 
@@ -53,7 +53,6 @@ export const QualysBlock: BlockConfig = {
   docsLink: 'https://docs.sim.ai/integrations/qualys',
   bgColor: '#FFFFFF',
   icon: QualysIcon,
-  preview: true,
   bestPractices: `
 - One call returns one page. Page Patch Management lists with pageNumber, host lists by passing nextIdMin back as idMin, and asset searches by passing lastSeenAssetId back.
 - Patch Management lists return at most 10,000 records in all; paging stops there, so narrow the query to reach the rest.
@@ -799,3 +798,59 @@ export const QualysBlock: BlockConfig = {
     },
   },
 }
+
+export const QualysBlockMeta = {
+  tags: ['monitoring', 'automation'],
+  url: 'https://www.qualys.com',
+  templates: [
+    {
+      icon: QualysIcon,
+      title: 'Qualys critical vulnerability digest',
+      prompt:
+        'Build a scheduled daily workflow that lists Qualys host detections of severity 4 and 5 found since the last run, looks up each vulnerability title and solution, and posts the digest to the security Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'monitoring'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys vulnerability ticketing',
+      prompt:
+        'Create a scheduled workflow that lists new Qualys host detections, groups them by asset tag, and opens one Jira ticket per tag with the hosts, vulnerabilities, and fixes.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'engineering',
+      tags: ['enterprise', 'automation'],
+      alsoIntegrations: ['jira'],
+    },
+    {
+      icon: QualysIcon,
+      title: 'Qualys patch job report',
+      prompt:
+        'Build a scheduled weekly workflow that lists Qualys patch jobs, reads the results of each recent run, and writes failed patches by asset to a remediation table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['enterprise', 'reporting'],
+    },
+  ],
+  skills: [
+    {
+      name: 'explain-cve-exposure',
+      description: 'Show how exposed the estate is to one CVE in Qualys.',
+      content:
+        '# Explain CVE Exposure\n\nShow where a CVE is present and how serious it is.\n\n## Steps\n1. Run Get CVE Scores for the CVE.\n2. Find the QIDs that cover the CVE: run List Patches for the CVE and read the QIDs on each patch, or ask for them when no patch lists the CVE. Never guess a QID.\n3. Run Get Vulnerability Details for those QIDs with Details set to All to read the title, impact, and solution.\n4. Run List Host Detections filtered to those QIDs to list affected hosts.\n\n## Output\nThe CVE, its score, the fix, and the affected hosts.',
+    },
+    {
+      name: 'host-vulnerability-summary',
+      description: 'Summarize the open vulnerabilities on one host in Qualys.',
+      content:
+        '# Host Vulnerability Summary\n\nList what is open on one host.\n\n## Steps\n1. Run Search Assets or List Hosts to find the host.\n2. Run List Host Detections filtered to that host ID.\n3. Run Get Vulnerability Details for the most severe findings, with Details set to All to include the fixes.\n\n## Output\nThe host, its open vulnerabilities by severity, and the fixes for the worst ones.',
+    },
+    {
+      name: 'patch-job-status',
+      description: 'Check how a Qualys patch job ran and which patches failed.',
+      content:
+        '# Patch Job Status\n\nReport on one Qualys patch job.\n\n## Steps\n1. Run List Patch Jobs to find the job, then Get Patch Job for its settings.\n2. Run List Patch Job Runs to find the latest run.\n3. Run Get Patch Job Results for that run and group failures by asset.\n\n## Output\nThe job, when it last ran, and which patches failed on which assets.',
+    },
+  ],
+} as const satisfies BlockMeta

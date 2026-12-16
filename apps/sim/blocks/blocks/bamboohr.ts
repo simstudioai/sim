@@ -1,6 +1,6 @@
 import { BambooHRIcon } from '@/components/icons'
 import { getScopesForService } from '@/lib/oauth/utils'
-import { AuthMode, type BlockConfig, IntegrationType } from '@/blocks/types'
+import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
 import {
   mapperOperation,
   normalizeFileInput,
@@ -88,7 +88,6 @@ export const BambooHRBlock: BlockConfig = {
   authMode: AuthMode.OAuth,
   bgColor: '#73C41D',
   icon: BambooHRIcon,
-  preview: true,
   canvasPresentation: {
     defaultTitle: 'BambooHR',
     sentences: {
@@ -263,6 +262,7 @@ export const BambooHRBlock: BlockConfig = {
       title: 'BambooHR Account',
       type: 'oauth-input',
       serviceId: 'bamboohr',
+      credentialKind: 'any',
       canonicalParamId: 'oauthCredential',
       mode: 'basic',
       requiredScopes: getScopesForService('bamboohr'),
@@ -1210,3 +1210,69 @@ export const BambooHRBlock: BlockConfig = {
     ],
   },
 }
+
+export const BambooHRBlockMeta = {
+  tags: ['hiring', 'automation'],
+  url: 'https://www.bamboohr.com',
+  templates: [
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR new-hire onboarding',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that creates their Okta account, adds them to the groups for their department, and posts a welcome message with their start date in Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'automation'],
+      alsoIntegrations: ['okta', 'slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR offboarding handoff',
+      prompt:
+        'Create a workflow triggered when a BambooHR employee record changes to terminated that opens an IT offboarding ticket in Jira with the employee, manager, and last day, and notifies the manager in Slack.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['jira', 'slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR weekly who-is-out digest',
+      prompt:
+        'Build a scheduled Monday workflow that lists who is out in BambooHR this week, groups the list by department, and posts the digest to a team Slack channel.',
+      modules: ['scheduled', 'agent', 'workflows'],
+      category: 'productivity',
+      tags: ['hr', 'team'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: BambooHRIcon,
+      title: 'BambooHR headcount table sync',
+      prompt:
+        'Create a scheduled workflow that lists employees changed in BambooHR since the last run, reads their department, job title, and manager, and keeps a headcount table up to date.',
+      modules: ['scheduled', 'tables', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'sync'],
+    },
+  ],
+  skills: [
+    {
+      name: 'look-up-employee',
+      description: 'Find a BambooHR employee and read their job, department, and manager.',
+      content:
+        '# Look Up Employee\n\nFind an employee in BambooHR and summarize their role.\n\n## Steps\n1. Run Get Directory or List Employees to find the employee and their internal employee ID.\n2. Run Get Employee with that ID and the fields you need, such as jobTitle, department, and supervisor.\n3. Run Get Table Rows on the jobInfo table when the history of their role matters.\n\n## Output\nThe employee name and ID, current job title, department, and manager, plus recent job changes when asked.',
+    },
+    {
+      name: 'review-time-off',
+      description: 'Review pending BambooHR time off requests and approve or deny them.',
+      content:
+        "# Review Time Off\n\nWork through pending time off requests in BambooHR.\n\n## Steps\n1. Run List Time Off Requests filtered to requested status for the date range.\n2. For each request, run Get Time Off Balances for the employee and List Who's Out for the same dates to check team coverage.\n3. Run Approve Time Off Request or Deny Time Off Request only when the decision is clear, and add a note explaining it.\n\n## Output\nA list of requests with employee, dates, balance, and the decision taken or recommended.",
+    },
+    {
+      name: 'record-job-change',
+      description: 'Record a promotion, transfer, or new manager in BambooHR.',
+      content:
+        '# Record Job Change\n\nAdd a job change to an employee in BambooHR.\n\n## Steps\n1. Find the employee with List Employees or Get Directory to get their internal employee ID.\n2. Run Get Table Rows on the jobInfo table to see their current job title, department, and manager.\n3. Run Create Table Row on the jobInfo table with the effective date and the new values.\n\n## Output\nConfirm the employee, the effective date, and the old and new values.',
+    },
+  ],
+} as const satisfies BlockMeta

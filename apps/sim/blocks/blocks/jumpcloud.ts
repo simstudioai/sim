@@ -1,5 +1,5 @@
 import { JumpCloudIcon } from '@/components/icons'
-import type { BlockConfig, SubBlockConfig } from '@/blocks/types'
+import type { BlockConfig, BlockMeta, SubBlockConfig } from '@/blocks/types'
 import { AuthMode, IntegrationType } from '@/blocks/types'
 import { blockFieldOrToolArg, mapperOperation, parseOptionalNumberInput } from '@/blocks/utils'
 
@@ -167,7 +167,6 @@ export const JumpCloudBlock: BlockConfig = {
   bgColor: '#FFFFFF',
   icon: JumpCloudIcon,
   authMode: AuthMode.OAuth,
-  preview: true,
   canvasPresentation: {
     defaultTitle: 'JumpCloud',
     sentences: {
@@ -934,3 +933,59 @@ export const JumpCloudBlock: BlockConfig = {
     },
   },
 }
+
+export const JumpCloudBlockMeta = {
+  tags: ['identity', 'automation'],
+  url: 'https://jumpcloud.com',
+  templates: [
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud new-hire provisioning',
+      prompt:
+        'Build a workflow triggered when an employee is created in BambooHR that creates the matching JumpCloud user, adds them to the user groups for their department, and emails IT a summary.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['bamboohr', 'gmail'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud offboarding',
+      prompt:
+        'Create a workflow that takes a departing employee email, suspends their JumpCloud user, removes them from their groups and devices, and posts the actions taken to the IT Slack channel.',
+      modules: ['agent', 'workflows'],
+      category: 'operations',
+      tags: ['hr', 'enterprise'],
+      alsoIntegrations: ['slack'],
+    },
+    {
+      icon: JumpCloudIcon,
+      title: 'JumpCloud group access review',
+      prompt:
+        'Build a scheduled quarterly workflow that lists JumpCloud user groups and their members, flags groups bound to sensitive applications, and writes the review to a compliance table.',
+      modules: ['scheduled', 'tables', 'agent', 'workflows'],
+      category: 'operations',
+      tags: ['legal', 'enterprise'],
+    },
+  ],
+  skills: [
+    {
+      name: 'offboard-user',
+      description: 'Suspend a JumpCloud user and remove their group and device access.',
+      content:
+        '# Offboard User\n\nRevoke access for a departing user in JumpCloud.\n\n## Steps\n1. Run Search Users to find the user and confirm them with Get User.\n2. Run Suspend User to block sign-in.\n3. Run List User Memberships and Remove User from Group for each group.\n4. Run List User Devices and Remove User from Device for each device.\n5. Only run Delete User when permanent removal is explicitly requested.\n\n## Output\nConfirm the user status, the groups and devices removed, and whether the user was deleted.',
+    },
+    {
+      name: 'unlock-and-reset-mfa',
+      description: 'Help a locked-out JumpCloud user by unlocking them and resetting MFA.',
+      content:
+        '# Unlock and Reset MFA\n\nRestore sign-in for a locked-out user.\n\n## Steps\n1. Run Search Users to find the user.\n2. Run Unlock User when the account is locked.\n3. Run Reset User MFA when they lost their authenticator.\n4. Run Expire User Password when their password must be changed at next sign-in.\n\n## Output\nConfirm each action taken on the user.',
+    },
+    {
+      name: 'review-sign-in-events',
+      description: 'Query JumpCloud events for one user to review recent sign-in activity.',
+      content:
+        '# Review Sign-In Events\n\nReview recent JumpCloud activity for one user.\n\n## Steps\n1. Run Search Users to confirm the username.\n2. Run Query Events for the time window, filtered to that user.\n3. Group the events by type, result, and source address, and call out failures.\n\n## Output\nA short timeline of events with any that need follow-up.',
+    },
+  ],
+} as const satisfies BlockMeta

@@ -59,6 +59,7 @@ export const bamboohrUploadEmployeeFileTool: InternalToolConfig<
     input: (params) => ({
       accessToken: params.accessToken,
       domain: params.domain,
+      credentialType: params.credentialType,
       employeeId: params.employeeId,
       fileCategoryId: params.fileCategoryId,
       file: params.file,

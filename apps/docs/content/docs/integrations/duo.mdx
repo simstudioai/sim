@@ -1,0 +1,1947 @@
+---
+title: Duo
+description: Confirm people with Duo, manage Duo users and devices, and read Duo logs
+integration:
+  type: "duo"
+  color: "#FFFFFF"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+## Use the block [#usage-instructions]
+
+Ask a person to confirm on their phone with Duo before a workflow continues, check passcodes, verify identities, manage Duo users, bypass codes, groups, phones, hardware tokens, security keys, and devices, read applications, policies, and administrators, and read sign-in, activity, and telephony logs.
+
+## Actions
+
+### Duo Send Push
+
+Ask a person to confirm on their phone with Duo, and wait for the answer. Continue only when verified is true. Needs an Auth API credential.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | No | Duo username or alias of the person. Provide this or userId |
+| `userId` | string | No | Duo user ID of the person. Provide this or username |
+| `factor` | string | No | push \(Duo Mobile\) or phone \(phone call\). Default: push |
+| `device` | string | No | Device ID from Check Sign-In \(default: auto, the first that fits\) |
+| `waitForResponse` | boolean | No | Wait up to a minute for the answer \(default: true\). When false, read the answer with Get Push Status |
+| `pushType` | string | No | Short text shown in the push in place of the default, such as Approve refund |
+| `pushInfo` | json | No | Details to show in the push, as an object of names and values |
+| `displayUsername` | string | No | Name shown in the push instead of the Duo username |
+| `ipAddress` | string | No | The person's IP address, for policies based on network or location |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `verified` | boolean | True only when the person really approved, or for an identity check, when Duo confirmed their identity. False for a denial, timeout, skip, or bypass |
+| `accepted` | boolean | Whether Duo accepted the passcode, which may have been a bypass code. Not proof that the person approved |
+| `checked` | boolean | Whether the passcode was checked |
+| `found` | boolean | Whether a user or an identity verification was found |
+| `prompted` | boolean | Whether Duo was asked to check the person |
+| `result` | string | Result from Duo |
+| `status` | string | Detail behind the result |
+| `statusMessage` | string | Readable detail from Duo |
+| `txid` | string | Push transaction ID, when not waiting |
+| `verificationCode` | string | Code the person types into Duo Mobile \(Verified Duo Push\) |
+| `devices` | json | Devices the person can use \(device, type, displayName, name, number, capabilities\) |
+| `enrollmentLinkSecret` | string | Enrollment link. Keep it private |
+| `accessCodeSecret` | string | Identity verification access code. Keep it private |
+| `pushId` | string | Verification push ID |
+| `confirmationCode` | string | Code shown in the verification push |
+| `users` | json | Users \(same fields as user\) |
+| `user` | json | User \(userId, username, email, realName, firstName, lastName, status, lockoutReason, isEnrolled, created, lastLogin, lastDirectorySync, directoryKey, notes, aliases, customAttributes, groups, phones, hardwareTokens, webauthnCredentials\) |
+| `results` | json | Outcome for each user \(userId, success, error\) |
+| `failedCount` | number | Users not sent to the trash |
+| `message` | string | Summary from Duo |
+| `enrollmentCodeSecret` | string | Enrollment code. Keep it private |
+| `directorySyncs` | json | Directory syncs \(directoryKey, name, type, paused, lastFullSyncResult, lastFullSyncTime\) |
+| `codes` | json | New bypass codes \(secret\). Keep them private |
+| `bypassCodes` | json | Bypass code details \(bypassCodeId, adminEmail, created, expiration, reuseCount, userId, username\) |
+| `bypassCodeId` | string | Deleted bypass code ID |
+| `groups` | json | Groups \(groupId, name, description, status\) |
+| `group` | json | Group \(groupId, name, description, status\) |
+| `members` | json | Group members \(userId, username\) |
+| `phones` | json | Phones \(same fields as phone\) |
+| `phone` | json | Phone \(phoneId, number, name, extension, type, platform, model, osVersion, appVersion, activated, capabilities, quarantined, tampered, screenLock, encrypted, lastSeen, users\) |
+| `activationLinkSecret` | string | Activation link. Keep it private |
+| `activationQrCodeSecret` | string | Activation QR code URL. Keep it private |
+| `installationUrl` | string | Link to install Duo Mobile |
+| `validSecs` | number | Seconds the link works |
+| `quarantined` | boolean | Whether the phone is quarantined |
+| `userId` | string | User ID |
+| `groupId` | string | Group ID |
+| `phoneId` | string | Phone ID |
+| `added` | boolean | Whether it was added |
+| `removed` | boolean | Whether it was removed |
+| `deleted` | boolean | Whether it was deleted |
+| `sent` | boolean | Whether the text was sent |
+| `token` | json | Hardware token \(tokenId, type, serial, users, admins\) |
+| `tokens` | json | Hardware tokens \(tokenId, type, serial, users, admins\) |
+| `resynced` | boolean | Whether the token was resynchronized |
+| `credentials` | json | Security keys \(webauthnKey, name, label, dateAdded, dateLastUsed, registeredAs, userVerificationCapable, backupEligible, user, adminId\) |
+| `authenticators` | json | Desktop authenticators \(dakey, deviceName, osFamily, duoDesktopVersion\) |
+| `endpoints` | json | Endpoints \(same fields as endpoint\) |
+| `endpoint` | json | Endpoint \(epkey, deviceName, username, email, type, model, osFamily, osVersion, osSoftwareStatus, trustedEndpoint, diskEncryptionStatus, firewallStatus, passwordStatus, duoDesktopVersion, lastUpdated, browsers, securityAgents\) |
+| `registeredDevices` | json | Registered devices \(compkey, deviceName, deviceOs, identifier, users\) |
+| `blocked` | json | Keys of the devices blocked |
+| `unblocked` | boolean | Whether the devices were unblocked |
+| `applications` | json | Applications \(same fields as application\) |
+| `application` | json | Application \(integrationKey, name, type, notes, userAccess, groupsAllowed, policyKey, sensitivityLevel, complianceRequirements, networksForApiAccess, selfServiceAllowed, permissions\) |
+| `policies` | json | Policies \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
+| `policy` | json | Policy \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
+| `sections` | json | Effective settings by section |
+| `sourcePolicies` | json | Policies combined \(policyKey, name, type\) |
+| `admins` | json | Administrators \(same fields as admin\) |
+| `admin` | json | Administrator \(adminId, name, email, phone, role, status, created, lastLogin, lastDirectorySync, passwordChangeRequired, restrictedByAdminUnits, adminUnits\) |
+| `edition` | string | Duo edition |
+| `userCount` | number | Users |
+| `userPendingDeletionCount` | number | Users in the trash |
+| `licensedUserCount` | number | User licenses |
+| `adminCount` | number | Administrators |
+| `integrationCount` | number | Applications |
+| `telephonyCreditsRemaining` | number | Telephony credits left |
+| `events` | json | Log events |
+| `inquiryId` | string | Identity verification ID |
+| `flowType` | string | web or mobile |
+| `expiresAt` | string | When the verification expires |
+| `updatedAt` | string | Last update |
+| `identifier` | string | Username the person entered at verify.duo.com \(web flow only\) |
+| `canceled` | boolean | Whether the verification was canceled |
+| `tokenId` | string | Hardware token ID |
+| `webauthnKey` | string | Security key ID |
+| `dakey` | string | Desktop authenticator key |
+| `nextOffset` | any | Next page: a number for lists, a string for logs, or null on the last page |
+| `totalObjects` | number | Total matching records |
+
+</ReferenceDetails>
+
+### Duo Get Push Status
+
+Check how a Duo push sent without waiting ended. Waits for the next update, so call it again while the result is waiting. Duo also reports an invalid parameter when nothing changed for a while, so try again before giving up. Needs an Auth API credential.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `txid` | string | Yes | Transaction ID from Send Push |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `result` | string | Result from Duo |
+| `status` | string | Detail from Duo, such as pushed, timeout, or fraud |
+| `statusMessage` | string | Readable detail from Duo |
+
+</ReferenceDetails>
+
+### Duo Verify Passcode
+
+Check a passcode a person gives you, from Duo Mobile, a hardware token, or a text. Duo also accepts a bypass code here and does not say which it was, so this shows the person has a working code, not that they approved anything. Needs an Auth API credential.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | No | Duo username or alias of the person. Provide this or userId |
+| `userId` | string | No | Duo user ID of the person. Provide this or username |
+| `passcodeSecret` | string | Yes | Passcode to check, as text so a leading zero is kept |
+| `ipAddress` | string | No | The person's IP address, for policies based on network or location |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `verified` | boolean | True only when the person really approved, or for an identity check, when Duo confirmed their identity. False for a denial, timeout, skip, or bypass |
+| `accepted` | boolean | Whether Duo accepted the passcode, which may have been a bypass code. Not proof that the person approved |
+| `checked` | boolean | Whether the passcode was checked |
+| `found` | boolean | Whether a user or an identity verification was found |
+| `prompted` | boolean | Whether Duo was asked to check the person |
+| `result` | string | Result from Duo |
+| `status` | string | Detail behind the result |
+| `statusMessage` | string | Readable detail from Duo |
+| `txid` | string | Push transaction ID, when not waiting |
+| `verificationCode` | string | Code the person types into Duo Mobile \(Verified Duo Push\) |
+| `devices` | json | Devices the person can use \(device, type, displayName, name, number, capabilities\) |
+| `enrollmentLinkSecret` | string | Enrollment link. Keep it private |
+| `accessCodeSecret` | string | Identity verification access code. Keep it private |
+| `pushId` | string | Verification push ID |
+| `confirmationCode` | string | Code shown in the verification push |
+| `users` | json | Users \(same fields as user\) |
+| `user` | json | User \(userId, username, email, realName, firstName, lastName, status, lockoutReason, isEnrolled, created, lastLogin, lastDirectorySync, directoryKey, notes, aliases, customAttributes, groups, phones, hardwareTokens, webauthnCredentials\) |
+| `results` | json | Outcome for each user \(userId, success, error\) |
+| `failedCount` | number | Users not sent to the trash |
+| `message` | string | Summary from Duo |
+| `enrollmentCodeSecret` | string | Enrollment code. Keep it private |
+| `directorySyncs` | json | Directory syncs \(directoryKey, name, type, paused, lastFullSyncResult, lastFullSyncTime\) |
+| `codes` | json | New bypass codes \(secret\). Keep them private |
+| `bypassCodes` | json | Bypass code details \(bypassCodeId, adminEmail, created, expiration, reuseCount, userId, username\) |
+| `bypassCodeId` | string | Deleted bypass code ID |
+| `groups` | json | Groups \(groupId, name, description, status\) |
+| `group` | json | Group \(groupId, name, description, status\) |
+| `members` | json | Group members \(userId, username\) |
+| `phones` | json | Phones \(same fields as phone\) |
+| `phone` | json | Phone \(phoneId, number, name, extension, type, platform, model, osVersion, appVersion, activated, capabilities, quarantined, tampered, screenLock, encrypted, lastSeen, users\) |
+| `activationLinkSecret` | string | Activation link. Keep it private |
+| `activationQrCodeSecret` | string | Activation QR code URL. Keep it private |
+| `installationUrl` | string | Link to install Duo Mobile |
+| `validSecs` | number | Seconds the link works |
+| `quarantined` | boolean | Whether the phone is quarantined |
+| `userId` | string | User ID |
+| `groupId` | string | Group ID |
+| `phoneId` | string | Phone ID |
+| `added` | boolean | Whether it was added |
+| `removed` | boolean | Whether it was removed |
+| `deleted` | boolean | Whether it was deleted |
+| `sent` | boolean | Whether the text was sent |
+| `token` | json | Hardware token \(tokenId, type, serial, users, admins\) |
+| `tokens` | json | Hardware tokens \(tokenId, type, serial, users, admins\) |
+| `resynced` | boolean | Whether the token was resynchronized |
+| `credentials` | json | Security keys \(webauthnKey, name, label, dateAdded, dateLastUsed, registeredAs, userVerificationCapable, backupEligible, user, adminId\) |
+| `authenticators` | json | Desktop authenticators \(dakey, deviceName, osFamily, duoDesktopVersion\) |
+| `endpoints` | json | Endpoints \(same fields as endpoint\) |
+| `endpoint` | json | Endpoint \(epkey, deviceName, username, email, type, model, osFamily, osVersion, osSoftwareStatus, trustedEndpoint, diskEncryptionStatus, firewallStatus, passwordStatus, duoDesktopVersion, lastUpdated, browsers, securityAgents\) |
+| `registeredDevices` | json | Registered devices \(compkey, deviceName, deviceOs, identifier, users\) |
+| `blocked` | json | Keys of the devices blocked |
+| `unblocked` | boolean | Whether the devices were unblocked |
+| `applications` | json | Applications \(same fields as application\) |
+| `application` | json | Application \(integrationKey, name, type, notes, userAccess, groupsAllowed, policyKey, sensitivityLevel, complianceRequirements, networksForApiAccess, selfServiceAllowed, permissions\) |
+| `policies` | json | Policies \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
+| `policy` | json | Policy \(policyKey, name, isGlobal, appliesTo, sections, createdAt, updatedAt\) |
+| `sections` | json | Effective settings by section |
+| `sourcePolicies` | json | Policies combined \(policyKey, name, type\) |
+| `admins` | json | Administrators \(same fields as admin\) |
+| `admin` | json | Administrator \(adminId, name, email, phone, role, status, created, lastLogin, lastDirectorySync, passwordChangeRequired, restrictedByAdminUnits, adminUnits\) |
+| `edition` | string | Duo edition |
+| `userCount` | number | Users |
+| `userPendingDeletionCount` | number | Users in the trash |
+| `licensedUserCount` | number | User licenses |
+| `adminCount` | number | Administrators |
+| `integrationCount` | number | Applications |
+| `telephonyCreditsRemaining` | number | Telephony credits left |
+| `events` | json | Log events |
+| `inquiryId` | string | Identity verification ID |
+| `flowType` | string | web or mobile |
+| `expiresAt` | string | When the verification expires |
+| `updatedAt` | string | Last update |
+| `identifier` | string | Username the person entered at verify.duo.com \(web flow only\) |
+| `canceled` | boolean | Whether the verification was canceled |
+| `tokenId` | string | Hardware token ID |
+| `webauthnKey` | string | Security key ID |
+| `dakey` | string | Desktop authenticator key |
+| `nextOffset` | any | Next page: a number for lists, a string for logs, or null on the last page |
+| `totalObjects` | number | Total matching records |
+
+</ReferenceDetails>
+
+### Duo Check Sign-In
+
+Check whether Duo would ask a person to confirm, let them straight in, refuse, or make them enroll, and list the devices they could use. Does not prompt them. Needs an Auth API credential.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | No | Duo username or alias of the person. Provide this or userId |
+| `userId` | string | No | Duo user ID of the person. Provide this or username |
+| `ipAddress` | string | No | The person's IP address, for policies based on network or location |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `result` | string | auth \(Duo would ask them\), allow \(signs in without being asked\), deny, or enroll |
+| `statusMessage` | string | Readable detail from Duo |
+| `devices` | array | Devices the person can use, when the result is auth |
+|   ↳ `device` | string | Device ID |
+|   ↳ `type` | string | phone or token |
+|   ↳ `displayName` | string | Name to show |
+|   ↳ `name` | string | Label |
+|   ↳ `number` | string | Number with most digits hidden |
+|   ↳ `capabilities` | array | What it can do: auto, push, sms, phone, mobile_otp |
+| `enrollmentLinkSecret` | string | Link to enroll, valid for five minutes, when the result is enroll. Anyone with it can enroll as this person |
+
+</ReferenceDetails>
+
+### Duo Send Verification Push
+
+Send a help-desk verification push to one of a user's phones. The push shows the returned code so the person can match it. Needs an Admin API credential.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `pushId` | string | Push ID, readable for 120 seconds |
+| `confirmationCode` | string | Code shown in the push |
+
+</ReferenceDetails>
+
+### Duo Get Verification Push
+
+Read the answer to a verification push. Duo keeps it for 120 seconds after sending, then reports it as not found.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `pushId` | string | Yes | Push ID from Send Verification Push |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `result` | string | Result from Duo |
+| `pushId` | string | Push ID |
+
+</ReferenceDetails>
+
+### Duo List Users
+
+List every Duo user, a page at a time. To look one person up, use Find User.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 300 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `users` | array | Users |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Find User
+
+Find one Duo user by username, alias, or email.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | No | Username or alias. Provide this or email |
+| `email` | string | No | Email address. Provide this or username |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `found` | boolean | Whether a user matched |
+| `user` | object | The user, or null when none matched |
+
+</ReferenceDetails>
+
+### Duo Get User
+
+Get one Duo user with their groups, phones, and authenticators.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The user |
+
+</ReferenceDetails>
+
+### Duo Create User
+
+Create a Duo user. This does not enroll a device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | Username |
+| `email` | string | No | Email address |
+| `realname` | string | No | Display name |
+| `firstname` | string | No | First name |
+| `lastname` | string | No | Last name |
+| `notes` | string | No | Notes shown in the Duo Admin Panel |
+| `alias1` | string | No | First username alias |
+| `alias2` | string | No | Second username alias |
+| `alias3` | string | No | Third username alias |
+| `alias4` | string | No | Fourth username alias |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The user |
+
+</ReferenceDetails>
+
+### Duo Update User
+
+Change a Duo user. Fields left blank keep their value. Setting status to bypass turns MFA off for them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `newUsername` | string | No | New username, to rename them |
+| `email` | string | No | Email address |
+| `realname` | string | No | Display name |
+| `firstname` | string | No | First name |
+| `lastname` | string | No | Last name |
+| `status` | string | No | active \(must do MFA\), bypass \(signs in WITHOUT MFA\), disabled \(cannot sign in\), or locked out. Duo refuses disabled for users synced from Active Directory or Entra ID, and active for users their directory sync disabled: disable those in the directory, or delete them in Duo |
+| `notes` | string | No | Notes shown in the Duo Admin Panel |
+| `alias1` | string | No | First username alias |
+| `alias2` | string | No | Second username alias |
+| `alias3` | string | No | Third username alias |
+| `alias4` | string | No | Fourth username alias |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `user` | object | The user |
+
+</ReferenceDetails>
+
+### Duo Send Users to Trash
+
+Send up to 100 users to the trash. They can be restored for seven days, then are deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userIds` | json | Yes | Array of up to 100 Duo user IDs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Summary from Duo, when it sends one instead of results |
+| `results` | array | Outcome for each user |
+|   ↳ `userId` | string | User ID |
+|   ↳ `success` | boolean | Whether this user was sent to the trash |
+|   ↳ `error` | string | Why not |
+| `failedCount` | number | Users not sent to the trash, or null when Duo sent only a summary |
+
+</ReferenceDetails>
+
+### Duo Restore Users
+
+Restore up to 100 users from the trash. If one fails, none are restored. They stay disabled until Update User makes them active.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userIds` | json | Yes | Array of up to 100 Duo user IDs |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Summary from Duo |
+
+</ReferenceDetails>
+
+### Duo Delete User
+
+Permanently delete a Duo user at once, with no way back. Prefer Send Users to Trash, which can be undone for seven days.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the user was deleted or did not exist |
+| `userId` | string | User ID |
+
+</ReferenceDetails>
+
+### Duo Enroll User
+
+Create a user and email them a link to enroll their first device.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `username` | string | Yes | Username |
+| `email` | string | Yes | Email address the enrollment link goes to |
+| `validSecs` | number | No | Seconds the link works, up to 2592000 \(30 days\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `enrollmentCodeSecret` | string | Enrollment code. Anyone with it can enroll as this person |
+
+</ReferenceDetails>
+
+### Duo List Directory Syncs
+
+List the external directories that sync users into Duo.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `directorySyncs` | array | Directory syncs |
+|   ↳ `directoryKey` | string | Directory key |
+|   ↳ `name` | string | Name |
+|   ↳ `type` | string | activedirectory, azure, google, or openldap |
+|   ↳ `paused` | boolean | Whether syncing is paused |
+|   ↳ `lastFullSyncResult` | string | completed or failed |
+|   ↳ `lastFullSyncTime` | string | Last full sync time |
+
+</ReferenceDetails>
+
+### Duo Sync User
+
+Sync one user from an external directory now, which can create, update, or mark them for deletion.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `directoryKey` | string | Yes | Directory key from List Directory Syncs |
+| `username` | string | Yes | Username in the source directory |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `message` | string | Summary from Duo |
+| `user` | object | The user |
+
+</ReferenceDetails>
+
+### Duo Create Bypass Codes
+
+Create codes that let a user sign in without their phone. Each code is as good as their MFA, so send it straight to the person. By default makes one code that works once within an hour and keeps existing codes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `count` | number | No | How many codes, 1 to 10 \(default: 1\) |
+| `validSecs` | number | No | Seconds the codes work \(default: 3600\) |
+| `reuseCount` | number | No | How many times each code works \(default: 1\) |
+| `replaceExisting` | boolean | No | Delete the user's existing codes first \(default: false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `codes` | array | The new codes. Hidden in run logs, but readable by later blocks and by an agent |
+|   ↳ `secret` | string | A bypass code |
+
+</ReferenceDetails>
+
+### Duo List Bypass Codes
+
+List when everyone's bypass codes were made and expire. Never returns the codes themselves.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `bypassCodes` | array | Bypass code details, without the codes |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List User Bypass Codes
+
+List when one user's bypass codes were made and expire. Never returns the codes themselves.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `bypassCodes` | array | Bypass code details, without the codes |
+|   ↳ `bypassCodeId` | string | Bypass code ID |
+|   ↳ `adminEmail` | string | Admin who created it |
+|   ↳ `created` | number | Created \(Unix seconds\) |
+|   ↳ `expiration` | number | Expires \(Unix seconds\), or null when it never does |
+|   ↳ `reuseCount` | number | Uses left, or null when unlimited |
+|   ↳ `userId` | string | User ID, when listing every user |
+|   ↳ `username` | string | Username, when listing every user |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Delete Bypass Code
+
+Delete one bypass code so it stops working.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `bypassCodeId` | string | Yes | Bypass code ID from List Bypass Codes |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the code was deleted |
+| `bypassCodeId` | string | Bypass code ID |
+
+</ReferenceDetails>
+
+### Duo List Groups
+
+List Duo groups.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 100 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Groups |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List User Groups
+
+List the groups a user belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `groups` | array | Groups |
+|   ↳ `groupId` | string | Group ID |
+|   ↳ `name` | string | Group name |
+|   ↳ `description` | string | Group description |
+|   ↳ `status` | string | Sign-in status of every member: Active, Bypass, or Disabled \(casing varies\) |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List Group Members
+
+List the users in a group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Duo group ID, starting with DG |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `members` | array | Members |
+|   ↳ `userId` | string | User ID |
+|   ↳ `username` | string | Username |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Create Group
+
+Create a Duo group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `name` | string | Yes | Group name |
+| `description` | string | No | Group description |
+| `groupStatus` | string | No | Sign-in status for every member: Active \(must do MFA\), Bypass \(signs in WITHOUT MFA\), or Disabled \(cannot sign in\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `group` | object | The group |
+
+</ReferenceDetails>
+
+### Duo Update Group
+
+Change a Duo group. Its status applies to every member: Bypass turns MFA off for all of them.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Duo group ID, starting with DG |
+| `name` | string | No | New group name |
+| `description` | string | No | New description |
+| `groupStatus` | string | No | Sign-in status for every member: Active \(must do MFA\), Bypass \(signs in WITHOUT MFA\), or Disabled \(cannot sign in\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `group` | object | The group |
+
+</ReferenceDetails>
+
+### Duo Delete Group
+
+Delete a Duo group. Its members stay in Duo.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `groupId` | string | Yes | Duo group ID, starting with DG |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the group was deleted or did not exist |
+| `groupId` | string | Group ID |
+
+</ReferenceDetails>
+
+### Duo Add User to Group
+
+Add a user to a group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `groupId` | string | Yes | Duo group ID, starting with DG |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `added` | boolean | Whether the user was added |
+| `userId` | string | User ID |
+| `groupId` | string | Group ID |
+
+</ReferenceDetails>
+
+### Duo Remove User from Group
+
+Remove a user from a group.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `groupId` | string | Yes | Duo group ID, starting with DG |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `removed` | boolean | Whether the user is no longer in the group |
+| `userId` | string | User ID |
+| `groupId` | string | Group ID |
+
+</ReferenceDetails>
+
+### Duo List Phones
+
+List every phone in Duo, a page at a time.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phones` | array | Phones |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List User Phones
+
+List one user's phones.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phones` | array | Phones |
+|   ↳ `phoneId` | string | Phone ID |
+|   ↳ `number` | string | Phone number |
+|   ↳ `name` | string | Label |
+|   ↳ `extension` | string | Extension |
+|   ↳ `type` | string | Unknown, Mobile, or Landline |
+|   ↳ `platform` | string | Phone platform |
+|   ↳ `model` | string | Phone model |
+|   ↳ `osVersion` | string | Operating system version |
+|   ↳ `appVersion` | string | Duo Mobile version |
+|   ↳ `activated` | boolean | Whether Duo Mobile is activated |
+|   ↳ `capabilities` | array | What the phone can do: auto, push, sms, phone, mobile_otp |
+|   ↳ `quarantined` | boolean | Whether it is quarantined |
+|   ↳ `tampered` | string | Whether it is jailbroken or rooted |
+|   ↳ `screenLock` | string | Screen lock state |
+|   ↳ `encrypted` | string | Encryption state |
+|   ↳ `lastSeen` | string | When Duo Mobile last made contact |
+|   ↳ `users` | array | People who use the phone |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Phone
+
+Get one phone, with the users it belongs to.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phone` | object | The phone |
+
+</ReferenceDetails>
+
+### Duo Create Phone
+
+Create a phone. Add it to a user with Add Phone to User.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `number` | string | No | Phone number in E.164 format, such as +17345551212. Without a plus sign Duo assumes the US |
+| `name` | string | No | Label for the phone |
+| `extension` | string | No | Extension |
+| `phoneType` | string | No | unknown, mobile, or landline |
+| `platform` | string | No | Phone platform, such as Apple iOS, Google Android, or Generic Smartphone |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phone` | object | The phone |
+
+</ReferenceDetails>
+
+### Duo Update Phone
+
+Change a phone. Fields left blank keep their value.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+| `number` | string | No | Phone number in E.164 format, such as +17345551212. Without a plus sign Duo assumes the US |
+| `name` | string | No | Label for the phone |
+| `extension` | string | No | Extension |
+| `phoneType` | string | No | unknown, mobile, or landline |
+| `platform` | string | No | Phone platform, such as Apple iOS, Google Android, or Generic Smartphone |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phone` | object | The phone |
+
+</ReferenceDetails>
+
+### Duo Delete Phone
+
+Delete a phone from Duo for everyone who uses it.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the phone was deleted or did not exist |
+| `phoneId` | string | Phone ID |
+
+</ReferenceDetails>
+
+### Duo Add Phone to User
+
+Let a user sign in with a phone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `added` | boolean | Whether the phone was added |
+| `userId` | string | User ID |
+| `phoneId` | string | Phone ID |
+
+</ReferenceDetails>
+
+### Duo Remove Phone from User
+
+Stop a user signing in with a phone. The phone itself stays in Duo.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `removed` | boolean | Whether the phone is no longer theirs |
+| `userId` | string | User ID |
+| `phoneId` | string | Phone ID |
+
+</ReferenceDetails>
+
+### Duo Create Activation Link
+
+Create a link and QR code that activate Duo Mobile on a phone. Whoever opens it can approve sign-ins for that phone's user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+| `validSecs` | number | No | Seconds the link works \(default: 86400, one day\) |
+| `install` | boolean | No | Also include a link to install Duo Mobile \(default: false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `activationLinkSecret` | string | Activation link. Hidden in run logs, but readable by later blocks and by an agent |
+| `activationQrCodeSecret` | string | URL of a QR code with the same activation |
+| `installationUrl` | string | Link to install Duo Mobile, when requested |
+| `validSecs` | number | Seconds the link works |
+
+</ReferenceDetails>
+
+### Duo Text Activation Link
+
+Text a Duo Mobile activation link to a phone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+| `validSecs` | number | No | Seconds the link works \(default: 86400, one day\) |
+| `install` | boolean | No | Also text a link to install Duo Mobile first \(default: false\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sent` | boolean | Whether the text was sent |
+| `validSecs` | number | Seconds the link works |
+
+</ReferenceDetails>
+
+### Duo Text Passcodes
+
+Text a new batch of passcodes to a phone.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sent` | boolean | Whether the passcodes were sent |
+| `phoneId` | string | Phone ID |
+
+</ReferenceDetails>
+
+### Duo Quarantine Phone
+
+Block a phone from being used to sign in, or restore it. Needs Duo Advantage or Premier.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `phoneId` | string | Yes | Duo phone ID, starting with DP |
+| `quarantined` | boolean | Yes | True to block the phone, false to restore it |
+| `reason` | string | No | Reason, up to 1024 characters |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `phoneId` | string | Phone ID |
+| `quarantined` | boolean | Whether the phone is now blocked |
+
+</ReferenceDetails>
+
+### Duo List Hardware Tokens
+
+List hardware tokens, or find one by type and serial number.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tokenType` | string | No | h6, h8, yk, or d1. Give it with the serial number to find one token |
+| `serial` | string | No | Serial number. Give it with the token type to find one token |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tokens` | array | Hardware tokens |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List User Hardware Tokens
+
+List one user's hardware tokens.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `tokens` | array | Hardware tokens |
+|   ↳ `tokenId` | string | Hardware token ID |
+|   ↳ `type` | string | h6 \(HOTP-6\), h8 \(HOTP-8\), yk \(YubiKey AES\), or d1 \(Duo-D100\) |
+|   ↳ `serial` | string | Serial number |
+|   ↳ `users` | array | Users of the token, when listing every token |
+|     ↳ `userId` | string | User ID |
+|     ↳ `username` | string | Username |
+|     ↳ `email` | string | Email |
+|   ↳ `admins` | array | Administrators of the token, when listing every token |
+|     ↳ `adminId` | string | Administrator ID |
+|     ↳ `name` | string | Name |
+|     ↳ `email` | string | Email |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Hardware Token
+
+Get one hardware token with its users.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tokenId` | string | Yes | Hardware token ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `token` | object | The hardware token |
+
+</ReferenceDetails>
+
+### Duo Create Hardware Token
+
+Import an OTP hardware token. HOTP tokens need their secret; YubiKeys need their private ID and AES key.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tokenType` | string | Yes | h6 \(HOTP-6\), h8 \(HOTP-8\), or yk \(YubiKey AES\) |
+| `serial` | string | Yes | Serial number, up to 128 characters |
+| `hotpSecret` | string | No | HOTP secret, for h6 and h8 tokens |
+| `counter` | number | No | Starting HOTP counter, for h6 and h8 tokens \(default: 0\) |
+| `privateIdSecret` | string | No | 12-character hex private ID, for YubiKeys |
+| `aesKeySecret` | string | No | 32-character hex AES key, for YubiKeys |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `token` | object | The hardware token |
+
+</ReferenceDetails>
+
+### Duo Delete Hardware Token
+
+Delete a hardware token for everyone who uses it. Duo-supplied D-100 tokens cannot be deleted.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tokenId` | string | Yes | Hardware token ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the token was deleted or did not exist |
+| `tokenId` | string | Hardware token ID |
+
+</ReferenceDetails>
+
+### Duo Resync Hardware Token
+
+Resynchronize an HOTP or D-100 token from three codes it shows in a row.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `tokenId` | string | Yes | Hardware token ID |
+| `code1` | string | Yes | First code |
+| `code2` | string | Yes | Second code |
+| `code3` | string | Yes | Third code |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `resynced` | boolean | Whether the token was resynchronized |
+| `tokenId` | string | Hardware token ID |
+
+</ReferenceDetails>
+
+### Duo Add Hardware Token to User
+
+Let a user sign in with a hardware token.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `tokenId` | string | Yes | Hardware token ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `added` | boolean | Whether the token was added |
+| `userId` | string | User ID |
+| `tokenId` | string | Hardware token ID |
+
+</ReferenceDetails>
+
+### Duo Remove Hardware Token from User
+
+Stop a user signing in with a hardware token. The token stays in Duo.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `tokenId` | string | Yes | Hardware token ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `removed` | boolean | Whether the token is no longer theirs |
+| `userId` | string | User ID |
+| `tokenId` | string | Hardware token ID |
+
+</ReferenceDetails>
+
+### Duo List Security Keys
+
+List every security key, passkey, and platform authenticator registered in Duo.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `credentials` | array | Security keys and passkeys |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo List User Security Keys
+
+List one user's security keys, passkeys, and platform authenticators.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `credentials` | array | Security keys and passkeys |
+|   ↳ `webauthnKey` | string | Credential key, used to delete it |
+|   ↳ `name` | string | Label |
+|   ↳ `label` | string | Kind of authenticator, such as Windows Hello |
+|   ↳ `dateAdded` | number | Registered \(Unix seconds\) |
+|   ↳ `dateLastUsed` | number | Last used \(Unix seconds\) |
+
+</ReferenceDetails>
+
+### Duo Delete Security Key
+
+Remove a security key or passkey so it can no longer be used to sign in.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `webauthnKey` | string | Yes | Credential key from a List Security Keys operation |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the credential was deleted |
+| `webauthnKey` | string | Credential key |
+
+</ReferenceDetails>
+
+### Duo List User Desktop Authenticators
+
+List the computers where a user signs in with Duo Desktop.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `authenticators` | array | Desktop authenticators |
+|   ↳ `dakey` | string | Authenticator key, used to delete it |
+|   ↳ `deviceName` | string | Hostname |
+|   ↳ `osFamily` | string | Operating system |
+|   ↳ `duoDesktopVersion` | string | Duo Desktop version |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Delete Desktop Authenticator
+
+Remove a Duo Desktop authenticator from a user.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `dakey` | string | Yes | Authenticator key from List User Desktop Authenticators |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `deleted` | boolean | Whether the authenticator was deleted |
+| `dakey` | string | Authenticator key |
+
+</ReferenceDetails>
+
+### Duo List Endpoints
+
+List the computers and phones that have accessed Duo-protected applications, with their health. Needs Duo Advantage or Premier.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `endpoints` | array | Endpoints |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Endpoint
+
+Get one endpoint and its health. Needs Duo Advantage or Premier.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `epkey` | string | Yes | Endpoint key, from List Endpoints or an authentication log |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `endpoint` | object | The endpoint |
+
+</ReferenceDetails>
+
+### Duo List Registered Devices
+
+List computers registered through Duo Desktop.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `registeredDevices` | array | Registered devices |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Block Devices
+
+Block registered devices from every application whose policy requires device registration.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `compkeys` | json | Yes | Array of device keys \(compkey\) from List Registered Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `blocked` | array | Keys of the devices blocked |
+
+</ReferenceDetails>
+
+### Duo Unblock Devices
+
+Unblock registered devices. They keep their registration.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `compkeys` | json | Yes | Array of device keys \(compkey\) from List Registered Devices |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `unblocked` | boolean | Whether the devices were unblocked |
+
+</ReferenceDetails>
+
+### Duo List Applications
+
+List the applications protected by Duo and their settings. Secret keys are never returned.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `applications` | array | Applications |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Application
+
+Get one application's settings. Its secret key is never returned. Needs Grant applications.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `integrationKey` | string | Yes | Integration key of the application |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `application` | object | The application |
+
+</ReferenceDetails>
+
+### Duo List Policies
+
+List every policy with its settings.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 100 \(default: 50\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policies` | array | Policies |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Policy
+
+Get one policy with its settings. Use global for the global policy.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `policyKey` | string | Yes | Policy key, or global |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `policy` | object | The policy |
+
+</ReferenceDetails>
+
+### Duo Get Effective Policy
+
+Work out the settings that apply when one user signs in to one application, and which policy each comes from.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `integrationKey` | string | Yes | Integration key of the application |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `sections` | json | Settings by section, each with source_policy_key naming the policy it came from |
+| `sourcePolicies` | array | Policies combined, highest precedence first |
+|   ↳ `policyKey` | string | Policy key |
+|   ↳ `name` | string | Name |
+|   ↳ `type` | string | global, application, or group |
+
+</ReferenceDetails>
+
+### Duo List Administrators
+
+List Duo administrators. Activation links are never returned.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `limit` | number | No | Records per page, 1 to 500 \(default: 100\) |
+| `offset` | number | No | Offset to start from, taken from nextOffset of the previous page |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `admins` | array | Administrators |
+| `nextOffset` | number | Offset of the next page, or null on the last page |
+| `totalObjects` | number | Total matching records, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Administrator
+
+Get one Duo administrator. Activation links are never returned.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `adminId` | string | Yes | Administrator ID |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `admin` | object | The administrator |
+
+</ReferenceDetails>
+
+### Duo Get Account Summary
+
+Get counts of users, administrators, applications, and telephony credits, and the edition.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `edition` | string | Edition, including trials |
+| `userCount` | number | Users |
+| `userPendingDeletionCount` | number | Users in the trash |
+| `licensedUserCount` | number | User licenses \(0 on Duo Free\) |
+| `adminCount` | number | Administrators |
+| `integrationCount` | number | Applications |
+| `telephonyCreditsRemaining` | number | Telephony credits left |
+
+</ReferenceDetails>
+
+### Duo Get Authentication Logs
+
+Read sign-in and enrollment events, optionally for certain users or applications. Duo allows two requests a minute per account and holds back the last two minutes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `mintime` | string | Yes | Start of the window: an ISO date, or Unix time in seconds or milliseconds |
+| `maxtime` | string | Yes | End of the window, after the start |
+| `limit` | number | No | Events per page, 1 to 1000 \(default: 100\) |
+| `nextOffset` | string | No | nextOffset from the previous page |
+| `sort` | string | No | ts:desc \(newest first\) or ts:asc \(oldest first\). Duo picks when blank |
+| `users` | json | No | User IDs to include, as an array |
+| `applications` | json | No | Integration keys to include, as an array |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events |
+| `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
+| `totalObjects` | number | Total matching events, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Activity Logs
+
+Read what administrators and users changed in Duo, such as bypass codes made or users deleted. Duo allows two requests a minute per account and holds back the last two minutes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `mintime` | string | Yes | Start of the window: an ISO date, or Unix time in seconds or milliseconds |
+| `maxtime` | string | Yes | End of the window, after the start |
+| `limit` | number | No | Events per page, 1 to 1000 \(default: 100\) |
+| `nextOffset` | string | No | nextOffset from the previous page |
+| `sort` | string | No | ts:desc \(newest first\) or ts:asc \(oldest first\). Duo picks when blank |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events |
+| `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
+| `totalObjects` | number | Total matching events, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Get Telephony Logs
+
+Read the texts and phone calls Duo sent, and the credits they used. Duo allows two requests a minute per account and holds back the last two minutes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `mintime` | string | Yes | Start of the window: an ISO date, or Unix time in seconds or milliseconds |
+| `maxtime` | string | Yes | End of the window, after the start |
+| `limit` | number | No | Events per page, 1 to 1000 \(default: 100\) |
+| `nextOffset` | string | No | nextOffset from the previous page |
+| `sort` | string | No | ts:desc \(newest first\) or ts:asc \(oldest first\). Duo picks when blank |
+| `logUsername` | string | No | Only events for this exact username |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `events` | array | Events |
+| `nextOffset` | string | Pass as Next Offset to read the next page, or null on the last page |
+| `totalObjects` | number | Total matching events, when Duo reports it |
+
+</ReferenceDetails>
+
+### Duo Start Identity Verification
+
+Ask a user to prove their identity with a government ID through Persona, in Duo Mobile. Needs identity verification set up in Duo and Duo Mobile 4.123 or later. Check the result with Get Identity Verification. For a user without an eligible Duo Mobile device, use Start Identity Verification with Code.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `inquiryId` | string | Verification \(Persona inquiry\) ID |
+| `verified` | boolean | True only when Duo reports the person's identity confirmed |
+| `status` | string | created, started, expired, verified, failed, or unknown |
+| `flowType` | string | web or mobile |
+| `expiresAt` | string | When it expires |
+| `updatedAt` | string | Last update |
+
+</ReferenceDetails>
+
+### Duo Start Identity Verification with Code
+
+Create an access code a user enters at verify.duo.com to prove their identity with a government ID through Persona, in a browser. Works without Duo Mobile. Give the code only to that user; it expires after five minutes. Needs identity verification set up in Duo. Check the result with Get Identity Verification.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `inquiryId` | string | Verification \(Persona inquiry\) ID |
+| `verified` | boolean | True only when Duo reports the person's identity confirmed |
+| `status` | string | created, started, expired, verified, failed, or unknown |
+| `flowType` | string | web or mobile |
+| `expiresAt` | string | When it expires |
+| `updatedAt` | string | Last update |
+| `accessCodeSecret` | string | Code the user enters at verify.duo.com. Hidden in run logs, but readable by later blocks and by an agent |
+
+</ReferenceDetails>
+
+### Duo Get Identity Verification
+
+Check a user's latest identity verification. found is false when they have none, or when it is not the one named.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `inquiryId` | string | No | Only count this verification, from Start Identity Verification |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `found` | boolean | Whether they have a recent verification |
+| `inquiryId` | string | Verification \(Persona inquiry\) ID |
+| `verified` | boolean | True only when Duo reports the person's identity confirmed |
+| `status` | string | created, started, expired, verified, failed, or unknown |
+| `flowType` | string | web or mobile |
+| `expiresAt` | string | When it expires |
+| `updatedAt` | string | Last update |
+| `identifier` | string | Username the person entered at verify.duo.com \(web flow only\) |
+
+</ReferenceDetails>
+
+### Duo Cancel Identity Verification
+
+Cancel an identity verification in progress.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `userId` | string | Yes | Duo user ID, starting with DU |
+| `inquiryId` | string | Yes | Inquiry ID from Start or Get Identity Verification |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `canceled` | boolean | Whether it was canceled |
+| `userId` | string | User ID |
+| `inquiryId` | string | Inquiry ID |
+
+</ReferenceDetails>
+
+
