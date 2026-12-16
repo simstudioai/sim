@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { splitMemoryTopics } from '@/lib/glean/memory-topics'
+import { splitMemoryTopics } from '@/lib/glean/readers/memory-topics'
 
 const split = (content: string) => splitMemoryTopics(content).map(({ name, text }) => [name, text])
 const keys = (content: string) => splitMemoryTopics(content).map(({ key }) => key)
@@ -27,7 +27,6 @@ describe('splitMemoryTopics', () => {
     ['a topic without a name', '** **. You like tea.'],
   ])('never guesses: %s stays one memory', (_, content) => {
     expect(split(content)).toEqual([[null, content]])
-    expect(keys(content)).toEqual(['whole'])
   })
 
   it('takes a topic for the same one however it is written, and joins its text in order', () => {
@@ -37,7 +36,12 @@ describe('splitMemoryTopics', () => {
     expect(topic).toMatchObject({ name: 'Work  Hours', text: 'One.\nTwo.' })
     expect(others).toHaveLength(1)
     expect(keys('**Café**. A.')).toEqual(keys('**CAFÉ**. B.'))
-    expect(keys('**Intro**. A.')).not.toEqual(['intro'])
+    expect(keys('**Text**. A.')).not.toEqual(keys('A.'))
+  })
+
+  it('knows text under no topic again once the first topic is added after it', () => {
+    const [before] = keys('You like tea.')
+    expect(keys('You like tea.\n**Work**. At 8.')[0]).toBe(before)
   })
 
   it('keeps emoji and other scripts, and a topic without text', () => {

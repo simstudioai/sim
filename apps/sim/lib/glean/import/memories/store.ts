@@ -1,6 +1,7 @@
 import { createLogger } from '@sim/logger'
 import { sha256Hex } from '@sim/security/hash'
 import { describeError } from '@sim/utils/errors'
+import { stripTrailingSlashes, truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
@@ -25,6 +26,8 @@ const logger = createLogger('GleanMemoryStore')
 
 /** Where the IDs of imported memories come from. Changing it would make every one a new memory. */
 const RECORD_NAMESPACE = '5f3c1d0e-8a44-4c56-9d7a-3f0b6a1e2c97'
+
+const DETAIL_MAX_LENGTH = 480
 
 const refusalSchema = z.object({ code: MemoryImportRefusal.optional().catch(undefined) })
 const issuesSchema = z.object({ issues: z.array(z.string()).min(1) })
@@ -61,9 +64,9 @@ async function answerOf(response: Response): Promise<RemoteAnswer> {
     switch (data?.outcome) {
       case 'saved':
       case 'unchanged':
-        return revision ? { outcome: 'saved', revision } : { outcome: 'unanswered' }
       case 'kept_sim_version':
-        return revision ? { outcome: 'kept', revision } : { outcome: 'unanswered' }
+        if (!revision) return { outcome: 'unanswered' }
+        return { outcome: data.outcome === 'kept_sim_version' ? 'kept' : 'saved', revision }
       case 'removed':
       case 'deleted':
         return { outcome: data.outcome }
@@ -84,7 +87,8 @@ async function answerOf(response: Response): Promise<RemoteAnswer> {
   if (response.status === 404) return { outcome: 'refused', reason: 'memory_off' }
   if (response.status === 400) {
     const issues = issuesSchema.safeParse(body).data?.issues.join(', ')
-    return { outcome: 'rejected', detail: issues ?? code ?? 'The memory was refused' }
+    const detail = issues ?? code ?? 'The memory was refused'
+    return { outcome: 'rejected', detail: truncateAtCodePoint(detail, DETAIL_MAX_LENGTH) }
   }
   return { outcome: 'refused', reason: 'memory_unavailable' }
 }
@@ -157,8 +161,9 @@ export const memoryKind: GleanRemoteKind = {
   isAvailable: async () => isHosted && Boolean(env.COPILOT_API_KEY),
   remote: {
     objectType: 'memory',
+    unavailable: 'memory_unavailable',
     async connect(person) {
-      const baseUrl = (await getMothershipBaseURL({ userId: person.userId })).replace(/\/+$/, '')
+      const baseUrl = stripTrailingSlashes(await getMothershipBaseURL({ userId: person.userId }))
       const aboutIt = (recordId: string, externalId: string) => ({
         version: 1 as const,
         userId: person.userId,

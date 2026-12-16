@@ -72,23 +72,22 @@ export type GleanWriteResult =
       notes?: GleanImportNote[]
     }
   /** The person edited the object, and it was left exactly as they made it. */
-  | {
-      outcome: 'kept_sim_edit'
-      extraObjects?: SourceImportExtraObject[]
-      /** The object, if the write that made it was never answered, so that the record may lack it. */
-      unrecorded?: SourceImportObjectRef
-    }
+  | { outcome: 'kept_sim_edit'; extraObjects?: SourceImportExtraObject[] }
   /** The person deleted the object. It is never written again. */
-  | {
-      outcome: 'deleted_in_sim'
-      /** Set if the write that made it was never answered, so that the record may know of none. */
-      unrecorded?: true
-    }
-  /** Glean no longer has it and neither has Sim. If it is listed again, it starts over. */
-  | { outcome: 'removed'; isListed: boolean }
+  | { outcome: 'deleted_in_sim' }
   | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
   | { outcome: 'waiting'; reason: GleanWaitReason }
   | { outcome: 'failed'; reason: GleanFailReason; detail: string }
+
+/**
+ * What can also become of an item in a store outside Sim's database. The call that made its object
+ * may never have been answered, so that the record may know of none.
+ */
+export type GleanRemoteResult =
+  | { outcome: 'kept_sim_edit'; unrecorded: SourceImportObjectRef }
+  | { outcome: 'deleted_in_sim'; unrecorded: true }
+  /** Glean no longer has it and neither has Sim. If it is listed again, it starts over. */
+  | { outcome: 'removed'; isListed: boolean }
 
 /**
  * Turns one kind of Glean item into Sim objects. The import calls every kind the same way, and owns
@@ -108,13 +107,8 @@ export interface GleanItemWriter<K extends GleanItemKind, Staged = undefined> {
 }
 
 /** Outcomes that say what became of a Sim object the item already has. */
-const OUTCOMES_OF_AN_IMPORTED_ITEM: ReadonlySet<GleanWriteResult['outcome']> = new Set([
-  'updated',
-  'unchanged',
-  'conflict_copy',
-  'kept_sim_edit',
-  'deleted_in_sim',
-])
+const OUTCOMES_OF_AN_IMPORTED_ITEM: ReadonlySet<(GleanWriteResult | GleanRemoteResult)['outcome']> =
+  new Set(['updated', 'unchanged', 'conflict_copy', 'kept_sim_edit', 'deleted_in_sim'])
 
 type GleanItemRecord = typeof sourceImportItem.$inferInsert
 
@@ -158,15 +152,18 @@ export interface GleanLedgerContext {
  * an item that has one. Recording any of them would lose track of an item or of an object.
  */
 export function ledgerUpdateFor(
-  result: GleanWriteResult,
+  result: GleanWriteResult | GleanRemoteResult,
   context: GleanLedgerContext
 ): GleanLedgerUpdate {
   if (context.status === 'deleted_in_sim') {
     throw new Error('An item deleted in Sim is never written again')
   }
   const wasImported = context.status === 'imported'
-  const isUnrecorded = 'unrecorded' in result && result.unrecorded !== undefined
-  if (!wasImported && !isUnrecorded && OUTCOMES_OF_AN_IMPORTED_ITEM.has(result.outcome)) {
+  if (
+    !wasImported &&
+    !('unrecorded' in result) &&
+    OUTCOMES_OF_AN_IMPORTED_ITEM.has(result.outcome)
+  ) {
     throw new Error(`An item that was never imported cannot be ${result.outcome}`)
   }
   if (wasImported && result.outcome === 'created') {
@@ -217,9 +214,9 @@ export function ledgerUpdateFor(
     case 'kept_sim_edit':
       return {
         ...settled,
-        ...extras(result.extraObjects),
+        ...extras('extraObjects' in result ? result.extraObjects : undefined),
         ...(!wasImported &&
-          result.unrecorded && {
+          'unrecorded' in result && {
             status: 'imported' as const,
             simObjectType: result.unrecorded.type,
             simObjectId: result.unrecorded.id,

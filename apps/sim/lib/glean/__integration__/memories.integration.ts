@@ -164,8 +164,8 @@ describe('what is taken for deleted', () => {
     [
       'as many as Glean may stop at',
       () => {
-        glean.memories = Array.from({ length: 60 }, (_, at) => fromTool(`t${at}`))
-        glean.memoryCeiling = 50
+        glean.memories = Array.from({ length: 120 }, (_, at) => fromTool(`t${at}`))
+        glean.memoryCeiling = 100
       },
     ],
     [
@@ -191,6 +191,22 @@ describe('what is taken for deleted', () => {
     const session = openSession()
     expect((await listAll(session))[0]).toMatchObject({ refs: [], coverage: 'full' })
     await expect(session.read(lost)).rejects.toThrow()
+  })
+
+  it('asks again later for a memory that Glean gives in an older state than it listed', async () => {
+    glean.memories = [fromTool('t1')]
+    const session = openSession()
+    const [{ refs }] = await listAll(session)
+    const listed = { ...refs[0], updatedAt: new Date('2026-11-05T09:00:00Z') }
+
+    await expect(session.read(listed)).rejects.toThrow()
+    expect(await session.read(refs[0])).toMatchObject({ status: 'ok' })
+  })
+
+  it('cuts a long topic name to what Sim can keep', async () => {
+    glean.memories = [saved(`**${'n'.repeat(250)}**. Text.`)]
+    const [{ refs }] = await listAll(openSession())
+    expect(refs[0].title).toHaveLength(200)
   })
 
   it('refuses a text longer than Sim keeps, and only that one', async () => {

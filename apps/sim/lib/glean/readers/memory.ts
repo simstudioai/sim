@@ -3,7 +3,7 @@ import { truncateAtCodePoint } from '@sim/utils/string'
 import { z } from 'zod'
 import { createGleanTransientError, GleanGoneError, GleanUnreadableError } from '@/lib/glean/errors'
 import { type GleanMcp, parseGleanAnswer } from '@/lib/glean/mcp'
-import { splitMemoryTopics } from '@/lib/glean/memory-topics'
+import { splitMemoryTopics } from '@/lib/glean/readers/memory-topics'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import type { GleanMemoryItem, GleanOtherRef } from '@/lib/glean/types'
 import { ConnectorSourceError } from '@/connectors/source-error'
@@ -11,10 +11,10 @@ import { ConnectorSourceError } from '@/connectors/source-error'
 /** The tool gives ten when it is not told how many. */
 const LIMIT = 1_000
 /**
- * Where Glean may stop by itself, below what it is asked for. An answer of exactly this many could
- * have been cut off, so nothing that is not in it is taken for deleted.
+ * Where Glean may stop by itself, below what it is asked for: it is known to give 70. An answer of
+ * exactly this many could have been cut off, so nothing missing from it is taken for deleted.
  */
-const POSSIBLE_CEILINGS: ReadonlySet<number> = new Set([10, 20, 25, 50, 100, 200, 250, 500, LIMIT])
+const POSSIBLE_CEILINGS: ReadonlySet<number> = new Set([100, 200, 250, 500, LIMIT])
 const PAGE_SIZE = 200
 
 const TITLE_MAX_LENGTH = 200
@@ -62,7 +62,6 @@ const answerSchema = z.object({ source: z.string(), memories: z.array(z.unknown(
 
 interface Listing {
   memories: ReadonlyMap<string, GleanMemoryItem>
-  ids: readonly string[]
   notImportable: number
   /** False when a memory may be missing from it that Glean still has. */
   isWhole: boolean
@@ -76,7 +75,7 @@ function toolOf({ source, metadata }: Entry): string {
 }
 
 function titleOf(name: string | null, text: string): string {
-  if (name !== null) return truncateAtCodePoint(name, TITLE_MAX_LENGTH)
+  if (name !== null) return truncateAtCodePoint(name, TITLE_MAX_LENGTH, '')
   return truncateAtCodePoint(text.replace(/\s+/gu, ' ').trim(), NAMELESS_TITLE_LENGTH)
 }
 
@@ -137,7 +136,7 @@ export function createMemoryReader(mcp: GleanMcp): GleanReader<'memory'> {
       if (!found) notImportable++
       for (const memory of found ?? []) memories.set(memory.externalId, memory)
     }
-    return { memories, ids: [...memories.keys()], notImportable, isWhole }
+    return { memories, notImportable, isWhole }
   }
 
   const startListing = (): Promise<Listing> => {
@@ -157,20 +156,17 @@ export function createMemoryReader(mcp: GleanMcp): GleanReader<'memory'> {
         /** Another session's answer may have been in another order, so the job has to start over. */
         throw new ConnectorSourceError('The listing is no longer kept', 409, 'request_rejected')
       }
-      const { memories, ids, notImportable, isWhole } = await (cursor !== undefined && listing
+      const { memories, notImportable, isWhole } = await (cursor !== undefined && listing
         ? listing
         : startListing())
-      const start = cursor === undefined ? 0 : ids.indexOf(cursor) + 1
-      const page = ids.slice(start, start + PAGE_SIZE)
-      const hasMore = start + page.length < ids.length
+      const all = [...memories.values()]
+      const start =
+        cursor === undefined ? 0 : all.findIndex(({ externalId }) => externalId === cursor) + 1
+      const page = all.slice(start, start + PAGE_SIZE)
+      const hasMore = start + page.length < all.length
       return {
-        refs: page.flatMap((id): GleanOtherRef[] => {
-          const memory = memories.get(id)
-          if (!memory) return []
-          const { entryId, text, savedBy, createdAt, ...ref } = memory
-          return [ref]
-        }),
-        nextCursor: hasMore ? page[page.length - 1] : undefined,
+        refs: page.map(({ entryId, text, savedBy, createdAt, ...ref }): GleanOtherRef => ref),
+        nextCursor: hasMore ? page[page.length - 1].externalId : undefined,
         hasMore,
         coverage: isWhole ? 'full' : 'since',
         notImportable: cursor === undefined ? notImportable : 0,
@@ -189,6 +185,10 @@ export function createMemoryReader(mcp: GleanMcp): GleanReader<'memory'> {
       if (!memory) {
         /** Nothing at all is more often Glean's trouble than everything deleted. */
         if (isWhole && memories.size > 0) throw new GleanGoneError()
+        throw createGleanTransientError('provider_unavailable')
+      }
+      /** For some minutes after a change Glean may answer with what it had before. */
+      if (memory.updatedAt && ref.updatedAt && memory.updatedAt < ref.updatedAt) {
         throw createGleanTransientError('provider_unavailable')
       }
       if (memory.text.length > TEXT_MAX_LENGTH) {

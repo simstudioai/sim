@@ -16,12 +16,13 @@ const normalized = (name: string) =>
 
 /**
  * Splits a saved entry into one memory for each topic. Text before the first topic is a memory of
- * its own, and text that is not written in topics stays whole, so nothing is lost or guessed.
+ * its own, and text that is not written in topics stays whole, so nothing is lost or guessed. Both
+ * have the same key, or adding a first topic would make the text before it a new memory.
  */
 export function splitMemoryTopics(content: string): MemoryTopic[] {
   const topics = new Map<string, { name: string | null; lines: string[] }>()
   let current = { name: null as string | null, lines: [] as string[] }
-  topics.set('intro', current)
+  topics.set('text', current)
   for (const line of content.split(/\r?\n/)) {
     const [, name, rest] = TOPIC.exec(line) ?? []
     const known = name === undefined ? '' : normalized(name)
@@ -34,9 +35,8 @@ export function splitMemoryTopics(content: string): MemoryTopic[] {
     topics.set(key, current)
     if (rest) current.lines.push(rest)
   }
-  const isWhole = topics.size === 1
   return [...topics].flatMap(([key, { name, lines }]) => {
     const text = lines.join('\n').trim() || (name ?? '')
-    return text === '' ? [] : [{ key: isWhole ? 'whole' : key, name, text }]
+    return text === '' ? [] : [{ key, name, text }]
   })
 }

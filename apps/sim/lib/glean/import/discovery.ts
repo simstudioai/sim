@@ -2,6 +2,7 @@ import { sourceImport, sourceImportItem } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, count, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import type { DbTransaction } from '@/lib/db/types'
 import {
   type GleanImportSection,
@@ -48,6 +49,12 @@ const NOTE_MAX_LENGTH = 480
 /** As long as an address can be. A longer one is left out, since cut short it would be another. */
 const EMAIL_MAX_LENGTH = 320
 const MAX_PREVIEW_NOTES = 20
+
+/**
+ * Kinds whose listing can be a few minutes behind, so that a change seems undone. What was listed
+ * with a later date stands.
+ */
+const MAY_LAG: ReadonlySet<GleanItemKind> = new Set(['memory'])
 
 type ModeOf = Awaited<ReturnType<typeof readModes>>
 type ItemInsert = typeof sourceImportItem.$inferInsert
@@ -218,6 +225,11 @@ async function recordItems(
       createdAt: now,
     })
   )
+  const isOlder = MAY_LAG.has(kind)
+    ? sql`excluded.source_updated_at < ${sourceImportItem.sourceUpdatedAt}`
+    : sql`false`
+  const newest = (column: AnyPgColumn) =>
+    sql`CASE WHEN ${isOlder} THEN ${column} ELSE excluded.${sql.identifier(column.name)} END`
   if (values.length > 0) {
     await tx
       .insert(sourceImportItem)
@@ -229,16 +241,16 @@ async function recordItems(
           selected: sql`${sourceImportItem.selected} OR (excluded.selected AND ${isNewlyOwn})`,
           ownedByCaller: sql`excluded.owned_by_caller`,
           ownerEmail: sql`excluded.owner_email`,
-          title: sql`excluded.title`,
+          title: newest(sourceImportItem.title),
           /** An agent's link is put together from where the person's documents are, which may go. */
           sourceUrl:
             kind === 'agent'
               ? sql`coalesce(excluded.source_url, ${sourceImportItem.sourceUrl})`
               : sql`excluded.source_url`,
-          previewNotes: sql`excluded.preview_notes`,
-          sourceUpdatedAt: sql`excluded.source_updated_at`,
-          sortAt: sql`coalesce(excluded.source_updated_at, ${sourceImportItem.sortAt})`,
-          versionKey: sql`excluded.version_key`,
+          previewNotes: newest(sourceImportItem.previewNotes),
+          sourceUpdatedAt: newest(sourceImportItem.sourceUpdatedAt),
+          sortAt: sql`coalesce(${newest(sourceImportItem.sourceUpdatedAt)}, ${sourceImportItem.sortAt})`,
+          versionKey: newest(sourceImportItem.versionKey),
           lastSeenRunId: sql`excluded.last_seen_run_id`,
           goneAt: null,
           updatedAt: now,

@@ -6,7 +6,13 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { db } from '@sim/db'
-import { member, outboxEvent, sourceImport, sourceImportRun } from '@sim/db/schema'
+import {
+  member,
+  outboxEvent,
+  sourceImport,
+  sourceImportItem,
+  sourceImportRun,
+} from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -51,7 +57,7 @@ import { changeSelection } from '@/lib/glean/import/selection'
 import { saveSettings } from '@/lib/glean/import/settings'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import type { GleanMemoryItem } from '@/lib/glean/types'
-import { addMember } from '@/lib/meetings/fixtures.test-helpers'
+import { addMember, ago, HOUR_MS } from '@/lib/meetings/fixtures.test-helpers'
 import { MemoryImportInput } from '@/lib/mothership/generated/memory-import'
 import { MEMORY_CLEANUP_EVENT } from '@/lib/mothership/memories/cleanup-event'
 import { DEFAULT_PERMISSION_GROUP_CONFIG } from '@/lib/permission-groups/fields'
@@ -192,6 +198,16 @@ const age = (minutes: number) =>
       (note -> 'object' ->> 'revision')::timestamptz AT TIME ZONE 'UTC' - make_interval(mins => ${minutes}::int),
       'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))), '[]'::jsonb)
     FROM jsonb_array_elements(extra_objects) AS note)`)
+
+/** Lists twice, far enough apart, so that what Glean no longer has counts as deleted. */
+async function listTwice(person: GleanImportPerson) {
+  await run(person, 'preview')
+  await ageGone(16)
+}
+const ageGone = (minutes: number) =>
+  db
+    .update(sourceImportItem)
+    .set({ goneAt: sql`${sourceImportItem.goneAt} - make_interval(mins => ${minutes}::int)` })
 
 const item = async (person: GleanImportPerson, name: string) =>
   (await itemsOf(person))[`entry#${name}`]
@@ -345,6 +361,21 @@ describe('saving', () => {
   })
 })
 
+describe('a listing that is minutes behind', () => {
+  it('does not bring back an older text', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const older = { ...topic('Likes', 'Tea'), updatedAt: ago(HOUR_MS) }
+    glean.items = [older]
+    await run(person)
+    glean.items = [topic('Likes', 'Coffee')]
+    await run(person)
+    glean.items = [older]
+    await run(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
+    expect(await item(person, 'Likes')).toMatchObject({ versionKey: 'Coffee', pending: false })
+  })
+})
+
 describe('a call that was never answered', () => {
   it('is made again with the newest text, and leaves one memory', async () => {
     const person = await addPerson({ withWorkspace: false })
@@ -364,6 +395,23 @@ describe('a call that was never answered', () => {
     await run(person)
     expect(memory.of(person)).toEqual(['Cocoa'])
     expect(memory.memories.size).toBe(1)
+  })
+
+  it('goes by the text that is sent, which can be newer than what was listed', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Likes', 'Tea')]
+    await runAndDie(person)
+    const { run: resumed } = await startRun(person, 'manual')
+    glean.beforeRead = () => {
+      glean.items = [topic('Likes', 'Coffee')]
+    }
+    await work(resumed.id)
+    expect(calls()).toEqual(['save'])
+
+    glean.beforeRead = () => {}
+    await age(11)
+    await run(person)
+    expect(memory.of(person)).toEqual(['Coffee'])
   })
 
   it('keeps a newer text waiting until the old one can no longer land on top of it', async () => {
@@ -390,11 +438,14 @@ describe('a call that was never answered', () => {
     expect(await item(person, 'Likes')).toMatchObject({ status: 'imported' })
 
     glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
+    await run(person)
+    await age(5)
     await run(person)
     expect(calls()).toEqual(['save', 'save'])
     expect(memory.of(person)).toEqual(['Tea'])
 
-    await age(11)
+    await age(6)
     await run(person)
     expect(memory.of(person)).toEqual([])
   })
@@ -451,6 +502,7 @@ describe('what Glean no longer has', () => {
     const { simObjectId } = await item(person, 'Likes')
 
     glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
     await run(person)
     expect(memory.of(person)).toEqual(['At 8'])
     expect(await item(person, 'Likes')).toMatchObject({
@@ -478,6 +530,7 @@ describe('what Glean no longer has', () => {
     memory.byText('Tea').by = 'chat:1'
     memory.byText('At 8').isDeleted = true
     glean.items = [topic('Home', 'Oslo')]
+    await listTwice(person)
     await run(person)
     expect(memory.of(person)).toEqual(['Oslo', 'Tea'])
     const before = memory.requests.length
@@ -496,6 +549,7 @@ describe('what Glean no longer has', () => {
     await runAndDie(person)
     glean.items = [topic('Work', 'At 8')]
     await age(11)
+    await listTwice(person)
     await run(person)
     expect(memory.of(person)).toEqual(['At 8'])
   })
@@ -512,6 +566,7 @@ describe('what Glean no longer has', () => {
 
     glean.items = [topic('Work', 'At 8')]
     await age(11)
+    await listTwice(person)
     await runAndDie(person)
     expect(calls().at(-1)).toBe('remove')
 
@@ -526,6 +581,7 @@ describe('what Glean no longer has', () => {
     glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
     await run(person)
     glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
     const isDown = () => ({ status: 502, body: {} })
     memory.refuse = isDown
     await run(person)
@@ -551,6 +607,7 @@ describe('what Glean no longer has', () => {
     glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
     await run(person)
     glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
     chat.withheld = true
     await run(person)
     expect(calls()).toEqual(['save', 'save'])
@@ -560,12 +617,65 @@ describe('what Glean no longer has', () => {
     expect(memory.of(person)).toEqual(['At 8'])
   })
 
+  it('is not believed to be gone from one listing, which can be minutes behind', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Work', 'At 8'), topic('Likes', 'Tea')]
+    await run(person)
+    glean.items = [topic('Work', 'At 8')]
+    await run(person)
+    await ageGone(14)
+    await run(person)
+    expect(memory.of(person)).toEqual(['At 8', 'Tea'])
+
+    glean.items = [topic('Work', 'At 8'), topic('Likes', 'Tea')]
+    await run(person)
+    glean.items = [topic('Work', 'At 8')]
+    await run(person)
+    expect(memory.of(person), 'missing since anew').toEqual(['At 8', 'Tea'])
+
+    await ageGone(15)
+    await run(person)
+    expect(memory.of(person)).toEqual(['At 8'])
+  })
+
+  it('stays if it returns after its removal was refused, also unticked', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    glean.items = [topic('Work', 'At 8'), topic('Likes', 'Tea')]
+    await run(person)
+    await tick(person, 'Likes', false)
+    glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
+    memory.isOff = true
+    await run(person)
+    expect(calls().at(-1)).toBe('remove')
+
+    memory.isOff = false
+    glean.items = [topic('Work', 'At 8'), topic('Likes', 'Tea')]
+    await run(person)
+    expect(memory.of(person)).toEqual(['At 8', 'Tea'])
+    expect(await item(person, 'Likes')).toMatchObject({ status: 'imported' })
+  })
+
+  it('does not hold up the rest of the run while memory does not answer', async () => {
+    const person = await addPerson({ withWorkspace: false })
+    const many = Array.from({ length: 30 }, (_, at) => topic(`T${at}`, `Text ${at}`))
+    glean.items = [topic('Work', 'At 8'), ...many]
+    await run(person)
+    glean.items = [topic('Work', 'At 8')]
+    await listTwice(person)
+    const before = memory.requests.length
+    memory.refuse = () => ({ status: 503, body: { code: 'memory_unavailable' } })
+
+    expect(await run(person)).toMatchObject({ status: 'completed' })
+    expect(memory.requests.length - before).toBe(12)
+  })
+
   it('is not removed on the word of an earlier listing', async () => {
     const person = await addPerson({ withWorkspace: false })
     glean.items = [topic('Likes', 'Tea'), topic('Work', 'At 8')]
     await run(person)
     glean.items = [topic('Work', 'At 8')]
-    await run(person, 'preview')
+    await listTwice(person)
     expect((await item(person, 'Likes')).goneAt).not.toBeNull()
 
     glean.changeDiscovery = (result) => ({ ...result, coverage: 'since' })

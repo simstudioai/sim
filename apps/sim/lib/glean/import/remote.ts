@@ -6,13 +6,22 @@ import {
   sourceImportItem,
   sourceImportRun,
 } from '@sim/db/schema'
-import { and, asc, eq, gt, isNotNull, isNull, ne, not, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, isNotNull, isNull, lte, ne, not, or, type SQL, sql } from 'drizzle-orm'
 import type { DbTransaction } from '@/lib/db/types'
-import type { RemoteAnswer, RemoteStore, RemoteTarget } from '@/lib/glean/import/kinds'
+import type {
+  GleanRemoteKind,
+  RemoteAnswer,
+  RemoteStore,
+  RemoteTarget,
+} from '@/lib/glean/import/kinds'
 import { GLEAN_EDITED_IN_SIM_REASON } from '@/lib/glean/import/ledger'
 import { readDiscoveryState } from '@/lib/glean/import/progress'
 import { type GleanRunLease, itemStillDue, withRun } from '@/lib/glean/import/runs'
-import { type GleanWriteResult, ledgerUpdateFor } from '@/lib/glean/import/writer'
+import {
+  type GleanRemoteResult,
+  type GleanWriteResult,
+  ledgerUpdateFor,
+} from '@/lib/glean/import/writer'
 import type { GleanItem, GleanItemKind } from '@/lib/glean/types'
 
 /**
@@ -31,6 +40,12 @@ const APPROVAL_LASTS_MS = 5_000
  * the store asks for, after the half minute a call may take; the rest is room to spare.
  */
 const SAVE_MAY_LAND_MS = 10 * 60_000
+/**
+ * How far apart two listings have to be that both lack an item for it to be taken as deleted. Glean
+ * can go on answering from before a change for about five minutes, so one that was just added can be
+ * missing again from the next listing.
+ */
+const LISTINGS_APART_MS = 15 * 60_000
 
 type ItemRow = typeof sourceImportItem.$inferSelect
 
@@ -79,6 +94,12 @@ async function databaseNow(tx: DbTransaction): Promise<Date> {
 const mayStillLand = (save: SourceImportObjectRef | undefined, now: Date) =>
   save !== undefined && now.getTime() - new Date(save.revision).getTime() < SAVE_MAY_LAND_MS
 
+interface Settled {
+  /** Null when the call changed nothing, and there is nothing to say of it. */
+  result: GleanWriteResult | GleanRemoteResult | null
+  notes: CallNotes
+}
+
 interface Approval {
   id: string
   at: number
@@ -101,9 +122,11 @@ const contextOf = (held: GleanRunLease, versionKey: string, { status }: ItemRow)
 /** Null when there is nothing to send, or not now, which is then recorded. */
 async function approveSave(
   held: GleanRunLease,
-  { objectType }: RemoteStore,
+  { objectType, unavailable }: RemoteStore,
   target: RemoteTarget,
-  seen: ItemRow
+  seen: ItemRow,
+  /** Of what is sent, which can be newer than what was listed. */
+  versionKey: string
 ): Promise<Approval | null> {
   return withRun(held, 'share', async (tx) => {
     const isItem = eq(sourceImportItem.id, seen.id)
@@ -114,14 +137,13 @@ async function approveSave(
     const { saving, late_save: late, removing, removed } = before
     /** A slow save of other text could land on top of this one. */
     const isCrossed = [saving, late].some(
-      (save) => mayStillLand(save, now) && save?.contentHash !== seen.versionKey
+      (save) => mayStillLand(save, now) && save?.contentHash !== versionKey
     )
-    const reason =
-      removing || isCrossed ? ('memory_unavailable' as const) : await target.refusal(tx)
+    const reason = removing || isCrossed ? unavailable : await target.refusal(tx)
     if (reason) {
       const update = ledgerUpdateFor(
         { outcome: 'waiting', reason },
-        contextOf(held, seen.versionKey, row)
+        contextOf(held, versionKey, row)
       )
       await tx
         .update(sourceImportItem)
@@ -136,7 +158,7 @@ async function approveSave(
         type: objectType,
         id,
         revision: now.toISOString(),
-        contentHash: seen.versionKey,
+        contentHash: versionKey,
       },
       late_save: [saving, late].find((save) => mayStillLand(save, now)),
     })
@@ -162,7 +184,7 @@ function settledBy(
   { objectType }: RemoteStore,
   id: string,
   row: ItemRow
-): { result: GleanWriteResult; notes: CallNotes } | null {
+): Settled | null {
   const { late_save } = notesOf(row)
   switch (answer.outcome) {
     case 'saved': {
@@ -189,8 +211,10 @@ function settledBy(
 async function settle(
   held: GleanRunLease,
   seen: ItemRow,
-  apply: (row: ItemRow) => { result: GleanWriteResult; notes: CallNotes } | null,
-  sourceCreatedAt = seen.sourceCreatedAt
+  apply: (row: ItemRow) => Settled | null,
+  { versionKey, createdAt }: { versionKey: string; createdAt?: Date } = {
+    versionKey: seen.versionKey,
+  }
 ): Promise<void> {
   await withRun(held, 'share', async (tx) => {
     const isItem = eq(sourceImportItem.id, seen.id)
@@ -198,72 +222,86 @@ async function settle(
     const row = await lockItem(tx, and(isItem, ne(sourceImportItem.status, 'deleted_in_sim')))
     const settled = row && apply(row)
     if (!row || !settled) return
+    const { result, notes } = settled
     await tx
       .update(sourceImportItem)
       .set({
-        ...ledgerUpdateFor(settled.result, contextOf(held, seen.versionKey, row)),
-        extraObjects: asExtras(settled.notes),
-        attempts: 0,
-        sourceCreatedAt,
+        ...(result && {
+          ...ledgerUpdateFor(result, contextOf(held, versionKey, row)),
+          attempts: 0,
+          sourceCreatedAt: createdAt ?? row.sourceCreatedAt,
+        }),
+        extraObjects: asExtras(notes),
       })
       .where(isItem)
   })
 }
 
-/** Saves one item to the store. `waiting` when the store itself is in trouble. */
+/**
+ * What came of one item. `waiting` when the store itself is in trouble, and `unfinished` when
+ * nothing was sent and it is worth another try.
+ */
+type RemoteAttempt = 'settled' | 'waiting' | 'unfinished'
+
+/** Saves one item to the store. */
 export async function saveRemotely(
   held: GleanRunLease,
   store: RemoteStore,
   seen: ItemRow,
   item: GleanItem,
   signal: AbortSignal
-): Promise<'settled' | 'waiting' | 'unfinished'> {
+): Promise<RemoteAttempt> {
   const target = await store.connect(held.person)
-  const approval = await approveSave(held, store, target, seen)
+  const approval = await approveSave(held, store, target, seen, item.versionKey)
   if (!approval) return 'settled'
-  const answer = await send(approval, signal, (within) => target.save(approval.id, item, within))
-  if (!answer) return 'unfinished'
+  const { id, before } = approval
+  const answer = await send(approval, signal, (within) => target.save(id, item, within))
+  if (!answer) {
+    await settle(held, seen, () => ({ result: null, notes: before }))
+    return 'unfinished'
+  }
   await settle(
     held,
     seen,
     (row) => {
       switch (answer.outcome) {
         case 'refused':
-          return {
-            result: { outcome: 'waiting', reason: answer.reason },
-            notes: approval.before,
-          }
+          return { result: { outcome: 'waiting', reason: answer.reason }, notes: before }
         case 'rejected':
           return {
             result: { outcome: 'failed', reason: 'rejected', detail: answer.detail },
-            notes: approval.before,
+            notes: before,
           }
         case 'unanswered':
-          return {
-            result: { outcome: 'waiting', reason: 'memory_unavailable' },
-            notes: notesOf(row),
-          }
+          return { result: { outcome: 'waiting', reason: store.unavailable }, notes: notesOf(row) }
         default:
-          return settledBy(answer, store, approval.id, row)
+          return settledBy(answer, store, id, row)
       }
     },
-    item.createdAt
+    item
   )
-  const isDown =
-    answer.outcome === 'unanswered' ||
-    (answer.outcome === 'refused' && answer.reason === 'memory_unavailable')
-  return isDown ? 'waiting' : 'settled'
+  return isInTrouble(store, answer) ? 'waiting' : 'settled'
 }
 
-/** Whether this run has seen everything of the kind that Glean has, so that what is gone is gone. */
-async function hasWholeListing(held: GleanRunLease, kind: GleanItemKind): Promise<boolean> {
+const isInTrouble = ({ unavailable }: RemoteStore, answer: RemoteAnswer) =>
+  answer.outcome === 'unanswered' || (answer.outcome === 'refused' && answer.reason === unavailable)
+
+/**
+ * Since when an item has to be missing for Glean to have deleted it, going by this run's listing;
+ * null when the run has not seen everything of the kind that Glean has.
+ */
+export async function readMissingSince(
+  held: GleanRunLease,
+  kind: GleanItemKind
+): Promise<Date | null> {
   const [row] = await db
     .select({ state: sourceImport.discoveryState, startedAt: sourceImportRun.createdAt })
     .from(sourceImportRun)
     .innerJoin(sourceImport, eq(sourceImport.id, sourceImportRun.importId))
     .where(eq(sourceImportRun.id, held.runId))
   const listedAt = row && readDiscoveryState(row.state)[kind]?.fullyListedAt
-  return listedAt !== undefined && new Date(listedAt) >= row.startedAt
+  if (!listedAt || new Date(listedAt) < row.startedAt) return null
+  return new Date(new Date(listedAt).getTime() - LISTINGS_APART_MS)
 }
 
 /**
@@ -271,12 +309,18 @@ async function hasWholeListing(held: GleanRunLease, kind: GleanItemKind): Promis
  * that was never settled; and a first save that may have landed after the person unticked the item.
  * What the person made their own in Sim stays.
  */
-function toTakeOut(held: GleanRunLease, kind: GleanItemKind, isWhole: boolean): SQL | undefined {
+function toTakeOut(
+  held: GleanRunLease,
+  kind: GleanItemKind,
+  missingSince: Date | null
+): SQL | undefined {
   const isKept = sql`${sourceImportItem.reason} IS NOT DISTINCT FROM ${GLEAN_EDITED_IN_SIM_REASON}`
-  const isGone = and(
-    isNotNull(sourceImportItem.goneAt),
-    or(and(isNotNull(sourceImportItem.simObjectId), not(isKept)), hasNote('saving'))
-  )
+  const isGone =
+    missingSince &&
+    and(
+      lte(sourceImportItem.goneAt, missingSince),
+      or(and(isNotNull(sourceImportItem.simObjectId), not(isKept)), hasNote('saving'))
+    )
   const isUnwanted = and(
     eq(sourceImportItem.selected, false),
     isNull(sourceImportItem.simObjectId),
@@ -286,20 +330,20 @@ function toTakeOut(held: GleanRunLease, kind: GleanItemKind, isWhole: boolean): 
     eq(sourceImportItem.importId, held.importId),
     eq(sourceImportItem.kind, kind),
     ne(sourceImportItem.status, 'deleted_in_sim'),
-    or(isWhole ? isGone : undefined, hasNote('removing'), isUnwanted)
+    or(isGone ?? undefined, hasNote('removing'), isUnwanted)
   )
 }
 
 export async function readTakeOuts(
   held: GleanRunLease,
   kind: GleanItemKind,
+  missingSince: Date | null,
   { afterId, limit }: { afterId: string; limit: number }
 ): Promise<ItemRow[]> {
-  const isWhole = await hasWholeListing(held, kind)
   return db
     .select()
     .from(sourceImportItem)
-    .where(and(toTakeOut(held, kind, isWhole), gt(sourceImportItem.id, afterId)))
+    .where(and(toTakeOut(held, kind, missingSince), gt(sourceImportItem.id, afterId)))
     .orderBy(asc(sourceImportItem.id))
     .limit(limit)
 }
@@ -307,18 +351,15 @@ export async function readTakeOuts(
 /** Takes one item out of the store, or leaves it for the next run to try. */
 export async function removeRemotely(
   held: GleanRunLease,
-  store: RemoteStore,
+  { kind, remote: store }: GleanRemoteKind,
+  missingSince: Date | null,
   seen: ItemRow,
   signal: AbortSignal
-): Promise<void> {
+): Promise<RemoteAttempt> {
   const target = await store.connect(held.person)
-  const isWhole = await hasWholeListing(held, seen.kind as GleanItemKind)
   const approval = await withRun(held, 'share', async (tx): Promise<Approval | null> => {
     const isItem = eq(sourceImportItem.id, seen.id)
-    const row = await lockItem(
-      tx,
-      and(isItem, toTakeOut(held, seen.kind as GleanItemKind, isWhole))
-    )
+    const row = await lockItem(tx, and(isItem, toTakeOut(held, kind, missingSince)))
     if (!row) return null
     const before = notesOf(row)
     const now = await databaseNow(tx)
@@ -338,10 +379,27 @@ export async function removeRemotely(
       .where(isItem)
     return { id, at: Date.now(), before }
   })
-  if (!approval) return
+  if (!approval) return 'settled'
+  const { id, before } = approval
   const answer = await send(approval, signal, (within) =>
-    target.remove(approval.id, seen.externalId, within)
+    target.remove(id, seen.externalId, within)
   )
-  if (!answer) return
-  await settle(held, seen, (row) => settledBy(answer, store, approval.id, row))
+  /** Nothing was removed, and should it be listed again there is nothing to remove. */
+  const unchanged = { result: null, notes: before }
+  if (!answer) {
+    await settle(held, seen, () => unchanged)
+    return 'unfinished'
+  }
+  await settle(held, seen, (row) => {
+    switch (answer.outcome) {
+      case 'unanswered':
+        return null
+      case 'refused':
+      case 'rejected':
+        return unchanged
+      default:
+        return settledBy(answer, store, id, row)
+    }
+  })
+  return isInTrouble(store, answer) ? 'waiting' : 'settled'
 }

@@ -64,6 +64,8 @@ export interface RemoteTarget {
 
 export interface RemoteStore {
   objectType: SourceImportObjectType
+  /** Why an item waits while the store is in trouble. */
+  unavailable: GleanWaitReason
   connect(person: GleanImportPerson): Promise<RemoteTarget>
 }
 

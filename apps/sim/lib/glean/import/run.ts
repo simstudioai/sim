@@ -15,7 +15,7 @@ import {
   newListing,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
-import { readTakeOuts, removeRemotely } from '@/lib/glean/import/remote'
+import { readMissingSince, readTakeOuts, removeRemotely } from '@/lib/glean/import/remote'
 import {
   claimRun,
   failRun,
@@ -247,22 +247,30 @@ class Slice {
         this.waitAWhile()
         await this.putOffRest(
           kind,
-          'remote' in kindImport ? 'memory_unavailable' : 'glean_unavailable'
+          'remote' in kindImport ? kindImport.remote.unavailable : 'glean_unavailable'
         )
         return
       }
     }
   }
 
-  /** Takes out of a store what Glean no longer has, before anything new goes in. */
-  private async takeOut({ kind, remote }: GleanRemoteKind): Promise<void> {
-    for (let afterId = ''; ; ) {
+  /**
+   * Takes out of a store what Glean no longer has, before anything new goes in. While the store is
+   * in trouble the rest is left for the next run: each call can take long to fail, and what is
+   * still to be brought would never get its turn.
+   */
+  private async takeOut(kindImport: GleanRemoteKind): Promise<void> {
+    const { kind } = kindImport
+    const missingSince = await readMissingSince(this.held, kind)
+    for (let afterId = '', waitsInARow = 0; waitsInARow < MAX_WAITS_IN_A_ROW; ) {
       this.checkTime()
-      const rows = await readTakeOuts(this.held, kind, { afterId, limit: BATCH_SIZE })
+      const page = { afterId, limit: BATCH_SIZE }
+      const rows = await readTakeOuts(this.held, kind, missingSince, page)
       if (rows.length === 0) return
-      await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
-        removeRemotely(this.held, remote, row, this.signal)
+      const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
+        removeRemotely(this.held, kindImport, missingSince, row, this.signal)
       )
+      for (const attempt of attempts) waitsInARow = attempt === 'waiting' ? waitsInARow + 1 : 0
       await this.save({})
       afterId = rows[rows.length - 1].id
     }
