@@ -570,7 +570,10 @@ const organizationPage = {
   }),
 }
 
-/** What is not in Sim yet, or has changed in Glean since, newest first. */
+/**
+ * What is not in Sim yet, or has changed in Glean since, newest first. It is all from the state's
+ * `listing`, and empty while there is none.
+ */
 export const listGleanOrganizationItemsContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/glean-import/organization/items',

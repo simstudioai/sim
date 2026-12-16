@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
 import { simLink, sourceImportItem, user } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import type { GleanOrganizationProblem } from '@/lib/api/contracts/glean-import'
 import { type GleanImportActor, itemLive, itemMayBeRetried } from '@/lib/glean/import/conditions'
 import type { GleanImportNote } from '@/lib/glean/import/ledger'
@@ -8,7 +8,7 @@ import { revisionOf, toSimLinkFields } from '@/lib/glean/import/links/fields'
 import { findCreators } from '@/lib/glean/import/links/owners'
 import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
 import { dealtWithBy, outcomeOf, readLastImport } from '@/lib/glean/import/organization'
-import { readImport } from '@/lib/glean/import/runs'
+import { readImport, readLastListing } from '@/lib/glean/import/runs'
 import {
   isVariableSimLinkUrl,
   normalizeSimLinkName,
@@ -77,11 +77,14 @@ function problemOf(
 }
 
 /**
- * One page of the links there are to add, newest first: those not in Sim yet, and those Glean has
- * changed since. Each says who it will belong to, or belongs to, and what is in its way.
+ * One page of the links there are to add from the listing that can be confirmed, newest first: those
+ * not in Sim yet, and those Glean has changed since. Each says who it will belong to, or belongs to, and what is in its way.
  */
 export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = {}) {
   const { organizationId } = actor
+  const row = await readImport(actor)
+  const listing = row && (await readLastListing(db, row.id)).confirmable
+  if (!listing) return { links: [], nextCursorKeys: null }
   /** In Sim at this version, or left there as someone changed it. */
   const isDone = and(
     eq(sourceImportItem.status, 'imported'),
@@ -91,8 +94,7 @@ export async function listLinksToAdd(actor: GleanImportActor, page: PageQuery = 
   const { data, nextCursorKeys } = await listItems(actor, {
     ...page,
     section: SECTION,
-    /** One without its address is not listed any more, whether or not it is known to be gone. */
-    where: and(itemLive, isNotNull(sourceImportItem.sourceUrl), sql`(${isDone}) IS NOT TRUE`),
+    where: and(itemLive, eq(sourceImportItem.lastSeenRunId, listing), sql`(${isDone}) IS NOT TRUE`),
   })
   const emails = data.flatMap(({ ownerEmail }) => ownerEmail ?? [])
   const [creators, own, named] = await Promise.all([

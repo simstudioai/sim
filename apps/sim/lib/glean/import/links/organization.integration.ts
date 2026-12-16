@@ -422,6 +422,33 @@ describe('what an admin sees and confirms', () => {
     expect(await toAdd()).toEqual([])
   })
 
+  it('shows a link without an address, so that it can be left out like any other', async () => {
+    glean.shortcuts = [
+      shortcut(1, 'empty', null, { destinationUrl: undefined }),
+      shortcut(2, 'open', null),
+    ]
+    const listing = await look()
+    const offered = byName(await toAdd())
+    expect(offered['go/empty'].problem?.reason).toBe('rejected')
+    const without = [{ id: offered['go/empty'].id, selected: false }]
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing, without))
+    await workOnRun(run.id)
+    expect((await results()).map(({ name }) => name)).toEqual(['go/open'])
+  })
+
+  it('never takes a confirmation for a link that the listing did not have', async () => {
+    const odd = { ...shortcut(3, 'odd', null), id: undefined }
+    glean.shortcuts = [shortcut(1, 'secret', null), shortcut(2, 'open', null)]
+    await look()
+    glean.shortcuts = [shortcut(2, 'open', null), odd]
+    const listing = await look()
+    expect((await toAdd()).map(({ name }) => name)).toEqual(['go/open'])
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = [shortcut(1, 'secret', null), shortcut(2, 'open', null)]
+    await workOnRun(run.id)
+    expect(Object.keys(await simLinks())).toEqual(['open'])
+  })
+
   it('lists the rest beside a link whose address the database cannot hold', async () => {
     glean.shortcuts = [
       shortcut(1, 'odd', null, { destinationUrl: 'https://wiki.example/\u0000x' }),

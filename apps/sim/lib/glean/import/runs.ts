@@ -354,8 +354,13 @@ export async function startRun(
       }
     }
     await tickItems(tx, row.id, items, now)
+    /** Nothing the listing did not have: the admin was not shown it. */
+    const confirmed = and(
+      isTicked,
+      listing === undefined ? undefined : eq(sourceImportItem.lastSeenRunId, listing)
+    )
     if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
-    else if (confirms) await reopen(tx, row.id, and(isTicked, itemLeftOut), now)
+    else if (confirms) await reopen(tx, row.id, and(confirmed, itemLeftOut), now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
       await tx
@@ -376,7 +381,7 @@ export async function startRun(
       })
       .returning()
     if (confirms) {
-      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : isTicked)
+      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : confirmed)
     }
     return { run, started: true }
   })
