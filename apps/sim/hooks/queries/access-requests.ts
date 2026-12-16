@@ -53,7 +53,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         )
         const usageKey = workspaceUsageKeys.gate(query.workspaceId)
         const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
-        if (usage?.scope === 'member' && usage.isExceeded) {
+        if ((usage?.scope === 'member' || usage?.scope === 'workspace') && usage.isExceeded) {
           void queryClient.refetchQueries(
             { queryKey: usageKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }
@@ -61,7 +61,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         }
         const creditKey = workspaceUsageKeys.creditAvailability(query.workspaceId)
         const credit = queryClient.getQueryData<WorkspaceCreditAvailability>(creditKey)
-        if (credit?.scope === 'member') {
+        if (credit?.scope === 'member' || credit?.scope === 'workspace') {
           void queryClient.refetchQueries(
             { queryKey: creditKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }

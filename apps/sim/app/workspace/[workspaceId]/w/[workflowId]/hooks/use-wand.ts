@@ -305,12 +305,12 @@ export function useWand({
         if (error.name === 'AbortError') {
           logger.debug('Wand generation cancelled')
         } else if (isApiClientError(error) && error.status === 402) {
-          // A per-member cap is only raisable by an org admin, so skip the Upgrade
-          // affordance the member can't act on.
-          const isMemberLimit = (error.body as { scope?: string } | null)?.scope === 'member'
+          // A per-member cap or workspace budget is only raisable by an admin, so skip the
+          // Upgrade affordance the member can't act on.
+          const scope = (error.body as { scope?: string } | null)?.scope
           toast.error(
             error.message || 'Usage limit reached',
-            isMemberLimit
+            scope === 'member' || scope === 'workspace'
               ? undefined
               : {
                   action: {

@@ -49,7 +49,8 @@ function isNearLimit(usage: UsageStanding | undefined): boolean {
 
 /**
  * How long an admission may be served from cache: the full gate TTL while
- * every standing (the payer's, the acting member's) has ample headroom,
+ * every standing (the payer's, the acting member's or the workspace budget's)
+ * has ample headroom,
  * otherwise {@link NEAR_LIMIT_USAGE_GATE_TTL_MS}. An admission that carries no
  * figures (billing off) has no limit to approach.
  */
@@ -81,9 +82,10 @@ const gateCache = new LRUCache<string, AttributedUsageLimitsResult>({
 
 /**
  * The gate depends on who pays, for which period (and how that period was
- * derived), under which plan, and which member acts: the payer pool, its limit
- * and the per-member cap are all part of the answer. The workspace is not, so
- * every workspace of one payer shares an entry.
+ * derived), under which plan, which member acts, and in which workspace: the
+ * payer pool, its limit, the per-member cap and a workspace's credit budget are
+ * all part of the answer, so a refusal in one workspace is never served in
+ * another.
  */
 function gateKey(attribution: BillingAttributionSnapshot): string {
   const subscription = attribution.payerSubscription
@@ -95,6 +97,7 @@ function gateKey(attribution: BillingAttributionSnapshot): string {
     attribution.billingPeriod.source ?? '',
     attribution.billedAccountUserId,
     attribution.actorUserId,
+    attribution.workspaceId ?? '',
     subscription?.id ?? '',
     subscription?.plan ?? '',
     subscription?.status ?? '',
@@ -137,7 +140,7 @@ async function checkUsageLimitsThroughCache(
     gateCache.set(key, result, {
       ttl: result.isExceeded
         ? USAGE_GATE_TTL_MS
-        : usageAdmissionTtlMs(result.payerUsage, result.memberUsage),
+        : usageAdmissionTtlMs(result.payerUsage, result.memberUsage, result.workspaceUsage),
     })
   }
   return result

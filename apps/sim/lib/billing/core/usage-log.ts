@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto'
 import { db, dbFor, dbReplica } from '@sim/db'
-import { subscription as subscriptionTable, usageLog, workflow } from '@sim/db/schema'
+import {
+  subscription as subscriptionTable,
+  usageLog,
+  workflow,
+  workspace,
+  workspaceUsageBudget,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { toNumberOrNull } from '@sim/utils/coerce'
 import { getPostgresErrorCode, toError } from '@sim/utils/errors'
@@ -491,6 +497,23 @@ export async function getStampedPeriodRangeUsageCostByUser(
 }
 
 /**
+ * The `budget_workspace_id` stamp for a row of organization-billed usage in `workspaceId`,
+ * evaluated inside the INSERT (SIM-1156): the workspace's id when it has a credit budget and
+ * still belongs to the billed organization, else null. The same rule `loadActorUsageCaps` admits
+ * by, so the cap that admitted a run is the one its rows count against. The stamp is written once:
+ * a cumulative top-up updates the row's cost in place and keeps it.
+ */
+function workspaceBudgetStamp(workspaceId: string, organizationId: string) {
+  return sql<string | null>`(
+    SELECT ${workspaceUsageBudget.workspaceId} FROM ${workspaceUsageBudget}
+    INNER JOIN ${workspace} ON ${workspace.id} = ${workspaceUsageBudget.workspaceId}
+    WHERE ${workspaceUsageBudget.workspaceId} = ${workspaceId}
+      AND ${workspaceUsageBudget.organizationId} = ${organizationId}
+      AND ${workspace.organizationId} = ${organizationId}
+  )`
+}
+
+/**
  * Records usage as append-only billing events.
  *
  * This intentionally avoids per-event userStats updates: userStats is retained
@@ -529,6 +552,10 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
   }
 
   const context = await resolveBillingContext(userId, billingEntity, billingPeriod)
+  const budgetWorkspaceId =
+    workspaceId && context.billingEntity.type === 'organization'
+      ? workspaceBudgetStamp(workspaceId, context.billingEntity.id)
+      : null
 
   const insertedRows = await (tx ?? dbFor('billing'))
     .insert(usageLog)
@@ -569,6 +596,7 @@ export async function recordUsage(params: RecordUsageParams): Promise<void> {
           workspaceId: workspaceId ?? null,
           workflowId: workflowId ?? null,
           executionId: executionId ?? null,
+          budgetWorkspaceId,
         }
       })
     )

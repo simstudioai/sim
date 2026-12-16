@@ -10,6 +10,7 @@ import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import {
   releaseExecutionSlot,
   reserveExecutionSlot,
+  secondaryReservationConstraint,
 } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'
@@ -106,18 +107,7 @@ export async function runWorkflowForTest(
       currentUsage: usage.payerUsage.currentUsage,
       limit: usage.payerUsage.limit,
       expiresAt: Date.now() + getExecutionTimeout(plan, 'sync') + RESERVATION_TTL_BUFFER_MS,
-      ...(billingAttribution.organizationId &&
-      usage.memberUsage?.limit !== null &&
-      usage.memberUsage?.limit !== undefined
-        ? {
-            member: {
-              organizationId: billingAttribution.organizationId,
-              actorUserId: billingAttribution.actorUserId,
-              currentUsage: usage.memberUsage.currentUsage,
-              limit: usage.memberUsage.limit,
-            },
-          }
-        : {}),
+      constraint: secondaryReservationConstraint(billingAttribution, usage),
     })
     if (!reservation.reserved) {
       throw new OrchestrationError(

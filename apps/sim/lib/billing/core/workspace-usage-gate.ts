@@ -1,6 +1,7 @@
 import {
   checkAttributedUsageLimits,
   resolveBillingAttribution,
+  type UsageLimitScope,
 } from '@/lib/billing/core/attribution'
 import { getPooledCreditsRemaining } from '@/lib/billing/on-demand'
 
@@ -12,7 +13,7 @@ export interface WorkspaceUsageGateParams {
 export interface WorkspaceUsageGateResult {
   isExceeded: boolean
   message: string | null
-  scope: 'actor' | 'payer' | 'member' | null
+  scope: UsageLimitScope | null
 }
 
 export interface WorkspaceCreditAvailabilityParams extends WorkspaceUsageGateParams {
@@ -21,7 +22,7 @@ export interface WorkspaceCreditAvailabilityParams extends WorkspaceUsageGatePar
 
 export interface WorkspaceCreditAvailabilityResult {
   remainingDollars: number | null
-  scope: 'payer' | 'member' | 'effective'
+  scope: 'payer' | 'member' | 'workspace' | 'effective'
 }
 
 /**
@@ -45,6 +46,11 @@ export async function getWorkspaceCreditAvailability({
 
   if (payerRemaining === 0) {
     return { remainingDollars: 0, scope: 'effective' }
+  }
+
+  if (usage.workspaceUsage) {
+    const { limit, currentUsage } = usage.workspaceUsage
+    return { remainingDollars: Math.max(0, limit - currentUsage), scope: 'workspace' }
   }
 
   if (!usage.memberUsage || usage.memberUsage.limit === null) {
@@ -71,7 +77,9 @@ export async function checkWorkspaceUsageGate({
         ? 'Your account is blocked from running workflows.'
         : scope === 'member'
           ? 'Member usage limit exceeded.'
-          : 'Workspace usage limit exceeded.'
+          : scope === 'workspace'
+            ? 'Workspace credit budget reached.'
+            : 'Workspace usage limit exceeded.'
     return {
       isExceeded: true,
       message: usage.message ?? fallbackMessage,

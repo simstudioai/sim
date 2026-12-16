@@ -33,9 +33,9 @@ const logger = createLogger('MidRunUsage')
 
 /**
  * A run's standing while it is under way, read through the execution usage gate:
- * - `exceeded`: the payer (or the actor's member cap) spent its limit; the run pauses with the
- *   upgrade card. A direct-v1 verdict carries the payer it read, so the card names that payer's
- *   plan rather than the actor's.
+ * - `exceeded`: the payer (or the actor's member cap or workspace budget) spent its limit; the run
+ *   pauses with the upgrade card. A direct-v1 verdict carries the payer it read, so the card names
+ *   that payer's plan rather than the actor's.
  * - `blocked`: the account is blocked (payment failed, dispute); the run is refused as a blocked
  *   account, never with the upgrade card.
  * - `unknown`: usage, or the payer's current period, could not be read. Admission fails closed
@@ -138,16 +138,19 @@ function periodHasEnded(attribution: BillingAttributionSnapshot): boolean {
 
 /**
  * The limit a run's not-yet-recorded spend takes it to, if any: the payer's pool, then the acting
- * member's cap.
+ * member's cap or, in a workspace with a credit budget, that budget.
  */
 function limitReachedWith(
   usage: AttributedUsageLimitsResult,
   unrecordedCost: number
-): 'payer' | 'member' | undefined {
+): 'payer' | 'member' | 'workspace' | undefined {
   // Without unrecorded spend the gate's own verdict stands, so callers that pass none are unchanged.
   if (unrecordedCost <= 0) return undefined
-  const { payerUsage, memberUsage } = usage
+  const { payerUsage, memberUsage, workspaceUsage } = usage
   if (payerUsage && payerUsage.currentUsage + unrecordedCost >= payerUsage.limit) return 'payer'
+  if (workspaceUsage && workspaceUsage.currentUsage + unrecordedCost >= workspaceUsage.limit) {
+    return 'workspace'
+  }
   if (
     memberUsage?.limit != null &&
     memberUsage.currentUsage + unrecordedCost >= memberUsage.limit
