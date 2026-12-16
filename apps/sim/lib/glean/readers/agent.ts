@@ -130,9 +130,10 @@ export function createAgentReader(
           const read = await unlessDenied(() => readAgent(listed.agentId))
           return read?.versionKey ?? versionOf(listed)
         } catch (error) {
-          const isOutage =
-            error instanceof ConnectorSourceError && error.category === 'provider_unavailable'
-          if (!isOutage || ++failures > MAX_FAILED_AGENTS) throw error
+          const isOfThisAgent =
+            error instanceof GleanUnreadableError ||
+            (error instanceof ConnectorSourceError && error.category === 'provider_unavailable')
+          if (!isOfThisAgent || ++failures > MAX_FAILED_AGENTS) throw error
           return versionOf(listed)
         }
       }

@@ -133,9 +133,11 @@ async function ownLinkCreators(rest: GleanRest, email: string): Promise<Readonly
         : []
     )
     if (ids.length > 0 || !meta.hasNextPage) return new Set(ids)
-    if (!meta.cursor || cursors.has(meta.cursor)) break
+    if (!meta.cursor || cursors.has(meta.cursor)) {
+      throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: meta.cursor')
+    }
     cursor = meta.cursor
     cursors.add(cursor)
   }
-  throw new GleanUnreadableError('unexpected_shape', 'listshortcuts: meta.cursor')
+  return new Set()
 }
