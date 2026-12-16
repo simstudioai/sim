@@ -1,18 +1,21 @@
-import { GLEAN_IMPORT_SHARED_KIND, GLEAN_IMPORT_SHARED_SECTION } from '@sim/db/constants'
-import type { GleanImportChoiceMode } from '@sim/db/schema'
+import type { SourceImportChoiceMode } from '@sim/db/schema'
 import { GLEAN_ITEM_KINDS, GLEAN_UNREADABLE_REASONS, type GleanItemKind } from '@/lib/glean/types'
 
 /**
- * The value lists of an import's records that only the application holds. The ones the database
- * checks (statuses, modes, object types) are in `@sim/db/constants`.
+ * The value lists of an import's records that only the application holds. The ones every
+ * source shares, such as the statuses and modes the database checks, are in `@sim/db/constants`.
  */
+
+/** The Glean kind whose items are listed apart when someone else owns them, and where. */
+const GLEAN_IMPORT_SHARED_KIND = 'artifact'
+const GLEAN_IMPORT_SHARED_SECTION = 'shared_artifact'
 
 /** The rows of the preview: one per kind, and one more for documents other people own. */
 export const GLEAN_IMPORT_SECTIONS = [...GLEAN_ITEM_KINDS, GLEAN_IMPORT_SHARED_SECTION] as const
 
 export type GleanImportSection = (typeof GLEAN_IMPORT_SECTIONS)[number]
 
-/** The section an item is listed under. The database refuses an item listed under any other. */
+/** The section an item is listed under. Nothing else decides it, so an item is never listed elsewhere. */
 export function gleanImportSectionOf(
   kind: GleanItemKind,
   ownedByCaller: boolean
@@ -21,9 +24,16 @@ export function gleanImportSectionOf(
 }
 
 /** How a section's new items start when the person has not said: ticked, except "Shared with you". */
-export function defaultGleanImportMode(section: GleanImportSection): GleanImportChoiceMode {
+export function defaultGleanImportMode(section: GleanImportSection): SourceImportChoiceMode {
   return section === GLEAN_IMPORT_SHARED_SECTION ? 'only_selected' : 'all_except_excluded'
 }
+
+/**
+ * How often an organization may have Glean imported. Once a day is the most its rate limits leave
+ * room for with everyone importing.
+ */
+export const GLEAN_IMPORT_MIN_INTERVAL_MINUTES = 24 * 60
+export const GLEAN_IMPORT_MAX_INTERVAL_MINUTES = 30 * 24 * 60
 
 export const GLEAN_IMPORT_RUN_TRIGGERS = ['preview', 'manual', 'scheduled', 'retry'] as const
 
@@ -92,7 +102,7 @@ export const GLEAN_IMPORT_NOTES = [
   'comments_missing',
   /** Glean had no file to export, so it came over as Markdown. */
   'layout_lost',
-  /** It links to pages that stop opening when Glean shuts off. */
+  /** It links to pages that only open while the person has Glean. */
   'glean_links',
 ] as const
 

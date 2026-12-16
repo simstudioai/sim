@@ -10,6 +10,7 @@ import {
   MAX_BULK_ENQUEUE_EVENTS,
 } from '@/lib/core/outbox/service'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { emitOrganizationWebhookEventTx } from '@/lib/organization-webhooks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   ACCESS_REQUEST_MAX_DAILY_SUBMISSIONS,
@@ -21,6 +22,7 @@ import {
   PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
 } from '@/ee/access-requests/lib/notification-events'
 import type { StoredAccessRequest } from '@/ee/access-requests/lib/repository'
+import { storedAccessRequestTargetSchema } from '@/ee/access-requests/lib/schemas'
 import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 import type { AccessRequestScope } from '@/ee/access-requests/lib/targets'
 import type { AccessRequestFiler } from '@/ee/access-requests/lib/types'
@@ -80,12 +82,13 @@ export function isAccessRequestExpired(
 
 type AccessRequestOutcome = Pick<
   typeof permissionAccessRequest.$inferInsert,
-  'status' | 'decisionReason' | 'decidedBy' | 'decision'
->
+  'decisionReason' | 'decidedBy' | 'decision'
+> & { status: Exclude<StoredAccessRequest['status'], 'pending'> }
 
 /**
  * Records a decision on the requests `where` selects and announces each one. Every way a request
- * ends goes through here, so none is decided without its DECIDED notification.
+ * ends goes through here, so none is decided without its DECIDED notification and its
+ * `access_request.resolved` organization webhook event.
  */
 async function decideAccessRequestsTx(
   executor: DbTransaction,
@@ -93,12 +96,19 @@ async function decideAccessRequestsTx(
   decision: AccessRequestOutcome,
   now: Date = new Date()
 ): Promise<string[]> {
-  /** Ids only: removals run this against whatever request columns the schema has so far. */
+  /** Original columns only: removals run this against whatever columns the schema has so far. */
   const decided = await executor
     .update(permissionAccessRequest)
     .set({ ...decision, decidedAt: now, updatedAt: now })
     .where(where)
-    .returning({ id: permissionAccessRequest.id })
+    .returning({
+      id: permissionAccessRequest.id,
+      organizationId: permissionAccessRequest.organizationId,
+      requesterId: permissionAccessRequest.requesterId,
+      workspaceId: permissionAccessRequest.workspaceId,
+      status: permissionAccessRequest.status,
+      decidedBy: permissionAccessRequest.decidedBy,
+    })
   const ids = decided.map(({ id }) => id)
   for (const batch of chunkArray(ids, MAX_BULK_ENQUEUE_EVENTS))
     await enqueueOutboxEvents(
@@ -106,6 +116,21 @@ async function decideAccessRequestsTx(
       PERMISSION_ACCESS_REQUEST_DECIDED_EVENT,
       batch.map((requestId) => ({ requestId }))
     )
+  for (const row of decided)
+    await emitOrganizationWebhookEventTx(executor, {
+      organizationId: row.organizationId,
+      type: 'access_request.resolved',
+      data: {
+        accessRequest: {
+          id: row.id,
+          requesterId: row.requesterId,
+          workspaceId: row.workspaceId,
+          status: decision.status,
+          resolvedBy: row.decidedBy,
+          resolvedAt: now.toISOString(),
+        },
+      },
+    })
   return ids
 }
 
@@ -252,6 +277,20 @@ export async function insertAccessRequest(
     .returning()
   await enqueueOutboxEvent(executor, PERMISSION_ACCESS_REQUEST_CREATED_EVENT, {
     requestId: row.id,
+  })
+  await emitOrganizationWebhookEventTx(executor, {
+    organizationId: row.organizationId,
+    type: 'access_request.created',
+    data: {
+      accessRequest: {
+        id: row.id,
+        requesterId: row.requesterId,
+        workspaceId: row.workspaceId,
+        target: storedAccessRequestTargetSchema.parse(row.target),
+        status: 'pending',
+        createdAt: row.createdAt.toISOString(),
+      },
+    },
   })
   return row
 }

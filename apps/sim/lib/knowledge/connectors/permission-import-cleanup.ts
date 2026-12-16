@@ -4,6 +4,7 @@ import {
   knowledgeConnectorPermissionImportIdentity as identities,
   knowledgeConnectorPermissionImport as imports,
   knowledgeConnector,
+  knowledgeConnectorPermissionImportReaders as readers,
   knowledgeConnectorPermissionSnapshot as snapshots,
 } from '@sim/db/schema'
 import { and, eq, sql } from 'drizzle-orm'
@@ -49,10 +50,11 @@ export async function drainPermissionImport(
   tx: DbOrTx,
   importId: string
 ): Promise<'progress' | 'complete'> {
-  for (const table of [grants, identities]) {
+  for (const table of [grants, identities, readers]) {
+    const batchSize = table === readers ? 100 : ROW_BATCH_SIZE
     const [deleted] = await tx.execute<{ count: number }>(sql`
       with doomed as materialized (
-        select ctid from ${table} where import_id = ${importId} limit ${ROW_BATCH_SIZE}
+        select ctid from ${table} where import_id = ${importId} limit ${batchSize}
       ), removed as (
         delete from ${table} as target using doomed where target.ctid = doomed.ctid returning 1
       ) select count(*)::integer as count from removed`)

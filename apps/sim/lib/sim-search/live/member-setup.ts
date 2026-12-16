@@ -3,7 +3,7 @@ import { credentialGroup, mcpServers } from '@sim/db/schema'
 import { and, eq, isNull } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
-import { requireManagedMcpConnectorUrl } from '@/lib/credential-groups/managed-mcp-connectors'
+import { isManagedMcpConnectorUrl } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   createManagedMcpConnector,
   ManagedMcpConnectorError,
@@ -120,7 +120,7 @@ export async function addOrganizationSearchMcpProvider(
         'This connection is disabled. Enable it in Connected accounts before adding the source.'
       )
     if (
-      existing.url !== requireManagedMcpConnectorUrl(provider) ||
+      !isManagedMcpConnectorUrl(provider, existing.url) ||
       existing.authType !== 'oauth' ||
       existing.transport !== 'streamable-http'
     )

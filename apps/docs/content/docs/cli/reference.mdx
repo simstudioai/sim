@@ -4098,7 +4098,7 @@ sim organizations search sources permissions imports put-part <sourceId> <import
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
 | `--field <value>` | Yes | CSV file this part belongs to. Accepted values: `userMapping`, `projectPermissions`. |
-| `--content <value\|@file>` | Yes | Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part. (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
+| `--content <value\|@file>` | Yes | Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional. (@path / @- reads a file or stdin verbatim, including trailing newlines; @@value for a literal leading @). |
 
 </CommandTable>
 
@@ -4606,6 +4606,245 @@ sim organizations invitations revoke <invitationId> [options]
 </CommandTable>
 
 API request and response schemas: [revokeOrganizationInvitation](/api-reference/organizations/revokeOrganizationInvitation).
+
+### sim organizations webhooks create
+
+Create organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks create [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--url <value>` | Yes | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
+| `--event-types <json\|@file>` | Yes | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
+| `--description <value>` | No | Your description of the endpoint. |
+
+</CommandTable>
+
+API request and response schemas: [createOrganizationWebhook](/api-reference/organizations/createOrganizationWebhook).
+
+### sim organizations webhooks delete
+
+Delete organization webhook (OAuth login or personal API key required)
+
+This deletes the endpoint and its delivery history. Pending deliveries are not sent.
+
+```bash
+sim organizations webhooks delete <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `-y, --yes` | Yes | Confirm this operation. |
+
+</CommandTable>
+
+API request and response schemas: [deleteOrganizationWebhook](/api-reference/organizations/deleteOrganizationWebhook).
+
+### sim organizations webhooks get
+
+Get organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks get <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationWebhook](/api-reference/organizations/getOrganizationWebhook).
+
+### sim organizations webhooks deliveries list
+
+List organization webhook deliveries (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks deliveries list <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--status <value>` | No | Only deliveries with this status. Accepted values: `pending`, `succeeded`, `failed`, `cancelled`. |
+| `--sort-by <value>` | No | Field used to sort the result. Defaults to "createdAt". Accepted values: `createdAt`. |
+| `--sort-order <value>` | No | Sort direction. Defaults to "desc". Accepted values: `asc`, `desc`. |
+| `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `100`. |
+| `--cursor <value>` | No | Continue from nextCursor returned by a previous result. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWebhookDeliveries](/api-reference/organizations/listOrganizationWebhookDeliveries).
+
+### sim organizations webhooks list
+
+List organization webhooks (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks list [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [listOrganizationWebhooks](/api-reference/organizations/listOrganizationWebhooks).
+
+### sim organizations webhooks redeliver
+
+Redeliver organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks redeliver <webhookId> <deliveryId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+| `deliveryId` | Yes | Delivery identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [redeliverOrganizationWebhook](/api-reference/organizations/redeliverOrganizationWebhook).
+
+### sim organizations webhooks rotate-secret
+
+Rotate organization webhook secret (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks rotate-secret <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--expire-previous-now` | No | Stop signing with the current secret immediately. By default it keeps signing alongside the new one for 24 hours. |
+| `--no-expire-previous-now` | No | Send --expire-previous-now as false. |
+
+</CommandTable>
+
+API request and response schemas: [rotateOrganizationWebhookSecret](/api-reference/organizations/rotateOrganizationWebhookSecret).
+
+### sim organizations webhooks update
+
+Update organization webhook (OAuth login or personal API key required)
+
+```bash
+sim organizations webhooks update <webhookId> [options]
+```
+
+**Arguments**
+
+<CommandTable>
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `webhookId` | Yes | Webhook endpoint identifier. |
+
+</CommandTable>
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--url <value>` | No | URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed. |
+| `--event-types <json\|@file>` | No | Event types the endpoint receives. (JSON, or @path / @- to read a file or stdin). |
+| `--description <value>` | No | Your description of the endpoint; null clears it. (--description null sends the word, not JSON null). |
+| `--enabled` | No | False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state. |
+| `--no-enabled` | No | Send --enabled as false. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationWebhook](/api-reference/organizations/updateOrganizationWebhook).
 
 ### sim organizations workspaces create
 

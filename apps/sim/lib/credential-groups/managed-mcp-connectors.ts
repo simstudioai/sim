@@ -1,4 +1,5 @@
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { DEFAULT_HEX_HOST, normalizeHexHost } from '@/tools/hex/utils'
 
 export const MANAGED_MCP_CONNECTOR_IDS = [
   'fireflies',
@@ -49,7 +50,8 @@ export const MANAGED_MCP_CONNECTORS = {
     id: 'hex',
     name: 'Hex',
     description: 'Search projects using your Hex account',
-    url: 'https://app.hex.tech/mcp',
+    /** The default; an admin can move Hex to another workspace host, which serves its own MCP. */
+    url: hexMcpUrl(DEFAULT_HEX_HOST),
     oauthClientRegistration: 'dynamic',
   },
   zoom: {
@@ -176,11 +178,50 @@ function hostnameHasSuffix(hostname: string, suffixes: readonly string[]): boole
   return suffixes.some((suffix) => hostname.endsWith(suffix))
 }
 
+function hexMcpUrl(host: string): string {
+  return `https://${host}/mcp`
+}
+
+/**
+ * The Hex MCP URL for a typed workspace address. Accepts a bare host (`eu.hex.tech`) or the address
+ * copied from the browser (`https://acme.hex.tech/workspace/`); the path is dropped because Hex
+ * serves MCP at the host root. Refuses anything but a single label under hex.tech.
+ */
+export function hexMcpUrlFromAddress(address: string): string {
+  try {
+    return hexMcpUrl(normalizeHexHost(address))
+  } catch {
+    throw new Error('Enter a hex.tech workspace address, such as eu.hex.tech')
+  }
+}
+
+/**
+ * Whether a stored server URL is a canonical endpoint for the connector: its fixed URL, a Databricks
+ * tenant URL, or `https://<workspace>.hex.tech/mcp`.
+ */
+export function isManagedMcpConnectorUrl(
+  connectorId: ManagedMcpConnectorId,
+  url: string | null
+): boolean {
+  if (!url) return false
+  try {
+    return requireManagedMcpConnectorUrl(connectorId, url) === url
+  } catch {
+    return false
+  }
+}
+
 export function requireManagedMcpConnectorUrl(
   connectorId: ManagedMcpConnectorId,
   rawUrl?: string
 ): string {
   const connector = getManagedMcpConnector(connectorId)
+  if (connector.id === 'hex') {
+    if (rawUrl === undefined) return connector.url
+    const url = hexMcpUrlFromAddress(rawUrl)
+    if (url !== rawUrl) throw new Error('Hex MCP URL must be https://<workspace>.hex.tech/mcp')
+    return url
+  }
   if ('url' in connector) {
     if (rawUrl !== undefined && rawUrl !== connector.url) {
       throw new Error(`${connector.name} uses the fixed MCP URL ${connector.url}`)

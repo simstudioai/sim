@@ -2155,6 +2155,7 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -2545,6 +2546,7 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -3965,6 +3967,7 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -4052,6 +4055,7 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -4145,6 +4149,50 @@ type CreateOrganizationInvitationResponseRef0 = {
 
 export type CreateOrganizationInvitationResponse = {
   data: CreateOrganizationInvitationResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/webhooks` */
+export type CreateOrganizationWebhookParams = {
+  organizationId: string
+}
+
+export type CreateOrganizationWebhookQuery = Record<string, never>
+
+export type CreateOrganizationWebhookBody = {
+  url: string
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  description?: string
+}
+
+type CreateOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  secret: string
+}
+
+export type CreateOrganizationWebhookResponse = {
+  data: CreateOrganizationWebhookResponseRef0
 }
 
 /** `POST /api/v2/organizations/[organizationId]/workspaces` */
@@ -4258,6 +4306,7 @@ export type CreatePermissionGroupBody = {
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4337,6 +4386,7 @@ type CreatePermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -4710,6 +4760,7 @@ export type CreateSourcePermissionImportBody = {
     filename: string
     parts: number
     rowCount: number
+    format?: 'project-readers'
   }
   discoveryId?: string
 }
@@ -5761,6 +5812,7 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -5848,6 +5900,7 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -6234,6 +6287,21 @@ type DeleteMcpServerResponseRef0 = {
 
 export type DeleteMcpServerResponse = {
   data: DeleteMcpServerResponseRef0
+}
+
+/** `DELETE /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type DeleteOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type DeleteOrganizationWebhookQuery = Record<string, never>
+
+export type DeleteOrganizationWebhookResponse = {
+  data: {
+    id: string
+    deleted: true
+  }
 }
 
 /** `DELETE /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
@@ -6950,6 +7018,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -7060,6 +7129,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -8712,6 +8782,39 @@ export type GetOrganizationUsageSummaryResponse = {
   data: GetOrganizationUsageSummaryResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type GetOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type GetOrganizationWebhookQuery = Record<string, never>
+
+type GetOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type GetOrganizationWebhookResponse = {
+  data: GetOrganizationWebhookResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
 export type GetPermissionGroupParams = {
   organizationId: string
@@ -8794,6 +8897,7 @@ type GetPermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -11316,6 +11420,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12873,6 +12978,7 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -12998,6 +13104,7 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -13124,6 +13231,7 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -13374,6 +13482,78 @@ export type ListOrganizationUsageEventsResponse = {
   nextCursor: string | null
 }
 
+/** `GET /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries` */
+export type ListOrganizationWebhookDeliveriesParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type ListOrganizationWebhookDeliveriesQuery = {
+  status?: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  sortBy?: 'createdAt'
+  sortOrder?: 'asc' | 'desc'
+  limit?: number
+  cursor?: string
+}
+
+type ListOrganizationWebhookDeliveriesResponseRef0 = {
+  id: string
+  eventId: string
+  eventType:
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  attempts: number
+  nextAttemptAt: string | null
+  expiresAt: string
+  lastAttemptAt: string | null
+  lastResponseStatus: number | null
+  lastError: string | null
+  completedAt: string | null
+  redeliveryOfId: string | null
+  createdAt: string
+}
+
+export type ListOrganizationWebhookDeliveriesResponse = {
+  data: Array<ListOrganizationWebhookDeliveriesResponseRef0>
+  nextCursor: string | null
+}
+
+/** `GET /api/v2/organizations/[organizationId]/webhooks` */
+export type ListOrganizationWebhooksParams = {
+  organizationId: string
+}
+
+export type ListOrganizationWebhooksQuery = Record<string, never>
+
+type ListOrganizationWebhooksResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type ListOrganizationWebhooksResponse = {
+  data: Array<ListOrganizationWebhooksResponseRef0>
+  nextCursor: string | null
+}
+
 /** `GET /api/v2/organizations/[organizationId]/workspaces` */
 export type ListOrganizationWorkspacesParams = {
   organizationId: string
@@ -13566,6 +13746,7 @@ type ListPermissionGroupsResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -15967,6 +16148,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16077,6 +16259,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16144,6 +16327,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16254,6 +16438,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16318,6 +16503,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16428,6 +16614,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -17521,6 +17708,41 @@ export type ReadProjectFileVersionContentQuery = Record<string, never>
 /** Non-JSON response (`binary`). */
 export type ReadProjectFileVersionContentResponse = never
 
+/** `POST /api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver` */
+export type RedeliverOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+  deliveryId: string
+}
+
+export type RedeliverOrganizationWebhookQuery = Record<string, never>
+
+export type RedeliverOrganizationWebhookBody = Record<string, never>
+
+type RedeliverOrganizationWebhookResponseRef0 = {
+  id: string
+  eventId: string
+  eventType:
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  status: 'pending' | 'succeeded' | 'failed' | 'cancelled'
+  attempts: number
+  nextAttemptAt: string | null
+  expiresAt: string
+  lastAttemptAt: string | null
+  lastResponseStatus: number | null
+  lastError: string | null
+  completedAt: string | null
+  redeliveryOfId: string | null
+  createdAt: string
+}
+
+export type RedeliverOrganizationWebhookResponse = {
+  data: RedeliverOrganizationWebhookResponseRef0
+}
+
 /** `PATCH /api/v2/files/folders` */
 export type RelocateFileFolderQuery = Record<string, never>
 
@@ -18168,6 +18390,7 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -18831,6 +19054,44 @@ type RollbackWorkspaceForkResponseRef0 = {
 
 export type RollbackWorkspaceForkResponse = {
   data: RollbackWorkspaceForkResponseRef0
+}
+
+/** `POST /api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret` */
+export type RotateOrganizationWebhookSecretParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type RotateOrganizationWebhookSecretQuery = Record<string, never>
+
+export type RotateOrganizationWebhookSecretBody = {
+  expirePreviousNow?: boolean
+}
+
+type RotateOrganizationWebhookSecretResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+  secret: string
+}
+
+export type RotateOrganizationWebhookSecretResponse = {
+  data: RotateOrganizationWebhookSecretResponseRef0
 }
 
 /** `POST /api/v2/tables/[tableId]/rows/[rowId]/enrichment/[groupId]` */
@@ -19992,6 +20253,51 @@ export type UpdateOrganizationMemberUsageLimitResponse = {
   data: UpdateOrganizationMemberUsageLimitResponseRef0
 }
 
+/** `PATCH /api/v2/organizations/[organizationId]/webhooks/[webhookId]` */
+export type UpdateOrganizationWebhookParams = {
+  organizationId: string
+  webhookId: string
+}
+
+export type UpdateOrganizationWebhookQuery = Record<string, never>
+
+export type UpdateOrganizationWebhookBody = {
+  url?: string
+  eventTypes?: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  description?: string | null
+  enabled?: boolean
+}
+
+type UpdateOrganizationWebhookResponseRef0 = {
+  id: string
+  url: string
+  description: string | null
+  eventTypes: Array<
+    | 'access_request.created'
+    | 'access_request.resolved'
+    | 'workspace.member.added'
+    | 'workspace.member.removed'
+  >
+  enabled: boolean
+  disabledReason: 'manual' | 'failing' | null
+  disabledAt: string | null
+  failingSince: string | null
+  lastSuccessAt: string | null
+  secretRotatedAt: string | null
+  previousSecretExpiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export type UpdateOrganizationWebhookResponse = {
+  data: UpdateOrganizationWebhookResponseRef0
+}
+
 /** `PATCH /api/v2/organizations/[organizationId]/permission-groups/[groupId]` */
 export type UpdatePermissionGroupParams = {
   organizationId: string
@@ -20072,6 +20378,7 @@ export type UpdatePermissionGroupBody = {
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -20151,6 +20458,7 @@ type UpdatePermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -22801,6 +23109,25 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  createOrganizationWebhook: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Create organization webhook',
+    workspaceKeyUnsupported: true,
+    body: {
+      url: {
+        kind: 'string',
+        required: true,
+        describe:
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
+      },
+      eventTypes: { kind: 'array', required: true, describe: 'Event types the endpoint receives.' },
+      description: { kind: 'string', describe: 'Your description of the endpoint.' },
+    },
+  },
   createOrganizationWorkspace: {
     method: 'POST',
     path: '/api/v2/organizations/[organizationId]/workspaces',
@@ -23705,6 +24032,18 @@ export const V2_OPERATIONS = {
         describe: 'Workspace that owns the MCP server.',
       },
     },
+  },
+  deleteOrganizationWebhook: {
+    method: 'DELETE',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Delete organization webhook',
+    workspaceKeyUnsupported: true,
   },
   deletePermissionGroup: {
     method: 'DELETE',
@@ -24984,6 +25323,18 @@ export const V2_OPERATIONS = {
         describe: 'Restrict usage to one workspace owned by the organization.',
       },
     },
+  },
+  getOrganizationWebhook: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Get organization webhook',
+    workspaceKeyUnsupported: true,
   },
   getPermissionGroup: {
     method: 'GET',
@@ -27287,6 +27638,58 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  listOrganizationWebhookDeliveries: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'List organization webhook deliveries',
+    workspaceKeyUnsupported: true,
+    query: {
+      status: {
+        kind: 'enum',
+        values: ['pending', 'succeeded', 'failed', 'cancelled'] as const,
+        describe: 'Only deliveries with this status.',
+      },
+      sortBy: {
+        kind: 'enum',
+        values: ['createdAt'] as const,
+        default: 'createdAt',
+        describe: 'Field used to sort the result.',
+      },
+      sortOrder: {
+        kind: 'enum',
+        values: ['asc', 'desc'] as const,
+        default: 'desc',
+        describe: 'Sort direction.',
+      },
+      limit: {
+        kind: 'integer',
+        default: 50,
+        maximum: 100,
+        describe:
+          'Maximum deliveries to return per page. Must be a whole number from 1 to 100. Defaults to 50.',
+      },
+      cursor: {
+        kind: 'string',
+        describe:
+          'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+    },
+  },
+  listOrganizationWebhooks: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/webhooks',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'List organization webhooks',
+    workspaceKeyUnsupported: true,
+  },
   listOrganizationWorkspaces: {
     method: 'GET',
     path: '/api/v2/organizations/[organizationId]/workspaces',
@@ -29089,7 +29492,7 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe:
-          'Complete CSV records, at most 5,000 rows and 1 MiB of UTF-8; an optional header may appear in each part.',
+          'Complete UTF-8 CSV records, up to 5,000 rows and 1 MiB. Each compact project part requires a project_path,user_ids header. Other headers are optional.',
       },
     },
   },
@@ -29231,6 +29634,19 @@ export const V2_OPERATIONS = {
     },
     responseMode: 'binary',
     summary: 'Read Project File Version Content',
+    workspaceKeyUnsupported: true,
+  },
+  redeliverOrganizationWebhook: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/deliveries/[deliveryId]/redeliver',
+    pathParams: ['organizationId', 'webhookId', 'deliveryId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+      deliveryId: 'Delivery identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Redeliver organization webhook',
     workspaceKeyUnsupported: true,
   },
   relocateFileFolder: {
@@ -29880,6 +30296,25 @@ export const V2_OPERATIONS = {
         kind: 'string',
         required: true,
         describe: 'Workspace on the other side of the direct fork edge.',
+      },
+    },
+  },
+  rotateOrganizationWebhookSecret: {
+    method: 'POST',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]/rotate-secret',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Rotate organization webhook secret',
+    workspaceKeyUnsupported: true,
+    body: {
+      expirePreviousNow: {
+        kind: 'boolean',
+        describe:
+          'Stop signing with the current secret immediately. By default it keeps signing alongside the new one for 24 hours.',
       },
     },
   },
@@ -30987,6 +31422,35 @@ export const V2_OPERATIONS = {
         required: true,
         describe:
           'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.',
+      },
+    },
+  },
+  updateOrganizationWebhook: {
+    method: 'PATCH',
+    path: '/api/v2/organizations/[organizationId]/webhooks/[webhookId]',
+    pathParams: ['organizationId', 'webhookId'] as const,
+    pathParamDocs: {
+      organizationId: 'Organization identifier.',
+      webhookId: 'Webhook endpoint identifier.',
+    },
+    responseMode: 'json',
+    summary: 'Update organization webhook',
+    workspaceKeyUnsupported: true,
+    body: {
+      url: {
+        kind: 'string',
+        describe:
+          'URL that receives the events. On the hosted service it must use HTTPS and resolve to a public address; a self-hosted deployment also allows plain HTTP and private addresses for hosts its operator allowlists. It is checked again before every delivery, and redirects are not followed.',
+      },
+      eventTypes: { kind: 'array', describe: 'Event types the endpoint receives.' },
+      description: {
+        kind: 'string',
+        describe: 'Your description of the endpoint; null clears it.',
+      },
+      enabled: {
+        kind: 'boolean',
+        describe:
+          'False turns the endpoint off and cancels its pending deliveries. True turns it back on and clears its failure state.',
       },
     },
   },

@@ -7,7 +7,10 @@ import {
   sameResourceScopeCondition,
 } from '@/lib/core/resource-scope.server'
 import { requireOrganizationAccountsWorkspaceAccess } from '@/lib/credential-groups/application/organization-workspace-access'
-import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
+import {
+  isManagedMcpConnectorUrl,
+  MANAGED_MCP_CONNECTORS,
+} from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   loadScopedManagedMcpRuntimeCredential,
   ManagedMcpCredentialError,
@@ -22,7 +25,10 @@ import {
 import { isSearchProviderEnabled } from '@/lib/sim-search/live/provider-rollout'
 import type { LiveAccount } from '@/lib/sim-search/live/types'
 
-/** Only the caller's grants at fixed trusted providers qualify; org grants obey current workspace policy. */
+/**
+ * Only the caller's grants at each provider's trusted endpoint qualify (the fixed URL, or Hex's
+ * configured workspace host); org grants obey current workspace policy.
+ */
 async function listOwnManagedMcpAccounts(
   owner: ResourceOwner,
   userId: string,
@@ -48,6 +54,7 @@ async function listOwnManagedMcpAccounts(
       organizationId: credential.organizationId,
       groupId: credentialGroup.id,
       connectorId: mcpServers.managedConnectorId,
+      serverUrl: mcpServers.url,
     })
     .from(credential)
     .innerJoin(
@@ -67,14 +74,7 @@ async function listOwnManagedMcpAccounts(
         sameResourceScopeCondition(credential, credentialGroup),
         sameResourceScopeCondition(credential, mcpServers),
         eq(mcpServers.credentialGroupId, credentialGroup.id),
-        or(
-          ...enabledProviders.map((provider) =>
-            and(
-              eq(mcpServers.managedConnectorId, provider),
-              eq(mcpServers.url, MANAGED_MCP_CONNECTORS[provider].url)
-            )
-          )
-        ),
+        inArray(mcpServers.managedConnectorId, enabledProviders),
         eq(mcpServers.enabled, true),
         isNull(mcpServers.deletedAt),
         eq(credential.type, 'managed_mcp'),
@@ -90,7 +90,8 @@ async function listOwnManagedMcpAccounts(
     if (
       !row.connectorId ||
       !isManagedSearchMcpProvider(row.connectorId) ||
-      !enabledProviders.includes(row.connectorId)
+      !enabledProviders.includes(row.connectorId) ||
+      !isManagedMcpConnectorUrl(row.connectorId, row.serverUrl)
     )
       continue
     if (workspace && row.organizationId) {

@@ -29,14 +29,12 @@ import {
 } from 'drizzle-orm/pg-core'
 import {
   DEFAULT_FREE_CREDITS,
-  GLEAN_IMPORT_CHOICE_MODES,
-  GLEAN_IMPORT_ITEM_STATUSES,
-  type GLEAN_IMPORT_OBJECT_TYPES,
-  GLEAN_IMPORT_RUN_STATUSES,
-  GLEAN_IMPORT_SHARED_KIND,
-  GLEAN_IMPORT_SHARED_SECTION,
-  GLEAN_IMPORT_UNFINISHED_RUN_STATUSES,
-  MEETING_IMPORT_SOURCES,
+  type IMPORT_SOURCES,
+  SOURCE_IMPORT_CHOICE_MODES,
+  SOURCE_IMPORT_ITEM_STATUSES,
+  type SOURCE_IMPORT_OBJECT_TYPES,
+  SOURCE_IMPORT_RUN_STATUSES,
+  SOURCE_IMPORT_UNFINISHED_RUN_STATUSES,
   TAG_SLOTS,
 } from './constants'
 import { sealedText } from './sealed-text'
@@ -1747,6 +1745,7 @@ export type OrganizationApiKeyScope =
   | 'usage:read'
   | 'access-requests:create'
   | 'access-requests:review'
+  | 'webhooks:manage'
 
 /**
  * An API key the organization owns, for its own automation.
@@ -1781,6 +1780,153 @@ export const organizationApiKey = pgTable(
     organizationNameUnique: uniqueIndex('organization_api_key_organization_name_unique').on(
       table.organizationId,
       table.name
+    ),
+  })
+)
+
+/**
+ * An HTTPS endpoint an organization registered to receive signed events. The signing secret is
+ * stored encrypted and shown only when created or rotated; a rotated-out secret keeps signing
+ * alongside the new one until `previous_secret_expires_at`.
+ *
+ * Events are written by the SQL function `enqueue_organization_webhook_event`, which the
+ * `permissions` statement triggers and the application both call. Migration
+ * `0510_organization_webhooks.sql` installs the function and triggers, and
+ * `scripts/apply-organization-webhook-triggers.ts` installs them on push-managed databases;
+ * Drizzle models neither.
+ */
+export const organizationWebhookEndpoint = pgTable(
+  'organization_webhook_endpoint',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    description: text('description'),
+    eventTypes: text('event_types').array().notNull(),
+    encryptedSecret: text('encrypted_secret').notNull(),
+    previousEncryptedSecret: text('previous_encrypted_secret'),
+    previousSecretExpiresAt: timestamp('previous_secret_expires_at'),
+    secretRotatedAt: timestamp('secret_rotated_at'),
+    status: text('status', { enum: ['active', 'disabled'] })
+      .notNull()
+      .default('active'),
+    disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
+    disabledAt: timestamp('disabled_at'),
+    /** The first failed attempt since the last successful one; a success clears it. */
+    failingSince: timestamp('failing_since'),
+    /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
+    drainLockedUntil: timestamp('drain_locked_until'),
+    lastSuccessAt: timestamp('last_success_at'),
+    createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_endpoint_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    /** Serves the subscription check `enqueue_organization_webhook_event` runs on every change. */
+    activeOrganizationIdx: index('organization_webhook_endpoint_active_org_idx')
+      .on(table.organizationId)
+      .where(sql`${table.status} = 'active'`),
+    statusCheck: check(
+      'organization_webhook_endpoint_status_check',
+      sql`${table.status} in ('active', 'disabled')`
+    ),
+    disabledStateCheck: check(
+      'organization_webhook_endpoint_disabled_state_check',
+      sql`(${table.status} = 'active' and ${table.disabledReason} is null and ${table.disabledAt} is null) or (${table.status} = 'disabled' and ${table.disabledReason} is not null and ${table.disabledReason} in ('manual', 'failing') and ${table.disabledAt} is not null)`
+    ),
+  })
+)
+
+/**
+ * One organization event, stored as the exact envelope every endpoint receives (`payload`), so
+ * its id stays the same across retries and redeliveries. Pruned after 30 days, which is also what
+ * removes a deleted organization's events: `organization_id` has no foreign key, so recording an
+ * event from a membership change never locks the organization row.
+ */
+export const organizationWebhookEvent = pgTable(
+  'organization_webhook_event',
+  {
+    id: text('id').primaryKey(),
+    organizationId: text('organization_id').notNull(),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    organizationCreatedIdx: index('organization_webhook_event_org_created_idx').on(
+      table.organizationId,
+      table.createdAt,
+      table.id
+    ),
+    createdIdx: index('organization_webhook_event_created_idx').on(table.createdAt),
+  })
+)
+
+/**
+ * One event's delivery to one endpoint. Fan-out creates the first; a manual redelivery adds
+ * another for the same pair (`redelivery_of_id`), and at most one per pair is pending at a time.
+ * Response bodies are never stored.
+ */
+export const organizationWebhookDelivery = pgTable(
+  'organization_webhook_delivery',
+  {
+    id: text('id').primaryKey(),
+    eventId: text('event_id')
+      .notNull()
+      .references(() => organizationWebhookEvent.id, { onDelete: 'cascade' }),
+    endpointId: text('endpoint_id')
+      .notNull()
+      .references(() => organizationWebhookEndpoint.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id').notNull(),
+    /** The event's `created_at`, copied so the endpoint's queue is read in event order by index. */
+    eventCreatedAt: timestamp('event_created_at').notNull(),
+    status: text('status', { enum: ['pending', 'succeeded', 'failed', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: timestamp('next_attempt_at'),
+    /** Retries stop here, 24 hours after the delivery was created. */
+    expiresAt: timestamp('expires_at').notNull(),
+    lastAttemptAt: timestamp('last_attempt_at'),
+    lastResponseStatus: integer('last_response_status'),
+    lastError: text('last_error'),
+    completedAt: timestamp('completed_at'),
+    redeliveryOfId: text('redelivery_of_id').references(
+      (): AnyPgColumn => organizationWebhookDelivery.id,
+      { onDelete: 'set null' }
+    ),
+    requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+  },
+  (table) => ({
+    /** Makes a replayed fan-out insert nothing. */
+    fanOutUnique: uniqueIndex('organization_webhook_delivery_fan_out_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.redeliveryOfId} is null`),
+    pendingUnique: uniqueIndex('organization_webhook_delivery_pending_unique')
+      .on(table.eventId, table.endpointId)
+      .where(sql`${table.status} = 'pending'`),
+    /** Backs the event delete cascade, which the partial indexes cannot serve. */
+    eventIdx: index('organization_webhook_delivery_event_idx').on(table.eventId),
+    /** The endpoint's queue, in the order its drain sends it. */
+    pendingQueueIdx: index('organization_webhook_delivery_pending_queue_idx')
+      .on(table.endpointId, table.eventCreatedAt, table.eventId, table.createdAt, table.id)
+      .where(sql`${table.status} = 'pending'`),
+    endpointCreatedIdx: index('organization_webhook_delivery_endpoint_created_idx').on(
+      table.endpointId,
+      table.createdAt.desc(),
+      table.id
+    ),
+    statusCheck: check(
+      'organization_webhook_delivery_status_check',
+      sql`${table.status} in ('pending', 'succeeded', 'failed', 'cancelled')`
     ),
   })
 )
@@ -4344,8 +4490,8 @@ export const workspaceFileSearchChunk = pgTable(
     /**
      * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
      * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
-     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
-     * regular chunks are found by the full pattern.
+     * and the fragment key keeps the long-line literal lookups to fragment rows, so regular
+     * chunks are found by the full pattern.
      */
     contentIdx: index('workspace_file_search_chunk_build_content_idx')
       .using(
@@ -8701,6 +8847,7 @@ export const knowledgeConnectorPermissionImport = pgTable(
     partDigests: jsonb('part_digests').$type<string[]>().notNull().default([]),
     userRows: integer('user_rows').notNull().default(0),
     projectRows: integer('project_rows').notNull().default(0),
+    readerCount: integer('reader_count').notNull().default(0),
     bytes: integer('bytes').notNull().default(0),
     completedRevision: integer('completed_revision'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
@@ -8725,6 +8872,24 @@ export const knowledgeConnectorPermissionImportIdentity = pgTable(
   (table) => ({
     pk: primaryKey({ name: 'kcpii_pk', columns: [table.importId, table.userId] }),
     subjectIdx: uniqueIndex('kcpii_subject_import_idx').on(table.subjectToken, table.importId),
+  })
+)
+
+/** A compact group import stores one exact set of reader IDs per canonical project. */
+export const knowledgeConnectorPermissionImportReaders = pgTable(
+  'knowledge_connector_permission_import_readers',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => knowledgeConnectorPermissionImport.id, { onDelete: 'cascade' }),
+    projectPath: text('project_path').notNull(),
+    groupKey: text('group_key').notNull(),
+    userIds: text('user_ids').array().notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ name: 'kcpir_pk', columns: [table.importId, table.projectPath] }),
+    groupIdx: uniqueIndex('kcpir_group_idx').on(table.importId, table.groupKey),
+    readerIdx: index('kcpir_reader_idx').using('gin', table.userIds),
   })
 )
 
@@ -10350,7 +10515,7 @@ export interface MeetingCalendarEvent {
   description?: string
 }
 
-export type MeetingImportSource = (typeof MEETING_IMPORT_SOURCES)[number]
+export type ImportSource = (typeof IMPORT_SOURCES)[number]
 
 /**
  * A meeting: personal to its owner, inside the organization they recorded or imported it in. An
@@ -10379,7 +10544,7 @@ export const meeting = pgTable(
     status: meetingStatusEnum('status').notNull(),
     statusReason: text('status_reason'),
     /** Set for a meeting brought in from another product; null for one recorded in Sim. */
-    importSource: text('import_source').$type<MeetingImportSource>(),
+    importSource: text('import_source').$type<ImportSource>(),
     /** The meeting's ID in that product, as first imported. It never changes afterwards. */
     importExternalId: text('import_external_id'),
     /** The summary last asked for, which is also its event in the outbox. */
@@ -10421,10 +10586,6 @@ export const meeting = pgTable(
     check(
       'meeting_ended_after_start_check',
       sql`${table.endedAt} IS NULL OR ${table.endedAt} >= ${table.startedAt}`
-    ),
-    check(
-      'meeting_import_source_check',
-      sql`${table.importSource} IS NULL OR ${table.importSource} IN (${sqlTextList(MEETING_IMPORT_SOURCES)})`
     ),
     check(
       'meeting_import_identity_check',
@@ -10606,54 +10767,69 @@ export const meetingChat = pgTable(
   ]
 )
 
-export type GleanImportChoiceMode = (typeof GLEAN_IMPORT_CHOICE_MODES)[number]
-export type GleanImportRunStatus = (typeof GLEAN_IMPORT_RUN_STATUSES)[number]
-export type GleanImportItemStatus = (typeof GLEAN_IMPORT_ITEM_STATUSES)[number]
-export type GleanImportObjectType = (typeof GLEAN_IMPORT_OBJECT_TYPES)[number]
+export type SourceImportChoiceMode = (typeof SOURCE_IMPORT_CHOICE_MODES)[number]
+export type SourceImportRunStatus = (typeof SOURCE_IMPORT_RUN_STATUSES)[number]
+export type SourceImportItemStatus = (typeof SOURCE_IMPORT_ITEM_STATUSES)[number]
+export type SourceImportObjectType = (typeof SOURCE_IMPORT_OBJECT_TYPES)[number]
 
 /** A Sim object an import wrote, as its writer left it. */
-export interface GleanImportObjectRef {
-  type: GleanImportObjectType
+export interface SourceImportObjectRef {
+  type: SourceImportObjectType
   id: string
   /**
    * What the import last wrote, as opaque text that only the kind's own writer can read. Never
    * compare it outside that writer: a different value does not always mean the person edited it.
    */
   revision: string
-  /** sha256 of the Glean content written to it. */
+  /** sha256 of the source content written to it. */
   contentHash?: string
 }
 
 /** One more Sim object an item became, such as a skill's second file. */
-export interface GleanImportExtraObject {
+export interface SourceImportExtraObject {
   /** Stable within its item. */
   key: string
   /** Null once the person deleted it in Sim, after which it is not written again. */
-  object: GleanImportObjectRef | null
+  object: SourceImportObjectRef | null
   /** The copy written beside it after the person edited it. */
-  conflictCopy: GleanImportObjectRef | null
+  conflictCopy: SourceImportObjectRef | null
 }
 
-/** An organization's Glean import: when Glean shuts off, and whether its imports are paused. */
-export const gleanImportSettings = pgTable('glean_import_settings', {
-  organizationId: text('organization_id')
-    .primaryKey()
-    .references(() => organization.id, { onDelete: 'cascade' }),
-  /** Daily imports stop here, and each person's report is kept for 90 days after it. */
-  shutoffAt: timestamp('shutoff_at').notNull(),
-  pausedAt: timestamp('paused_at'),
-  pausedBy: text('paused_by').references(() => user.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at').notNull().defaultNow(),
-  updatedAt: timestamp('updated_at').notNull().defaultNow(),
-  updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
-})
+/**
+ * Whether an organization's members can import from one source, and how often their imports run. A
+ * source with no row is off. It says nothing about who is signed in to the source, or about searching
+ * it, which have their own records.
+ */
+export const sourceImportSettings = pgTable(
+  'source_import_settings',
+  {
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    source: text('source').$type<ImportSource>().notNull(),
+    /** Off stops every run where it stands. Nothing already imported changes. */
+    enabled: boolean('enabled').notNull().default(false),
+    /** The least a source allows is the application's to say. */
+    syncIntervalMinutes: integer('sync_interval_minutes').notNull().default(1440),
+    createdAt: timestamp('created_at').notNull().defaultNow(),
+    updatedAt: timestamp('updated_at').notNull().defaultNow(),
+    updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'source_import_settings_pk',
+      columns: [table.organizationId, table.source],
+    }),
+    check('source_import_settings_interval_check', sql`${table.syncIntervalMinutes} > 0`),
+  ]
+)
 
 /**
- * One person's import from Glean into one organization. Their sign-in is not recorded here: it is
- * the person's own grant on the organization's Glean registration, looked up when it is needed.
+ * One person's import from one source into one organization. Their sign-in is not recorded here: it
+ * is the person's own grant on the organization's connection, looked up when it is needed.
  */
-export const gleanImport = pgTable(
-  'glean_import',
+export const sourceImport = pgTable(
+  'source_import',
   {
     id: text('id').primaryKey(),
     organizationId: text('organization_id')
@@ -10662,18 +10838,19 @@ export const gleanImport = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    /** When their Glean was first read. Null for someone who has only been reminded. */
+    source: text('source').$type<ImportSource>().notNull(),
+    /** When their account was first read. Null for someone who has only been reminded. */
     connectedAt: timestamp('connected_at'),
-    /** Who they signed in to Glean as. A later sign-in as someone else is refused. */
-    gleanPersonId: text('glean_person_id'),
-    /** The Glean host the items were listed from, so they are never compared with another tenant's. */
-    gleanHost: text('glean_host'),
+    /** Who they signed in to the source as. A later sign-in as someone else is refused. */
+    externalAccountId: text('external_account_id'),
+    /** The host the items were listed from, so they are never compared with another tenant's. */
+    externalHost: text('external_host'),
     /** What their sign-in could read when last checked. */
     capabilities: jsonb('capabilities'),
     /** Set when they were told to reconnect, so each lapse tells them once. */
     reconnectNotifiedAt: timestamp('reconnect_notified_at'),
     keepImporting: boolean('keep_importing').notNull().default(true),
-    /** When the next daily run is due. */
+    /** When the next scheduled run is due. */
     nextRunAt: timestamp('next_run_at'),
     /** Per kind: when its items were last listed in full, and where the next listing starts. */
     discoveryState: jsonb('discovery_state').notNull().default({}),
@@ -10692,46 +10869,46 @@ export const gleanImport = pgTable(
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex('glean_import_organization_user_unique').on(table.organizationId, table.userId),
-    index('glean_import_user_idx').on(table.userId),
-    index('glean_import_due_idx')
+    uniqueIndex('source_import_person_unique').on(table.organizationId, table.userId, table.source),
+    index('source_import_user_idx').on(table.userId),
+    index('source_import_due_idx')
       .on(table.nextRunAt)
       .where(sql`${table.keepImporting} AND ${table.nextRunAt} IS NOT NULL`),
   ]
 )
 
 /** A section whose new items start otherwise than its default. */
-export const gleanImportChoice = pgTable(
-  'glean_import_choice',
+export const sourceImportChoice = pgTable(
+  'source_import_choice',
   {
     importId: text('import_id')
       .notNull()
-      .references(() => gleanImport.id, { onDelete: 'cascade' }),
-    /** A kind of item, or `shared_artifact` for documents other people own. */
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
+    /** A group of items the source's preview lists together. */
     section: text('section').notNull(),
-    mode: text('mode').$type<GleanImportChoiceMode>().notNull(),
+    mode: text('mode').$type<SourceImportChoiceMode>().notNull(),
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    primaryKey({ name: 'glean_import_choice_pk', columns: [table.importId, table.section] }),
+    primaryKey({ name: 'source_import_choice_pk', columns: [table.importId, table.section] }),
     check(
-      'glean_import_choice_mode_check',
-      sql`${table.mode} IN (${sqlTextList(GLEAN_IMPORT_CHOICE_MODES)})`
+      'source_import_choice_mode_check',
+      sql`${table.mode} IN (${sqlTextList(SOURCE_IMPORT_CHOICE_MODES)})`
     ),
   ]
 )
 
-/** One preview, import, daily run or retry of a person's import. */
-export const gleanImportRun = pgTable(
-  'glean_import_run',
+/** One preview, import, scheduled run or retry of a person's import. */
+export const sourceImportRun = pgTable(
+  'source_import_run',
   {
     id: text('id').primaryKey(),
     importId: text('import_id')
       .notNull()
-      .references(() => gleanImport.id, { onDelete: 'cascade' }),
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
     /** What started it. */
     trigger: text('trigger').notNull(),
-    status: text('status').$type<GleanImportRunStatus>().notNull().default('queued'),
+    status: text('status').$type<SourceImportRunStatus>().notNull().default('queued'),
     /** Grows each time a worker takes the run over, so the one it replaced can no longer write. */
     lease: integer('lease').notNull().default(0),
     /** The step it has reached, saved before the next one starts. */
@@ -10745,59 +10922,60 @@ export const gleanImportRun = pgTable(
     completedAt: timestamp('completed_at'),
   },
   (table) => [
-    /** One run per person at a time. Also how a watchdog finds the runs that could have stalled. */
-    uniqueIndex('glean_import_run_one_unfinished_idx')
+    /** One run per import at a time. Also how a watchdog finds the runs that could have stalled. */
+    uniqueIndex('source_import_run_one_unfinished_idx')
       .on(table.importId)
-      .where(sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_UNFINISHED_RUN_STATUSES)})`),
-    index('glean_import_run_import_created_idx').on(table.importId, table.createdAt),
+      .where(sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_UNFINISHED_RUN_STATUSES)})`),
+    index('source_import_run_import_created_idx').on(table.importId, table.createdAt),
     check(
-      'glean_import_run_status_check',
-      sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_RUN_STATUSES)})`
+      'source_import_run_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_RUN_STATUSES)})`
     ),
   ]
 )
 
 /**
- * One Glean item of one person's, from the first time it is listed. It records what the item
- * became in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
+ * One item of one person's, from the first time its source lists it. It records what the item became
+ * in Sim and outlives that object, which is how an item deleted in Sim stays deleted.
  */
-export const gleanImportItem = pgTable(
-  'glean_import_item',
+export const sourceImportItem = pgTable(
+  'source_import_item',
   {
     id: text('id').primaryKey(),
     importId: text('import_id')
       .notNull()
-      .references(() => gleanImport.id, { onDelete: 'cascade' }),
+      .references(() => sourceImport.id, { onDelete: 'cascade' }),
     kind: text('kind').notNull(),
-    /** Its Glean ID when first listed. It never changes afterwards. */
+    /** Its ID in the source when first listed. It never changes afterwards. */
     externalId: text('external_id').notNull(),
     /**
-     * A meeting's AI summary and typed notes are two Glean items, either of which may be listed.
-     * An ID once known is never cleared or replaced, even after Glean stops listing that part.
+     * A source may keep a meeting's AI summary and typed notes as two items, either of which may be
+     * listed. An ID once known is never cleared or replaced, even after the source stops listing
+     * that part.
      */
     summaryExternalId: text('summary_external_id'),
     notesExternalId: text('notes_external_id'),
-    /** Its kind, or `shared_artifact` for a document someone else owns. */
+    /** The group its source's preview lists it in, such as documents other people own. */
     section: text('section').notNull(),
     ownedByCaller: boolean('owned_by_caller').notNull(),
     title: text('title').notNull(),
     sourceUrl: text('source_url'),
     /** The person's tick. Listing the item again never changes it. */
     selected: boolean('selected').notNull(),
-    status: text('status').$type<GleanImportItemStatus>().notNull().default('found'),
-    /** Set while Glean no longer lists it. Its Sim object is kept. */
+    status: text('status').$type<SourceImportItemStatus>().notNull().default('found'),
+    /** Set while the source no longer lists it. Its Sim object is kept. */
     goneAt: timestamp('gone_at'),
     /** Why the last attempt wrote nothing, as a code. */
     reason: text('reason'),
     /** The named field or short fact behind the reason. */
     detail: text('detail'),
-    /** Short facts from Glean's listing, shown beside it in the preview. Each listing replaces them. */
+    /** Short facts from the source's listing, shown beside it in the preview. Each listing replaces them. */
     previewNotes: jsonb('preview_notes').$type<string[]>().notNull().default([]),
     /** What the last write left out or changed, as codes the report shows. Each write replaces them. */
     notes: jsonb('notes').$type<string[]>().notNull().default([]),
-    gleanCreatedAt: timestamp('glean_created_at'),
-    gleanUpdatedAt: timestamp('glean_updated_at'),
-    /** Its Glean update time, or when it was first listed if Glean gives none. Lists page on it. */
+    sourceCreatedAt: timestamp('source_created_at'),
+    sourceUpdatedAt: timestamp('source_updated_at'),
+    /** Its update time in the source, or when it was first listed if the source gives none. Lists page on it. */
     sortAt: timestamp('sort_at').notNull(),
     /** Its version as last listed. */
     versionKey: text('version_key').notNull(),
@@ -10809,20 +10987,20 @@ export const gleanImportItem = pgTable(
     /** A ticked item whose listed version has not been dealt with, and that may still be written. */
     pending: boolean('pending').generatedAlwaysAs(
       (): SQL =>
-        sql`${gleanImportItem.selected} AND ${gleanImportItem.status} <> 'deleted_in_sim' AND ${gleanImportItem.goneAt} IS NULL AND ${gleanImportItem.handledVersionKey} IS DISTINCT FROM ${gleanImportItem.versionKey}`
+        sql`${sourceImportItem.selected} AND ${sourceImportItem.status} <> 'deleted_in_sim' AND ${sourceImportItem.goneAt} IS NULL AND ${sourceImportItem.handledVersionKey} IS DISTINCT FROM ${sourceImportItem.versionKey}`
     ),
-    simObjectType: text('sim_object_type').$type<GleanImportObjectType>(),
+    simObjectType: text('sim_object_type').$type<SourceImportObjectType>(),
     /** Not a foreign key: this row has to outlive the object. */
     simObjectId: text('sim_object_id'),
     /** The object's revision as the import left it. */
     simRevision: text('sim_revision'),
-    /** sha256 of the Glean content last written to the object. */
+    /** sha256 of the source content last written to the object. */
     contentHash: text('content_hash'),
     /** The copy written beside a file the person edited, in place of overwriting it. */
     conflictObjectId: text('conflict_object_id'),
     conflictRevision: text('conflict_revision'),
     conflictContentHash: text('conflict_content_hash'),
-    extraObjects: jsonb('extra_objects').$type<GleanImportExtraObject[]>().notNull().default([]),
+    extraObjects: jsonb('extra_objects').$type<SourceImportExtraObject[]>().notNull().default([]),
     attempts: integer('attempts').notNull().default(0),
     /** The last run that listed it. */
     lastSeenRunId: text('last_seen_run_id'),
@@ -10833,46 +11011,42 @@ export const gleanImportItem = pgTable(
     updatedAt: timestamp('updated_at').notNull().defaultNow(),
   },
   (table) => [
-    uniqueIndex('glean_import_item_identity_unique').on(
+    uniqueIndex('source_import_item_identity_unique').on(
       table.importId,
       table.kind,
       table.externalId
     ),
-    uniqueIndex('glean_import_item_summary_unique')
+    uniqueIndex('source_import_item_summary_unique')
       .on(table.importId, table.summaryExternalId)
       .where(sql`${table.summaryExternalId} IS NOT NULL`),
-    uniqueIndex('glean_import_item_notes_unique')
+    uniqueIndex('source_import_item_notes_unique')
       .on(table.importId, table.notesExternalId)
       .where(sql`${table.notesExternalId} IS NOT NULL`),
     /** Read backward for newest first. */
-    index('glean_import_item_list_idx').on(table.importId, table.section, table.sortAt, table.id),
+    index('source_import_item_list_idx').on(table.importId, table.section, table.sortAt, table.id),
     /** The work a run has left. */
-    index('glean_import_item_pending_idx')
+    index('source_import_item_pending_idx')
       .on(table.importId, table.kind, table.id)
       .where(sql`${table.pending}`),
-    index('glean_import_item_status_idx').on(table.importId, table.status, table.section),
-    index('glean_import_item_object_idx')
+    index('source_import_item_status_idx').on(table.importId, table.status, table.section),
+    index('source_import_item_object_idx')
       .on(table.simObjectId)
       .where(sql`${table.simObjectId} IS NOT NULL`),
     check(
-      'glean_import_item_status_check',
-      sql`${table.status} IN (${sqlTextList(GLEAN_IMPORT_ITEM_STATUSES)})`
-    ),
-    check(
-      'glean_import_item_section_check',
-      sql`${table.section} = CASE WHEN ${table.kind} = ${sqlTextList([GLEAN_IMPORT_SHARED_KIND])} AND NOT ${table.ownedByCaller} THEN ${sqlTextList([GLEAN_IMPORT_SHARED_SECTION])} ELSE ${table.kind} END`
+      'source_import_item_status_check',
+      sql`${table.status} IN (${sqlTextList(SOURCE_IMPORT_ITEM_STATUSES)})`
     ),
     /** A meeting is known by its parts, and its own ID is always one of them. */
     check(
-      'glean_import_item_parts_check',
+      'source_import_item_parts_check',
       sql`CASE WHEN ${table.kind} = 'meeting' THEN (${table.externalId} IS NOT DISTINCT FROM ${table.summaryExternalId} OR ${table.externalId} IS NOT DISTINCT FROM ${table.notesExternalId}) AND ${table.summaryExternalId} IS DISTINCT FROM ${table.notesExternalId} ELSE ${table.summaryExternalId} IS NULL AND ${table.notesExternalId} IS NULL END`
     ),
     check(
-      'glean_import_item_object_check',
+      'source_import_item_object_check',
       sql`(${table.simObjectId} IS NULL) = (${table.simObjectType} IS NULL) AND (${table.simObjectId} IS NULL) = (${table.simRevision} IS NULL) AND (${table.status} <> 'imported' OR ${table.simObjectId} IS NOT NULL)`
     ),
     check(
-      'glean_import_item_conflict_check',
+      'source_import_item_conflict_check',
       sql`(${table.conflictObjectId} IS NULL) = (${table.conflictRevision} IS NULL) AND (${table.conflictObjectId} IS NOT NULL OR ${table.conflictContentHash} IS NULL)`
     ),
   ]

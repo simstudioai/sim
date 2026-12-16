@@ -32,6 +32,7 @@ export type EmailSubjectType =
   | 'free-tier-exhausted'
   | 'schedule-disabled'
   | 'trigger-disabled'
+  | 'organization-webhook-disabled'
   | 'connection-needs-reconnect'
   | 'deprecated-model'
   | 'subprocessor-change'
@@ -105,6 +106,8 @@ export function getEmailSubject(type: EmailSubjectType): string {
       return `A schedule was turned off on Sim`
     case 'trigger-disabled':
       return `A trigger was turned off on Sim`
+    case 'organization-webhook-disabled':
+      return `A webhook endpoint was turned off on Sim`
     case 'connection-needs-reconnect':
       return `A connected account stopped working on Sim`
     case 'deprecated-model':

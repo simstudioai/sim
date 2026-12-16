@@ -16,6 +16,7 @@ vi.mock('@/lib/credentials/managed-mcp', () => ({
   ManagedMcpCredentialError: class extends Error {},
 }))
 
+import { MANAGED_MCP_CONNECTORS } from '@/lib/credential-groups/managed-mcp-connectors'
 import {
   listManagedMcpSearchAccounts,
   loadOwnManagedMcpRuntime,
@@ -28,6 +29,7 @@ const row = {
   organizationId: 'org',
   groupId: 'group',
   connectorId: 'coda',
+  serverUrl: MANAGED_MCP_CONNECTORS.coda.url,
 }
 describe('Coda personal search authority', () => {
   beforeEach(() => {
@@ -54,6 +56,18 @@ describe('Coda personal search authority', () => {
       'mcp:coda'
     )
     expect(mocks.runtime).not.toHaveBeenCalled()
+  })
+  it('lists Hex accounts on a hex.tech workspace host and drops any other Hex endpoint', async () => {
+    const hex = { ...row, displayName: 'Hex', connectorId: 'hex' }
+    queueTableRows(schemaMock.credential, [
+      { ...hex, id: 'dedicated', serverUrl: 'https://acme.hex.tech/mcp' },
+      { ...hex, id: 'off-host', serverUrl: 'https://example.com/mcp' },
+    ])
+    expect(
+      (await listManagedMcpSearchAccounts({ workspaceId: 'workspace' }, 'person')).map(
+        (account) => account.id
+      )
+    ).toEqual(['dedicated'])
   })
   it('does not expose or decrypt grants rejected by workspace policy', async () => {
     queueTableRows(schemaMock.credential, [row])

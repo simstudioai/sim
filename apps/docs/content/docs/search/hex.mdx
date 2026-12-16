@@ -10,10 +10,11 @@ Hex Search uses **Member accounts** through Hex's official MCP service. It searc
 You need a Hex Team or Enterprise plan, the Editor workspace role or above, and view access to the projects you want to search. Sim uses read-only tools; project edit permission is not required.
 
 1. An admin adds **Hex → Member accounts** in **Settings → Sources**.
-2. Open **Integrations → Hex → ⋯ → Connect** and authorize your Hex account.
-3. Ask a focused question such as `Find the deployment analysis project`, then read a result.
+2. If your workspace signs in somewhere other than `app.hex.tech`, an admin sets the host in **Settings → Connected accounts → Hex → Configure**.
+3. Open **Integrations → Hex → ⋯ → Connect** and authorize your Hex account.
+4. Ask a focused question such as `Find the deployment analysis project`, then read a result.
 
-Sim connects to `https://app.hex.tech/mcp`. Hex deployments on other hosts, including EU and HIPAA environments, are not supported by this connection. [Hex MCP requirements](https://learn.hex.tech/docs/api-integrations/mcp-server).
+Sim connects to Hex's MCP server on your workspace host, `https://<host>/mcp`. The host is `app.hex.tech` unless an admin changes it to another hex.tech address, such as `eu.hex.tech` or a dedicated `your-company.hex.tech`. Pasting the address from your browser works too; Sim keeps only the host. Changing the host signs everyone out of Hex, and each person connects again on the new host. [Hex MCP requirements](https://learn.hex.tech/docs/api-integrations/mcp-server).
 
 ## Search projects
 
