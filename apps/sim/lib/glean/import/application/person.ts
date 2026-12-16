@@ -170,6 +170,7 @@ export const finishGleanImportStep = defineAuthorizedOrganizationUseCase({
   execute: ({
     input,
     context,
-  }: OrganizationUseCaseContext<OrganizationInput & { itemId: string; step: GleanAgentStep }>) =>
-    finishStep(context, input),
+  }: OrganizationUseCaseContext<
+    OrganizationInput & { itemId: string; step: GleanAgentStep; version: string }
+  >) => finishStep(context, input),
 })

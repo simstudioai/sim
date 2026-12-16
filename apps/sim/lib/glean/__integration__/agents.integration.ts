@@ -171,6 +171,18 @@ describe('whose an agent is', () => {
     await unknown()
   })
 
+  it('gives up on the go links of a company that has very many', async () => {
+    glean.agents = [agent('mine')]
+    glean.artifacts = []
+    glean.pageSize = 1
+    glean.shortcuts = Array.from({ length: 101 }, (_, index) =>
+      ownLink(index === 100 ? ME : OTHER, index === 100 ? undefined : 'kim@acme.example')
+    )
+    const { ownersUnknown } = await list()
+    expect(ownersUnknown).toBe(true)
+    expect(glean.restCalls.filter((call) => call.endsWith('listshortcuts'))).toHaveLength(100)
+  })
+
   it('never takes an outage for an unknown owner', async () => {
     glean.agents = [agent('mine')]
     glean.overrides.set('list_artifact_versions', () => toolFailure('Something went wrong'))

@@ -280,10 +280,17 @@ it('tells the listing which agents are ticked, so that it looks closer at those'
 })
 
 describe('a step the person is done with', () => {
-  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') => {
+  const seen = async (externalId: string) => {
+    const pages = await Promise.all(
+      (['agent', 'shared_agent'] as const).map((section) => listItems(person, { section }))
+    )
     const { [externalId]: item } = await itemsOf(person)
-    await finishStep(person, { itemId: item.id, step })
+    const row = pages.flatMap(({ data }) => data).find(({ id }) => id === item.id)
+    if (!row?.version) throw new Error('The agent has not come over')
+    return { itemId: row.id, version: row.version }
   }
+  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') =>
+    finishStep(person, { ...(await seen(externalId)), step })
 
   it('leaves its list, and an exported agent is then to be rebuilt', async () => {
     const before = await importNow(agent('a'), own('b'))
@@ -325,6 +332,33 @@ describe('a step the person is done with', () => {
     await finish('a', 'rebuild_agent')
     expect(await importNow(own('a', { instructions: 'Two.' }))).toHaveLength(2)
     expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+  })
+
+  it('is not taken for a version the person has not seen, in the file or in a copy', async () => {
+    const [file] = await importNow(own('a'))
+    const first = await seen('a')
+    await importNow(own('a', { versionKey: 'same file' }))
+    expect(await seen('a'), 'nothing was written').toEqual(first)
+
+    await importNow(own('a', { instructions: 'Two.' }))
+    const old = { step: 'rebuild_agent' as const }
+    await expect(finishStep(person, { ...first, ...old })).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    const second = await seen('a')
+    await edit(file.id, 'My notes')
+    expect(await seen('a'), 'an edit is no new version').toEqual(second)
+    await importNow(own('a', { instructions: 'Three.' }))
+    const third = await seen('a')
+    await importNow(own('a', { instructions: 'Four.' }))
+    for (const version of [second, third]) {
+      await expect(finishStep(person, { ...version, ...old })).rejects.toMatchObject({
+        code: 'conflict',
+      })
+    }
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+    await finish('a', 'rebuild_agent')
+    expect(await leftToDo()).toEqual({})
   })
 
   it('is harmless for an agent that is already off the list', async () => {

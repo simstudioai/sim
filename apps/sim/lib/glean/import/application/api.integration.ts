@@ -346,8 +346,9 @@ describe('the report', () => {
       (await ok<{ report: GleanReport }>(call(person.userId, reportRoute.GET))).report.whatsLeft
     const { items } = await list('section=agent&filter=export_agent')
     expect(items).toMatchObject([{ title: 'Helper', notes: ['instructions_missing'] }])
-    const done = (userId: string, step: string, itemId = items[0].id) =>
-      call(userId, doneRoute.POST, { method: 'POST', body: { itemId, step } })
+    const [{ id: itemId, version }] = items
+    const done = (userId: string, step: string, seen = version) =>
+      call(userId, doneRoute.POST, { method: 'POST', body: { itemId, step, version: seen } })
 
     /** With an import of their own, which has an agent too. */
     const other = await addMember(person.organizationId)
@@ -356,6 +357,7 @@ describe('the report', () => {
       expect((await done(userId, 'export_agent')).status).toBe(404)
     }
     expect((await done(person.userId, 'share_again')).status).toBe(400)
+    expect((await done(person.userId, 'export_agent', 'an older one')).status).toBe(409)
     expect(await left()).toEqual([{ action: 'export_agent', count: 1 }])
 
     await ok(done(person.userId, 'export_agent'))
