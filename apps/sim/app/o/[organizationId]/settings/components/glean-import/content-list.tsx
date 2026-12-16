@@ -90,8 +90,11 @@ function SectionRow({
     failed = 0,
     notImportable = 0,
     unopened = 0,
+    deletedInSim = 0,
   } = counts ?? {}
   const canChoose = blocked === null && found > 0
+  /** Of those ticked, and never more than are: an untick shows before the rest is counted again. */
+  const deleted = Math.min(selected, deletedInSim)
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
   const isAll = tickableSelected === tickable
   /** With nothing found yet, the box says whether new items of the type will come over. */
@@ -155,6 +158,11 @@ function SectionRow({
               )}
             >
               {describeCount()}
+              {hasImported && deleted > 0 && (
+                <span className='block text-[var(--text-muted)] text-caption'>
+                  {deleted.toLocaleString()} deleted in Sim
+                </span>
+              )}
               {hasImported && blocked === null && failed > 0 && (
                 <span className='block text-[var(--text-error)] text-caption'>
                   {failed.toLocaleString()} failed

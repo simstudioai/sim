@@ -275,8 +275,13 @@ const reportSectionSchema = sectionCountsSchema.extend({
   tickable: count,
   /** How many of those are picked. `selected` also has what someone else owns, ticked by itself. */
   tickableSelected: count,
-  /** Items that are picked and in Sim. `imported` also has those unticked since. */
+  /**
+   * Items that are picked and in Sim. `imported` also has those unticked since. Neither has what was
+   * deleted in Sim, as it is when the report is read.
+   */
   importedSelected: count,
+  /** Items that are picked, came over and were deleted in Sim since. Restoring one takes it out. */
+  deletedInSim: count,
   /**
    * Items worth a retry: they failed, though not for their size, or were skipped because their name
    * was taken in Sim. All are picked and still listed by Glean.
