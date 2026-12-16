@@ -631,6 +631,76 @@ jobs:
             fi
           done
 
+  # SIM-1445, transitional: also give dev and staging their own repositories (`<repo>/<env>`),
+  # which only that environment's CI role can write, so their pipelines can move off the shared
+  # repositories production deploys from. A job of its own, after `promote`: the cutover bound
+  # `promote` recorded precedes it, and its failure stays visible without skipping
+  # `trigger-promote` for a rollout that already started. The copy carries the same manifest, so
+  # the deploy tag resolves to the same digest in both. Removed once Sim builds there directly.
+  copy-environment-images:
+    name: copy-environment-images
+    needs: [promote]
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/dev') &&
+      needs.promote.result == 'success' &&
+      needs.promote.outputs.promoted == 'true'
+    runs-on: *runner-2vcpu
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: ${{ github.ref == 'refs/heads/dev' && secrets.DEV_AWS_ROLE_TO_ASSUME || secrets.STAGING_AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ github.ref == 'refs/heads/dev' && secrets.DEV_AWS_REGION || secrets.STAGING_AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
+
+      # The same monotonic rule as `promote`'s guard: re-running this job after a newer push must
+      # never move an environment tag back to older code.
+      - name: Guard against stale copies
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          STATUS="$(gh api "repos/${{ github.repository }}/compare/${{ github.sha }}...${GITHUB_REF_NAME}" --jq '.status' || echo "unknown")"
+          if [ "$STATUS" = "identical" ] || { [ "$STATUS" = "ahead" ] && [ "${{ github.run_attempt }}" = "1" ]; }; then
+            echo "fresh=true" >> $GITHUB_OUTPUT
+          else
+            echo "::warning::Skipping the environment image copy for ${{ github.sha }} (branch compare: ${STATUS}, attempt ${{ github.run_attempt }}): a newer push owns the environment tags."
+            echo "fresh=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Copy the images into the environment's own repositories
+        if: steps.guard.outputs.fresh == 'true'
+        env:
+          SOURCE_TAG: ${{ github.ref == 'refs/heads/dev' && format('{0}-dev', github.sha) || github.sha }}
+          ENVIRONMENT: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'staging' }}
+          ECR_REPOS: >-
+            ${{ secrets.ECR_MIGRATIONS }}
+            ${{ secrets.ECR_REALTIME }}
+            ${{ secrets.ECR_PII }}
+            ${{ secrets.ECR_APP }}
+        run: |
+          REGISTRY="${{ steps.login-ecr.outputs.registry }}"
+          for repo in $ECR_REPOS; do
+            target="$REGISTRY/$repo/$ENVIRONMENT"
+            # The SHA tag is immutable: a re-run keeps the copy it already made.
+            if ! docker buildx imagetools inspect "$target:$SOURCE_TAG" > /dev/null 2>&1; then
+              docker buildx imagetools create -t "$target:$SOURCE_TAG" "$REGISTRY/$repo:$SOURCE_TAG"
+            fi
+            bash .github/scripts/promote-image.sh "$REGISTRY" "$repo/$ENVIRONMENT" "$SOURCE_TAG" "$ENVIRONMENT"
+            echo "Copied $repo:$SOURCE_TAG into $repo/$ENVIRONMENT and moved its $ENVIRONMENT tag."
+          done
+
   # Staging/production: promote the parked Trigger.dev version after observing the ECS
   # traffic cutover (CodeDeploy AllowTraffic on every target). The image retag
   # triggers the ECS pipeline; this job correlates it via the digest + retag epoch
