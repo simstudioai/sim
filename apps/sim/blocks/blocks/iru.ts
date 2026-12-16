@@ -848,7 +848,7 @@ export const IruBlockMeta = {
         '# Device Health Check\n\nExplain the state of one Iru device.\n\n## Steps\n1. Run List Devices filtered by user or serial number to find the device ID.\n2. Run Get Device Status and Get Device Details for its library items and settings.\n3. Run List Device Commands and List Device Activity to see what ran recently.\n4. If the device looks stuck, run Send Blank Push or Run Daily Check-in.\n\n## Output\nThe device, its last check-in, failing items, and any action taken.',
     },
     {
-      name: 'secure-lost-device',
+      name: 'secure-lost-iru-device',
       description: 'Lock or put a lost device into lost mode in Iru.',
       content:
         '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Devices to find the device by user or serial number, and confirm it with Get Device.\n2. Run Enable Lost Mode for iPhone and iPad, or Lock Device for a Mac.\n3. Only run Erase Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',

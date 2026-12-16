@@ -1008,7 +1008,7 @@ export const JumpCloudBlockMeta = {
   ],
   skills: [
     {
-      name: 'offboard-user',
+      name: 'offboard-jumpcloud-user',
       description: 'Suspend a JumpCloud user and remove their group and device access.',
       content:
         '# Offboard User\n\nRevoke access for a departing user in JumpCloud.\n\n## Steps\n1. Run Search Users to find the user and confirm them with Get User.\n2. Run Suspend User to block sign-in.\n3. Run List User Memberships and Remove User from Group for each group.\n4. Run List User Devices and Remove User from Device for each device.\n5. Only run Delete User when permanent removal is explicitly requested.\n\n## Output\nConfirm the user status, the groups and devices removed, and whether the user was deleted.',

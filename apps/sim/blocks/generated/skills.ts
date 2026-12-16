@@ -3928,7 +3928,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Device Health Check\n\nExplain the state of one Iru device.\n\n## Steps\n1. Run List Devices filtered by user or serial number to find the device ID.\n2. Run Get Device Status and Get Device Details for its library items and settings.\n3. Run List Device Commands and List Device Activity to see what ran recently.\n4. If the device looks stuck, run Send Blank Push or Run Daily Check-in.\n\n## Output\nThe device, its last check-in, failing items, and any action taken.',
     },
     {
-      name: 'secure-lost-device',
+      name: 'secure-lost-iru-device',
       description: 'Lock or put a lost device into lost mode in Iru.',
       content:
         '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Devices to find the device by user or serial number, and confirm it with Get Device.\n2. Run Enable Lost Mode for iPhone and iPad, or Lock Device for a Mac.\n3. Only run Erase Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
@@ -3980,7 +3980,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
         '# Computer Health Check\n\nExplain the state of one Jamf computer.\n\n## Steps\n1. Run List Computers filtered by name, serial number, or user to find the computer ID.\n2. Run Get Computer for its OS version, last check-in, and user.\n3. Run Get Computer History with policy logs or MDM commands to see what ran recently.\n4. If the computer looks stuck, run Send Blank Push or Redeploy Management Framework.\n\n## Output\nThe computer, its last check-in, recent failures, and any action taken.',
     },
     {
-      name: 'secure-lost-device',
+      name: 'secure-lost-jamf-device',
       description: 'Lock or put a lost device into lost mode in Jamf.',
       content:
         '# Secure Lost Device\n\nProtect a device that was lost or stolen.\n\n## Steps\n1. Run List Mobile Devices or List Computers to find the device.\n2. Run Enable Lost Mode for an iPhone or iPad, or Lock Device for a computer.\n3. Run Request Device Location when lost mode is on.\n4. Only run Erase Computer or Erase Mobile Device when the owner confirms the device will not be recovered, since it cannot be undone.\n\n## Output\nConfirm the device and the action taken, and state clearly whether it was erased.',
@@ -3989,7 +3989,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
       name: 'patch-status',
       description: 'Report which Jamf computers are behind on a patch title.',
       content:
-        '# Patch Status\n\nShow how far a patch title is rolled out.\n\n## Steps\n1. Run List Patch Titles to find the title ID.\n2. Run Get Patch Summary for the counts on each version.\n3. Run Get Patch Report to list the computers on older versions.\n4. Run List Patch Policies and Get Patch Policy Logs to see failed installs, and Retry Patch Policy when asked.\n\n## Output\nThe latest version, how many computers run it, and the computers still behind.',
+        '# Patch Status\n\nShow how far a patch title is rolled out.\n\n## Steps\n1. Run List Patch Titles to find the title ID.\n2. Run Get Patch Summary for the counts on each version.\n3. Run Get Patch Report with Other Than Version set to the latest version from the summary to list the computers still behind.\n4. Run List Patch Policies and Get Patch Policy Logs to see failed installs, and Retry Patch Policy when asked.\n\n## Output\nThe latest version, how many computers run it, and the computers still behind.',
     },
   ],
   jina: [
@@ -4113,7 +4113,7 @@ export const BLOCK_SKILLS: Readonly<Record<string, readonly SuggestedSkill[]>> =
   ],
   jumpcloud: [
     {
-      name: 'offboard-user',
+      name: 'offboard-jumpcloud-user',
       description: 'Suspend a JumpCloud user and remove their group and device access.',
       content:
         '# Offboard User\n\nRevoke access for a departing user in JumpCloud.\n\n## Steps\n1. Run Search Users to find the user and confirm them with Get User.\n2. Run Suspend User to block sign-in.\n3. Run List User Memberships and Remove User from Group for each group.\n4. Run List User Devices and Remove User from Device for each device.\n5. Only run Delete User when permanent removal is explicitly requested.\n\n## Output\nConfirm the user status, the groups and devices removed, and whether the user was deleted.',
