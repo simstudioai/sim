@@ -17,6 +17,7 @@ import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
 import {
+  INVITER_NEEDS_APPROVAL_MESSAGE,
   InvitationApprovalChangedError,
   invitationNeedsApproval,
 } from '@/ee/access-requests/lib/invitation-approval'
@@ -74,7 +75,7 @@ export async function lockInvitationResendPolicy(
      * checks the same: an invitation its inviter could no longer send unapproved is not sent again.
      */
     if (await invitationNeedsApproval(invitation.inviterId, workspace.id, tx))
-      throw new InvitationApprovalChangedError()
+      throw new InvitationApprovalChangedError(INVITER_NEEDS_APPROVAL_MESSAGE)
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

@@ -63,7 +63,8 @@ export async function readInvitationApproval(
 /**
  * Whether an invitation `inviterId` sent can add someone to the workspace only with an organization
  * admin's approval: their group there requires it and they do not approve, or they have since left
- * the organization while a group governing the workspace requires it. Acceptance honours an
+ * the organization, hold no Admin standing in the workspace, and a group governing the workspace
+ * requires it. Acceptance honours an
  * invitation by this rule, and resending it checks the same one. Pass the inviter's
  * {@link InvitationApproval} when already read in the same transaction.
  */
@@ -117,10 +118,12 @@ export async function lockOrganizationMemberRows(
  * filing a membership request, accepting an invitation, editing a pending invitation's grants, the
  * role editor): advisory locks first (invitation and workspace keys, then organization mutation,
  * billing identity and membership), then rows (organization `member` rows, the workspace, then
- * `permissions`), and this lock last. It is a leaf advisory lock: after it a caller takes only
- * `permissions` rows of a workspace whose other writers it is already serialized with, by the
- * workspace row, the workspace's invitation key, or the organization mutation lock. Taking it ahead
- * of a `member` row would deadlock against an invitation write by the same person in another
+ * `permissions`), and this lock last. It is a leaf advisory lock: after it a caller takes only rows
+ * whose other writers it is already serialized with, by the organization mutation lock, the
+ * workspace's invitation key, or the workspace row: the workspace row itself (acceptance's filing
+ * takes it FOR SHARE), the inviter's and invitee's `permissions` rows in that workspace, and the
+ * organization's `permission_access_request` rows that filing reads and writes. Taking it ahead of
+ * a `member` row would deadlock against an invitation write by the same person in another
  * workspace.
  */
 export async function lockInvitationApprovalGroups(
@@ -165,11 +168,14 @@ async function workspaceRequiresInvitationApproval(
  * since it was sent. Sending it again takes the path the group now asks for.
  */
 export class InvitationApprovalChangedError extends OrchestrationError {
-  constructor() {
-    super(
-      'conflict',
-      'Invitation approval for your permission group changed. Send the invitation again.'
-    )
+  constructor(
+    message = 'Invitation approval for your permission group changed. Send the invitation again.'
+  ) {
+    super('conflict', message)
     this.name = 'InvitationApprovalChangedError'
   }
 }
+
+/** Resending cannot help when it is the original inviter who now needs approval. */
+export const INVITER_NEEDS_APPROVAL_MESSAGE =
+  "This invitation's inviter now needs approval for this workspace. Send a new invitation instead."

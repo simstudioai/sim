@@ -736,7 +736,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         principal: session('wsAdmin'),
         input: { invitationId: sent.invitations[0].id, workspaceId: f.workspaceIds.main },
       })
-    ).rejects.toThrow('Invitation approval for your permission group changed')
+    ).rejects.toThrow("This invitation's inviter now needs approval for this workspace")
   })
 
   it("resends an organization admin's invitation for a workspace admin who would need approval", async () => {
@@ -764,7 +764,7 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
         principal: session('orgAdmin'),
         input: { invitationId: sent.id, workspaceId: f.workspaceIds.main },
       })
-    ).rejects.toThrow('Invitation approval for your permission group changed')
+    ).rejects.toThrow("This invitation's inviter now needs approval for this workspace")
   })
 
   it('runs a role change and a membership request for the same person in one workspace without deadlocking', async () => {
