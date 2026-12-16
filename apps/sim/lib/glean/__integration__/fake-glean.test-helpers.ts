@@ -38,6 +38,8 @@ export interface FakeTranscript {
   updated: string
   text: string
   attachments: string[]
+  /** Set to false for one that was only shared with the caller. */
+  mine?: boolean
 }
 
 export interface ToolCall {
@@ -267,12 +269,14 @@ export class FakeGlean {
     const filter = args.dynamic_search_result_filters
     const listed =
       filter === 'app:meetingnotes'
-        ? this.transcripts.map((item) => ({
-            ...item,
-            owner: ME.name,
-            type: 'scribe',
-            link: this.link(`transcript/${item.id}`),
-          }))
+        ? this.transcripts
+            .filter(({ mine }) => args.owner !== 'me' || mine !== false)
+            .map((item) => ({
+              ...item,
+              owner: ME.name,
+              type: 'scribe',
+              link: this.link(`transcript/${item.id}`),
+            }))
         : this.artifacts
             .filter(({ deleted, unlisted }) => !deleted && !unlisted)
             .filter(({ type }) => filter === undefined || filter === `type:${type}`)

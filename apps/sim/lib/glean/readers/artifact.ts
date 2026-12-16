@@ -25,6 +25,8 @@ const DAY_MS = 24 * 60 * 60 * 1000
  */
 const cursorSchema = z.object({
   pass: z.enum(['own', 'all']),
+  /** When the listing began. */
+  startedAt: z.number(),
   after: z.string().optional(),
   /** Where the pass goes on; absent at its start. */
   position: gleanListingPositionSchema.optional(),
@@ -133,7 +135,7 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
     async discover({ cursor, since }) {
       const at: ArtifactCursor = cursor
         ? cursorSchema.parse(JSON.parse(cursor))
-        : { pass: 'own', after: since && dayBefore(since) }
+        : { pass: 'own', startedAt: Date.now(), after: since && dayBefore(since) }
       const step = await searchGleanStep(mcp, listingOf(at), at.position)
       const results = step.results.filter(isDocument)
 
@@ -146,15 +148,17 @@ export function createArtifactReader(mcp: GleanMcp): GleanReader<'artifact'> {
         // Anything that changed after the person's own list was taken may be theirs and not on it.
         const newest = Math.max(...results.map(({ updatedAt }) => updatedAt.getTime()))
         const ids = await ownIds(at.after, newest)
+        // Their own were listed by the first pass, except what they made or changed since it began.
+        const listedBefore = at.startedAt - GLEAN_CLOCK_SLACK_MS
         refs = results
-          .filter((result) => !ids.has(gleanArtifactIdOf(result)))
-          .map((result) => refOf(result, false))
+          .map((result) => refOf(result, ids.has(gleanArtifactIdOf(result))))
+          .filter((ref) => !ref.ownedByCaller || Number(ref.updatedAt) >= listedBefore)
       }
 
       const next: ArtifactCursor | undefined = step.next
         ? { ...at, position: step.next }
         : at.pass === 'own'
-          ? { pass: 'all', after: at.after }
+          ? { pass: 'all', startedAt: at.startedAt, after: at.after }
           : undefined
       return {
         refs,

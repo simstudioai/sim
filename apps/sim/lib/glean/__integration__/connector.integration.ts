@@ -751,7 +751,7 @@ describe('documents', () => {
     expect(refs.map((ref) => ref.externalId)).toEqual([id('2')])
   })
 
-  it('does not take the person’s newest document for someone else’s', async () => {
+  it('lists a document the person makes while the listing runs, and as theirs', async () => {
     glean.pageSize = 1
     glean.artifacts = [paper('1', 'Kim Dahl'), paper('2', 'Kim Dahl')]
     const session = openSession()
@@ -760,7 +760,17 @@ describe('documents', () => {
     glean.artifacts.push(paper('3', 'Robin Vale', new Date(Date.now() + 1000).toISOString()))
     const again = await session.discover('artifact', { cursor: first.nextCursor })
 
-    expect(again.refs).toEqual([])
+    expect(again.refs.map((ref) => [ref.externalId, ref.ownedByCaller])).toEqual([[id('3'), true]])
+  })
+
+  it('lists no meeting of a recording someone else made', async () => {
+    glean.artifacts = [{ ...summaryPart(), unlisted: true }]
+    glean.transcripts = [{ ...transcript([SUMMARY]), mine: false }]
+
+    expect(await openSession().discover('meeting', {})).toMatchObject({
+      refs: [],
+      notImportable: 0,
+    })
   })
 
   it('keeps the first page’s date filter on every page, and says the listing is filtered', async () => {
