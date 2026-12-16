@@ -206,7 +206,7 @@ describe('useReloadWorkspaceFileContent', () => {
       await act(async () => {
         await expect(
           mutation.mutateAsync({ workspaceId: 'ws-1', fileId: file.id, raw })
-        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes' })
+        ).resolves.toEqual({ file: nextFile, content: 'replacement bytes', encoding: 'utf-8' })
       })
       expect(mockRequestJson).toHaveBeenCalledTimes(2)
       expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -219,7 +219,7 @@ describe('useReloadWorkspaceFileContent', () => {
         client.getQueryData(
           workspaceFilesKeys.content('ws-1', file.id, raw ? 'raw' : 'text', nextFile.key)
         )
-      ).toBe('replacement bytes')
+      ).toEqual({ text: 'replacement bytes', encoding: 'utf-8' })
     }
   )
 

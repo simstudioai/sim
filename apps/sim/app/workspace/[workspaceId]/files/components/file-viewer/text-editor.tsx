@@ -24,6 +24,7 @@ import {
   truncateSelectionText,
 } from '@/lib/mothership/chat/selection-context'
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
+import { restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
 import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
@@ -32,6 +33,7 @@ import {
   type PreviewMode,
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { FileEncodingNotice } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-encoding-notice'
 import { FileSaveConflict } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-save-conflict'
 import { PreviewPanel } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-panel'
 import { PreviewLoadingFrame } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
@@ -168,6 +170,7 @@ export const TextEditor = memo(function TextEditor({
     isReloading,
     reloadLatestContent,
     downloadDraft,
+    encoding,
   } = useEditableFileContent({
     file,
     workspaceId,
@@ -187,14 +190,14 @@ export const TextEditor = memo(function TextEditor({
   useImperativeHandle<FileDownloadSource | null, FileDownloadSource | null>(
     downloadSourceRef,
     () =>
-      isContentLoading || hasContentError
+      isContentLoading || hasContentError || encoding === 'unsupported'
         ? null
         : {
             fileId: file.id,
             workspaceId,
-            getContent: () => contentRef.current,
+            getContent: () => restoreByteOrderMark(contentRef.current, encoding),
           },
-    [file.id, workspaceId, isContentLoading, hasContentError]
+    [file.id, workspaceId, isContentLoading, hasContentError, encoding]
   )
 
   // Enable once content has loaded — the container (and the editor) only mount after
@@ -303,7 +306,8 @@ export const TextEditor = memo(function TextEditor({
   }
 
   const isStreaming = isStreamInteractionLocked
-  const isEditorReadOnly = isStreamInteractionLocked || !canEdit
+  const isUnsupportedEncoding = encoding === 'unsupported'
+  const isEditorReadOnly = isStreamInteractionLocked || !canEdit || isUnsupportedEncoding
 
   const previewType = resolvePreviewType(file.type, file.name)
   const isIframeRendered = previewType === 'html' || previewType === 'svg'
@@ -353,6 +357,7 @@ export const TextEditor = memo(function TextEditor({
 
   return (
     <div className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+      {canEdit && isUnsupportedEncoding && <FileEncodingNotice />}
       {hasConflict && (
         <FileSaveConflict
           isReloading={isReloading}
