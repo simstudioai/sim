@@ -67,10 +67,10 @@ export default workflow('Name', { description: '…', variables: { … } }, ({ v
   does not hold (`L.length` too), a key that is not a literal, `?.` or a call is
   `E_UNSUPPORTED_SYNTAX` at the read. Inside a template's `${}`, only a string, backtick string or
   unsigned number is spliced, as text; a read of any other there is `E_UNSUPPORTED_SYNTAX` at the
-  read. The compile stops after reporting refused reads. A comment on its own line above the declaration, after it on its last line, or inside it
-  moves to the nearest anchor (`W_COMMENT_MOVED`). Any other value const is
-  `E_UNSUPPORTED_SYNTAX`, with a hint saying why a const of literals was not written in place, and
-  each read of it `E_UNKNOWN_IDENTIFIER`.
+  read. The compile stops after reporting refused reads. A comment on its own line above the
+  declaration, after it on its last line, or inside it moves to the nearest anchor
+  (`W_COMMENT_MOVED`). Any other value const is `E_UNSUPPORTED_SYNTAX`, with a hint saying why a
+  const of literals was not written in place, and each read of it `E_UNKNOWN_IDENTIFIER`.
 - `block(type, 'Name', params?, meta?)` writes any type: unknown, legacy, custom, or a block that
   does not fit a builder. With a catalog type, params are checked against its fields; without one,
   they are kept verbatim.
