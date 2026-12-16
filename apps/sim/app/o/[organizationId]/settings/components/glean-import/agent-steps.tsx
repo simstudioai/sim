@@ -34,14 +34,15 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
     ...(item.simObject ? [{ id: item.simObject.id, label: 'Open file' }] : []),
     ...(copyId ? [{ id: copyId, label: 'Open newer copy' }] : []),
   ]
-  const madeBy = item.previewNotes.find((note) => note.startsWith('Created by '))
+  /** Both lists are shown as one, so what is not the person's own says so. Glean may not name who made it. */
+  const whose =
+    item.section === 'shared_agent' &&
+    (item.previewNotes.find((note) => note.startsWith('Created by ')) ?? 'Shared with you')
   return (
     <li className='flex items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm max-sm:flex-col max-sm:items-stretch'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <OverflowText label={title} className='text-[var(--text-body)]' />
-        {madeBy && (
-          <OverflowText label={madeBy} className='text-[var(--text-muted)] text-caption' />
-        )}
+        {whose && <OverflowText label={whose} className='text-[var(--text-muted)] text-caption' />}
       </div>
       <div className='max-sm:-ml-2 flex shrink-0 flex-wrap items-center gap-1'>
         {workspaceId &&

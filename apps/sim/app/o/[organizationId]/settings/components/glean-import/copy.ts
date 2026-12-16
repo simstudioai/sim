@@ -61,7 +61,10 @@ export const SECTION_COPY: Record<ImportedSection, SectionCopy> = {
 }
 
 /** Beside a type whose owners Glean did not tell, where the person's own may be among the rest. */
-export const OWNERS_UNKNOWN = "Sim couldn't tell which of these are yours, so none are ticked."
+export function describeOwnersUnknown(selected: number): string {
+  const unknown = "Sim couldn't tell which of these are yours"
+  return selected === 0 ? `${unknown}, so none are ticked.` : `${unknown}.`
+}
 
 interface StepCopy {
   title: string
