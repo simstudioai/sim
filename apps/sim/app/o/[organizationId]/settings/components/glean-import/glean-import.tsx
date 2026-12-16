@@ -254,7 +254,7 @@ function LoadedImport({ organizationId, state, tabs }: LoadedImportProps) {
           ? [
               { text: 'Choose what comes over', onSelect: () => void setView('choose') },
               {
-                text: 'Check now',
+                text: 'Sync',
                 variant: 'primary',
                 onSelect: () => startRun({ action: 'import' }),
                 disabled: !canReadGlean || start.isPending,

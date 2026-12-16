@@ -159,7 +159,7 @@ export function ReportView({
     run && isRunGoing(run) && run.status !== 'paused'
       ? run.trigger === 'retry'
         ? 'Trying again'
-        : 'Checking Glean for anything new'
+        : 'Syncing with Glean'
       : null
 
   return (
@@ -189,7 +189,7 @@ export function ReportView({
                 {activity}
               </>
             ) : (
-              report.lastRunCompletedAt && `Last checked ${formatMoment(report.lastRunCompletedAt)}`
+              report.lastRunCompletedAt && `Last synced ${formatMoment(report.lastRunCompletedAt)}`
             )}
           </p>
         </div>
