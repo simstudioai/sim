@@ -241,7 +241,10 @@ export const getGleanImportRunContract = defineRouteContract({
 const reportSectionSchema = sectionCountsSchema.extend({
   /** How the section's new items start, so whether they will come over by themselves. */
   mode,
-  /** Items the person picked that Glean still lists and no import has brought over or given up on. */
+  /**
+   * Items the person picked that no import has got to yet and Glean still lists. One it got to is in
+   * `imported`, `skipped`, `waiting` or `failed` instead.
+   */
   notSynced: count,
   /** Items Glean has changed since, while the one in Sim was left as the person made it. */
   keptSimEdit: count,
