@@ -1,5 +1,5 @@
 {
-  "id": "b5d154d8-544c-418e-b325-50c7a30a8fc8",
+  "id": "c930c4a7-1f56-4162-ba07-8eb54cda99f7",
   "prevId": "b64962a2-e817-4fff-87e7-ed4a3530c479",
   "version": "7",
   "dialect": "postgresql",
@@ -27960,11 +27960,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'person'"
+        },
         "user_id": {
           "name": "user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "source": {
           "name": "source",
@@ -28116,6 +28123,28 @@
           "method": "btree",
           "with": {}
         },
+        "source_import_organization_unique": {
+          "name": "source_import_organization_unique",
+          "columns": [
+            {
+              "expression": "organization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"source_import\".\"scope\" = 'organization'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "source_import_user_idx": {
           "name": "source_import_user_idx",
           "columns": [
@@ -28195,7 +28224,20 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "source_import_scope_check": {
+          "name": "source_import_scope_check",
+          "value": "\"source_import\".\"scope\" IN ('person', 'organization')"
+        },
+        "source_import_owner_check": {
+          "name": "source_import_owner_check",
+          "value": "(\"source_import\".\"scope\" = 'person') = (\"source_import\".\"user_id\" IS NOT NULL)"
+        },
+        "source_import_organization_check": {
+          "name": "source_import_organization_check",
+          "value": "\"source_import\".\"scope\" <> 'organization' OR (NOT \"source_import\".\"keep_importing\" AND \"source_import\".\"next_run_at\" IS NULL AND \"source_import\".\"owner_left_at\" IS NULL)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.source_import_choice": {
@@ -28738,6 +28780,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "started_by": {
+          "name": "started_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -28836,6 +28884,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "source_import_run_started_by_idx": {
+          "name": "source_import_run_started_by_idx",
+          "columns": [
+            {
+              "expression": "started_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"source_import_run\".\"started_by\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -28850,6 +28914,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "source_import_run_started_by_user_id_fk": {
+          "name": "source_import_run_started_by_user_id_fk",
+          "tableFrom": "source_import_run",
+          "tableTo": "user",
+          "columnsFrom": [
+            "started_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
