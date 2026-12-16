@@ -79,6 +79,7 @@ export class FakeGlean implements GleanImportSource {
         this.closed++
       },
       session: {
+        scope: scope ?? ('person' as const),
         probe: async () => ({
           person: { gleanPersonId: this.personId, email: 'person@example.test', name: 'Person' },
           grantedScopes: ['MCP'],

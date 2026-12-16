@@ -105,6 +105,7 @@ const source: GleanImportSource = {
       tokens: { getToken: token, refreshToken: token },
       userId,
       signal,
+      scope: 'person',
     })
     return { session, host: new URL(server.origin).host, close: session.close }
   },

@@ -55,7 +55,12 @@ function tokensFrom(overrides: Partial<GleanTokens> = {}): GleanTokens {
 }
 
 function openSession(tokens = tokensFrom(), userId = generateId()) {
-  const session = createGleanSession({ tokens, userId, signal: new AbortController().signal })
+  const session = createGleanSession({
+    tokens,
+    userId,
+    signal: new AbortController().signal,
+    scope: 'person',
+  })
   open.push(session)
   return session
 }
@@ -1993,6 +1998,7 @@ describe('pacing', () => {
   it('stops what it is waiting for when its signal ends', async () => {
     const controller = new AbortController()
     const session = createGleanSession({
+      scope: 'person',
       tokens: tokensFrom(),
       userId: generateId(),
       signal: controller.signal,

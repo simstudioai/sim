@@ -67,6 +67,8 @@ export interface GleanItemsQuery {
   filter?: GleanImportItemView
   search?: string
   cursorKeys?: CursorKey[]
+  /** Items on a page. */
+  limit?: number
   /** Narrows it further than a filter a person can ask for. */
   where?: SQL
 }
@@ -74,7 +76,7 @@ export interface GleanItemsQuery {
 /** One page of an import's items in one section, newest first. */
 export async function listItems(
   actor: GleanImportActor,
-  { section, filter, search, cursorKeys, where }: GleanItemsQuery
+  { section, filter, search, cursorKeys, limit = PAGE_SIZE, where }: GleanItemsQuery
 ) {
   const own = await readImport(actor)
   if (!own) return { data: [], nextCursorKeys: null }
@@ -94,7 +96,7 @@ export async function listItems(
         )
       )
       .orderBy(...keysetOrderBy(keys, 'desc'))
-      .limit(PAGE_SIZE + 1)
+      .limit(limit + 1)
   })
-  return keysetPage(keys, rows, PAGE_SIZE)
+  return keysetPage(keys, rows, limit)
 }

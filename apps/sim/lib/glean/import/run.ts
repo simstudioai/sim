@@ -347,6 +347,10 @@ async function workOn(
   try {
     glean = await gleanImportWiring.source.open(held.person, signal)
     const { session } = glean
+    /** Listed as a person's, the organization's would show every admin that person's unlisted links. */
+    if (session.scope !== (held.person.scope ?? 'person')) {
+      throw new Error("Glean was opened for someone else's import")
+    }
     const capabilities = await session.probe()
     const refused = await recordSignIn(held, glean.host, capabilities)
     if (refused) return await fail(refused)

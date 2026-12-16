@@ -26,6 +26,7 @@ const forOrganization = ({ organizationId, userId }: GleanImportPerson): GleanIm
 
 interface PageInput extends OrganizationInput {
   cursorKeys?: CursorKey[]
+  limit?: number
 }
 
 export const getGleanOrganizationImport = defineAuthorizedOrganizationUseCase({
@@ -38,15 +39,15 @@ export const getGleanOrganizationImport = defineAuthorizedOrganizationUseCase({
 export const listGleanOrganizationItems = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.readOrganization,
   authorizeResource: requireEnabled,
-  execute: ({ input, context }: OrganizationUseCaseContext<PageInput>) =>
-    listLinksToAdd(forOrganization(context), input.cursorKeys),
+  execute: ({ input: { cursorKeys, limit }, context }: OrganizationUseCaseContext<PageInput>) =>
+    listLinksToAdd(forOrganization(context), { cursorKeys, limit }),
 })
 
 export const listGleanOrganizationResults = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.readOrganization,
   authorizeResource: requireEnabled,
-  execute: ({ input, context }: OrganizationUseCaseContext<PageInput>) =>
-    listLinkResults(forOrganization(context), input.cursorKeys),
+  execute: ({ input: { cursorKeys, limit }, context }: OrganizationUseCaseContext<PageInput>) =>
+    listLinkResults(forOrganization(context), { cursorKeys, limit }),
 })
 
 async function requireReady(person: GleanImportPerson): Promise<void> {

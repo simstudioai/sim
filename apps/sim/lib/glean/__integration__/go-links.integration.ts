@@ -43,7 +43,7 @@ function tokensFrom(overrides: Partial<GleanTokens> = {}): GleanTokens {
   }
 }
 
-function openSession(tokens = tokensFrom(), scope?: SourceImportScope) {
+function openSession(tokens = tokensFrom(), scope: SourceImportScope = 'person') {
   const session = createGleanSession({
     tokens,
     userId: generateId(),

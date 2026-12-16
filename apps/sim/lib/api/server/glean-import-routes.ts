@@ -112,6 +112,10 @@ export function presentAdoptionMember(row: GleanAdoptionMember): GleanImportAdop
   }
 }
 
+/** The engine writes only these for an organization's run. */
+export const presentOrganizationError = (error: string | null) =>
+  error as GleanOrganizationRun['error']
+
 /** A run of the organization's import, with who started it. */
 export function presentOrganizationRun({
   run,
@@ -127,7 +131,7 @@ export function presentOrganizationRun({
     id: run.id,
     action: isListing ? 'listing' : 'import',
     status: run.status,
-    error: run.error as GleanOrganizationRun['error'],
+    error: presentOrganizationError(run.error),
     startedBy,
     total: sum(sections.map(({ selected }) => selected)),
     done: sum(

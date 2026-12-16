@@ -208,12 +208,11 @@ export function itemStillDue(held: GleanRunLease): SQL | undefined {
 }
 
 /**
- * What is recorded of an item Glean no longer has. The organization's forgets whose it was and all
- * of where it led: it may only have been hidden, and other admins read the record. Its title stays.
+ * What is recorded of an item Glean no longer has. The organization's forgets whose it was and
+ * where it led: it may only have been hidden, and other admins read the record. Its title stays.
  */
 export function goneValues({ person }: GleanRunLease, now: Date) {
-  const hidden =
-    person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null, previewNotes: [] } : {}
+  const hidden = person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null } : {}
   return { ...hidden, goneAt: now, updatedAt: now }
 }
 
@@ -284,17 +283,27 @@ async function endRunWithoutAdmin(actor: GleanImportActor): Promise<void> {
 }
 
 /**
- * The run whose listing an admin can confirm: the last that listed, and only if it got to its end.
- * A run lists first unless it is a retry, and one that was cut short has changed the items too.
+ * The last run that looked through Glean, which is any but a retry. An admin can confirm its
+ * listing only if it got to its end: one that was cut short has changed the items too.
  */
-export async function readLastListing(executor: DbOrTx, importId: string): Promise<string | null> {
+export async function readLastListing(
+  executor: DbOrTx,
+  importId: string
+): Promise<{ confirmable: string | null; error: string | null }> {
   const [last] = await executor
-    .select({ id: sourceImportRun.id, status: sourceImportRun.status })
+    .select({
+      id: sourceImportRun.id,
+      status: sourceImportRun.status,
+      error: sourceImportRun.error,
+    })
     .from(sourceImportRun)
     .where(and(eq(sourceImportRun.importId, importId), ne(sourceImportRun.trigger, 'retry')))
     .orderBy(desc(sourceImportRun.createdAt), desc(sourceImportRun.id))
     .limit(1)
-  return last?.status === 'completed' ? last.id : null
+  return {
+    confirmable: last?.status === 'completed' ? last.id : null,
+    error: last?.error ?? null,
+  }
 }
 
 interface StartOptions {
@@ -334,8 +343,11 @@ export async function startRun(
       throw new OrchestrationError('conflict', 'An import is already under way')
     }
     if (unfinished) return { run: unfinished, started: false }
-    if (listing !== undefined && listing !== (await readLastListing(tx, row.id))) {
-      throw new OrchestrationError('conflict', 'Glean has been looked at again since')
+    if (listing !== undefined) {
+      const { confirmable } = await readLastListing(tx, row.id)
+      if (confirmable !== listing) {
+        throw new OrchestrationError('conflict', 'Glean has been looked at again since')
+      }
     }
     await tickItems(tx, row.id, items, now)
     if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
