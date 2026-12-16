@@ -43,7 +43,7 @@ export function InactiveWorkspacesEmail({
       <Text style={baseStyles.paragraph}>
         {total.toLocaleString()} {noun} had no visits and no runs in the last 90 days in{' '}
         <EmailStrong>{organizationName}</EmailStrong>. Nothing has been changed. Review them and
-        archive the ones nobody needs.
+        delete the ones nobody needs.
       </Text>
       {workspaces.map((row) => (
         <Text key={`${row.name}-${row.ownerName}`} style={SECONDARY_TEXT}>

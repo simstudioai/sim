@@ -152,7 +152,10 @@ export const DELETE = withRouteHandler(
           ),
       ])
 
-      /** Refuses only the caller's last membership (any role): an organization admin deleting a workspace they are not in keeps theirs. */
+      /**
+       * Refuses only the caller's last membership (any role): an organization admin deleting a
+       * workspace they are not in keeps theirs.
+       */
       const callerWorkspaceIds = totalWorkspaces.map((row) => row.id)
       if (callerWorkspaceIds.includes(workspaceId) && callerWorkspaceIds.length <= 1) {
         return NextResponse.json({ error: 'Cannot delete the only workspace' }, { status: 400 })

@@ -10,7 +10,7 @@ export const maxDuration = 120
 
 const logger = createLogger('InactiveWorkspaceReportAPI')
 
-/** Queues this month's inactive workspace report for each organization with it on; cron-authenticated. */
+/** Queues this month's inactive workspace report for each organization with it on; cron-only. */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'inactive workspace report')
   if (authError) return authError

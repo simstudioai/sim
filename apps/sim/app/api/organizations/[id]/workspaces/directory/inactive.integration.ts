@@ -38,7 +38,17 @@ const memberId = generateId()
 const openedMemberId = generateId()
 const leaverId = generateId()
 const collaboratorId = generateId()
-const userIds = [ownerId, adminId, memberId, openedMemberId, leaverId, collaboratorId]
+/** A member with no explicit grant on their member workspace, whose own visit still counts. */
+const ungrantedMemberId = generateId()
+const userIds = [
+  ownerId,
+  adminId,
+  memberId,
+  openedMemberId,
+  leaverId,
+  collaboratorId,
+  ungrantedMemberId,
+]
 
 interface Scenario {
   name: string
@@ -65,6 +75,7 @@ const scenarios = {
   retired: { name: 'Retired', memberUserId: leaverId, retiredAt: daysAgo(120) },
   neverOpened: { name: 'Member never opened', memberUserId: memberId },
   memberOpened: { name: 'Member opened long ago', memberUserId: openedMemberId },
+  memberVisitedRecently: { name: 'Member visited recently', memberUserId: ungrantedMemberId },
 } satisfies Record<string, Scenario>
 type ScenarioKey = keyof typeof scenarios
 const ids = Object.fromEntries(Object.keys(scenarios).map((key) => [key, generateId()])) as Record<
@@ -156,6 +167,7 @@ beforeAll(async () => {
       { userId: memberId, role: 'member' },
       { userId: openedMemberId, role: 'member' },
       { userId: collaboratorId, role: 'member' },
+      { userId: ungrantedMemberId, role: 'member' },
     ].map((row) => ({ id: generateId(), organizationId, ...row }))
   )
   await db
@@ -179,13 +191,15 @@ beforeAll(async () => {
     }))
   )
   await db.insert(permissions).values([
-    ...(Object.entries(scenarios) as [ScenarioKey, Scenario][]).map(([key, scenario]) => ({
-      id: generateId(),
-      userId: scenario.memberUserId ?? ownerId,
-      entityType: 'workspace',
-      entityId: ids[key],
-      permissionType: 'admin' as const,
-    })),
+    ...(Object.entries(scenarios) as [ScenarioKey, Scenario][])
+      .filter(([key]) => key !== 'memberVisitedRecently')
+      .map(([key, scenario]) => ({
+        id: generateId(),
+        userId: scenario.memberUserId ?? ownerId,
+        entityType: 'workspace',
+        entityId: ids[key],
+        permissionType: 'admin' as const,
+      })),
     {
       id: generateId(),
       userId: collaboratorId,
@@ -204,6 +218,7 @@ beforeAll(async () => {
     visit('adminGlance', adminId, daysAgo(5)),
     visit('neverOpened', adminId, daysAgo(150)),
     visit('memberOpened', openedMemberId, daysAgo(120)),
+    visit('memberVisitedRecently', ungrantedMemberId, daysAgo(10)),
     visit('retired', leaverId, daysAgo(150)),
   ])
   await db
@@ -254,12 +269,13 @@ describe('inactive workspaces in the organization directory', () => {
     )
   })
 
-  it('keeps a workspace visited, run or rolled up 89 days ago out of the list', async () => {
+  it('keeps a workspace visited or run within 90 days out of the list, down to 89 days ago', async () => {
     const names = await inactiveNames()
     expect(names).not.toContain(scenarios.visited89.name)
     expect(names).not.toContain(scenarios.ran89.name)
     expect(names).not.toContain(scenarios.rolledUp89.name)
     expect(names).not.toContain(scenarios.archivedWorkflowRan.name)
+    expect(names).not.toContain(scenarios.memberVisitedRecently.name)
   })
 
   it('leaves out archived, retired, recently created, and never-opened member workspaces', async () => {

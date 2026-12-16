@@ -118,7 +118,7 @@ export function isInactiveWorkspace(cutoff: Date): SQL | undefined {
 /** What the Inactive list and the monthly report show about each workspace. */
 export interface WorkspaceActivity {
   /** The member a member workspace belongs to, otherwise the workspace owner. */
-  owner: { userId: string; name: string; email: string } | null
+  owner: { userId: string; name: string } | null
   lastVisitAt: Date | null
   lastRunAt: Date | null
   memberCount: number
@@ -175,7 +175,6 @@ async function readWorkspaceActivity(
       storageBytes: workspace.storageUsedBytes,
       ownerId: user.id,
       ownerName: user.name,
-      ownerEmail: user.email,
       lastVisitAt: sql`(${lastVisitAt})`.mapWith(workspaceVisit.visitedAt),
       lastRunAt: sql`greatest((${lastWorkflowRunAt}), (${lastRolledUpRunAt}))`.mapWith(
         workflow.lastRunAt
@@ -192,8 +191,8 @@ async function readWorkspaceActivity(
       row.id,
       {
         owner:
-          row.ownerId !== null && row.ownerName !== null && row.ownerEmail !== null
-            ? { userId: row.ownerId, name: row.ownerName, email: row.ownerEmail }
+          row.ownerId !== null && row.ownerName !== null
+            ? { userId: row.ownerId, name: row.ownerName }
             : null,
         lastVisitAt: row.lastVisitAt ?? null,
         lastRunAt: row.lastRunAt ?? null,

@@ -32,8 +32,8 @@ const organizationWorkspaceDirectoryEntrySchema = z.object({
   activity: z
     .object({
       /** The member a member workspace belongs to, otherwise the workspace owner. */
-      owner: z.object({ userId: z.string(), name: z.string(), email: z.string() }).nullable(),
-      /** The last visit by its member or someone with explicit access; null when none was recorded. */
+      owner: z.object({ userId: z.string(), name: z.string() }).nullable(),
+      /** The last visit by its member or someone with explicit access; null when none is recorded. */
       lastVisitAt: z.string().nullable(),
       /** When anything last ran in it, by any trigger; null when nothing has. */
       lastRunAt: z.string().nullable(),

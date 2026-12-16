@@ -37,7 +37,14 @@ const reportedOrganizationId = generateId()
 const silentOrganizationId = generateId()
 /** Has the report on, and every workspace is in use. */
 const busyOrganizationId = generateId()
-const organizationIds = [reportedOrganizationId, silentOrganizationId, busyOrganizationId]
+/** Has more owners and admins than one run of the job emails. */
+const crowdedOrganizationId = generateId()
+const organizationIds = [
+  reportedOrganizationId,
+  silentOrganizationId,
+  busyOrganizationId,
+  crowdedOrganizationId,
+]
 
 const ownerId = generateId()
 const adminId = generateId()
@@ -45,7 +52,16 @@ const bannedAdminId = generateId()
 const memberId = generateId()
 const silentOwnerId = generateId()
 const busyOwnerId = generateId()
-const userIds = [ownerId, adminId, bannedAdminId, memberId, silentOwnerId, busyOwnerId]
+const crowdedAdminIds = Array.from({ length: 52 }, () => generateId())
+const userIds = [
+  ownerId,
+  adminId,
+  bannedAdminId,
+  memberId,
+  silentOwnerId,
+  busyOwnerId,
+  ...crowdedAdminIds,
+]
 const emailOf = (userId: string) => `${userId}@inactive-report.test`
 
 const workspaceIds: string[] = []
@@ -88,15 +104,19 @@ async function queuedReports(organizationId: string) {
     )
 }
 
-/** Queues and runs one report job, returning the emails it sent. */
+/** Queues one report job and runs it until it completes, returning the emails it sent. */
 async function runReport(organizationId: string) {
   const id = await enqueueOutboxEvent(db, INACTIVE_WORKSPACE_REPORT_EVENT, { organizationId })
-  // The row takes the database's clock, which can run a moment ahead of this process's.
-  await db
-    .update(outboxEvent)
-    .set({ availableAt: new Date(Date.now() - 1_000) })
-    .where(eq(outboxEvent.id, id))
-  expect(await processOutboxEventById(id, inactiveWorkspaceReportOutboxHandlers)).toBe('completed')
+  let outcome = 'pending'
+  for (let run = 0; run < 5 && outcome === 'pending'; run++) {
+    // The row takes the database's clock, which can run a moment ahead of this process's.
+    await db
+      .update(outboxEvent)
+      .set({ availableAt: new Date(Date.now() - 1_000) })
+      .where(eq(outboxEvent.id, id))
+    outcome = await processOutboxEventById(id, inactiveWorkspaceReportOutboxHandlers)
+  }
+  expect(outcome).toBe('completed')
   return emailMailerMockFns.mockSendEmail.mock.calls.map(
     ([options]) => options as { to: string; html: string; emailType: string }
   )
@@ -146,6 +166,12 @@ beforeAll(async () => {
       slug: busyOrganizationId,
       inactiveWorkspaceReportEnabled: true,
     },
+    {
+      id: crowdedOrganizationId,
+      name: 'Crowded',
+      slug: crowdedOrganizationId,
+      inactiveWorkspaceReportEnabled: true,
+    },
   ])
   await db.insert(member).values(
     [
@@ -155,6 +181,11 @@ beforeAll(async () => {
       { organizationId: reportedOrganizationId, userId: memberId, role: 'member' },
       { organizationId: silentOrganizationId, userId: silentOwnerId, role: 'owner' },
       { organizationId: busyOrganizationId, userId: busyOwnerId, role: 'owner' },
+      ...crowdedAdminIds.map((userId, index) => ({
+        organizationId: crowdedOrganizationId,
+        userId,
+        role: index === 0 ? 'owner' : 'admin',
+      })),
     ].map((row) => ({ id: generateId(), ...row }))
   )
   const longAgo = new Date(Date.now() - 200 * DAY_MS)
@@ -164,6 +195,7 @@ beforeAll(async () => {
   /** Archived, so neither listed nor counted. */
   await seedWorkspace(reportedOrganizationId, ownerId, 'Archived unused', longAgo, new Date())
   await seedWorkspace(silentOrganizationId, silentOwnerId, 'Silent unused', longAgo)
+  await seedWorkspace(crowdedOrganizationId, crowdedAdminIds[0], 'Crowded unused', longAgo)
   await seedWorkspace(busyOrganizationId, busyOwnerId, 'Busy and new', new Date())
 }, 60_000)
 
@@ -260,6 +292,11 @@ describe('the report email', () => {
         .set({ inactiveWorkspaceReportEnabled: true })
         .where(eq(organization.id, reportedOrganizationId))
     }
+  })
+
+  it('reaches every owner and admin exactly once when there are more than one run emails', async () => {
+    const sent = await runReport(crowdedOrganizationId)
+    expect(sent.map(({ to }) => to).sort()).toEqual(crowdedAdminIds.map(emailOf).sort())
   })
 
   it('sends nothing when no workspace is inactive', async () => {

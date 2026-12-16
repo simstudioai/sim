@@ -88,7 +88,7 @@ export async function claimInactiveWorkspaceReports(now: Date = new Date()): Pro
  * Emails the organization's owners and admins the workspaces nobody has visited or run anything in
  * for 90 days, the first {@link INACTIVE_WORKSPACE_REPORT_LIMIT} by name and a link to the rest.
  * Sends nothing when the report was turned off after it was queued or no workspace is inactive.
- * Pages through the recipients in member order, checkpointing after each page, so every owner and
+ * Pages through the recipients in member order, checkpointing after each one, so every owner and
  * admin is covered once however many there are. One failed send does not stop the others.
  */
 async function sendInactiveWorkspaceReport(
@@ -154,22 +154,20 @@ async function sendInactiveWorkspaceReport(
     reviewLink: `${getBaseUrl()}/o/${organizationId}/settings/workspaces?group=inactive`,
   })
   const subject = getEmailSubject('inactive-workspaces')
-  for (const recipient of recipients) {
-    if (isAccountBlocked(recipient)) continue
-    context.signal.throwIfAborted()
+  const sendReport = async (to: string) => {
     try {
-      const result = await sendEmail({
-        to: recipient.email,
-        subject,
-        html,
-        emailType: 'notifications',
-      })
+      const result = await sendEmail({ to, subject, html, emailType: 'notifications' })
       if (!result.success) throw new Error(result.message)
     } catch (error) {
       logger.error('Failed to send inactive workspace report', { organizationId, error })
     }
   }
-  await context.checkpointPayload({ afterMemberId: recipients[recipients.length - 1].memberId })
+  for (const recipient of recipients) {
+    context.signal.throwIfAborted()
+    if (!isAccountBlocked(recipient)) await sendReport(recipient.email)
+    // After each recipient, so a retry after a crash mid-page resends to no one already reached.
+    await context.checkpointPayload({ afterMemberId: recipient.memberId })
+  }
   if (recipients.length === RECIPIENT_PAGE_SIZE) {
     return continueOutboxHandler('Continue the inactive workspace report')
   }
