@@ -1,5 +1,6 @@
 import { db } from '@sim/db'
 import { workflow, workflowBlocks } from '@sim/db/schema'
+import { sealBlockSubBlocks } from '@sim/db/sealed-json'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
 import { SUBBLOCK_OPERATIONS } from '@sim/realtime-protocol/constants'
@@ -300,6 +301,7 @@ async function flushSubblockUpdate(
       const allBlocks = await tx
         .select({
           id: workflowBlocks.id,
+          type: workflowBlocks.type,
           subBlocks: workflowBlocks.subBlocks,
           locked: workflowBlocks.locked,
           data: workflowBlocks.data,
@@ -334,7 +336,10 @@ async function flushSubblockUpdate(
       // A writer that replaced the blocks without the row lock deleted this row under us.
       const updated = await tx
         .update(workflowBlocks)
-        .set({ subBlocks, updatedAt: new Date() })
+        .set({
+          subBlocks: sealBlockSubBlocks(block.type, subBlocks),
+          updatedAt: new Date(),
+        })
         .where(and(eq(workflowBlocks.id, blockId), eq(workflowBlocks.workflowId, workflowId)))
         .returning({ id: workflowBlocks.id })
 
