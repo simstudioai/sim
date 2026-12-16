@@ -73,8 +73,8 @@ export const updateGuestStatusTool: ToolConfig<
         status: params.status,
       }
       if (params.eventId) body.event_id = params.eventId.trim()
-      if (params.shouldRefund !== undefined) body.should_refund = params.shouldRefund
-      if (params.sendEmail !== undefined) body.send_email = params.sendEmail
+      if (typeof params.shouldRefund === 'boolean') body.should_refund = params.shouldRefund
+      if (typeof params.sendEmail === 'boolean') body.send_email = params.sendEmail
       return body
     },
   },

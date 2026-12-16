@@ -87,7 +87,7 @@ export const notionUpdateBlockTool: ToolConfig<NotionUpdateBlockParams, NotionUp
       },
       body: (params: NotionUpdateBlockParams) => {
         const body: Record<string, any> = parseBlock(params.block)
-        if (params.archived != null) body.archived = params.archived
+        if (typeof params.archived === 'boolean') body.archived = params.archived
         return body
       },
     },

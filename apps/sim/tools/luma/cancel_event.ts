@@ -52,7 +52,7 @@ export const cancelEventTool: ToolConfig<LumaCancelEventParams, LumaCancelEventR
         event_id: params.eventId.trim(),
         cancellation_token: params.cancellationToken.trim(),
       }
-      if (params.shouldRefund !== undefined) body.should_refund = params.shouldRefund
+      if (typeof params.shouldRefund === 'boolean') body.should_refund = params.shouldRefund
       return body
     },
   },
