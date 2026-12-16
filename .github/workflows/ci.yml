@@ -631,13 +631,40 @@ jobs:
             fi
           done
 
-      # SIM-1445, transitional: also give dev and staging their own repositories (`<repo>/<env>`),
-      # which only that environment's CI role can write, so their pipelines can move off the
-      # shared repositories production deploys from. Runs after the shared tags moved, so the
-      # cutover bound `promote` recorded precedes it; the copy carries the same manifest, so the
-      # deploy tag resolves to the same digest in both. Removed once Sim builds there directly.
+  # SIM-1445, transitional: also give dev and staging their own repositories (`<repo>/<env>`),
+  # which only that environment's CI role can write, so their pipelines can move off the shared
+  # repositories production deploys from. A job of its own, after `promote`: the cutover bound
+  # `promote` recorded precedes it, and its failure stays visible without skipping
+  # `trigger-promote` for a rollout that already started. The copy carries the same manifest, so
+  # the deploy tag resolves to the same digest in both. Removed once Sim builds there directly.
+  copy-environment-images:
+    name: copy-environment-images
+    needs: [promote]
+    if: >-
+      !cancelled() && github.event_name == 'push' &&
+      (github.ref == 'refs/heads/staging' || github.ref == 'refs/heads/dev') &&
+      needs.promote.result == 'success' &&
+      needs.promote.outputs.promoted == 'true'
+    runs-on: *runner-2vcpu
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: ${{ github.ref == 'refs/heads/dev' && secrets.DEV_AWS_ROLE_TO_ASSUME || secrets.STAGING_AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ github.ref == 'refs/heads/dev' && secrets.DEV_AWS_REGION || secrets.STAGING_AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
+
       - name: Copy the images into the environment's own repositories
-        if: steps.guard.outputs.fresh == 'true' && github.ref != 'refs/heads/main'
         env:
           SOURCE_TAG: ${{ github.ref == 'refs/heads/dev' && format('{0}-dev', github.sha) || github.sha }}
           ENVIRONMENT: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'staging' }}
