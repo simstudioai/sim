@@ -1,4 +1,6 @@
 import { workflowAuthzMockFns } from '@sim/testing'
+import { dbChainMockFns } from '@sim/testing/mocks/database.mock'
+import { urlsMockFns } from '@sim/testing/mocks/urls.mock'
 import {
   webhooksProcessorMock,
   webhooksProcessorMockFns,
@@ -43,6 +45,7 @@ vi.mock('@/lib/webhooks/processor', () => webhooksProcessorMock)
 import type { WorkflowExecutionLog } from '@/lib/logs/types'
 import {
   emitExecutionCompletedEvent,
+  emitRunStrandedEvent,
   emitScheduleDisabledEvent,
   emitWorkflowDeployedEvent,
 } from '@/lib/workspace-events/emitter'
@@ -333,4 +336,47 @@ describe('emitScheduleDisabledEvent', () => {
       version: null,
     })
   })
+})
+
+describe('emitRunStrandedEvent', () => {
+  beforeEach(() => {
+    mockGetActiveWorkflowContext.mockResolvedValue({
+      workflow: { id: 'wf-source', name: 'Source Workflow' },
+      workspaceId: 'ws-1',
+    })
+    mockFetchSubscriptions.mockResolvedValue([makeSubscription(makeConfig())])
+    mockProcessPolledWebhookEvent.mockResolvedValue({ success: true, executionId: 'exec-2' })
+    dbChainMockFns.limit.mockResolvedValueOnce([{ trigger: 'api' }])
+  })
+
+  it.each([
+    {
+      baseUrl: 'configured',
+      resumeUrl: expect.stringMatching(/\/resume\/wf-source\/exec-1\?contextId=wait$/),
+    },
+    { baseUrl: 'missing', resumeUrl: null },
+  ])(
+    'tells run-error subscribers a run stranded when the base URL is $baseUrl',
+    async (scenario) => {
+      if (scenario.baseUrl === 'missing') {
+        urlsMockFns.mockGetBaseUrl.mockImplementationOnce(() => {
+          throw new Error('NEXT_PUBLIC_APP_URL must be configured')
+        })
+      }
+
+      await emitRunStrandedEvent({
+        workflowId: 'wf-source',
+        executionId: 'exec-1',
+        contextId: 'wait',
+        reason: 'Account suspended',
+      })
+
+      expect(mockProcessPolledWebhookEvent).toHaveBeenCalledTimes(1)
+      expect(mockProcessPolledWebhookEvent.mock.calls[0][2]).toMatchObject({
+        event: 'execution_error',
+        runId: 'exec-1',
+        resumeUrl: scenario.resumeUrl,
+      })
+    }
+  )
 })

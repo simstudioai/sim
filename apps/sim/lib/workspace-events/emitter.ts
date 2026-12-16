@@ -269,6 +269,27 @@ export async function emitScheduleDisabledEvent(params: {
 }
 
 /**
+ * The resume page opened on a stranded pause, or null when the deployment has no public base URL:
+ * the event still tells the workspace, as the pause's own resume links fall back rather than fail.
+ */
+function strandedRunResumeUrl(params: {
+  workflowId: string
+  executionId: string
+  contextId: string
+}): string | null {
+  try {
+    return buildResumeUiUrl(getBaseUrl(), params.workflowId, params.executionId, params.contextId)
+  } catch (error) {
+    logger.warn('Sending a stranded run event without a resume link', {
+      error,
+      workflowId: params.workflowId,
+      executionId: params.executionId,
+    })
+    return null
+  }
+}
+
+/**
  * Emits an execution_error event for a paused run that Sim stopped resuming on
  * its own, so the workspace's run-error subscribers learn it needs a person: an
  * editor can resume it by hand from `resumeUrl`, which opens the stopped pause. The
@@ -313,12 +334,7 @@ export async function emitRunStrandedEvent(params: {
             finalOutput: { error: params.reason },
           },
         }),
-        resumeUrl: buildResumeUiUrl(
-          getBaseUrl(),
-          params.workflowId,
-          params.executionId,
-          params.contextId
-        ),
+        resumeUrl: strandedRunResumeUrl(params),
       },
     })
   } catch (error) {
