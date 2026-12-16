@@ -12,6 +12,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/mem
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { withTransactionRetry } from '@/lib/db/transaction'
 import type { DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import {
   recordWorkspaceMembershipAuditTx,
   type WorkspaceMembershipAuditSource,
@@ -35,7 +36,6 @@ import {
 } from '@/ee/access-requests/lib/filing'
 import {
   InvitationApprovalChangedError,
-  lockOrganizationMemberRows,
   needsInvitationApproval,
   readInvitationApproval,
 } from '@/ee/access-requests/lib/invitation-approval'

@@ -1,11 +1,12 @@
 import { db } from '@sim/db'
-import { member, workspace } from '@sim/db/schema'
+import { workspace } from '@sim/db/schema'
 import { isOrgAdminRole, resolveEffectiveWorkspacePermission } from '@sim/platform-authz/workspace'
 import { compareStrings } from '@sim/utils/string'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { readOrganizationRole } from '@/lib/core/application/organization-role'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import {
   resolveVerifiedUserAccessControlContext,
@@ -90,24 +91,6 @@ export async function invitationNeedsApproval(
   )
     return false
   return workspaceRequiresInvitationApproval(workspaceId, executor)
-}
-
-/**
- * Locks `userIds`' membership rows in the organization in one statement ordered by user, the
- * first row locks of the order {@link lockInvitationApprovalGroups} documents, so two writers
- * locking the same people cannot take them the other way round.
- */
-export async function lockOrganizationMemberRows(
-  tx: DbTransaction,
-  organizationId: string,
-  userIds: readonly string[]
-): Promise<void> {
-  await tx
-    .select({ id: member.id })
-    .from(member)
-    .where(and(eq(member.organizationId, organizationId), inArray(member.userId, [...userIds])))
-    .orderBy(member.userId)
-    .for('update')
 }
 
 /**

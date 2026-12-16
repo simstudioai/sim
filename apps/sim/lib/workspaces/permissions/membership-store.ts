@@ -3,7 +3,6 @@ import {
   foldedEmail,
   invitation,
   invitationWorkspaceGrant,
-  member,
   permissions,
   user,
   workspace,
@@ -15,7 +14,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { generateId, generateShortId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import {
@@ -37,6 +36,7 @@ import {
 } from '@/lib/invitations/direct-grant-event'
 import { revokeInvitationWorkspaceGrantTx } from '@/lib/invitations/grant-revocation'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
+import { lockOrganizationMemberRows } from '@/lib/organizations/members/locks'
 import {
   assertAnotherExplicitWorkspaceAdmin,
   findInheritedRoleViolation,
@@ -206,14 +206,10 @@ export async function setWorkspaceMembershipTx(
 
   const lockUserIds = [...new Set(actor.kind === 'user' ? [actor.userId, userId] : [userId])]
   const members = new Map(
-    (
-      await tx
-        .select({ userId: member.userId, role: member.role, createdAt: member.createdAt })
-        .from(member)
-        .where(and(eq(member.organizationId, organizationId), inArray(member.userId, lockUserIds)))
-        .orderBy(member.userId)
-        .for('update')
-    ).map((row) => [row.userId, row])
+    (await lockOrganizationMemberRows(tx, organizationId, lockUserIds)).map((row) => [
+      row.userId,
+      row,
+    ])
   )
 
   const [workspaceRow] = await tx
