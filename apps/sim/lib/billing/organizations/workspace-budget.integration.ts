@@ -19,7 +19,7 @@ import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
-import { and, eq, inArray } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import Redis from 'ioredis'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { checkActorUsageCaps } from '@/lib/billing/calculations/usage-monitor'
@@ -124,6 +124,17 @@ async function setBudget(dollars: string, workspaceId = f.budgeted) {
 
 async function clearBudget(workspaceId = f.budgeted) {
   await db.delete(workspaceUsageBudget).where(eq(workspaceUsageBudget.workspaceId, workspaceId))
+}
+
+async function insertOtherOrganization() {
+  const id = generateId()
+  await db.insert(organization).values({
+    id,
+    name: 'Other org',
+    slug: `workspace-budget-other-${id}`,
+    createdAt: new Date(),
+  })
+  return id
 }
 
 function attribution(workspaceId: string, actorUserId = f.memberId) {
@@ -507,15 +518,9 @@ describe('workspace credit budgets on PostgreSQL and Redis', () => {
     })
   })
 
-  it('ignores a budget row whose workspace belongs to another organization', async () => {
+  it('ignores a budget row set by another organization than the payer', async () => {
     await seed()
-    const otherOrg = generateId()
-    await db.insert(organization).values({
-      id: otherOrg,
-      name: 'Other org',
-      slug: `workspace-budget-other-${otherOrg}`,
-      createdAt: new Date(),
-    })
+    const otherOrg = await insertOtherOrganization()
     try {
       await db.insert(workspaceUsageBudget).values({
         workspaceId: f.budgeted,
@@ -529,14 +534,57 @@ describe('workspace credit budgets on PostgreSQL and Redis', () => {
       await spend(f.budgeted, 1)
       expect(await stamps()).toEqual([{ cost: 1, stamp: null }])
     } finally {
-      await db
-        .delete(workspaceUsageBudget)
-        .where(
-          and(
-            eq(workspaceUsageBudget.workspaceId, f.budgeted),
-            eq(workspaceUsageBudget.organizationId, otherOrg)
-          )
-        )
+      await clearBudget()
+      await db.delete(organization).where(eq(organization.id, otherOrg))
+    }
+  })
+
+  it('ignores any budget on a workspace that belongs to another organization than the payer', async () => {
+    await seed()
+    const period = periodOf(await attribution(f.budgeted))
+    const otherOrg = await insertOtherOrganization()
+    const foreign = generateId()
+    await insertWorkspaceFixture(db, {
+      id: foreign,
+      name: `Foreign ${foreign}`,
+      ownerId: f.ownerId,
+      organizationId: otherOrg,
+      workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+      billedAccountUserId: f.ownerId,
+    })
+    try {
+      for (const budgetOwner of [f.orgId, otherOrg]) {
+        await db
+          .insert(workspaceUsageBudget)
+          .values({ workspaceId: foreign, organizationId: budgetOwner, usageLimit: '0' })
+        expect(await checkActorUsageCaps(f.memberId, f.orgId, foreign, period)).toEqual({
+          kind: 'member',
+          isExceeded: false,
+          currentUsage: 0,
+          limit: null,
+        })
+        await recordUsage({
+          userId: f.memberId,
+          workspaceId: foreign,
+          billingEntity: { type: 'organization', id: f.orgId },
+          billingPeriod: period,
+          entries: [
+            {
+              category: 'model',
+              source: 'workflow',
+              description: 'foreign',
+              cost: 1,
+              eventKey: generateId(),
+            },
+          ],
+        })
+        expect((await stamps()).at(-1)).toEqual({ cost: 1, stamp: null })
+        await clearBudget(foreign)
+      }
+    } finally {
+      await db.delete(usageLog).where(eq(usageLog.workspaceId, foreign))
+      await clearBudget(foreign)
+      await deleteWorkspaceFixture(db, eq(workspace.id, foreign))
       await db.delete(organization).where(eq(organization.id, otherOrg))
     }
   })
