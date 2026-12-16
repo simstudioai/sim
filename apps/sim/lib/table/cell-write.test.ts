@@ -84,6 +84,12 @@ const RUNNING_STATE: RowExecutionMetadata = {
   error: null,
 }
 
+beforeEach(() => {
+  mockDecryptSecret.mockImplementation(async (encryptedValue: string) => ({
+    decrypted: encryptedValue === 'encrypted-secret' ? 'secret-value' : encryptedValue,
+  }))
+})
+
 describe('writeWorkflowGroupState', () => {
   afterAll(() => {
     resetDbChainMock()
@@ -95,9 +101,6 @@ describe('writeWorkflowGroupState', () => {
     mockWriteExecutionsPatch.mockResolvedValue('wrote')
     mockUpdateRow.mockResolvedValue({})
     mockAppendTableEvent.mockResolvedValue(null)
-    mockDecryptSecret.mockImplementation(async (encryptedValue: string) => ({
-      decrypted: encryptedValue === 'encrypted-secret' ? 'secret-value' : encryptedValue,
-    }))
   })
 
   it('persists a status-only transition with one guarded execution write', async () => {
@@ -235,12 +238,6 @@ describe('writeWorkflowGroupState', () => {
 })
 
 describe('createWorkflowCellProgressWriter', () => {
-  beforeEach(() => {
-    mockDecryptSecret.mockImplementation(async (encryptedValue: string) => ({
-      decrypted: encryptedValue === 'encrypted-secret' ? 'secret-value' : encryptedValue,
-    }))
-  })
-
   it('keeps callback count and cumulative event order while bounding DB patches to each block', async () => {
     const writeProgress = vi.fn().mockResolvedValue('wrote')
     const progress = createWorkflowCellProgressWriter({
