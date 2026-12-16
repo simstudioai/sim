@@ -1,0 +1,172 @@
+'use client'
+
+import { useState } from 'react'
+import {
+  ChipModal,
+  ChipModalBody,
+  ChipModalError,
+  ChipModalField,
+  ChipModalFooter,
+  ChipModalHeader,
+  Info,
+} from '@sim/emcn'
+import { getErrorMessage } from '@sim/utils/errors'
+import {
+  useOrganizationWorkspaceBudget,
+  useUpdateWorkspaceBudget,
+} from '@/hooks/queries/workspace-budgets'
+
+interface WorkspaceBudgetModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  organizationId: string
+  workspaceId: string
+}
+
+/**
+ * Sets a team workspace's monthly credit budget, which replaces member credit limits for runs
+ * there. Blank removes the budget.
+ */
+export function WorkspaceBudgetModal({
+  open,
+  onOpenChange,
+  organizationId,
+  workspaceId,
+}: WorkspaceBudgetModalProps) {
+  return (
+    <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Monthly budget'>
+      <ChipModalHeader onClose={() => onOpenChange(false)}>Monthly budget</ChipModalHeader>
+      {open && (
+        <WorkspaceBudgetContent
+          organizationId={organizationId}
+          workspaceId={workspaceId}
+          onClose={() => onOpenChange(false)}
+        />
+      )}
+    </ChipModal>
+  )
+}
+
+interface WorkspaceBudgetContentProps {
+  organizationId: string
+  workspaceId: string
+  onClose: () => void
+}
+
+/**
+ * Mounted per open, so the draft is seeded only from a budget fetched successfully since opening:
+ * a cached budget may be stale, and saving a stale draft would undo another admin's change. Once
+ * seeded the form never remounts, so a later refetch keeps the draft; a failed fetch shows its
+ * error with Retry and keeps Save off until one succeeds.
+ */
+function WorkspaceBudgetContent({
+  organizationId,
+  workspaceId,
+  onClose,
+}: WorkspaceBudgetContentProps) {
+  const [openedAt] = useState(Date.now)
+  const { data, dataUpdatedAt, error, isError, isFetching, refetch } =
+    useOrganizationWorkspaceBudget(organizationId, workspaceId, { forEditing: true })
+  /** Only grows: data fetched since opening stays fetched since opening. */
+  const seeded = data !== undefined && dataUpdatedAt >= openedAt
+
+  return (
+    <WorkspaceBudgetForm
+      key={seeded ? 'ready' : 'loading'}
+      organizationId={organizationId}
+      workspaceId={workspaceId}
+      savedLimit={seeded ? data.creditLimit : undefined}
+      loadError={
+        isError && !isFetching ? getErrorMessage(error, 'Failed to load the budget') : null
+      }
+      onRetry={() => void refetch()}
+      onClose={onClose}
+    />
+  )
+}
+
+interface WorkspaceBudgetFormProps {
+  organizationId: string
+  workspaceId: string
+  /** Undefined while loading; null when the workspace has no budget. */
+  savedLimit: number | null | undefined
+  loadError: string | null
+  onRetry: () => void
+  onClose: () => void
+}
+
+function WorkspaceBudgetForm({
+  organizationId,
+  workspaceId,
+  savedLimit,
+  loadError,
+  onRetry,
+  onClose,
+}: WorkspaceBudgetFormProps) {
+  const updateBudget = useUpdateWorkspaceBudget()
+  const [draft, setDraft] = useState(
+    savedLimit === null || savedLimit === undefined ? '' : String(savedLimit)
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  const isLoading = savedLimit === undefined
+  const trimmed = draft.trim()
+  const parsedLimit = trimmed === '' ? null : Number(trimmed)
+  const isValid =
+    trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
+  const isDirty = parsedLimit !== (savedLimit ?? null)
+  const isSaving = updateBudget.isPending
+
+  const handleSave = () => {
+    if (!isValid) {
+      setError('Enter a whole number of credits, or leave blank for no budget.')
+      return
+    }
+    setError(null)
+    updateBudget.mutate(
+      { organizationId, workspaceId, creditLimit: parsedLimit },
+      {
+        onSuccess: onClose,
+        onError: (err) => setError(getErrorMessage(err, 'Failed to update the budget')),
+      }
+    )
+  }
+
+  return (
+    <>
+      <ChipModalBody>
+        {/* Text with a numeric input mode, as in the member credit limit field. */}
+        <ChipModalField
+          type='input'
+          inputMode='numeric'
+          title={
+            <span className='inline-flex items-center gap-1.5'>
+              Credit budget
+              <Info side='top'>
+                {
+                  'Maximum credits per month for all runs in this workspace. Member credit limits do not apply here. 1,000 credits = $5.'
+                }
+              </Info>
+            </span>
+          }
+          value={draft}
+          onChange={setDraft}
+          placeholder='No budget'
+          hint='Leave blank for no budget.'
+          disabled={isLoading || isSaving}
+        />
+        <ChipModalError>{error ?? loadError}</ChipModalError>
+      </ChipModalBody>
+      <ChipModalFooter
+        onCancel={onClose}
+        cancelDisabled={isSaving}
+        secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+        primaryAction={{
+          label: isSaving ? 'Saving…' : 'Save',
+          onClick: handleSave,
+          disabled: !isValid || !isDirty || isSaving || isLoading || loadError !== null,
+        }}
+      />
+    </>
+  )
+}

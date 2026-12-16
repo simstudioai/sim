@@ -61,6 +61,7 @@ import {
   useSponsorshipActions,
 } from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
+import { WorkspaceBudgetSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/workspace-budget-section/workspace-budget-section'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -138,9 +139,11 @@ interface BillingProps {
   scope: 'account' | 'organization'
   organizationId?: string
   creditUsageHref?: string
+  /** The workspace whose settings show this page; its credit budget is shown when it has one. */
+  workspaceId?: string
 }
 
-export function Billing({ scope, organizationId, creditUsageHref }: BillingProps) {
+export function Billing({ scope, organizationId, creditUsageHref, workspaceId }: BillingProps) {
   const router = useRouter()
   const isOrganizationScope = scope === 'organization'
 
@@ -593,6 +596,8 @@ export function Billing({ scope, organizationId, creditUsageHref }: BillingProps
           }
         />
       )}
+
+      {workspaceId && isOrganizationScope && <WorkspaceBudgetSection workspaceId={workspaceId} />}
 
       {showOnDemand && (
         <SettingsSection label='Enable on-demand usage'>
