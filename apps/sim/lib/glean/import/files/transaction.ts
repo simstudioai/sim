@@ -125,15 +125,17 @@ export class FileTransaction {
     return refTo(row, content)
   }
 
-  /** Gives a file the ending its new content needs. */
+  /** Gives a file the ending its new content needs, unless every name for it is taken. */
   private async renameFor(row: FileRow, content: StagedFileContent): Promise<void> {
     const name = nameFor(row, content)
     if (name === row.originalName) return
-    try {
-      await renameFileInTx(this.tx, this.owner, row.id, name)
-    } catch (error) {
-      if (!(error instanceof FileConflictError)) throw error
-      await renameFileInTx(this.tx, this.owner, row.id, copyName(name))
+    for (const free of [name, copyName(name)]) {
+      try {
+        await renameFileInTx(this.tx, this.owner, row.id, free)
+        return
+      } catch (error) {
+        if (!(error instanceof FileConflictError)) throw error
+      }
     }
   }
 

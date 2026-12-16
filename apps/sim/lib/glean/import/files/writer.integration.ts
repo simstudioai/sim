@@ -296,6 +296,20 @@ describe('a document Glean has a file of only later', () => {
     })
   })
 
+  it('is brought up to date under its old name where every name with that ending is taken', async () => {
+    const taken = ['Plan.pptx', 'Plan (from Glean).pptx']
+    const others = taken.map((title, index) => document(`other-${index}`, { title }))
+    await importNow(doc('text'), ...others)
+    const files = await filesIn(workspaceId)
+    for (const [index, name] of taken.entries()) {
+      const file = files.find(({ text }) => text.includes(`other-${index}`))
+      if (!file) throw new Error('The document did not come over')
+      await renameWorkspaceFile(workspaceId, file.id, name)
+    }
+
+    expect(texts(await importNow(asFile, ...others))).toMatchObject({ 'Plan.md': 'slides' })
+  })
+
   it('gives the copy beside an edited file that ending too', async () => {
     const [file] = await importNow(doc('text'))
     await edit(file.id, 'my words')
