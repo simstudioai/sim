@@ -10,6 +10,19 @@ import { listOrganizationWorkspaces } from '@/lib/organizations/application/read
 import { createManagedWorkspace } from '@/lib/workspaces/application/create-managed-workspace'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
+/** A cursor resumes only the list it came from: the same organization, search and filters. */
+function cursorScope(
+  params: { organizationId: string },
+  query: { search?: string; kind?: string; status?: string; memberUserId?: string }
+) {
+  return cursorScopeKey(cursorRoute(v2ListOrganizationWorkspacesContract, params), {
+    search: query.search,
+    kind: query.kind,
+    status: query.status,
+    memberUserId: query.memberUserId,
+  })
+}
+
 export const GET = defineV2JsonRoute({
   contract: v2ListOrganizationWorkspacesContract,
   operation: organizationOperations.listWorkspaces,
@@ -23,21 +36,20 @@ export const GET = defineV2JsonRoute({
       query.cursor,
       query.sortBy,
       query.sortOrder,
-      cursorScopeKey(cursorRoute(v2ListOrganizationWorkspacesContract, params), {
-        search: query.search,
-      })
+      cursorScope(params, query)
     ),
   }),
   useCase: listOrganizationWorkspaces,
   present: ({ data, nextCursorKeys }, { params, query }) => ({
-    data: data,
+    data: data.map((workspace) => ({
+      ...workspace,
+      retiredAt: workspace.retiredAt?.toISOString() ?? null,
+    })),
     nextCursor: writeSortedCursor(
       nextCursorKeys,
       query.sortBy,
       query.sortOrder,
-      cursorScopeKey(cursorRoute(v2ListOrganizationWorkspacesContract, params), {
-        search: query.search,
-      })
+      cursorScope(params, query)
     ),
   }),
 })

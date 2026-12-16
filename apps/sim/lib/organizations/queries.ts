@@ -8,7 +8,7 @@ import {
   user,
   workspace,
 } from '@sim/db/schema'
-import { and, eq, isNull, or, sql } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import {
   type CursorKey,
   encodeKeyset,
@@ -149,30 +149,122 @@ export async function findOrganizationMemberRecord(
   return row ?? null
 }
 
+/** What an organization workspace is: a member's own, created by the organization, or a team one. */
+type OrganizationWorkspaceKind = 'team' | 'member' | 'managed'
+/** Whether the member a member workspace belongs to has left, so it is retired. */
+type OrganizationWorkspaceStatus = 'active' | 'retired'
+
+export interface OrganizationWorkspaceFilters {
+  kind?: OrganizationWorkspaceKind
+  status?: OrganizationWorkspaceStatus
+  memberUserId?: string
+}
+
+/**
+ * A member workspace, including a retired one whose member's account was deleted: deleting the
+ * account clears `member_user_id`, but only member workspaces are ever retired.
+ */
+const isMemberWorkspace = or(isNotNull(workspace.memberUserId), isNotNull(workspace.retiredAt))
+const isNotMemberWorkspace = and(isNull(workspace.memberUserId), isNull(workspace.retiredAt))
+
+const workspaceKindFilters = {
+  member: isMemberWorkspace,
+  managed: and(isNotMemberWorkspace, eq(workspace.managedByOrganization, true)),
+  team: and(isNotMemberWorkspace, eq(workspace.managedByOrganization, false)),
+} satisfies Record<OrganizationWorkspaceKind, SQL | undefined>
+
+const workspaceStatusFilters = {
+  active: isNull(workspace.retiredAt),
+  retired: isNotNull(workspace.retiredAt),
+} satisfies Record<OrganizationWorkspaceStatus, SQL>
+
+interface OrganizationWorkspaceRow {
+  id: string
+  name: string
+  memberUserId: string | null
+  managedByOrganization: boolean
+  retiredAt: Date | null
+  memberName: string | null
+  memberEmail: string | null
+}
+
+function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
+  const kind: OrganizationWorkspaceKind =
+    row.memberUserId !== null || row.retiredAt !== null
+      ? 'member'
+      : row.managedByOrganization
+        ? 'managed'
+        : 'team'
+  return {
+    id: row.id,
+    name: row.name,
+    kind,
+    retiredAt: row.retiredAt,
+    member:
+      row.memberUserId !== null && row.memberName !== null && row.memberEmail !== null
+        ? { userId: row.memberUserId, name: row.memberName, email: row.memberEmail }
+        : null,
+  }
+}
+
+type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
+
+/** `retiredAt` orders retired workspaces only, oldest first being the next to be deleted. */
+type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
+
+const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
+const workspaceSortKeys = {
+  id: [workspaceIdKey],
+  name: [textKey<OrganizationWorkspace>(workspace.name, (row) => row.name), workspaceIdKey],
+  retiredAt: [
+    timestampKey<OrganizationWorkspace>(workspace.retiredAt, (row) => row.retiredAt ?? new Date(0)),
+    workspaceIdKey,
+  ],
+} satisfies Record<OrganizationWorkspaceListSortBy, KeysetKey<OrganizationWorkspace>[]>
+
+/**
+ * The organization's workspaces, every kind unless filtered. A search matches the workspace name
+ * or the name or email of the member a member workspace belongs to, so an admin can find a
+ * member's workspace by who they are.
+ */
 export async function listOrganizationWorkspaceRecords(
   organizationId: string,
-  options: OrganizationListOptions<OrganizationWorkspaceSortBy>
+  options: OrganizationListOptions<OrganizationWorkspaceListSortBy> & OrganizationWorkspaceFilters
 ) {
-  type WorkspaceRow = { id: string; name: string }
-  const idKey = textKey<WorkspaceRow>(workspace.id, (row) => row.id)
-  const keys =
-    options.sortBy === 'id'
-      ? [idKey]
-      : [textKey<WorkspaceRow>(workspace.name, (row) => row.name), idKey]
+  const keys = workspaceSortKeys[options.sortBy]
+  const status = options.sortBy === 'retiredAt' ? 'retired' : options.status
   const rows = await db
-    .select({ id: workspace.id, name: workspace.name })
+    .select({
+      id: workspace.id,
+      name: workspace.name,
+      memberUserId: workspace.memberUserId,
+      managedByOrganization: workspace.managedByOrganization,
+      retiredAt: workspace.retiredAt,
+      memberName: user.name,
+      memberEmail: user.email,
+    })
     .from(workspace)
+    .leftJoin(user, eq(user.id, workspace.memberUserId))
     .where(
       and(
         eq(workspace.organizationId, organizationId),
         isNull(workspace.archivedAt),
-        searchFilter(workspace.name, options.search),
+        options.kind ? workspaceKindFilters[options.kind] : undefined,
+        status ? workspaceStatusFilters[status] : undefined,
+        options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,
+        options.search === undefined
+          ? undefined
+          : or(
+              searchFilter(workspace.name, options.search),
+              searchFilter(user.name, options.search),
+              searchFilter(user.email, options.search)
+            ),
         resumeKeyset(keys, options.cursorKeys, options.sortOrder)
       )
     )
     .orderBy(...listOrderBy(keysetColumns(keys), options.sortOrder))
     .limit(options.limit + 1)
-  return keysetPage(keys, rows, options.limit)
+  return keysetPage(keys, rows.map(presentOrganizationWorkspace), options.limit)
 }
 
 /** Expiration is projected without mutating invitations during a read. */
