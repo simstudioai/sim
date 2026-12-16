@@ -2698,6 +2698,7 @@ export type ClearOrganizationWorkspaceBudgetQuery = Record<string, never>
 type ClearOrganizationWorkspaceBudgetResponseRef0 = {
   creditLimit: number | null
   creditsUsed: number
+  exhausted: boolean
   period: {
     start: string
     end: string
@@ -8946,6 +8947,7 @@ export type GetOrganizationWorkspaceBudgetQuery = Record<string, never>
 type GetOrganizationWorkspaceBudgetResponseRef0 = {
   creditLimit: number | null
   creditsUsed: number
+  exhausted: boolean
   period: {
     start: string
     end: string
@@ -11418,6 +11420,7 @@ export type GetWorkspaceBudgetQuery = Record<string, never>
 type GetWorkspaceBudgetResponseRef0 = {
   creditLimit: number | null
   creditsUsed: number
+  exhausted: boolean
   period: {
     start: string
     end: string
@@ -19987,6 +19990,7 @@ export type SetOrganizationWorkspaceBudgetBody = {
 type SetOrganizationWorkspaceBudgetResponseRef0 = {
   creditLimit: number | null
   creditsUsed: number
+  exhausted: boolean
   period: {
     start: string
     end: string

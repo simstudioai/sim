@@ -12,6 +12,7 @@ import {
 import { invalidateWorkspaceUsage } from '@/hooks/queries/utils/invalidate-usage'
 import { workspaceBudgetKeys } from '@/hooks/queries/utils/workspace-budget-keys'
 
+/** Also the poll interval while a budget view is open, as the organization summary does, so other members' usage shows. */
 const WORKSPACE_BUDGET_STALE_TIME = 30 * 1000
 
 /** Null for a workspace that cannot have a budget: deleted, or no longer the organization's. */
@@ -57,6 +58,7 @@ export function useOrganizationWorkspaceBudget(
     queryFn: ({ signal }) => fetchOrganizationWorkspaceBudget(organizationId, workspaceId, signal),
     enabled: Boolean(organizationId && workspaceId),
     staleTime: WORKSPACE_BUDGET_STALE_TIME,
+    refetchInterval: WORKSPACE_BUDGET_STALE_TIME,
     refetchOnMount: options.forEditing ? 'always' : true,
     refetchOnWindowFocus: !options.forEditing,
   })
@@ -69,6 +71,7 @@ export function useWorkspaceBudget(workspaceId: string, options: { enabled?: boo
     queryFn: ({ signal }) => fetchWorkspaceBudget(workspaceId, signal),
     enabled: Boolean(workspaceId) && (options.enabled ?? true),
     staleTime: WORKSPACE_BUDGET_STALE_TIME,
+    refetchInterval: WORKSPACE_BUDGET_STALE_TIME,
   })
 }
 
@@ -93,10 +96,6 @@ export function useUpdateWorkspaceBudget() {
         ? requestJson(clearOrganizationWorkspaceBudgetContract, { params })
         : requestJson(setOrganizationWorkspaceBudgetContract, { params, body: { creditLimit } })
     },
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: workspaceBudgetKeys.details() }),
-        invalidateWorkspaceUsage(queryClient),
-      ]),
+    onSuccess: () => invalidateWorkspaceUsage(queryClient),
   })
 }

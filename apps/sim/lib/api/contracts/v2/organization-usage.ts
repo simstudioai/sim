@@ -140,7 +140,12 @@ const v2WorkspaceBudgetSchema = z
     creditsUsed: z
       .number()
       .describe(
-        'Credits counted against the workspace’s budget in the current budget month. Usage while the workspace had no budget is not counted.'
+        'Credits counted against the workspace’s budget in the current budget month, rounded to whole credits. Usage while the workspace had no budget is not counted.'
+      ),
+    exhausted: z
+      .boolean()
+      .describe(
+        'Whether the budget is used up, so new runs in the workspace are refused. It compares unrounded usage, so it can differ from comparing the rounded creditsUsed with creditLimit. False without a budget.'
       ),
     period: z
       .object({

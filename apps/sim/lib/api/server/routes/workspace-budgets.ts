@@ -5,6 +5,7 @@ export function presentWorkspaceBudget(budget: WorkspaceBudget) {
   return {
     creditLimit: budget.creditLimit,
     creditsUsed: budget.creditsUsed,
+    exhausted: budget.exhausted,
     period: { start: budget.period.start.toISOString(), end: budget.period.end.toISOString() },
     pendingRequestId: budget.pendingRequestId,
   }

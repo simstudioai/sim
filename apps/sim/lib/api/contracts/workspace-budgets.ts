@@ -8,6 +8,8 @@ const workspaceBudgetSchema = z.object({
   /** The monthly budget; null when the workspace has none. */
   creditLimit: z.number().nullable(),
   creditsUsed: z.number(),
+  /** Whether the budget is used up, from the same dollar comparison admission makes. */
+  exhausted: z.boolean(),
   /** The budget month, `[start, end)`, as ISO timestamps. */
   period: z.object({ start: z.string(), end: z.string() }),
   /** The workspace's pending budget increase request; always null until requests exist. */

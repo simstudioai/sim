@@ -39,8 +39,13 @@ export interface SetOrganizationWorkspaceBudgetInput extends OrganizationWorkspa
 export interface WorkspaceBudget {
   /** The monthly budget, or null when the workspace has none. */
   creditLimit: number | null
-  /** Credits counted against the workspace's budget this budget month. */
+  /** Credits counted against the workspace's budget this budget month, rounded for display. */
   creditsUsed: number
+  /**
+   * Whether the budget is used up, so new runs in the workspace are refused: the unrounded dollar
+   * comparison admission makes, never one of the rounded credit figures.
+   */
+  exhausted: boolean
   /** The budget month, `[start, end)`. */
   period: { start: Date; end: Date }
   /**
@@ -65,6 +70,7 @@ async function readWorkspaceBudget(
   return {
     creditLimit: limit === null ? null : dollarsToCredits(limit),
     creditsUsed: dollarsToCredits(used),
+    exhausted: limit !== null && used >= limit,
     period,
     pendingRequestId: null,
   }
@@ -140,6 +146,7 @@ async function writeWorkspaceBudget(
   return {
     creditLimit,
     creditsUsed: dollarsToCredits(usage.used),
+    exhausted: creditLimit !== null && usage.used >= creditsToDollars(creditLimit),
     period: usage.period,
     pendingRequestId: null,
     previousCreditLimit,

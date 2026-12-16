@@ -417,6 +417,19 @@ describe('workspace credit budget API on PostgreSQL and Redis', () => {
     ).rejects.toMatchObject({ name: 'NoWorkspaceAccessError' })
   })
 
+  it('reports a budget as exhausted only once unrounded usage reaches it', async () => {
+    await putBudget(f.writeKey, 200)
+    await spend(f.team, 0.998)
+
+    expect((await getBudget(f.readKey)).body.data).toMatchObject({
+      creditLimit: 200,
+      creditsUsed: 200,
+      exhausted: false,
+    })
+    await spend(f.team, 0.002)
+    expect((await getBudget(f.readKey)).body.data).toMatchObject({ exhausted: true })
+  })
+
   it('refuses a cross-workspace run into a workspace whose API-set budget is spent', async () => {
     expect((await putBudget(f.writeKey, 200)).status).toBe(200)
     await spend(f.team, 1)

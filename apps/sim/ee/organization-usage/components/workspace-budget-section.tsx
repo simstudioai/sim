@@ -84,8 +84,22 @@ function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBu
       <Skeleton className='h-[44px] w-[200px]' />
     )
   }
-  if (budget.creditLimit === null) {
-    return <span className='text-[var(--text-muted)] text-small'>No budget</span>
-  }
-  return <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+  return (
+    <div className='flex flex-col gap-3'>
+      {error ? (
+        <SettingsQueryErrorState
+          variant='inline'
+          error={error}
+          fallback='Failed to refresh the budget'
+          isRetrying={isRetrying}
+          onRetry={onRetry}
+        />
+      ) : null}
+      {budget.creditLimit === null ? (
+        <span className='text-[var(--text-muted)] text-small'>No budget</span>
+      ) : (
+        <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
+      )}
+    </div>
+  )
 }

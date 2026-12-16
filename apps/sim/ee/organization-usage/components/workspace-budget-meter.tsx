@@ -9,8 +9,7 @@ interface WorkspaceBudgetMeterProps {
 
 /** Credits used against a workspace's monthly budget, as a figure and a meter. */
 export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
-  const { creditsUsed, creditLimit } = budget
-  const reached = creditsUsed >= creditLimit
+  const { creditsUsed, creditLimit, exhausted: reached } = budget
   const share = creditLimit > 0 ? Math.min(1, creditsUsed / creditLimit) : 1
 
   return (

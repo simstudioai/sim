@@ -62,8 +62,9 @@ interface WorkspaceBudgetContentProps {
 /**
  * Mounted per open, so the draft is seeded only from a budget fetched successfully since opening:
  * a cached budget may be stale, and saving a stale draft would undo another admin's change. Once
- * seeded the form never remounts, so a later refetch keeps the draft; a failed fetch shows its
- * error with Retry and keeps Save off until one succeeds.
+ * seeded the form never remounts, so a later refetch keeps the draft, and a later failed refetch
+ * (the open section keeps polling) leaves Save on; a failed first fetch shows its error with Retry
+ * and keeps Save off until one succeeds.
  */
 function WorkspaceBudgetContent({
   organizationId,
@@ -85,7 +86,9 @@ function WorkspaceBudgetContent({
       teamWorkspace={teamWorkspace}
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
-        isError && !isFetching ? getErrorMessage(error, 'Failed to load the budget') : null
+        !seeded && isError && !isFetching
+          ? getErrorMessage(error, 'Failed to load the budget')
+          : null
       }
       onRetry={() => void refetch()}
       onClose={onClose}

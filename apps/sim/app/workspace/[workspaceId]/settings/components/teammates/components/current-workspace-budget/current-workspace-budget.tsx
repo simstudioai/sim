@@ -1,6 +1,7 @@
 'use client'
 
 import { useDeploymentShape } from '@/lib/core/config/deployment-shape'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
@@ -12,12 +13,25 @@ interface CurrentWorkspaceBudgetProps {
 /** The current workspace's monthly credit budget, shown only when it has one; runs here answer to it instead of member credit limits. */
 export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetProps) {
   const { hosted } = useDeploymentShape()
-  const { data } = useWorkspaceBudget(workspaceId, { enabled: hosted })
+  const { data, error, isError, isFetching, refetch } = useWorkspaceBudget(workspaceId, {
+    enabled: hosted,
+  })
   if (!hosted || !data || data.creditLimit === null) return null
 
   return (
     <SettingsSection label='Workspace budget'>
-      <WorkspaceBudgetMeter budget={{ ...data, creditLimit: data.creditLimit }} />
+      <div className='flex flex-col gap-3'>
+        {isError ? (
+          <SettingsQueryErrorState
+            variant='inline'
+            error={error}
+            fallback='Failed to refresh the budget'
+            isRetrying={isFetching}
+            onRetry={() => void refetch()}
+          />
+        ) : null}
+        <WorkspaceBudgetMeter budget={{ ...data, creditLimit: data.creditLimit }} />
+      </div>
     </SettingsSection>
   )
 }

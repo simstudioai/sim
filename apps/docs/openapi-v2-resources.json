@@ -15716,6 +15716,7 @@
                       "data": {
                         "creditLimit": 50000,
                         "creditsUsed": 12400,
+                        "exhausted": false,
                         "period": {
                           "start": "2026-12-01T00:00:00.000Z",
                           "end": "2027-01-01T00:00:00.000Z"
@@ -15836,6 +15837,7 @@
                       "data": {
                         "creditLimit": 50000,
                         "creditsUsed": 12400,
+                        "exhausted": false,
                         "period": {
                           "start": "2026-12-01T00:00:00.000Z",
                           "end": "2027-01-01T00:00:00.000Z"
@@ -15946,6 +15948,7 @@
                       "data": {
                         "creditLimit": null,
                         "creditsUsed": 12400,
+                        "exhausted": false,
                         "period": {
                           "start": "2026-12-01T00:00:00.000Z",
                           "end": "2027-01-01T00:00:00.000Z"
@@ -16038,6 +16041,7 @@
                       "data": {
                         "creditLimit": 50000,
                         "creditsUsed": 12400,
+                        "exhausted": false,
                         "period": {
                           "start": "2026-12-01T00:00:00.000Z",
                           "end": "2027-01-01T00:00:00.000Z"
@@ -35402,7 +35406,11 @@
           },
           "creditsUsed": {
             "type": "number",
-            "description": "Credits counted against the workspace’s budget in the current budget month. Usage while the workspace had no budget is not counted."
+            "description": "Credits counted against the workspace’s budget in the current budget month, rounded to whole credits. Usage while the workspace had no budget is not counted."
+          },
+          "exhausted": {
+            "type": "boolean",
+            "description": "Whether the budget is used up, so new runs in the workspace are refused. It compares unrounded usage, so it can differ from comparing the rounded creditsUsed with creditLimit. False without a budget."
           },
           "period": {
             "type": "object",
@@ -35436,7 +35444,7 @@
             "description": "Pending request for a higher budget. Always null for now."
           }
         },
-        "required": ["creditLimit", "creditsUsed", "period", "pendingRequestId"],
+        "required": ["creditLimit", "creditsUsed", "exhausted", "period", "pendingRequestId"],
         "additionalProperties": false
       },
       "GetOrganizationWorkspaceBudgetResponse": {
@@ -35456,6 +35464,7 @@
             "data": {
               "creditLimit": 50000,
               "creditsUsed": 12400,
+              "exhausted": false,
               "period": {
                 "start": "2026-12-01T00:00:00.000Z",
                 "end": "2027-01-01T00:00:00.000Z"
@@ -35482,6 +35491,7 @@
             "data": {
               "creditLimit": 50000,
               "creditsUsed": 12400,
+              "exhausted": false,
               "period": {
                 "start": "2026-12-01T00:00:00.000Z",
                 "end": "2027-01-01T00:00:00.000Z"
@@ -35528,6 +35538,7 @@
             "data": {
               "creditLimit": null,
               "creditsUsed": 12400,
+              "exhausted": false,
               "period": {
                 "start": "2026-12-01T00:00:00.000Z",
                 "end": "2027-01-01T00:00:00.000Z"
@@ -35554,6 +35565,7 @@
             "data": {
               "creditLimit": 50000,
               "creditsUsed": 12400,
+              "exhausted": false,
               "period": {
                 "start": "2026-12-01T00:00:00.000Z",
                 "end": "2027-01-01T00:00:00.000Z"

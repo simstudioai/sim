@@ -230,6 +230,7 @@ export const organizationUsageOpenApiRoutes = [
             data: {
               creditLimit: 50000,
               creditsUsed: 12400,
+              exhausted: false,
               period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
               pendingRequestId: null,
             },
@@ -282,6 +283,7 @@ export const organizationUsageOpenApiRoutes = [
             data: {
               creditLimit: 50000,
               creditsUsed: 12400,
+              exhausted: false,
               period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
               pendingRequestId: null,
             },
@@ -328,6 +330,7 @@ export const organizationUsageOpenApiRoutes = [
             data: {
               creditLimit: null,
               creditsUsed: 12400,
+              exhausted: false,
               period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
               pendingRequestId: null,
             },
@@ -373,6 +376,7 @@ export const organizationUsageOpenApiRoutes = [
             data: {
               creditLimit: 50000,
               creditsUsed: 12400,
+              exhausted: false,
               period: { start: '2026-12-01T00:00:00.000Z', end: '2027-01-01T00:00:00.000Z' },
               pendingRequestId: null,
             },
