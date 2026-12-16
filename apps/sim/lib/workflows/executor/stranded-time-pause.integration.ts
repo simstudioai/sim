@@ -1,9 +1,10 @@
 /**
  * A timed wait that comes due while it cannot be admitted, against real PostgreSQL: a usage limit
  * or a short outage keeps the wait scheduled for the poller instead of stranding it, a refusal
- * that will not clear strands it once and tells the workspace once with a link to resume it, a
- * person's refused resume is never queued twice, the resume page shows a wait with why Sim is not
- * resuming it, and a person can resume a due wait by hand but never skip one that is not due.
+ * that will not clear strands it once and tells the workspace once with a link to resume it (or
+ * without one when no public base URL is configured), a person's refused resume is never queued
+ * twice, the resume page shows a wait with why Sim is not resuming it, and a person can resume a
+ * due wait by hand but never skip one that is not due.
  */
 import { db } from '@sim/db'
 import {
@@ -345,6 +346,29 @@ describe('a due timed wait that is not admitted', () => {
       runId: wait.executionId,
       finalOutput: { error: expect.stringContaining('Account suspended') },
       resumeUrl: `http://localhost:3000/resume/${workflowId}/${wait.executionId}?contextId=wait`,
+    })
+  })
+
+  it('still tells the workspace when no public base URL is configured, without a resume link', async () => {
+    const wait = await pausedWait(new Date(Date.now() - 1000))
+
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', '')
+    try {
+      await PauseResumeManager.setAutomaticResumeWaiting({
+        pausedExecutionId: wait.id,
+        contextId: 'wait',
+        reason: 'Account suspended',
+        failure: 'permanent',
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+
+    expect(deliverEvent).toHaveBeenCalledOnce()
+    expect(deliverEvent.mock.calls[0][2]).toMatchObject({
+      event: 'execution_error',
+      runId: wait.executionId,
+      resumeUrl: null,
     })
   })
 
