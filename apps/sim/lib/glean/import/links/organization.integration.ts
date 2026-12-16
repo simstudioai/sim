@@ -497,6 +497,18 @@ describe('running it again', () => {
     })
   })
 
+  it('never says it brought one that was gone then and is listed again now', async () => {
+    glean.shortcuts = [shortcut(1, 'plan', null)]
+    const listing = await look()
+    const { run } = await ok<{ run: GleanOrganizationRun }>(confirm(listing))
+    glean.shortcuts = []
+    await workOnRun(run.id)
+    glean.shortcuts = [shortcut(1, 'plan', null)]
+    await look()
+    expect((await results()).map(({ outcome }) => outcome)).toEqual(['gone'])
+    expect(await simLinks()).toEqual({})
+  })
+
   it('goes on telling what the last import did after Glean is looked at again', async () => {
     const template = { urlTemplate: 'https://a.example/{*}', destinationUrl: 'https://b.example/' }
     glean.shortcuts = [shortcut(1, 'plan', null), shortcut(2, 'astray', null, template)]
