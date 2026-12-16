@@ -12,10 +12,17 @@ export const maxDuration = 60
 const logger = createLogger('RetiredModelCheckAPI')
 
 /**
- * Daily check of the model catalog against what each provider Sim holds a key for still serves.
- * Answers 200 with the report; when a model needs a catalog change, the report's `alert` (subject
- * and message) is what the scheduler forwards to on-call. Sim Cloud only: elsewhere no hosted
- * model runs on Sim's keys. Cron-authenticated.
+ * Logged once per run, with `findings` and `blindSpots` as numbers (0 on a clean run). Hosted
+ * alerting reads these two fields from this line, so the module name, message and field names
+ * are a contract: a clean run's zeros are what clear a raised alert.
+ */
+const RETIRED_MODEL_CHECK_SUMMARY = 'Retired model check finished'
+
+/**
+ * Daily check of the model catalog against what each provider Sim runs hosted models on still
+ * serves. Answers 200 with the report and logs its `alert` (subject and message naming each model,
+ * the reason and the catalog change) when a model needs a change or a provider cannot be read.
+ * Sim Cloud only: elsewhere no hosted model runs on Sim's keys. Cron-authenticated.
  */
 export const GET = withRouteHandler(async (request: NextRequest) => {
   const authError = verifyCronAuth(request, 'retired model check')
@@ -31,16 +38,11 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
 
   try {
     const report = await checkModelRetirements()
-    for (const finding of report.findings) {
-      logger.warn('Catalog model is retired or retiring', { ...finding })
-    }
-    for (const source of report.unread) {
-      if (source.lasting) logger.warn('Retired model check cannot read a provider', { ...source })
-      else logger.info('Retired model check could not read a provider today', { ...source })
-    }
-    logger.info('Retired model check finished', {
+    if (report.alert) logger.warn('Retired model check alert', { ...report.alert })
+    logger.info(RETIRED_MODEL_CHECK_SUMMARY, {
       checkedModels: report.checkedModels,
       findings: report.findings.length,
+      blindSpots: report.unread.filter((source) => source.lasting).length,
       unread: report.unread.length,
     })
     return NextResponse.json({ success: true, ...report })
