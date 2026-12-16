@@ -257,11 +257,14 @@ export async function performUpdateTableColumn(
       )
     }
   } catch (error) {
-    logger.error(`Failed to update column "${columnName}" on table ${tableId}`, {
+    const result = classify(error)
+    logger[result.errorCode === 'internal' ? 'error' : 'warn']('Failed to update column', {
       requestId,
+      tableId,
+      columnName,
       error,
     })
-    return classify(error)
+    return result
   }
 
   if (!updated) {
