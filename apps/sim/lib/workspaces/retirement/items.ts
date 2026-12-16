@@ -86,25 +86,30 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
       AND COALESCE(${workflowSchedule.sourceType}, 'workflow') = 'workflow'`
   },
 
+  /**
+   * Every deployment, including a webhook or chat that is switched off, with `isActive` saying so:
+   * Sim turns off a webhook that keeps failing, and what it ran can still be worth keeping.
+   */
   deployment: (workspaceId) => sql`
     SELECT ${workflow.id} AS id, ${workflow.name} AS name, ${workflow.id} AS parent_item_id,
       COALESCE(${workflow.deployedAt}, ${workflow.createdAt}) AS created_at,
       NULL::timestamp AS last_used_at, 'not_tracked' AS usage,
       jsonb_build_object('deploymentType', 'api', 'identifier', NULL,
-        'isPublic', ${workflow.isPublicApi}) AS details
+        'isPublic', ${workflow.isPublicApi}, 'isActive', true) AS details
     FROM ${workflow}
     WHERE ${liveWorkflow(workspaceId)} AND ${workflow.isDeployed} = true
     UNION ALL
     SELECT ${chat.id}, ${chat.title}, ${workflow.id}, ${chat.createdAt}, ${NOT_TRACKED},
       jsonb_build_object('deploymentType', 'chat', 'identifier', ${chat.identifier},
-        'isPublic', ${chat.authType} = 'public')
+        'isPublic', ${chat.authType} = 'public',
+        'isActive', ${chat.isActive} AND ${workflow.isDeployed})
     FROM ${chat}
     INNER JOIN ${workflow} ON ${workflow.id} = ${chat.workflowId}
     WHERE ${liveWorkflow(workspaceId)} AND ${chat.archivedAt} IS NULL
     UNION ALL
     SELECT ${webhook.id}, ${workflow.name}, ${workflow.id}, ${webhook.createdAt}, ${NOT_TRACKED},
       jsonb_build_object('deploymentType', 'webhook', 'identifier', ${webhook.provider},
-        'isPublic', false)
+        'isPublic', false, 'isActive', ${webhook.isActive})
     FROM ${webhook}
     INNER JOIN ${workflow} ON ${workflow.id} = ${webhook.workflowId}
     ${liveDeployment(webhook.deploymentVersionId)}
@@ -114,7 +119,7 @@ const LIVE_ITEMS: Record<RetiredWorkspaceReportKind, (workspaceId: string) => SQ
     SELECT ${workflowMcpServer.id}, ${workflowMcpServer.name}, NULL::text,
       ${workflowMcpServer.createdAt}, ${NOT_TRACKED},
       jsonb_build_object('deploymentType', 'mcp_server', 'identifier', NULL,
-        'isPublic', ${workflowMcpServer.isPublic})
+        'isPublic', ${workflowMcpServer.isPublic}, 'isActive', true)
     FROM ${workflowMcpServer}
     WHERE ${workflowMcpServer.workspaceId} = ${workspaceId}
       AND ${workflowMcpServer.deletedAt} IS NULL`,

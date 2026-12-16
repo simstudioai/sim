@@ -437,10 +437,13 @@ describe('retired workspace report in PostgreSQL', () => {
         )
       )
     }
-    /** No foreign key ties an event to its organization, so deleting that leaves its events. */
-    await db
+    /** Neither an event nor its fan-out job is tied to the organization by a foreign key. */
+    const events = await db
       .delete(organizationWebhookEvent)
       .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
+      .returning({ id: organizationWebhookEvent.id })
+    for (const event of events)
+      await db.delete(outboxEvent).where(sql`${outboxEvent.payload}->>'eventId' = ${event.id}`)
     for (const id of organizationIds) {
       await db.delete(outboxEvent).where(sql`${outboxEvent.payload}->>'organizationId' = ${id}`)
       await db.delete(subscription).where(eq(subscription.referenceId, id))
@@ -490,6 +493,32 @@ describe('retired workspace report in PostgreSQL', () => {
       expect(await listAllOneByOne('knowledge_base')).toEqual(['Playbooks'])
       expect(await listAllOneByOne('table')).toEqual(['Leads'])
       expect(await listAllOneByOne('file')).toEqual(['a-used.csv', 'b-unused.csv', 'c-older.csv'])
+    })
+
+    it('keeps a deployment that is off in the list, and says it is off', async () => {
+      const ofAlpha = and(eq(workflow.workspaceId, workspaceId), eq(workflow.name, 'Alpha flow'))
+      const [alpha] = await db.select({ id: workflow.id }).from(workflow).where(ofAlpha)
+      const activeByType = async () =>
+        Object.fromEntries(
+          (await listItems('deployment')).data.flatMap((item) =>
+            item.kind === 'deployment' ? [[item.deploymentType, item.isActive]] : []
+          )
+        )
+      expect(await activeByType()).toEqual({
+        api: true,
+        chat: true,
+        webhook: true,
+        mcp_server: true,
+      })
+
+      await db.update(webhook).set({ isActive: false }).where(eq(webhook.workflowId, alpha.id))
+      await db.update(chat).set({ isActive: false }).where(eq(chat.workflowId, alpha.id))
+      expect(await activeByType()).toMatchObject({ api: true, chat: false, webhook: false })
+
+      /** A chat answers only while its workflow is deployed, whatever its own switch says. */
+      await db.update(chat).set({ isActive: true }).where(eq(chat.workflowId, alpha.id))
+      await db.update(workflow).set({ isDeployed: false }).where(ofAlpha)
+      expect(await activeByType()).toEqual({ chat: false, mcp_server: true })
     })
 
     it('leaves out triggers the live deployment does not serve', async () => {

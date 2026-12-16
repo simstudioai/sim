@@ -31576,6 +31576,10 @@
               "isPublic": {
                 "type": "boolean",
                 "description": "Whether it is open to callers without a Sim API key or sign-in."
+              },
+              "isActive": {
+                "type": "boolean",
+                "description": "Whether it would answer if the workspace were active; false for a webhook or chat that is turned off, and for a chat whose workflow is not deployed."
               }
             },
             "required": [
@@ -31590,7 +31594,8 @@
               "deploymentType",
               "workflowId",
               "identifier",
-              "isPublic"
+              "isPublic",
+              "isActive"
             ],
             "additionalProperties": false
           },

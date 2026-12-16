@@ -85,6 +85,7 @@ function itemDescription(item: RetiredWorkspaceItem): string {
         return [
           DEPLOYMENT_LABELS[item.deploymentType],
           item.identifier,
+          item.isActive ? null : 'Off',
           item.isPublic ? 'Public' : null,
           usageText(item),
         ]
@@ -150,7 +151,10 @@ export function RetiredWorkspaceReport({
         title={workspace?.name ?? 'Retired workspace'}
         description={
           workspace
-            ? [workspace.member?.name, `Deletes ${formatDate(new Date(workspace.deletesAt))}`]
+            ? [
+                workspace.member?.name,
+                `Deletes ${formatDate(new Date(workspace.deletesAt))} unless you transfer it or the member rejoins`,
+              ]
                 .filter(Boolean)
                 .join(' · ')
             : undefined

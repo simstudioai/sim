@@ -138,6 +138,11 @@ const deploymentItemSchema = z.object({
     .nullable()
     .describe('The chat’s address or the webhook’s provider; null for the other types.'),
   isPublic: z.boolean().describe('Whether it is open to callers without a Sim API key or sign-in.'),
+  isActive: z
+    .boolean()
+    .describe(
+      'Whether it would answer if the workspace were active; false for a webhook or chat that is turned off, and for a chat whose workflow is not deployed.'
+    ),
 })
 
 const knowledgeBaseItemSchema = z.object({

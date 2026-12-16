@@ -14077,6 +14077,7 @@ type ListRetiredWorkspaceItemsResponseRef0 =
       workflowId: string | null
       identifier: string | null
       isPublic: boolean
+      isActive: boolean
     }
   | {
       kind: 'knowledge_base'
