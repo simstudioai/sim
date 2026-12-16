@@ -49,8 +49,8 @@ export function UsageMonitoring({ organization }: Pick<SettingsSectionProps, 'or
   const isWorkspaceSelected = tab === 'workspace' && Boolean(workspace)
   /** Member credit caps are enforced only on hosted deployments. */
   const canManageCredits = tab === 'member' && hosted
-  /** Hosted enforces member caps, and only a team organization holds a default for them. */
-  const canSetDefaultLimit = hosted && organization.organization.kind === 'team'
+  /** Hosted enforces member caps; a personal organization has no usage section to set one in. */
+  const canSetDefaultLimit = hosted
   const overview = useUsageOverview(organizationId, window, { enabled: isOverview })
   /** The full page resolves an id selected from an expanded list. */
   const workspaceList = useUsageBreakdown(organizationId, window, 'workspace', {

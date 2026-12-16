@@ -491,13 +491,15 @@ function scheduleSpawnRetry() {
   )
 }
 
-function unavailableResult(): IsolatedVMExecutionResult {
+const HOST_UNAVAILABLE_MESSAGE =
+  'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.'
+
+function unavailableResult(message = HOST_UNAVAILABLE_MESSAGE): IsolatedVMExecutionResult {
   return {
     result: null,
     stdout: '',
     error: {
-      message:
-        'Code execution is unavailable because its sandbox host could not be reached. Please try again in a moment.',
+      message,
       name: 'Error',
       isSystemError: true,
     },
@@ -516,13 +518,14 @@ function markTargetUnavailable(error: unknown) {
   if (!hasLiveWorker()) failQueuedExecutions()
 }
 
-function failQueuedExecutions() {
+/** Settles every queued execution as a system error, by default that the host is unreachable. */
+function failQueuedExecutions(message?: string) {
   for (const queueId of [...queueNodes.keys()]) {
     const queued = removeQueuedExecutionById(queueId)
     if (!queued) continue
     clearTimeout(queued.queueTimeout)
     queued.state.queueId = undefined
-    queued.resolve(unavailableResult())
+    queued.resolve(unavailableResult(message))
   }
 }
 
@@ -1873,21 +1876,6 @@ function enqueueExecution(
   drainQueue()
 }
 
-/** Settles every queued execution with `message` as a system error. */
-function failQueuedExecutions(message: string) {
-  for (const queueId of [...queueNodes.keys()]) {
-    const queued = removeQueuedExecutionById(queueId)
-    if (!queued) continue
-    clearTimeout(queued.queueTimeout)
-    queued.state.queueId = undefined
-    queued.resolve({
-      result: null,
-      stdout: '',
-      error: { message, name: 'Error', isSystemError: true },
-    })
-  }
-}
-
 /**
  * Called after every completion or worker spawn — dispatches queued
  * executions to available workers.
@@ -1915,8 +1903,7 @@ function drainQueue() {
           })
           .catch((err) => {
             logger.error('Failed to spawn worker during drain', { err })
-            const anyReady = [...workers.values()].some((w) => w.ready && !w.retiring)
-            if (err instanceof WorkerUnavailableError && !anyReady) {
+            if (err instanceof WorkerUnavailableError && !hasLiveWorker()) {
               failQueuedExecutions(err.message)
               return
             }

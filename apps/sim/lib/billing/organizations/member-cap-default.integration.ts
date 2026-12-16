@@ -29,7 +29,7 @@ import {
 import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/usage-monitor'
 import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
-import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/membership'
+import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/identity-lock'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import {
   prepareWorkflowExecutionAdmission,
