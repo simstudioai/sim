@@ -1,5 +1,5 @@
 {
-  "id": "d844602d-7d79-4ff0-8ad9-cbd1b41e373d",
+  "id": "b5d154d8-544c-418e-b325-50c7a30a8fc8",
   "prevId": "b64962a2-e817-4fff-87e7-ed4a3530c479",
   "version": "7",
   "dialect": "postgresql",
@@ -28067,6 +28067,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "owner_left_at": {
+          "name": "owner_left_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -28137,6 +28143,22 @@
           ],
           "isUnique": false,
           "where": "\"source_import\".\"keep_importing\" AND \"source_import\".\"next_run_at\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "source_import_owner_left_idx": {
+          "name": "source_import_owner_left_idx",
+          "columns": [
+            {
+              "expression": "owner_left_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"source_import\".\"owner_left_at\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
