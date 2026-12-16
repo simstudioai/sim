@@ -13,3 +13,4 @@ export { OrganizationWebhookDisabledEmail } from './organization-webhook-disable
 export { ScheduleDisabledEmail } from './schedule-disabled-email'
 export { type SubprocessorChange, SubprocessorChangeEmail } from './subprocessor-change-email'
 export { TriggerDisabledEmail } from './trigger-disabled-email'
+export { type UnusedDocumentEmailRow, UnusedDocumentsEmail } from './unused-documents-email'

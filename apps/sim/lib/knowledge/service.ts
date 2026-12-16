@@ -1,11 +1,17 @@
 import { db } from '@sim/db'
-import { document, knowledgeBase, knowledgeConnector, workspaceFiles } from '@sim/db/schema'
+import {
+  document,
+  documentReview,
+  knowledgeBase,
+  knowledgeConnector,
+  workspaceFiles,
+} from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getPostgresConstraintName, getPostgresErrorCode } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { filterUndefined } from '@sim/utils/object'
 import type { SQL } from 'drizzle-orm'
-import { and, count, eq, exists, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm'
+import { and, count, eq, exists, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm'
 import type { V2KnowledgeBaseSortBy } from '@/lib/api/contracts/v2/knowledge'
 import type { CursorKey, KeysetKey, ListSortOrder } from '@/lib/api/list-query'
 import {
@@ -1180,6 +1186,7 @@ export async function restoreKnowledgeBase(
           })
           .where(eq(knowledgeBase.id, knowledgeBaseId))
 
+        /** A document the unused document review archived stays archived until restored itself. */
         await tx
           .update(document)
           .set({ archivedAt: null })
@@ -1187,7 +1194,18 @@ export async function restoreKnowledgeBase(
             and(
               eq(document.knowledgeBaseId, knowledgeBaseId),
               isNotNull(document.archivedAt),
-              isNull(document.deletedAt)
+              isNull(document.deletedAt),
+              notExists(
+                tx
+                  .select({ id: documentReview.documentId })
+                  .from(documentReview)
+                  .where(
+                    and(
+                      eq(documentReview.documentId, document.id),
+                      isNotNull(documentReview.archivedAt)
+                    )
+                  )
+              )
             )
           )
 

@@ -9,7 +9,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { chunkArray } from '@sim/utils/helpers'
-import { inArray, sql } from 'drizzle-orm'
+import { eq, inArray, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 
 const logger = createLogger('ContentUse')
@@ -194,6 +194,16 @@ async function writePending(current: ContentUseState): Promise<void> {
     for (const values of chunkArray([...batch[target]], FLUSH_THRESHOLD))
       await writeBatch(current, target, values)
   }
+}
+
+/** When content-use recording began, or null when nothing has been recorded yet. */
+export async function readContentUseTrackingStart(): Promise<Date | null> {
+  const [row] = await db
+    .select({ trackingStartedAt: contentUseTracking.trackingStartedAt })
+    .from(contentUseTracking)
+    .where(eq(contentUseTracking.id, TRACKER_ID))
+    .limit(1)
+  return row?.trackingStartedAt ?? null
 }
 
 /**

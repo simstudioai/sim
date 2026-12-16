@@ -105,6 +105,9 @@ export const AuditAction = {
   DOCUMENT_UPLOADED: 'document.uploaded',
   DOCUMENT_UPDATED: 'document.updated',
   DOCUMENT_DELETED: 'document.deleted',
+  DOCUMENT_KEPT: 'document.kept',
+  DOCUMENT_ARCHIVED: 'document.archived',
+  DOCUMENT_RESTORED: 'document.restored',
 
   ENVIRONMENT_UPDATED: 'environment.updated',
   ENVIRONMENT_DELETED: 'environment.deleted',

@@ -2459,6 +2459,8 @@ export interface RetentionOverride {
   softDeleteRetentionHours?: number | null
   taskCleanupHours?: number | null
   fileVersionRetentionHours?: number | null
+  /** `null` turns the unused document review off for this workspace, not "forever". */
+  unusedDocumentReviewHours?: number | null
 }
 
 /**
@@ -2477,6 +2479,11 @@ export interface DataRetentionSettings {
   meetingTranscriptRetentionHours?: number | null
   /** How long a deleted meeting can be restored; null is forever, absent the default. */
   deletedMeetingRetentionHours?: number | null
+  /**
+   * How long an uploaded knowledge base document goes unused before its uploader is asked to keep
+   * or remove it. Absent or null turns the review off.
+   */
+  unusedDocumentReviewHours?: number | null
   /** Enterprise PII redaction rules applied to workflow logs on persist. */
   piiRedaction?: {
     rules?: PiiRedactionRule[]
@@ -5451,6 +5458,16 @@ export const document = pgTable(
     archivedAtPartialIdx: index('doc_archived_at_partial_idx')
       .on(table.archivedAt)
       .where(sql`${table.archivedAt} IS NOT NULL`),
+    /**
+     * The live uploaded documents of a base, oldest first, for the unused document review. Keeps
+     * the weekly candidate scan off a base's connector documents, which can number millions.
+     */
+    uploadReviewIdx: index('doc_upload_review_idx')
+      .on(table.knowledgeBaseId, table.uploadedAt)
+      .where(
+        sql`${table.connectorId} IS NULL AND ${table.archivedAt} IS NULL AND ${table.deletedAt} IS NULL`
+      )
+      .concurrently(),
     deletedAtPartialIdx: index('doc_deleted_at_partial_idx')
       .on(table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
@@ -10873,6 +10890,61 @@ export const documentLastUsed = pgTable('document_last_used', {
     .references(() => document.id, { onDelete: 'cascade' }),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
 })
+
+/**
+ * The unused document review of an uploaded knowledge base document (`lib/knowledge/documents/
+ * unused-review`). A side table, so asking, keeping and answering never rewrite the wide `document`
+ * row; only an archive does. `workspace_id` is the base's workspace when the row was written.
+ */
+export const documentReview = pgTable(
+  'document_review',
+  {
+    documentId: text('document_id')
+      .primaryKey()
+      .references(() => document.id, { onDelete: 'cascade' }),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    /** When a digest first asked about the document; null when no answer is awaited. */
+    requestedAt: timestamp('requested_at', { withTimezone: true }),
+    /** When someone last chose Keep or restored it; the unused period counts from here. */
+    keptAt: timestamp('kept_at', { withTimezone: true }),
+    /**
+     * Equal to `document.archived_at` while the review archived the document. Restoring the
+     * document's knowledge base or workspace leaves such a document archived.
+     */
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+  },
+  (table) => ({
+    /** The 30-day sweep's queue: only documents awaiting an answer. */
+    requestedAtIdx: index('document_review_requested_at_idx')
+      .on(table.requestedAt)
+      .where(sql`${table.requestedAt} IS NOT NULL`),
+    /** The review page: a workspace's awaiting and archived documents. */
+    workspaceIdx: index('document_review_workspace_idx').on(table.workspaceId, table.archivedAt),
+  })
+)
+
+/**
+ * One unused document digest claimed for a recipient in a workspace for a UTC week starting
+ * Monday. The claim is what keeps the daily cron to one email a week.
+ */
+export const documentReviewDigest = pgTable(
+  'document_review_digest',
+  {
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    weekStart: timestamp('week_start', { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.workspaceId, table.userId, table.weekStart] }),
+    userIdx: index('document_review_digest_user_idx').on(table.userId),
+  })
+)
 
 /**
  * When a workspace file's content (an open, a download, a read, a search or grep match) was last

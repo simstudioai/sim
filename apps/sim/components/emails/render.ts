@@ -44,6 +44,8 @@ import {
   type SubprocessorChange,
   SubprocessorChangeEmail,
   TriggerDisabledEmail,
+  type UnusedDocumentEmailRow,
+  UnusedDocumentsEmail,
 } from '@/components/emails/notifications'
 import { HelpConfirmationEmail } from '@/components/emails/support'
 import type { TrialRefusal } from '@/lib/billing/trial'
@@ -219,6 +221,17 @@ export async function renderInactiveWorkspacesEmail(params: {
   reviewLink: string
 }): Promise<string> {
   return await render(InactiveWorkspacesEmail(params))
+}
+
+/** Renders the weekly digest of uploaded documents awaiting a keep-or-remove answer. */
+export async function renderUnusedDocumentsEmail(params: {
+  workspaceName: string
+  unusedDays: number
+  total: number
+  documents: UnusedDocumentEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(UnusedDocumentsEmail(params))
 }
 
 /** Renders the email telling an owner that a connected account stopped working. */

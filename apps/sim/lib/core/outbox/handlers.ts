@@ -49,6 +49,7 @@ import {
 } from '@/lib/knowledge/documents/processing-events'
 import { KNOWLEDGE_DOCUMENT_RECOVERY_OUTBOX_EVENT } from '@/lib/knowledge/documents/processing-recovery-event'
 import { KNOWLEDGE_STORAGE_CLEANUP_EVENT } from '@/lib/knowledge/documents/storage-cleanup-event'
+import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { MEETING_SUMMARY_EVENT } from '@/lib/meetings/summary/event'
 import { MEETING_USAGE_EVENT } from '@/lib/meetings/usage-event'
 import { INBOX_CLEANUP_EVENT } from '@/lib/mothership/inbox/cleanup-event'
@@ -303,6 +304,15 @@ export const OUTBOX_HANDLER_GROUPS: readonly LazyOutboxHandlerGroup[] = [
         '@/lib/organizations/inactive-workspace-report'
       )
       return inactiveWorkspaceReportOutboxHandlers
+    },
+  },
+  {
+    events: [UNUSED_DOCUMENT_DIGEST_EVENT],
+    load: async () => {
+      const { unusedDocumentReviewOutboxHandlers } = await import(
+        '@/lib/knowledge/documents/unused-review'
+      )
+      return unusedDocumentReviewOutboxHandlers
     },
   },
   {
