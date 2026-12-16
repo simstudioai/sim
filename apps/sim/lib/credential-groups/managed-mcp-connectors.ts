@@ -1,4 +1,5 @@
 import { CREDENTIAL_GROUP_ACCOUNTS_PER_PROVIDER_LIMIT } from '@/lib/credential-groups/limits'
+import { DEFAULT_HEX_HOST, normalizeHexHost } from '@/tools/hex/utils'
 
 export const MANAGED_MCP_CONNECTOR_IDS = [
   'fireflies',
@@ -21,7 +22,14 @@ interface ManagedMcpConnectorMetadata {
 }
 
 interface FixedManagedMcpConnector extends ManagedMcpConnectorMetadata {
-  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'hubspot' | 'zoom'>
+  id: Exclude<ManagedMcpConnectorId, 'databricks' | 'hex' | 'hubspot' | 'zoom'>
+  url: string
+  oauthClientRegistration: 'dynamic'
+}
+
+/** Hex serves MCP on each workspace host; `url` is the app.hex.tech default. */
+interface HexManagedMcpConnector extends ManagedMcpConnectorMetadata {
+  id: 'hex'
   url: string
   oauthClientRegistration: 'dynamic'
 }
@@ -41,6 +49,7 @@ interface FixedPreregisteredManagedMcpConnector extends ManagedMcpConnectorMetad
 
 export type ManagedMcpConnector =
   | FixedManagedMcpConnector
+  | HexManagedMcpConnector
   | DatabricksManagedMcpConnector
   | FixedPreregisteredManagedMcpConnector
 
@@ -49,7 +58,7 @@ export const MANAGED_MCP_CONNECTORS = {
     id: 'hex',
     name: 'Hex',
     description: 'Search projects using your Hex account',
-    url: 'https://app.hex.tech/mcp',
+    url: hexMcpUrl(DEFAULT_HEX_HOST),
     oauthClientRegistration: 'dynamic',
   },
   zoom: {
@@ -176,11 +185,48 @@ function hostnameHasSuffix(hostname: string, suffixes: readonly string[]): boole
   return suffixes.some((suffix) => hostname.endsWith(suffix))
 }
 
+function hexMcpUrl(host: string): string {
+  return `https://${host}/mcp`
+}
+
+/**
+ * The Hex MCP URL for a typed workspace address. Accepts a bare host (`eu.hex.tech`) or the address
+ * copied from the browser (`https://acme.hex.tech/workspace/`); the path is dropped because Hex
+ * serves MCP at the host root. Refuses anything but a single label under hex.tech.
+ */
+export function hexMcpUrlFromAddress(address: string): string {
+  const text = address.trim()
+  let host = text.split('/')[0] ?? ''
+  if (text.includes('://')) {
+    try {
+      host = new URL(text).hostname
+    } catch {
+      throw new Error('Enter a hex.tech workspace address, such as eu.hex.tech')
+    }
+  }
+  try {
+    return hexMcpUrl(normalizeHexHost(host))
+  } catch {
+    throw new Error('Enter a hex.tech workspace address, such as eu.hex.tech')
+  }
+}
+
+/** The workspace host of a stored Hex MCP URL. */
+export function hexHostFromMcpUrl(url: string): string {
+  return new URL(requireManagedMcpConnectorUrl('hex', url)).hostname
+}
+
 export function requireManagedMcpConnectorUrl(
   connectorId: ManagedMcpConnectorId,
   rawUrl?: string
 ): string {
   const connector = getManagedMcpConnector(connectorId)
+  if (connector.id === 'hex') {
+    if (rawUrl === undefined) return connector.url
+    const url = hexMcpUrlFromAddress(rawUrl)
+    if (url !== rawUrl) throw new Error('Hex MCP URL must be https://<workspace>.hex.tech/mcp')
+    return url
+  }
   if ('url' in connector) {
     if (rawUrl !== undefined && rawUrl !== connector.url) {
       throw new Error(`${connector.name} uses the fixed MCP URL ${connector.url}`)

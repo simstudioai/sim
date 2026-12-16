@@ -33,6 +33,16 @@ function toSetupError(error: unknown): never {
   throw error
 }
 
+/** Hex keeps the workspace host its admin chose; every other provider has one fixed URL. */
+function hasProviderUrl(provider: ManagedSearchMcpProvider, url: string | null): boolean {
+  if (!url) return false
+  try {
+    return url === requireManagedMcpConnectorUrl(provider, provider === 'hex' ? url : undefined)
+  } catch {
+    return false
+  }
+}
+
 async function hasProviderServer(
   organizationId: string,
   provider: ManagedSearchMcpProvider
@@ -120,7 +130,7 @@ export async function addOrganizationSearchMcpProvider(
         'This connection is disabled. Enable it in Connected accounts before adding the source.'
       )
     if (
-      existing.url !== requireManagedMcpConnectorUrl(provider) ||
+      !hasProviderUrl(provider, existing.url) ||
       existing.authType !== 'oauth' ||
       existing.transport !== 'streamable-http'
     )

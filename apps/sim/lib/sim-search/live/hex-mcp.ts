@@ -15,6 +15,21 @@ function invalid(message: string): never {
   throw new NativeSearchError('unavailable', message)
 }
 
+/** The origin of the connected Hex host, which its search responses and editor links use. */
+function hexOrigin(client: ManagedSearchMcpClient): string {
+  if (!client.serverUrl) invalid('Hex connection has no workspace host.')
+  return new URL(client.serverUrl).origin
+}
+
+function sameOrigin(value: unknown, origin: string): boolean {
+  if (typeof value !== 'string') return false
+  try {
+    return new URL(value).origin === origin
+  } catch {
+    return false
+  }
+}
+
 async function workspace(client: ManagedSearchMcpClient): Promise<string> {
   const result = object(await client.call('get_me', {}))
   const id = object(result.org).id
@@ -26,7 +41,8 @@ async function workspace(client: ManagedSearchMcpClient): Promise<string> {
 async function project(
   client: ManagedSearchMcpClient,
   id: string,
-  workspaceId: string
+  workspaceId: string,
+  origin: string
 ): Promise<NativeDocument | undefined> {
   const row = object(await client.call('get_project', { projectId: id }))
   if (
@@ -49,7 +65,7 @@ async function project(
     container: workspaceId,
     kind: 'project',
     title: row.title || 'Untitled Hex project',
-    url: `https://app.hex.tech/${workspaceId}/hex/${id}/draft/logic`,
+    url: `${origin}/${workspaceId}/hex/${id}/draft/logic`,
     modifiedAt,
     revision: modifiedAt,
     content,
@@ -74,11 +90,12 @@ export async function searchHexMcp(
     input.native?.kind
   )
     invalid('Hex supports plain project search terms; other selectors are unsupported.')
+  const origin = hexOrigin(client)
   const workspaceId = await workspace(client)
   const result = object(await client.call('search_projects', { query }))
   if (
     result.orgId !== workspaceId ||
-    result.baseUrl !== 'https://app.hex.tech' ||
+    !sameOrigin(result.baseUrl, origin) ||
     !Array.isArray(result.projects) ||
     result.projects.length > 200
   )
@@ -101,7 +118,7 @@ export async function searchHexMcp(
   const read = await readSearchCandidates(
     [...ids].slice(0, limit),
     3,
-    (id) => project(client, id, workspaceId),
+    (id) => project(client, id, workspaceId, origin),
     isMcpToolError
   )
   dropped ||= read.dropped
@@ -134,10 +151,11 @@ export async function readHexMcp(
     reference.kind !== 'project'
   )
     invalid('Invalid Hex project reference. Search again.')
+  const origin = hexOrigin(client)
   const workspaceId = await workspace(client)
   if (workspaceId !== reference.container)
     invalid('The Hex workspace changed. Search again using the connected workspace.')
-  const before = await project(client, reference.id, workspaceId)
+  const before = await project(client, reference.id, workspaceId, origin)
   if (!before || !reference.revision || before.revision !== reference.revision)
     invalid('The Hex project changed or is no longer readable. Search again.')
   const parts: string[] = []
@@ -209,7 +227,7 @@ export async function readHexMcp(
     }
     const next = result.pagination.after
     if (next === undefined || next === null || next === '') {
-      const current = await project(client, reference.id, workspaceId)
+      const current = await project(client, reference.id, workspaceId, origin)
       if (!current || current.revision !== before.revision)
         invalid('The Hex project changed while it was being read. Search again.')
       if ((await workspace(client)) !== workspaceId)

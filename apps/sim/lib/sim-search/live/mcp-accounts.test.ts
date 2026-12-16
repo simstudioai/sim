@@ -55,6 +55,18 @@ describe('Coda personal search authority', () => {
     )
     expect(mocks.runtime).not.toHaveBeenCalled()
   })
+  it('lists Hex accounts on the configured workspace host and drops any other Hex endpoint', async () => {
+    const hex = { ...row, displayName: 'Hex', connectorId: 'hex' }
+    queueTableRows(schemaMock.credential, [
+      { ...hex, id: 'dedicated', serverUrl: 'https://acme.hex.tech/mcp' },
+      { ...hex, id: 'off-host', serverUrl: 'https://example.com/mcp' },
+    ])
+    expect(
+      (await listManagedMcpSearchAccounts({ workspaceId: 'workspace' }, 'person')).map(
+        (account) => account.id
+      )
+    ).toEqual(['dedicated'])
+  })
   it('does not expose or decrypt grants rejected by workspace policy', async () => {
     queueTableRows(schemaMock.credential, [row])
     mocks.policy.mockRejectedValue(new Error('denied'))

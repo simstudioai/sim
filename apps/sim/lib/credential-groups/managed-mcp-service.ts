@@ -17,6 +17,8 @@ import { resourceScopeCondition } from '@/lib/core/resource-scope.server'
 import { encryptSecret } from '@/lib/core/security/encryption'
 import {
   getManagedMcpConnector,
+  hexHostFromMcpUrl,
+  hexMcpUrlFromAddress,
   type ManagedMcpConnectorId,
   requireManagedMcpConnectorUrl,
 } from '@/lib/credential-groups/managed-mcp-connectors'
@@ -52,7 +54,9 @@ export interface ManagedMcpConnectorSummary {
 }
 
 export type CreateManagedMcpConnectorInput =
-  | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks'> }
+  | { connectorId: Exclude<ManagedMcpConnectorId, 'databricks' | 'hex'> }
+  /** `host` is the Hex workspace address; absent means app.hex.tech. */
+  | { connectorId: 'hex'; host?: string }
   | {
       connectorId: 'databricks'
       name: string
@@ -63,6 +67,7 @@ export type CreateManagedMcpConnectorInput =
 
 export interface UpdateManagedMcpConnectorInput {
   name?: string
+  /** Databricks: the MCP URL. Hex: the workspace address or its MCP URL. */
   url?: string
   oauthClientId?: string
   oauthClientSecret?: string | null
@@ -117,6 +122,27 @@ export async function loadOrganizationDatabricksSetup(
   return server
 }
 
+/** The Hex host of the organization's Hex provider. */
+export async function loadOrganizationHexHost(
+  organizationId: string,
+  credentialGroupId: string
+): Promise<string> {
+  const [server] = await db
+    .select({ url: mcpServers.url })
+    .from(mcpServers)
+    .where(
+      and(
+        eq(mcpServers.organizationId, organizationId),
+        eq(mcpServers.credentialGroupId, credentialGroupId),
+        eq(mcpServers.managedConnectorId, 'hex'),
+        isNull(mcpServers.deletedAt)
+      )
+    )
+    .limit(1)
+  if (!server?.url) throw new ManagedMcpConnectorError('Hex has not been added', 'not_found')
+  return hexHostFromMcpUrl(server.url)
+}
+
 async function validateServerUrl(url: string): Promise<void> {
   try {
     validateMcpDomain(url)
@@ -157,17 +183,23 @@ export async function validateManagedMcpConnectorInput(
     )
   const url = resolveManagedMcpConnectorUrl(
     input.connectorId,
-    input.connectorId === 'databricks' ? input.url : undefined
+    input.connectorId === 'databricks'
+      ? input.url
+      : input.connectorId === 'hex'
+        ? input.host
+        : undefined
   )
   await validateServerUrl(url)
   return { input, url }
 }
 
+/** `rawUrl` is the Databricks MCP URL or the typed Hex workspace address. */
 function resolveManagedMcpConnectorUrl(
   connectorId: ManagedMcpConnectorId,
   rawUrl?: string
 ): string {
   try {
+    if (connectorId === 'hex' && rawUrl !== undefined) return hexMcpUrlFromAddress(rawUrl)
     return requireManagedMcpConnectorUrl(connectorId, rawUrl)
   } catch (error) {
     if (error instanceof Error) {
@@ -395,11 +427,20 @@ export async function updateManagedMcpConnector(params: {
   input: UpdateManagedMcpConnectorInput
 }): Promise<ManagedMcpConnectorMutationResult> {
   const scope = resourceScopeFromOwner(params)
-  if (params.connectorId !== 'databricks') {
+  const connectorId = params.connectorId
+  if (connectorId !== 'databricks' && connectorId !== 'hex') {
     throw new ManagedMcpConnectorError(
-      'Only Databricks connector settings can be changed',
+      'Only Databricks and Hex connector settings can be changed',
       'validation'
     )
+  }
+  if (
+    connectorId === 'hex' &&
+    (params.input.name !== undefined ||
+      params.input.oauthClientId !== undefined ||
+      params.input.oauthClientSecret !== undefined)
+  ) {
+    throw new ManagedMcpConnectorError('Only the Hex workspace host can be changed', 'validation')
   }
   const current = await db
     .select()
@@ -416,7 +457,7 @@ export async function updateManagedMcpConnector(params: {
     .then((rows) => rows[0])
   if (!current) throw new ManagedMcpConnectorError('Managed MCP connector not found', 'not_found')
   const url = resolveManagedMcpConnectorUrl(
-    'databricks',
+    connectorId,
     params.input.url ?? current.url ?? undefined
   )
   if (url !== current.url) await validateServerUrl(url)
@@ -449,7 +490,7 @@ export async function updateManagedMcpConnector(params: {
           eq(mcpServers.id, current.id),
           resourceScopeCondition(mcpServers, scope),
           eq(mcpServers.credentialGroupId, params.credentialGroupId),
-          eq(mcpServers.managedConnectorId, 'databricks'),
+          eq(mcpServers.managedConnectorId, connectorId),
           isNull(mcpServers.deletedAt)
         )
       )
@@ -490,7 +531,7 @@ export async function updateManagedMcpConnector(params: {
     if (!nextName) {
       throw new ManagedMcpConnectorError('Databricks name is required', 'validation')
     }
-    if (!nextOauthClientId) {
+    if (connectorId === 'databricks' && !nextOauthClientId) {
       throw new ManagedMcpConnectorError('Databricks OAuth Client ID is required', 'validation')
     }
     const nextOauthClientSecret =
@@ -551,10 +592,10 @@ export async function updateManagedMcpConnector(params: {
     }
     const rowValues = {
       credentialGroupId: params.credentialGroupId,
-      managedConnectorId: 'databricks' as const,
+      managedConnectorId: connectorId,
       createdBy: locked.createdBy,
       name: nextName,
-      description: getManagedMcpConnector('databricks').description,
+      description: getManagedMcpConnector(connectorId).description,
       transport: 'streamable-http',
       url,
       authType: 'oauth',

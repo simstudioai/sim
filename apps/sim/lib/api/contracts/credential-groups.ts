@@ -352,7 +352,13 @@ export const updateCredentialGroupBodySchema = z
 export const createCredentialGroupMcpConnectorBodySchema = z.discriminatedUnion('connectorId', [
   z.object({ connectorId: z.literal('fireflies') }).strict(),
   z.object({ connectorId: z.literal('granola') }).strict(),
-  z.object({ connectorId: z.literal('hex') }).strict(),
+  z
+    .object({
+      connectorId: z.literal('hex'),
+      /** The Hex workspace address, such as eu.hex.tech. Absent means app.hex.tech. */
+      host: z.string().trim().min(1, 'Hex workspace host is required').max(2048).optional(),
+    })
+    .strict(),
   z.object({ connectorId: z.literal('notion') }).strict(),
   z.object({ connectorId: z.literal('coda') }).strict(),
   z.object({ connectorId: z.literal('hubspot') }).strict(),

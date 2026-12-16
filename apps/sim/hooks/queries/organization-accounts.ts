@@ -18,7 +18,9 @@ import type { DesktopSourceRequest } from '@/lib/api/contracts/desktop-source-co
 import {
   type AddOrganizationAccountMcpProviderBody,
   addOrganizationAccountMcpProviderContract,
+  type ConfigureOrganizationHexBody,
   type ConfigureOrganizationMcpBody,
+  configureOrganizationHexContract,
   configureOrganizationMcpContract,
   disconnectPersonalOrganizationAccountContract,
   type EnsureOrganizationAccountsBody,
@@ -27,6 +29,7 @@ import {
   getOrganizationAccountWorkspaceAccessContract,
   getOrganizationConnectionRequestPolicyContract,
   getOrganizationDatabricksSetupContract,
+  getOrganizationHexSetupContract,
   getWorkspaceOrganizationAccountsContract,
   type InviteOrganizationAccountPeopleBody,
   inviteOrganizationAccountPeopleContract,
@@ -214,6 +217,37 @@ export function useOrganizationDatabricksSetup(organizationId: string, enabled: 
         params: { id: organizationId },
         signal,
       }),
+  })
+}
+
+export function useOrganizationHexSetup(organizationId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: organizationAccountsKeys.hex(organizationId),
+    enabled,
+    staleTime: ORGANIZATION_ACCOUNTS_STALE_TIME,
+    queryFn: ({ signal }) =>
+      requestJson(getOrganizationHexSetupContract, { params: { id: organizationId }, signal }),
+  })
+}
+
+export function useConfigureOrganizationHex() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      organizationId,
+      ...body
+    }: { organizationId: string } & ConfigureOrganizationHexBody) =>
+      requestJson(configureOrganizationHexContract, { params: { id: organizationId }, body }),
+    onSuccess: (_, { organizationId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: organizationAccountsKeys.detail(organizationId),
+        }),
+        queryClient.invalidateQueries({ queryKey: organizationAccountsKeys.workspaces() }),
+        queryClient.invalidateQueries({ queryKey: personalCredentialKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: mcpKeys.managedCatalog() }),
+        invalidateSelectorQueries(queryClient),
+      ]),
   })
 }
 
