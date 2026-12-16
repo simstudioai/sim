@@ -1,8 +1,12 @@
 import { globSync, readFileSync } from 'node:fs'
 import path from 'path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, mergeConfig } from 'vitest/config'
-import sharedConfig, { integrationTestConfig } from '../../vitest.shared'
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
+import sharedConfig, {
+  durationBalancedSequencer,
+  FileDurationReporter,
+  integrationTestConfig,
+} from '../../vitest.shared'
 
 const nextEnv = require('@next/env')
 const { loadEnvConfig } = nextEnv.default || nextEnv
@@ -17,6 +21,18 @@ const { loadEnvConfig } = nextEnv.default || nextEnv
  *   local runtimes, or sibling checkouts that CI does not provision. Never collected otherwise.
  */
 const UNIT_TESTS = '**/*.test.{ts,tsx}'
+
+/**
+ * Splits `--shard` runs by each file's measured seconds in `vitest.unit-durations.json` (refreshed
+ * by `scripts/update-unit-durations.ts`) and starts each shard's files in a seeded random order.
+ * A file without a weight counts as the median measured file.
+ */
+const UnitSequencer = durationBalancedSequencer({
+  durationsFile: 'apps/sim/vitest.unit-durations.json',
+  refreshScript: 'scripts/update-unit-durations.ts',
+  order: 'shuffled',
+  minimumSeconds: 0.05,
+})
 const LIVE_TESTS = '**/*.live.test.ts'
 
 /**
@@ -58,11 +74,18 @@ export default defineConfig(({ mode }) => {
          * `node_modules` imports and the worker spawn are paid once per worker. jsdom files are
          * the exception (see `domTestFiles`). Files run in a random order, so anything one file
          * still leaks into the next in its worker fails a run instead of hiding behind a fixed
-         * neighbour; rerun a failure with `--sequence.seed=<seed>` from the run header.
+         * neighbour; rerun a failure with `--sequence.seed=<seed>` from the line naming the seed.
          */
         ...(!integration &&
           !live && {
-            sequence: { shuffle: { files: true, tests: false } },
+            sequence: { sequencer: UnitSequencer },
+            /** CI sets the path so each shard uploads its per-file seconds for the next refresh. */
+            ...(process.env.UNIT_DURATIONS_REPORT_PATH && {
+              reporters: [
+                ...configDefaults.reporters,
+                new FileDurationReporter(process.env.UNIT_DURATIONS_REPORT_PATH),
+              ],
+            }),
             projects: (() => {
               const dom = domTestFiles()
               return [

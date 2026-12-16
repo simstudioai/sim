@@ -1,8 +1,17 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { availableParallelism } from 'node:os'
 import path from 'node:path'
+import { compareStrings } from '@sim/utils/string'
 import { configDefaults, defineConfig } from 'vitest/config'
-import { BaseSequencer, type TestSpecification } from 'vitest/node'
+import {
+  BaseSequencer,
+  type Reporter,
+  type TestModule,
+  type TestSpecification,
+  type Vitest,
+} from 'vitest/node'
+import { type FileWeightOptions, partitionFiles, weighFiles } from './scripts/duration-shards'
 
 /**
  * The one Vitest base every workspace config extends with `mergeConfig`.
@@ -27,25 +36,18 @@ export default defineConfig({
   },
 })
 
-/** Seconds a file of unknown duration is assumed to take: about the median measured file. */
-const UNKNOWN_FILE_SECONDS = 6
-/** Floor for any file: one that skips every test in CI still pays its import and collection. */
-const MIN_FILE_SECONDS = 1
-const DURATIONS_FILE = 'vitest.integration-durations.json'
-
 /**
  * The committed weights, or none when the file is absent. A file that does not parse stops the run
  * with the fix in the message rather than a bare SyntaxError.
  */
-function readDurations(file: string): Record<string, unknown> {
+function readDurations(file: string, refreshScript: string): Record<string, unknown> {
   if (!existsSync(file)) return {}
   try {
     return JSON.parse(readFileSync(file, 'utf8'))
   } catch (error) {
-    throw new Error(
-      `${DURATIONS_FILE} is not valid JSON. Regenerate it with scripts/update-integration-durations.ts.`,
-      { cause: error }
-    )
+    throw new Error(`${file} is not valid JSON. Regenerate it with ${refreshScript}.`, {
+      cause: error,
+    })
   }
 }
 
@@ -59,57 +61,139 @@ function findRepoRoot(from: string): string {
   return dir
 }
 
+/** A test file's key in a weights file: its path from the repository root, with `/` separators. */
+function repoKey(root: string, moduleId: string): string {
+  return path.relative(root, moduleId).split(path.sep).join('/')
+}
+
+/** Seeded Fisher-Yates (mulberry32), so `--sequence.seed=<seed>` replays a run's file order. */
+function shuffleWithSeed<T>(items: readonly T[], seed: number): T[] {
+  const shuffled = [...items]
+  let state = seed >>> 0
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0
+    let t = state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296
+  }
+  for (let index = shuffled.length - 1; index > 0; index--) {
+    const swap = Math.floor(next() * (index + 1))
+    ;[shuffled[index], shuffled[swap]] = [shuffled[swap], shuffled[index]]
+  }
+  return shuffled
+}
+
+interface DurationBalancedSequencerOptions extends FileWeightOptions {
+  /** The committed per-file seconds, relative to the repository root. */
+  durationsFile: string
+  /** The script that regenerates `durationsFile`, named when the file does not parse. */
+  refreshScript: string
+  /**
+   * The order files start in within a shard: `longest-first` so the slowest file never starts
+   * last and leaves the other workers idle, or `shuffled` by `sequence.seed`, printed in the run
+   * header, so anything one file leaks into the next fails a run instead of hiding behind a fixed
+   * neighbour.
+   */
+  order: 'longest-first' | 'shuffled'
+}
+
 /**
- * Splits `--shard` runs by measured duration instead of by file count, and starts the longest
- * files first.
+ * Builds a sequencer that splits `--shard` runs by measured duration instead of by file count.
  *
  * Vitest's own shard() sorts files by path hash and hands each shard an equal number of them, so
  * one long suite can land beside dozens of others and set the slowest shard. This packs files
- * greedily, longest first, into the currently lightest shard, using the per-file seconds committed
- * in `vitest.integration-durations.json` (refreshed by `scripts/update-integration-durations.ts`).
+ * greedily, longest first, into the currently lightest shard (`partitionFiles`), using the
+ * per-file seconds committed in `durationsFile`.
  *
  * Every shard computes the full partition from the same file list and the same committed weights,
  * with ties broken by path and then by lowest shard index, so the shards are disjoint and together
- * cover every file. A stale or missing weight only costs balance, never coverage.
- *
- * Within a run, files go to the workers longest first, so the slowest file never starts last and
- * leaves the other workers idle while it finishes.
+ * cover every file. A file listed under several projects stays whole. A stale or missing weight
+ * only costs balance, never coverage.
  */
-class DurationBalancedSequencer extends BaseSequencer {
-  private weigh(files: TestSpecification[]) {
-    const root = findRepoRoot(this.ctx.config.root)
-    const durations = readDurations(path.join(root, DURATIONS_FILE))
-    const weighted = files.map((spec) => {
-      const key = path.relative(root, spec.moduleId).split(path.sep).join('/')
-      const recorded = durations[key]
-      const seconds =
-        typeof recorded === 'number' && Number.isFinite(recorded) ? recorded : UNKNOWN_FILE_SECONDS
-      return { spec, key, seconds: Math.max(seconds, MIN_FILE_SECONDS) }
-    })
-    return weighted.sort(
-      (a, b) => b.seconds - a.seconds || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-    )
-  }
-
-  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
-    const { index, count } = this.ctx.config.shard ?? { index: 1, count: 1 }
-    const loads = new Array<number>(count).fill(0)
-    const shards = Array.from({ length: count }, () => [] as TestSpecification[])
-    for (const { spec, seconds } of this.weigh(files)) {
-      let lightest = 0
-      for (let shard = 1; shard < count; shard++) {
-        if (loads[shard] < loads[lightest]) lightest = shard
+export function durationBalancedSequencer({
+  durationsFile,
+  refreshScript,
+  order,
+  ...weightOptions
+}: DurationBalancedSequencerOptions): typeof BaseSequencer {
+  return class DurationBalancedSequencer extends BaseSequencer {
+    /** The specs under each repository path, and the committed weights. */
+    private load(files: TestSpecification[]) {
+      const root = findRepoRoot(this.ctx.config.root)
+      const specs = new Map<string, TestSpecification[]>()
+      for (const spec of files) {
+        const key = repoKey(root, spec.moduleId)
+        specs.set(key, [...(specs.get(key) ?? []), spec])
       }
-      loads[lightest] += seconds
-      shards[lightest].push(spec)
+      return { specs, durations: readDurations(path.join(root, durationsFile), refreshScript) }
     }
-    return shards[index - 1]
-  }
 
-  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
-    return this.weigh(files).map(({ spec }) => spec)
+    override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+      const { index, count } = this.ctx.config.shard ?? { index: 1, count: 1 }
+      const { specs, durations } = this.load(files)
+      const shards = partitionFiles([...specs.keys()], durations, count, weightOptions)
+      return shards[index - 1].flatMap((key) => specs.get(key) ?? [])
+    }
+
+    override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+      if (order === 'shuffled') {
+        const { seed } = this.ctx.config.sequence
+        this.ctx.logger.log(`Running test files in a random order with seed "${seed}"`)
+        return shuffleWithSeed(files, seed)
+      }
+      const { specs, durations } = this.load(files)
+      const keys = [...specs.keys()]
+      const weights = weighFiles(keys, durations, weightOptions)
+      const weight = (key: string) => weights.get(key) ?? 0
+      return keys
+        .sort((a, b) => weight(b) - weight(a) || compareStrings(a, b))
+        .flatMap((key) => specs.get(key) ?? [])
+    }
   }
 }
+
+/**
+ * Writes each test file's own seconds to `outputFile` as `{ "<repo path>": seconds }`, the input
+ * `scripts/update-unit-durations.ts` averages into committed weights. A file's seconds are its
+ * whole cost in its worker: environment setup, harness preparation, import and collection, the
+ * setup files, then its tests and hooks.
+ */
+export class FileDurationReporter implements Reporter {
+  private root = ''
+
+  constructor(private readonly outputFile: string) {}
+
+  onInit(vitest: Vitest) {
+    this.root = findRepoRoot(vitest.config.root)
+  }
+
+  async onTestRunEnd(testModules: ReadonlyArray<TestModule>) {
+    const seconds = testModules.map((testModule) => {
+      const diagnostic = testModule.diagnostic()
+      const milliseconds =
+        diagnostic.environmentSetupDuration +
+        diagnostic.prepareDuration +
+        diagnostic.collectDuration +
+        diagnostic.setupDuration +
+        diagnostic.duration
+      return [repoKey(this.root, testModule.moduleId), Math.round(milliseconds) / 1000] as const
+    })
+    const sorted = Object.fromEntries(seconds.sort(([a], [b]) => compareStrings(a, b)))
+    await mkdir(path.dirname(this.outputFile), { recursive: true })
+    await writeFile(this.outputFile, `${JSON.stringify(sorted, null, 2)}\n`)
+  }
+}
+
+/** Integration files run in parallel workers, longest first, with the shards balanced by weight. */
+const IntegrationSequencer = durationBalancedSequencer({
+  durationsFile: 'vitest.integration-durations.json',
+  refreshScript: 'scripts/update-integration-durations.ts',
+  order: 'longest-first',
+  // About the median measured file; the floor is what a file that skips every test still pays.
+  unknownSeconds: 6,
+  minimumSeconds: 1,
+})
 
 /**
  * Integration workers per run: one per core, up to the largest CI runner's eight. Each worker
@@ -139,6 +223,6 @@ export const integrationTestConfig = defineConfig({
     hookTimeout: 30_000,
     reporters: ['default', 'json'],
     outputFile: { json: process.env.INTEGRATION_REPORT_PATH ?? 'test-results/integration.json' },
-    sequence: { sequencer: DurationBalancedSequencer },
+    sequence: { sequencer: IntegrationSequencer },
   },
 })
