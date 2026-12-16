@@ -11,9 +11,14 @@
 -- opens its own, and every statement is replay-safe in case the runner stops after the COMMIT and
 -- before journaling.
 -- migration-safe: additive for the deployed app; one new table, two nullable columns, a dropped NOT NULL that nothing writes null into yet, and two partial indexes built concurrently.
+-- usage_log gets its own short transaction, so its ACCESS EXCLUSIVE lock is released before the
+-- statements below wait for locks on workspace, organization, user and the member cap table (as in
+-- 0220 and 0222). If the runner's batch transaction is still open, this BEGIN only warns and the
+-- COMMIT ends that batch, committing earlier pending files with their journal entries.
 BEGIN;--> statement-breakpoint
--- usage_log first: waiting for its lock then holds no lock on the other tables.
 ALTER TABLE "usage_log" ADD COLUMN IF NOT EXISTS "budget_workspace_id" text;--> statement-breakpoint
+COMMIT;--> statement-breakpoint
+BEGIN;--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "workspace_usage_budget" (
 	"workspace_id" text PRIMARY KEY NOT NULL,
 	"organization_id" text NOT NULL,

@@ -3,8 +3,17 @@
  * to, what outranks it, and that admission headroom follows it.
  */
 import { db } from '@sim/db'
-import { member, organization, organizationMemberUsageLimit, usageLog, user } from '@sim/db/schema'
+import {
+  member,
+  organization,
+  organizationMemberUsageLimit,
+  subscription,
+  usageLog,
+  user,
+  workspace,
+} from '@sim/db/schema'
 import { readTestRedisUrl } from '@sim/db/testing/test-infrastructure'
+import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { envFlagsMock, resetEnvFlagsMock, setEnvFlags } from '@sim/testing/mocks/env-flags.mock'
 import { redisConfigMock, redisConfigMockFns } from '@sim/testing/mocks/redis-config.mock'
 import { generateId } from '@sim/utils/id'
@@ -16,10 +25,13 @@ import {
   updateOrganizationMemberUsageLimit,
 } from '@/lib/billing/application/member-usage-limits/use-cases'
 import { checkOrganizationMemberUsageLimit } from '@/lib/billing/calculations/usage-monitor'
+import { releaseExecutionSlot } from '@/lib/billing/calculations/usage-reservation'
+import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import {
-  releaseExecutionSlot,
-  reserveExecutionSlot,
-} from '@/lib/billing/calculations/usage-reservation'
+  prepareWorkflowExecutionAdmission,
+  WorkflowExecutionAdmissionError,
+} from '@/lib/workflows/execution-admission'
+import { WORKSPACE_MODE } from '@/lib/workspaces/policy'
 
 vi.mock('@/lib/core/config/env-flags', () => envFlagsMock)
 vi.mock('@/lib/core/config/redis', () => redisConfigMock)
@@ -44,6 +56,8 @@ function newFixture() {
 let f = newFixture()
 let redis: Redis
 const reservations: string[] = []
+const workspaceIds: string[] = []
+const DAY_MS = 86_400_000
 
 async function seed(defaultLimitDollars: string | null) {
   const now = new Date()
@@ -117,6 +131,10 @@ beforeEach(() => {
 afterEach(async () => {
   await Promise.all(reservations.splice(0).map(releaseExecutionSlot))
   await db.delete(usageLog).where(eq(usageLog.billingEntityId, f.orgId))
+  if (workspaceIds.length) {
+    await deleteWorkspaceFixture(db, inArray(workspace.id, workspaceIds.splice(0)))
+  }
+  await db.delete(subscription).where(eq(subscription.referenceId, f.orgId))
   await db
     .delete(organizationMemberUsageLimit)
     .where(eq(organizationMemberUsageLimit.organizationId, f.orgId))
@@ -174,35 +192,70 @@ describe('default member credit cap on PostgreSQL', () => {
 
   it('admits only as many parallel runs as the default leaves headroom for', async () => {
     await seed('0.02')
-    await spend(f.memberId, '0.01')
-    const memberUsage = await check(f.memberId)
-    expect(memberUsage).toMatchObject({ isExceeded: false, currentUsage: 0.01, limit: 0.02 })
-    if (memberUsage.limit === null) throw new Error('Expected the default to cap the member')
-    const memberLimit = memberUsage.limit
+    const now = new Date()
+    await db.insert(subscription).values({
+      id: generateId(),
+      plan: 'enterprise',
+      referenceId: f.orgId,
+      status: 'active',
+      metadata: { workspaces: 'unlimited' },
+      periodStart: new Date(now.getTime() - DAY_MS),
+      periodEnd: new Date(now.getTime() + 29 * DAY_MS),
+    })
+    await db.update(organization).set({ orgUsageLimit: '1000' }).where(eq(organization.id, f.orgId))
+    const [root, target] = [generateId(), generateId()]
+    for (const id of [root, target]) {
+      await insertWorkspaceFixture(db, {
+        id,
+        name: `Default cap ${id}`,
+        ownerId: f.ownerId,
+        organizationId: f.orgId,
+        workspaceMode: WORKSPACE_MODE.ORGANIZATION,
+        billedAccountUserId: f.ownerId,
+      })
+      workspaceIds.push(id)
+    }
+    const rootAttribution = await resolveBillingAttribution({
+      actorUserId: f.memberId,
+      workspaceId: root,
+    })
+    await db.insert(usageLog).values({
+      id: generateId(),
+      userId: f.memberId,
+      category: 'model',
+      source: 'workflow',
+      description: 'default cap test',
+      cost: '0.01',
+      billingEntityType: 'organization',
+      billingEntityId: f.orgId,
+      billingPeriodStart: new Date(rootAttribution.billingPeriod.start),
+      billingPeriodEnd: new Date(rootAttribution.billingPeriod.end),
+      workspaceId: root,
+    })
 
-    const results = await Promise.all(
+    /** Cross-workspace child runs: the admission path that checks limits, then reserves. */
+    const results = await Promise.allSettled(
       Array.from({ length: 10 }, () => {
-        const reservationId = generateId()
-        reservations.push(reservationId)
-        return reserveExecutionSlot({
-          billingEntity: { type: 'organization', id: f.orgId },
-          reservationId,
-          plan: 'enterprise',
-          currentUsage: 0,
-          limit: 100,
-          member: {
-            organizationId: f.orgId,
-            actorUserId: f.memberId,
-            currentUsage: memberUsage.currentUsage,
-            limit: memberLimit,
-          },
-        })
+        const executionId = generateId()
+        reservations.push(executionId)
+        return prepareWorkflowExecutionAdmission(
+          { userId: f.memberId, billingAttribution: rootAttribution },
+          target,
+          executionId
+        )
       })
     )
 
-    expect(results.filter((result) => result.reserved)).toHaveLength(2)
-    expect(results.filter((result) => !result.reserved)).toEqual(
-      Array.from({ length: 8 }, () => ({ reserved: false, reason: 'member_headroom' }))
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2)
+    const refused = results.flatMap((result) =>
+      result.status === 'rejected' ? [result.reason] : []
     )
+    expect(refused).toHaveLength(8)
+    for (const reason of refused) {
+      expect(reason).toBeInstanceOf(WorkflowExecutionAdmissionError)
+      expect((reason as Error).message).toBe(
+        'Target workspace member usage headroom is currently exhausted'
+      )
+    }
   })
 })
