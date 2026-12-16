@@ -25,6 +25,7 @@ import {
   changeWorkspaceStoragePayerInTx,
 } from '@/lib/billing/storage/payer-transfer'
 import type { DbClient, DbOrTx } from '@/lib/db/types'
+import { workspaceOrMemberSearch } from '@/lib/organizations/queries'
 import { listedForOrganizationAdmin } from '@/lib/workspaces/member-workspaces/scope'
 
 const logger = createLogger('WorkspaceUtils')
@@ -193,7 +194,8 @@ export async function listAccessibleWorkspaceRowsForUser(
 /**
  * One page, by id, of the organization's live workspaces `userId` reaches: their explicit grants,
  * plus for an organization admin what their own list shows ({@link listedForOrganizationAdmin}).
- * Naming a workspace or searching widens an admin's page to every workspace of the organization,
+ * A search matches the workspace name, and for an admin also its member's name or email. Naming a
+ * workspace or searching widens an admin's page to every workspace of the organization,
  * so they can find any member's workspace without the list growing with every member.
  */
 export async function listOrganizationWorkspacePageForUser({
@@ -248,13 +250,9 @@ export async function listOrganizationWorkspacePageForUser({
         isNull(workspaceTable.archivedAt),
         reachable,
         workspaceId ? eq(workspaceTable.id, workspaceId) : undefined,
-        search === undefined
-          ? undefined
-          : or(
-              searchFilter(workspaceTable.name, search),
-              searchFilter(user.name, search),
-              searchFilter(user.email, search)
-            ),
+        isOrganizationAdmin
+          ? workspaceOrMemberSearch(search)
+          : searchFilter(workspaceTable.name, search),
         afterId ? gt(workspaceTable.id, afterId) : undefined
       )
     )

@@ -194,10 +194,11 @@ describe('organization workspace directory in PostgreSQL', () => {
   })
 
   it('orders retired workspaces oldest first, as the retired list reads them', async () => {
-    const first = await list({ sortBy: 'retiredAt', limit: 1 })
+    const first = await list({ sortBy: 'retiredAt', status: 'retired', limit: 1 })
     expect(first.data.map((row) => row.id)).toEqual([retiredDeletedMemberWorkspaceId])
     const second = await list({
       sortBy: 'retiredAt',
+      status: 'retired',
       limit: 1,
       cursorKeys: first.nextCursorKeys ?? undefined,
     })

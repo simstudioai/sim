@@ -206,6 +206,7 @@ export const listRetiredWorkspaces = defineAuthorizedOrganizationUseCase({
     const page = await listOrganizationWorkspaceRecords(input.organizationId, {
       sortBy: 'retiredAt',
       sortOrder: 'asc',
+      status: 'retired',
       limit: input.limit,
       cursorKeys: input.cursorKeys,
     })

@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { workspace, workspaceVisit } from '@sim/db/schema'
+import { pinnedItem, workspace, workspaceVisit } from '@sim/db/schema'
 import { and, eq, exists, gt, isNull, or, type SQL, sql } from 'drizzle-orm'
 
 /**
@@ -19,8 +19,8 @@ export function notAnotherMembersWorkspace(userId: string): SQL | undefined {
 
 /**
  * The workspaces an organization admin's own list shows: every workspace except other members'
- * member workspaces they have not opened in the last {@link ADMIN_LISTED_VISIT_DAYS} days.
- * Opening one stamps a fresh visit, so the page they are on is always in their list.
+ * member workspaces they have neither pinned nor opened in the last {@link ADMIN_LISTED_VISIT_DAYS}
+ * days. Opening one stamps a fresh visit, so the page they are on is always in their list.
  */
 export function listedForOrganizationAdmin(userId: string): SQL | undefined {
   return or(
@@ -37,6 +37,19 @@ export function listedForOrganizationAdmin(userId: string): SQL | undefined {
               workspaceVisit.visitedAt,
               sql`now() - make_interval(days => ${ADMIN_LISTED_VISIT_DAYS}::int)`
             )
+          )
+        )
+    ),
+    /** A workspace pin stores the workspace as both `workspaceId` and `resourceId`. */
+    exists(
+      db
+        .select({ id: pinnedItem.id })
+        .from(pinnedItem)
+        .where(
+          and(
+            eq(pinnedItem.userId, userId),
+            eq(pinnedItem.resourceType, 'workspace'),
+            eq(pinnedItem.resourceId, workspace.id)
           )
         )
     )

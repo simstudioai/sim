@@ -10,10 +10,11 @@ import { permissionGroupOperations } from '@/lib/permission-groups/application/o
 import { listPermissionGroupWorkspaces } from '@/lib/permission-groups/application/use-cases'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
-/** A cursor resumes only the list it came from: the same organization and search. */
-function cursorScope(organizationId: string, search: string | undefined) {
+/** A cursor resumes only the list it came from: the same organization, search and archive scope. */
+function cursorScope(organizationId: string, search: string | undefined, liveOnly?: boolean) {
   return cursorScopeKey(cursorRoute(listOrganizationWorkspacesContract, { id: organizationId }), {
     search,
+    liveOnly: liveOnly || undefined,
   })
 }
 
@@ -27,13 +28,18 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalPermissionGroupErrorPolicy,
   mapInput: ({ params, query }) => {
     const search = query.search || undefined
+    const liveOnly = query.includeArchived === false
     return {
       organizationId: params.id,
       search,
       limit: query.limit,
-      /** The paged picker offers live workspaces; the unpaged read keeps archived ones for labels. */
-      liveOnly: query.limit !== undefined,
-      cursorKeys: readSortedCursor(query.cursor, 'name', 'asc', cursorScope(params.id, search)),
+      liveOnly,
+      cursorKeys: readSortedCursor(
+        query.cursor,
+        'name',
+        'asc',
+        cursorScope(params.id, search, liveOnly)
+      ),
     }
   },
   useCase: listPermissionGroupWorkspaces,
@@ -43,7 +49,7 @@ export const GET = defineInternalJsonRoute({
       nextCursorKeys,
       'name',
       'asc',
-      cursorScope(input.organizationId, input.search)
+      cursorScope(input.organizationId, input.search, input.liveOnly)
     ),
   }),
 })

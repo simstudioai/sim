@@ -174,6 +174,18 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     expect(listed).not.toContain(staleVisitId)
     expect(listed).not.toContain(unvisitedId)
 
+    const pinId = generateId()
+    await rt.db.insert(rt.schema.pinnedItem).values({
+      id: pinId,
+      userId: adminId,
+      workspaceId: staleVisitId,
+      resourceType: 'workspace',
+      resourceId: staleVisitId,
+    })
+    expect(await switcherIds()).toContain(staleVisitId)
+    await rt.db.delete(rt.schema.pinnedItem).where(rt.eq(rt.schema.pinnedItem.id, pinId))
+    expect(await switcherIds()).not.toContain(staleVisitId)
+
     await rt.recordWorkspaceVisitRecord(adminId, staleVisitId)
     expect(await switcherIds()).toContain(staleVisitId)
   })
@@ -197,5 +209,7 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     const memberId = memberIds[0]
     expect((await inventory(memberId)).map((workspace) => workspace.id)).toEqual([staleVisitId])
     expect(await inventory(memberId, { query: 'member workspace 2' })).toEqual([])
+    /** Their own member workspace is found by its name, never by who it belongs to. */
+    expect(await inventory(memberId, { query: `${memberId}@admin-workspace` })).toEqual([])
   })
 })

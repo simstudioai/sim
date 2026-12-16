@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { organizationIdSchema } from '@/lib/api/contracts/primitives'
+import { booleanQueryFlagSchema, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   permissionGroupConfigSchema,
@@ -361,9 +361,9 @@ export const bulkAddPermissionGroupMembersContract = defineRouteContract({
 })
 
 /**
- * The organization's workspaces whose name matches `search`. With `limit` (the permission-group
- * workspace picker) it pages through live workspaces only; without it every workspace, archived
- * ones included, comes back in one response as before paging.
+ * The organization's workspaces whose name matches `search`, archived ones included unless
+ * `includeArchived=false` (the permission-group workspace picker). Without `limit` every match
+ * comes back in one response, as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',
@@ -373,6 +373,7 @@ export const listOrganizationWorkspacesContract = defineRouteContract({
     search: z.string().trim().max(200, 'search cannot exceed 200 characters').optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
     cursor: z.string().min(1).max(512).optional(),
+    includeArchived: booleanQueryFlagSchema.optional(),
   }),
   response: {
     mode: 'json',

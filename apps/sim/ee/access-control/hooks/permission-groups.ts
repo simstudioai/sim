@@ -126,6 +126,7 @@ export function useOrganizationWorkspacePicker(
           search: search || undefined,
           limit: WORKSPACE_PICKER_PAGE_SIZE,
           cursor: pageParam,
+          includeArchived: false,
         },
         signal,
       }),

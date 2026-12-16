@@ -209,7 +209,7 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
 
 type OrganizationWorkspace = ReturnType<typeof presentOrganizationWorkspace>
 
-/** `retiredAt` orders retired workspaces only, oldest first being the next to be deleted. */
+/** `retiredAt` orders retired workspaces, so pair it with `status: 'retired'`. */
 type OrganizationWorkspaceListSortBy = OrganizationWorkspaceSortBy | 'retiredAt'
 
 const workspaceIdKey = textKey<OrganizationWorkspace>(workspace.id, (row) => row.id)
@@ -217,10 +217,25 @@ const workspaceSortKeys = {
   id: [workspaceIdKey],
   name: [textKey<OrganizationWorkspace>(workspace.name, (row) => row.name), workspaceIdKey],
   retiredAt: [
+    /** The key reads a `Date`; with `status: 'retired'` every row has one, so the epoch never appears. */
     timestampKey<OrganizationWorkspace>(workspace.retiredAt, (row) => row.retiredAt ?? new Date(0)),
     workspaceIdKey,
   ],
 } satisfies Record<OrganizationWorkspaceListSortBy, KeysetKey<OrganizationWorkspace>[]>
+
+/**
+ * A workspace whose name, or whose member's name or email, matches `search`. The query must
+ * left-join `user` on `workspace.member_user_id`. Only for organization admins, who may see who
+ * each member workspace belongs to.
+ */
+export function workspaceOrMemberSearch(search: string | undefined): SQL | undefined {
+  if (search === undefined) return undefined
+  return or(
+    searchFilter(workspace.name, search),
+    searchFilter(user.name, search),
+    searchFilter(user.email, search)
+  )
+}
 
 /**
  * The organization's workspaces, every kind unless filtered. A search matches the workspace name
@@ -232,7 +247,6 @@ export async function listOrganizationWorkspaceRecords(
   options: OrganizationListOptions<OrganizationWorkspaceListSortBy> & OrganizationWorkspaceFilters
 ) {
   const keys = workspaceSortKeys[options.sortBy]
-  const status = options.sortBy === 'retiredAt' ? 'retired' : options.status
   const rows = await db
     .select({
       id: workspace.id,
@@ -250,15 +264,9 @@ export async function listOrganizationWorkspaceRecords(
         eq(workspace.organizationId, organizationId),
         isNull(workspace.archivedAt),
         options.kind ? workspaceKindFilters[options.kind] : undefined,
-        status ? workspaceStatusFilters[status] : undefined,
+        options.status ? workspaceStatusFilters[options.status] : undefined,
         options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,
-        options.search === undefined
-          ? undefined
-          : or(
-              searchFilter(workspace.name, options.search),
-              searchFilter(user.name, options.search),
-              searchFilter(user.email, options.search)
-            ),
+        workspaceOrMemberSearch(options.search),
         resumeKeyset(keys, options.cursorKeys, options.sortOrder)
       )
     )

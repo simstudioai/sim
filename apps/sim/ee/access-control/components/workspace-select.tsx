@@ -12,7 +12,7 @@ import { useSearchFilterValue } from '@/hooks/use-search-filter-value'
 interface WorkspaceSelectProps extends ChipModalFieldAria {
   'aria-label'?: string
   organizationId: string
-  /** The selected workspaces; they label selections that no loaded page holds. */
+  /** The selected workspaces; they label and list selections that no loaded page holds. */
   selected: PermissionGroupWorkspaceRef[]
   onChange: (workspaces: PermissionGroupWorkspaceRef[]) => void
   disabled?: boolean
@@ -51,10 +51,13 @@ export function WorkspaceSelect({
       ? []
       : (query.data?.pages.flatMap((page) => page.workspaces) ?? [])
   const loadedIds = new Set(loaded.map((workspace) => workspace.id))
+  /** Selected workspaces no loaded page holds lead the list, so they can be unticked; a search
+   * hides them, since the server decides what matches. */
+  const searching = search.trim() !== ''
   const options: ComboboxOption[] = [
     ...selected
       .filter((workspace) => !loadedIds.has(workspace.id))
-      .map((workspace) => ({ value: workspace.id, label: workspace.name, hidden: true })),
+      .map((workspace) => ({ value: workspace.id, label: workspace.name, hidden: searching })),
     ...loaded.map((workspace) => ({ value: workspace.id, label: workspace.name })),
   ]
   const known = new Map([...selected, ...loaded].map((workspace) => [workspace.id, workspace]))
