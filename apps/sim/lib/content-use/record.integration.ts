@@ -28,7 +28,8 @@ import {
 
 const ids = createKnowledgeAclFixtureIds()
 const seeded = seedKnowledgeAclFixture(ids)
-const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+const DAY_MS = 24 * HOUR_MS
 
 async function seedDocument(lastUsedAt?: Date) {
   await seeded
@@ -43,10 +44,7 @@ async function seedDocument(lastUsedAt?: Date) {
     fileSize: 1,
     mimeType: 'text/plain',
   })
-  if (lastUsedAt)
-    await db
-      .insert(documentLastUsed)
-      .values({ documentId: id, knowledgeBaseId: ids.knowledgeBaseId, lastUsedAt })
+  if (lastUsedAt) await db.insert(documentLastUsed).values({ documentId: id, lastUsedAt })
   return { id, storageKey }
 }
 
@@ -108,6 +106,31 @@ describe('recordContentUse', () => {
     expect(await fileLastUsedAt(fileByKey.id)).toBeInstanceOf(Date)
   })
 
+  it('stamps a file a project owns', async () => {
+    await seeded
+    const [owner] = await db
+      .select({ projectId: workspace.projectId })
+      .from(workspace)
+      .where(eq(workspace.id, ids.workspaceId))
+    if (!owner?.projectId) throw new Error('The fixture workspace has no project')
+    const id = generateId()
+    await db.insert(workspaceFiles).values({
+      id,
+      userId: ids.aliceId,
+      projectId: owner.projectId,
+      context: 'project',
+      key: `project/${owner.projectId}/${id}/notes.txt`,
+      originalName: `${id}.txt`,
+      contentType: 'text/plain',
+      sizeBytes: 1,
+    })
+    recordContentUse({ fileIds: [id] })
+    await flushContentUse()
+    const stamped = await fileLastUsedAt(id)
+    await db.delete(workspaceFiles).where(eq(workspaceFiles.id, id))
+    expect(stamped).toBeInstanceOf(Date)
+  })
+
   it('routes a storage key by its context and ignores any other context', async () => {
     const workspaceFile = await seedFile()
     const executionFile = await seedFile('execution')
@@ -138,6 +161,27 @@ describe('recordContentUse', () => {
     recordContentUse({ documentIds: [doc.id] })
     await flushContentUse()
     expect(await documentLastUsedAt(doc.id)).toBeNull()
+  })
+
+  it('looks a fresh stamp up again once it turns a day old, not a day after it was read', async () => {
+    const start = Date.now()
+    const doc = await seedDocument(new Date(start - 23 * HOUR_MS))
+    vi.useFakeTimers({ toFake: ['Date'], now: start })
+    try {
+      recordContentUse({ documentIds: [doc.id] })
+      await flushContentUse()
+      vi.setSystemTime(start + 2 * HOUR_MS)
+      // The database's clock moves on by the same two hours.
+      await db
+        .update(documentLastUsed)
+        .set({ lastUsedAt: new Date(start - 25 * HOUR_MS) })
+        .where(eq(documentLastUsed.documentId, doc.id))
+      recordContentUse({ documentIds: [doc.id] })
+      await flushContentUse()
+    } finally {
+      vi.useRealTimers()
+    }
+    expect((await documentLastUsedAt(doc.id))?.getTime()).toBeGreaterThan(Date.now() - 60 * 1000)
   })
 
   it('does not look up an id that names nothing again', async () => {

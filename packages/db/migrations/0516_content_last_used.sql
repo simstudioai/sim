@@ -5,13 +5,11 @@ CREATE TABLE "content_use_tracking" (
 --> statement-breakpoint
 CREATE TABLE "document_last_used" (
 	"document_id" text PRIMARY KEY NOT NULL,
-	"knowledge_base_id" text NOT NULL,
 	"last_used_at" timestamp with time zone NOT NULL
 ) WITH (fillfactor = 70);
 --> statement-breakpoint
 CREATE TABLE "workspace_file_last_used" (
 	"file_id" text PRIMARY KEY NOT NULL,
-	"workspace_id" text NOT NULL,
 	"last_used_at" timestamp with time zone NOT NULL
 ) WITH (fillfactor = 70);
 --> statement-breakpoint

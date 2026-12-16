@@ -67,7 +67,8 @@ function state(): ContentUseState {
   carrier[STATE_KEY] ??= {
     pending: emptyPending(),
     pendingCount: 0,
-    stamped: new LRUCache({ max: 50_000, ttl: DAY_MS }),
+    // Wall clock, like the database stamps each entry's lifetime is measured from.
+    stamped: new LRUCache({ max: 50_000, ttl: DAY_MS, perf: { now: () => Date.now() } }),
     misses: new LRUCache({ max: 10_000, ttl: MISS_TTL_MS }),
     handlersRegistered: false,
     inFlight: Promise.resolve(),
@@ -208,25 +209,18 @@ async function startTracking(current: ContentUseState): Promise<void> {
   }
 }
 
-/**
- * Each target's side table and the live parent rows it resolves from: `match` is the column the
- * recorded value names, `scope` the parent's owner. Only workspace-owned files are stamped.
- */
+/** Each target's side table and the column of the live parent row the recorded value names. */
 const DOCUMENT_STAMP = {
   side: documentLastUsed,
   sideId: documentLastUsed.documentId,
-  sideScope: documentLastUsed.knowledgeBaseId,
   parent: document,
-  scope: document.knowledgeBaseId,
   live: sql`${document.deletedAt} IS NULL`,
 }
 const FILE_STAMP = {
   side: workspaceFileLastUsed,
   sideId: workspaceFileLastUsed.fileId,
-  sideScope: workspaceFileLastUsed.workspaceId,
   parent: workspaceFiles,
-  scope: workspaceFiles.workspaceId,
-  live: sql`${workspaceFiles.deletedAt} IS NULL AND ${workspaceFiles.workspaceId} IS NOT NULL`,
+  live: sql`${workspaceFiles.deletedAt} IS NULL`,
 }
 const TARGETS = {
   documentIds: { ...DOCUMENT_STAMP, match: document.id },
@@ -240,19 +234,19 @@ async function writeBatch(
   target: Target,
   values: string[]
 ): Promise<void> {
-  const { side, sideId, sideScope, parent, scope, live, match } = TARGETS[target]
+  const { side, sideId, parent, live, match } = TARGETS[target]
   const id = sql.identifier(sideId.name)
   try {
     const rows = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '5s'`)
       return tx.execute<{ value: string; last_used_at: Date | string }>(sql`
         WITH resolved AS (
-          SELECT ${parent.id} AS id, ${scope} AS scope, ${match} AS value FROM ${parent}
+          SELECT ${parent.id} AS id, ${match} AS value FROM ${parent}
           WHERE ${inArray(match, values)} AND ${live}
         ),
         upserted AS (
-          INSERT INTO ${side} (${id}, ${sql.identifier(sideScope.name)}, last_used_at)
-          SELECT id, scope, now() FROM resolved
+          INSERT INTO ${side} (${id}, last_used_at)
+          SELECT id, now() FROM resolved
           ON CONFLICT (${id}) DO UPDATE SET last_used_at = excluded.last_used_at
           WHERE ${side}.last_used_at < now() - interval '1 day'
           RETURNING ${id} AS id, last_used_at

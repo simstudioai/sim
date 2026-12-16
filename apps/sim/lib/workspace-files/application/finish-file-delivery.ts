@@ -1,7 +1,11 @@
 import type { Principal } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { recordContentUse } from '@/lib/content-use/record'
-import { mustClassifyContent } from '@/lib/core/application'
+import { type ContentView, mustClassifyContent } from '@/lib/core/application'
+import {
+  type ClassifiableFile,
+  requireAdmittedWorkspaceFile,
+} from '@/lib/workspace-files/application/admit-file-content'
 import {
   assertFileReadReceiptCurrent,
   type FileReadReceipt,
@@ -11,13 +15,19 @@ import {
 /**
  * Recheck current application authority and byte identities before publishing; dispose rejected
  * streams. Only a classified principal gets the delivered files' current provenance back: no other
- * caller's admission reads it. Every file the receipt names is then recorded as used.
+ * caller's admission reads it. When `admit` names the delivered file, its final content admission
+ * runs here against that provenance, so a caller cannot publish bytes without it.
+ *
+ * Only a delivery that passes every check is recorded as a use, and it counts every file the
+ * receipt names: the file itself and every file its rendered bytes used, embedded images and data
+ * files read to compute it included.
  */
 export async function finishFileDelivery(input: {
   principal: Principal
   authorize(): Promise<void>
   receipt: FileReadReceipt
   stream?: ReadableStream<Uint8Array>
+  admit?: { workspaceId: string; file: ClassifiableFile; view: ContentView }
 }) {
   try {
     const classified = mustClassifyContent(input.principal)
@@ -30,7 +40,14 @@ export async function finishFileDelivery(input: {
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' }
     )
-    // Every file the delivered bytes carry, embedded images included, is shown to the reader.
+    if (input.admit)
+      await requireAdmittedWorkspaceFile(
+        input.principal,
+        input.admit.workspaceId,
+        input.admit.file,
+        input.admit.view,
+        provenance
+      )
     recordContentUse({ fileIds: input.receipt.files.map((file) => file.id) })
     return provenance
   } catch (error) {

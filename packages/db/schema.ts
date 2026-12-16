@@ -10871,19 +10871,17 @@ export const documentLastUsed = pgTable('document_last_used', {
   documentId: text('document_id')
     .primaryKey()
     .references(() => document.id, { onDelete: 'cascade' }),
-  knowledgeBaseId: text('knowledge_base_id').notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
 })
 
 /**
  * When a workspace file's content (an open, a download, a read, a search or grep match) was last
  * returned to a person or an agent, at most once a day (`lib/content-use`). A side table for the
- * same reason as {@link documentLastUsed}; only workspace-owned files are stamped.
+ * same reason as {@link documentLastUsed}.
  */
 export const workspaceFileLastUsed = pgTable('workspace_file_last_used', {
   fileId: text('file_id')
     .primaryKey()
     .references(() => workspaceFiles.id, { onDelete: 'cascade' }),
-  workspaceId: text('workspace_id').notNull(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }).notNull(),
 })

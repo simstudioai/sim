@@ -11,7 +11,10 @@ import { db } from '@sim/db'
 import { permissions, user, userStats, workspace, workspaceFileLastUsed } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { createLogger } from '@sim/logger'
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
+import {
+  createDelegatedPrincipal,
+  createSessionPrincipal,
+} from '@sim/testing/factories/principal.factory'
 import { setUploadDirServer, uploadsSetupMock } from '@sim/testing/mocks/uploads-setup.mock'
 import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
@@ -106,6 +109,33 @@ describe('workspace file use', () => {
     })
     await result.stream.cancel()
     expect(await lastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
+  it('does not stamp a download its final content admission refuses', async () => {
+    const file = await seedFile()
+    let admissions = 0
+    await expect(
+      observeContentDelivery(
+        {
+          // The first admission, before the bytes are read, passes; the final one refuses.
+          async admit(sources) {
+            admissions += 1
+            return sources.map(() => admissions === 1)
+          },
+        },
+        () =>
+          downloadWorkspaceFileStream.execute({
+            principal: createDelegatedPrincipal({
+              subjectUserId: ownerId,
+              workspaceId,
+              audience: 'sim:workspace-files',
+            }),
+            input: { fileId: file.id },
+          })
+      )
+    ).rejects.toThrow()
+    expect(admissions).toBeGreaterThan(1)
+    expect(await lastUsedAt(file.id)).toBeNull()
   })
 
   it('stamps an image a document embeds when it is shown', async () => {

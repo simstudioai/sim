@@ -2667,8 +2667,8 @@ export const GENERATED_SCHEMA_TABLES = {
   ],
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
-  documentLastUsed: ['documentId', 'knowledgeBaseId', 'lastUsedAt'],
-  workspaceFileLastUsed: ['fileId', 'workspaceId', 'lastUsedAt'],
+  documentLastUsed: ['documentId', 'lastUsedAt'],
+  workspaceFileLastUsed: ['fileId', 'lastUsedAt'],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */

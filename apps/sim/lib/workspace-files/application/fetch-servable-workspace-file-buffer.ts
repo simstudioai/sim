@@ -21,7 +21,7 @@ export async function fetchAuthorizedServableWorkspaceFileBuffer(
   options: { maxBytes: number; signal?: AbortSignal; requestId?: string }
 ): Promise<ServableFile & { receipt: FileReadReceipt; dependsOnReferencedFiles: boolean }> {
   const subjectUserId = resolvePrincipalSubjectUserId(filePrincipal)
-  // Callers that return these bytes record the use by file id; contributors are never used.
+  // Not recorded here: a delivery records the file and every contributor once it passes its checks.
   const result = await downloadServableFileFromStorage(
     {
       id: fileRecord.id,
