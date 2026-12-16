@@ -21,16 +21,17 @@ import {
   describeInterval,
   IMPORT_INTERVALS,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import {
+  LoadFailed,
+  RefreshFailed,
+} from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
 import { RegistrationModal } from '@/app/o/[organizationId]/settings/components/glean-import/registration-modal'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   useGleanImportSettings,
+  useGleanOrganizationImport,
   useRefreshGleanImport,
   useUpdateGleanImportSettings,
 } from '@/hooks/queries/glean-import'
@@ -45,16 +46,19 @@ interface SetupViewProps {
 /** How an admin connects the organization's Glean, turns importing on and says how often it runs. */
 export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewProps) {
   const query = useGleanImportSettings(organizationId)
+  const organizationImport = useGleanOrganizationImport(organizationId)
   if (query.data) {
     return (
       <LoadedSetup
         organizationId={organizationId}
         settings={query.data}
+        organizationImport={organizationImport}
+        isOutdated={query.isError}
         onOpenOwnImport={onOpenOwnImport}
         tabs={
           <>
             {tabs}
-            <RefreshFailed queries={[query]} />
+            <RefreshFailed queries={[query, organizationImport]} />
           </>
         }
       />
@@ -64,10 +68,8 @@ export function SetupView({ organizationId, tabs, onOpenOwnImport }: SetupViewPr
     <SettingsPanel>
       {tabs}
       {query.isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={query.error}
-          fallback="Couldn't load the setup"
+        <LoadFailed
+          message="Couldn't load the setup"
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
@@ -100,10 +102,20 @@ function SetupRow({ title, htmlFor, detail, children }: SetupRowProps) {
 }
 
 interface LoadedSetupProps extends SetupViewProps {
+  organizationImport: ReturnType<typeof useGleanOrganizationImport>
+  /** The settings shown are from before, since they could not be loaded again. */
+  isOutdated: boolean
   settings: GleanImportSettings
 }
 
-function LoadedSetup({ organizationId, settings, tabs, onOpenOwnImport }: LoadedSetupProps) {
+function LoadedSetup({
+  organizationId,
+  settings,
+  organizationImport,
+  isOutdated,
+  tabs,
+  onOpenOwnImport,
+}: LoadedSetupProps) {
   const router = useRouter()
   const update = useUpdateGleanImportSettings(organizationId)
   const remove = useRemoveOrganizationAccountMcpProvider()
@@ -212,7 +224,14 @@ function LoadedSetup({ organizationId, settings, tabs, onOpenOwnImport }: Loaded
             </SetupRow>
           </ul>
         </SettingsSection>
-        <OrganizationContent organizationId={organizationId} onOpenOwnImport={onOpenOwnImport} />
+        {/* Otherwise the notice above already says that the page did not load. */}
+        {!(isOutdated && organizationImport.isLoadingError) && (
+          <OrganizationContent
+            organizationId={organizationId}
+            query={organizationImport}
+            onOpenOwnImport={onOpenOwnImport}
+          />
+        )}
       </SettingsPanel>
       {dialog === 'register' && (
         <RegistrationModal

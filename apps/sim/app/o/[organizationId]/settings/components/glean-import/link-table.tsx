@@ -47,7 +47,9 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
       ? 'Link'
       : query
         ? `Only the ${count} shown`
-        : `All ${count} links`
+        : tickable.length === 1
+          ? '1 link'
+          : `All ${count} links`
 
   return (
     <>

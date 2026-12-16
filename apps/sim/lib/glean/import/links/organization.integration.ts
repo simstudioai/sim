@@ -717,6 +717,36 @@ describe('what it needs', () => {
     expect(await importOf(actor(admin))).toBeUndefined()
   })
 
+  it('ends short when Sim Links goes off midway, says so, and brings the rest once it is on', async () => {
+    glean.shortcuts = Array.from({ length: 30 }, (_, index) =>
+      shortcut(index + 1, `n${index + 1}`, null)
+    )
+    let prepared = 0
+    wiring.organizationKinds = [
+      {
+        ...organizationLinkKind,
+        async prepare(input) {
+          if (++prepared === 2) links.on = false
+          return organizationLinkKind.prepare(input)
+        },
+      } satisfies GleanKindImport,
+    ]
+    await bring()
+    const { blocked, run, last } = await state()
+    const made = Object.keys(await simLinks()).length
+    expect({ blocked, run }).toEqual({ blocked: 'links_off', run: null })
+    expect(last).toMatchObject({ status: 'completed', total: 30, done: made })
+    expect(made).toBeGreaterThan(0)
+    expect(made).toBeLessThan(30)
+
+    links.on = true
+    wiring.organizationKinds = [organizationLinkKind]
+    await look()
+    expect(await toAdd()).toHaveLength(30 - made)
+    await bring()
+    expect(Object.keys(await simLinks())).toHaveLength(30)
+  })
+
   it('waits while imports are off, and goes on from there', async () => {
     glean.shortcuts = [shortcut(1, 'open', null)]
     const listing = await look()

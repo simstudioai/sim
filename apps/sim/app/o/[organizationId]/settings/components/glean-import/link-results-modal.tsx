@@ -2,15 +2,13 @@
 
 import { Badge, ChipModal, ChipModalBody, ChipModalHeader } from '@sim/emcn'
 import { LinkTable } from '@/app/o/[organizationId]/settings/components/glean-import/link-table'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   byOutcome,
   describeLinkReason,
   OUTCOMES,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanOrganizationResults } from '@/hooks/queries/glean-import'
 
 interface LinkResultsModalProps {
@@ -55,10 +53,8 @@ export function LinkResultsModal({ organizationId, runId, onClose }: LinkResults
                 }))}
             />
           ) : results.isError ? (
-            <SettingsQueryErrorState
-              variant='inline'
-              error={results.error}
-              fallback="Couldn't load the links"
+            <LoadFailed
+              message="Couldn't load the links"
               isRetrying={results.isFetching}
               onRetry={() => void results.refetch()}
             />

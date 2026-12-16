@@ -88,8 +88,9 @@ export function AddLinksModal({ organizationId, state, look, onClose }: AddLinks
           <ChipModalBody>
             <ChipModalError>
               {look.error?.message ??
-                items.error?.message ??
-                LISTING_ERROR_TEXT[listingError ?? 'stalled']}
+                (items.isError
+                  ? "Couldn't load the links."
+                  : LISTING_ERROR_TEXT[listingError ?? 'stalled'])}
             </ChipModalError>
           </ChipModalBody>
           <ChipModalFooter onCancel={onClose} primaryAction={lookAgain} />

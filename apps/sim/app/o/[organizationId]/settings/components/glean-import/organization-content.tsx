@@ -7,61 +7,57 @@ import type { GleanOrganizationImport } from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { AddLinksModal } from '@/app/o/[organizationId]/settings/components/glean-import/add-links-modal'
 import { LinkResultsModal } from '@/app/o/[organizationId]/settings/components/glean-import/link-results-modal'
-import { RefreshFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   BLOCKED_TEXT,
   describeLast,
   describeLastRun,
   describeOutcomes,
 } from '@/app/o/[organizationId]/settings/components/glean-import/organization-copy'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
-  useGleanOrganizationImport,
+  type useGleanOrganizationImport,
   useStartGleanOrganizationListing,
 } from '@/hooks/queries/glean-import'
 
 interface OrganizationContentProps {
   organizationId: string
+  query: ReturnType<typeof useGleanOrganizationImport>
   /** Where an admin signs in to their own Glean. */
   onOpenOwnImport: () => void
 }
 
 /** What belongs to everyone, which only an admin brings. One row for each type. */
-export function OrganizationContent({ organizationId, onOpenOwnImport }: OrganizationContentProps) {
-  const query = useGleanOrganizationImport(organizationId)
+export function OrganizationContent({
+  organizationId,
+  query,
+  onOpenOwnImport,
+}: OrganizationContentProps) {
   return (
-    <>
-      <RefreshFailed queries={[query]} />
-      <SettingsSection label='For the whole organization'>
-        {query.data ? (
-          <ul className='rounded-lg border border-[var(--border)]'>
-            <GoLinksRow
-              organizationId={organizationId}
-              state={query.data}
-              onOpenOwnImport={onOpenOwnImport}
-            />
-          </ul>
-        ) : query.isError ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={query.error}
-            fallback="Couldn't load what your organization can bring"
-            isRetrying={query.isFetching}
-            onRetry={() => void query.refetch()}
+    <SettingsSection label='For the whole organization'>
+      {query.data ? (
+        <ul className='rounded-lg border border-[var(--border)]'>
+          <GoLinksRow
+            organizationId={organizationId}
+            state={query.data}
+            onOpenOwnImport={onOpenOwnImport}
           />
-        ) : (
-          <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
-        )}
-      </SettingsSection>
-    </>
+        </ul>
+      ) : query.isError ? (
+        <LoadFailed
+          message="Couldn't load what your organization can bring"
+          isRetrying={query.isFetching}
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
+        <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
+      )}
+    </SettingsSection>
   )
 }
 
-interface GoLinksRowProps extends OrganizationContentProps {
+interface GoLinksRowProps extends Omit<OrganizationContentProps, 'query'> {
   state: GleanOrganizationImport
 }
 

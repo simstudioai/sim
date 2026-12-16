@@ -15,6 +15,7 @@ import { ConnectView } from '@/app/o/[organizationId]/settings/components/glean-
 import { describeRunError } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import { DisconnectGlean } from '@/app/o/[organizationId]/settings/components/glean-import/disconnect-glean'
 import {
+  LoadFailed,
   Notice,
   RefreshFailed,
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
@@ -29,10 +30,7 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
 import { gleanImportViewParam } from '@/app/o/[organizationId]/settings/components/glean-import/search-params'
 import { SetupView } from '@/app/o/[organizationId]/settings/components/glean-import/setup-view'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import {
   isRunGoing,
   itemsAsOf,
@@ -98,10 +96,8 @@ function OwnImport({ organizationId, tabs }: OwnImportProps) {
     <SettingsPanel>
       {tabs}
       {query.isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={query.error}
-          fallback="Couldn't load your import"
+        <LoadFailed
+          message="Couldn't load your import"
           isRetrying={query.isFetching}
           onRetry={() => void query.refetch()}
         />
@@ -139,6 +135,9 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const sections = sectionsOf(state)
   const showsReport = screen === 'choose' || screen === 'importing' || screen === 'report'
   const reportQuery = useGleanImportReport(organizationId, asOf, { enabled: showsReport })
+  const loads = showsReport ? [query, accounts, reportQuery] : [query, accounts]
+  /** The page's whole content, so this is the one thing to say about what did not load. */
+  const isReportMissing = showsReport && reportQuery.isError && !reportQuery.data
   const isGoing = isRunGoing(run)
   /** On, and registered: what is missing is at most the person's own sign-in. */
   const canConnect = state.enabled && state.connection !== 'not_registered'
@@ -212,7 +211,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
   const runError = describeRunError(run)
   const notices = (
     <>
-      <RefreshFailed queries={showsReport ? [query, accounts, reportQuery] : [query, accounts]} />
+      {!isReportMissing && <RefreshFailed queries={loads} />}
       {!state.enabled && screen !== 'off' && (
         <Notice tone='neutral' icon={CirclePause}>
           {isGoing
@@ -262,7 +261,7 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
           Glean isn't set up for your organization right now, so nothing new is coming over.
         </Notice>
       )}
-      {accounts.isError && !accounts.data && canConnect && (
+      {accounts.isError && !accounts.data && canConnect && !isReportMissing && (
         <Notice
           tone='error'
           icon={CircleAlert}
@@ -353,12 +352,12 @@ function LoadedImport({ organizationId, query, state, tabs }: LoadedImportProps)
       return <ScanningView run={run} sections={sections} account={account} />
     if (!reportQuery.data) {
       return reportQuery.isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={reportQuery.error}
-          fallback="Couldn't load your items"
-          isRetrying={reportQuery.isFetching}
-          onRetry={() => void reportQuery.refetch()}
+        <LoadFailed
+          message="Couldn't load your items"
+          isRetrying={loads.some(({ isFetching }) => isFetching)}
+          onRetry={() => {
+            for (const load of loads) if (load.isError) void load.refetch()
+          }}
         />
       ) : (
         <SettingsEmptyState variant='inline'>Loading your items</SettingsEmptyState>

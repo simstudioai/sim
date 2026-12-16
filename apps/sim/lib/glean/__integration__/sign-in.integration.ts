@@ -8,6 +8,7 @@ import type { OAuthTokens } from '@modelcontextprotocol/sdk/shared/auth.js'
 import { db } from '@sim/db'
 import {
   credential,
+  credentialGroup,
   credentialGroupEnrollment,
   credentialGroupEnrollmentLink,
   mcpServers,
@@ -20,14 +21,17 @@ import { sha256Base64Url, sha256Hex } from '@sim/security/hash'
 import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { jsonResponse } from '@sim/testing/helpers/http'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from '@/lib/core/config/env'
 import {
   addOrganizationAccountMcpProvider,
   removeOrganizationAccountMcpProvider,
 } from '@/lib/credential-groups/application/organization-account-management'
-import { getOrganizationAccountsSettings } from '@/lib/credential-groups/application/organization-accounts'
+import {
+  ensureOrganizationAccounts,
+  getOrganizationAccountsSettings,
+} from '@/lib/credential-groups/application/organization-accounts'
 import {
   completePublicCredentialGroupMcpOAuth,
   startPublicCredentialGroupMcpOAuth,
@@ -272,6 +276,48 @@ describe('signing in to Glean', () => {
       })
       expect(settings.availableMcpConnectors).not.toContain('glean')
       expect(JSON.stringify(settings)).not.toContain(SECRET)
+    })
+
+    it('can be set up from nothing, removed with everyone signed out, and set up again', async () => {
+      const principal = createSessionPrincipal({ userId: admin, sessionId: generateId() })
+      const input = { organizationId: org }
+      const registrations = async () =>
+        (
+          await db
+            .select({ id: mcpServers.id })
+            .from(mcpServers)
+            .where(and(eq(mcpServers.organizationId, org), isNull(mcpServers.deletedAt)))
+        ).length
+      await db.delete(credentialGroup).where(eq(credentialGroup.id, group))
+      await expect(register()).rejects.toThrow('not configured')
+
+      /** What the page does before it registers Glean, whether or not it was done before. */
+      const { credentialGroup: made } = await ensureOrganizationAccounts.execute({
+        principal,
+        input,
+      })
+      group = made.id
+      const first = await register()
+      expect(await registrations()).toBe(1)
+      await signedIn(admin, first.mcpServer.id, { tokens: held(), expiresInMs: 60 * MINUTE })
+      const owner = { organizationId: org, userId: admin }
+      await expect(loadOwnGleanGrant(owner, 'mcp')).resolves.toBeDefined()
+
+      await removeOrganizationAccountMcpProvider.execute({
+        principal,
+        input: { ...input, connectorId: 'glean' },
+      })
+      expect(await registrations()).toBe(0)
+      await expect(loadOwnGleanGrant(owner, 'mcp')).rejects.toMatchObject({
+        reason: 'not_registered',
+      })
+
+      await ensureOrganizationAccounts.execute({ principal, input })
+      await register()
+      expect(await registrations()).toBe(1)
+      await expect(loadOwnGleanGrant(owner, 'mcp')).rejects.toMatchObject({
+        reason: 'not_signed_in',
+      })
     })
 
     it('refuses a member who is not an admin', async () => {

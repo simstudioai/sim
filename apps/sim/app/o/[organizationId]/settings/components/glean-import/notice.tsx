@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import { Chip, cn } from '@sim/emcn'
 import { CircleAlert } from '@sim/emcn/icons'
+import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 
 const TONES = {
   warning:
@@ -42,10 +43,13 @@ interface RefreshFailedProps {
   }[]
 }
 
-/** Says that what is shown was loaded earlier and could not be brought up to date. */
+/**
+ * Says that what is shown was loaded earlier and could not be brought up to date. Trying again also
+ * covers what has nothing to show yet, which then needs no message of its own.
+ */
 export function RefreshFailed({ queries }: RefreshFailedProps) {
-  const failed = queries.filter(({ data, isError }) => isError && data !== undefined)
-  if (failed.length === 0) return null
+  const failed = queries.filter(({ isError }) => isError)
+  if (!failed.some(({ data }) => data !== undefined)) return null
   return (
     <Notice
       tone='error'
@@ -64,5 +68,24 @@ export function RefreshFailed({ queries }: RefreshFailedProps) {
     >
       Couldn't refresh this page, so it may be out of date.
     </Notice>
+  )
+}
+
+interface LoadFailedProps {
+  message: string
+  isRetrying: boolean
+  onRetry: () => void
+}
+
+/** In place of what could not be loaded, in plain words: a server's answer can be a bare status. */
+export function LoadFailed({ message, isRetrying, onRetry }: LoadFailedProps) {
+  return (
+    <SettingsQueryErrorState
+      variant='inline'
+      error={null}
+      fallback={message}
+      isRetrying={isRetrying}
+      onRetry={onRetry}
+    />
   )
 }

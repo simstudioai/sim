@@ -9,10 +9,8 @@ import {
   describeProgress,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { useGleanImportItems } from '@/hooks/queries/glean-import'
 import { useDebounce } from '@/hooks/use-debounce'
 
@@ -74,10 +72,8 @@ export function SectionItems({
       {list.isPending ? (
         <SettingsEmptyState variant='inline'>Loading</SettingsEmptyState>
       ) : list.isError && items.length === 0 ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={list.error}
-          fallback="Couldn't load these items"
+        <LoadFailed
+          message="Couldn't load these items"
           isRetrying={list.isFetching}
           onRetry={() => void list.refetch()}
         />
@@ -129,10 +125,8 @@ export function SectionItems({
         </ul>
       )}
       {list.isError && items.length > 0 && (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={list.error}
-          fallback={
+        <LoadFailed
+          message={
             list.isFetchNextPageError ? "Couldn't load more items" : "Couldn't refresh these items"
           }
           isRetrying={list.isFetching}

@@ -14,14 +14,12 @@ import {
   describePrivacy,
   type ImportedSection,
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
+import { LoadFailed } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import {
   blockedReason,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
-import {
-  SettingsEmptyState,
-  SettingsQueryErrorState,
-} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { isRunGoing, useGleanImportItems } from '@/hooks/queries/glean-import'
@@ -53,10 +51,8 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
     return (
       <li>
         {list.isError ? (
-          <SettingsQueryErrorState
-            variant='inline'
-            error={list.error}
-            fallback="Couldn't load these items"
+          <LoadFailed
+            message="Couldn't load these items"
             isRetrying={list.isFetching}
             onRetry={() => void list.refetch()}
           />
@@ -94,10 +90,8 @@ function ProblemItems({ organizationId, section, problem, asOf, onRetry }: Probl
       ))}
       {list.isError && !list.isFetchNextPageError && (
         <li>
-          <SettingsQueryErrorState
-            variant='inline'
-            error={list.error}
-            fallback="Couldn't refresh these items"
+          <LoadFailed
+            message="Couldn't refresh these items"
             isRetrying={list.isFetching}
             onRetry={() => void list.refetch()}
           />
