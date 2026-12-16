@@ -7075,7 +7075,7 @@
                 "type": "null"
               }
             ],
-            "description": "Workflow execution identifier, or null until the cell starts running."
+            "description": "Workflow execution identifier of the cell's latest run, or null when it has not run."
           },
           "workflowId": {
             "type": "string",

@@ -1732,7 +1732,7 @@ cronjobs:
     activityRollup:
       enabled: true
       name: activity-rollup
-      description: "Reserved for hourly workflow activity summaries; idle unless `ACTIVITY_ROLLUP_MAINTENANCE` is on, and safe to disable"
+      description: "Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on"
       schedule: "*/2 * * * *"
       path: "/api/cron/activity-rollup"
 

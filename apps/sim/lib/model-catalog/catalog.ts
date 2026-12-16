@@ -627,7 +627,7 @@ const rawProviders = Object.values(PROVIDER_DEFINITIONS).map((provider) => {
     href: `/models/${providerSlug}`,
     name: providerDisplayName,
     description: provider.description,
-    summary: `Sim lists ${models.length} ${providerDisplayName} model${models.length === 1 ? '' : 's'} with ${models.some((model) => hasPublishedPricing(model.pricing)) ? 'their pricing, context windows, and capabilities' : 'their context windows and capabilities'}.`,
+    summary: `Sim lists ${models.length} ${providerDisplayName} model${models.length === 1 ? '' : 's'} with ${describeProviderListing(models)}.`,
     defaultModel: provider.defaultModel,
     defaultModelDisplayName,
     icon: provider.icon,
@@ -857,11 +857,21 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
   return faqs
 }
 
+/** What a provider page lists for its models, naming pricing only as far as it is published. */
+function describeProviderListing(models: readonly CatalogModel[]): string {
+  const priced = models.filter((model) => hasPublishedPricing(model.pricing)).length
+  if (priced === models.length) return 'their pricing, context windows, and capabilities'
+  if (priced === 0) return 'their context windows and capabilities'
+  return 'their context windows and capabilities, and pricing where it is published'
+}
+
 function describeModelCapabilities(model: CatalogModel): string {
   const phrases = buildCapabilityPhrases(model.capabilities, model.retired)
   const verb = model.retired ? 'supported' : 'supports'
   const memory =
     model.capabilities.memory === false ? ' It does not support Agent block memory.' : ''
+  if (model.capabilities.evaluation)
+    return `${model.displayName} is an evaluation model: it answers questions about a supplied state rather than chat messages, and ${model.retired ? 'did' : 'does'} not use tools, files, or Agent block memory.`
   return phrases.length > 0
     ? `${model.displayName} ${verb} ${joinWithAnd(phrases)} in Sim.${memory}`
     : `${model.displayName} ${verb} standard text generation in Sim. Sim lists no additional capabilities, such as tool choice or structured outputs, for it.${memory}`

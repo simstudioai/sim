@@ -23352,7 +23352,7 @@
         },
         {
           "name": "Execute DAX Query",
-          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results are limited to 10 MiB; use summaries or TOPN for larger results."
+          "description": "Execute one DAX query returning one table. Requires workspace access, Read/Build permissions, and the tenant Execute Queries setting. A query error reported by Power BI fails the action, even with HTTP 200, and the run then returns only the standard error output. Results returned to a workflow are limited to 10 MiB; use summaries or TOPN for larger results."
         },
         {
           "name": "Refresh Semantic Model",
@@ -28331,7 +28331,7 @@
         },
         {
           "name": "Unarchive Conversation",
-          "description": "Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, and every Slack connection in Sim (the Sim Bot or a custom bot) uses a bot token, so this operation fails."
+          "description": "Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, so this fails with the Sim Bot and Custom Bot authentication methods."
         },
         {
           "name": "Close Conversation",

@@ -54,7 +54,8 @@ export const addListItemTool: ToolConfig<SharepointToolParams, SharepointAddList
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'The ID of the SharePoint site, set from the site the block selects',
+      description:
+        'The ID of the SharePoint site, set by the block from the selected or entered site',
     },
     listId: {
       type: 'string',

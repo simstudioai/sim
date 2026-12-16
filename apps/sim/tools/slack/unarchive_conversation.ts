@@ -6,7 +6,7 @@ export const slackUnarchiveConversationTool = createSlackWebApiTool({
   id: 'slack_unarchive_conversation',
   name: 'Slack Unarchive Conversation',
   description:
-    'Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, and every Slack connection in Sim (the Sim Bot or a custom bot) uses a bot token, so this operation fails.',
+    'Restore an archived Slack channel. Slack does not let bot tokens unarchive conversations, so this fails with the Sim Bot and Custom Bot authentication methods.',
   effect: 'write',
   endpoint: 'conversations.unarchive',
   method: 'POST',

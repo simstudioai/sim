@@ -143,7 +143,7 @@ export const oktaCreateGroupRuleTool: ToolConfig<
     excludedGroupIds: {
       type: 'array',
       description:
-        'Groups excluded from the rule. Always empty — Okta does not support group exclusions.',
+        'Groups excluded from the rule. Always empty: this action does not set group exclusions.',
       items: { type: 'string', description: 'Group ID' },
     },
     success: { type: 'boolean', description: 'Operation success status' },

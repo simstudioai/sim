@@ -247,7 +247,7 @@ V2 request limits apply to the credential and its user or workspace. Workflow ex
 | Plan source: a dry run or status check, which writes nothing | 30 a minute, bursts of up to 60 |
 | Read a workspace as source | 5 a minute, bursts of up to 10 |
 
-A workspace source request counts once for each workflow folder it carries.
+Reading workspace source counts once per request. A workspace source apply or dry run counts once for each workflow folder it sends with changes, plus once per 2 MB of other source text and per 5,000 listed files, and at least once.
 
 Your plan and deployment configuration determine the other limits.
 

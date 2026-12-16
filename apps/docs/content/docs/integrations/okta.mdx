@@ -751,7 +751,7 @@ Create a group rule that automatically assigns users matching an Okta expression
 | `expressionType` | string | Expression language, typically urn:okta:expression:1.0 |
 | `assignUserToGroupIds` | array | Groups that matching users are assigned to |
 | `excludedUserIds` | array | Users excluded from the rule |
-| `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not support group exclusions. |
+| `excludedGroupIds` | array | Groups excluded from the rule. Always empty: this action does not set group exclusions. |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>

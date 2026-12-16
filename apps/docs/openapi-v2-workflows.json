@@ -9211,7 +9211,7 @@
       "post": {
         "operationId": "planWorkspaceSource",
         "summary": "Plan workspace source",
-        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, is rate limited separately from applies, counting one request per workflow folder it evaluates, never blocks an apply, and records no audit event, so `sim workspaces source status` never uses up the rate limit applies draw on. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.",
+        "description": "Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, is rate limited separately from applies, at a cost of one unit per workflow folder it evaluates plus units for large source text and file lists, never blocks an apply, and records no audit event, so `sim workspaces source status` never uses up the apply rate limit. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.",
         "x-sim-operation": "workspaces.source.plan",
         "x-oauth-scope": "api:read",
         "tags": ["Workflows"],
@@ -15753,7 +15753,7 @@
                 "type": "null"
               }
             ],
-            "description": "Advisory lint for the deployed version, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds."
+            "description": "Advisory lint for the version being deployed, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds."
           }
         },
         "required": [

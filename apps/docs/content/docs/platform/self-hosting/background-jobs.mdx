@@ -138,7 +138,7 @@ Generated from `cronjobs.jobs` in the chart's `values.yaml`, which `docker/cront
 | `outbox-process` | `/api/webhooks/outbox/process` | `*/1 * * * *` | Completes and retries follow-up work from billing, membership, and deployment changes |
 | `workspace-file-search-dispatch` | `/api/cron/workspace-file-search-dispatch` | `*/1 * * * *` | Dispatches indexing work for workspace file search |
 | `knowledge-projection` | `/api/cron/knowledge-projection` | `*/1 * * * *` | Brings knowledge base search up to date with document, permission, and chunk changes |
-| `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Reserved for hourly workflow activity summaries; idle unless `ACTIVITY_ROLLUP_MAINTENANCE` is on, and safe to disable |
+| `activity-rollup` | `/api/cron/activity-rollup` | `*/2 * * * *` | Maintains hourly workflow activity summaries when `ACTIVITY_ROLLUP_MAINTENANCE` is on; keep it enabled while `ORGANIZATION_ACTIVITY_ROLLUP_READS` is on |
 | `fold-table-row-changes` | `/api/cron/fold-table-row-changes` | `*/1 * * * *` | Updates each table's row count and version from recent row changes |
 | `cleanup-stale-executions` | `/api/cron/cleanup-stale-executions` | `*/30 * * * *` | Marks runs failed when the process running them stopped without finishing, and deletes old run-tracking records |
 | `idempotency-cleanup` | `/api/webhooks/cleanup/idempotency` | `0 5 * * *` | Deletes deduplication records older than seven days |

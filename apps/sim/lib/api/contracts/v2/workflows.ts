@@ -619,7 +619,7 @@ const v2DeployWorkflowDataSchema = v2DeploymentStateSchema
     lint: v2WorkflowLintSchema
       .nullable()
       .describe(
-        'Advisory lint for the deployed version, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds.'
+        'Advisory lint for the version being deployed, checked as the deploying member. Findings never block deployment. Null when lint takes too long or cannot complete; the deployment proceeds.'
       ),
   })
   .meta({

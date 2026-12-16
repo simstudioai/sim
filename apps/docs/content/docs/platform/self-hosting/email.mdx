@@ -170,7 +170,7 @@ For Compose, use `docker compose -f docker-compose.prod.yml logs simstudio`.
 | Sender rejected or rewritten | Match the verified sender/domain; for Gmail, use the impersonated sender or its registered alias. |
 | SES rejects an unverified recipient | Request production access in the configured region. |
 | SMTP connection fails | Check host/port, reachability, matching username/password, and implicit TLS versus STARTTLS. |
-| SMTP rejects EHLO, such as `421-4.7.0` | Set `SMTP_EHLO_NAME` to a dotted hostname accepted by the relay. Releases before v0.8.4 sent `[127.0.0.1]` on Kubernetes; from v0.8.4, Sim derives the name from `NEXT_PUBLIC_APP_URL`. |
+| SMTP rejects EHLO, such as `421-4.7.0` | Set `SMTP_EHLO_NAME` to a dotted hostname accepted by the relay. By default, Sim derives the name from `NEXT_PUBLIC_APP_URL`. |
 
 ## Related docs
 
