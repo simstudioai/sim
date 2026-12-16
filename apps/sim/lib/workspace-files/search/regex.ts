@@ -27,7 +27,10 @@ export interface FileSearchRegexAnalysis {
   literals: string
   /** Whether `^` or `$` appears outside a character class. */
   anchored: boolean
-  /** Every match contains at least one of these literals; null means no safe prefilter. */
+  /**
+   * Every match contains at least one of these literals of at least three characters, chosen for
+   * the fewest alternatives and then the longest runs; null means no safe prefilter.
+   */
   candidateLiterals: string[] | null
 }
 
@@ -39,7 +42,7 @@ export interface FileSearchRegexAnalysis {
  * `suffix` are the literal text every match must begin and end with, and `best`
  * is the longest literal run every match must contain somewhere. All three are
  * truncated to {@link FILE_SEARCH_PATTERN_LITERAL_CAP}; a shorter guarantee is
- * still a sound guarantee, and only the first few characters decide the gate.
+ * still a sound guarantee. `seeds` are the literals every match contains one of.
  */
 interface LiteralGuarantee {
   exact: string | null
@@ -127,17 +130,30 @@ function literal(character: string): LiteralGuarantee {
   }
 }
 
-/** A three-character seed fits across the two-character fragment overlap. */
+/** A literal run long enough to look a long-line fragment up by. */
 function seed(text: string): string[] | null {
   const characters = [...text]
   return characters.length >= FILE_SEARCH_CANDIDATE_LITERAL_CHARS
-    ? [characters.slice(0, FILE_SEARCH_CANDIDATE_LITERAL_CHARS).join('')]
+    ? [characters.slice(0, FILE_SEARCH_PATTERN_LITERAL_CAP).join('')]
     : null
 }
 
+function shortestRun(seeds: string[]): number {
+  return Math.min(...seeds.map(runLength))
+}
+
+/** Fewer alternatives first, then the longer literals, which are the more selective lookups. */
 function bestSeeds(...options: Array<string[] | null>): string[] | null {
   let best: string[] | null = null
-  for (const option of options) if (option && (!best || option.length < best.length)) best = option
+  for (const option of options) {
+    if (!option) continue
+    if (
+      !best ||
+      option.length < best.length ||
+      (option.length === best.length && shortestRun(option) > shortestRun(best))
+    )
+      best = option
+  }
   return best
 }
 

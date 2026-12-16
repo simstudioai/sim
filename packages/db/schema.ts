@@ -4325,8 +4325,8 @@ export const workspaceFileSearchChunk = pgTable(
     /**
      * Bounded chunk writes must not inherit accumulated pending-list cleanup from other files.
      * The build key lets a per-file lookup intersect that file's chunks instead of the owner's,
-     * and the fragment key keeps the three-character long-line prefilter to fragment rows, so
-     * regular chunks are found by the full pattern.
+     * and the fragment key keeps the long-line literal lookups to fragment rows, so regular
+     * chunks are found by the full pattern.
      */
     contentIdx: index('workspace_file_search_chunk_build_content_idx')
       .using(
