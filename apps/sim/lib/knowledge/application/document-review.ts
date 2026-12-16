@@ -1,20 +1,20 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
-import { requirePrincipalSubjectUserId } from '@sim/auth/principal'
+import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { document, documentReview, knowledgeBase } from '@sim/db/schema'
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 import type { DbOrTx } from '@/lib/db/types'
 import {
   archiveAwaitingDocumentsTx,
+  archiveDateFor,
+  knowledgeBaseIsLive,
   listAwaitingDocuments,
-  UNUSED_DOCUMENT_ANSWER_DAYS,
+  reviewDocumentColumns,
 } from '@/lib/knowledge/documents/unused-review'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Archived documents the review page lists, newest first. */
 const ARCHIVED_LIST_LIMIT = 1_000
@@ -24,35 +24,21 @@ const ARCHIVED_LIST_LIMIT = 1_000
  * page, never through an API key, a workflow, or Copilot. Write access is the floor; within it,
  * a person answers for the documents they uploaded and an admin for every document.
  */
+function reviewOperation<const Verb extends string>(verb: Verb) {
+  return defineWorkspaceOperation({
+    id: `knowledge.documents.review.${verb}`,
+    minimumRole: 'write',
+    workspaceApiKey: 'deny',
+    capability: 'knowledge.use',
+    principalKinds: ['session'],
+  })
+}
+
 export const documentReviewOperations = {
-  list: defineWorkspaceOperation({
-    id: 'knowledge.documents.review.list',
-    minimumRole: 'write',
-    workspaceApiKey: 'deny',
-    capability: 'knowledge.use',
-    principalKinds: ['session'],
-  }),
-  keep: defineWorkspaceOperation({
-    id: 'knowledge.documents.review.keep',
-    minimumRole: 'write',
-    workspaceApiKey: 'deny',
-    capability: 'knowledge.use',
-    principalKinds: ['session'],
-  }),
-  remove: defineWorkspaceOperation({
-    id: 'knowledge.documents.review.remove',
-    minimumRole: 'write',
-    workspaceApiKey: 'deny',
-    capability: 'knowledge.use',
-    principalKinds: ['session'],
-  }),
-  restore: defineWorkspaceOperation({
-    id: 'knowledge.documents.review.restore',
-    minimumRole: 'write',
-    workspaceApiKey: 'deny',
-    capability: 'knowledge.use',
-    principalKinds: ['session'],
-  }),
+  list: reviewOperation('list'),
+  keep: reviewOperation('keep'),
+  remove: reviewOperation('remove'),
+  restore: reviewOperation('restore'),
 } as const
 
 interface WorkspaceInput {
@@ -69,18 +55,21 @@ const resolveContext = ({ input }: { input: WorkspaceInput }) =>
 const resolveAnswerContext = ({ input }: { input: AnswerInput }) =>
   resolveActiveWorkspaceApplicationContext(input.workspaceId)
 
-/** The uploader the caller may answer for, or null when they are an admin and answer for all. */
-async function answerableUploader(userId: string, workspaceId: string): Promise<string | null> {
+/** The uploader the caller answers for, or undefined when they are an admin and answer for all. */
+async function answerableUploader(
+  principal: Principal,
+  workspaceId: string
+): Promise<string | undefined> {
+  const userId = requirePrincipalSubjectUserId(principal)
   const permission = await getUserEntityPermissions(userId, 'workspace', workspaceId)
-  return permission === 'admin' ? null : userId
+  return permission === 'admin' ? undefined : userId
 }
 
-/** Of `documentIds`, those in the workspace that `uploader` (or anyone, when null) uploaded. */
+/** Of `documentIds`, those in the workspace that `uploader` uploaded, or any when undefined. */
 async function answerableDocumentIds(
   executor: DbOrTx,
-  workspaceId: string,
-  documentIds: string[],
-  uploader: string | null
+  uploader: string | undefined,
+  { workspaceId, documentIds }: AnswerInput
 ): Promise<string[]> {
   const rows = await executor
     .select({ id: document.id })
@@ -96,11 +85,12 @@ async function answerableDocumentIds(
   return rows.map((row) => row.id)
 }
 
-function auditEntry(
+function auditEntries(
   action: (typeof AuditAction)[keyof typeof AuditAction],
   verb: string,
-  documentIds: string[]
+  { documentIds }: { documentIds: string[] }
 ) {
+  if (documentIds.length === 0) return []
   return {
     action,
     resourceType: AuditResourceType.DOCUMENT,
@@ -110,28 +100,20 @@ function auditEntry(
   }
 }
 
-/** The documents awaiting the caller's answer, and those the review archived that they may restore. */
+/**
+ * The documents awaiting the caller's answer, with when each is archived, and those the review
+ * archived that they may restore, with when it archived them.
+ */
 export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
   operation: documentReviewOperations.list,
   resolveContext,
   authorizationOptions: {},
   async execute({ context, principal }) {
-    const uploader = await answerableUploader(
-      requirePrincipalSubjectUserId(principal),
-      context.workspaceId
-    )
+    const uploader = await answerableUploader(principal, context.workspaceId)
     const [awaiting, archived] = await Promise.all([
-      listAwaitingDocuments(context.workspaceId),
+      listAwaitingDocuments(context.workspaceId, uploader),
       db
-        .select({
-          id: document.id,
-          filename: document.filename,
-          knowledgeBaseId: knowledgeBase.id,
-          knowledgeBaseName: knowledgeBase.name,
-          uploadedBy: document.uploadedBy,
-          uploadedAt: document.uploadedAt,
-          archivedAt: documentReview.archivedAt,
-        })
+        .select({ ...reviewDocumentColumns, archivedAt: documentReview.archivedAt })
         .from(documentReview)
         .innerJoin(document, eq(document.id, documentReview.documentId))
         .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
@@ -140,6 +122,7 @@ export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
             eq(documentReview.workspaceId, context.workspaceId),
             isNotNull(documentReview.archivedAt),
             eq(knowledgeBase.workspaceId, context.workspaceId),
+            uploader ? eq(document.uploadedBy, uploader) : undefined,
             isNotNull(document.archivedAt),
             isNull(document.deletedAt),
             isNull(knowledgeBase.deletedAt)
@@ -148,17 +131,12 @@ export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
         .orderBy(desc(documentReview.archivedAt), desc(document.id))
         .limit(ARCHIVED_LIST_LIMIT),
     ])
-    const mine = <T extends { uploadedBy: string | null }>(doc: T) =>
-      uploader === null || doc.uploadedBy === uploader
     return {
-      awaiting: awaiting.filter(mine).map((doc) => ({
+      awaiting: awaiting.map((doc) => ({
         ...doc,
-        archivesAt: doc.requestedAt
-          ? new Date(doc.requestedAt.getTime() + UNUSED_DOCUMENT_ANSWER_DAYS * DAY_MS)
-          : null,
-        archivedAt: null,
+        date: doc.requestedAt ? archiveDateFor(doc.requestedAt) : null,
       })),
-      archived: archived.filter(mine).map((doc) => ({ ...doc, archivesAt: null })),
+      archived: archived.map((doc) => ({ ...doc, date: doc.archivedAt })),
     }
   },
 })
@@ -169,11 +147,8 @@ export const keepReviewedDocuments = defineAuthorizedWorkspaceUseCase({
   resolveContext: resolveAnswerContext,
   authorizationOptions: {},
   async execute({ context, input, principal }) {
-    const uploader = await answerableUploader(
-      requirePrincipalSubjectUserId(principal),
-      context.workspaceId
-    )
-    const ids = await answerableDocumentIds(db, context.workspaceId, input.documentIds, uploader)
+    const uploader = await answerableUploader(principal, input.workspaceId)
+    const ids = await answerableDocumentIds(db, uploader, input)
     if (ids.length === 0) return { documentIds: [] }
     const kept = await db
       .update(documentReview)
@@ -189,10 +164,7 @@ export const keepReviewedDocuments = defineAuthorizedWorkspaceUseCase({
       .returning({ id: documentReview.documentId })
     return { documentIds: kept.map((row) => row.id) }
   },
-  projectAudit: ({ result }) =>
-    result.documentIds.length > 0
-      ? auditEntry(AuditAction.DOCUMENT_KEPT, 'Kept', result.documentIds)
-      : [],
+  projectAudit: ({ result }) => auditEntries(AuditAction.DOCUMENT_KEPT, 'Kept', result),
 })
 
 /** Remove: archives awaiting documents now, restorable from the review page. */
@@ -200,19 +172,13 @@ export const removeReviewedDocuments = defineAuthorizedWorkspaceUseCase({
   operation: documentReviewOperations.remove,
   resolveContext: resolveAnswerContext,
   authorizationOptions: {},
-  async execute({ context, input, principal }) {
-    const uploader = await answerableUploader(
-      requirePrincipalSubjectUserId(principal),
-      context.workspaceId
-    )
-    const ids = await answerableDocumentIds(db, context.workspaceId, input.documentIds, uploader)
+  async execute({ input, principal }) {
+    const uploader = await answerableUploader(principal, input.workspaceId)
+    const ids = await answerableDocumentIds(db, uploader, input)
     const archived = await db.transaction((tx) => archiveAwaitingDocumentsTx(tx, ids, 'removed'))
     return { documentIds: archived }
   },
-  projectAudit: ({ result }) =>
-    result.documentIds.length > 0
-      ? auditEntry(AuditAction.DOCUMENT_ARCHIVED, 'Archived', result.documentIds)
-      : [],
+  projectAudit: ({ result }) => auditEntries(AuditAction.DOCUMENT_ARCHIVED, 'Archived', result),
 })
 
 /**
@@ -224,12 +190,9 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
   resolveContext: resolveAnswerContext,
   authorizationOptions: {},
   async execute({ context, input, principal }) {
-    const uploader = await answerableUploader(
-      requirePrincipalSubjectUserId(principal),
-      context.workspaceId
-    )
+    const uploader = await answerableUploader(principal, input.workspaceId)
     const restored = await db.transaction(async (tx) => {
-      const ids = await answerableDocumentIds(tx, context.workspaceId, input.documentIds, uploader)
+      const ids = await answerableDocumentIds(tx, uploader, input)
       if (ids.length === 0) return []
       const locked = await tx
         .select({ documentId: documentReview.documentId })
@@ -241,7 +204,7 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
             isNotNull(documentReview.archivedAt)
           )
         )
-        .orderBy(documentReview.documentId)
+        .orderBy(asc(documentReview.documentId))
         .for('update')
       if (locked.length === 0) return []
       const rows = await tx
@@ -255,7 +218,7 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
             ),
             isNotNull(document.archivedAt),
             isNull(document.deletedAt),
-            sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId} AND ${knowledgeBase.deletedAt} IS NULL)`
+            knowledgeBaseIsLive()
           )
         )
         .returning({ id: document.id })
@@ -270,8 +233,5 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
     })
     return { documentIds: restored }
   },
-  projectAudit: ({ result }) =>
-    result.documentIds.length > 0
-      ? auditEntry(AuditAction.DOCUMENT_RESTORED, 'Restored', result.documentIds)
-      : [],
+  projectAudit: ({ result }) => auditEntries(AuditAction.DOCUMENT_RESTORED, 'Restored', result),
 })

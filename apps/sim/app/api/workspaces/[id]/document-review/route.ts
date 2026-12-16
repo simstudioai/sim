@@ -24,9 +24,7 @@ export const GET = defineInternalJsonRoute({
       filename: doc.filename,
       knowledgeBaseId: doc.knowledgeBaseId,
       knowledgeBaseName: doc.knowledgeBaseName,
-      uploadedAt: doc.uploadedAt.toISOString(),
-      archivesAt: doc.archivesAt?.toISOString() ?? null,
-      archivedAt: doc.archivedAt?.toISOString() ?? null,
+      date: doc.date?.toISOString() ?? null,
     })
     return { awaiting: awaiting.map(toWire), archived: archived.map(toWire) }
   },

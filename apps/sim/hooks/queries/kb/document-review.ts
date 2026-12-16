@@ -9,13 +9,13 @@ import {
 } from '@/lib/api/contracts/knowledge/document-review'
 import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 
-export const documentReviewKeys = {
+const documentReviewKeys = {
   all: ['document-review'] as const,
   lists: () => [...documentReviewKeys.all, 'list'] as const,
-  list: (workspaceId?: string) => [...documentReviewKeys.lists(), workspaceId ?? ''] as const,
+  list: (workspaceId: string) => [...documentReviewKeys.lists(), workspaceId] as const,
 }
 
-export const DOCUMENT_REVIEW_STALE_TIME = 60 * 1000
+const DOCUMENT_REVIEW_STALE_TIME = 60 * 1000
 
 async function fetchDocumentReview(
   workspaceId: string,
@@ -25,11 +25,10 @@ async function fetchDocumentReview(
 }
 
 /** The documents awaiting the viewer's answer, and those the review archived. */
-export function useDocumentReview(workspaceId?: string) {
+export function useDocumentReview(workspaceId: string) {
   return useQuery({
     queryKey: documentReviewKeys.list(workspaceId),
-    queryFn: ({ signal }) => fetchDocumentReview(workspaceId as string, signal),
-    enabled: Boolean(workspaceId),
+    queryFn: ({ signal }) => fetchDocumentReview(workspaceId, signal),
     staleTime: DOCUMENT_REVIEW_STALE_TIME,
   })
 }
@@ -44,11 +43,12 @@ export type DocumentReviewAnswer = keyof typeof ANSWER_CONTRACTS
 
 interface AnswerDocumentReviewVariables {
   workspaceId: string
+  knowledgeBaseId: string
   answer: DocumentReviewAnswer
   documentIds: string[]
 }
 
-/** Keep, Remove or Restore. Remove and Restore change what every knowledge base lists. */
+/** Keep, Remove or Restore. Remove and Restore change what the document's knowledge base lists and search finds. */
 export function useAnswerDocumentReview() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -57,12 +57,23 @@ export function useAnswerDocumentReview() {
         params: { id: workspaceId },
         body: { documentIds },
       }),
-    onSuccess: (_data, { workspaceId, answer }) => {
-      queryClient.invalidateQueries({ queryKey: documentReviewKeys.list(workspaceId) })
-      if (answer !== 'keep') {
-        queryClient.invalidateQueries({ queryKey: knowledgeKeys.details() })
-        queryClient.invalidateQueries({ queryKey: knowledgeKeys.countedLists() })
-      }
+    onSuccess: async (_data, { workspaceId, knowledgeBaseId, answer }) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentReviewKeys.list(workspaceId) }),
+        ...(answer === 'keep'
+          ? []
+          : [
+              queryClient.invalidateQueries({
+                queryKey: knowledgeKeys.documentLists(knowledgeBaseId),
+              }),
+              queryClient.invalidateQueries({
+                queryKey: knowledgeKeys.detail(knowledgeBaseId),
+                exact: true,
+              }),
+              queryClient.invalidateQueries({ queryKey: knowledgeKeys.countedLists() }),
+              queryClient.invalidateQueries({ queryKey: knowledgeKeys.searches() }),
+            ]),
+      ])
     },
   })
 }

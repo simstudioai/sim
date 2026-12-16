@@ -2,11 +2,16 @@
 
 import { Chip } from '@sim/emcn'
 import { Database } from '@sim/emcn/icons'
-import { format } from 'date-fns'
+import { formatDate } from '@sim/utils/formatting'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
-import { SettingsResourceRow } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  RESOURCE_LIST_STACK,
+  SettingsResourceRow,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
+import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import {
   type DocumentReviewAnswer,
   useAnswerDocumentReview,
@@ -31,7 +36,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
       <Resource.Header icon={Database} title='Unused documents' />
       <div className='min-h-0 flex-1 overflow-y-auto py-6'>
         <div className='mx-auto flex max-w-[960px] flex-col gap-8 px-8'>
-          {query.error ? (
+          {query.error && !query.data ? (
             <div role='alert' className='flex flex-col items-center gap-3 p-6'>
               <p className='text-[var(--text-error)] text-small'>{query.error.message}</p>
               <Chip onClick={() => query.refetch()}>Retry</Chip>
@@ -41,6 +46,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
               <ReviewSection
                 title='Awaiting review'
                 emptyLabel='Nothing is awaiting review'
+                dateLabel='Archives {date} without an answer'
                 workspaceId={workspaceId}
                 documents={query.data.awaiting}
                 answers={['keep', 'remove']}
@@ -48,6 +54,7 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
               <ReviewSection
                 title='Archived'
                 emptyLabel='No archived documents'
+                dateLabel='Archived {date}'
                 workspaceId={workspaceId}
                 documents={query.data.archived}
                 answers={['restore']}
@@ -69,44 +76,55 @@ const ANSWER_LABELS: Record<DocumentReviewAnswer, { idle: string; pending: strin
 interface ReviewSectionProps {
   title: string
   emptyLabel: string
+  /** How a row's date reads, `{date}` standing for it. */
+  dateLabel: string
   workspaceId: string
   documents: ReviewDocumentData[]
   answers: DocumentReviewAnswer[]
 }
 
-function ReviewSection({ title, emptyLabel, workspaceId, documents, answers }: ReviewSectionProps) {
+function ReviewSection({
+  title,
+  emptyLabel,
+  dateLabel,
+  workspaceId,
+  documents,
+  answers,
+}: ReviewSectionProps) {
   return (
-    <section className='flex flex-col gap-2'>
-      <h2 className='px-2 text-[var(--text-muted)] text-small'>{title}</h2>
+    <SettingsSection label={title}>
       {documents.length === 0 ? (
-        <p className='px-2 text-[var(--text-muted)] text-small'>{emptyLabel}</p>
+        <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
       ) : (
-        <div className='divide-y divide-[var(--border)] px-2'>
+        <div className={RESOURCE_LIST_STACK}>
           {documents.map((doc) => (
-            <ReviewRow key={doc.id} workspaceId={workspaceId} document={doc} answers={answers} />
+            <ReviewRow
+              key={doc.id}
+              workspaceId={workspaceId}
+              document={doc}
+              dateLabel={dateLabel}
+              answers={answers}
+            />
           ))}
         </div>
       )}
-    </section>
+    </SettingsSection>
   )
 }
 
 interface ReviewRowProps {
   workspaceId: string
   document: ReviewDocumentData
+  dateLabel: string
   answers: DocumentReviewAnswer[]
 }
 
-function ReviewRow({ workspaceId, document, answers }: ReviewRowProps) {
+function ReviewRow({ workspaceId, document, dateLabel, answers }: ReviewRowProps) {
   const answer = useAnswerDocumentReview()
-  const when = document.archivesAt
-    ? `Archived on ${format(new Date(document.archivesAt), 'MMM d, yyyy')} without an answer`
-    : document.archivedAt
-      ? `Archived ${format(new Date(document.archivedAt), 'MMM d, yyyy')}`
-      : null
+  const when = document.date && dateLabel.replace('{date}', formatDate(new Date(document.date)))
 
   return (
-    <div className='flex min-w-0 flex-col gap-2 py-2 first:pt-0 last:pb-0'>
+    <div className='flex min-w-0 flex-col gap-1'>
       <SettingsResourceRow
         title={document.filename}
         description={when ? `${document.knowledgeBaseName} · ${when}` : document.knowledgeBaseName}
@@ -115,9 +133,15 @@ function ReviewRow({ workspaceId, document, answers }: ReviewRowProps) {
             {answers.map((kind) => (
               <Chip
                 key={kind}
+                variant={kind === 'restore' ? 'primary' : undefined}
                 disabled={answer.isPending}
                 onClick={() =>
-                  answer.mutate({ workspaceId, answer: kind, documentIds: [document.id] })
+                  answer.mutate({
+                    workspaceId,
+                    knowledgeBaseId: document.knowledgeBaseId,
+                    answer: kind,
+                    documentIds: [document.id],
+                  })
                 }
               >
                 {answer.isPending && answer.variables?.answer === kind

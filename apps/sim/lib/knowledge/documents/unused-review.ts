@@ -15,6 +15,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { toError } from '@sim/utils/errors'
 import { formatDate } from '@sim/utils/formatting'
+import { chunkArray } from '@sim/utils/helpers'
 import { and, asc, eq, inArray, isNotNull, isNull, lt, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getEmailSubject, renderUnusedDocumentsEmail } from '@/components/emails'
@@ -24,25 +25,27 @@ import { resolveEffectiveRetentionHours } from '@/lib/billing/retention'
 import { readContentUseTrackingStart } from '@/lib/content-use/record'
 import { isBillingEnabled, isDataRetentionEnabled } from '@/lib/core/config/env-flags'
 import {
-  enqueueOutboxEvent,
+  enqueueOutboxEvents,
+  MAX_BULK_ENQUEUE_EVENTS,
   type OutboxEventContext,
   type OutboxHandlerRegistry,
 } from '@/lib/core/outbox/service'
 import { getBaseUrl } from '@/lib/core/utils/urls'
-import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import type { DbTransaction } from '@/lib/db/types'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
-import type { EmailPreferences } from '@/lib/messaging/email/unsubscribe'
+import { wasEmailDelivered } from '@/lib/messaging/email/results'
+import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
 
 const logger = createLogger('UnusedDocumentReview')
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** Days a document awaits a keep-or-remove answer before it is archived. */
-export const UNUSED_DOCUMENT_ANSWER_DAYS = 30
+const UNUSED_DOCUMENT_ANSWER_DAYS = 30
 
 /** Documents one digest lists by name; the rest are on the review page it links to. */
-export const UNUSED_DOCUMENT_DIGEST_LIMIT = 25
+const UNUSED_DOCUMENT_DIGEST_LIMIT = 25
 
 /** Documents one workspace's review reads per run, new candidates and awaiting ones each. */
 const WORKSPACE_DOCUMENT_LIMIT = 1_000
@@ -53,12 +56,10 @@ const ARCHIVE_BATCH_SIZE = 200
 /** How long a digest claim is kept; only the current week's is ever read. */
 const DIGEST_CLAIM_RETENTION_DAYS = 56
 
-/**
- * `sendEmail` reports these as successes, but nobody received the digest, so no review opens.
- * They mean the recipient unsubscribed, is on the access-control ban list, or there is no email
- * service.
- */
-const UNDELIVERED_EMAIL_IDS = new Set(['skipped-unsubscribed', 'skipped-banned', 'mock-email-id'])
+/** When a document asked about at `requestedAt` is archived without an answer. */
+export function archiveDateFor(requestedAt: Date): Date {
+  return new Date(requestedAt.getTime() + UNUSED_DOCUMENT_ANSWER_DAYS * DAY_MS)
+}
 
 /**
  * The unused document review period in hours for each workspace that has it on. A workspace
@@ -66,7 +67,7 @@ const UNDELIVERED_EMAIL_IDS = new Set(['skipped-unsubscribed', 'skipped-banned',
  * data-retention setting, it applies on billing-enabled deployments to Enterprise organizations,
  * and elsewhere only with data retention turned on.
  */
-export async function listUnusedDocumentReviewPolicies(
+async function listUnusedDocumentReviewPolicies(
   workspaceId?: string
 ): Promise<Map<string, number>> {
   const policies = new Map<string, number>()
@@ -82,28 +83,41 @@ export async function listUnusedDocumentReviewPolicies(
           : undefined
       )
     )
-  for (const org of organizations) {
-    if (isBillingEnabled && !(await isOrganizationOnEnterprisePlan(org.id))) continue
-    const workspaces = await db
-      .select({ id: workspace.id })
-      .from(workspace)
-      .where(
-        and(
-          eq(workspace.organizationId, org.id),
-          isNull(workspace.archivedAt),
-          workspaceId ? eq(workspace.id, workspaceId) : undefined
+  const eligible = isBillingEnabled
+    ? (
+        await Promise.all(
+          organizations.map(async (org) =>
+            (await isOrganizationOnEnterprisePlan(org.id)) ? org : null
+          )
         )
+      ).filter((org) => org !== null)
+    : organizations
+  if (eligible.length === 0) return policies
+  const settingsByOrganization = new Map(eligible.map((org) => [org.id, org.settings]))
+  const workspaces = await db
+    .select({ id: workspace.id, organizationId: workspace.organizationId })
+    .from(workspace)
+    .where(
+      and(
+        inArray(workspace.organizationId, [...settingsByOrganization.keys()]),
+        isNull(workspace.archivedAt),
+        workspaceId ? eq(workspace.id, workspaceId) : undefined
       )
-    for (const { id } of workspaces) {
-      const hours = resolveEffectiveRetentionHours({
-        orgSettings: org.settings,
-        workspaceId: id,
-        key: 'unusedDocumentReviewHours',
-      })
-      if (hours !== null) policies.set(id, hours)
-    }
+    )
+  for (const { id, organizationId } of workspaces) {
+    const hours = resolveEffectiveRetentionHours({
+      orgSettings: organizationId ? settingsByOrganization.get(organizationId) : null,
+      workspaceId: id,
+      key: 'unusedDocumentReviewHours',
+    })
+    if (hours !== null) policies.set(id, hours)
   }
   return policies
+}
+
+/** The document's knowledge base is not deleted, for statements that do not join it. */
+export function knowledgeBaseIsLive() {
+  return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId} AND ${knowledgeBase.deletedAt} IS NULL)`
 }
 
 /** A live, uploaded document of a live base: what the review may ask about. */
@@ -130,7 +144,7 @@ function unusedForCondition(hours: number, trackingStartedAt: Date) {
   ) < now() - make_interval(hours => ${hours})`
 }
 
-export interface ReviewDocument {
+interface ReviewDocument {
   id: string
   filename: string
   knowledgeBaseId: string
@@ -146,7 +160,7 @@ export interface ReviewDocument {
   requestedAt: Date | null
 }
 
-const reviewDocumentColumns = {
+export const reviewDocumentColumns = {
   id: document.id,
   filename: document.filename,
   knowledgeBaseId: knowledgeBase.id,
@@ -177,9 +191,12 @@ function listNewCandidates(workspaceId: string, hours: number, trackingStartedAt
     .limit(WORKSPACE_DOCUMENT_LIMIT)
 }
 
-/** A workspace's documents awaiting an answer, oldest request first. */
-export function listAwaitingDocuments(workspaceId: string, executor: DbOrTx = db) {
-  return executor
+/**
+ * A workspace's documents awaiting an answer, oldest request first; only those `uploadedBy`
+ * uploaded when given.
+ */
+export function listAwaitingDocuments(workspaceId: string, uploadedBy?: string) {
+  return db
     .select(reviewDocumentColumns)
     .from(documentReview)
     .innerJoin(document, eq(document.id, documentReview.documentId))
@@ -190,6 +207,7 @@ export function listAwaitingDocuments(workspaceId: string, executor: DbOrTx = db
         isNull(documentReview.archivedAt),
         isNotNull(documentReview.requestedAt),
         eq(knowledgeBase.workspaceId, workspaceId),
+        uploadedBy ? eq(document.uploadedBy, uploadedBy) : undefined,
         ...reviewableDocumentConditions()
       )
     )
@@ -207,11 +225,6 @@ interface DigestRecipient {
 interface RecipientDigest {
   recipient: DigestRecipient
   documents: ReviewDocument[]
-}
-
-function receivesNotifications(preferences: unknown): boolean {
-  const parsed = (preferences ?? {}) as EmailPreferences
-  return !parsed.unsubscribeAll && !parsed.unsubscribeNotifications
 }
 
 /**
@@ -249,7 +262,8 @@ async function loadReachableMembers(workspaceId: string, uploaderIds: string[]) 
     .orderBy(asc(user.id))
   const reachable = new Map<string, DigestRecipient & { isAdmin: boolean }>()
   for (const row of rows) {
-    if (!row.email || isAccountBlocked(row) || !receivesNotifications(row.emailPreferences))
+    const preferences = row.emailPreferences as EmailPreferences | null
+    if (!row.email || isAccountBlocked(row) || isUnsubscribedFrom(preferences, 'notifications'))
       continue
     const isAdmin = row.permissionType === 'admin' || reachable.get(row.userId)?.isAdmin === true
     reachable.set(row.userId, { userId: row.userId, email: row.email, name: row.name, isAdmin })
@@ -299,7 +313,7 @@ async function planWorkspaceDigests(
 }
 
 /** Monday 00:00 UTC of the week `now` falls in. */
-export function digestWeekStart(now: Date): Date {
+function digestWeekStart(now: Date): Date {
   const day = (now.getUTCDay() + 6) % 7
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day))
 }
@@ -363,7 +377,7 @@ export async function archiveAwaitingDocumentsTx(
         inArray(document.id, lockedIds),
         isNull(document.archivedAt),
         isNull(document.deletedAt),
-        sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${document.knowledgeBaseId} AND ${knowledgeBase.deletedAt} IS NULL)`,
+        knowledgeBaseIsLive(),
         mode === 'expired'
           ? sql`NOT EXISTS (
               SELECT 1 FROM ${documentLastUsed}
@@ -376,13 +390,14 @@ export async function archiveAwaitingDocumentsTx(
     )
     .returning({ id: document.id })
   const archivedIds = archived.map((row) => row.id)
+  const archivedSet = new Set(archivedIds)
   if (archivedIds.length > 0) {
     await tx
       .update(documentReview)
       .set({ archivedAt: sql`now()`, requestedAt: null })
       .where(inArray(documentReview.documentId, archivedIds))
   }
-  const releasedIds = lockedIds.filter((id) => !archivedIds.includes(id))
+  const releasedIds = lockedIds.filter((id) => !archivedSet.has(id))
   if (releasedIds.length > 0) {
     await tx
       .update(documentReview)
@@ -449,22 +464,22 @@ async function claimDigests(
   for (const [workspaceId, hours] of policies) {
     signal?.throwIfAborted()
     const digests = await planWorkspaceDigests(workspaceId, hours, trackingStartedAt)
-    for (const userId of digests.keys()) {
-      const inserted = await db.transaction(async (tx) => {
-        const [claim] = await tx
-          .insert(documentReviewDigest)
-          .values({ workspaceId, userId, weekStart })
-          .onConflictDoNothing()
-          .returning({ userId: documentReviewDigest.userId })
-        if (!claim) return false
-        await enqueueOutboxEvent<UnusedDocumentDigestPayload>(tx, UNUSED_DOCUMENT_DIGEST_EVENT, {
-          workspaceId,
-          userId,
-        })
-        return true
-      })
-      if (inserted) claimed++
-    }
+    if (digests.size === 0) continue
+    claimed += await db.transaction(async (tx) => {
+      const claims = await tx
+        .insert(documentReviewDigest)
+        .values([...digests.keys()].map((userId) => ({ workspaceId, userId, weekStart })))
+        .onConflictDoNothing()
+        .returning({ userId: documentReviewDigest.userId })
+      for (const page of chunkArray(claims, MAX_BULK_ENQUEUE_EVENTS)) {
+        await enqueueOutboxEvents<UnusedDocumentDigestPayload>(
+          tx,
+          UNUSED_DOCUMENT_DIGEST_EVENT,
+          page.map(({ userId }) => ({ workspaceId, userId }))
+        )
+      }
+      return claims.length
+    })
   }
   await db
     .delete(documentReviewDigest)
@@ -505,20 +520,17 @@ async function sendUnusedDocumentDigest(
   context: OutboxEventContext
 ): Promise<void> {
   if (!hasEmailService()) return
-  const hours = (await listUnusedDocumentReviewPolicies(workspaceId)).get(workspaceId)
-  const trackingStartedAt = await readContentUseTrackingStart()
-  if (hours === undefined || !trackingStartedAt) return
+  const [policies, trackingStartedAt, [ws]] = await Promise.all([
+    listUnusedDocumentReviewPolicies(workspaceId),
+    readContentUseTrackingStart(),
+    db.select({ name: workspace.name }).from(workspace).where(eq(workspace.id, workspaceId)),
+  ])
+  const hours = policies.get(workspaceId)
+  if (hours === undefined || !trackingStartedAt || !ws) return
   const digest = (await planWorkspaceDigests(workspaceId, hours, trackingStartedAt)).get(userId)
   if (!digest) return
-  const [ws] = await db
-    .select({ name: workspace.name })
-    .from(workspace)
-    .where(eq(workspace.id, workspaceId))
-    .limit(1)
-  if (!ws) return
 
-  const now = new Date()
-  const defaultArchiveOn = new Date(now.getTime() + UNUSED_DOCUMENT_ANSWER_DAYS * DAY_MS)
+  const defaultArchiveOn = archiveDateFor(new Date())
   const listed = digest.documents.slice(0, UNUSED_DOCUMENT_DIGEST_LIMIT)
   const html = await renderUnusedDocumentsEmail({
     workspaceName: ws.name,
@@ -527,11 +539,7 @@ async function sendUnusedDocumentDigest(
     documents: listed.map((doc) => ({
       filename: doc.filename,
       knowledgeBaseName: doc.knowledgeBaseName,
-      archiveOn: formatDate(
-        doc.requestedAt
-          ? new Date(doc.requestedAt.getTime() + UNUSED_DOCUMENT_ANSWER_DAYS * DAY_MS)
-          : defaultArchiveOn
-      ),
+      archiveOn: formatDate(doc.requestedAt ? archiveDateFor(doc.requestedAt) : defaultArchiveOn),
     })),
     reviewLink: `${getBaseUrl()}/workspace/${workspaceId}/knowledge/review`,
   })
@@ -545,7 +553,7 @@ async function sendUnusedDocumentDigest(
       emailType: 'notifications',
     })
     if (!result.success) throw new Error(result.message)
-    delivered = !UNDELIVERED_EMAIL_IDS.has(toDeliveryId(result.data))
+    delivered = wasEmailDelivered(result)
   } catch (error) {
     if (context.attempts + 1 < context.maxAttempts) throw toError(error)
     logger.error('Gave up on an unused document digest', {
@@ -568,12 +576,6 @@ async function sendUnusedDocumentDigest(
       set: { requestedAt: sql`now()`, workspaceId },
       setWhere: and(isNull(documentReview.requestedAt), isNull(documentReview.archivedAt)),
     })
-}
-
-function toDeliveryId(data: unknown): string {
-  return typeof data === 'object' && data !== null && 'id' in data && typeof data.id === 'string'
-    ? data.id
-    : ''
 }
 
 const payloadSchema = z.object({

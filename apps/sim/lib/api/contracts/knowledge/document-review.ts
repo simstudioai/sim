@@ -3,7 +3,7 @@ import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
 import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
 
 /** Documents one Keep, Remove or Restore may answer for. */
-export const MAX_DOCUMENT_REVIEW_BATCH = 100
+const MAX_DOCUMENT_REVIEW_BATCH = 100
 
 const documentReviewParamsSchema = z.object({
   id: workspaceIdSchema,
@@ -14,11 +14,8 @@ const reviewDocumentSchema = z.object({
   filename: z.string(),
   knowledgeBaseId: z.string(),
   knowledgeBaseName: z.string(),
-  uploadedAt: z.string(),
-  /** Awaiting documents: when it is archived without an answer. */
-  archivesAt: z.string().nullable(),
-  /** Archived documents: when the review archived it. */
-  archivedAt: z.string().nullable(),
+  /** In `awaiting`, when it is archived without an answer; in `archived`, when it was archived. */
+  date: z.string().nullable(),
 })
 
 export type ReviewDocumentData = z.output<typeof reviewDocumentSchema>
