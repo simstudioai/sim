@@ -22,6 +22,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  not,
   notInArray,
   or,
   type SQL,
@@ -46,6 +47,7 @@ import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-r
 import { hasEmailService, sendEmail } from '@/lib/messaging/email/mailer'
 import { wasEmailDelivered } from '@/lib/messaging/email/results'
 import { type EmailPreferences, isUnsubscribedFrom } from '@/lib/messaging/email/unsubscribe'
+import { isWorkspaceCapabilityWithheld } from '@/lib/permission-groups/capability-assertions'
 import { getUsersWithPermissions } from '@/lib/workspaces/permissions/utils'
 
 const logger = createLogger('UnusedDocumentReview')
@@ -200,7 +202,6 @@ function newCandidateConditions(workspaceId: string, hours: number, trackingStar
 /** A workspace's documents awaiting an answer. */
 function awaitingConditions(workspaceId: string) {
   return [
-    eq(documentReview.workspaceId, workspaceId),
     isNull(documentReview.archivedAt),
     isNotNull(documentReview.requestedAt),
     eq(knowledgeBase.workspaceId, workspaceId),
@@ -251,10 +252,19 @@ interface RecipientDigest {
   documents: ReviewDocument[]
 }
 
+/** Of `userIds`, those whose permission group withholds the Knowledge Base in the workspace. */
+async function knowledgeWithheldUserIds(workspaceId: string, userIds: string[]) {
+  const withheld = await Promise.all(
+    userIds.map((userId) => isWorkspaceCapabilityWithheld(userId, workspaceId, 'knowledge.use'))
+  )
+  return userIds.filter((_, index) => withheld[index])
+}
+
 /**
  * Who in the workspace can be sent a digest and act on it: members whose effective role is write
- * or admin (an inherited organization admin included), who have an email address, are not
- * suspended, banned, or on the access-control block list, and take notification emails.
+ * or admin (an inherited organization admin included), whose permission group leaves them the
+ * Knowledge Base, who have an email address, are not suspended, banned, or on the access-control
+ * block list, and take notification emails.
  */
 async function loadReachableMembers(workspaceId: string): Promise<Map<string, DigestRecipient>> {
   const members = (await getUsersWithPermissions(workspaceId)).filter(
@@ -265,14 +275,15 @@ async function loadReachableMembers(workspaceId: string): Promise<Map<string, Di
   const reachable = new Map<string, DigestRecipient>()
   if (members.length === 0) return reachable
   const memberIds = members.map((member) => member.userId)
-  const [blockedIds, preferenceRows] = await Promise.all([
+  const [blockedIds, withheldIds, preferenceRows] = await Promise.all([
     getActivelyBannedUserIds(memberIds),
+    knowledgeWithheldUserIds(workspaceId, memberIds),
     db
       .select({ userId: settings.userId, emailPreferences: settings.emailPreferences })
       .from(settings)
       .where(inArray(settings.userId, memberIds)),
   ])
-  const blocked = new Set(blockedIds)
+  const blocked = new Set([...blockedIds, ...withheldIds])
   const preferencesById = new Map(
     preferenceRows.map((row) => [row.userId, row.emailPreferences as EmailPreferences | null])
   )
@@ -362,6 +373,12 @@ function digestWeekStart(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - day))
 }
 
+/** The review's knowledge base is in one of `workspaceIds`, wherever it was when the review began. */
+function reviewInWorkspaces(workspaceIds: string[]) {
+  if (workspaceIds.length === 0) return sql`false`
+  return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${documentReview.knowledgeBaseId} AND ${inArray(knowledgeBase.workspaceId, workspaceIds)})`
+}
+
 /**
  * Stops awaiting an answer for documents used since they were asked about, so a later digest
  * no longer lists them. The archive sweep would release them anyway, but only on day 30.
@@ -388,14 +405,7 @@ async function dropRequestsOutside(enabledWorkspaceIds: string[]): Promise<numbe
   const dropped = await db
     .update(documentReview)
     .set({ requestedAt: null })
-    .where(
-      and(
-        isNotNull(documentReview.requestedAt),
-        enabledWorkspaceIds.length > 0
-          ? notInArray(documentReview.workspaceId, enabledWorkspaceIds)
-          : undefined
-      )
-    )
+    .where(and(isNotNull(documentReview.requestedAt), not(reviewInWorkspaces(enabledWorkspaceIds))))
     .returning({ documentId: documentReview.documentId })
   return dropped.length
 }
@@ -485,7 +495,7 @@ async function archiveExpiredDocuments(
         and(
           isNotNull(documentReview.requestedAt),
           isNull(documentReview.archivedAt),
-          inArray(documentReview.workspaceId, enabledWorkspaceIds),
+          reviewInWorkspaces(enabledWorkspaceIds),
           sql`${documentReview.requestedAt} < now() - make_interval(days => ${UNUSED_DOCUMENT_ANSWER_DAYS})`
         )
       )
@@ -630,15 +640,21 @@ async function sendUnusedDocumentDigest(
   }
   if (!delivered) return
 
-  const newIds = digest.documents.filter((doc) => doc.requestedAt === null).map((doc) => doc.id)
-  if (newIds.length === 0) return
+  const newDocuments = digest.documents.filter((doc) => doc.requestedAt === null)
+  if (newDocuments.length === 0) return
   try {
     await db
       .insert(documentReview)
-      .values(newIds.map((documentId) => ({ documentId, workspaceId, requestedAt: plannedAt })))
+      .values(
+        newDocuments.map((doc) => ({
+          documentId: doc.id,
+          knowledgeBaseId: doc.knowledgeBaseId,
+          requestedAt: plannedAt,
+        }))
+      )
       .onConflictDoUpdate({
         target: documentReview.documentId,
-        set: { requestedAt: plannedAt, workspaceId },
+        set: { requestedAt: plannedAt },
         setWhere: and(isNull(documentReview.requestedAt), isNull(documentReview.archivedAt)),
       })
   } catch (error) {

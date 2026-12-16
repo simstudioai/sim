@@ -2668,7 +2668,7 @@ export const GENERATED_SCHEMA_TABLES = {
   meetingShare: ['meetingId', 'userId', 'createdAt'],
   meetingChat: ['meetingId', 'userId', 'chatId', 'createdAt'],
   documentLastUsed: ['documentId', 'lastUsedAt'],
-  documentReview: ['documentId', 'workspaceId', 'requestedAt', 'keptAt', 'archivedAt'],
+  documentReview: ['documentId', 'knowledgeBaseId', 'requestedAt', 'keptAt', 'archivedAt'],
   documentReviewDigest: ['workspaceId', 'userId', 'weekStart'],
   workspaceFileLastUsed: ['fileId', 'lastUsedAt'],
 } as const

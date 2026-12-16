@@ -14,7 +14,7 @@ const reviewDocumentSchema = z.object({
   filename: z.string(),
   knowledgeBaseId: z.string(),
   knowledgeBaseName: z.string(),
-  /** In `awaiting`, when it is archived without an answer; in `archived`, when it was archived. */
+  /** Awaiting: when it is archived without an answer. Archived: when it was archived. */
   date: z.string().nullable(),
 })
 
@@ -26,14 +26,29 @@ export const listDocumentReviewContract = defineRouteContract({
   params: documentReviewParamsSchema,
   response: {
     mode: 'json',
-    schema: z.object({
-      awaiting: z.array(reviewDocumentSchema),
-      archived: z.array(reviewDocumentSchema),
-    }),
+    schema: z.object({ awaiting: z.array(reviewDocumentSchema) }),
   },
 })
 
 export type DocumentReviewList = ContractJsonResponse<typeof listDocumentReviewContract>
+
+/** The documents the review archived, newest first; pass `nextCursor` back as `cursor`. */
+export const listArchivedDocumentReviewContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/workspaces/[id]/document-review/archived',
+  params: documentReviewParamsSchema,
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().min(1).max(512).optional(),
+  }),
+  response: {
+    mode: 'json',
+    schema: z.object({
+      documents: z.array(reviewDocumentSchema),
+      nextCursor: z.string().nullable(),
+    }),
+  },
+})
 
 const documentReviewBodySchema = z.object({
   documentIds: z

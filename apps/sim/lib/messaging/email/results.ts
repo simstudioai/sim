@@ -1,6 +1,10 @@
 import type { SendEmailResult } from '@/lib/messaging/email/types'
 
+/** Every result `sendEmail` reports as a success though nothing was handed to a provider. */
+const UNDELIVERED_IDS = new Set<string>()
+
 function undeliveredResult(id: string, message: string): SendEmailResult {
+  UNDELIVERED_IDS.add(id)
   return { success: true, message, data: { id } }
 }
 
@@ -21,8 +25,6 @@ export const SKIPPED_BANNED_RESULT = undeliveredResult(
   'skipped-banned',
   'Email skipped (recipient on access-control ban list)'
 )
-
-const UNDELIVERED_IDS = new Set(['skipped-unsubscribed', 'mock-email-id', 'skipped-banned'])
 
 /**
  * Whether a `sendEmail` result means the email was handed to a provider. A skipped or logged-only

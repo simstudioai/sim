@@ -18,6 +18,9 @@ import {
   member,
   organization,
   outboxEvent,
+  permissionGroup,
+  permissionGroupMember,
+  permissionGroupWorkspace,
   permissions,
   settings,
   user,
@@ -61,6 +64,7 @@ import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { SYSTEM_ACCESS_SCOPE } from '@/lib/knowledge/access/types'
 import {
   keepReviewedDocuments,
+  listArchivedReviewDocuments,
   listDocumentReview,
   removeReviewedDocuments,
   restoreReviewedDocuments,
@@ -71,7 +75,11 @@ import {
   unusedDocumentReviewOutboxHandlers,
 } from '@/lib/knowledge/documents/unused-review'
 import { UNUSED_DOCUMENT_DIGEST_EVENT } from '@/lib/knowledge/documents/unused-review-event'
-import { deleteKnowledgeBase, restoreKnowledgeBase } from '@/lib/knowledge/service'
+import {
+  deleteKnowledgeBase,
+  restoreKnowledgeBase,
+  updateKnowledgeBase,
+} from '@/lib/knowledge/service'
 import { POST as keepRoute } from '@/app/api/workspaces/[id]/document-review/keep/route'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -136,7 +144,7 @@ async function seedWorkspace(organizationId: string, members: Record<string, Rol
     id: knowledgeBaseId,
     userId: ownerId,
     workspaceId,
-    name: 'Uploads',
+    name: `Uploads ${knowledgeBaseId}`,
     chunkingConfig: { maxSize: 1024, minSize: 1, overlap: 20 },
   })
   return { workspaceId, knowledgeBaseId }
@@ -489,11 +497,11 @@ describe('unused document review', () => {
       input: answer(workspaceId, [adminRestores]),
     })
     expect(byAdmin.documentIds).toEqual([adminRestores])
-    const listed = await listDocumentReview.execute({
+    const archived = await listArchivedReviewDocuments.execute({
       principal: session(uploader),
-      input: { workspaceId },
+      input: { workspaceId, limit: 50 },
     })
-    expect(listed.archived).toEqual([])
+    expect(archived.data).toEqual([])
   })
 
   it('sends admins the documents of an uploader who left, reads only, or cannot be emailed', async () => {
@@ -795,5 +803,137 @@ describe('unused document review', () => {
 
     expect(digestsByRecipient().get(uploader)).toContain(`unused-${newer}`)
     expect((await reviewOf(newer))?.requestedAt).toBeInstanceOf(Date)
+  })
+  it('takes reviews along when a knowledge base moves, under the destination policy', async () => {
+    const uploader = await seedUser()
+    const source = await seedWorkspace(organizationOn, { [uploader]: 'admin' })
+    const destination = await seedWorkspace(organizationOn, { [uploader]: 'admin' })
+    const pending = await seedDocument(source.knowledgeBaseId, { uploadedBy: uploader })
+    const removed = await seedDocument(source.knowledgeBaseId, { uploadedBy: uploader })
+    await runWeek()
+    await removeReviewedDocuments.execute({
+      principal: session(uploader),
+      input: answer(source.workspaceId, [removed]),
+    })
+    await backdateRequest(pending, 31)
+    await db
+      .update(organization)
+      .set({
+        dataRetentionSettings: {
+          unusedDocumentReviewHours: WEEK_HOURS,
+          retentionOverrides: [
+            { workspaceId: destination.workspaceId, unusedDocumentReviewHours: null },
+          ],
+        },
+      })
+      .where(eq(organization.id, organizationOn))
+
+    try {
+      await updateKnowledgeBase(
+        source.knowledgeBaseId,
+        { workspaceId: destination.workspaceId },
+        'fixture',
+        { actorUserId: uploader }
+      )
+      await runWeek()
+
+      expect(await archivedAtOf(pending)).toBeNull()
+      expect((await reviewOf(pending))?.requestedAt).toBeNull()
+      const inSource = await listArchivedReviewDocuments.execute({
+        principal: session(uploader),
+        input: { workspaceId: source.workspaceId, limit: 50 },
+      })
+      expect(inSource.data).toEqual([])
+      const inDestination = await listArchivedReviewDocuments.execute({
+        principal: session(uploader),
+        input: { workspaceId: destination.workspaceId, limit: 50 },
+      })
+      expect(inDestination.data.map((doc) => doc.id)).toEqual([removed])
+      const restored = await restoreReviewedDocuments.execute({
+        principal: session(uploader),
+        input: answer(destination.workspaceId, [removed]),
+      })
+      expect(restored.documentIds).toEqual([removed])
+    } finally {
+      await db
+        .update(organization)
+        .set({ dataRetentionSettings: { unusedDocumentReviewHours: WEEK_HOURS } })
+        .where(eq(organization.id, organizationOn))
+    }
+  })
+
+  it('leaves out everyone whose permission group withholds the Knowledge Base', async () => {
+    const admin = await seedUser()
+    const withheldAdmin = await seedUser()
+    const withheldUploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [admin]: 'admin',
+      [withheldAdmin]: 'admin',
+      [withheldUploader]: 'write',
+    })
+    const groupId = generateId()
+    await db.insert(permissionGroup).values({
+      id: groupId,
+      organizationId: organizationOn,
+      createdBy: admin,
+      name: `No knowledge ${groupId}`,
+      config: { hideKnowledgeBaseTab: true },
+      membershipMode: 'explicit',
+    })
+    await db.insert(permissionGroupWorkspace).values({
+      id: generateId(),
+      permissionGroupId: groupId,
+      workspaceId,
+      organizationId: organizationOn,
+    })
+    await db.insert(permissionGroupMember).values(
+      [withheldAdmin, withheldUploader].map((userId) => ({
+        id: generateId(),
+        permissionGroupId: groupId,
+        organizationId: organizationOn,
+        userId,
+      }))
+    )
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: withheldUploader })
+
+    try {
+      await runWeek()
+
+      const digests = digestsByRecipient()
+      expect(digests.get(admin)).toContain(`unused-${doc}`)
+      expect(digests.get(withheldAdmin)).toBeUndefined()
+      expect(digests.get(withheldUploader)).toBeUndefined()
+    } finally {
+      await db.delete(permissionGroup).where(eq(permissionGroup.id, groupId))
+    }
+  })
+
+  it('pages through archived documents, newest first', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const docs = await seedDocuments(knowledgeBaseId, 3, { uploadedBy: uploader, ageDays: 30 })
+    await runWeek()
+    for (const id of docs) {
+      await removeReviewedDocuments.execute({
+        principal: session(uploader),
+        input: answer(workspaceId, [id]),
+      })
+    }
+
+    const first = await listArchivedReviewDocuments.execute({
+      principal: session(uploader),
+      input: { workspaceId, limit: 2 },
+    })
+    expect(first.data).toHaveLength(2)
+    expect(first.nextCursorKeys).not.toBeNull()
+    const second = await listArchivedReviewDocuments.execute({
+      principal: session(uploader),
+      input: { workspaceId, limit: 2, cursorKeys: first.nextCursorKeys ?? undefined },
+    })
+    expect(second.data).toHaveLength(1)
+    expect(second.nextCursorKeys).toBeNull()
+    expect([...first.data, ...second.data].map((doc) => doc.id).sort()).toEqual([...docs].sort())
   })
 })

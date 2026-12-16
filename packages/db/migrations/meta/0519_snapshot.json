@@ -1,5 +1,5 @@
 {
-  "id": "58547fd7-b100-4560-9138-d65d5a53dac4",
+  "id": "955b1242-d7c6-488e-94ab-bf15cc394e99",
   "prevId": "326c43db-21f6-42b6-bb25-8d062e5c7da9",
   "version": "7",
   "dialect": "postgresql",
@@ -8949,8 +8949,8 @@
           "primaryKey": true,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
+        "knowledge_base_id": {
+          "name": "knowledge_base_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -8991,17 +8991,23 @@
           "method": "btree",
           "with": {}
         },
-        "document_review_workspace_idx": {
-          "name": "document_review_workspace_idx",
+        "document_review_kb_archived_idx": {
+          "name": "document_review_kb_archived_idx",
           "columns": [
             {
-              "expression": "workspace_id",
+              "expression": "knowledge_base_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
               "expression": "archived_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9027,12 +9033,12 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "document_review_workspace_id_workspace_id_fk": {
-          "name": "document_review_workspace_id_workspace_id_fk",
+        "document_review_knowledge_base_id_knowledge_base_id_fk": {
+          "name": "document_review_knowledge_base_id_knowledge_base_id_fk",
           "tableFrom": "document_review",
-          "tableTo": "workspace",
+          "tableTo": "knowledge_base",
           "columnsFrom": [
-            "workspace_id"
+            "knowledge_base_id"
           ],
           "columnsTo": [
             "id"

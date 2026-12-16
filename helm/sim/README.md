@@ -332,7 +332,7 @@ When `autoscaling.enabled=true`, the chart omits `spec.replicas` from the Deploy
 
 ## Upgrading to 1.25.x
 
-Covers 1.25.0–1.25.24; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
+Covers 1.25.0–1.25.25; 1.24.2 is the previous published chart. Notes for older charts are in [CHANGELOG.md](CHANGELOG.md). Check the first three items; every other value from 1.24.2 keeps working, and you can delete the ones this release made redundant.
 
 * **`app.env.ENCRYPTION_KEY` and `API_ENCRYPTION_KEY` must be exactly 64 hex characters**, or the render fails. A key in any other format never encrypted anything, because every encryption with it failed, so replace it with the output of `openssl rand -hex 32`.
 * **`app.env.INTERNAL_API_SECRET` must be at least 32 characters when realtime is enabled**, or the render fails. Realtime already refused to start with a shorter one.
@@ -355,6 +355,7 @@ Covers 1.25.0–1.25.24; 1.24.2 is the previous published chart. Notes for older
 * **`copilot.server.podDisruptionBudget` defaults to `maxUnavailable: 1`** (1.25.14). The old `minAvailable: 1` blocked every node drain at one replica, and also overrode a `maxUnavailable` you set. Set `minAvailable` yourself to keep the old budget.
 * **More values fail at render instead of at pod start** (1.25.14): `externalSecrets.enabled` with the bundled PostgreSQL or `externalDatabase` but no `externalSecrets.remoteRefs.postgresql.password` / `externalDatabase.password` and no `existingSecret`. If you created the `<release>-postgresql-secret` or `<release>-external-db-secret` Secret yourself under External Secrets, point `postgresql.auth.existingSecret` or `externalDatabase.existingSecret` at it.
 * **`copilot.postgresql.auth.password` may contain any character** (1.25.24). The chart percent-encodes it in the Mothership's `DATABASE_URL`; 1.25.14–1.25.23 refused `@ / : ? # % [ ]` and whitespace. A password made only of letters, digits and `- _ . ~` renders exactly as before.
+* **A new `unusedDocumentReview` CronJob** (1.25.25) calls `/api/cron/unused-document-review` daily. It changes nothing until an organization turns on the unused document review in its data retention settings.
 * **NetworkPolicy admits the Ingress controller when only `ingressInternal` is enabled** (1.25.14). Before, the internal Ingress could not reach the app or realtime with `networkPolicy.enabled`.
 * **Twelve scheduled jobs wait as long as their Compose counterparts** (1.25.14): connector syncs, `cleanup-oauth-tokens`, `cleanup-activity-history`, `renew-subscriptions`, `billing-cycle-close`, `reconcile-inbox-entitlement`, and `reconcile-billing-seats` 120 seconds; `run-data-drains`, `scim-reconcile`, and `cleanup-sandbox-images` 300 seconds. They were cut off at 60.
 * **The Mothership's PostgreSQL and migrations Job honor the top-level `tolerations` and `affinity`** (1.25.14), like the other workloads. If you set them, its PostgreSQL pod restarts once; make sure the affinity still admits the zone of its `ReadWriteOnce` volume, or the pod stays Pending.

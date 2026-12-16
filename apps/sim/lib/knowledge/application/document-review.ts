@@ -2,7 +2,15 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { type Principal, requirePrincipalSubjectUserId } from '@sim/auth/principal'
 import { db } from '@sim/db'
 import { document, documentReview, knowledgeBase } from '@sim/db/schema'
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
+import {
+  type CursorKey,
+  keysetOrderBy,
+  keysetPage,
+  resumeKeyset,
+  textKey,
+  timestampKey,
+} from '@/lib/api/list-query'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { defineWorkspaceOperation } from '@/lib/core/application/workspace-operation'
 import type { DbOrTx } from '@/lib/db/types'
@@ -15,9 +23,6 @@ import {
 } from '@/lib/knowledge/documents/unused-review'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { getUserEntityPermissions } from '@/lib/workspaces/permissions/utils'
-
-/** Archived documents the review page lists, newest first. */
-const ARCHIVED_LIST_LIMIT = 1_000
 
 /**
  * Answering the unused document review. Signed-in people only: the review is answered on its
@@ -100,49 +105,81 @@ function auditEntries(
   }
 }
 
-/**
- * The documents awaiting the caller's answer, with when each is archived, and those the review
- * archived that they may restore, with when it archived them.
- */
+/** The documents awaiting the caller's answer, with when each is archived without one. */
 export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
   operation: documentReviewOperations.list,
   resolveContext,
   authorizationOptions: {},
   async execute({ context, principal }) {
     const uploader = await answerableUploader(principal, context.workspaceId)
-    const [awaiting, archived] = await Promise.all([
-      listAwaitingDocuments(
-        context.workspaceId,
-        uploader ? eq(document.uploadedBy, uploader) : undefined
-      ),
-      db
-        .select({ ...reviewDocumentColumns, archivedAt: documentReview.archivedAt })
-        .from(documentReview)
-        .innerJoin(document, eq(document.id, documentReview.documentId))
-        .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
-        .where(
-          and(
-            eq(documentReview.workspaceId, context.workspaceId),
-            isNotNull(documentReview.archivedAt),
-            eq(knowledgeBase.workspaceId, context.workspaceId),
-            uploader ? eq(document.uploadedBy, uploader) : undefined,
-            isNotNull(document.archivedAt),
-            isNull(document.deletedAt),
-            isNull(knowledgeBase.deletedAt)
-          )
-        )
-        .orderBy(desc(documentReview.archivedAt), desc(document.id))
-        .limit(ARCHIVED_LIST_LIMIT),
-    ])
+    const awaiting = await listAwaitingDocuments(
+      context.workspaceId,
+      uploader ? eq(document.uploadedBy, uploader) : undefined
+    )
     return {
       awaiting: awaiting.map((doc) => ({
         ...doc,
         date: doc.requestedAt ? archiveDateFor(doc.requestedAt) : null,
       })),
-      archived: archived.map((doc) => ({ ...doc, date: doc.archivedAt })),
     }
   },
 })
+
+interface ArchivedListInput extends WorkspaceInput {
+  limit: number
+  cursorKeys?: CursorKey[]
+}
+
+const resolveArchivedListContext = ({ input }: { input: ArchivedListInput }) =>
+  resolveActiveWorkspaceApplicationContext(input.workspaceId)
+
+type ArchivedRow = { id: string; date: Date | null }
+
+/** Newest archive first, then document id. */
+const ARCHIVED_KEYS = [
+  timestampKey<ArchivedRow>(documentReview.archivedAt, (row) => row.date ?? new Date(0)),
+  textKey<ArchivedRow>(documentReview.documentId, (row) => row.id),
+]
+
+/** One page of the documents the review archived that the caller may restore, newest first. */
+export const listArchivedReviewDocuments = defineAuthorizedWorkspaceUseCase({
+  operation: documentReviewOperations.list,
+  resolveContext: resolveArchivedListContext,
+  authorizationOptions: {},
+  async execute({ context, input, principal }) {
+    const uploader = await answerableUploader(principal, context.workspaceId)
+    const rows = await db
+      .select({ ...reviewDocumentColumns, date: documentReview.archivedAt })
+      .from(knowledgeBase)
+      .innerJoin(documentReview, eq(documentReview.knowledgeBaseId, knowledgeBase.id))
+      .innerJoin(document, eq(document.id, documentReview.documentId))
+      .where(
+        and(
+          eq(knowledgeBase.workspaceId, context.workspaceId),
+          isNull(knowledgeBase.deletedAt),
+          isNotNull(documentReview.archivedAt),
+          uploader ? eq(document.uploadedBy, uploader) : undefined,
+          isNotNull(document.archivedAt),
+          isNull(document.deletedAt),
+          resumeKeyset(ARCHIVED_KEYS, input.cursorKeys, 'desc')
+        )
+      )
+      .orderBy(...keysetOrderBy(ARCHIVED_KEYS, 'desc'))
+      .limit(input.limit + 1)
+    return keysetPage(ARCHIVED_KEYS, rows, input.limit)
+  },
+})
+
+/** Narrows a review update to reviews whose knowledge base is now in `workspaceId`. */
+function reviewInWorkspace(workspaceId: string) {
+  return inArray(
+    documentReview.knowledgeBaseId,
+    db
+      .select({ id: knowledgeBase.id })
+      .from(knowledgeBase)
+      .where(eq(knowledgeBase.workspaceId, workspaceId))
+  )
+}
 
 /** Keep: stops awaiting an answer and restarts the unused period from now. */
 export const keepReviewedDocuments = defineAuthorizedWorkspaceUseCase({
@@ -159,7 +196,7 @@ export const keepReviewedDocuments = defineAuthorizedWorkspaceUseCase({
       .where(
         and(
           inArray(documentReview.documentId, ids),
-          eq(documentReview.workspaceId, context.workspaceId),
+          reviewInWorkspace(context.workspaceId),
           isNotNull(documentReview.requestedAt),
           isNull(documentReview.archivedAt)
         )
@@ -203,7 +240,7 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
         .where(
           and(
             inArray(documentReview.documentId, ids),
-            eq(documentReview.workspaceId, context.workspaceId),
+            reviewInWorkspace(context.workspaceId),
             isNotNull(documentReview.archivedAt)
           )
         )

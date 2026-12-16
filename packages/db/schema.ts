@@ -10894,7 +10894,8 @@ export const documentLastUsed = pgTable('document_last_used', {
 /**
  * The unused document review of an uploaded knowledge base document (`lib/knowledge/documents/
  * unused-review`). A side table, so asking, keeping and answering never rewrite the wide `document`
- * row; only an archive does. `workspace_id` is the base's workspace when the row was written.
+ * row; only an archive does. Keyed to the document's base, never its workspace: a base moved to
+ * another workspace takes its reviews with it, and that workspace's policy then applies.
  */
 export const documentReview = pgTable(
   'document_review',
@@ -10902,16 +10903,16 @@ export const documentReview = pgTable(
     documentId: text('document_id')
       .primaryKey()
       .references(() => document.id, { onDelete: 'cascade' }),
-    workspaceId: text('workspace_id')
+    knowledgeBaseId: text('knowledge_base_id')
       .notNull()
-      .references(() => workspace.id, { onDelete: 'cascade' }),
+      .references(() => knowledgeBase.id, { onDelete: 'cascade' }),
     /** When a digest first asked about the document; null when no answer is awaited. */
     requestedAt: timestamp('requested_at', { withTimezone: true }),
     /** When someone last chose Keep or restored it; the unused period counts from here. */
     keptAt: timestamp('kept_at', { withTimezone: true }),
     /**
-     * Equal to `document.archived_at` while the review archived the document. Restoring the
-     * document's knowledge base or workspace leaves such a document archived.
+     * Set while the review keeps the document archived. Restoring the document's knowledge base
+     * leaves such a document archived.
      */
     archivedAt: timestamp('archived_at', { withTimezone: true }),
   },
@@ -10920,8 +10921,12 @@ export const documentReview = pgTable(
     requestedAtIdx: index('document_review_requested_at_idx')
       .on(table.requestedAt)
       .where(sql`${table.requestedAt} IS NOT NULL`),
-    /** The review page: a workspace's awaiting and archived documents. */
-    workspaceIdx: index('document_review_workspace_idx').on(table.workspaceId, table.archivedAt),
+    /** The review page: a base's archived documents, newest first. */
+    knowledgeBaseArchivedIdx: index('document_review_kb_archived_idx').on(
+      table.knowledgeBaseId,
+      table.archivedAt,
+      table.documentId
+    ),
   })
 )
 

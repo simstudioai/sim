@@ -1,4 +1,5 @@
 import { listDocumentReviewContract } from '@/lib/api/contracts/knowledge/document-review'
+import { presentReviewDocument } from '@/lib/api/server/document-review-presenters'
 import {
   defineInternalJsonRoute,
   internalOrchestrationErrorPolicy,
@@ -18,14 +19,5 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalOrchestrationErrorPolicy,
   mapInput: ({ params }) => ({ workspaceId: params.id }),
   useCase: listDocumentReview,
-  present: ({ awaiting, archived }) => {
-    const toWire = (doc: (typeof awaiting)[number] | (typeof archived)[number]) => ({
-      id: doc.id,
-      filename: doc.filename,
-      knowledgeBaseId: doc.knowledgeBaseId,
-      knowledgeBaseName: doc.knowledgeBaseName,
-      date: doc.date?.toISOString() ?? null,
-    })
-    return { awaiting: awaiting.map(toWire), archived: archived.map(toWire) }
-  },
+  present: ({ awaiting }) => ({ awaiting: awaiting.map(presentReviewDocument) }),
 })

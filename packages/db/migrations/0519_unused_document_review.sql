@@ -1,5 +1,6 @@
--- The unused document review (SIM-1253): each uploaded document's review state, the weekly digest
--- claims, and an index over a base's live uploaded documents for the candidate scan.
+-- The unused document review (SIM-1253): each uploaded document's review state, keyed to its
+-- knowledge base so a base moved between workspaces keeps it, the weekly digest claims, and an index
+-- over a base's live uploaded documents for the candidate scan.
 --
 -- Replay-safety: the document index build is CONCURRENTLY, below an embedded COMMIT, and a failure
 -- there replays the whole file from the top, so everything above it is idempotent. A failed
@@ -7,7 +8,7 @@
 -- that one aside to be dropped, so a valid index built by an earlier attempt is kept as is.
 CREATE TABLE IF NOT EXISTS "document_review" (
 	"document_id" text PRIMARY KEY NOT NULL,
-	"workspace_id" text NOT NULL,
+	"knowledge_base_id" text NOT NULL,
 	"requested_at" timestamp with time zone,
 	"kept_at" timestamp with time zone,
 	"archived_at" timestamp with time zone
@@ -26,7 +27,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 --> statement-breakpoint
 DO $$ BEGIN
-  ALTER TABLE "document_review" ADD CONSTRAINT "document_review_workspace_id_workspace_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspace"("id") ON DELETE cascade ON UPDATE no action;
+  ALTER TABLE "document_review" ADD CONSTRAINT "document_review_knowledge_base_id_knowledge_base_id_fk" FOREIGN KEY ("knowledge_base_id") REFERENCES "public"."knowledge_base"("id") ON DELETE cascade ON UPDATE no action;
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 --> statement-breakpoint
@@ -41,7 +42,7 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "document_review_requested_at_idx" ON "document_review" USING btree ("requested_at") WHERE "document_review"."requested_at" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX IF NOT EXISTS "document_review_workspace_idx" ON "document_review" USING btree ("workspace_id","archived_at");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "document_review_kb_archived_idx" ON "document_review" USING btree ("knowledge_base_id","archived_at","document_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "document_review_digest_user_idx" ON "document_review_digest" USING btree ("user_id");--> statement-breakpoint
 -- migration-safe: one partial index built concurrently on document; additive, and the deployed app neither reads nor depends on it.
 DO $$

@@ -1,12 +1,17 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
 import { Database } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import type { ReviewDocumentData } from '@/lib/api/contracts/knowledge/document-review'
 import { Resource } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import DocumentReviewLoading from '@/app/workspace/[workspaceId]/knowledge/review/loading'
-import { SettingsEmptyState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import {
+  SettingsEmptyState,
+  SettingsQueryErrorState,
+} from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
+import { SettingsListPagination } from '@/app/workspace/[workspaceId]/settings/components/settings-list-pagination'
 import {
   RESOURCE_LIST_STACK,
   SettingsResourceRow,
@@ -15,6 +20,7 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import {
   type DocumentReviewAnswer,
   useAnswerDocumentReview,
+  useArchivedDocumentReview,
   useDocumentReview,
 } from '@/hooks/queries/kb/document-review'
 
@@ -27,40 +33,48 @@ interface DocumentReviewProps {
  * archived. Each person sees what they uploaded; a workspace admin sees every document.
  */
 export function DocumentReview({ workspaceId }: DocumentReviewProps) {
-  const query = useDocumentReview(workspaceId)
+  const awaiting = useDocumentReview(workspaceId)
+  const archived = useArchivedDocumentReview(workspaceId)
 
-  if (query.isPending) return <DocumentReviewLoading />
+  if (awaiting.isPending || archived.isPending) return <DocumentReviewLoading />
+  const archivedDocuments = archived.data?.pages.flatMap((page) => page.documents) ?? []
 
   return (
     <Resource>
       <Resource.Header icon={Database} title='Unused documents' />
       <div className='min-h-0 flex-1 overflow-y-auto py-6'>
         <div className='mx-auto flex max-w-[960px] flex-col gap-8 px-8'>
-          {query.error && !query.data ? (
-            <div role='alert' className='flex flex-col items-center gap-3 p-6'>
-              <p className='text-[var(--text-error)] text-small'>{query.error.message}</p>
-              <Chip onClick={() => query.refetch()}>Retry</Chip>
-            </div>
-          ) : (
-            <>
-              <ReviewSection
-                title='Awaiting review'
-                emptyLabel='Nothing is awaiting review'
-                dateLabel='Archives {date} without an answer'
-                workspaceId={workspaceId}
-                documents={query.data.awaiting}
-                answers={['keep', 'remove']}
-              />
-              <ReviewSection
-                title='Archived'
-                emptyLabel='No archived documents'
-                dateLabel='Archived {date}'
-                workspaceId={workspaceId}
-                documents={query.data.archived}
-                answers={['restore']}
-              />
-            </>
-          )}
+          <ReviewSection
+            title='Awaiting review'
+            emptyLabel='Nothing is awaiting review'
+            dateLabel='Archives {date} without an answer'
+            workspaceId={workspaceId}
+            documents={awaiting.data?.awaiting ?? []}
+            answers={['keep', 'remove']}
+            error={awaiting.error}
+            isRetrying={awaiting.isFetching}
+            onRetry={() => awaiting.refetch()}
+          />
+          <ReviewSection
+            title='Archived'
+            emptyLabel='No archived documents'
+            dateLabel='Archived {date}'
+            workspaceId={workspaceId}
+            documents={archivedDocuments}
+            answers={['restore']}
+            error={archived.isFetchNextPageError ? null : archived.error}
+            isRetrying={archived.isFetching}
+            onRetry={() => archived.refetch()}
+          >
+            <SettingsListPagination
+              hasNextPage={archived.hasNextPage}
+              isFetchingNextPage={archived.isFetchingNextPage}
+              isFetchNextPageError={archived.isFetchNextPageError}
+              error={archived.error}
+              fetchNextPage={archived.fetchNextPage}
+              fallback='Could not load more archived documents'
+            />
+          </ReviewSection>
         </div>
       </div>
     </Resource>
@@ -81,6 +95,12 @@ interface ReviewSectionProps {
   workspaceId: string
   documents: ReviewDocumentData[]
   answers: DocumentReviewAnswer[]
+  /** The list's last load failed; shown above any rows still cached from an earlier load. */
+  error: Error | null
+  isRetrying: boolean
+  onRetry: () => void
+  /** Below the rows, e.g. a control loading the next page. */
+  children?: ReactNode
 }
 
 function ReviewSection({
@@ -90,11 +110,24 @@ function ReviewSection({
   workspaceId,
   documents,
   answers,
+  error,
+  isRetrying,
+  onRetry,
+  children,
 }: ReviewSectionProps) {
   return (
     <SettingsSection label={title}>
+      {error && (
+        <SettingsQueryErrorState
+          variant='inline'
+          error={error}
+          fallback={`Could not load ${title.toLowerCase()}`}
+          isRetrying={isRetrying}
+          onRetry={onRetry}
+        />
+      )}
       {documents.length === 0 ? (
-        <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
+        !error && <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>
           {documents.map((doc) => (
@@ -108,6 +141,7 @@ function ReviewSection({
           ))}
         </div>
       )}
+      {children}
     </SettingsSection>
   )
 }

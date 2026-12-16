@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
   type DocumentReviewList,
   keepReviewedDocumentsContract,
+  listArchivedDocumentReviewContract,
   listDocumentReviewContract,
   removeReviewedDocumentsContract,
   restoreReviewedDocumentsContract,
@@ -12,7 +13,10 @@ import { knowledgeKeys } from '@/hooks/queries/utils/knowledge-keys'
 const documentReviewKeys = {
   all: ['document-review'] as const,
   lists: () => [...documentReviewKeys.all, 'list'] as const,
-  list: (workspaceId: string) => [...documentReviewKeys.lists(), workspaceId] as const,
+  awaiting: (workspaceId: string) =>
+    [...documentReviewKeys.lists(), workspaceId, 'awaiting'] as const,
+  archived: (workspaceId: string) =>
+    [...documentReviewKeys.lists(), workspaceId, 'archived'] as const,
 }
 
 const DOCUMENT_REVIEW_STALE_TIME = 60 * 1000
@@ -24,11 +28,27 @@ async function fetchDocumentReview(
   return requestJson(listDocumentReviewContract, { params: { id: workspaceId }, signal })
 }
 
-/** The documents awaiting the viewer's answer, and those the review archived. */
+/** The documents awaiting the viewer's answer. */
 export function useDocumentReview(workspaceId: string) {
   return useQuery({
-    queryKey: documentReviewKeys.list(workspaceId),
+    queryKey: documentReviewKeys.awaiting(workspaceId),
     queryFn: ({ signal }) => fetchDocumentReview(workspaceId, signal),
+    staleTime: DOCUMENT_REVIEW_STALE_TIME,
+  })
+}
+
+/** The documents the review archived that the viewer may restore, a page at a time. */
+export function useArchivedDocumentReview(workspaceId: string) {
+  return useInfiniteQuery({
+    queryKey: documentReviewKeys.archived(workspaceId),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(listArchivedDocumentReviewContract, {
+        params: { id: workspaceId },
+        query: pageParam ? { cursor: pageParam } : {},
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     staleTime: DOCUMENT_REVIEW_STALE_TIME,
   })
 }
@@ -59,12 +79,20 @@ export function useAnswerDocumentReview() {
       }),
     onSuccess: async (_data, { workspaceId, knowledgeBaseId, answer }) => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: documentReviewKeys.list(workspaceId) }),
+        ...(answer === 'restore'
+          ? []
+          : [
+              queryClient.invalidateQueries({ queryKey: documentReviewKeys.awaiting(workspaceId) }),
+            ]),
         ...(answer === 'keep'
           ? []
           : [
+              queryClient.invalidateQueries({ queryKey: documentReviewKeys.archived(workspaceId) }),
               queryClient.invalidateQueries({
                 queryKey: knowledgeKeys.documentLists(knowledgeBaseId),
+              }),
+              queryClient.invalidateQueries({
+                queryKey: knowledgeKeys.documentDetails(knowledgeBaseId),
               }),
               queryClient.invalidateQueries({
                 queryKey: knowledgeKeys.detail(knowledgeBaseId),
