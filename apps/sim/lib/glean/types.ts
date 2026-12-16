@@ -214,11 +214,13 @@ export interface GleanMemoryItem extends GleanItemFields {
 export interface GleanGoLinkItem extends GleanItemFields {
   kind: 'go_link'
   alias: string
-  destinationUrl: string
+  /** Where it leads or, with a template, where it leads when no value is given. */
+  destinationUrl?: string
   urlTemplate?: string
   description?: string
   unlisted: boolean
-  createdBy?: GleanOwner
+  /** Whether anyone in the company may change it, rather than its owner and people they chose. */
+  editableByEveryone: boolean
 }
 
 export type GleanProjectEntry =

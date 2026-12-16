@@ -51,6 +51,11 @@ export const GLEAN_SKIP_REASONS = [
 
 export type GleanSkipReason = (typeof GLEAN_SKIP_REASONS)[number]
 
+/** The ones the person can put right, so that trying the item again may do better. */
+export const GLEAN_FIXABLE_SKIP_REASONS = [
+  'name_conflict',
+] as const satisfies readonly GleanSkipReason[]
+
 /** Why an item has to wait for a later run. */
 export const GLEAN_WAIT_REASONS = [
   'rate_limited',
@@ -104,6 +109,10 @@ export const GLEAN_IMPORT_NOTES = [
   'layout_lost',
   /** It links to pages that only open while the person has Glean. */
   'glean_links',
+  /** Where a variable link leads without a value was left out, since Sim does not allow it. */
+  'default_left_out',
+  /** The description was longer than Sim keeps, so its end was cut off. */
+  'description_cut',
 ] as const
 
 export type GleanImportNote = (typeof GLEAN_IMPORT_NOTES)[number]

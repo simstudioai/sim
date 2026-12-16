@@ -18,6 +18,7 @@ import {
   itemFailed,
   itemHasObject,
   itemLive,
+  itemMayBeRetried,
   itemPending,
   itemRetryable,
   itemUpToDate,
@@ -141,23 +142,35 @@ export async function readLatestRun(importId: string): Promise<GleanImportRunRow
   return row ?? null
 }
 
-/** The failed items a retry is for: the named ones, or all that may do better now. */
+const isTicked = and(eq(sourceImportItem.selected, true), itemLive)
+
+/**
+ * Not brought at the last attempt, for whatever reason. An admin who confirms one again has seen it
+ * listed, and what kept it out may be gone: nobody else would have it tried again.
+ */
+const itemLeftOut = or(inArray(sourceImportItem.status, ['skipped', 'failed']), itemMayBeRetried)
+
+/** The items a retry is for: the named ones, or all that may do better now. */
 const toRetry = (itemIds: string[] | undefined) =>
   itemIds
-    ? and(inArray(sourceImportItem.id, itemIds), eq(sourceImportItem.selected, true), itemFailed)
+    ? and(
+        inArray(sourceImportItem.id, itemIds),
+        eq(sourceImportItem.selected, true),
+        itemMayBeRetried
+      )
     : itemRetryable
 
-/** Makes failed items due again. */
-async function reopenFailed(
+/** Makes these items due again at the version that was already dealt with. */
+async function reopen(
   tx: DbTransaction,
   importId: string,
-  itemIds: string[] | undefined,
+  wanted: SQL | undefined,
   now: Date
 ): Promise<void> {
   await tx
     .update(sourceImportItem)
     .set({ handledVersionKey: null, attempts: 0, updatedAt: now })
-    .where(and(eq(sourceImportItem.importId, importId), toRetry(itemIds)))
+    .where(and(eq(sourceImportItem.importId, importId), wanted))
 }
 
 /**
@@ -195,11 +208,12 @@ export function itemStillDue(held: GleanRunLease): SQL | undefined {
 }
 
 /**
- * What is recorded of an item Glean no longer has. The organization's forgets whose it was and
- * where it led: it may only have been hidden, and other admins read the record. Its title stays.
+ * What is recorded of an item Glean no longer has. The organization's forgets whose it was and all
+ * of where it led: it may only have been hidden, and other admins read the record. Its title stays.
  */
 export function goneValues({ person }: GleanRunLease, now: Date) {
-  const hidden = person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null } : {}
+  const hidden =
+    person.scope === 'organization' ? { ownerEmail: null, sourceUrl: null, previewNotes: [] } : {}
   return { ...hidden, goneAt: now, updatedAt: now }
 }
 
@@ -328,7 +342,8 @@ export async function startRun(
     if (unfinished) return { run: unfinished, started: false }
     if (listing !== undefined) await requireLastListing(tx, row.id, listing)
     await tickItems(tx, row.id, items, now)
-    if (trigger === 'retry') await reopenFailed(tx, row.id, itemIds, now)
+    if (trigger === 'retry') await reopen(tx, row.id, toRetry(itemIds), now)
+    else if (confirms) await reopen(tx, row.id, and(isTicked, itemLeftOut), now)
     if (trigger === 'scheduled') {
       /** Moved on before the run, so that one which fails cannot come due again at once. */
       await tx
@@ -349,8 +364,7 @@ export async function startRun(
       })
       .returning()
     if (confirms) {
-      const ticked = and(eq(sourceImportItem.selected, true), itemLive)
-      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : ticked)
+      await confirmItems(tx, run, trigger === 'retry' ? toRetry(itemIds) : isTicked)
     }
     return { run, started: true }
   })
@@ -524,7 +538,7 @@ async function countRun(
       found: sql<number>`count(*)::int`,
       selected: tally(
         held.person.scope === 'organization'
-          ? isConfirmed(held)
+          ? and(isConfirmed(held), or(settled, itemStillDue(held)))
           : eq(sourceImportItem.selected, true)
       ),
       imported: tally(and(settled, itemUpToDate)),

@@ -3,6 +3,7 @@ import type {
   GleanImportItem,
   GleanImportRun,
   GleanImportSettings,
+  GleanOrganizationRun,
 } from '@/lib/api/contracts/glean-import'
 import {
   internalOrchestrationErrorPolicy,
@@ -65,6 +66,7 @@ export function presentItem(row: ItemRow): GleanImportItem {
     status: row.status,
     gone: row.goneAt !== null,
     failed: row.failed,
+    retryable: row.retryable,
     reason: row.reason as GleanImportItem['reason'],
     detail: row.detail,
     previewNotes: row.previewNotes,
@@ -106,5 +108,33 @@ export function presentAdoptionMember(row: GleanAdoptionMember): GleanImportAdop
     failedCount: row.failedCount,
     keepImporting: row.keepImporting,
     lastRemindedAt: iso(row.lastRemindedAt),
+  }
+}
+
+/** A run of the organization's import, with who started it. */
+export function presentOrganizationRun({
+  run,
+  startedBy,
+}: {
+  run: GleanImportRunRow
+  startedBy: { userId: string; name: string } | null
+}): GleanOrganizationRun {
+  const isListing = run.trigger === 'preview'
+  const sections = isListing ? [] : Object.values(readCounts(run.counts))
+  const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
+  return {
+    id: run.id,
+    action: isListing ? 'listing' : 'import',
+    status: run.status,
+    error: run.error as GleanOrganizationRun['error'],
+    startedBy,
+    total: sum(sections.map(({ selected }) => selected)),
+    done: sum(
+      sections.map(
+        ({ imported, skipped, waiting, failed }) => imported + skipped + waiting + failed
+      )
+    ),
+    createdAt: run.createdAt.toISOString(),
+    completedAt: iso(run.completedAt),
   }
 }

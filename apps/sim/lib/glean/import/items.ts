@@ -6,7 +6,7 @@ import { sanitizeForJsonb, truncateAtCodePoint } from '@sim/utils/string'
 import { and, asc, eq, gt, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
-import { itemFailed } from '@/lib/glean/import/conditions'
+import { itemMayBeRetried } from '@/lib/glean/import/conditions'
 import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kinds'
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
@@ -51,7 +51,7 @@ export function readQueue(
         itemDue(held),
         gt(sourceImportItem.id, afterId),
         sql`${sourceImportItem.settledRunId} IS DISTINCT FROM ${held.runId}`,
-        held.trigger === 'retry' ? itemFailed : undefined,
+        held.trigger === 'retry' ? itemMayBeRetried : undefined,
         progress.retryIds ? inArray(sourceImportItem.id, progress.retryIds) : undefined
       )
     )

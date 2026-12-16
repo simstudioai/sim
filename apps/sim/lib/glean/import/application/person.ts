@@ -18,20 +18,23 @@ import { changeSelection, type GleanSelectionChange } from '@/lib/glean/import/s
 import { effectiveSettings, readSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
-import { GLEAN_ITEM_KINDS, type GleanCapabilities, type GleanItemKind } from '@/lib/glean/types'
+import { GLEAN_ITEM_KINDS, type GleanCapabilities } from '@/lib/glean/types'
 import { findMemberWorkspace } from '@/lib/workspaces/member-workspaces/find'
 
 const NOT_HERE = 'Not available to import'
 
-/** Which kinds would come over with the sign-in as last seen, and why the others would not. */
+/**
+ * Which kinds would come over with the sign-in as last seen, and why the others would not. One that
+ * is turned off for the organization is not there at all.
+ */
 async function readableKinds(organizationId: string, capabilities: GleanCapabilities | null) {
   const kinds = await Promise.all(
-    gleanImportWiring.kinds.map(async ({ kind, isAvailable }) =>
-      (await isAvailable(organizationId)) ? kind : null
+    gleanImportWiring.kinds.map(
+      async ({ kind, isAvailable }) => [kind, await isAvailable(organizationId)] as const
     )
   )
-  const importable = new Set(kinds)
-  return GLEAN_ITEM_KINDS.map((kind: GleanItemKind) => {
+  const importable = new Map(kinds)
+  return GLEAN_ITEM_KINDS.filter((kind) => importable.get(kind) !== false).map((kind) => {
     if (!importable.has(kind)) return { kind, readable: false, reason: NOT_HERE }
     const readable = capabilities?.readable[kind]
     return readable && !readable.ok
@@ -68,7 +71,7 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
 })
 
 /** Nothing starts for someone whose Glean could not be read anyway. */
-async function requireConnected(person: GleanImportPerson): Promise<void> {
+export async function requireConnected(person: GleanImportPerson): Promise<void> {
   const connection = await gleanImportWiring.source.connection(person)
   if (connection === 'connected') return
   if (connection === 'not_registered') throw notSetUp()

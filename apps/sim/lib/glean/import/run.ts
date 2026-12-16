@@ -197,7 +197,8 @@ class Slice {
 
   /** Imports what is due of a kind, going round again for what was left unfinished. */
   private async bring(kindImport: GleanKindImport): Promise<void> {
-    const { kind } = kindImport
+    const { kind, isAvailable } = kindImport
+    const { organizationId } = this.held.person
     const { inWorkspace } = GLEAN_LANDINGS[kind]
     const workspaceId = inWorkspace ? await findMemberWorkspace(this.held.person) : null
     if (inWorkspace && workspaceId === null) {
@@ -211,11 +212,13 @@ class Slice {
         this.held.person.userId,
         workspaceId,
         'files.use',
-        this.held.person.organizationId
+        organizationId
       ))
     let waitsInARow = 0
     for (let afterId = '', unfinished = 0; ; ) {
       this.checkTime()
+      /** Turned off since: what is left stays due, for when it is turned on again. */
+      if (!(await isAvailable(organizationId))) return
       const rows = await readQueue(this.held, this.progress, kind, { afterId, limit: BATCH_SIZE })
       if (rows.length === 0) {
         if (unfinished === 0) return
