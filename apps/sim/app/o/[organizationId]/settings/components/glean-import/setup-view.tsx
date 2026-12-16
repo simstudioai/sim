@@ -128,6 +128,9 @@ function LoadedSetup({ organizationId, settings, tabs }: LoadedSetupProps) {
     })
 
   const describeImporting = () => {
+    if (enabled && !registered) {
+      return "On, but Glean isn't set up, so nobody can sign in or import yet."
+    }
     if (enabled) return 'On. Each member chooses what to bring over from their own Glean.'
     return registered
       ? 'Off. Nobody can import, and what came over before stays in Sim.'
