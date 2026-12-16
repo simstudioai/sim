@@ -616,6 +616,36 @@ describe('meetings', () => {
     })
   })
 
+  it('reads a summary beside an empty page of notes that Glean has no document for', async () => {
+    const empty = { ...notesPart(), text: '', unlisted: true, pageless: true }
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.artifacts = [summaryPart(), empty]
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    const result = await session.read(ref)
+    if (result.status !== 'ok' || result.item.kind !== 'meeting') throw new Error(result.status)
+    expect(result.item.parts).toEqual({
+      summary: expect.objectContaining({ markdown: SUMMARY_TEXT }),
+    })
+
+    glean.artifacts = [{ ...placeholder(), pageless: true }, empty]
+    expect(await openSession().discover('meeting', {})).toMatchObject({
+      refs: [],
+      notImportable: 1,
+    })
+  })
+
+  it('does not take a page for empty when Glean leaves out the text it has', async () => {
+    glean.artifacts = [{ ...notesPart(), text: 'Paint. '.repeat(50), pageless: true }]
+    glean.transcripts = [transcript([NOTES])]
+    glean.overrides.set('get_artifact_version', () =>
+      toolText(`artifactId: ${NOTES}\ntype: scribe\nversion: 1`)
+    )
+    const session = openSession()
+    const [ref] = (await session.discover('meeting', {})).refs
+    expect(await session.read(ref)).toMatchObject({ status: 'unreadable' })
+  })
+
   describe('a summary regenerated over the notes', () => {
     const TYPED = 'Ask Kim about paint'
     const REGENERATED = '# The blue boat\n\nIt was chosen for its paint.'

@@ -249,7 +249,7 @@ export class FakeGlean {
             `artifactId: ${artifact.id}`,
             `versions[${versions.length}]:`,
             ...versions.flatMap(({ created, updated, text, untouched }, index) => [
-              `  - contentSize: ${text?.length ?? 0}`,
+              `  - contentSize: ${text === undefined ? 0 : text.length + 45}`,
               `    createdAt: ${quote(created)}`,
               `    updatedAt: ${quote(updated)}`,
               '    createdBy:',
@@ -264,8 +264,8 @@ export class FakeGlean {
         const files = artifact.files ?? []
         return toolText(
           [
-            // The text as it is, then a rule, then the fields.
-            ...(artifact.text === undefined
+            // The text as it is, then a rule, then the fields. An empty page has the fields alone.
+            ...(!versions[Number(args.version) - 1].text
               ? []
               : [`${versions[Number(args.version) - 1].text}\n`, '---']),
             `artifactId: ${artifact.id}`,

@@ -393,10 +393,11 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       const { createdAt, owner, body } = artifact
       const versions = history.value ?? []
       const texts = new Map([[versions.at(-1)?.version, body]])
-      const textOf: PartText['textOf'] = async ({ version }) => {
+      const textOf: PartText['textOf'] = async (version) => {
         const text =
-          texts.get(version) ?? (await readGleanArtifactVersionText(mcp, ref.externalId, version))
-        texts.set(version, text)
+          texts.get(version.version) ??
+          (await readGleanArtifactVersionText(mcp, ref.externalId, version))
+        texts.set(version.version, text)
         return text
       }
       return { part: { ...ref, markdown: body }, versions, textOf, createdAt, owner }

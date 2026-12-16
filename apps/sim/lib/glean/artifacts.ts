@@ -24,6 +24,9 @@ const TEXT_TYPES: ReadonlySet<string | undefined> = new Set([
   'podcast',
 ])
 
+/** What Glean gives as the size of a page with nothing on it stays well under this. */
+const EMPTY_PAGE_MAX_SIZE = 200
+
 const ARTIFACT_ID = /^[\w-]+$/
 const ARTIFACT_PATH = /^\/library\/([\w-]+)\/?$/
 
@@ -163,13 +166,17 @@ export async function readGleanArtifactHistory(mcp: GleanMcp, artifactId: string
 
 /**
  * Reads one version: the text as it is, then a rule, then the fields. Text can hold rules of its
- * own, so the last one counts, and what follows it has to be about this artifact.
+ * own, so the last one counts, and what follows it has to be about this artifact. An empty page has
+ * the fields alone, which says nothing about one whose size shows that it has text.
  */
-async function readVersion(mcp: GleanMcp, artifactId: string, version: number) {
+async function readVersion(
+  mcp: GleanMcp,
+  artifactId: string,
+  { version, contentSize }: GleanArtifactVersion
+) {
   const answer = await mcp.call('get_artifact_version', { artifact_id: artifactId, version })
   const text = `\n${answer.text}`
   const rule = text.lastIndexOf('\n---\n')
-  const content = rule === -1 ? undefined : text.slice(1, rule).replace(/\n$/, '')
   const fields = parseGleanAnswer('get_artifact_version', versionSchema, {
     ...answer,
     text: text.slice(rule === -1 ? 1 : rule + '\n---\n'.length),
@@ -178,6 +185,9 @@ async function readVersion(mcp: GleanMcp, artifactId: string, version: number) {
     throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: artifactId')
   }
   const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
+  const isEmpty = uris.size === 0 && contentSize !== undefined && contentSize <= EMPTY_PAGE_MAX_SIZE
+  const withoutRule = isEmpty ? '' : undefined
+  const content = rule === -1 ? withoutRule : text.slice(1, rule).replace(/\n$/, '')
   return { type: fields.type, content, uris, links: answer.links }
 }
 
@@ -189,7 +199,7 @@ async function readVersion(mcp: GleanMcp, artifactId: string, version: number) {
 export async function readGleanArtifactVersionText(
   mcp: GleanMcp,
   artifactId: string,
-  version: number
+  version: GleanArtifactVersion
 ): Promise<string> {
   const { content } = await readVersion(mcp, artifactId, version)
   if (content === undefined) {
@@ -218,7 +228,7 @@ export async function readGleanArtifact(
   const versions = history.value ?? []
   const latest = versions.at(-1)
   const current = latest
-    ? await unlessRefused(() => readVersion(mcp, artifactId, latest.version))
+    ? await unlessRefused(() => readVersion(mcp, artifactId, latest))
     : undefined
   const version = current?.value
 
