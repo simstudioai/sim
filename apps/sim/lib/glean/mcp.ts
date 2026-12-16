@@ -38,6 +38,15 @@ export type GleanReadTool =
   | 'read_artifact_comments'
   | 'meeting_lookup'
   | 'memory_schema'
+  | 'memory'
+
+/**
+ * What a tool that can also write is always called with, over whatever the caller asks: Glean's
+ * memory tool adds, changes and deletes memories too, and has no read-only twin.
+ */
+const READ_ONLY_ARGUMENTS: { [T in GleanReadTool]?: Record<string, unknown> } = {
+  memory: { action: 'read' },
+}
 
 /** Glean requires a stated purpose with every call, and shows it to its admins. */
 const USER_GOAL = 'Import into Sim'
@@ -242,7 +251,10 @@ export function createGleanMcp(options: {
       tool,
       (client) =>
         client.callTool(
-          { name: tool, arguments: { ...args, _user_goal: USER_GOAL } },
+          {
+            name: tool,
+            arguments: { ...args, ...READ_ONLY_ARGUMENTS[tool], _user_goal: USER_GOAL },
+          },
           undefined,
           callOptions
         ),

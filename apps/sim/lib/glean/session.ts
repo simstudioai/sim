@@ -9,6 +9,7 @@ import { createAgentReader } from '@/lib/glean/readers/agent'
 import { createArtifactReader } from '@/lib/glean/readers/artifact'
 import { createGoLinkReader } from '@/lib/glean/readers/go-link'
 import { createMeetingReader } from '@/lib/glean/readers/meeting'
+import { createMemoryReader } from '@/lib/glean/readers/memory'
 import type { GleanReader } from '@/lib/glean/readers/reader'
 import { createGleanRest } from '@/lib/glean/rest'
 import type { GleanTokens } from '@/lib/glean/token'
@@ -99,7 +100,7 @@ export function createGleanSession({
 
   const goLinks = createGoLinkReader(rest, caller, scope)
   /**
-   * Chats, skills, projects and memory each add a reader here. For the organization's import
+   * Chats, skills and projects each add a reader here. For the organization's import
    * only one that goes by its scope: any other would list the admin's own things for every admin.
    */
   const readers: { [K in GleanItemKind]?: GleanReader<K> } =
@@ -108,6 +109,7 @@ export function createGleanSession({
       : {
           meeting: createMeetingReader(mcp),
           artifact: createArtifactReader(mcp),
+          memory: createMemoryReader(mcp),
           go_link: goLinks,
           agent: createAgentReader(rest, ownId),
         }

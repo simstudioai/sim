@@ -210,11 +210,14 @@ export interface GleanChatItem extends GleanItemFields {
   messages: GleanChatMessage[]
 }
 
+/** Something Glean remembers about the person: one topic they asked it to, or one entry of a tool's. */
 export interface GleanMemoryItem extends GleanItemFields {
   kind: 'memory'
-  category: string
+  /** The Glean entry it is in. What a person asked Glean to remember is all one entry. */
+  entryId: string
   text: string
-  origin: 'saved' | 'learned'
+  /** The AI tool that saved it to Glean; absent for what the person saved themself. */
+  savedBy?: string
 }
 
 export interface GleanGoLinkItem extends GleanItemFields {

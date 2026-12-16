@@ -48,6 +48,17 @@ export interface FakeTranscript {
   mine?: boolean
 }
 
+/** An entry of the memory tool, as it writes one. */
+export interface FakeMemory {
+  id: string
+  category: string
+  source: string
+  content: string
+  createdAt?: string
+  updatedAt?: string
+  metadata?: Record<string, string>
+}
+
 export interface ToolCall {
   name: string
   args: Record<string, unknown>
@@ -73,6 +84,7 @@ const FAKE_TOOLS = [
   'read_artifact_comments',
   'meeting_lookup',
   'memory_schema',
+  'memory',
   'update_artifact',
 ]
 
@@ -121,6 +133,9 @@ export class FakeGlean {
   artifacts: FakeArtifact[] = []
   transcripts: FakeTranscript[] = []
   chats: { id: string; updated: string }[] = []
+  memories: FakeMemory[] = []
+  /** The most memories it gives at once, whatever it is asked for. */
+  memoryCeiling = Number.POSITIVE_INFINITY
   events = 'events[0]:\nhas_more_results: false'
   /** What `listshortcuts` gives, as Glean's REST API writes a link. */
   shortcuts: Record<string, unknown>[] = []
@@ -355,6 +370,31 @@ export class FakeGlean {
     return { error: { code: -32002, message: 'Resource not found' } }
   }
 
+  private memory({ action, limit }: Record<string, unknown>): string {
+    if (action !== 'read') throw new Error('The import may only read memories')
+    /** Ten is what it gives when no limit is named. */
+    const asked = typeof limit === 'number' ? limit : 10
+    const memories = this.memories.slice(0, Math.min(asked, this.memoryCeiling))
+    /** Without any there is no list at all, not an empty one. */
+    if (memories.length === 0) return 'source: ALL'
+    return [
+      `memories[${memories.length}]:`,
+      ...memories.flatMap(({ metadata, ...fields }) => {
+        const [first, ...rest] = Object.entries(fields).map(
+          ([key, value]) => `${key}: ${quote(value)}`
+        )
+        const extra = metadata
+          ? [
+              'metadata:',
+              ...Object.entries(metadata).map(([key, value]) => `  ${quote(key)}: ${quote(value)}`),
+            ]
+          : []
+        return [`  - ${first}`, ...[...rest, ...extra].map((line) => `    ${line}`)]
+      }),
+      'source: ALL',
+    ].join('\n')
+  }
+
   private tool(name: string, args: Record<string, unknown>): object {
     switch (name) {
       case 'search':
@@ -363,6 +403,8 @@ export class FakeGlean {
         return toolText(this.documents(args.urls as string[]))
       case 'meeting_lookup':
         return toolText(this.events)
+      case 'memory':
+        return toolText(this.memory(args))
       case 'memory_schema':
         return toolText(
           `authenticated_user: "(Name: ${ME.name}) (Email: ${ME.email}) (Country: Norway)"\ncaller_source: ""\nsources[0]:`
