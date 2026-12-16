@@ -76,7 +76,8 @@
         "!**/*.integration.ts",
         "!**/AGENTS.md",
         "!**/CLAUDE.md",
-        "$TURBO_ROOT$/vitest.shared.ts"
+        "$TURBO_ROOT$/vitest.shared.ts",
+        "$TURBO_ROOT$/scripts/duration-shards.ts"
       ],
       "outputs": []
     },

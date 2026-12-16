@@ -5,6 +5,10 @@ export {
 export { ConnectionNeedsReconnectEmail } from './connection-needs-reconnect-email'
 export { DeprecatedModelEmail } from './deprecated-model-email'
 export { GleanImportNoticeEmail } from './glean-import-notice-email'
+export {
+  type InactiveWorkspaceEmailRow,
+  InactiveWorkspacesEmail,
+} from './inactive-workspaces-email'
 export { MeetingSharedEmail } from './meeting-shared-email'
 export { OrganizationWebhookDisabledEmail } from './organization-webhook-disabled-email'
 export { ScheduleDisabledEmail } from './schedule-disabled-email'

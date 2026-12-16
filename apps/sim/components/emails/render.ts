@@ -35,6 +35,8 @@ import {
   ConnectionNeedsReconnectEmail,
   DeprecatedModelEmail,
   GleanImportNoticeEmail,
+  type InactiveWorkspaceEmailRow,
+  InactiveWorkspacesEmail,
   MeetingSharedEmail,
   OrganizationWebhookDisabledEmail,
   PermissionAccessRequestEmail,
@@ -216,6 +218,16 @@ export async function renderOrganizationWebhookDisabledEmail(params: {
   endpointLabel: string
 }): Promise<string> {
   return await render(OrganizationWebhookDisabledEmail(params))
+}
+
+/** Renders the monthly report of an organization's workspaces nobody has used in 90 days. */
+export async function renderInactiveWorkspacesEmail(params: {
+  organizationName: string
+  total: number
+  workspaces: InactiveWorkspaceEmailRow[]
+  reviewLink: string
+}): Promise<string> {
+  return await render(InactiveWorkspacesEmail(params))
 }
 
 /** Renders the email telling an owner that a connected account stopped working. */

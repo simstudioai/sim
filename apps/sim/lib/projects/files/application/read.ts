@@ -13,6 +13,7 @@ import {
   mapFileRecord,
   type OwnedFileRecord,
   queryFileRecords,
+  readFileLastUsedAt,
   resolveFileReference,
   workspaceFileVfsPath,
 } from '@/lib/uploads/contexts/workspace'
@@ -96,8 +97,13 @@ export const getProjectFileMetadata = defineAuthorizedProjectFileUseCase({
     const file = context.file
     if (!file) throw new OrchestrationError('not_found', 'File not found')
     const folders = file.folderId ? await listFileFolders(context.owner, { scope: 'all' }, tx) : []
+    const lastUsed = await readFileLastUsedAt([file.id], tx)
     return {
-      file: mapFileRecord(file, context.owner, buildWorkspaceFileFolderPathMap(folders)),
+      file: mapFileRecord(
+        { ...file, lastUsedAt: lastUsed.get(file.id) ?? null },
+        context.owner,
+        buildWorkspaceFileFolderPathMap(folders)
+      ),
       capabilities: { canRead: true as const, canWrite: context.canWrite },
     }
   },

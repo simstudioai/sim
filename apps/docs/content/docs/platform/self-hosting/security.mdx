@@ -54,7 +54,7 @@ Sim seals the OAuth access and refresh tokens of connected accounts at rest with
 - **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. Each process logs `Account token sealing: enabled` with a key id at startup, never the key.
 - **Without a usable key**, tokens are stored in plain text and each process logs `Account token sealing: disabled (ENCRYPTION_KEY is not a 64-character hex key)` once at startup.
 - **Tokens stored earlier** are sealed by the migrations container during `migrate`, in small batches, using the app's `ENCRYPTION_KEY` (the Helm chart and Compose files pass it). Until the key is usable, or while rows are busy, the step stays pending for a later `migrate` rather than failing the upgrade.
-- **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app, background workers, and migrations container. New writes are then stored in plain text; sealed tokens stay readable.
+- **Opt out** with `ENCRYPT_ACCOUNT_TOKENS=false` on the app and the migrations container. New writes are then stored in plain text; sealed tokens stay readable.
 
 Sealing limits which releases you can roll back to, and opting out does not unseal stored tokens; see [v0.9.81](/platform/self-hosting/upgrades#v0981) and [v0.9.33](/platform/self-hosting/upgrades#v0933) in Upgrades.
 
@@ -152,7 +152,7 @@ Two exceptions. The NVIDIA device-plugin DaemonSet rendered when `ollama.gpu.ena
 Configuration, the required immutable images, and the entitlement are in [Sandboxes](/platform/self-hosting/sandboxes).
 
 <Callout type="warn">
-  With the default local worker, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
+  With the default isolated-vm mode, treat everyone who can author a workflow as someone running code in your app container's security context. For a wide or partly trusted audience, use a remote sandbox and enable the NetworkPolicy egress restrictions.
 </Callout>
 
 ## The SSRF boundary
@@ -160,9 +160,9 @@ Configuration, the required immutable images, and the entitlement are in [Sandbo
 Sim's outbound guard limits server-side request forgery (SSRF) by checking each request's destination and where its URL came from. Private, reserved, and loopback addresses are blocked except:
 
 - Destinations in the operator allowlist, for the request classes marked **Yes** below.
-- Off Sim Cloud, a configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal, for local Ollama or Jupyter. This does not lift blocked ports or extend to a database, cache, or mail connector host.
+- A configured endpoint, self-hosted service, or request target written as `localhost` or a loopback literal, for local Ollama or Jupyter. This does not lift blocked ports or extend to a database, cache, or mail connector host.
 
-None of these exceptions apply on Sim Cloud. They cover guarded Sim requests, not every connection a remote sandbox or external SDK makes.
+These exceptions cover guarded Sim requests, not every connection a remote sandbox or external SDK makes.
 
 | Provenance | Examples | Reaches allowlisted private destinations |
 |---|---|---|
@@ -185,7 +185,7 @@ Both lists are validated at startup, and a malformed entry stops Sim with an err
 - `EGRESS_ALLOWED_HOSTS` takes hostnames, not URLs or CIDRs. A wildcard must start with `*.` and cover at least two labels: `*.local` is refused, and `*.svc.cluster.local` matches `vllm.ai.svc.cluster.local` but not `svc.cluster.local`.
 - `EGRESS_ALLOWED_IP_RANGES` takes CIDRs and bare addresses. Prefixes shorter than `/8` are refused; `10.0.0.0/8` is the broadest accepted entry.
 
-Naming a destination also permits plain HTTP to it and lifts the blocked-port list for it. The loopback carve-out lifts plain HTTP and the private-address block but not the port list, so `http://localhost:5432` stays refused until `localhost` is named. Naming a database, cache, or mail host lifts only the private-address block. Cloud metadata endpoints stay blocked however broad the allowlist. On Sim Cloud both variables are ignored and plain HTTP is refused for everything but the proxy.
+Naming a destination also permits plain HTTP to it and lifts the blocked-port list for it. The loopback carve-out lifts plain HTTP and the private-address block but not the port list, so `http://localhost:5432` stays refused until `localhost` is named. Naming a database, cache, or mail host lifts only the private-address block. Cloud metadata endpoints stay blocked however broad the allowlist.
 
 <Callout type="warn">
   An allowlist widens what every workflow author can reach. Name specific hosts and narrow ranges rather than whole private networks. With `networkPolicy.enabled`, the chart allows broad egress on port 443 only, so an allowlisted target on another port also needs a `networkPolicy.egress` rule.
@@ -198,7 +198,7 @@ Naming a destination also permits plain HTTP to it and lifts the blocked-port li
 
 ### Response size cap
 
-A response on the one-shot guarded fetch path is capped at **100 MiB** unless the caller sets its own limit; past it, the request fails with a payload-size error and the socket is destroyed. A large integration download can fail here even when the provider is healthy. The pinned fetch that provider SDKs use, signed object-storage uploads, and MCP's standalone SSE stream are not capped.
+A guarded request's response is capped at **100 MiB** unless the integration sets its own limit; past it, the request fails with a payload-size error. A large integration download can fail here even when the provider is healthy. Requests made through provider SDKs, signed object-storage uploads, and MCP's standalone SSE stream are not capped.
 
 ## PII redaction
 

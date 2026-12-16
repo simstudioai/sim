@@ -46,6 +46,11 @@ function deleteRequest(confirmSlug?: string) {
   )
 }
 
+/** The tables the handler deleted from, in order. */
+function deletedTables() {
+  return dbChainMockFns.delete.mock.calls.map(([table]) => table)
+}
+
 /** Queues the organization lookup the handler runs before any guard. */
 function queueOrganization(slug = 'acme-inc') {
   queueTableRows(schemaMock.organization, [{ id: ORG_ID, name: 'Acme', slug }])
@@ -92,7 +97,7 @@ describe('admin organization DELETE', () => {
     expect(mockDetachOrganizationWorkspacesTx).not.toHaveBeenCalled()
   })
 
-  it('detaches workspaces and enqueues resource cleanup before deleting in the same transaction', async () => {
+  it('deletes webhook endpoints, detaches workspaces and enqueues resource cleanup before deleting in the same transaction', async () => {
     queueOrganization()
     queueTableRows(schemaMock.subscription, [])
     queueTableRows(schemaMock.member, [{ value: 3 }])
@@ -109,12 +114,19 @@ describe('admin organization DELETE', () => {
     expect(mockDetachOrganizationWorkspacesTx).toHaveBeenCalledWith(expect.anything(), ORG_ID)
     const tx = mockDetachOrganizationWorkspacesTx.mock.calls[0][0]
     expect(mockEnqueueResourceCleanup).toHaveBeenCalledExactlyOnceWith(tx, ORG_ID)
+    /** With no endpoint left, nothing the detach does records a webhook event. */
+    expect(deletedTables()).toEqual([
+      schemaMock.organizationWebhookEndpoint,
+      schemaMock.organization,
+    ])
+    const [endpointsDeleted, organizationDeleted] = dbChainMockFns.delete.mock.invocationCallOrder
+    expect(endpointsDeleted).toBeLessThan(
+      mockDetachOrganizationWorkspacesTx.mock.invocationCallOrder[0]
+    )
     expect(mockDetachOrganizationWorkspacesTx.mock.invocationCallOrder[0]).toBeLessThan(
       mockEnqueueResourceCleanup.mock.invocationCallOrder[0]
     )
-    expect(mockEnqueueResourceCleanup.mock.invocationCallOrder[0]).toBeLessThan(
-      dbChainMockFns.delete.mock.invocationCallOrder[0]
-    )
+    expect(mockEnqueueResourceCleanup.mock.invocationCallOrder[0]).toBeLessThan(organizationDeleted)
     expect(dbChainMockFns.transaction).toHaveBeenCalledTimes(1)
 
     const body = await response.json()
@@ -141,7 +153,7 @@ describe('admin organization DELETE', () => {
       mockDetachOrganizationWorkspacesTx.mock.calls[0][0],
       ORG_ID
     )
-    expect(dbChainMockFns.delete).not.toHaveBeenCalled()
+    expect(deletedTables()).toEqual([schemaMock.organizationWebhookEndpoint])
     expect(recordAudit).not.toHaveBeenCalled()
     expect(recordAuditBatch).not.toHaveBeenCalled()
   })
@@ -150,8 +162,10 @@ describe('admin organization DELETE', () => {
     queueOrganization()
     queueTableRows(schemaMock.subscription, [])
     queueTableRows(schemaMock.member, [{ value: 3 }])
-    dbChainMockFns.delete.mockImplementationOnce(() => {
-      throw new Error('cascade unavailable')
+    const deleteFrom = dbChainMockFns.delete.getMockImplementation()
+    dbChainMockFns.delete.mockImplementation((table) => {
+      if (table === schemaMock.organization) throw new Error('cascade unavailable')
+      return deleteFrom?.(table)
     })
 
     const response = await DELETE(deleteRequest('acme-inc'), routeContext)
@@ -176,7 +190,7 @@ describe('admin organization DELETE', () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ error: { message } })
     expect(mockEnqueueResourceCleanup).not.toHaveBeenCalled()
-    expect(dbChainMockFns.delete).not.toHaveBeenCalled()
+    expect(deletedTables()).toEqual([schemaMock.organizationWebhookEndpoint])
     expect(recordAudit).not.toHaveBeenCalled()
     expect(recordAuditBatch).not.toHaveBeenCalled()
   })

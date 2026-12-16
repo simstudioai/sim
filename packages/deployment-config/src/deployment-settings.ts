@@ -35,7 +35,7 @@ export const DEPLOYMENT_SETTINGS = [
   { key: 'DATABASE_URL', kind: 'url', services: ['app', 'realtime', 'db'], required: true },
   { key: 'BETTER_AUTH_SECRET', kind: 'secret', services: ['app', 'realtime'], required: true },
   { key: 'NEXT_PUBLIC_APP_URL', kind: 'url', services: ['app', 'realtime'], required: true },
-  { key: 'ENCRYPTION_KEY', kind: 'hexKey', services: ['app'], required: true },
+  { key: 'ENCRYPTION_KEY', kind: 'hexKey', services: ['app', 'realtime'], required: true },
   { key: 'INTERNAL_API_SECRET', kind: 'secret', services: ['app', 'realtime'], required: true },
   { key: 'REDIS_URL', kind: 'redisUrl', services: ['app', 'realtime'], required: true },
   { key: 'API_ENCRYPTION_KEY', kind: 'hexKey', services: ['app'], required: false },

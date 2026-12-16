@@ -16,7 +16,7 @@ export const webflowCollectionItemDeletedTrigger: TriggerConfig = {
       title: 'Credentials',
       type: 'oauth-input',
       canonicalParamId: 'oauthCredential',
-      description: 'This trigger requires webflow credentials to access your account.',
+      description: 'The Webflow account used to register the webhook.',
       serviceId: 'webflow',
       requiredScopes: [],
       required: true,

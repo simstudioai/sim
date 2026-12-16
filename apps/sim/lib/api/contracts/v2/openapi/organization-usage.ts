@@ -5,10 +5,12 @@ import {
   WORKSPACE_API_KEY_DENIED,
 } from '@/lib/api/contracts/v2/openapi/shared'
 import {
+  v2GetOrganizationDefaultMemberUsageLimitContract,
   v2GetOrganizationMemberUsageLimitContract,
   v2GetOrganizationUsageBreakdownContract,
   v2GetOrganizationUsageSummaryContract,
   v2ListOrganizationUsageEventsContract,
+  v2UpdateOrganizationDefaultMemberUsageLimitContract,
   v2UpdateOrganizationMemberUsageLimitContract,
 } from '@/lib/api/contracts/v2/organization-usage'
 import { defineOpenApiRoute } from '@/lib/api/openapi/types'
@@ -22,7 +24,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.read,
       operationId: 'getOrganizationMemberUsageLimit',
       summary: 'Get organization member credit limit',
-      description: `Read a person’s credit cap and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. Null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Read the credit cap that applies to a person, where it comes from, and credits consumed in the organization billing period. Hosted deployments only. The \`userId\` identifies an organization member or external collaborator with workspace access in this organization; it is not a membership record ID. The cap is the person’s own setting, else the organization’s default member credit limit; null means no per-person cap, while organization limits still apply. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
@@ -48,7 +50,18 @@ export const organizationUsageOpenApiRoutes = [
         'GetOrganizationMemberUsageLimitResponse',
         'Get organization member credit limit response',
         'The person’s current credit cap and billing-period consumption.',
-        [{ data: { creditsUsed: 200, creditLimit: 10000, billingInterval: 'month' } }]
+        [
+          {
+            data: {
+              creditsUsed: 200,
+              creditLimit: 10000,
+              limitSource: 'organization_default',
+              memberCreditLimit: null,
+              defaultCreditLimit: 10000,
+              billingInterval: 'month',
+            },
+          },
+        ]
       ),
     }
   ),
@@ -58,11 +71,11 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.update,
       operationId: 'updateOrganizationMemberUsageLimit',
       summary: 'Update organization member credit limit',
-      description: `Set or clear a person’s credit cap. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the per-person cap. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Set a person’s own credit cap, or clear it so the organization’s default member credit limit applies. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage; \`null\` clears the person’s own cap so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'The saved credit cap, or null when the cap was cleared.',
+        description: 'The saved credit cap, or null when the default applies.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -83,14 +96,93 @@ export const organizationUsageOpenApiRoutes = [
         v2UpdateOrganizationMemberUsageLimitContract.body,
         'UpdateOrganizationMemberUsageLimitBody',
         'Update organization member credit limit body',
-        'Credit cap in whole credits; null clears the cap.',
+        'Credit cap in whole credits; null follows the default.',
         [{ creditLimit: 10000 }, { creditLimit: null }]
       ),
       response: documentedSchema(
         v2UpdateOrganizationMemberUsageLimitContract.response.schema,
         'UpdateOrganizationMemberUsageLimitResponse',
         'Update organization member credit limit response',
-        'The saved credit cap, or null when the cap was cleared.',
+        'The saved credit cap, or null when the default applies.',
+        [{ data: { creditLimit: 10000 } }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2GetOrganizationDefaultMemberUsageLimitContract,
+    {
+      applicationOperation: memberUsageLimitOperations.readDefault,
+      operationId: 'getOrganizationDefaultMemberUsageLimit',
+      summary: 'Get default member credit limit',
+      description: `Read the credit cap that applies to every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. Null means no default. Requires organization Admin access, or an organization API key with \`usage:read\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'The default member credit limit, or null when none is set.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2GetOrganizationDefaultMemberUsageLimitContract.params,
+        'GetOrganizationDefaultMemberUsageLimitParams',
+        'Get default member credit limit parameters',
+        'Organization identifier.'
+      ),
+      query: documentedSchema(
+        v2GetOrganizationDefaultMemberUsageLimitContract.query,
+        'GetOrganizationDefaultMemberUsageLimitQuery',
+        'Get default member credit limit query',
+        'No query parameters.'
+      ),
+      response: documentedSchema(
+        v2GetOrganizationDefaultMemberUsageLimitContract.response.schema,
+        'GetOrganizationDefaultMemberUsageLimitResponse',
+        'Get default member credit limit response',
+        'The default member credit limit, or null when none is set.',
+        [{ data: { creditLimit: 10000 } }]
+      ),
+    }
+  ),
+  defineOpenApiRoute(
+    v2UpdateOrganizationDefaultMemberUsageLimitContract,
+    {
+      applicationOperation: memberUsageLimitOperations.updateDefault,
+      operationId: 'updateOrganizationDefaultMemberUsageLimit',
+      summary: 'Set default member credit limit',
+      description: `Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      tags: ['Organizations'],
+      errors: RESOURCE_ERRORS,
+      success: {
+        description: 'The saved default member credit limit, or null when it was removed.',
+        headers: RATE_LIMIT_HEADERS,
+      },
+    },
+    {
+      params: documentedSchema(
+        v2UpdateOrganizationDefaultMemberUsageLimitContract.params,
+        'UpdateOrganizationDefaultMemberUsageLimitParams',
+        'Set default member credit limit parameters',
+        'Organization identifier.'
+      ),
+      query: documentedSchema(
+        v2UpdateOrganizationDefaultMemberUsageLimitContract.query,
+        'UpdateOrganizationDefaultMemberUsageLimitQuery',
+        'Set default member credit limit query',
+        'No query parameters.'
+      ),
+      body: documentedSchema(
+        v2UpdateOrganizationDefaultMemberUsageLimitContract.body,
+        'UpdateOrganizationDefaultMemberUsageLimitBody',
+        'Set default member credit limit body',
+        'Default credit cap in whole credits; null removes it.',
+        [{ creditLimit: 10000 }, { creditLimit: null }]
+      ),
+      response: documentedSchema(
+        v2UpdateOrganizationDefaultMemberUsageLimitContract.response.schema,
+        'UpdateOrganizationDefaultMemberUsageLimitResponse',
+        'Set default member credit limit response',
+        'The saved default member credit limit, or null when it was removed.',
         [{ data: { creditLimit: 10000 } }]
       ),
     }

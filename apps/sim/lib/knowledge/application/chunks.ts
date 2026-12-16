@@ -1,5 +1,6 @@
 import type { Principal } from '@sim/auth/principal'
 import { createLogger } from '@sim/logger'
+import { recordContentUse } from '@/lib/content-use/record'
 import { ContentRefusedError } from '@/lib/core/application'
 import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
@@ -151,6 +152,9 @@ export const listKnowledgeChunks = defineAuthorizedKnowledgeUseCase({
       documentId,
     }
   },
+  afterSuccess: ({ result }) => {
+    if (result.chunks.length) recordContentUse({ documentIds: [result.documentId] })
+  },
 })
 
 export const readKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
@@ -166,6 +170,7 @@ export const readKnowledgeChunk = defineAuthorizedKnowledgeUseCase({
       documentId: context.documentId,
     }
   },
+  afterSuccess: ({ result }) => recordContentUse({ documentIds: [result.documentId] }),
 })
 
 export const createKnowledgeChunk = defineAuthorizedKnowledgeUseCase({

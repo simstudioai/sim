@@ -187,6 +187,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'correctionsAt',
     'updatedAt',
   ],
+  contentUseTracking: ['id', 'trackingStartedAt'],
   activityRollupBlocked: ['bucketStart', 'attempts', 'retryAt'],
   activityRollupDirty: ['workspaceId', 'bucketStart', 'dueAt', 'attempts'],
   activityRollupInflight: ['workspaceId', 'bucketStart', 'nextCheckAt', 'attempts'],
@@ -439,6 +440,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'disabledReason',
     'disabledAt',
     'failingSince',
+    'lastFailureAt',
     'drainLockedUntil',
     'lastSuccessAt',
     'createdBy',
@@ -577,10 +579,13 @@ export const GENERATED_SCHEMA_TABLES = {
     'requireSso',
     'requireTwoFactor',
     'memberWorkspacesEnabled',
+    'inactiveWorkspaceReportEnabled',
+    'inactiveWorkspaceReportSentAt',
     'dataRetentionSettings',
     'meetingSettings',
     'orgUsageLimit',
     'selfServeUsageLimit',
+    'defaultMemberUsageLimit',
     'storageUsedBytes',
     'limitNotifications',
     'creditBalance',
@@ -739,6 +744,15 @@ export const GENERATED_SCHEMA_TABLES = {
     'createdAt',
     'updatedAt',
   ],
+  workspaceUsageBudget: [
+    'workspaceId',
+    'organizationId',
+    'usageLimit',
+    'period',
+    'setBy',
+    'createdAt',
+    'updatedAt',
+  ],
   organizationAccessRequestSettings: ['organizationId', 'allowRequests', 'updatedAt', 'updatedBy'],
   permissionAccessRequest: [
     'id',
@@ -796,6 +810,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'workspaceMode',
     'billedAccountUserId',
     'storageUsedBytes',
+    'lastRunAt',
     'allowPersonalApiKeys',
     'inboxEnabled',
     'inboxAddress',
@@ -1891,6 +1906,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'workspaceId',
     'workflowId',
     'executionId',
+    'budgetWorkspaceId',
     'createdAt',
   ],
   credential: [
@@ -2174,6 +2190,7 @@ export const GENERATED_SCHEMA_TABLES = {
     'deletedAt',
     'detachedAt',
     'detachReservedBytes',
+    'restorableUntil',
   ],
   knowledgeConnectorPartition: [
     'connectorId',
@@ -2742,6 +2759,8 @@ export const GENERATED_SCHEMA_TABLES = {
     'createdAt',
     'updatedAt',
   ],
+  documentLastUsed: ['documentId', 'lastUsedAt'],
+  workspaceFileLastUsed: ['fileId', 'lastUsedAt'],
 } as const
 
 /** Every `pgEnum` export mapped to its values. */

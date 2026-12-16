@@ -167,7 +167,7 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 
 | Command | Behavior |
 | --- | --- |
-| `sim-setup` | Wizard. `--quick` uses defaults; `--mode compose\|dev\|k8s` picks the target (dev and k8s need a source checkout: run `bun run sim-setup` from the repo root); `--url <origin>` sets a Compose install's public URL. |
+| `sim-setup` | Wizard. Options are listed below the table. |
 | `status` | Reports detected installations and their health; exits `1` when the app or realtime is unhealthy. |
 | `logs` | Follows Compose logs or the `sim-dev` release's app Deployment. |
 | `start` / `stop` / `restart` | Manages Compose services. For Kubernetes, prints the commands instead of running them. `restart` does not apply changed environment; recreate the containers. |
@@ -178,6 +178,12 @@ Run `npx sim-setup <command>`. Run the wizard, `doctor`, and `config` from the c
 | `doctor` | Checks env files and reachable services. `--fix` writes supported repairs; `--json` prints structured findings. |
 | `add <feature>` | Configures `email`, `storage`, `sandbox`, `jobs`, `knowledge`, `knowledge-embeddings`, `chat`, `llm`, or `integration <slug>` in a writable `.env`. Refuses Helm releases. |
 | `desktop` | Prints this deployment's desktop installer links. `--url <url>` skips discovery. |
+
+Wizard options:
+
+- `--quick` uses defaults.
+- `--mode compose|dev|k8s` picks the target. `dev` and `k8s` need a source checkout: run `bun run sim-setup` from the repository root.
+- `--url <origin>` sets a Compose install's public URL.
 
 `--dir <path>` works with every command and scopes it to that installation.
 

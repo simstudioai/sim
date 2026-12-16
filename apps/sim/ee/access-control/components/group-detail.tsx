@@ -90,6 +90,7 @@ import {
   validateAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
 import { SettingRow } from '@/ee/components/setting-row'
+import { useAccessRequestSettings } from '@/hooks/queries/access-requests'
 import { useBlacklistedProviders } from '@/hooks/queries/allowed-providers'
 import { useOrganizationRoster } from '@/hooks/queries/organization'
 import { useDebouncedSearchSetter } from '@/hooks/use-debounced-search-setter'
@@ -422,6 +423,7 @@ export function GroupDetail({
     viewingGroup.id
   )
   const { data: roster } = useOrganizationRoster(organizationId)
+  const { data: accessRequestSettings } = useAccessRequestSettings(organizationId)
   const blacklistedProviders = useBlacklistedProviders()
 
   // Recompute when custom (deploy-as-block) blocks or the viewer's block
@@ -723,18 +725,26 @@ export function GroupDetail({
       />
     ),
     'disable-invitations': (
-      <div className='flex items-center justify-between gap-3'>
-        <Label htmlFor='invitation-approval'>Invites need approval</Label>
-        <Switch
-          id='invitation-approval'
-          checked={editingConfig.invitationApproval === 'required'}
-          onCheckedChange={(checked) =>
-            setEditingConfig((previous) => ({
-              ...previous,
-              invitationApproval: checked ? 'required' : 'none',
-            }))
-          }
-        />
+      <div className='flex flex-col gap-1'>
+        <div className='flex items-center justify-between gap-3'>
+          <Label htmlFor='invitation-approval'>Invites need approval</Label>
+          <Switch
+            id='invitation-approval'
+            checked={editingConfig.invitationApproval === 'required'}
+            onCheckedChange={(checked) =>
+              setEditingConfig((previous) => ({
+                ...previous,
+                invitationApproval: checked ? 'required' : 'none',
+              }))
+            }
+          />
+        </div>
+        {editingConfig.invitationApproval === 'required' &&
+          accessRequestSettings?.allowRequests === false && (
+            <p className='text-[var(--text-muted)] text-caption'>
+              Access requests are turned off, so only organization admins can add people.
+            </p>
+          )}
       </div>
     ),
     'hide-knowledge-base': (

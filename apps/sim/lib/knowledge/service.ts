@@ -323,7 +323,8 @@ async function attachConnectorTypes<Row extends ActiveKnowledgeBaseReference>(
             and(
               inArray(knowledgeConnector.knowledgeBaseId, kbIds),
               isNull(knowledgeConnector.archivedAt),
-              isNull(knowledgeConnector.deletedAt)
+              isNull(knowledgeConnector.deletedAt),
+              isNull(knowledgeConnector.restorableUntil)
             )
           )
       : []

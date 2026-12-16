@@ -5,6 +5,7 @@ import {
   workflowExecutionLogs,
   workflowExecutionSnapshots,
 } from '@sim/db/schema'
+import { openSealedJsonValue } from '@sim/db/sealed-json'
 import type { BlockState } from '@sim/workflow-types/workflow'
 import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import type { WorkflowListItem } from '@/lib/api/contracts/workflows'
@@ -183,7 +184,9 @@ export async function loadRunSnapshotBlocks(
       blocks: sql<Record<
         string,
         BlockState
-      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`,
+      > | null>`${workflowExecutionSnapshots.stateData} -> 'blocks'`.mapWith(
+        openSealedJsonValue<Record<string, BlockState> | null>
+      ),
     })
     .from(workflowExecutionLogs)
     .innerJoin(

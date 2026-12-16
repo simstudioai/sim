@@ -310,7 +310,8 @@ export const CLI_CONTRACT: CliContract = {
       "List credit usage events (an OAuth login or personal API key reports only your events; a workspace API key reports every member's in aggregate, unattributed)",
     flags: {
       source: {
-        describe: 'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage',
+        describe:
+          'Filter by usage source; sim-chat combines Sim agent and workspace Chat usage, and mcp_copilot is Sim Chat used through MCP',
       },
       period: { describe: 'Billing period' },
       startDate: { describe: 'Custom period start (ISO 8601)' },
@@ -610,7 +611,7 @@ export const CLI_CONTRACT: CliContract = {
       includeWorkflowState: {
         embeddedRequestDefault: 'false',
         describe:
-          'Include the saved workflow snapshot (default: true; Sim’s in-app agent leaves it out unless this flag is passed). Set false to omit block configuration from a log read. Other run fields are unchanged.',
+          'Include the saved workflow snapshot (default: true, or false when the Sim agent runs the command). Set false to omit block configuration from a log read. Other run fields are unchanged.',
       },
     },
     fields: [
@@ -1449,6 +1450,14 @@ blocks you add from it.`,
     command: 'organizations members usage-limit update',
     pathFlags: ORGANIZATION_FLAG,
   },
+  getOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default get',
+    pathFlags: ORGANIZATION_FLAG,
+  },
+  updateOrganizationDefaultMemberUsageLimit: {
+    command: 'organizations usage-limits default set',
+    pathFlags: ORGANIZATION_FLAG,
+  },
   getOrganizationUsageSummary: {
     command: 'organizations usage summary',
     pathFlags: ORGANIZATION_FLAG,
@@ -2035,7 +2044,7 @@ blocks you add from it.`,
     command: 'tables dispatches cancel',
     describe: 'Cancel a running dispatch',
     confirm:
-      'This stops the dispatch. Cells already handed to the queue keep running — use `tables cancel-runs` to stop those.',
+      'This stops the dispatch. Cells already scheduled to run still run — use `tables cancel-runs` to stop those.',
   },
   replaceWorkflowChatDeployment: {
     command: 'workflows chat publish',

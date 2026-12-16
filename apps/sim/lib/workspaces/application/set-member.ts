@@ -3,9 +3,9 @@ import type { V2RequestContext } from '@/lib/api/contracts/v2/request-context'
 import { defineAuthorizedWorkspaceUseCase } from '@/lib/core/application'
 import { OrganizationAdminRequiredError } from '@/lib/core/application/organization-role'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
-import { workspaceMembershipActor } from '@/lib/workspaces/application/membership-actor'
 import { workspaceMemberOperations } from '@/lib/workspaces/application/operations'
 import { setWorkspaceMembership } from '@/lib/workspaces/permissions/membership-store'
+import { resolveActor } from '@/ee/access-requests/lib/application/principal'
 
 export interface SetWorkspaceMemberInput {
   workspaceId: string
@@ -34,7 +34,8 @@ export const setWorkspaceMember = defineAuthorizedWorkspaceUseCase({
       organizationId,
       userId: input.userId,
       role: input.role,
-      actor: workspaceMembershipActor(principal),
+      mode: 'set',
+      actor: resolveActor(principal),
       audit: { operation: workspaceMemberOperations.set, principal, request },
       requestContext: input.context,
     })
