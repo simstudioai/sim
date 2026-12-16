@@ -180,6 +180,14 @@ const itemFileUntouched = stillIn(
 
 const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
 
+/**
+ * What tells one write of an item from the next: the revisions the import recorded for its object
+ * and for the copy beside it. Null before the first. An edit in Sim does not change it.
+ */
+export const itemWrittenVersion = sql<
+  string | null
+>`(CASE WHEN ${itemHasObject} THEN concat_ws('|', ${sourceImportItem.simRevision}, ${sourceImportItem.conflictRevision}) END)`
+
 /** An item's notes with one more mark among them, once. */
 export function notesWith(mark: string): SQL {
   const added = JSON.stringify([mark])
