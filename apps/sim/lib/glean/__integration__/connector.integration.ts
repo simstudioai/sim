@@ -568,7 +568,13 @@ describe('meetings', () => {
     const session = openSession()
     const [ref] = (await session.discover('meeting', {})).refs
 
-    for (const reader of [session, openSession()]) {
+    const withoutDates = glean.tools.filter((tool) => tool !== 'list_artifact_versions')
+    for (const [reader, tools] of [
+      [session, glean.tools],
+      [openSession(), glean.tools],
+      [openSession(), withoutDates],
+    ] as const) {
+      glean.tools = [...tools]
       const result = await reader.read(ref)
       expect(result).toMatchObject({
         status: 'ok',

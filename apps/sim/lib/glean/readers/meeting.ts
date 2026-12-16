@@ -385,13 +385,15 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         readPart(ref.parts.notes, ref.sourceUrl),
       ])
       // A part listed alone was called the notes for want of evidence. Its full text has that,
-      // unless it was opened with the meeting's own recording, as notes are.
+      // unless it was opened with the meeting's own recording, as notes are, or may have been.
       const isSummary =
         !ref.parts.summary &&
         notes !== undefined &&
         SUMMARY_SECTION.test(notes.part.markdown) &&
         !(await (recordings ?? listRecordings())).some(
-          (one) => titleKey(one.title) === titleKey(ref.title) && openedWithRecording(notes, one)
+          (one) =>
+            titleKey(one.title) === titleKey(ref.title) &&
+            (!notes.createdAt || openedWithRecording(notes, one))
         )
       // Glean keeps a notes page for every recording, written on or not.
       const isBlank = summary !== undefined && notes?.part.markdown.trim() === ''
