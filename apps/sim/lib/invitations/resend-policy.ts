@@ -16,7 +16,11 @@ import { acquirePermissionGroupOrgLock } from '@/lib/permission-groups/locks'
 import { getWorkspaceWithOwner, type WorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
 import { getWorkspaceInvitePolicy, WORKSPACE_MODE } from '@/lib/workspaces/policy'
 import { validateInvitationsAllowed } from '@/ee/access-control/utils/permission-check'
-import { requiresInvitationApproval } from '@/ee/access-requests/lib/application/membership-requests'
+import {
+  INVITER_NEEDS_APPROVAL_MESSAGE,
+  InvitationApprovalChangedError,
+  invitationNeedsApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
 
 /**
  * Revalidates resend policy on the mutation connection. Invitation/workspace locks
@@ -66,13 +70,12 @@ export async function lockInvitationResendPolicy(
     await validateInvitationsAllowed(actorUserId, { organizationId: admissionOrganizationId }, tx)
   for (const workspace of workspaces) {
     await validateInvitationsAllowed(actorUserId, { workspaceId: workspace.id }, tx)
-    /** An invitation sent before approval was required would otherwise skip the approval. */
-    if (await requiresInvitationApproval(actorUserId, workspace.id, workspace.organizationId, tx))
-      throw new WorkspaceInvitationError({
-        status: 409,
-        message:
-          'Invitations to this workspace now need an organization admin’s approval. Invite them again to send a request.',
-      })
+    /**
+     * Acceptance honours an invitation by its inviter's approval, whoever resends it, so resending
+     * checks the same: an invitation its inviter could no longer send unapproved is not sent again.
+     */
+    if (await invitationNeedsApproval(invitation.inviterId, workspace.id, tx))
+      throw new InvitationApprovalChangedError(INVITER_NEEDS_APPROVAL_MESSAGE)
     const policy = await getWorkspaceInvitePolicy(workspace, tx)
     if (!policy.allowed)
       throw new WorkspaceInvitationError({

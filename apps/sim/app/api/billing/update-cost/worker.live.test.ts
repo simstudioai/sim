@@ -153,7 +153,7 @@ describe.skipIf(!state.databaseUrl || !state.workerDirectory)(
         id text PRIMARY KEY, user_id text NOT NULL, category text NOT NULL, source text NOT NULL,
         description text NOT NULL, metadata jsonb, cost numeric NOT NULL, event_key text,
         billing_entity_type text, billing_entity_id text, billing_period_start timestamp,
-        billing_period_end timestamp, workspace_id text, workflow_id text, execution_id text,
+        billing_period_end timestamp, workspace_id text, workflow_id text, execution_id text, budget_workspace_id text,
         created_at timestamp NOT NULL DEFAULT now(),
         CONSTRAINT usage_log_user_id_user_id_fk FOREIGN KEY (user_id) REFERENCES "user"(id)
       ); CREATE UNIQUE INDEX usage_log_event_key_unique ON usage_log(event_key) WHERE event_key IS NOT NULL`)

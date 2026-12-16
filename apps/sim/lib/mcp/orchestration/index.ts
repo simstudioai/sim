@@ -8,6 +8,7 @@ export {
   performUpdateMcpServer,
   updateMcpServer,
   validateMcpServerUrl,
+  writeAgentBlockToolSchemas,
 } from './server-lifecycle'
 export {
   performCreateWorkflowMcpServer,

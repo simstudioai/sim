@@ -57,6 +57,3 @@ export const MEETING_SHARE_BATCH_MAX = 50
 export const MEETING_IMPORT_SOURCE_NAMES: Record<ImportSource, string> = {
   glean: 'Glean',
 }
-
-/** The model new meetings are transcribed with. */
-export const MEETING_STT_MODEL = 'scribe_v3_live'

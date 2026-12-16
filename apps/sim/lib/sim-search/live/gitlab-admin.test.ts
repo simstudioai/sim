@@ -1,4 +1,4 @@
-import { queueTableRows, schemaMock } from '@sim/testing'
+import { createDeferred, flushMacrotask, queueTableRows, schemaMock } from '@sim/testing'
 import {
   knowledgeAccessScopeMock,
   knowledgeAccessScopeMockFns,
@@ -109,6 +109,28 @@ describe('administrator-managed live GitLab authorization', () => {
       listGroupMembers: async () => ({ complete: true, memberTokens: [] }),
     })
     expect(await (await session()).verify(file)).toBe(false)
+  })
+  it('reads the project while membership is still being checked', async () => {
+    const membership = createDeferred<void>()
+    mocks.directory.mockResolvedValue({
+      providerId: 'gitlab',
+      tenantId: 'gitlab.example.com%3A8443/42',
+      listGroups: async () => [{ id: 'repository' }],
+      listGroupMembers: async () => {
+        await membership.promise
+        return { complete: true, memberTokens: [own] }
+      },
+    })
+    const opening = session()
+    await flushMacrotask()
+    expect(client.json.mock.calls.map(([path]) => path)).toContain('/api/v4/projects/team%2Frepo')
+    membership.resolve()
+    expect(await (await opening).verify(file)).toBe(true)
+  })
+  it('reports a membership failure even when the project read also fails', async () => {
+    mocks.directory.mockRejectedValue(new Error('GitLab denied access.'))
+    client.json.mockRejectedValue(new NativeSearchError('rate_limited', 'Slow down', 30))
+    await expect(session()).rejects.toThrow('GitLab denied access.')
   })
   it('fails closed on incomplete permission enumeration', async () => {
     mocks.directory.mockResolvedValue({
@@ -340,6 +362,33 @@ describe('non-admin token and CSV permissions', () => {
       path === '/api/v4/user' ? tokenUser : { ...project, id: 99 }
     )
     await expect(session()).rejects.toThrow('update permissions')
+  })
+  it('reads the token identity and the project together', async () => {
+    const answers = createDeferred<void>()
+    const started: string[] = []
+    client.json.mockImplementation(async (path: string) => {
+      started.push(path)
+      await answers.promise
+      return path === '/api/v4/user' ? tokenUser : project
+    })
+    const opening = session()
+    await flushMacrotask()
+    expect(started).toEqual(['/api/v4/user', '/api/v4/projects/team%2Frepo'])
+    answers.resolve()
+    await opening
+  })
+  it('reports an inactive token identity even when the project read also fails', async () => {
+    client.json.mockImplementation(async (path: string) => {
+      if (path === '/api/v4/user') return { ...tokenUser, state: 'blocked' }
+      throw new NativeSearchError('unavailable', 'Project unavailable', undefined, 404)
+    })
+    await expect(session()).rejects.toMatchObject({ status: 'reconnect' })
+  })
+  it('reports an inactive token identity before a malformed project reference', async () => {
+    client.json.mockResolvedValue({ ...tokenUser, state: 'blocked' })
+    await expect(session({ ...source.config, project: '..' })).rejects.toMatchObject({
+      status: 'reconnect',
+    })
   })
   it('observes CSV revocation on the next operation', async () => {
     expect(await (await session()).verify(file)).toBe(true)

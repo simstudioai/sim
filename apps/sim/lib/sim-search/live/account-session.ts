@@ -33,7 +33,7 @@ import {
   searchNativeProvider,
 } from '@/lib/sim-search/live/providers'
 import { searchWithinPolicy } from '@/lib/sim-search/live/scoped-search'
-import { connectedUserId } from '@/lib/sim-search/live/self-identity'
+import { connectedUserId, connectedUserIdBesideSearch } from '@/lib/sim-search/live/self-identity'
 import { createLiveServiceSession } from '@/lib/sim-search/live/service-session'
 import { searchWithAnyTermFallback } from '@/lib/sim-search/live/term-fallback'
 import type {
@@ -280,14 +280,22 @@ export async function openLiveAccountSession(
       }
       /** Providers see the session's cancellation, whatever its reason, on every request. */
       const request = search.signal ? search : { ...search, signal }
-      const found = await (client && requiresEveryTerm(provider)
-        ? searchWithAnyTermFallback(searchOnce, request, signal)
-        : searchOnce(request))
       // Only the member's own connection, not a service account or an administrator's, is them.
-      const selfUserId =
+      const identifiesSelf =
         search.contributors && client && !admin && MEMBER_ACCOUNT_TYPES.has(account.type)
-          ? await connectedUserId(provider, client, request.signal ?? signal)
-          : undefined
+      const lookupSelf = identifiesSelf
+        ? () => connectedUserId(provider, client, request.signal ?? signal)
+        : undefined
+      const searching =
+        client && requiresEveryTerm(provider)
+          ? searchWithAnyTermFallback(searchOnce, request, signal)
+          : searchOnce(request)
+      /** Started alongside the search where it may be, and awaited after it, so a search failure wins. */
+      const earlySelf =
+        lookupSelf && connectedUserIdBesideSearch(provider) ? lookupSelf() : undefined
+      earlySelf?.catch(() => {})
+      const found = await searching
+      const selfUserId = lookupSelf ? await (earlySelf ?? lookupSelf()) : undefined
       const page = selfUserId ? { ...found, selfUserId } : found
       return connectionBinding ? { ...page, documents: page.documents.map(bind) } : page
     },

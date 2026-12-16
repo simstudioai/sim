@@ -1,6 +1,8 @@
 /**
  * @vitest-environment node
  */
+import { flushMacrotask } from '@sim/testing/helpers/async'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ResolvedLiveAccount } from '@/lib/sim-search/live/accounts'
 import type { DocumentLink } from '@/lib/sim-search/live/links'
@@ -91,5 +93,50 @@ describe('administrator GitLab link location', () => {
     )
     const session = await adminSession()
     await expect(session.locate(fileLink)).resolves.toBeUndefined()
+  })
+})
+
+describe('a Slack search that names the member among contributors', () => {
+  const slackSession = () =>
+    openLiveAccountSession({
+      owner: { workspaceId: 'workspace-1' },
+      userId: 'member-1',
+      resolved: {
+        account: {
+          id: 'slack-1',
+          provider: 'slack',
+          providerId: 'slack',
+          displayName: 'Slack',
+          type: 'oauth',
+          scopes: [],
+        },
+        accessToken: 'member-token',
+      } satisfies ResolvedLiveAccount,
+      policies: {},
+      signal: new AbortController().signal,
+    })
+  const search = { query: 'launch', limit: 5, scopes: ['search:read.public'], contributors: true }
+
+  it("looks up the member's Slack user while the search is still running", async () => {
+    const found = createDeferred<unknown>()
+    projectLookup.mockImplementation(async (path: string) =>
+      path === '/api/auth.test' ? { ok: true, user_id: 'U123' } : found.promise
+    )
+    const session = await slackSession()
+    const page = session.search(search)
+    await flushMacrotask()
+    expect(projectLookup).toHaveBeenCalledWith('/api/auth.test', expect.anything())
+    found.resolve({ ok: true, results: { messages: [] } })
+    await expect(page).resolves.toMatchObject({ documents: [], selfUserId: 'U123' })
+  })
+
+  it('reports the search failure even when the user lookup also fails', async () => {
+    projectLookup.mockImplementation(async (path: string) => {
+      if (path === '/api/auth.test') throw new NativeSearchError('unavailable', 'auth.test failed')
+      await flushMacrotask()
+      throw new NativeSearchError('rate_limited', 'Provider rate limit reached.')
+    })
+    const session = await slackSession()
+    await expect(session.search(search)).rejects.toThrow('Provider rate limit reached.')
   })
 })

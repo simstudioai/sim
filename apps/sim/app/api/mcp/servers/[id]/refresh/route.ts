@@ -9,6 +9,7 @@ import { mcpServerIdParamsSchema } from '@/lib/api/contracts/mcp'
 import { validationErrorResponse } from '@/lib/api/server'
 import { withRouteHandler } from '@/lib/core/utils/with-route-handler'
 import { withMcpAuth } from '@/lib/mcp/middleware'
+import { writeAgentBlockToolSchemas } from '@/lib/mcp/orchestration'
 import { mcpService } from '@/lib/mcp/service'
 import type { McpTool, McpToolSchema } from '@/lib/mcp/types'
 import {
@@ -136,10 +137,7 @@ async function syncToolSchemasToWorkflows(
         tools: { ...toolsSubBlock, value: updatedTools },
       }
 
-      await db
-        .update(workflowBlocks)
-        .set({ subBlocks: updatedSubBlocks, updatedAt: new Date() })
-        .where(eq(workflowBlocks.id, block.id))
+      await writeAgentBlockToolSchemas(block.id, updatedSubBlocks)
 
       updatedWorkflowIds.add(block.workflowId)
     }

@@ -771,7 +771,8 @@ describe('preprocessExecution billing attribution', () => {
       plan: 'team_25000',
       currentUsage: 1,
       limit: 10,
-      member: {
+      constraint: {
+        kind: 'member',
         organizationId: 'org-1',
         actorUserId: 'actor-1',
         currentUsage: 2,

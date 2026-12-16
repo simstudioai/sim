@@ -52,7 +52,10 @@ import {
   resolveEnterpriseWorkflowExecutionTimeoutFallbackSeconds,
 } from '@/lib/billing/execution-timeout-defaults'
 import { acquireUserBillingIdentityLock } from '@/lib/billing/organizations/identity-lock'
-import { setOrgMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
+import {
+  getOrgDefaultMemberUsageLimit,
+  setOrgMemberUsageLimit,
+} from '@/lib/billing/organizations/member-limits'
 import {
   acquireOrganizationMutationLock,
   getOrganizationTransferCredentialDependencies,
@@ -781,24 +784,26 @@ export async function getDashboardOrganization(
         ...externalRows.map((row) => row.userId),
       ]),
     ]
-    const [limitRows, spendByOrganization, historicalActorSpend] = await Promise.all([
-      visibleUserIds.length === 0
-        ? Promise.resolve([])
-        : db
-            .select({
-              userId: organizationMemberUsageLimit.userId,
-              limit: organizationMemberUsageLimit.usageLimit,
-            })
-            .from(organizationMemberUsageLimit)
-            .where(
-              and(
-                eq(organizationMemberUsageLimit.organizationId, organizationId),
-                inArray(organizationMemberUsageLimit.userId, visibleUserIds)
-              )
-            ),
-      readDashboardLedgerSpendByUser([window], visibleUserIds),
-      readDashboardHistoricalActorSpend(organizationId, usagePeriod),
-    ])
+    const [limitRows, defaultLimitDollars, spendByOrganization, historicalActorSpend] =
+      await Promise.all([
+        visibleUserIds.length === 0
+          ? Promise.resolve([])
+          : db
+              .select({
+                userId: organizationMemberUsageLimit.userId,
+                limit: organizationMemberUsageLimit.usageLimit,
+              })
+              .from(organizationMemberUsageLimit)
+              .where(
+                and(
+                  eq(organizationMemberUsageLimit.organizationId, organizationId),
+                  inArray(organizationMemberUsageLimit.userId, visibleUserIds)
+                )
+              ),
+        getOrgDefaultMemberUsageLimit(organizationId),
+        readDashboardLedgerSpendByUser([window], visibleUserIds),
+        readDashboardHistoricalActorSpend(organizationId, usagePeriod),
+      ])
     return {
       memberRows,
       externalRows,
@@ -806,6 +811,7 @@ export async function getDashboardOrganization(
       workspaceCountRows,
       configurationIntent,
       limitRows,
+      defaultLimitDollars,
       spendByOrganization,
       historicalActorSpend,
     }
@@ -817,7 +823,26 @@ export async function getDashboardOrganization(
       ? readDashboardEnterpriseSelfServe(organizationId, subscriptionRow)
       : Promise.resolve(null),
   ])
-  const limits = new Map(page.limitRows.map((row) => [row.userId, Number(row.limit)]))
+  /** A person's own cap (a null limit being the no-cap override), else the organization default. */
+  const ownLimits = new Map(
+    page.limitRows.map((row) => [row.userId, row.limit === null ? null : Number(row.limit)])
+  )
+  const capOf = (userId: string) => {
+    if (ownLimits.has(userId)) {
+      const own = ownLimits.get(userId) ?? null
+      return {
+        usageLimitDollars: own,
+        effectiveUsageLimitDollars: own,
+        usageLimitSource: 'member' as const,
+      }
+    }
+    return {
+      usageLimitDollars: null,
+      effectiveUsageLimitDollars: page.defaultLimitDollars,
+      usageLimitSource:
+        page.defaultLimitDollars === null ? ('none' as const) : ('organization_default' as const),
+    }
+  }
   const usageByUser = page.spendByOrganization.get(organizationId) ?? new Map<string, number>()
   const runsOf = (userId: string) => (workflowRuns ? (workflowRuns.byUser.get(userId) ?? 0) : null)
   let historicalUsedDollars = 0
@@ -840,7 +865,7 @@ export async function getDashboardOrganization(
     },
     members: page.memberRows.map((row) => ({
       ...row,
-      usageLimitDollars: limits.get(row.userId) ?? null,
+      ...capOf(row.userId),
       usageDollars: usageByUser.get(row.userId) ?? 0,
       usageCredits: dollarsToCredits(usageByUser.get(row.userId) ?? 0),
       workflowRuns: runsOf(row.userId),
@@ -848,7 +873,7 @@ export async function getDashboardOrganization(
     externalCollaborators: page.externalRows.map((row) => ({
       ...row,
       workspaceCount: row.workspaceCount,
-      usageLimitDollars: limits.get(row.userId) ?? null,
+      ...capOf(row.userId),
       usageDollars: usageByUser.get(row.userId) ?? 0,
       usageCredits: dollarsToCredits(usageByUser.get(row.userId) ?? 0),
       workflowRuns: runsOf(row.userId),

@@ -17,4 +17,6 @@ await loadRuntimeSecrets()
  */
 process.env.SIM_DB_ROLE ??= 'realtime'
 process.env.DB_APP_NAME ??= 'sim-realtime'
+const { reportWorkflowSecretSealing } = await import('@sim/db/sealed-json')
+reportWorkflowSecretSealing()
 await import('@/index')

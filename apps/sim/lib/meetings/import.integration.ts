@@ -58,7 +58,10 @@ import { endAbandonedRecordings } from '@/lib/meetings/recording'
 import { failAbandonedSummaries } from '@/lib/meetings/summary/store'
 import { searchLiveKnowledge } from '@/lib/sim-search/live/application'
 
-vi.hoisted(() => vi.stubEnv('MEETINGS', 'true'))
+vi.hoisted(() => {
+  vi.stubEnv('MEETINGS', 'true')
+  vi.stubEnv('ELEVENLABS_API_KEY', 'fixture')
+})
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 /** With a second source, made up, to import the same IDs from. */
 vi.mock('@sim/db/constants', async (importOriginal) => {

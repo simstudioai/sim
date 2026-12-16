@@ -1,5 +1,7 @@
 import type { DeploymentSettingKeyFor } from '@sim/deployment-config/deployment-settings'
 import { getRedisConfigurationError } from '@sim/deployment-config/env-capabilities'
+import { createLogger } from '@sim/logger'
+import { isHexEncryptionKey } from '@sim/security/encryption'
 import { isTruthyEnv } from '@sim/utils/coerce'
 import { isSimHostedHostname } from '@sim/utils/site'
 import { stripTrailingSlashes } from '@sim/utils/string'
@@ -15,6 +17,15 @@ const deploymentSettings = {
   BETTER_AUTH_SECRET: z.string().min(32),
   INTERNAL_API_SECRET: z.string().min(32),
   NEXT_PUBLIC_APP_URL: z.string().url(),
+  /**
+   * The app's key, which opens workflow secrets sealed at rest (`@sim/db/sealed-json`). A value that
+   * is not 64 hex characters is unusable rather than fatal, as on the app: realtime starts, warns
+   * once, and only a read of a sealed value fails.
+   */
+  ENCRYPTION_KEY: z
+    .string()
+    .optional()
+    .transform((value) => (isHexEncryptionKey(value) ? value : undefined)),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
 } satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>
@@ -50,6 +61,12 @@ function parseEnv() {
 }
 
 export const env = parseEnv()
+
+if (process.env.ENCRYPTION_KEY && !env.ENCRYPTION_KEY) {
+  createLogger('RealtimeEnv').warn(
+    'ENCRYPTION_KEY is not 64 hex characters; sealed workflow secrets will not open'
+  )
+}
 
 export const isProd = env.NODE_ENV === 'production'
 
