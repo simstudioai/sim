@@ -31,11 +31,13 @@ import { createRegistryContentGate } from '@/lib/mothership/content-delivery/reg
 import { uploadWorkspaceFile } from '@/lib/uploads/contexts/workspace/file-manager'
 import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { downloadWorkspaceFileStream } from '@/lib/workspace-files/application/download-workspace-file'
+import { downloadWorkspaceFileItems } from '@/lib/workspace-files/application/download-workspace-file-items'
 import {
   listAllWorkspaceFiles,
   queryWorkspaceFilePage,
   searchWorkspaceFiles,
 } from '@/lib/workspace-files/application/list-workspace-files'
+import { readWorkspaceFileArtifact } from '@/lib/workspace-files/application/read-workspace-file-artifact'
 import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
 import { readWorkspaceFileText } from '@/lib/workspace-files/application/read-workspace-file-text'
 import { readWorkspaceInlineFile } from '@/lib/workspace-files/application/read-workspace-inline-file'
@@ -146,6 +148,81 @@ describe('workspace file use', () => {
       input: { workspaceId, fileId: image.id },
     })
     await result.stream.cancel()
+    expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+  })
+
+  describe('a generated document and the file it reads', () => {
+    async function seedPage() {
+      await seeded
+      const image = await uploadWorkspaceFile(
+        workspaceId,
+        ownerId,
+        Buffer.from('input bytes'),
+        `${generateId()}.txt`,
+        'text/plain',
+        { notifyWorkspaceChange: false }
+      )
+      // A generated PDF whose render reads the other file, as a contributor.
+      const page = await uploadWorkspaceFile(
+        workspaceId,
+        ownerId,
+        Buffer.from(
+          `const data = await getFileBase64(${JSON.stringify(image.id)}); pdf.addPage().drawText(data);`
+        ),
+        `${generateId()}.pdf`,
+        'text/x-pdflibjs',
+        { notifyWorkspaceChange: false }
+      )
+      return { page, image }
+    }
+
+    it('stamps both when the document is downloaded', async () => {
+      const { page, image } = await seedPage()
+      const result = await downloadWorkspaceFileStream.execute({
+        principal,
+        input: { fileId: page.id },
+      })
+      await result.stream.cancel()
+      expect(await lastUsedAt(page.id)).toBeInstanceOf(Date)
+      expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+    })
+
+    it('stamps both when the document is zipped for download', async () => {
+      const { page, image } = await seedPage()
+      await downloadWorkspaceFileItems.execute({
+        principal,
+        input: { workspaceId, fileIds: [page.id], folderIds: [] },
+      })
+      expect(await lastUsedAt(page.id)).toBeInstanceOf(Date)
+      expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+    })
+
+    it('stamps both when the rendered document is read', async () => {
+      const { page, image } = await seedPage()
+      await readWorkspaceFileArtifact.execute({
+        principal,
+        input: { workspaceId, reference: page.id, maxBytes: 1_000_000 },
+      })
+      expect(await lastUsedAt(page.id)).toBeInstanceOf(Date)
+      expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
+    })
+  })
+
+  it('stamps a page and the image it embeds when the rendered page is read', async () => {
+    const image = await seedFile()
+    const page = await uploadWorkspaceFile(
+      workspaceId,
+      ownerId,
+      Buffer.from(`---\ntitle: Design\n---\n\n![Diagram](sim:file/${image.id})`),
+      `${generateId()}.html`,
+      'text/x-sim-page',
+      { notifyWorkspaceChange: false }
+    )
+    await readWorkspaceFileArtifact.execute({
+      principal,
+      input: { workspaceId, reference: page.id, maxBytes: 1_000_000 },
+    })
+    expect(await lastUsedAt(page.id)).toBeInstanceOf(Date)
     expect(await lastUsedAt(image.id)).toBeInstanceOf(Date)
   })
 

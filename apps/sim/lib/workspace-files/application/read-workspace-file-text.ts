@@ -76,6 +76,8 @@ export interface ExtractedFileText {
 
 export interface ReadWorkspaceFileTextResult extends ExtractedFileText {
   file: WorkspaceFileRecord
+  /** The file and every file its rendered text was compiled from. */
+  usedFileIds: string[]
 }
 
 /** Refuses a text read of a file whose format has no extractor. */
@@ -173,6 +175,7 @@ export async function extractWorkspaceFileRecordText(
    * path, which resolves the same artifact for the same reason.
    */
   let content: Buffer
+  const usedFileIds = [file.id]
   if (needsRenderedArtifact(file.type, file.name)) {
     const rendered = await resolveRenderedWorkspaceArtifact(file, principal, {
       maxBytes,
@@ -185,12 +188,14 @@ export async function extractWorkspaceFileRecordText(
       rendered.contributingFiles,
       'complete'
     )
+    usedFileIds.push(...(rendered.contributingFiles ?? []).map((source) => source.fileId))
     content = rendered.buffer
   } else {
     content = await readSourceBuffer(file, maxBytes, signal)
   }
   return {
     file,
+    usedFileIds,
     ...(await extractFileTextFromBytes(content, extension, file.name, input, {
       principal,
       kind: 'workspace-file',
@@ -297,7 +302,7 @@ export const readWorkspaceFileText = defineAuthorizedWorkspaceFileUseCase({
       includeOwnedFiles: true,
     }),
   execute: executeReadWorkspaceFileText,
-  afterSuccess: ({ input, context }) => {
-    if (input.recordUse !== false) recordContentUse({ fileIds: [context.file.id] })
+  afterSuccess: ({ input, result }) => {
+    if (input.recordUse !== false) recordContentUse({ fileIds: result.usedFileIds })
   },
 })

@@ -220,7 +220,7 @@ export function toInternalKnowledgeConnectorDetail<
 
 export function toInternalKnowledgeDocumentUpload(
   session: UploadSessionRecord,
-  document: CreatedKnowledgeDocument | null
+  document: (CreatedKnowledgeDocument & { lastUsedAt?: Date | null }) | null
 ) {
   if (!session.knowledgeBaseId) {
     throw new Error('Knowledge-document upload session is missing its knowledge base')
@@ -247,7 +247,7 @@ export function toInternalKnowledgeDocumentUpload(
           characterCount: document.characterCount,
           enabled: document.enabled,
           createdAt: serializeNullableDate(document.uploadedAt),
-          lastUsedAt: null,
+          lastUsedAt: serializeNullableDate(document.lastUsedAt ?? null),
         }
       : null,
   }

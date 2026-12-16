@@ -193,9 +193,12 @@ export async function executeFileParserOperation(
           ? await getFileContentProvenance(context.principal, workspaceId, sources, context.signal)
           : undefined
       )
+    /** Returns the files parsed before the output limit, each of which is then used. */
     const partialResponse = async (results: unknown[]) => {
       const response = parsedOutputTooLargeResponse(results)
-      return contentResponse(await response.json(), { status: response.status })
+      return recordStoredSources(
+        await contentResponse(await response.json(), { status: response.status })
+      )
     }
     const fileReadAccess: FileReadAccessContext = {
       principal: context.principal,

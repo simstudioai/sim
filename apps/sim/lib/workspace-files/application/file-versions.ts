@@ -231,7 +231,7 @@ export const readWorkspaceFileVersionText = defineAuthorizedWorkspaceFileUseCase
         secretProvenance
       )
     )
-    recordContentUse({ fileIds: [file.id] })
+    recordContentUse({ fileIds: result.usedFileIds })
     return { ...result, file: fileAtVersion, version }
   },
 })

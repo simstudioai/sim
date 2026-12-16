@@ -378,6 +378,8 @@ const snapshotMarkdownAssets = defineAuthorizedProjectFileUseCase<
 interface PreparedSnapshot {
   receipt: FileReadReceipt
   export: MarkdownExportResult
+  /** The file id behind each embedded asset, by the stored id the export reports it under. */
+  assetFileIds: Map<string, string>
 }
 
 /** Exports the visible snapshot without advancing the durable file or collaborative document. */
@@ -450,6 +452,9 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
       }
       return {
         receipt: createFileReadReceipt(context.owner, consumed),
+        assetFileIds: new Map(
+          assets.map((asset, index) => [storedFileId(asset.imageId), consumed[index + 1].id])
+        ),
         export: await createMarkdownExport({
           content,
           fileName: snapshot.source.originalName,
@@ -479,7 +484,11 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
     return {
       ...prepared.export,
       secretProvenance,
-      usedFileIds: prepared.receipt.files.map((file) => file.id),
+      // Only the assets the export carries: a document too large to package keeps its links.
+      usedFileIds: [
+        context.file.id,
+        ...prepared.export.includedAssetIds.flatMap((id) => prepared.assetFileIds.get(id) ?? []),
+      ],
       file: mapFileRecord(
         context.file,
         context.owner,
