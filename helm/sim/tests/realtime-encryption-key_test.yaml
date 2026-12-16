@@ -38,3 +38,22 @@ tests:
           content:
             secretRef:
               name: my-app-secrets
+
+  - it: follows the app's inline workflow secret sealing opt-out
+    template: deployment-realtime.yaml
+    set:
+      app.envDefaults.ENCRYPT_WORKFLOW_SECRETS: "false"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: ENCRYPT_WORKFLOW_SECRETS, value: "false" }
+
+  - it: lets a realtime-level setting override the app's opt-out
+    template: deployment-realtime.yaml
+    set:
+      app.envDefaults.ENCRYPT_WORKFLOW_SECRETS: "false"
+      realtime.envDefaults.ENCRYPT_WORKFLOW_SECRETS: "true"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: ENCRYPT_WORKFLOW_SECRETS, value: "true" }

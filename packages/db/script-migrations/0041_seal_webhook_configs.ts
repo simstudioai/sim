@@ -1,6 +1,7 @@
 import {
   BATCH_TIMEOUTS,
   deferDuringReaderRollout,
+  MIGRATE_TIME_BUDGET_MS,
 } from '@sim/db/script-migrations/0040_seal_id_tokens_and_inbox_secrets'
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
 import { workflowSecretSealingDisabledReason } from '@sim/db/sealed-json'
@@ -11,12 +12,6 @@ import { sealingKeyId } from '@sim/security/encryption'
 import { getPostgresCancellationReason } from '@sim/utils/errors'
 
 const logger = createLogger('WebhookConfigSealing', { enabled: true, logLevel: 'INFO' })
-
-/**
- * How long one `migrate` run spends sealing webhook configs before deferring the rest to the next
- * run, so the backfill never holds up a deploy. The table is small; one run normally finishes.
- */
-const MIGRATE_TIME_BUDGET_MS = 60_000
 
 /**
  * During `migrate`: seals the secret keys of every stored webhook provider config. Defers,

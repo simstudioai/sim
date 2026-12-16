@@ -1,9 +1,16 @@
+import { randomBytes } from 'node:crypto'
 import * as schema from '@sim/db/schema'
-import { pausedExecutions, workflowBlocks, workflowDeploymentVersion } from '@sim/db/schema'
+import {
+  pausedExecutions,
+  workflowBlocks,
+  workflowCheckpoints,
+  workflowDeploymentVersion,
+} from '@sim/db/schema'
 import { SEALED_JSON_CONTEXT } from '@sim/db/sealed-json'
 import { backfillSealedJsonColumn, WORKFLOW_SECRET_TARGETS } from '@sim/db/sealed-json-backfill'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { seal, sealingKeyId } from '@sim/security/encryption'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js'
@@ -15,7 +22,12 @@ const KEY_HEX = 'f'.repeat(64)
 const KEY = Buffer.from(KEY_HEX, 'hex')
 const KEY_ID = sealingKeyId(KEY)
 const OTHER_KEY = Buffer.from('1'.repeat(64), 'hex')
-const TABLES = ['workflow_blocks', 'workflow_deployment_version', 'paused_executions'] as const
+const TABLES = [
+  'workflow_blocks',
+  'workflow_deployment_version',
+  'workflow_checkpoints',
+  'paused_executions',
+] as const
 
 const OPENAI_KEY = 'sk-test-backfill-0123456789'
 const REDIS_URL = 'redis://default:hunter2@cache.internal:6379'
@@ -276,5 +288,82 @@ describe('backfilling sealed JSON columns', () => {
     const [row] = await db.select().from(pausedExecutions).where(eq(pausedExecutions.id, done))
     expect(await stored(done)).not.toContain('done-key-456')
     expect(row.executionSnapshot).toEqual(snapshot('done-key-456'))
+  })
+
+  it('pages a uuid-keyed table (checkpoints) and seals it', async () => {
+    const state = { blocks: { a: { id: 'a', type: 'agent', subBlocks: agentDraft() } } }
+    const ids: string[] = []
+    for (let index = 0; index < 3; index += 1) {
+      const [row] = await sql<{ id: string }[]>`INSERT INTO workflow_checkpoints
+        (user_id, workflow_id, chat_id, workflow_state)
+        VALUES ('u', 'wf', gen_random_uuid(), ${JSON.stringify(state)}::text::json) RETURNING id`
+      ids.push(row.id)
+    }
+
+    const result = await backfillSealedJsonColumn(sql, WORKFLOW_SECRET_TARGETS.checkpoints, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      pauseMs: 0,
+      batchSize: 2,
+    })
+
+    const rows = await db.select().from(workflowCheckpoints)
+    const [stored] =
+      await sql`SELECT workflow_state::text AS text FROM workflow_checkpoints LIMIT 1`
+    expect(result).toMatchObject({ scanned: 3, updated: 3, done: true })
+    expect(stored.text).not.toContain(OPENAI_KEY)
+    expect(rows.map((row) => row.workflowState)).toEqual([state, state, state])
+  })
+
+  it('reads a row larger than the byte cap alone', async () => {
+    const big = await insertLegacyBlock('agent', {
+      ...agentDraft(),
+      notes: { id: 'notes', value: randomBytes(1536 * 1024).toString('hex') },
+    })
+    const small = await insertLegacyBlock('agent', agentDraft())
+    const [first, second] = [big, small].sort()
+
+    const firstBatch = await sealBlocks({ maxBatchBytes: 1024 * 1024, deadline: 0 })
+    expect(firstBatch).toMatchObject({ scanned: 1, lastId: first, done: false })
+
+    const rest = await sealBlocks({ maxBatchBytes: 1024 * 1024, afterId: firstBatch.lastId })
+    expect(rest).toMatchObject({ scanned: 1, done: true })
+    expect(await storedBlock(second)).not.toContain(OPENAI_KEY)
+    expect(await readBlock(big)).toMatchObject(agentDraft())
+  })
+
+  it('stops at a lock timeout with the last finished id, and resumes from it', async () => {
+    const id = await insertLegacyBlock('agent', agentDraft())
+    const holder = postgres(databaseUrl, {
+      max: 1,
+      connection: { search_path: schemaName },
+      onnotice: () => undefined,
+    })
+    const locked = createDeferred<void>()
+    const released = createDeferred<void>()
+    const holding = holder.begin(async (tx) => {
+      await tx`SELECT 1 FROM workflow_blocks WHERE id = ${id} FOR UPDATE`
+      locked.resolve()
+      await released.promise
+    })
+    let stopped: Awaited<ReturnType<typeof sealBlocks>>
+    try {
+      await locked.promise
+      stopped = await sealBlocks({ lockTimeout: '200ms', stopOnTimeout: true })
+    } finally {
+      released.resolve()
+      await holding
+      await holder.end()
+    }
+
+    expect(stopped).toMatchObject({
+      done: false,
+      stoppedBy: 'lock_timeout',
+      updated: 0,
+      lastId: '',
+    })
+    const resumed = await sealBlocks({ afterId: stopped.lastId })
+    expect(resumed).toMatchObject({ updated: 1, done: true })
+    expect(await storedBlock(id)).not.toContain(OPENAI_KEY)
   })
 })

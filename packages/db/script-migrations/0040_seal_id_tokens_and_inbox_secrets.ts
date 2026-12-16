@@ -41,6 +41,8 @@ interface SealedTextBackfillOptions {
   dryRun?: boolean
   batchSize?: number
   pauseMs?: number
+  /** Stop, returning `done: false`, once a batch ends past this time (epoch ms). */
+  deadline?: number
 }
 
 interface SealedTextBackfillResult {
@@ -50,6 +52,7 @@ interface SealedTextBackfillResult {
   updated: number
   /** Rows left untouched because their value is sealed under another key. */
   foreignKey: number
+  done: boolean
 }
 
 const identifier = (name: string) => `"${name.replace(/"/g, '""')}"`
@@ -63,7 +66,14 @@ const identifier = (name: string) => `"${name.replace(/"/g, '""')}"`
 export async function backfillSealedTextColumn(
   sql: Sql,
   target: SealedTextColumn,
-  { mode, expectedKeyId, dryRun = false, batchSize = 500, pauseMs = 100 }: SealedTextBackfillOptions
+  {
+    mode,
+    expectedKeyId,
+    dryRun = false,
+    batchSize = 500,
+    pauseMs = 100,
+    deadline,
+  }: SealedTextBackfillOptions
 ): Promise<SealedTextBackfillResult> {
   const keyId = sealingKeyId(readEncryptionKey())
   if ((!dryRun || expectedKeyId !== undefined) && expectedKeyId !== keyId) {
@@ -79,6 +89,7 @@ export async function backfillSealedTextColumn(
     pending: 0,
     updated: 0,
     foreignKey: 0,
+    done: false,
   }
   let afterId = ''
 
@@ -88,7 +99,10 @@ export async function backfillSealedTextColumn(
        WHERE id > $1 AND ${column} IS NOT NULL ORDER BY id LIMIT $2`,
       [afterId, batchSize]
     )
-    if (rows.length === 0) break
+    if (rows.length === 0) {
+      result.done = true
+      break
+    }
     afterId = rows[rows.length - 1].id
     result.scanned += rows.length
 
@@ -128,6 +142,7 @@ export async function backfillSealedTextColumn(
 
     logger.info('Sealed text batch processed', { ...target, mode, dryRun, afterId, ...result })
     if (pauseMs > 0 && changes.length > 0 && !dryRun) await sleep(pauseMs)
+    if (deadline !== undefined && Date.now() >= deadline) break
   }
 
   return result
@@ -161,18 +176,27 @@ export const SEALED_READER_RELEASE_MIGRATION = '0039_encrypt_legacy_deployment_p
  */
 export const SEALED_READER_ROLLOUT_GRACE = '1 hour'
 
+/**
+ * How long one `migrate` run spends sealing before deferring the rest to the next run, so a
+ * backfill never holds up a deploy. A rerun skips rows already sealed, so restarting costs a scan.
+ */
+export const MIGRATE_TIME_BUDGET_MS = 60_000
+
 /** The lock and statement timeouts a batch sets on itself; either leaves the rest for the next run. */
 export const BATCH_TIMEOUTS = new Set(['lock_timeout', 'statement_timeout'])
 
-/** Defers within the rollout grace after an upgrade from a release that cannot read sealed values. */
+/**
+ * Defers within the rollout grace after an upgrade from a release that cannot read sealed values,
+ * and while that release's migration has not run here at all (it deferred, so readers may lag).
+ */
 export async function deferDuringReaderRollout(sql: Sql): Promise<void> {
   const [marker] = await sql<{ recent: boolean }[]>`
     SELECT applied_at > now() - ${SEALED_READER_ROLLOUT_GRACE}::interval AS recent
     FROM script_migrations WHERE name = ${SEALED_READER_RELEASE_MIGRATION}
   `
-  if (marker?.recent) {
+  if (!marker || marker.recent) {
     throw new ScriptMigrationDeferred(
-      `the first release that reads these sealed values migrated this database less than ${SEALED_READER_ROLLOUT_GRACE} ago`
+      `the first release that reads these sealed values has not migrated this database at least ${SEALED_READER_ROLLOUT_GRACE} ago`
     )
   }
 }
@@ -181,7 +205,8 @@ export async function deferDuringReaderRollout(sql: Sql): Promise<void> {
  * During `migrate`: records each Shopify install's `tenant_domain`, then seals `account.id_token`
  * and `mothership_inbox_webhook.secret`. Both columns follow `ENCRYPT_ACCOUNT_TOKENS`, so this
  * defers, unrecorded, while that opts out or no usable key is set; it also defers within the
- * reader rollout grace and when a batch times out on a lock, resuming on the next run.
+ * reader rollout grace, past its time budget, and when a batch times out on a lock, resuming on
+ * the next run.
  */
 export const sealIdTokensAndInboxSecretsMigration: ScriptMigration = {
   name: '0040_seal_id_tokens_and_inbox_secrets',
@@ -195,9 +220,19 @@ export const sealIdTokensAndInboxSecretsMigration: ScriptMigration = {
     }
     await deferDuringReaderRollout(sql)
     const expectedKeyId = sealingKeyId(readEncryptionKey())
+    const deadline = Date.now() + MIGRATE_TIME_BUDGET_MS
     try {
       for (const target of [ID_TOKEN_COLUMN, INBOX_SECRET_COLUMN]) {
-        const result = await backfillSealedTextColumn(sql, target, { mode: 'seal', expectedKeyId })
+        const result = await backfillSealedTextColumn(sql, target, {
+          mode: 'seal',
+          expectedKeyId,
+          deadline,
+        })
+        if (!result.done) {
+          throw new ScriptMigrationDeferred(
+            `sealing ${target.table}.${target.column} used this run's ${MIGRATE_TIME_BUDGET_MS / 1000}s budget; the next run resumes`
+          )
+        }
         if (result.foreignKey > 0) {
           logger.warn('Values sealed under another key were left as they are', {
             ...target,
@@ -207,6 +242,7 @@ export const sealIdTokensAndInboxSecretsMigration: ScriptMigration = {
         logger.info('Sealed text backfill finished', { ...target, ...result })
       }
     } catch (error) {
+      if (error instanceof ScriptMigrationDeferred) throw error
       const reason = getPostgresCancellationReason(error)
       if (!reason || !BATCH_TIMEOUTS.has(reason)) throw error
       throw new ScriptMigrationDeferred(`a sealed text batch hit its ${reason}`)

@@ -130,6 +130,29 @@ describe('sealing id tokens, inbox secrets and webhook configs during migrate', 
     expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(false)
   })
 
+  it('stays pending while the reader release has not migrated here at all', async () => {
+    const id = await insertAccount('google', 'header.claims.signature')
+
+    await runScriptMigrations(sql, [sealIdTokensAndInboxSecretsMigration])
+
+    expect((await accountRow(id)).id_token).toBe('header.claims.signature')
+    expect(await recorded(sealIdTokensAndInboxSecretsMigration.name)).toBe(false)
+  })
+
+  it('stops a text pass at its deadline without finishing', async () => {
+    await insertAccount('google', 'token-x')
+    await insertAccount('google', 'token-y')
+
+    const result = await backfillSealedTextColumn(sql, ID_TOKEN_COLUMN, {
+      mode: 'seal',
+      expectedKeyId: KEY_ID,
+      batchSize: 1,
+      deadline: 0,
+    })
+
+    expect(result).toMatchObject({ scanned: 1, done: false })
+  })
+
   it('stays pending without sealing while ENCRYPT_ACCOUNT_TOKENS opts out', async () => {
     await readerReleaseMigrated('2 hours')
     vi.stubEnv('ENCRYPT_ACCOUNT_TOKENS', 'false')

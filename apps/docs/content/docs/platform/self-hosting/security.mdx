@@ -60,14 +60,22 @@ Sealing limits which releases you can roll back to, and opting out does not unse
 
 ### Workflow secret sealing
 
-Secrets typed into workflow fields (API keys, bot tokens, passwords), webhook trigger configs, connected-account id tokens, and inbox signing secrets are sealed at rest with `ENCRYPTION_KEY` the same way. Values that only reference an environment variable (`{{MY_KEY}}`) are stored as written.
+Secrets typed into workflow fields (API keys, bot tokens, passwords) and webhook trigger configs are sealed at rest with `ENCRYPTION_KEY` the same way. Values that only reference an environment variable (`{{MY_KEY}}`) are stored as written. Connected-account id tokens and inbox signing secrets are sealed with the account tokens and follow `ENCRYPT_ACCOUNT_TOKENS`.
 
 - **On by default** whenever `ENCRYPTION_KEY` is exactly 64 hex characters. The app, realtime, and background workers each log `Workflow secret sealing: enabled` with a key id at startup.
 - **Realtime needs the app's `ENCRYPTION_KEY`** and refuses to start without a usable one while sealing is on.
-- **Values stored earlier**: id tokens, inbox secrets, and webhook configs are sealed during `migrate`. Workflow fields, deployment versions, paused runs, and run snapshots are large, so seal them with `bun run db:seal-workflow-secrets --target <table> --expect-key-id <id>` from `packages/db`, once every app, realtime, and worker runs a release that reads sealed values. Each run is resumable with `--after-id`, and `--unseal` reverses it.
-- **Opt out** with `ENCRYPT_WORKFLOW_SECRETS=false` on the app, realtime, background workers, and migrations container. New writes are then stored as typed; sealed values stay readable.
+- **Values stored earlier**: id tokens, inbox secrets, and webhook configs are sealed during `migrate`. The rest is large, so seal it from `packages/db` once every app, realtime, and worker runs a release that reads sealed values:
 
-Never roll back below [v0.9.82](/platform/self-hosting/upgrades#v0983) once workflow secrets are sealed.
+  ```bash
+  WORKFLOW_SECRET_SEALING_ACK=sealed-readers-deployed \
+    bun run db:seal-workflow-secrets --target workflow_blocks --expect-key-id <key id>
+  ```
+
+  Run it for each target: `workflow_blocks`, `deployment_versions`, `checkpoints`, `live_paused_executions`, `paused_executions`, `execution_snapshots`. Take the key id from the startup log or a `--dry-run`. A run that stops early prints its `lastId`; resume it with `--after-id <lastId>`. `--batch-size` and `--max-batch-mb` bound how much one batch reads.
+- **Opt out** with `ENCRYPT_WORKFLOW_SECRETS=false` on the app, realtime, background workers, and migrations container. New writes are then stored as typed; sealed values stay readable.
+- **Unseal** with `--unseal` only after setting `ENCRYPT_WORKFLOW_SECRETS=false` everywhere (the tool refuses otherwise, since writers would reseal what it opens). `--target id_tokens` and `--target inbox_secrets` unseal those columns after `ENCRYPT_ACCOUNT_TOKENS=false`.
+
+Never roll back below v0.9.82 once workflow secrets are sealed; see [v0.9.83](/platform/self-hosting/upgrades#v0983) in Upgrades.
 
 ## Verify the chart [#verify-the-chart]
 
