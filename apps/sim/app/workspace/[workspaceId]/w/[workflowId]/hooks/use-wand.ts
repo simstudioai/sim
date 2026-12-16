@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { requestRaw } from '@/lib/api/client'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { wandGenerateStreamContract } from '@/lib/api/contracts'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { readSSEStream } from '@/lib/core/utils/sse'
 import { shouldStripCodeFences, stripCodeFences } from '@/lib/wand/strip-code-fences'
 import type { GenerationType } from '@/blocks/types'
@@ -307,10 +308,9 @@ export function useWand({
         } else if (isApiClientError(error) && error.status === 402) {
           // A per-member cap or workspace budget is only raisable by an admin, so skip the
           // Upgrade affordance the member can't act on.
-          const scope = (error.body as { scope?: string } | null)?.scope
           toast.error(
             error.message || 'Usage limit reached',
-            scope === 'member' || scope === 'workspace'
+            isAdminRaisedScope((error.body as { scope?: string } | null)?.scope)
               ? undefined
               : {
                   action: {

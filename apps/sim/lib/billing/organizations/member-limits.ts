@@ -13,6 +13,7 @@ import { generateId } from '@sim/utils/id'
 import { and, eq, gte, isNotNull, isNull, lt, or, sql } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
+import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
 import { resolveSubscriptionUsagePeriod } from '@/lib/billing/core/reporting-period'
 import type { UsageQueryPeriod } from '@/lib/billing/core/usage-log'
@@ -139,7 +140,7 @@ function resolveOrgMemberUsageLimit(
 }
 
 /** The caps an actor's usage in one workspace answers to (see {@link loadActorUsageCaps}). */
-export interface ActorUsageCaps {
+interface ActorUsageCaps {
   /** The workspace's monthly credit budget in dollars; null when the workspace has none. */
   workspaceBudget: { workspaceId: string; limit: number } | null
   member: OrgMemberUsageLimit
@@ -148,9 +149,7 @@ export interface ActorUsageCaps {
 /**
  * Everything that caps an actor's usage in an organization workspace, in one query: the
  * workspace's credit budget, the actor's own member cap and the organization default (SIM-1156).
- * A budget counts only while its workspace still belongs to the organization, the same rule
- * {@link recordUsage} stamps by, so admission and the ledger always agree on which cap a row
- * counts against. With a budget, the budget alone applies; otherwise the member cap does.
+ * Which budget counts is {@link budgetAppliesTo}, the rule the ledger stamps by. With a budget, the budget alone applies; otherwise the member cap does.
  */
 export async function loadActorUsageCaps(
   organizationId: string,
@@ -169,13 +168,7 @@ export async function loadActorUsageCaps(
     .from(organization)
     .leftJoin(
       workspaceUsageBudget,
-      workspaceId === null
-        ? sql`false`
-        : and(
-            eq(workspaceUsageBudget.workspaceId, workspaceId),
-            eq(workspaceUsageBudget.organizationId, organization.id),
-            budgetWorkspaceInOrganization
-          )
+      workspaceId === null ? sql`false` : budgetAppliesTo(workspaceId, organization.id)
     )
     .leftJoin(
       organizationMemberUsageLimit,
@@ -199,13 +192,6 @@ export async function loadActorUsageCaps(
     ),
   }
 }
-
-/** A budget row counts only while its workspace belongs to the budget's organization. */
-const budgetWorkspaceInOrganization = sql`EXISTS (
-  SELECT 1 FROM ${workspace}
-  WHERE ${workspace.id} = ${workspaceUsageBudget.workspaceId}
-    AND ${workspace.organizationId} = ${workspaceUsageBudget.organizationId}
-)`
 
 /**
  * A workspace budget's usage in one budget month (dollars): the rows stamped with that workspace

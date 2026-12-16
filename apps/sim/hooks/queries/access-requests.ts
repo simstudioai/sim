@@ -22,6 +22,7 @@ import type {
   WorkspaceCreditAvailability,
   WorkspaceUsageGate,
 } from '@/lib/api/contracts/workspaces'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { ACCESS_REQUEST_LIST_PAGE_SIZE } from '@/ee/access-requests/lib/constants'
 import {
   ACCESS_REQUESTS_STALE_TIME,
@@ -53,7 +54,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         )
         const usageKey = workspaceUsageKeys.gate(query.workspaceId)
         const usage = queryClient.getQueryData<WorkspaceUsageGate>(usageKey)
-        if ((usage?.scope === 'member' || usage?.scope === 'workspace') && usage.isExceeded) {
+        if (usage?.isExceeded && isAdminRaisedScope(usage.scope)) {
           void queryClient.refetchQueries(
             { queryKey: usageKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }
@@ -61,7 +62,7 @@ export function useDiscoverAccessRequests(query: DiscoverAccessRequestsQuery, en
         }
         const creditKey = workspaceUsageKeys.creditAvailability(query.workspaceId)
         const credit = queryClient.getQueryData<WorkspaceCreditAvailability>(creditKey)
-        if (credit?.scope === 'member' || credit?.scope === 'workspace') {
+        if (isAdminRaisedScope(credit?.scope)) {
           void queryClient.refetchQueries(
             { queryKey: creditKey, exact: true, type: 'active', stale: true },
             { cancelRefetch: false }

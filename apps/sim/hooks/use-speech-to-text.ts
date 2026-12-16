@@ -5,6 +5,7 @@ import { createLogger } from '@sim/logger'
 import { isApiClientError } from '@/lib/api/client/errors'
 import { requestJson } from '@/lib/api/client/request'
 import { speechTokenContract } from '@/lib/api/contracts/media/speech'
+import { isAdminRaisedScope } from '@/lib/billing/limit-scope'
 import { arrayBufferToBase64, floatTo16BitPCM } from '@/lib/speech/audio'
 import {
   CHUNK_SEND_INTERVAL_MS,
@@ -236,11 +237,10 @@ export function useSpeechToText({
       } catch (err) {
         if (generation !== generationRef.current) return false
         if (isApiClientError(err) && err.status === 402) {
-          const scope = (err.body as { scope?: string } | null)?.scope
           setIsListening(false)
           onUsageLimitExceededRef.current?.(
             err.message,
-            scope === 'member' || scope === 'workspace'
+            isAdminRaisedScope((err.body as { scope?: string } | null)?.scope)
           )
           return false
         }

@@ -1,6 +1,6 @@
+import { secondaryReservationConstraint } from '@/lib/billing/calculations/reservation-constraint'
 import {
   reserveExecutionSlot,
-  secondaryReservationConstraint,
   UsageReservationUnavailableError,
 } from '@/lib/billing/calculations/usage-reservation'
 import {

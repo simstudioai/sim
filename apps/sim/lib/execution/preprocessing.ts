@@ -3,9 +3,11 @@ import { createLogger } from '@sim/logger'
 import { getActiveWorkflowRecord } from '@sim/platform-authz/workflow'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
 import {
-  reserveExecutionSlot,
   type SecondaryReservationConstraint,
   secondaryReservationConstraint,
+} from '@/lib/billing/calculations/reservation-constraint'
+import {
+  reserveExecutionSlot,
   UsageReservationUnavailableError,
 } from '@/lib/billing/calculations/usage-reservation'
 import {

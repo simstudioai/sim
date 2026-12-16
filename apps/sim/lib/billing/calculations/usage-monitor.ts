@@ -20,7 +20,7 @@ import {
   getBillingPeriodUsageCost,
   type UsageQueryPeriod,
 } from '@/lib/billing/core/usage-log'
-import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { formatCredits } from '@/lib/billing/credits/conversion'
 import { computeBillingPeriodUsageWithWeeklyRefresh } from '@/lib/billing/credits/weekly-refresh'
 import {
   getOrgMemberUsageForBillingPeriod,
@@ -478,7 +478,7 @@ export async function checkActorUsageCaps(
         currentUsage: usage,
         limit,
         message: isExceeded
-          ? `Workspace credit budget reached: ${dollarsToCredits(usage).toLocaleString()} of ${dollarsToCredits(limit).toLocaleString()} credits used in this workspace this month. Ask a workspace admin to request a higher budget.`
+          ? `Workspace credit budget reached: ${formatCredits(usage)} of ${formatCredits(limit)} credits used in this workspace this month. Ask a workspace admin to request a higher budget.`
           : undefined,
       }
     }
@@ -493,7 +493,7 @@ export async function checkActorUsageCaps(
       currentUsage: usage,
       limit,
       message: isExceeded
-        ? `Member credit limit exceeded: ${dollarsToCredits(usage).toLocaleString()} of ${dollarsToCredits(limit).toLocaleString()} credits used for this organization's workspaces. Ask an organization admin to raise your credit limit to continue.`
+        ? `Member credit limit exceeded: ${formatCredits(usage)} of ${formatCredits(limit)} credits used for this organization's workspaces. Ask an organization admin to raise your credit limit to continue.`
         : undefined,
     }
   } catch (error) {

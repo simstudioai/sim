@@ -76,10 +76,9 @@ describe('checkIngestionUsageLimits', () => {
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
   })
 
-  it('reads the ledger once per payer, period and actor within the TTL', async () => {
+  it('reads the ledger once per payer, period, actor and workspace within the TTL', async () => {
     await checkIngestionUsageLimits(ATTRIBUTION)
     await checkIngestionUsageLimits(ATTRIBUTION)
-    await checkIngestionUsageLimits({ ...ATTRIBUTION, workspaceId: 'workspace-9' })
     expect(mockCheck).toHaveBeenCalledTimes(1)
   })
 
@@ -152,12 +151,6 @@ describe('checkSearchUsageLimits', () => {
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
   })
 
-  it('reuses an admission across workspaces of the same payer', async () => {
-    await checkSearchUsageLimits(ATTRIBUTION)
-    await checkSearchUsageLimits({ ...ATTRIBUTION, workspaceId: 'workspace-9' })
-    expect(mockCheck).toHaveBeenCalledTimes(1)
-  })
-
   it('re-reads a refusal, so a raised limit applies on the next search', async () => {
     mockCheck.mockResolvedValueOnce({ isExceeded: true, scope: 'payer', message: 'over' })
     expect((await checkSearchUsageLimits(ATTRIBUTION)).isExceeded).toBe(true)
@@ -192,12 +185,6 @@ describe('checkExecutionUsageLimits', () => {
   beforeEach(() => {
     resetUsageGateCache()
     mockCheck.mockReset().mockResolvedValue({ isExceeded: false })
-  })
-
-  it('reuses an admission across workspaces of the same payer', async () => {
-    await checkExecutionUsageLimits(ATTRIBUTION)
-    await checkExecutionUsageLimits({ ...ATTRIBUTION, workspaceId: 'ws-2' })
-    expect(mockCheck).toHaveBeenCalledTimes(1)
   })
 
   it('re-reads a refusal', async () => {

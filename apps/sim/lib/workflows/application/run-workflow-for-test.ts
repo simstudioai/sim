@@ -7,10 +7,10 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { getActivelyBannedUserIds } from '@/lib/auth/ban'
+import { secondaryReservationConstraint } from '@/lib/billing/calculations/reservation-constraint'
 import {
   releaseExecutionSlot,
   reserveExecutionSlot,
-  secondaryReservationConstraint,
 } from '@/lib/billing/calculations/usage-reservation'
 import { resolveBillingAttribution } from '@/lib/billing/core/attribution'
 import { checkExecutionUsageLimits } from '@/lib/billing/core/usage-gate-cache'

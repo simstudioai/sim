@@ -1,3 +1,4 @@
+import type { WorkspaceCreditAvailability } from '@/lib/api/contracts/workspaces'
 import {
   checkAttributedUsageLimits,
   resolveBillingAttribution,
@@ -22,7 +23,7 @@ export interface WorkspaceCreditAvailabilityParams extends WorkspaceUsageGatePar
 
 export interface WorkspaceCreditAvailabilityResult {
   remainingDollars: number | null
-  scope: 'payer' | 'member' | 'workspace' | 'effective'
+  scope: WorkspaceCreditAvailability['scope']
 }
 
 /**

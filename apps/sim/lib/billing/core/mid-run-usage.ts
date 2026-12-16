@@ -9,6 +9,7 @@ import {
   checkAccountBillingBlocks,
   checkAttributedUsageLimits,
   refreshAttributionPeriod,
+  type UsageLimitScope,
 } from '@/lib/billing/core/attribution'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
@@ -143,7 +144,7 @@ function periodHasEnded(attribution: BillingAttributionSnapshot): boolean {
 function limitReachedWith(
   usage: AttributedUsageLimitsResult,
   unrecordedCost: number
-): 'payer' | 'member' | 'workspace' | undefined {
+): Exclude<UsageLimitScope, 'actor'> | undefined {
   // Without unrecorded spend the gate's own verdict stands, so callers that pass none are unchanged.
   if (unrecordedCost <= 0) return undefined
   const { payerUsage, memberUsage, workspaceUsage } = usage

@@ -62,7 +62,7 @@ export function usageAdmissionTtlMs(...standings: Array<UsageStanding | undefine
  * How long a coalesced usage read may take before its callers give up on it. The read's cost is
  * its ledger aggregates, each of which the database ends at
  * {@link USAGE_LEDGER_STATEMENT_TIMEOUT_MS}; at most two run in sequence (the payer's usage,
- * then a member's cap), and the remainder is a few indexed lookups and the connection waits
+ * then a member's cap or a workspace budget), and the remainder is a few indexed lookups and the connection waits
  * around them. The singleflight default of 30 s exists to bound a hung producer, and a slow
  * aggregate is not a hung one: given up on early, it keeps running detached while every joined
  * caller fails and the next caller starts a second one alongside it. Sized from the statement
