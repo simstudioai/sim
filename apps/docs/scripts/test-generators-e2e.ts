@@ -38,6 +38,8 @@ const changedFiles: string[][] = []
 let failure: string | undefined
 const fixturePath = resolve(root, 'apps/docs/content/docs/ci-cache-fixture.mdx')
 let createdFixture = false
+const compilerModulePath = resolve(root, 'packages/utils/src/object.ts')
+let compilerModuleSource: string | undefined
 await mkdir(dirname(reportPath), { recursive: true })
 
 async function runGenerator(command: string, logName: string) {
@@ -214,12 +216,24 @@ try {
     if (JSON.stringify(restored) !== JSON.stringify(firstArtifacts))
       throw new Error('Deleting the fixture did not restore the original generated artifacts')
   })
+  // Cache disks are shared across branches, so a cached page is reusable only while every module
+  // that compiled it matches, including ones deep in the compiler's import graph.
+  await check('A module deep in the page compiler invalidates every cached page', async () => {
+    compilerModuleSource = await readFile(compilerModulePath, 'utf8')
+    await writeFile(compilerModulePath, `${compilerModuleSource}\n`)
+    await runGenerator('apps/docs/scripts/compile-content.ts', 'cache-compiler-graph.log')
+    const reused = (await readdir(resolve(root, 'apps/docs/.content/pages'))).filter((module) =>
+      originalModules.includes(module)
+    )
+    if (reused.length) throw new Error(`${reused.length} compiled modules were reused`)
+  })
 } catch (error) {
   failure = getErrorMessage(error)
   logger.error('Generator verification failed', { error: failure })
   process.exitCode = 1
 } finally {
   if (createdFixture) await rm(fixturePath, { force: true })
+  if (compilerModuleSource !== undefined) await writeFile(compilerModulePath, compilerModuleSource)
   await writeFile(
     reportPath,
     `${JSON.stringify({ startedAt, completedAt: new Date().toISOString(), revision: git('rev-parse', 'HEAD').trim(), status: failure ? 'failed' : 'passed', failure, changedFiles, results }, null, 2)}\n`
