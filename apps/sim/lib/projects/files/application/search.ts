@@ -1,4 +1,5 @@
 import { getPostgresErrorCode } from '@sim/utils/errors'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitEach, mustClassifyContent } from '@/lib/core/application/content-delivery'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { defineAuthorizedProjectFileUseCase } from '@/lib/projects/files/application/authorized-use-case'
@@ -20,6 +21,7 @@ import {
   FileSearchPatternError,
 } from '@/lib/workspace-files/search/pattern'
 import { type FileSearchResult, searchFileIndex } from '@/lib/workspace-files/search/repository'
+import { hitFileIds } from '@/lib/workspace-files/search/used-files'
 
 interface SearchProjectFileContentInput
   extends Omit<SearchWorkspaceFileContentInput, 'workspaceId'> {
@@ -116,6 +118,12 @@ export const searchProjectFileContent = {
         ...admitted.map((source) => provenanceOf(source.identity.fileId))
       )
     )
+    recordContentUse({
+      fileIds: hitFileIds(
+        admitted,
+        results.filter((hit) => admittedIds.has(hit.fileId))
+      ),
+    })
     return { ...prepared, results, count: results.length, sources: admitted }
   },
 }

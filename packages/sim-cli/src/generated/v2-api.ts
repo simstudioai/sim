@@ -34,6 +34,7 @@ type AbortFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -86,6 +87,7 @@ type AbortKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type AbortKnowledgeDocumentUploadResponseRef1 = {
@@ -133,6 +135,7 @@ type AbortProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -2807,6 +2810,7 @@ type CompleteFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -2859,6 +2863,7 @@ type CompleteKnowledgeDocumentUploadResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CompleteKnowledgeDocumentUploadResponseRef1 = {
@@ -2944,6 +2949,7 @@ type CompleteProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -3096,6 +3102,7 @@ export type CopyFileItemsResponse = {
       uploadedAt: string
       updatedAt: string
       contentUpdatedAt: string | null
+      lastUsedAt?: string | null
       revision: string
       owner: {
         entityType: 'workspace' | 'project'
@@ -3340,6 +3347,7 @@ type CreateFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -3394,6 +3402,7 @@ type CreateFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -3666,6 +3675,7 @@ type CreateKnowledgeDocumentUploadResponseRef1 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 type CreateKnowledgeDocumentUploadResponseRef2 =
@@ -4441,6 +4451,7 @@ type CreateProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -4510,6 +4521,7 @@ type CreateProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -7339,6 +7351,7 @@ type EditFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -8077,6 +8090,7 @@ type GetFileResponseRef1 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   share: GetFileResponseRef0 | null
   revision?: string
@@ -8136,6 +8150,7 @@ type GetFileUploadResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -8343,6 +8358,7 @@ type GetKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
   processingError: string | null
   processingStartedAt: string | null
@@ -8966,6 +8982,7 @@ type GetProjectFileMetadataResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -9024,6 +9041,7 @@ type GetProjectFileUploadResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -12464,6 +12482,7 @@ type ListFilesResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -12699,6 +12718,7 @@ type ListKnowledgeDocumentsResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -13892,6 +13912,7 @@ type ListProjectFilesResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18040,6 +18061,7 @@ type RenameFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18068,6 +18090,7 @@ type RenameProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18564,6 +18587,7 @@ type RestoreFileResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18667,6 +18691,7 @@ type RestoreProjectFileResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -18914,6 +18939,7 @@ type RevertFileVersionResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
 }
 
@@ -18968,6 +18994,7 @@ type RevertProjectFileVersionResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -19968,6 +19995,7 @@ type UpdateFileContentResponseRef0 = {
   uploadedByEmail: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   revision?: string
 }
@@ -20186,6 +20214,7 @@ type UpdateKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
   tags: Record<string, string | number | boolean | null>
 }
 
@@ -20598,6 +20627,7 @@ type UpdateProjectFileContentResponseRef0 = {
   folderPath: string
   uploadedAt: string
   updatedAt: string
+  lastUsedAt: string | null
   deletedAt: string | null
   owner: {
     entityType: 'project'
@@ -21643,6 +21673,7 @@ type UploadKnowledgeDocumentResponseRef0 = {
   characterCount: number
   enabled: boolean
   createdAt: string | null
+  lastUsedAt: string | null
 }
 
 export type UploadKnowledgeDocumentResponse = {
@@ -22141,7 +22172,7 @@ export const V2_OPERATIONS = {
       addAllOrganizationMembers: {
         kind: 'boolean',
         describe:
-          'Add every current organization member in bounded batches within one transaction. Cannot be combined with userIds.',
+          'Add every current organization member; either all are added or none are. Cannot be combined with userIds.',
       },
     },
   },
@@ -24797,7 +24828,7 @@ export const V2_OPERATIONS = {
         kind: 'integer',
         maximum: 604800,
         describe:
-          'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run is admitted under asynchronous limits, and a dropped connection no longer cancels it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.',
+          'Wait at most this many seconds for a synchronous run; `0` waits until it settles. A run still going then continues in the background and the response carries its run receipt instead of its result: `202` on a JSON response, or a closing `detached` frame on an `application/x-ndjson` result stream, which keeps its `200`. The receipt is sent only once the run can be read on the runs resource, where it can also be cancelled. The run counts against asynchronous execution limits, and a dropped connection does not cancel it. Requires a full-access API key or an OAuth access token with `api:write`. Cannot be combined with `async` or `stream`.',
       },
       stream: {
         kind: 'boolean',
@@ -30019,7 +30050,7 @@ export const V2_OPERATIONS = {
       allowedEmails: {
         kind: 'array',
         describe:
-          'Email addresses or domains admitted under `email` and `sso` gating. At least one is required for those modes.',
+          'Email addresses or domains allowed under `email` and `sso` gating. At least one is required for those modes.',
       },
       outputConfigs: {
         kind: 'array',

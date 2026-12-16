@@ -6,12 +6,15 @@ import { Search } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
 import { useQueryStates } from 'nuqs'
 import { SettingsPanel } from '@/components/settings/settings-panel'
-import type {
-  OrganizationWorkspaceDirectoryEntry,
-  OrganizationWorkspaceGroup,
+import {
+  ORGANIZATION_WORKSPACE_KIND_LABELS,
+  type OrganizationWorkspaceDirectoryEntry,
+  type OrganizationWorkspaceGroup,
 } from '@/lib/api/contracts/organization-workspaces'
+import { formatFileSize } from '@/lib/uploads/utils/file'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import { useOrganizationContext } from '@/app/o/[organizationId]/providers/organization-provider'
+import { InactiveReportToggle } from '@/app/o/[organizationId]/settings/workspaces/inactive-report-toggle'
 import {
   organizationWorkspacesParsers,
   organizationWorkspacesUrlKeys,
@@ -27,6 +30,7 @@ import {
   SettingsResourceRow,
 } from '@/app/workspace/[workspaceId]/settings/components/settings-resource-row'
 import {
+  useArchiveOrganizationWorkspace,
   useDeleteRetiredWorkspace,
   useOrganizationWorkspaceDirectory,
 } from '@/hooks/queries/organization-workspaces'
@@ -38,20 +42,46 @@ const GROUP_OPTIONS = [
   { value: 'team', label: 'Team' },
   { value: 'member', label: 'Member' },
   { value: 'retired', label: 'Retired' },
+  { value: 'inactive', label: 'Inactive' },
 ] as const
+
+/** Groups that list member workspaces, offered only to an organization that has them. */
+const MEMBER_GROUPS: readonly OrganizationWorkspaceGroup[] = ['member', 'retired']
 
 const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces',
   member: 'No member workspaces',
   retired: 'No retired workspaces',
+  inactive: 'No inactive workspaces',
 }
 
-type RetiredWorkspaceAction = {
-  kind: 'transfer' | 'delete'
+type WorkspaceAction = {
+  kind: 'transfer' | 'delete' | 'archive'
   workspace: OrganizationWorkspaceDirectoryEntry
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** Who owns an inactive workspace, when it was last used, and what it still holds. */
+function activityDescription(
+  activity: NonNullable<OrganizationWorkspaceDirectoryEntry['activity']>
+): string {
+  return [
+    activity.owner?.name,
+    activity.lastVisitAt ? `Last visit ${formatDate(new Date(activity.lastVisitAt))}` : 'No visits',
+    activity.lastRunAt ? `Last run ${formatDate(new Date(activity.lastRunAt))}` : 'Never run',
+    plural(activity.memberCount, 'member'),
+    formatFileSize(activity.storageBytes),
+    plural(activity.deployedWorkflowCount, 'deployed workflow'),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 function workspaceDescription(workspace: OrganizationWorkspaceDirectoryEntry): string | undefined {
+  if (workspace.activity) return activityDescription(workspace.activity)
   const member = workspace.member ? `${workspace.member.name} · ${workspace.member.email}` : null
   if (workspace.deletesAt) {
     const deletes = `Deletes ${formatDate(new Date(workspace.deletesAt))}`
@@ -67,7 +97,8 @@ interface OrganizationWorkspacesProps {
 /**
  * The organization's workspaces for its administrators, one group at a time and searched on the
  * server, so it stays usable when every member has a member workspace. Retired member workspaces
- * can be handed to another member or deleted before their retention window ends.
+ * can be handed to another member or deleted before their retention window ends, and inactive
+ * ones archived.
  */
 export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspacesProps) {
   const { organization } = useOrganizationContext()
@@ -80,7 +111,13 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
   )
   const search = useSearchFilterValue(params.search, SEARCH_DEBOUNCE_MS).trim()
   /** Member and Retired list nothing for an organization that never had member workspaces. */
-  const group = organization.hasMemberWorkspaces ? params.group : 'team'
+  const group =
+    organization.hasMemberWorkspaces || !MEMBER_GROUPS.includes(params.group)
+      ? params.group
+      : 'team'
+  const groupOptions = organization.hasMemberWorkspaces
+    ? GROUP_OPTIONS
+    : GROUP_OPTIONS.filter((option) => !MEMBER_GROUPS.includes(option.value))
 
   const directory = useOrganizationWorkspaceDirectory(organizationId, group, search)
   const {
@@ -99,8 +136,9 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
     enabled: hasNextPage && !isFetchingNextPage && !isFetchNextPageError && !isPlaceholderData,
   })
 
-  const [action, setAction] = useState<RetiredWorkspaceAction | null>(null)
+  const [action, setAction] = useState<WorkspaceAction | null>(null)
   const deleteWorkspace = useDeleteRetiredWorkspace()
+  const archiveWorkspace = useArchiveOrganizationWorkspace()
 
   return (
     <>
@@ -115,19 +153,19 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
             maxLength={200}
             autoComplete='off'
           />
-          {organization.hasMemberWorkspaces && (
-            <ChipDropdown
-              value={group}
-              onChange={(value) => {
-                const next = GROUP_OPTIONS.find((option) => option.value === value)
-                if (next) void setParams({ group: next.value })
-              }}
-              options={GROUP_OPTIONS}
-              matchTriggerWidth={false}
-              aria-label='Workspace group'
-            />
-          )}
+          <ChipDropdown
+            value={group}
+            onChange={(value) => {
+              const next = groupOptions.find((option) => option.value === value)
+              if (next) void setParams({ group: next.value })
+            }}
+            options={groupOptions}
+            matchTriggerWidth={false}
+            aria-label='Workspace group'
+          />
         </div>
+
+        {group === 'inactive' && <InactiveReportToggle organizationId={organizationId} />}
 
         {error && !data ? (
           <SettingsQueryErrorState
@@ -168,13 +206,26 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                 href={`/workspace/${workspace.id}`}
                 clickLabel={`Open ${workspace.name}`}
                 badge={
-                  workspace.kind === 'managed' ? (
-                    <ChipTag variant='gray'>Managed</ChipTag>
+                  group === 'inactive' || workspace.kind === 'managed' ? (
+                    <ChipTag variant='gray'>
+                      {ORGANIZATION_WORKSPACE_KIND_LABELS[workspace.kind]}
+                    </ChipTag>
                   ) : undefined
                 }
-                navigable={!workspace.retiredAt}
+                navigable={!workspace.retiredAt && group !== 'inactive'}
                 trailing={
-                  workspace.retiredAt ? (
+                  group === 'inactive' ? (
+                    <RowActionsMenu
+                      label={`${workspace.name} actions`}
+                      actions={[
+                        {
+                          label: 'Delete',
+                          destructive: true,
+                          onSelect: () => setAction({ kind: 'archive', workspace }),
+                        },
+                      ]}
+                    />
+                  ) : workspace.retiredAt ? (
                     <RowActionsMenu
                       label={`${workspace.name} actions`}
                       actions={[
@@ -249,6 +300,39 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
         }}
       >
         <ChipModalError>{deleteWorkspace.error?.message}</ChipModalError>
+      </ChipConfirmModal>
+      <ChipConfirmModal
+        open={action?.kind === 'archive'}
+        onOpenChange={(open) => {
+          if (open || archiveWorkspace.isPending) return
+          setAction(null)
+          archiveWorkspace.reset()
+        }}
+        title='Delete workspace'
+        text={
+          action?.kind === 'archive'
+            ? [
+                'Delete ',
+                { text: action.workspace.name, bold: true },
+                '? Its workflows, files and history are deleted with it.',
+              ]
+            : undefined
+        }
+        confirm={{
+          label: 'Delete',
+          pendingLabel: 'Deleting...',
+          pending: archiveWorkspace.isPending,
+          disabled: archiveWorkspace.isPending,
+          onClick: () => {
+            if (action?.kind !== 'archive') return
+            archiveWorkspace.mutate(
+              { organizationId, workspaceId: action.workspace.id },
+              { onSuccess: () => setAction(null) }
+            )
+          },
+        }}
+      >
+        <ChipModalError>{archiveWorkspace.error?.message}</ChipModalError>
       </ChipConfirmModal>
     </>
   )

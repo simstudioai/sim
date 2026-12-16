@@ -181,6 +181,11 @@ export interface PreprocessExecutionError {
    * Internal: unlike `code`, no surface copies it onto a response.
    */
   workflowState?: 'not_found' | 'not_attached' | 'not_deployed' | 'retired'
+  /**
+   * Set when the usage refusal is a billing block (failed payment, dispute) on the actor or
+   * payer, not a spent limit. Internal: the wire still carries `USAGE_LIMIT_EXCEEDED`.
+   */
+  billingBlocked?: boolean
 }
 
 /**
@@ -865,6 +870,7 @@ export async function preprocessExecution(
                 ...(usageCheck.reason === 'usage_unavailable'
                   ? { retryable: true }
                   : { code: ADMISSION_REJECTION_CODE.USAGE_LIMIT_EXCEEDED }),
+                ...(usageCheck.reason === 'billing_blocked' ? { billingBlocked: true } : {}),
               },
             },
             recordError: {

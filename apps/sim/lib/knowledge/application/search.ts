@@ -5,6 +5,7 @@ import { type BillingAttributionSnapshot, toBillingContext } from '@/lib/billing
 import { checkSearchUsageLimits } from '@/lib/billing/core/usage-gate-cache'
 import { recordUsage } from '@/lib/billing/core/usage-log'
 import { checkAndBillPayerOverageThreshold } from '@/lib/billing/threshold-billing'
+import { recordContentUse } from '@/lib/content-use/record'
 import { admitContent } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { resourceScopeFromOwner, resourceScopeKey } from '@/lib/core/resource-scope'
@@ -112,6 +113,11 @@ export interface SearchKnowledgeInput {
   resultSecretRegistry?: ResolvedSecretTraceRegistry
   /** Trusted adapter identity for telemetry; never accepted from a model or HTTP body. */
   surface?: 'dashboard' | 'mcp' | 'copilot' | 'workflow' | 'api' | 'slack'
+  /**
+   * False when no person or agent reads the results (the hallucination guardrail), so returning
+   * them is not a use of the documents. Trusted callers only; defaults to true.
+   */
+  recordUse?: boolean
   /** Cancellation from the trusted transport or executor, never a serialized request field. */
   signal?: AbortSignal
 }
@@ -807,13 +813,15 @@ async function afterKnowledgeSearch({
 }: {
   principal: Principal
   context: KnowledgeResourceContext
-  input: Pick<SearchKnowledgeInput, 'surface'>
+  input: Pick<SearchKnowledgeInput, 'surface' | 'recordUse'>
   result: SearchKnowledgeResult
 }): Promise<void> {
+  const documentIds = [...new Set(result.results.map((item) => item.documentId))]
+  if (input.recordUse !== false) recordContentUse({ documentIds })
   PlatformEvents.knowledgeBaseSearched({
     knowledgeBaseId: result.knowledgeBaseId,
     knowledgeBaseIds: result.knowledgeBaseIds,
-    documentIds: [...new Set(result.results.map((item) => item.documentId))],
+    documentIds,
     connectorTypes: [
       ...new Set(
         result.results.flatMap((item) => (item.connectorType ? [item.connectorType] : []))

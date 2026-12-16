@@ -818,7 +818,7 @@ export const workspaceSyncOpenApiRoutes = [
       operationId: 'getWorkspaceOperation',
       summary: 'Get workspace operation',
       description:
-        'Read a committed operation and refresh its copy progress, exact admitted deployment readiness, and structured issues with workspace read access. `applied: true` means the transaction committed even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.',
+        'Read a committed operation and refresh its copy progress, the readiness of the deployments it started, and structured issues with workspace read access. `applied: true` means the changes were saved even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.',
       tags: ['Workspace Sync'],
       errors: [...RESOURCE_CONFLICT_ERRORS, 'PayloadTooLarge'],
       success: { description: 'Refreshed commit, copy progress, and exact deployment readiness.' },
