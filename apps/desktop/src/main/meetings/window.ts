@@ -18,8 +18,10 @@ interface MeetingWindowDeps extends HostedPanelHost {
   openPage(route: string): void
   onAnswer(): void
   onShown(): void
-  /** Its page shrank it to the pill. */
-  onMinimized(): void
+  /** Its page, or a shortcut, hid it. */
+  onHidden(): void
+  /** It was closed other than by Sim exiting, as by its close button. */
+  onClosed(): void
 }
 
 /**
@@ -77,12 +79,21 @@ export class MeetingWindow {
       onReady: (panel) => panel.show(),
       onClosed: () => {
         if (this.win === win) this.win = null
+        if (!this.deps.windowPolicy.isExitCommitted()) this.deps.onClosed()
       },
       onLoadFailed: () => this.showPageInstead(win),
     })
     this.win = win
     win.on('show', () => {
       if (this.visible) this.deps.onShown()
+    })
+    let closing = false
+    win.on('close', () => {
+      closing = true
+    })
+    // Closing can hide it first, as on Windows; that is `onClosed`'s to answer.
+    win.on('hide', () => {
+      if (!closing && this.win === win) this.deps.onHidden()
     })
     const { webContents } = win
     // A Sim without this page has the meeting's own, which does everything but float.
@@ -93,9 +104,10 @@ export class MeetingWindow {
       event.senderFrame === webContents.mainFrame &&
       isAppOrigin(event.senderFrame?.url ?? '', this.deps.origin())
     webContents.ipc.on('meeting-window:minimize', (event) => {
-      if (!mine(event)) return
-      win.hide()
-      this.deps.onMinimized()
+      if (mine(event)) win.hide()
+    })
+    webContents.ipc.on('meeting-window:open-page', (event) => {
+      if (mine(event)) this.showPageInstead(win)
     })
     webContents.ipc.handle('meeting-window:is-docked', (event) =>
       mine(event) ? this.deps.docked.get() : false
@@ -127,6 +139,7 @@ export class MeetingWindow {
     }
   }
 
+  /** Shows the meeting's page in Sim's main window, in place of this one. */
   private showPageInstead(win: BrowserWindow): void {
     const { meeting } = this
     if (this.win !== win || !meeting) return

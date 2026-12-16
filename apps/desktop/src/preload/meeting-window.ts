@@ -11,6 +11,7 @@ if (meetings) {
     isDocked: () => ipcRenderer.invoke('meeting-window:is-docked'),
     setDocked: (docked) => ipcRenderer.send('meeting-window:set-docked', docked),
     answerArrived: () => ipcRenderer.send('meeting-window:answer-arrived'),
+    openMeeting: () => ipcRenderer.send('meeting-window:open-page'),
   }
   contextBridge.exposeInMainWorld('simMeetingWindow', api)
 }
