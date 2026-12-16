@@ -11,11 +11,13 @@ import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/appli
 import { gleanImportOperations } from '@/lib/glean/import/application/operations'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { notSetUp } from '@/lib/glean/import/errors'
+import type { GleanAgentStep } from '@/lib/glean/import/ledger'
 import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { readImport, readLatestRun, startRun } from '@/lib/glean/import/runs'
 import { changeSelection, type GleanSelectionChange } from '@/lib/glean/import/selection'
 import { effectiveSettings, readSettings } from '@/lib/glean/import/settings'
+import { finishStep } from '@/lib/glean/import/steps'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { GLEAN_ITEM_KINDS, type GleanCapabilities } from '@/lib/glean/types'
@@ -160,4 +162,14 @@ export const getGleanImportReport = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.read,
   authorizeResource: requireEnabled,
   execute: ({ context }: OrganizationUseCaseContext<OrganizationInput>) => readReport(context),
+})
+
+export const finishGleanImportStep = defineAuthorizedOrganizationUseCase({
+  operation: gleanImportOperations.finishStep,
+  authorizeResource: requireEnabled,
+  execute: ({
+    input,
+    context,
+  }: OrganizationUseCaseContext<OrganizationInput & { itemId: string; step: GleanAgentStep }>) =>
+    finishStep(context, input),
 })

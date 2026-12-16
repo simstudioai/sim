@@ -169,6 +169,18 @@ describe('whose an agent is', () => {
     glean.overrides.clear()
     await known()
   })
+
+  it('looks past a document that fails to the others and to go links', async () => {
+    glean.agents = [agent('mine')]
+    addNote('broken')
+    glean.overrides.set('list_artifact_versions', ({ artifact_id }) =>
+      artifact_id === 'broken' ? toolFailure('Something went wrong') : undefined
+    )
+    await known()
+    glean.artifacts = glean.artifacts.filter(({ id }) => id === 'broken')
+    glean.shortcuts = [ownLink(ME)]
+    await known()
+  })
 })
 
 describe('listing', () => {
@@ -192,6 +204,22 @@ describe('listing', () => {
     const page = await list()
     expect(owned(page)).toEqual({ mine: true })
     expect(page.coverage).toBe('since')
+  })
+
+  it('does not take an answer without a list for an empty one', async () => {
+    glean.scripted = [
+      (label) => (label === 'POST' ? { status: 200, body: '{"has_more":false}' } : undefined),
+    ]
+    await expect(list()).rejects.toMatchObject({ reason: 'unexpected_shape' })
+  })
+
+  it('goes on without what Glean rejects of one agent', async () => {
+    glean.agents = [agent('mine'), agent('also-mine')]
+    glean.restStatus = (path) => (path === '/api/agents/mine?state=DRAFT' ? 400 : undefined)
+    const { refs } = await list()
+    expect(refs).toHaveLength(2)
+    expect(await readOne(refs[0])).toMatchObject({ draftRefused: true, draft: undefined })
+    expect(await readOne(refs[1])).toMatchObject({ draftRefused: false })
   })
 
   it('reads an agent whose ID has to be written another way in an address', async () => {

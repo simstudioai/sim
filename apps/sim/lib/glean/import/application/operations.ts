@@ -26,6 +26,12 @@ export const gleanImportOperations = {
     capability: 'none',
     ...member,
   }),
+  // permission-group-exempt: people tick off only what their own import left them to do.
+  finishStep: defineOrganizationOperation({
+    id: 'organization.glean_import.finish_step',
+    capability: 'none',
+    ...member,
+  }),
   // permission-group-exempt: setting up the organization's import takes administrator authority.
   readSettings: defineOrganizationOperation({
     id: 'organization.glean_import.settings.read',

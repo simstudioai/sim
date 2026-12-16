@@ -13,8 +13,9 @@ import {
   itemHasObject,
   itemInSim,
   itemKeptSimEdit,
-  itemNeedsInstructions,
   itemRetryable,
+  itemToExport,
+  itemToRebuild,
   itemWaiting,
   tally,
 } from '@/lib/glean/import/conditions'
@@ -22,6 +23,7 @@ import { GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import {
   GLEAN_IMPORT_NOTES,
   GLEAN_IMPORT_SECTIONS,
+  type GleanAgentStep,
   type GleanImportNote,
   type GleanImportSection,
   gleanImportKindOf,
@@ -33,7 +35,7 @@ import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
 
 /** Steps only the person can take once their import is done. */
-type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent' | 'export_agent'
+type GleanLeftToDo = 'share_again' | 'rename_link' | GleanAgentStep
 
 export interface GleanReport {
   sections: (GleanSectionCounts & {
@@ -114,7 +116,8 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
         shareable: tally(
           and(eq(sourceImportItem.status, 'imported'), itemInSim, sourceImportItem.ownedByCaller)
         ),
-        needInstructions: tally(itemNeedsInstructions),
+        toExport: tally(itemToExport),
+        toRebuild: tally(itemToRebuild),
         nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
       .from(sourceImportItem)
@@ -179,14 +182,14 @@ export async function readReport(actor: GleanImportActor): Promise<GleanReport> 
     }
   })
   const of = (section: GleanImportSection) => counts.find((count) => count.section === section)
-  /** Other people's too: the person picked each of those. */
-  const ofAgents = (key: 'imported' | 'needInstructions') =>
+  /** Other people's agents too: the person picked each of those. */
+  const ofAgents = (key: 'toExport' | 'toRebuild') =>
     (of('agent')?.[key] ?? 0) + (of('shared_agent')?.[key] ?? 0)
   const whatsLeft: GleanReport['whatsLeft'] = [
     { action: 'share_again', count: of('artifact')?.shareable ?? 0 },
     { action: 'rename_link', count: of('go_link')?.nameConflicts ?? 0 },
-    { action: 'rebuild_agent', count: ofAgents('imported') - ofAgents('needInstructions') },
-    { action: 'export_agent', count: ofAgents('needInstructions') },
+    { action: 'rebuild_agent', count: ofAgents('toRebuild') },
+    { action: 'export_agent', count: ofAgents('toExport') },
   ]
   return {
     sections,

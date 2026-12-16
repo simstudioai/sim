@@ -134,7 +134,7 @@ function howItStarts(
 function modelAndSearch(level: number, definition: GleanAgentDefinition): Part {
   const { model, search, instructions } = definition
   const { datasources = [], urls = [], knowledgeProfileId } = search ?? {}
-  const everything = search && datasources.length === 0 && urls.length === 0
+  const everything = search && datasources.length === 0 && urls.length === 0 && !knowledgeProfileId
   return section(
     level,
     'Model and search',
@@ -145,7 +145,7 @@ function modelAndSearch(level: number, definition: GleanAgentDefinition): Part {
         `Moves to newer models: ${model.followsUpgrades ? 'yes' : 'no'}`,
       /** A summary says nothing of search, so nothing can be said here. */
       !search && instructions && 'Glean search: off',
-      everything && 'Glean search: everything the person using it can see',
+      everything && 'Glean search: on, with no limits given',
       datasources.length > 0 && `Searches only: ${datasources.map(line).join(', ')}`,
       ...urls.map((url) => `Searches: ${line(url)}`),
       fact('Searches with the access of knowledge profile', knowledgeProfileId)
@@ -189,17 +189,21 @@ function toolsAndSkills(level: number, definition: GleanAgentDefinition, toolNam
   )
 }
 
-const instructionsOf = (level: number, { instructions }: GleanAgentDefinition) =>
-  section(level, 'Instructions', instructions ? verbatim(instructions) : EXPORT_INSTRUCTIONS)
+const instructionsOf = (
+  level: number,
+  { instructions }: GleanAgentDefinition,
+  otherwise?: string
+) => section(level, 'Instructions', instructions ? verbatim(instructions) : otherwise)
 
 function versionSections(
   level: number,
   version: GleanAgentVersion,
+  withoutInstructions: string,
   schemas?: GleanAgentItem['schemas']
 ): string {
   const { subagents, trigger, slack, usesOwnIdentity } = version
   return blocks(
-    instructionsOf(level, version),
+    instructionsOf(level, version, withoutInstructions),
     howItStarts(level, trigger, schemas?.inputs),
     modelAndSearch(level, version),
     toolsAndSkills(level, version, schemas?.toolNames),
@@ -210,8 +214,8 @@ function versionSections(
         section(
           level + 1,
           subagent.name ?? 'Untitled subagent',
-          subagent.description && line(subagent.description),
-          subagent.instructions && instructionsOf(level + 2, subagent),
+          bullets(fact('Description', subagent.description)),
+          instructionsOf(level + 2, subagent),
           modelAndSearch(level + 2, subagent),
           toolsAndSkills(level + 2, subagent)
         )
@@ -242,18 +246,18 @@ export function renderAgent(item: GleanAgentItem): {
   file: RenderedFile
   notes: GleanImportNote[]
 } {
-  const { title, current, draft, schemas, leftOut, neverPublished, ownedByCaller } = item
+  const { title, current, draft, schemas, leftOut, neverPublished, draftRefused } = item
   const { description } = current
   const text = blocks(
     `# ${line(title)}`,
-    description && line(description),
     bullets(
+      fact('Description', description),
       item.sourceUrl && `[Open it in Glean](${item.sourceUrl})`,
-      !ownedByCaller && fact('Created by', item.owner?.name),
+      fact('Created by', item.owner?.name),
       item.createdAt && `Created: ${day(item.createdAt)}`,
       neverPublished && 'Never published: this is its draft'
     ),
-    versionSections(2, current, schemas),
+    versionSections(2, current, EXPORT_INSTRUCTIONS, schemas),
     draft &&
       section(
         2,
@@ -263,7 +267,7 @@ export function renderAgent(item: GleanAgentItem): {
           draft.name !== current.name && fact('Name', draft.name),
           draft.description !== current.description && fact('Description', draft.description)
         ),
-        versionSections(3, draft)
+        versionSections(3, draft, "Glean didn't give Sim the draft's instructions.")
       ),
     section(
       2,
@@ -273,7 +277,8 @@ export function renderAgent(item: GleanAgentItem): {
           'Glean also has these settings. What they hold stayed there, since it can be private.',
           bullets(...leftOut.map((name) => `\`${name}\``))
         ),
-      !schemas && "Glean didn't return the agent's inputs and list of tools."
+      !schemas && "Glean didn't return the agent's inputs and list of tools.",
+      draftRefused && "Glean didn't say whether the agent has a newer draft."
     )
   )
   return {

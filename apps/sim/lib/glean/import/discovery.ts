@@ -230,7 +230,11 @@ async function recordItems(
           ownedByCaller: sql`excluded.owned_by_caller`,
           ownerEmail: sql`excluded.owner_email`,
           title: sql`excluded.title`,
-          sourceUrl: sql`excluded.source_url`,
+          /** An agent's link is put together from where the person's documents are, which may go. */
+          sourceUrl:
+            kind === 'agent'
+              ? sql`coalesce(excluded.source_url, ${sourceImportItem.sourceUrl})`
+              : sql`excluded.source_url`,
           previewNotes: sql`excluded.preview_notes`,
           sourceUpdatedAt: sql`excluded.source_updated_at`,
           sortAt: sql`coalesce(excluded.source_updated_at, ${sourceImportItem.sortAt})`,

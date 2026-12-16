@@ -1,7 +1,7 @@
 import { normalizeEmail } from '@sim/utils/string'
 import { z } from 'zod'
 import { gleanArtifactIdOf, readGleanArtifactHistory } from '@/lib/glean/artifacts'
-import { GleanUnreadableError, unlessGone, unlessRefused } from '@/lib/glean/errors'
+import { GleanToolError, GleanUnreadableError, unlessDenied } from '@/lib/glean/errors'
 import type { GleanMcp } from '@/lib/glean/mcp'
 import type { GleanRest } from '@/lib/glean/rest'
 import { searchGleanStep } from '@/lib/glean/search'
@@ -62,29 +62,44 @@ export async function findOwnGleanId({
   caller: () => Promise<GleanPerson>
 }): Promise<OwnGleanId> {
   const email = normalizeEmail((await caller()).email)
-  const links = (await unlessRefused(() => ownDocuments(mcp, email))).value ?? []
+  const { links, failure } = await ownDocuments(mcp, email)
   const origin = links.length > 0 ? new URL(links[0]).origin : undefined
   if (links.length > 0) {
-    const ids = (await unlessRefused(() => ownersOf(rest, links))).value
+    const ids = await unlessDenied(() => ownersOf(rest, links))
     if (ids && ids.size > 0) return { personId: onlyOne(ids), origin }
   }
-  const ids = (await unlessRefused(() => ownLinkCreators(rest, email))).value
-  return { personId: ids ? onlyOne(ids) : null, origin }
+  const ids = await unlessDenied(() => ownLinkCreators(rest, email))
+  const personId = ids ? onlyOne(ids) : null
+  /** The document that could not be looked at may be the one that tells. */
+  if (personId === null && failure) throw failure
+  return { personId, origin }
 }
 
-/** Links to a few documents whose first version the person made. */
-async function ownDocuments(mcp: GleanMcp, email: string): Promise<string[]> {
-  const { results } = await searchGleanStep(mcp, { app: 'artifacts', owner: 'me' })
+/**
+ * Links to a few documents whose first version the person made. One whose history fails does not
+ * keep the others from being looked at.
+ */
+async function ownDocuments(
+  mcp: GleanMcp,
+  email: string
+): Promise<{ links: string[]; failure?: GleanToolError }> {
+  const listed = await unlessDenied(() => searchGleanStep(mcp, { app: 'artifacts', owner: 'me' }))
   const links: string[] = []
-  for (const result of results.slice(0, MAX_DOCUMENTS_TRIED)) {
+  let failure: GleanToolError | undefined
+  for (const result of (listed?.results ?? []).slice(0, MAX_DOCUMENTS_TRIED)) {
     if (links.length === WITNESSES) break
-    const history = await unlessGone(() =>
-      unlessRefused(async () => readGleanArtifactHistory(mcp, gleanArtifactIdOf(result)))
-    )
-    const maker = history?.value?.[0].createdBy?.email
-    if (maker && normalizeEmail(maker) === email) links.push(result.link)
+    try {
+      const history = await unlessDenied(async () =>
+        readGleanArtifactHistory(mcp, gleanArtifactIdOf(result))
+      )
+      const maker = history?.[0].createdBy?.email
+      if (maker && normalizeEmail(maker) === email) links.push(result.link)
+    } catch (error) {
+      if (!(error instanceof GleanToolError) || error.category === 'rate_limit') throw error
+      failure = error
+    }
   }
-  return links
+  return { links, failure }
 }
 
 /** The IDs of those who both wrote and own a document. */

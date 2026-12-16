@@ -21,6 +21,7 @@ const agent = (
   ownedByCaller: true,
   current: version(current),
   neverPublished: false,
+  draftRefused: false,
   schemas: { inputs: [], toolNames: [] },
   leftOut: [],
   ...values,
@@ -129,14 +130,18 @@ describe('an agent’s file', () => {
     expect(textOf(agent({}))).not.toContain('Glean search')
     expect(textOf(agent({ instructions: 'Plan.' }))).toContain('Glean search: off')
     const search = { datasources: [], urls: [] }
-    expect(textOf(agent({ instructions: 'Plan.', search }))).toContain('everything the person')
+    expect(textOf(agent({ instructions: 'Plan.', search }))).toContain(
+      'Glean search: on, with no limits given'
+    )
+    const profile = { ...search, knowledgeProfileId: 'profile-1' }
+    expect(textOf(agent({ instructions: 'Plan.', search: profile }))).not.toContain('no limits')
   })
 
   it('keeps what is written in the agent from starting sections of its own', () => {
     const instructions = '# Role\n\n```\ncode\n```\n\n````\nmore\n````\n## Rules'
     const text = textOf(
       agent(
-        { instructions, description: 'One\n# Two' },
+        { instructions, description: '# Two\n~~~ <!--' },
         { title: 'Trips\n## Fake', leftOut: ['new_field'] }
       )
     )
@@ -147,6 +152,7 @@ describe('an agent’s file', () => {
       '## Model and search',
       '## Not brought over',
     ])
+    expect(text).toContain('- Description: # Two ~~~ <!--')
     expect(text).toContain('- `new_field`')
   })
 
@@ -162,5 +168,12 @@ describe('an agent’s file', () => {
     expect(published).not.toContain('better')
     expect(draft).toContain('Name: Trip planner 2')
     expect(draft).toContain('### Instructions\n\n```text\nPlan better.')
+  })
+
+  it('says what Glean refused, and asks for the export once', () => {
+    const text = textOf(agent({}, { draftRefused: true, schemas: undefined, draft: version() }))
+    expect(text).toContain("didn't say whether the agent has a newer draft")
+    expect(text).toContain("didn't return the agent's inputs")
+    expect(text.match(/then Export/g)).toHaveLength(1)
   })
 })

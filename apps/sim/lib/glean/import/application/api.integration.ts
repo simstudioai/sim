@@ -34,6 +34,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
 }))
 
 import type { GleanImport, GleanImportItem, GleanImportRun } from '@/lib/api/contracts/glean-import'
+import { agentFileWriter } from '@/lib/glean/import/files/agent-writer'
 import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import {
   addPerson,
@@ -56,6 +57,7 @@ import * as remindersRoute from '@/app/api/organizations/[id]/glean-import/adopt
 import * as adoptionRoute from '@/app/api/organizations/[id]/glean-import/adoption/route'
 import * as itemsRoute from '@/app/api/organizations/[id]/glean-import/items/route'
 import * as previewRoute from '@/app/api/organizations/[id]/glean-import/preview/route'
+import * as doneRoute from '@/app/api/organizations/[id]/glean-import/report/done/route'
 import * as reportRoute from '@/app/api/organizations/[id]/glean-import/report/route'
 import * as importRoute from '@/app/api/organizations/[id]/glean-import/route'
 import * as runRoute from '@/app/api/organizations/[id]/glean-import/runs/[runId]/route'
@@ -322,6 +324,46 @@ describe('the report', () => {
     expect(await section('artifact')).toMatchObject({ keptSimEdit: 0, separateCopies: 0 })
     await setDeleted(null)
     expect(await section('artifact'), 'restored').toMatchObject({ keptSimEdit: 1 })
+  })
+
+  it('takes an agent off a list for its own person and nobody else', async () => {
+    wiring.kinds = [importWith(agentFileWriter)]
+    glean.items = [
+      {
+        kind: 'agent',
+        externalId: 'a',
+        versionKey: '1',
+        title: 'Helper',
+        ownedByCaller: true,
+        current: { skills: [], dependencies: [], toolsets: [], subagents: [] },
+        neverPublished: false,
+        draftRefused: false,
+        leftOut: [],
+      },
+    ]
+    await importAll()
+    const left = async () =>
+      (await ok<{ report: GleanReport }>(call(person.userId, reportRoute.GET))).report.whatsLeft
+    const { items } = await list('section=agent&filter=export_agent')
+    expect(items).toMatchObject([{ title: 'Helper', notes: ['instructions_missing'] }])
+    const done = (userId: string, step: string, itemId = items[0].id) =>
+      call(userId, doneRoute.POST, { method: 'POST', body: { itemId, step } })
+
+    /** With an import of their own, which has an agent too. */
+    const other = await addMember(person.organizationId)
+    await follow(call(other, previewRoute.POST, { method: 'POST' }), other)
+    for (const userId of [other, admin]) {
+      expect((await done(userId, 'export_agent')).status).toBe(404)
+    }
+    expect((await done(person.userId, 'share_again')).status).toBe(400)
+    expect(await left()).toEqual([{ action: 'export_agent', count: 1 }])
+
+    await ok(done(person.userId, 'export_agent'))
+    expect(await left()).toEqual([{ action: 'rebuild_agent', count: 1 }])
+    const listed = await list('section=agent&filter=rebuild_agent')
+    expect(listed.items, 'what is done is not one of its notes').toMatchObject([
+      { notes: ['instructions_missing'] },
+    ])
   })
 
   it('counts what was picked and has yet to come over, whatever else already has', async () => {

@@ -11,6 +11,7 @@ import {
   internalSessionAuth,
 } from '@/lib/api/server/routes'
 import { adoptionStateOf, type GleanAdoptionMember } from '@/lib/glean/import/adoption'
+import { GLEAN_IMPORT_NOTES } from '@/lib/glean/import/ledger'
 import type { listItems } from '@/lib/glean/import/listing'
 import type { OrganizationRunRow } from '@/lib/glean/import/organization'
 import { type GleanImportRunRow, readCounts } from '@/lib/glean/import/progress'
@@ -71,7 +72,8 @@ export function presentItem(row: ItemRow): GleanImportItem {
     reason: row.reason as GleanImportItem['reason'],
     detail: row.detail,
     previewNotes: row.previewNotes,
-    notes: row.notes as GleanImportItem['notes'],
+    /** Beside them are the steps the person is done with, which only the report's lists go by. */
+    notes: GLEAN_IMPORT_NOTES.filter((note) => row.notes.includes(note)),
     sourceCreatedAt: iso(row.sourceCreatedAt),
     sourceUpdatedAt: iso(row.sourceUpdatedAt),
     simObject:

@@ -28,6 +28,7 @@ import { readReport } from '@/lib/glean/import/report'
 import { workOnRun } from '@/lib/glean/import/run'
 import { startRun } from '@/lib/glean/import/runs'
 import { changeSelection } from '@/lib/glean/import/selection'
+import { finishStep } from '@/lib/glean/import/steps'
 import type { GleanAgentItem } from '@/lib/glean/types'
 import {
   deleteWorkspaceFile,
@@ -61,6 +62,8 @@ function agent(
     ownedByCaller: true,
     current: { instructions, skills: [], dependencies: [], toolsets: [], subagents: [] },
     neverPublished: false,
+    draftRefused: false,
+    owner: { gleanPersonId: 'maker', name: 'Robin Vale' },
     schemas: { inputs: [], toolNames: [] },
     leftOut: [],
     ...values,
@@ -178,9 +181,19 @@ describe('an agent found to be the person’s own after all', () => {
   it('keeps its one file, there and back', async () => {
     await look(shared('a'))
     await tick('a', true)
+    const link = { sourceUrl: 'https://acme.example/chat/agents/a' }
+    const before = await importNow(shared('a', link))
+    /** Opened, so that anything new in the file would go into a copy beside it. */
+    await buildFileDocSeed(workspaceId, before[0].id)
+    expect(await importNow(own('a', { ...link, versionKey: 'own' }))).toEqual(before)
+    expect((await look(shared('a', { versionKey: 'shared' }))).a.sourceUrl).toBe(link.sourceUrl)
+  })
+
+  it('goes on being updated from Glean on either side', async () => {
+    await look(shared('a'))
+    await tick('a', true)
     const before = await importNow(shared('a'))
-    expect(await importNow(own('a'))).toEqual(before)
-    expect(await importNow(shared('a'))).toEqual(before)
+    await importNow(own('a'))
     const [updated, ...more] = await importNow(shared('a', { instructions: 'Plan better.' }))
     expect(more).toEqual([])
     expect(updated.id).toBe(before[0].id)
@@ -192,7 +205,7 @@ describe('an agent without its instructions', () => {
   it('asks for them until someone works on its file, which is then theirs', async () => {
     const [file] = await importNow(agent('a'), own('b'))
     expect(await leftToDo()).toEqual({ rebuild_agent: 1, export_agent: 1 })
-    const { data } = await listItems(person, { section: 'agent', filter: 'needs_instructions' })
+    const { data } = await listItems(person, { section: 'agent', filter: 'export_agent' })
     expect(data.map(({ simObjectId }) => simObjectId)).toEqual([file.id])
 
     await buildFileDocSeed(workspaceId, file.id)
@@ -225,6 +238,65 @@ describe('an agent without its instructions', () => {
   it('does not ask once its file is deleted', async () => {
     const [file] = await importNow(agent('a'))
     await deleteWorkspaceFile(workspaceId, file.id)
+    expect(await leftToDo()).toEqual({})
+  })
+})
+
+describe('a step the person is done with', () => {
+  const finish = async (externalId: string, step: 'export_agent' | 'rebuild_agent') => {
+    const { [externalId]: item } = await itemsOf(person)
+    await finishStep(person, { itemId: item.id, step })
+  }
+
+  it('leaves its list, and an exported agent is then to be rebuilt', async () => {
+    const before = await importNow(agent('a'), own('b'))
+    const item = async () => {
+      const { notes, updatedAt, ...rest } = (await itemsOf(person)).a
+      return rest
+    }
+    const unchanged = await item()
+
+    await finish('a', 'export_agent')
+    await finish('a', 'export_agent')
+    expect(await leftToDo()).toEqual({ rebuild_agent: 2 })
+    await finish('a', 'rebuild_agent')
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+    const { data } = await listItems(person, { section: 'agent', filter: 'rebuild_agent' })
+    expect(data.map(({ title }) => title)).toEqual(['Agent b'])
+    await finish('b', 'rebuild_agent')
+    expect(await leftToDo()).toEqual({})
+
+    expect(await item()).toEqual(unchanged)
+    expect(await filesIn(workspaceId)).toEqual(before)
+  })
+
+  it('stays done until a run writes a new version from Glean', async () => {
+    await importNow(agent('a'))
+    await finish('a', 'export_agent')
+    await finish('a', 'rebuild_agent')
+    await importNow(agent('a'))
+    await importNow(agent('a', { versionKey: 'same file' }))
+    expect(await leftToDo()).toEqual({})
+
+    await importNow(agent('a', { leftOut: ['changed'] }))
+    expect(await leftToDo()).toEqual({ export_agent: 1 })
+  })
+
+  it('comes back with a newer version beside an edited file', async () => {
+    const [file] = await importNow(own('a'))
+    await edit(file.id, 'My notes')
+    await finish('a', 'rebuild_agent')
+    expect(await importNow(own('a', { instructions: 'Two.' }))).toHaveLength(2)
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+  })
+
+  it('is harmless for an agent that is already off the list', async () => {
+    const [file] = await importNow(agent('a'))
+    await edit(file.id, 'Pasted steps')
+    await finish('a', 'export_agent')
+    expect(await leftToDo()).toEqual({ rebuild_agent: 1 })
+    await deleteWorkspaceFile(workspaceId, file.id)
+    await finish('a', 'rebuild_agent')
     expect(await leftToDo()).toEqual({})
   })
 })

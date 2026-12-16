@@ -305,6 +305,8 @@ export interface GleanAgentItem extends GleanItemFields {
   neverPublished: boolean
   /** A newer draft, where Glean gives one that differs. */
   draft?: GleanAgentVersion
+  /** Glean would not say whether there is one. */
+  draftRefused: boolean
   /** What it asks for and the names of its tools; absent when Glean would not give them. */
   schemas?: {
     inputs: GleanAgentInputField[]

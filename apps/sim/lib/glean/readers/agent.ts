@@ -2,12 +2,7 @@ import { sha256Hex } from '@sim/security/hash'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { isPlainRecord } from '@sim/utils/object'
 import { z } from 'zod'
-import {
-  createGleanTransientError,
-  GleanUnreadableError,
-  unlessGone,
-  unlessRefused,
-} from '@/lib/glean/errors'
+import { createGleanTransientError, GleanUnreadableError, unlessDenied } from '@/lib/glean/errors'
 import type { OwnGleanId } from '@/lib/glean/own-id'
 import {
   type GleanAgentAnswer,
@@ -23,18 +18,21 @@ const PAGE_SIZE = 100
 const DETAIL_CONCURRENCY = 3
 
 const agentSchema = z.record(z.string(), z.unknown())
-const pageSchema = z.object({
-  results: z.array(z.unknown()).nullish(),
-  /** What `results` was called before. Glean still gives both. */
-  agents: z.array(z.unknown()).nullish(),
-  has_more: z.boolean(),
-  next_cursor: z.string().nullish(),
-})
+const pageSchema = z
+  .object({
+    results: z.array(z.unknown()).nullish(),
+    /** What `results` was called before. Glean still gives both. */
+    agents: z.array(z.unknown()).nullish(),
+    has_more: z.boolean(),
+    next_cursor: z.string().nullish(),
+  })
+  /** Without a list at all, nothing can be said to be missing from it. */
+  .refine(({ results, agents }) => results ?? agents)
 const readSchema = z.object({ agent: agentSchema })
 
 type AgentContent = Pick<
   GleanAgentItem,
-  'current' | 'neverPublished' | 'draft' | 'schemas' | 'leftOut'
+  'current' | 'neverPublished' | 'draft' | 'draftRefused' | 'schemas' | 'leftOut'
 >
 
 type KnownAgent = GleanAgentAnswer & { agentId: string }
@@ -42,10 +40,6 @@ type KnownAgent = GleanAgentAnswer & { agentId: string }
 /** An address cannot hold these two, which lead elsewhere however they are written. */
 const isKnown = (answer: GleanAgentAnswer): answer is KnownAgent =>
   answer.agentId !== undefined && answer.agentId !== '.' && answer.agentId !== '..'
-
-/** What an agent can come over without, or undefined when Glean refuses it. */
-const detail = async <T>(read: () => Promise<T>): Promise<T | undefined> =>
-  (await unlessGone(() => unlessRefused(read)))?.value
 
 /**
  * Changes with whatever the import keeps of an agent. Glean's update time is part of it, since a
@@ -78,8 +72,8 @@ export function createAgentReader(
     const { agentId, neverPublished, version: current } = answer
     const [draft, schemas] = await Promise.all([
       /** Glean does not say that there is a newer draft, only what it holds. */
-      neverPublished ? answer : detail(() => readAgent('agent draft', agentId)),
-      detail(() => rest.get('agent schemas', agentId, agentSchema)),
+      neverPublished ? answer : unlessDenied(() => readAgent('agent draft', agentId)),
+      unlessDenied(() => rest.get('agent schemas', agentId, agentSchema)),
     ])
     const isNewer = draft && JSON.stringify(draft.version) !== JSON.stringify(current)
     return {
@@ -88,6 +82,7 @@ export function createAgentReader(
         current,
         neverPublished,
         draft: isNewer ? draft.version : undefined,
+        draftRefused: !draft,
         schemas: schemas && readAgentSchemas(schemas),
         leftOut: [...new Set([...answer.leftOut, ...(draft?.leftOut ?? [])])].sort(),
       },

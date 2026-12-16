@@ -84,12 +84,18 @@ export async function unlessRefused<T>(read: () => Promise<T>) {
   return result
 }
 
-/** For what an item can do without, or an item that may be left out: undefined once it is gone. */
-export async function unlessGone<T>(read: () => Promise<T>): Promise<T | undefined> {
+/**
+ * For a question Glean may well say no to, about one thing among many: undefined when it refuses,
+ * rejects the request or does not have the thing. What may pass is still thrown.
+ */
+export async function unlessDenied<T>(read: () => Promise<T>): Promise<T | undefined> {
   try {
-    return await read()
+    return (await unlessRefused(read)).value
   } catch (error) {
-    if (error instanceof GleanGoneError) return undefined
+    const denied =
+      error instanceof GleanGoneError ||
+      (error instanceof ConnectorSourceError && error.category === 'request_rejected')
+    if (denied) return undefined
     throw error
   }
 }

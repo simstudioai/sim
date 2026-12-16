@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { MAX_ID_LENGTH, organizationIdSchema } from '@/lib/api/contracts/primitives'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
+  GLEAN_AGENT_STEPS,
   GLEAN_IMPORT_ITEM_FILTERS,
   GLEAN_IMPORT_MAX_INTERVAL_MINUTES,
   GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
@@ -49,10 +50,10 @@ const note = z.enum(GLEAN_IMPORT_NOTES)
 
 /**
  * The views of a person's items. `kept_sim_edit` is an item Glean has changed since, while the one
- * in Sim was left as the person made it. `needs_instructions` is an agent whose instructions Glean did
- * not give, and whose file nobody has worked on since.
+ * in Sim was left as the person made it. `export_agent` and `rebuild_agent` are the agents
+ * the report's `whatsLeft` counts under the same name.
  */
-const itemFilter = z.enum([...GLEAN_IMPORT_ITEM_FILTERS, 'kept_sim_edit', 'needs_instructions'])
+const itemFilter = z.enum([...GLEAN_IMPORT_ITEM_FILTERS, 'kept_sim_edit', ...GLEAN_AGENT_STEPS])
 export type GleanImportItemView = z.output<typeof itemFilter>
 
 /**
@@ -269,7 +270,10 @@ const reportSectionSchema = sectionCountsSchema.extend({
   ownersUnknown: z.boolean(),
   /** How the section's new items start, so whether they will come over by themselves. */
   mode,
-  /** Items that ticking the whole section picks. What someone else owns is left out, documents aside. */
+  /**
+   * Items that ticking the whole section picks. What someone else owns is left out, documents and
+   * agents aside.
+   */
   tickable: count,
   /** How many of those are picked. `selected` also has what someone else owns, ticked by itself. */
   tickableSelected: count,
@@ -328,6 +332,18 @@ export const getGleanImportReportContract = defineRouteContract({
       }),
     }),
   },
+})
+
+/**
+ * Takes an agent off one of the lists in the report's `whatsLeft`, because the person is done with
+ * it. An exported agent is then left to be rebuilt. A later version from Glean puts it back.
+ */
+export const finishGleanImportStepContract = defineRouteContract({
+  method: 'POST',
+  path: '/api/organizations/[id]/glean-import/report/done',
+  params,
+  body: z.strictObject({ itemId: id, step: z.enum(GLEAN_AGENT_STEPS) }),
+  response: { mode: 'json', schema: z.object({ success: z.literal(true) }) },
 })
 
 const settingsSchema = z.object({

@@ -28,6 +28,7 @@ import {
   GLEAN_EDITED_IN_SIM_REASON,
   GLEAN_FAIL_REASONS,
   GLEAN_FIXABLE_SKIP_REASONS,
+  GLEAN_STEP_DONE,
   GLEAN_WAIT_REASONS,
   type GleanImportNote,
 } from '@/lib/glean/import/ledger'
@@ -171,8 +172,25 @@ const itemFileUntouched = stillIn(
   sql`${notTrashed} AND ${fileRevisionSql(sql`object.content_updated_at`)} = ${sourceImportItem.simRevision}`
 )
 
-/** An agent whose instructions Glean did not give, and whose file nobody has worked on. */
-export const itemNeedsInstructions = sql<boolean>`(${sourceImportItem.notes} ? ${NEEDS_INSTRUCTIONS} AND ${itemFileUntouched})`
+const hasNote = (note: string) => sql`${sourceImportItem.notes} ? ${note}`
+
+/**
+ * An agent in Sim that came without its instructions, so that the person has to export it from
+ * Glean. Not once they have worked on its file or said that they are done.
+ */
+export const itemToExport = sql<boolean>`(${and(
+  hasNote(NEEDS_INSTRUCTIONS),
+  itemFileUntouched,
+  not(hasNote(GLEAN_STEP_DONE.export_agent))
+)})`
+
+/** An agent in Sim with what there is to rebuild it from, until the person says they are done. */
+export const itemToRebuild = sql<boolean>`(${and(
+  eq(sourceImportItem.kind, 'agent'),
+  itemInSim,
+  not(itemToExport),
+  not(hasNote(GLEAN_STEP_DONE.rebuild_agent))
+)})`
 
 export function itemMatches(filter: GleanImportItemView): SQL | undefined {
   switch (filter) {
@@ -188,7 +206,9 @@ export function itemMatches(filter: GleanImportItemView): SQL | undefined {
       return itemDeletedInSim
     case 'kept_sim_edit':
       return itemKeptSimEdit
-    case 'needs_instructions':
-      return itemNeedsInstructions
+    case 'export_agent':
+      return itemToExport
+    case 'rebuild_agent':
+      return itemToRebuild
   }
 }
