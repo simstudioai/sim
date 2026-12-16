@@ -144,7 +144,8 @@
     "type-check:scripts:esm": "tsc --project scripts/tsconfig.mts.json",
     "release": "bun run scripts/create-single-release.ts",
     "test:scripts": "vitest run --config scripts/vitest.config.ts",
-    "check:agent-cli-boundary": "bun run scripts/check-agent-cli-boundary.ts"
+    "check:agent-cli-boundary": "bun run scripts/check-agent-cli-boundary.ts",
+    "check:ci-audit-inputs": "bun run scripts/check-ci-audit-inputs.ts"
   },
   "overrides": {
     "react": "19.2.4",

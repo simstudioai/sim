@@ -17,15 +17,7 @@
  * `.github/workflows/helm.yml`).
  */
 import path from 'node:path'
-
-/** `check:*` scripts this runner deliberately does not own, and why. */
-const EXCLUDED: Record<string, string> = {
-  'check:audits': 'this runner',
-  'check:migrations': 'diffs against a git base ref (origin/staging by default)',
-  'check:sdk-names-frozen': 'diffs against a git base ref (origin/staging by default)',
-  'check:api-validation': 'superseded by the :strict variant, which this runner does run',
-  'check:test-types': 'type-checks all of apps/sim with its tests; its own `test-types` CI job',
-}
+import { ownedAudits } from './audit-inputs'
 
 const ROOT = path.resolve(import.meta.dir, '..')
 
@@ -34,10 +26,6 @@ interface AuditResult {
   ok: boolean
   durationMs: number
   output: string
-}
-
-function auditScripts(scripts: Record<string, string>): string[] {
-  return Object.keys(scripts).filter((name) => name.startsWith('check:') && !(name in EXCLUDED))
 }
 
 /**
@@ -88,7 +76,7 @@ async function runAudit(script: string, command: string): Promise<AuditResult> {
 
 const manifest = await Bun.file(path.join(ROOT, 'package.json')).json()
 const commands = manifest.scripts as Record<string, string>
-const audits = auditScripts(commands)
+const audits = ownedAudits(commands)
 const skipped = skippedAudits(process.argv.slice(2), audits)
 const queue = audits.filter((script) => !skipped.has(script))
 const total = queue.length

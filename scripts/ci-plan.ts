@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { auditOnlyInputs } from './audit-inputs'
 
 /** Plans CI from Turborepo's task inputs without installing or executing application code. */
 interface Suite {
@@ -23,11 +24,6 @@ interface QueryResult {
     docsSite: { items: { fullName: string }[] }
   }
 }
-/** These audit-only inputs belong to lint and test:scripts, rather than application runtime. */
-const ROOT_AUDIT_INPUTS = new Set([
-  'scripts/check-utils-enforcement.ts',
-  'scripts/check-utils-enforcement.test.ts',
-])
 const root = process.cwd()
 const suites: { http: Suite[]; production: Suite[] } = JSON.parse(
   readFileSync(resolve(root, '.github/ci-suites.json'), 'utf8')
@@ -36,7 +32,7 @@ const sourceBase = process.argv[2]
 let files: string[] = []
 let tasks: ChangedTask[] = []
 let docsSiteChanged = false
-let rootAuditOnly = false
+let auditInputs: string[] = []
 let base = sourceBase
 let fallback: string | undefined
 
@@ -72,11 +68,11 @@ try {
     .split('\0')
     .filter(Boolean)
   if (files.length === 0) throw new Error('Empty diff; verify the complete suite')
-  rootAuditOnly = files.every(
-    (file) => ROOT_AUDIT_INPUTS.has(file) && existsSync(resolve(root, file))
-  )
-  if (!rootAuditOnly) {
-    if (files.some((file) => /^(\.github\/|scripts\/)/.test(file)))
+  const auditOnly = auditOnlyInputs(root)
+  auditInputs = files.filter((file) => auditOnly.has(file) && existsSync(resolve(root, file)))
+  const attributed = files.filter((file) => !auditInputs.includes(file))
+  if (attributed.length > 0) {
+    if (attributed.some((file) => /^(\.github\/|scripts\/)/.test(file)))
       throw new Error('CI orchestration or root scripts changed')
     const temp = mkdtempSync(join(tmpdir(), 'sim-ci-plan-'))
     let result: QueryResult
@@ -100,7 +96,7 @@ try {
       .filter((pkg) => pkg.name !== '//')
       .map((pkg) => `${pkg.path}/`)
     const guidance = /^(\.agents|\.claude|\.cursor)\/|(^|\/)(AGENTS|CLAUDE)\.md$|^README\.md$/
-    const unowned = files.find(
+    const unowned = attributed.find(
       (file) => !guidance.test(file) && !workspacePaths.some((path) => file.startsWith(path))
     )
     if (unowned) throw new Error(`Changed file outside the workspace graph: ${unowned}`)
@@ -155,7 +151,7 @@ const flags = {
   production: production.length > 0,
   e2e_build: http.length > 0 || production.length > 0 || desktopLive,
   desktop_live: desktopLive,
-  test: rootAuditOnly || appTest || packages.length > 0,
+  test: auditInputs.length > 0 || appTest || packages.length > 0,
   test_app: appTest,
   build: affected('build'),
 }
@@ -177,7 +173,7 @@ const report = {
   head: command('git', ['rev-parse', 'HEAD']),
   files,
   fallback,
-  rootAuditOnly,
+  auditInputs,
   tasks,
   flags,
   http,
@@ -188,9 +184,11 @@ const report = {
 }
 if (process.env.CI_PLAN_PATH)
   writeFileSync(process.env.CI_PLAN_PATH, `${JSON.stringify(report, null, 2)}\n`)
-const attribution = rootAuditOnly
-  ? 'reviewed root audits and script tests'
-  : tasks.map((task) => task.fullName).join(', ') || 'no executable tasks'
+const attribution =
+  [
+    ...tasks.map((task) => task.fullName),
+    ...(auditInputs.length > 0 ? ['audits and root script tests'] : []),
+  ].join(', ') || 'no executable tasks'
 process.stderr.write(`${fallback ? `Full CI: ${fallback}` : `Affected CI: ${attribution}`}\n`)
 process.stdout.write(
   Object.entries(outputs)

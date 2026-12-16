@@ -8,6 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const script = resolve(root, '.github/scripts/ci-changes.sh')
 const fixtures: string[] = []
+/** Audits the fixture tracks before any change, so their baselines and config have an owner. */
+const AUDIT_SOURCES = [
+  'scripts/check-explicit-any.ts',
+  'scripts/check-unused-exports.ts',
+  'scripts/check-test-types.ts',
+]
 interface Plan {
   base: string
   files: string[]
@@ -18,6 +24,7 @@ interface Plan {
   typecheckPackages: string[]
   testPackages: string[]
   docsGroups: string[]
+  auditInputs: string[]
 }
 function git(cwd: string, ...args: string[]) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' })
@@ -36,6 +43,9 @@ function fixture() {
   git(repo, 'config', 'user.email', 'test@example.com')
   git(repo, 'config', 'user.name', 'Test')
   git(repo, 'config', 'commit.gpgsign', 'false')
+  const rootScripts: Record<string, string> = JSON.parse(
+    readFileSync(resolve(root, 'package.json'), 'utf8')
+  ).scripts
   write(
     repo,
     'package.json',
@@ -44,8 +54,12 @@ function fixture() {
       private: true,
       packageManager: 'bun@1.4.2',
       workspaces: ['apps/*', 'packages/*'],
+      scripts: Object.fromEntries(
+        Object.entries(rootScripts).filter(([name]) => name.startsWith('check:'))
+      ),
     })
   )
+  for (const audit of AUDIT_SOURCES) write(repo, audit, 'export {}\n')
   const packages = [
     ['apps/sim', '@sim/app', { '@sim/auth': 'workspace:*', '@sim/db': 'workspace:*' }],
     ['apps/realtime', '@sim/realtime', { '@sim/auth': 'workspace:*' }],
@@ -96,6 +110,7 @@ function fixture() {
     'apps/desktop/turbo.json',
     '.github/ci-suites.json',
     '.github/scripts/ci-plan.gql',
+    '.github/workflows/checks.yml',
   ]) {
     mkdirSync(dirname(join(repo, file)), { recursive: true })
     copyFileSync(resolve(root, file), join(repo, file))
@@ -172,40 +187,114 @@ afterEach(() => {
   for (const repo of fixtures.splice(0)) rmSync(repo, { recursive: true, force: true })
 })
 describe('CI task attribution through real Turborepo', () => {
-  describe('reviewed root audits', () => {
+  describe('audit-only root inputs', () => {
+    const SCRIPT_TESTS_ONLY = {
+      docs: false,
+      docs_site: false,
+      docs_platform: false,
+      integration: false,
+      http: false,
+      production: false,
+      e2e_build: false,
+      desktop_live: false,
+      test: true,
+      test_app: false,
+      build: false,
+    }
     it.each([
-      { files: ['scripts/check-utils-enforcement.ts', 'scripts/check-utils-enforcement.test.ts'] },
-      { files: ['scripts/check-utils-enforcement.test.ts'] },
-    ])('runs audits and script tests without app infrastructure for $files', ({ files }) => {
+      [
+        'an audit and its test',
+        ['scripts/check-utils-enforcement.test.ts', 'scripts/check-utils-enforcement.ts'],
+      ],
+      ['an audit test', ['scripts/check-utils-enforcement.test.ts']],
+      ['an audit already tracked', ['scripts/check-explicit-any.ts']],
+      ['an audit baseline', ['scripts/check-explicit-any.baseline.json']],
+      ['the knip config', ['knip.jsonc']],
+      ['a script test of CI orchestration', ['scripts/ci-gate.test.ts']],
+    ])('runs audits and script tests without app infrastructure for %s', (_label, files) => {
       const plan = classifyFiles(files)
       expect(plan.fallback).toBeUndefined()
-      expect(plan.flags).toEqual({
-        docs: false,
-        docs_site: false,
-        docs_platform: false,
-        integration: false,
-        http: false,
-        production: false,
-        e2e_build: false,
-        desktop_live: false,
-        test: true,
-        test_app: false,
-        build: false,
-      })
+      expect(plan.auditInputs).toEqual(files)
+      expect(plan.flags).toEqual(SCRIPT_TESTS_ONLY)
       expect(groups(plan)).toEqual([])
       expect(plan.testPackages).toEqual([])
       expect(plan.typecheckPackages).toEqual([])
       expect(plan.docsGroups).toEqual([])
     })
-    it.each(['apps/sim/lib/server.ts', 'scripts/check-example.ts', 'AGENTS.md'])(
-      'runs everything when a reviewed audit changes alongside %s',
-      (file) => {
-        const plan = classifyFiles(['scripts/check-utils-enforcement.ts', file])
-        expect(plan.fallback).toBeDefined()
-        expect(Object.values(plan.flags).every(Boolean)).toBe(true)
-      }
-    )
-    it.each(['delete', 'move'])('runs everything for a reviewed audit %s', (operation) => {
+    it('attributes an app change normally beside an audit baseline, adding the script tests', () => {
+      const plan = classifyFiles([
+        'apps/sim/lib/auth/session.test.ts',
+        'scripts/check-explicit-any.baseline.json',
+      ])
+      expect(plan.fallback).toBeUndefined()
+      expect(plan.auditInputs).toEqual(['scripts/check-explicit-any.baseline.json'])
+      expect(groups(plan)).toEqual([])
+      expect(plan.flags).toEqual({ ...SCRIPT_TESTS_ONLY, test_app: true })
+    })
+    it('attributes a package change normally beside an audit and the knip config', () => {
+      const plan = classifyFiles([
+        'packages/sim-setup/src/index.ts',
+        'scripts/check-unused-exports.ts',
+        'knip.jsonc',
+      ])
+      expect(plan.fallback).toBeUndefined()
+      expect(plan.auditInputs).toEqual(['knip.jsonc', 'scripts/check-unused-exports.ts'])
+      expect(plan.testPackages).toEqual(['sim-setup'])
+      expect(plan.typecheckPackages).toEqual(['sim-setup'])
+      expect(plan.flags).toEqual(SCRIPT_TESTS_ONLY)
+    })
+    it('keeps every boundary of a server change beside an audit baseline', () => {
+      const plan = classifyFiles([
+        'apps/sim/lib/server.ts',
+        'scripts/check-explicit-any.baseline.json',
+      ])
+      expect(plan.fallback).toBeUndefined()
+      expect(plan.flags).toMatchObject({
+        integration: true,
+        desktop_live: true,
+        e2e_build: true,
+        test: true,
+        test_app: true,
+        build: true,
+      })
+    })
+    it('keeps guidance beside an audit baseline on the audit path', () => {
+      const plan = classifyFiles(['AGENTS.md', 'scripts/check-explicit-any.baseline.json'])
+      expect(plan.fallback).toBeUndefined()
+      expect(plan.flags).toEqual(SCRIPT_TESTS_ONLY)
+    })
+    it.each([
+      'scripts/ci-plan.ts',
+      'scripts/audit-inputs.ts',
+      '.github/scripts/ci-gate.sh',
+      '.github/workflows/checks.yml',
+      'scripts/local-bin.ts',
+      'scripts/check-example.ts',
+      'scripts/check-test-types.ts',
+      'scripts/check-test-types.baseline.json',
+      'scripts/unknown.baseline.json',
+    ])('runs everything when %s changes beside an audit baseline', (file) => {
+      const plan = classifyFiles([file, 'scripts/check-explicit-any.baseline.json'])
+      expect(plan.fallback).toBeDefined()
+      expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+    it.each([
+      ['an audit', 'scripts/check-explicit-any.ts'],
+      ['its baseline', 'scripts/check-explicit-any.baseline.json'],
+    ])('runs everything for %s once a non-audit script imports the audit', (_label, file) => {
+      const { repo } = fixture()
+      write(repo, 'scripts/check-explicit-any.baseline.json', '{}\n')
+      write(repo, 'scripts/generate-example.ts', "import { rule } from './check-explicit-any'\n")
+      git(repo, 'add', '-A')
+      git(repo, 'commit', '--quiet', '-m', 'shared audit')
+      const base = git(repo, 'rev-parse', 'HEAD')
+      write(repo, file, `${file} changed\n`)
+      git(repo, 'commit', '--quiet', '-am', 'audit change')
+      const plan = classify(repo, base)
+      expect(plan.fallback).toBeDefined()
+      expect(Object.values(plan.flags).every(Boolean)).toBe(true)
+    })
+    it.each(['delete', 'move'])('runs everything for an audit %s', (operation) => {
       const { repo } = fixture()
       const file = 'scripts/check-utils-enforcement.ts'
       write(repo, file, 'export const audit = true\n')
@@ -219,13 +308,13 @@ describe('CI task attribution through real Turborepo', () => {
       expect(plan.fallback).toBeDefined()
       expect(Object.values(plan.flags).every(Boolean)).toBe(true)
     })
-    it('requires PR merge provenance even for a reviewed audit', () => {
+    it('requires PR merge provenance even for an audit', () => {
       const { repo, base, environment } = pullRequestFixture(['scripts/check-utils-enforcement.ts'])
       const plan = classify(repo, base, { ...environment, GITHUB_REF: 'refs/heads/staging' })
       expect(plan.fallback).toBeDefined()
       expect(Object.values(plan.flags).every(Boolean)).toBe(true)
     })
-    it('keeps unscoped pushes full even for a reviewed audit', () => {
+    it('keeps unscoped pushes full even for an audit', () => {
       const { repo } = fixture()
       write(repo, 'scripts/check-utils-enforcement.ts', 'export const audit = true\n')
       git(repo, 'add', '-A')
