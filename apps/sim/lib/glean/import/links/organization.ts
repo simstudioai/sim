@@ -71,8 +71,8 @@ function problemOf(
   if (wanted.refusal) return { reason: 'rejected', detail: wanted.refusal.detail }
   const taken = named.get(normalizeSimLinkName(wanted.fields.name))
   if (!taken || taken.id === row.simObjectId) return null
-  /** Where a variable link leads without a value is not kept, so only the import can compare that. */
-  const isSame = !existing && taken.url === wanted.fields.url
+  /** A variable link also leads somewhere without a value, which is not kept, so it may differ. */
+  const isSame = !existing && taken.url === url && !isVariableSimLinkUrl(url)
   return { reason: isSame ? 'already_in_sim' : 'name_conflict', detail: null }
 }
 

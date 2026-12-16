@@ -408,10 +408,16 @@ describe('a name that is taken', () => {
   it('is shown before confirming, with nothing of the link that has it, and can be added once free', async () => {
     await addSimLink('pay-review', { url: 'https://secret.example/pay', unlisted: true })
     await addSimLink('same', { url: 'https://wiki.acme.example/2' })
+    const template = 'https://jira.example/{*}'
+    await addSimLink('ticket', { url: template, defaultUrl: 'https://jira.example/a' })
     glean.shortcuts = [
       shortcut(1, 'pay.review', null),
       shortcut(2, 'SAME', null),
       shortcut(3, 'x'.repeat(65), null),
+      shortcut(4, 'ticket', null, {
+        urlTemplate: template,
+        destinationUrl: 'https://jira.example/b',
+      }),
     ]
     await look()
     const offered = await toAdd()
@@ -420,6 +426,7 @@ describe('a name that is taken', () => {
       detail: null,
     })
     expect(byName(offered)['go/SAME'].problem?.reason).toBe('already_in_sim')
+    expect(byName(offered)['go/ticket'].problem?.reason).toBe('name_conflict')
     expect(offered.find(({ problem }) => problem?.reason === 'rejected')?.problem?.detail).toBe(
       'Name: Use at most 64 characters'
     )
