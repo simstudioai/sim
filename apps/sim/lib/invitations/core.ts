@@ -1469,6 +1469,7 @@ async function acceptLockedInvitation(
           workspaceId: grant.workspaceId,
           userId: input.userId,
           permission: raises ? newPermission : (keptPermission ?? newPermission),
+          grantedBy: { kind: 'user', userId: inv.inviterId },
         })
       acceptedWorkspaceIds.push(grant.workspaceId)
     }

@@ -378,6 +378,7 @@ export async function setWorkspaceMembershipTx(
         workspaceId,
         userId,
         permission: nextRole,
+        grantedBy: actor,
       })
   }
 
