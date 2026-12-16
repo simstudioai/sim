@@ -23,7 +23,7 @@ import {
 } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
 import { normalizeEmail } from '@sim/utils/string'
-import { and, asc, eq, inArray, lte, type SQLWrapper, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, lte, type SQLWrapper, sql } from 'drizzle-orm'
 import { applySessionPolicyToNewMember } from '@/lib/auth/session-policy'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getHighestPriorityPersonalSubscription } from '@/lib/billing/core/plan'
