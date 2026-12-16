@@ -45,6 +45,7 @@ describe('documents of a restorable connector', () => {
   const restorableConnectorId = generateId()
   const releasingConnectorId = generateId()
   const liveConnectorId = generateId()
+  const emptyRestorableConnectorId = generateId()
   const hidden = generateId()
   const releasing = generateId()
   const live = generateId()
@@ -98,6 +99,14 @@ describe('documents of a restorable connector', () => {
       },
       { ...connector, id: releasingConnectorId, status: 'disabled', detachedAt },
       { ...connector, id: liveConnectorId, status: 'active' },
+      {
+        ...connector,
+        id: emptyRestorableConnectorId,
+        connectorType: 'notion',
+        status: 'disabled',
+        detachedAt,
+        restorableUntil: new Date(detachedAt.getTime() + 7 * 24 * 60 * 60 * 1000),
+      },
     ])
     const connectorOf = new Map([
       [hidden, restorableConnectorId],
@@ -192,6 +201,13 @@ describe('documents of a restorable connector', () => {
     const counted = await attachKnowledgeBaseConnectors(base, accessFor(reader))
     expect(counted.docCount).toBe(visible.length)
     expect(counted.tokenCount).toBe(visible.length * 4)
+  })
+
+  it('do not list the connector among the base sources', async () => {
+    const base = await getActiveKnowledgeBaseReference(baseId)
+    if (!base) throw new Error('Fixture knowledge base is missing')
+    const counted = await attachKnowledgeBaseConnectors(base, accessFor(reader))
+    expect(counted.connectorTypes).toEqual(['google_drive'])
   })
 
   it('are not exported', async () => {
