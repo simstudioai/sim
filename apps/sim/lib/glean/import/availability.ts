@@ -1,6 +1,6 @@
 import { db } from '@sim/db'
-import { sourceImport, sourceImportSettings } from '@sim/db/schema'
-import { and, eq, isNotNull, or } from 'drizzle-orm'
+import { sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
+import { and, eq, exists, isNotNull, or } from 'drizzle-orm'
 import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
 
 interface GleanImportViewer {
@@ -38,7 +38,17 @@ export async function hasGleanImport({
           eq(sourceImport.organizationId, organizationId),
           eq(sourceImport.source, IMPORT_SOURCE),
           isAdmin ? undefined : eq(sourceImport.userId, userId),
-          or(isNotNull(sourceImport.connectedAt), isNotNull(sourceImport.firstImportedAt))
+          or(
+            isNotNull(sourceImport.connectedAt),
+            isNotNull(sourceImport.firstImportedAt),
+            /** Turned off during someone's first look through their Glean, which waits to go on. */
+            exists(
+              db
+                .select({ id: sourceImportRun.id })
+                .from(sourceImportRun)
+                .where(eq(sourceImportRun.importId, sourceImport.id))
+            )
+          )
         )
       )
       .limit(1),

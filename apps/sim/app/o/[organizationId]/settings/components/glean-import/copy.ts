@@ -120,8 +120,10 @@ export const IMPORT_INTERVALS = [
 export function describeInterval(minutes: number): string {
   const offered = IMPORT_INTERVALS.find((interval) => interval.minutes === minutes)
   if (offered) return offered.label
-  const hours = Math.round(minutes / 60)
-  return hours % 24 === 0 ? `Every ${hours / 24} days` : `Every ${hours} hours`
+  if (minutes % (24 * 60) === 0) return `Every ${minutes / (24 * 60)} days`
+  return minutes % 60 === 0
+    ? `Every ${minutes / 60} hours`
+    : `Every ${minutes.toLocaleString()} minutes`
 }
 
 export function countItems(count: number): string {

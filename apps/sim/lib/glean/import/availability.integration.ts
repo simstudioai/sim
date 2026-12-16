@@ -1,6 +1,6 @@
 /** Who finds importing from Glean in their settings, over real PostgreSQL. */
 import { db } from '@sim/db'
-import { sourceImport, sourceImportSettings } from '@sim/db/schema'
+import { sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
 import { generateId } from '@sim/utils/id'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
@@ -40,6 +40,16 @@ describe('who finds importing from Glean in their settings', () => {
     expect(await sees(userId)).toBe(true)
     expect(await sees(other)).toBe(false)
     expect(await sees(admin, true)).toBe(true)
+  })
+
+  it('keeps a first run that turning it off stopped findable', async () => {
+    const { userId, other, begin, sees } = await organizationWith({ enabled: false })
+    const [{ id: importId }] = await begin({}).returning()
+    await db
+      .insert(sourceImportRun)
+      .values({ id: generateId(), importId, trigger: 'preview', status: 'paused' })
+    expect(await sees(userId)).toBe(true)
+    expect(await sees(other)).toBe(false)
   })
 
   it('does not count someone who was only reminded', async () => {
