@@ -19,7 +19,7 @@ export function InactiveReportToggle({ organizationId }: InactiveReportTogglePro
   return (
     <div className='flex items-center justify-between gap-3'>
       <Label htmlFor='inactive-workspace-report'>
-        Email owners and admins this list every month
+        Email this list to owners and admins monthly
       </Label>
       <Switch
         id='inactive-workspace-report'

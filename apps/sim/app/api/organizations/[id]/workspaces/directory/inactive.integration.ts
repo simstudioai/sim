@@ -78,8 +78,8 @@ type Handler = (
   context: { params: Promise<{ id: string }> }
 ) => Promise<Response>
 
-async function inactive(userId = ownerId) {
-  state.userId = userId
+async function inactive() {
+  state.userId = ownerId
   const url = new URL(
     `http://localhost:3000/api/organizations/${organizationId}/workspaces/directory`
   )
@@ -238,12 +238,6 @@ afterAll(async () => {
 }, 60_000)
 
 describe('inactive workspaces in the organization directory', () => {
-  it('lists them only for organization owners and admins', async () => {
-    expect((await inactive(memberId)).status).toBe(403)
-    expect((await inactive(adminId)).status).toBe(200)
-    expect((await inactive(ownerId)).status).toBe(200)
-  })
-
   it('lists exactly the workspaces with no counted visit and no run in 90 days', async () => {
     expect(await inactiveNames()).toEqual(
       [

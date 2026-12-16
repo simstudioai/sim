@@ -52,7 +52,7 @@ const EMPTY_GROUP_TEXT: Record<OrganizationWorkspaceGroup, string> = {
   team: 'No team workspaces',
   member: 'No member workspaces',
   retired: 'No retired workspaces',
-  inactive: 'No workspaces have gone unused for 90 days',
+  inactive: 'No inactive workspaces',
 }
 
 type WorkspaceAction = {
@@ -70,11 +70,11 @@ function activityDescription(
 ): string {
   return [
     activity.owner?.name,
-    `Last visit ${activity.lastVisitAt ? formatDate(new Date(activity.lastVisitAt)) : 'none recorded'}`,
-    `Last run ${activity.lastRunAt ? formatDate(new Date(activity.lastRunAt)) : 'never'}`,
+    activity.lastVisitAt ? `Last visit ${formatDate(new Date(activity.lastVisitAt))}` : 'No visits',
+    activity.lastRunAt ? `Last run ${formatDate(new Date(activity.lastRunAt))}` : 'Never run',
     plural(activity.memberCount, 'member'),
     formatFileSize(activity.storageBytes),
-    `${activity.deployedWorkflowCount} deployed`,
+    plural(activity.deployedWorkflowCount, 'deployed workflow'),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -212,7 +212,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
                     </ChipTag>
                   ) : undefined
                 }
-                navigable={!workspace.retiredAt}
+                navigable={!workspace.retiredAt && group !== 'inactive'}
                 trailing={
                   group === 'inactive' ? (
                     <RowActionsMenu
@@ -314,11 +314,7 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
             ? [
                 'Delete ',
                 { text: action.workspace.name, bold: true },
-                '? ',
-                {
-                  text: 'All its workflows, tables, files, logs, and knowledge bases will be permanently deleted.',
-                  error: true,
-                },
+                '? Its workflows, files and history are deleted with it.',
               ]
             : undefined
         }
