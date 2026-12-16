@@ -649,14 +649,27 @@ jobs:
         working-directory: packages/db
         run: bun run db:migrate
 
+      # Electron comes from GitHub releases, and left alone the first test to launch it downloads it.
+      # Electron's installer checks a cached archive against the checksums in the installed package,
+      # so a stale or damaged entry only costs a download.
+      - name: Restore the Electron download
+        continue-on-error: true
+        uses: ./.github/actions/cache
+        with:
+          provider: ${{ vars.CI_PROVIDER }}
+          key: ${{ github.repository }}-electron-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.event_name }}${{ github.event.pull_request.head.repo.fork && format('-fork-{0}', github.event.pull_request.number) || '' }}
+          path: ~/.cache/electron
+
       # Bundle only: `bun run build` also fetches the macOS node-pty prebuilds for packaging, which a
       # Linux run does not use.
-      - name: Install Electron's libraries and bundle the shell while the build runs
+      - name: Install Electron with its libraries and bundle the shell while the build runs
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq xvfb libgtk-3-0t64 libnss3 libasound2t64 libgbm1 libxss1 \
             libxtst6 libatk-bridge2.0-0t64 libxkbcommon0 > /dev/null
-          cd apps/desktop && bun run scripts/build.ts
+          cd apps/desktop
+          bunx --no-install install-electron
+          bun run scripts/build.ts
 
       - *wait-for-e2e-build
 
