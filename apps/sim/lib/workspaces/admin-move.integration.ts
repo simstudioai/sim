@@ -5,6 +5,7 @@ import {
   member,
   organization,
   outboxEvent,
+  permissionAccessRequest,
   permissions,
   user,
   userStats,
@@ -297,6 +298,44 @@ describe('moveWorkspaceToOrganization against PostgreSQL', () => {
     expect(replayed.sourceOrganizationImpact.unpublishedCustomBlocks.map(({ id }) => id)).toEqual([
       outbound.id,
     ])
+  })
+
+  it('cancels the pending requests a moving workspace leaves behind in its old organization', async () => {
+    const source = await createOrganization()
+    const destination = await createOrganization()
+    const workspaceId = await createWorkspace({ ownerId: source.ownerId, organization: source })
+    const requesterId = await createUser()
+    const [requested] = await db
+      .insert(permissionAccessRequest)
+      .values({
+        id: generateId(),
+        organizationId: source.id,
+        requesterId,
+        workspaceId,
+        scopeKey: `workspace:${workspaceId}`,
+        targetKey: 'workspace_membership:member',
+        target: { kind: 'workspace_membership', id: 'member', permission: 'read' },
+        targetLabel: 'Join the workspace',
+        membershipId: generateId(),
+      })
+      .returning({ id: permissionAccessRequest.id })
+
+    await moveWorkspaceToOrganization({
+      workspaceId,
+      destinationOrganizationId: destination.id,
+      adminEmail: 'admin@example.test',
+      durableOperationId: newOperationId(),
+    })
+
+    expect(
+      await db
+        .select({
+          status: permissionAccessRequest.status,
+          decisionReason: permissionAccessRequest.decisionReason,
+        })
+        .from(permissionAccessRequest)
+        .where(eq(permissionAccessRequest.id, requested.id))
+    ).toEqual([{ status: 'cancelled', decisionReason: 'The workspace left the organization.' }])
   })
 
   it('refuses a move that would split a fork lineage across organizations', async () => {

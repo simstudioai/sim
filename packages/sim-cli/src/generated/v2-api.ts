@@ -11445,6 +11445,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
   entitled: boolean
   organizationId: string | null
   isOrgAdmin: boolean
+  invitationApproval?: 'none' | 'required' | 'unavailable'
 }
 
 export type GetWorkspacePermissionConfigResponse = {

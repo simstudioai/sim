@@ -106,6 +106,12 @@ export const userPermissionConfigSchema = z.object({
   isOrgAdmin: z
     .boolean()
     .describe('Whether the caller is an owner or administrator of the workspace’s organization.'),
+  invitationApproval: z
+    .enum(['none', 'required', 'unavailable'])
+    .optional()
+    .describe(
+      'How the caller’s group’s invitation approval applies to their invitations to this workspace: `required` when it applies here (an organization owner or admin still adds members directly), `unavailable` when it applies and they are not an owner or admin while the organization has access requests turned off, so their invitations fail, and `none` otherwise, including in a member workspace.'
+    ),
 })
 export type UserPermissionConfig = z.output<typeof userPermissionConfigSchema>
 
