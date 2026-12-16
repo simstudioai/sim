@@ -24,6 +24,7 @@ import {
   v2SortFields,
   v2TimestampSchema,
 } from '@/lib/api/contracts/v2/shared'
+import { defaultMemberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
 
 const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSchema
   .extend({
@@ -37,18 +38,63 @@ const v2OrganizationMemberUsageLimitSchema = organizationMemberUsageLimitDataSch
       .number()
       .nullable()
       .describe(
-        'Per-person credit cap. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
+        'Credit cap that applies to this person: their own cap, else the organization default. Null means no per-person cap; organization limits still apply. Zero prevents further credit-consuming usage.'
       ),
+    limitSource: organizationMemberUsageLimitDataSchema.shape.limitSource.describe(
+      'Where creditLimit comes from: member for the person’s own setting (including unlimited), organization_default for the default member credit limit, or none when neither sets a cap.'
+    ),
+    memberCreditLimit: organizationMemberUsageLimitDataSchema.shape.memberCreditLimit.describe(
+      'The person’s own setting: whole credits, unlimited to exempt them from the default member credit limit, or null when they follow it.'
+    ),
+    defaultCreditLimit: organizationMemberUsageLimitDataSchema.shape.defaultCreditLimit.describe(
+      'The organization’s default member credit limit, or null when it sets none.'
+    ),
   })
   .meta({ id: 'V2OrganizationMemberUsageLimit' })
 
 const v2UpdateOrganizationMemberUsageLimitBodySchema = updateOrganizationMemberUsageLimitBodySchema
   .extend({
     creditLimit: updateOrganizationMemberUsageLimitBodySchema.shape.creditLimit.describe(
-      'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.'
+      'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so the default applies. Organization limits still apply.'
     ),
   })
   .strict()
+
+const v2OrganizationDefaultMemberUsageLimitSchema = z
+  .object({
+    creditLimit: z
+      .number()
+      .nullable()
+      .describe(
+        'Credit cap per billing period for every person without their own credit limit, owners and admins included. Null sets no default.'
+      ),
+  })
+  .meta({ id: 'V2OrganizationDefaultMemberUsageLimit' })
+
+const v2UpdateOrganizationDefaultMemberUsageLimitBodySchema = defaultMemberCreditLimitUpdateSchema
+  .extend({
+    creditLimit: defaultMemberCreditLimitUpdateSchema.shape.creditLimit.describe(
+      'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.'
+    ),
+  })
+  .strict()
+
+export const v2GetOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
+
+export const v2UpdateOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+  params: v2OrganizationParamsSchema,
+  query: noInputSchema,
+  body: v2UpdateOrganizationDefaultMemberUsageLimitBodySchema,
+  response: { mode: 'json', schema: v2DataResponse(v2OrganizationDefaultMemberUsageLimitSchema) },
+})
 
 const v2OrganizationMemberUsageLimitParamsSchema = v2OrganizationMemberParamsSchema.extend({
   userId: v2OrganizationMemberParamsSchema.shape.userId.describe(

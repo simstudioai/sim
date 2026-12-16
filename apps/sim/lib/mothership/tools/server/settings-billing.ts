@@ -58,7 +58,7 @@ export const memberUsageLimitSettingsActions = {
     'write',
     memberInput.extend({
       creditLimit: memberCreditLimitUpdateSchema.shape.creditLimit.describe(
-        'Whole credits, not dollars. Null clears the member limit.'
+        'Whole credits, not dollars. "unlimited" exempts the member from the default member credit limit; null clears their own limit so the default applies.'
       ),
     }),
     (context, input) =>

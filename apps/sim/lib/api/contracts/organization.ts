@@ -7,7 +7,11 @@ import {
 } from '@/lib/api/contracts/primitives'
 import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
-import { memberCreditLimitUpdateSchema } from '@/lib/billing/application/usage-limit-validation'
+import {
+  defaultMemberCreditLimitUpdateSchema,
+  memberCreditLimitSettingSchema,
+  memberCreditLimitUpdateSchema,
+} from '@/lib/billing/application/usage-limit-validation'
 import {
   organizationRosterSchema as domainOrganizationRosterSchema,
   rosterMemberSchema as domainRosterMemberSchema,
@@ -402,7 +406,12 @@ export const removeOrganizationMemberContract = defineRouteContract({
 /** Per-member credit usage + cap for the Manage Credits modal (values in credits). */
 export const organizationMemberUsageLimitDataSchema = z.object({
   creditsUsed: z.number(),
+  /** The cap that applies: the member's own, else the organization default; null for none. */
   creditLimit: z.number().nullable(),
+  limitSource: z.enum(['member', 'organization_default', 'none']),
+  /** The member's own setting: credits, `'unlimited'`, or null when following the default. */
+  memberCreditLimit: memberCreditLimitSettingSchema,
+  defaultCreditLimit: z.number().nullable(),
   /** Billing cadence of the org's subscription, so the UI can label the usage window. */
   billingInterval: z.enum(['month', 'year']),
 })
@@ -432,10 +441,36 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
     schema: successResponseSchema.extend({
       data: z
         .object({
-          creditLimit: z.number().nullable(),
+          creditLimit: memberCreditLimitSettingSchema,
         })
         .optional(),
     }),
+  },
+})
+
+/** The organization's default member credit cap, in credits; null when it sets none. */
+const organizationDefaultMemberUsageLimitSchema = z.object({
+  creditLimit: z.number().nullable(),
+})
+
+export const getOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'GET',
+  path: '/api/organizations/[id]/usage-limits/default',
+  params: organizationParamsSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: organizationDefaultMemberUsageLimitSchema }),
+  },
+})
+
+export const updateOrganizationDefaultMemberUsageLimitContract = defineRouteContract({
+  method: 'PUT',
+  path: '/api/organizations/[id]/usage-limits/default',
+  params: organizationParamsSchema,
+  body: defaultMemberCreditLimitUpdateSchema,
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: organizationDefaultMemberUsageLimitSchema }),
   },
 })
 

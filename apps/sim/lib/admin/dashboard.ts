@@ -817,7 +817,10 @@ export async function getDashboardOrganization(
       ? readDashboardEnterpriseSelfServe(organizationId, subscriptionRow)
       : Promise.resolve(null),
   ])
-  const limits = new Map(page.limitRows.map((row) => [row.userId, Number(row.limit)]))
+  /** A null limit is the explicit no-cap override, shown like having no cap. */
+  const limits = new Map(
+    page.limitRows.flatMap((row) => (row.limit === null ? [] : [[row.userId, Number(row.limit)]]))
+  )
   const usageByUser = page.spendByOrganization.get(organizationId) ?? new Map<string, number>()
   const runsOf = (userId: string) => (workflowRuns ? (workflowRuns.byUser.get(userId) ?? 0) : null)
   let historicalUsedDollars = 0

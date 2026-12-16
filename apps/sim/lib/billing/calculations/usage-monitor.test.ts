@@ -264,7 +264,7 @@ describe('checkOrganizationMemberUsageLimit', () => {
   beforeEach(() => {
     resetDbChainMock()
     setEnvFlags({ isHosted: true, isBillingEnabled: true })
-    mockGetOrgMemberUsageLimit.mockResolvedValue(2)
+    mockGetOrgMemberUsageLimit.mockResolvedValue({ limit: 2 })
     mockGetOrgMemberUsageForBillingPeriod.mockResolvedValue(1)
   })
 
@@ -276,7 +276,7 @@ describe('checkOrganizationMemberUsageLimit', () => {
   })
 
   it('no-ops without reading usage when the member has no cap set', async () => {
-    mockGetOrgMemberUsageLimit.mockResolvedValue(null)
+    mockGetOrgMemberUsageLimit.mockResolvedValue({ limit: null })
     const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
     expect(result.isExceeded).toBe(false)
     expect(mockGetOrgMemberUsageForBillingPeriod).not.toHaveBeenCalled()
@@ -290,7 +290,7 @@ describe('checkOrganizationMemberUsageLimit', () => {
   })
 
   it('blocks all usage when the cap is 0', async () => {
-    mockGetOrgMemberUsageLimit.mockResolvedValue(0)
+    mockGetOrgMemberUsageLimit.mockResolvedValue({ limit: 0 })
     mockGetOrgMemberUsageForBillingPeriod.mockResolvedValue(0)
     const result = await checkOrganizationMemberUsageLimit('actor-1', 'org-1', billingPeriod)
     expect(result.isExceeded).toBe(true)

@@ -1,6 +1,7 @@
 import { db } from '@sim/db'
 import {
   member,
+  organization,
   organizationMemberUsageLimit,
   permissions,
   usageLog,
@@ -9,6 +10,7 @@ import {
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm'
+import { UNLIMITED_MEMBER_CREDIT_LIMIT } from '@/lib/billing/application/usage-limit-validation'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
@@ -57,41 +59,82 @@ export async function isOrgMemberUsageLimitTarget(
   return Boolean(workspaceMember)
 }
 
-/**
- * Read a member's per-organization usage limit (dollars). Returns `null` when no
- * cap is set for the `(organization, user)` pair — meaning only the pooled org
- * limit applies. Independent of `user_stats.current_usage_limit` (the user's
- * personal subscription cap), so it covers external members without clobbering
- * their personal limit.
- */
-export async function getOrgMemberUsageLimit(
-  organizationId: string,
-  userId: string
-): Promise<number | null> {
-  const rows = await db
-    .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
-    .from(organizationMemberUsageLimit)
-    .where(
-      and(
-        eq(organizationMemberUsageLimit.organizationId, organizationId),
-        eq(organizationMemberUsageLimit.userId, userId)
-      )
-    )
-    .limit(1)
+/** A member's own setting in dollars, the no-cap override, or null to follow the default. */
+export type OrgMemberUsageLimitSetting = number | typeof UNLIMITED_MEMBER_CREDIT_LIMIT | null
 
-  if (rows.length === 0) return null
-  return toNumber(toDecimal(rows[0].usageLimit))
+/** Where a member's effective cap comes from; `none` when neither sets one. */
+type OrgMemberUsageLimitSource = 'member' | 'organization_default' | 'none'
+
+export interface OrgMemberUsageLimit {
+  /** Effective cap in dollars, or null when no per-member cap applies. */
+  limit: number | null
+  source: OrgMemberUsageLimitSource
+  memberLimit: OrgMemberUsageLimitSetting
+  /** The organization default in dollars, or null when it sets none. */
+  defaultLimit: number | null
+}
+
+function readDollars(value: string | null): number | null {
+  return value === null ? null : toNumber(toDecimal(value))
 }
 
 /**
- * Upsert (or clear) a member's per-organization usage limit. Passing `null` for
- * `limitDollars` deletes the row, removing the per-member cap. The target need
- * not be an organization `member` row, so external members are supported.
+ * Resolve a member's effective per-organization usage cap (dollars). The member's own row
+ * wins, a row with a null limit being the explicit no-cap override; without a row the
+ * organization default applies to everyone, owners and admins included. Independent of
+ * `user_stats.current_usage_limit` (the user's personal subscription cap), so it covers
+ * external members without clobbering their personal limit.
+ */
+export async function getOrgMemberUsageLimit(
+  organizationId: string,
+  userId: string,
+  executor: DbOrTx = db
+): Promise<OrgMemberUsageLimit> {
+  const [row] = await executor
+    .select({
+      defaultLimit: organization.defaultMemberUsageLimit,
+      memberRowId: organizationMemberUsageLimit.id,
+      memberLimit: organizationMemberUsageLimit.usageLimit,
+    })
+    .from(organization)
+    .leftJoin(
+      organizationMemberUsageLimit,
+      and(
+        eq(organizationMemberUsageLimit.organizationId, organization.id),
+        eq(organizationMemberUsageLimit.userId, userId)
+      )
+    )
+    .where(eq(organization.id, organizationId))
+    .limit(1)
+
+  const defaultLimit = readDollars(row?.defaultLimit ?? null)
+  if (row?.memberRowId) {
+    const memberLimit = readDollars(row.memberLimit)
+    return {
+      limit: memberLimit,
+      source: 'member',
+      memberLimit: memberLimit ?? UNLIMITED_MEMBER_CREDIT_LIMIT,
+      defaultLimit,
+    }
+  }
+  return {
+    limit: defaultLimit,
+    source: defaultLimit === null ? 'none' : 'organization_default',
+    memberLimit: null,
+    defaultLimit,
+  }
+}
+
+/**
+ * Upsert or clear a member's own per-organization usage limit. A number sets a cap in
+ * dollars, `'unlimited'` records the explicit no-cap override, and `null` deletes the row so
+ * the member follows the organization default again. The target need not be an organization
+ * `member` row, so external members are supported.
  */
 export async function setOrgMemberUsageLimit(
   organizationId: string,
   userId: string,
-  limitDollars: number | null,
+  limitDollars: OrgMemberUsageLimitSetting,
   setBy?: string,
   executor: DbOrTx = db
 ): Promise<void> {
@@ -108,26 +151,53 @@ export async function setOrgMemberUsageLimit(
     return
   }
 
+  const usageLimit = limitDollars === UNLIMITED_MEMBER_CREDIT_LIMIT ? null : limitDollars.toString()
   await executor
     .insert(organizationMemberUsageLimit)
     .values({
       id: generateId(),
       organizationId,
       userId,
-      usageLimit: limitDollars.toString(),
+      usageLimit,
       setBy: setBy ?? null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [organizationMemberUsageLimit.organizationId, organizationMemberUsageLimit.userId],
-      set: {
-        usageLimit: limitDollars.toString(),
-        setBy: setBy ?? null,
-        updatedAt: new Date(),
-      },
+      set: { usageLimit, setBy: setBy ?? null, updatedAt: new Date() },
     })
 
   logger.info('Set per-member usage limit', { organizationId, userId, limitDollars, setBy })
+}
+
+/** The organization's default member cap in dollars, or null when it sets none. */
+export async function getOrgDefaultMemberUsageLimit(
+  organizationId: string,
+  executor: DbOrTx = db,
+  options: { forUpdate?: boolean } = {}
+): Promise<number | null> {
+  const query = executor
+    .select({ defaultLimit: organization.defaultMemberUsageLimit })
+    .from(organization)
+    .where(eq(organization.id, organizationId))
+  const [row] = options.forUpdate ? await query.for('no key update').limit(1) : await query.limit(1)
+  return readDollars(row?.defaultLimit ?? null)
+}
+
+/** Set or clear (`null`) the organization's default member cap in dollars. */
+export async function setOrgDefaultMemberUsageLimit(
+  organizationId: string,
+  limitDollars: number | null,
+  executor: DbOrTx = db
+): Promise<void> {
+  await executor
+    .update(organization)
+    .set({
+      defaultMemberUsageLimit: limitDollars === null ? null : limitDollars.toString(),
+      updatedAt: new Date(),
+    })
+    .where(eq(organization.id, organizationId))
+  logger.info('Set default member usage limit', { organizationId, limitDollars })
 }
 
 /**

@@ -2525,6 +2525,12 @@ export const organization = pgTable('organization', {
    */
   selfServeUsageLimit: decimal('self_serve_usage_limit'),
   /**
+   * Credit cap, in dollars per billing period, for every person without their own
+   * `organization_member_usage_limit` row, owners and admins included. Null sets no default cap.
+   * Hosted-only, like the per-member caps it backs.
+   */
+  defaultMemberUsageLimit: decimal('default_member_usage_limit'),
+  /**
    * Storage upload/delete hot-path tracker for org-scoped plans.
    *
    * This remains a direct aggregate write for organization file storage
@@ -3014,8 +3020,10 @@ export const peopleDirectoryPage = pgTable(
  * (rows in `member`) and external members (users with workspace permissions in
  * org-owned workspaces but no `member` row). Independent of
  * `user_stats.current_usage_limit`, which is the user's personal subscription
- * cap and is nulled for org-scoped members. An absent row means "no per-member
- * cap" (only the pooled org limit applies). Enforced for usage in org-owned
+ * cap and is nulled for org-scoped members. An absent row means the person
+ * follows `organization.default_member_usage_limit`; a row whose `usage_limit`
+ * is null is an explicit "no cap" override that ignores that default. Either way
+ * the pooled org limit still applies. Enforced for usage in org-owned
  * workspaces; hosted-only.
  */
 export const organizationMemberUsageLimit = pgTable(
@@ -3028,7 +3036,8 @@ export const organizationMemberUsageLimit = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    usageLimit: decimal('usage_limit').notNull(),
+    /** Dollars per billing period; null is the explicit "no cap" override. */
+    usageLimit: decimal('usage_limit'),
     /** Admin who set the cap (audit only). Soft FK: nulled if that user is
      *  deleted so the member's limit row survives — never cascade-deleted. */
     setBy: text('set_by').references(() => user.id, { onDelete: 'set null' }),
@@ -3041,6 +3050,34 @@ export const organizationMemberUsageLimit = pgTable(
       table.userId
     ),
     organizationIdIdx: index('org_member_usage_limit_organization_id_idx').on(table.organizationId),
+  })
+)
+
+/**
+ * Monthly credit budget (in dollars) for one organization-owned workspace. While a workspace has
+ * a budget, usage in it counts against the budget instead of each person's member cap; the pooled
+ * organization limit still applies. One row per workspace, removed when the workspace leaves the
+ * organization. Hosted-only.
+ */
+export const workspaceUsageBudget = pgTable(
+  'workspace_usage_budget',
+  {
+    workspaceId: text('workspace_id')
+      .primaryKey()
+      .references(() => workspace.id, { onDelete: 'cascade' }),
+    organizationId: text('organization_id')
+      .notNull()
+      .references(() => organization.id, { onDelete: 'cascade' }),
+    usageLimit: decimal('usage_limit').notNull(),
+    period: text('period').notNull().default('month'),
+    /** Admin who set the budget (audit only); nulled if that user is deleted. */
+    setBy: text('set_by').references(() => user.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    organizationIdIdx: index('workspace_usage_budget_organization_id_idx').on(table.organizationId),
+    periodCheck: check('workspace_usage_budget_period_check', sql`${table.period} = 'month'`),
   })
 )
 
@@ -7548,6 +7585,12 @@ export const usageLog = pgTable(
     workspaceId: text('workspace_id').references(() => workspace.id, { onDelete: 'set null' }),
     workflowId: text('workflow_id').references(() => workflow.id, { onDelete: 'set null' }),
     executionId: text('execution_id'),
+    /**
+     * Workspace whose credit budget this usage counted against, stamped once at insert. Null
+     * means the usage counts against the actor's member cap. Deliberately no foreign key: the
+     * stamp is history and survives budget changes and workspace deletion.
+     */
+    budgetWorkspaceId: text('budget_workspace_id'),
 
     createdAt: timestamp('created_at').notNull().defaultNow(),
   },
@@ -7628,6 +7671,21 @@ export const usageLog = pgTable(
       table.workflowId
     ),
     executionIdIdx: index('usage_log_execution_id_idx').on(table.executionId),
+    /** A workspace budget's usage in its window, index-only. */
+    budgetWorkspaceCreatedAtIdx: index('usage_log_budget_workspace_created_at_idx')
+      .on(table.budgetWorkspaceId, table.billingEntityId, table.createdAt, table.cost)
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
+    /** The budgeted share of a member's period usage, subtracted from their member-cap sum. */
+    budgetMemberPeriodIdx: index('usage_log_budget_member_period_idx')
+      .on(
+        table.billingEntityId,
+        table.userId,
+        table.billingPeriodStart,
+        table.billingPeriodEnd,
+        table.createdAt,
+        table.cost
+      )
+      .where(sql`${table.budgetWorkspaceId} IS NOT NULL`),
   })
 )
 

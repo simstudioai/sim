@@ -14,6 +14,7 @@ import {
   createOrganizationContract,
   getMemberRemovalImpactContract,
   getOrganizationContract,
+  getOrganizationDefaultMemberUsageLimitContract,
   getOrganizationMemberUsageLimitContract,
   getOrganizationRosterContract,
   type OrganizationBillingSummary,
@@ -24,6 +25,7 @@ import {
   removeOrganizationMemberContract,
   transferOwnershipContract,
   updateOrganizationContract,
+  updateOrganizationDefaultMemberUsageLimitContract,
   updateOrganizationMemberRoleContract,
   updateOrganizationMemberUsageLimitContract,
   updateOrganizationUsageLimitContract,
@@ -379,6 +381,51 @@ export function useUpdateOrganizationMemberUsageLimit() {
     onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({
         queryKey: organizationKeys.memberUsageLimit(variables.orgId, variables.userId),
+      })
+    },
+  })
+}
+
+/** The organization's default member credit cap (credits), read while its modal is open. */
+export function useOrganizationDefaultMemberUsageLimit(orgId: string, enabled = true) {
+  return useQuery({
+    queryKey: organizationKeys.defaultMemberUsageLimit(orgId),
+    queryFn: async ({ signal }) => {
+      const response = await requestJson(getOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        signal,
+      })
+      return response.data
+    },
+    enabled: Boolean(orgId) && enabled,
+    staleTime: ORGANIZATION_MEMBER_USAGE_LIMIT_STALE_TIME,
+  })
+}
+
+interface UpdateDefaultMemberUsageLimitParams {
+  orgId: string
+  creditLimit: ContractBodyInput<
+    typeof updateOrganizationDefaultMemberUsageLimitContract
+  >['creditLimit']
+}
+
+/** Every member on the default changes with it, so member caps refetch too. */
+export function useUpdateOrganizationDefaultMemberUsageLimit() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async ({ orgId, creditLimit }: UpdateDefaultMemberUsageLimitParams) => {
+      return requestJson(updateOrganizationDefaultMemberUsageLimitContract, {
+        params: { id: orgId },
+        body: { creditLimit },
+      })
+    },
+    onSettled: (_data, _error, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.defaultMemberUsageLimit(variables.orgId),
+      })
+      queryClient.invalidateQueries({
+        queryKey: organizationKeys.memberUsageLimits(variables.orgId),
       })
     },
   })

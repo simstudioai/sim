@@ -8684,6 +8684,21 @@ export type GetOrganizationAccessRequestSettingsResponse = {
   data: GetOrganizationAccessRequestSettingsResponseRef0
 }
 
+/** `GET /api/v2/organizations/[organizationId]/usage-limits/default` */
+export type GetOrganizationDefaultMemberUsageLimitParams = {
+  organizationId: string
+}
+
+export type GetOrganizationDefaultMemberUsageLimitQuery = Record<string, never>
+
+type GetOrganizationDefaultMemberUsageLimitResponseRef0 = {
+  creditLimit: number | null
+}
+
+export type GetOrganizationDefaultMemberUsageLimitResponse = {
+  data: GetOrganizationDefaultMemberUsageLimitResponseRef0
+}
+
 /** `GET /api/v2/organizations/[organizationId]/invitations/[invitationId]` */
 export type GetOrganizationInvitationParams = {
   organizationId: string
@@ -8719,6 +8734,9 @@ export type GetOrganizationMemberUsageLimitQuery = Record<string, never>
 type GetOrganizationMemberUsageLimitResponseRef0 = {
   creditsUsed: number
   creditLimit: number | null
+  limitSource: 'member' | 'organization_default' | 'none'
+  memberCreditLimit: number | 'unlimited' | null
+  defaultCreditLimit: number | null
   billingInterval: 'month' | 'year'
 }
 
@@ -20274,6 +20292,25 @@ export type UpdateOrganizationAccessRequestSettingsResponse = {
   data: UpdateOrganizationAccessRequestSettingsResponseRef0
 }
 
+/** `PUT /api/v2/organizations/[organizationId]/usage-limits/default` */
+export type UpdateOrganizationDefaultMemberUsageLimitParams = {
+  organizationId: string
+}
+
+export type UpdateOrganizationDefaultMemberUsageLimitQuery = Record<string, never>
+
+export type UpdateOrganizationDefaultMemberUsageLimitBody = {
+  creditLimit: number | null
+}
+
+type UpdateOrganizationDefaultMemberUsageLimitResponseRef0 = {
+  creditLimit: number | null
+}
+
+export type UpdateOrganizationDefaultMemberUsageLimitResponse = {
+  data: UpdateOrganizationDefaultMemberUsageLimitResponseRef0
+}
+
 /** `PATCH /api/v2/organizations/[organizationId]/members/[userId]` */
 export type UpdateOrganizationMemberParams = {
   organizationId: string
@@ -20307,11 +20344,11 @@ export type UpdateOrganizationMemberUsageLimitParams = {
 export type UpdateOrganizationMemberUsageLimitQuery = Record<string, never>
 
 export type UpdateOrganizationMemberUsageLimitBody = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 type UpdateOrganizationMemberUsageLimitResponseRef0 = {
-  creditLimit: number | null
+  creditLimit: number | 'unlimited' | null
 }
 
 export type UpdateOrganizationMemberUsageLimitResponse = {
@@ -25279,6 +25316,15 @@ export const V2_OPERATIONS = {
     pathParamDocs: { organizationId: 'Organization that owns the access requests.' },
     responseMode: 'json',
     summary: 'Get organization access request settings',
+    workspaceKeyUnsupported: true,
+  },
+  getOrganizationDefaultMemberUsageLimit: {
+    method: 'GET',
+    path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Get default member credit limit',
     workspaceKeyUnsupported: true,
   },
   getOrganizationInvitation: {
@@ -31464,6 +31510,24 @@ export const V2_OPERATIONS = {
       },
     },
   },
+  updateOrganizationDefaultMemberUsageLimit: {
+    method: 'PUT',
+    path: '/api/v2/organizations/[organizationId]/usage-limits/default',
+    pathParams: ['organizationId'] as const,
+    pathParamDocs: { organizationId: 'Organization identifier.' },
+    responseMode: 'json',
+    summary: 'Set default member credit limit',
+    workspaceKeyUnsupported: true,
+    body: {
+      creditLimit: {
+        kind: 'integer',
+        nullable: true,
+        required: true,
+        describe:
+          'Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default.',
+      },
+    },
+  },
   updateOrganizationMember: {
     method: 'PATCH',
     path: '/api/v2/organizations/[organizationId]/members/[userId]',
@@ -31498,11 +31562,10 @@ export const V2_OPERATIONS = {
     workspaceKeyUnsupported: true,
     body: {
       creditLimit: {
-        kind: 'integer',
-        nullable: true,
+        kind: 'unknown',
         required: true,
         describe:
-          'Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so the default applies. Organization limits still apply.',
       },
     },
   },

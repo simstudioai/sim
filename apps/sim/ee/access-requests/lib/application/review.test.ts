@@ -213,6 +213,7 @@ beforeEach(() => {
   })
   mocks.membership.mockResolvedValue({ membershipId: 'membership', role: 'read' })
   mocks.enabled.mockResolvedValue(true)
+  organizationMemberLimitsMockFns.mockGetOrgDefaultMemberUsageLimit.mockResolvedValue(null)
   mocks.enterprise.mockResolvedValue(true)
   mocks.catalog.mockResolvedValue(catalog)
   mocks.deploymentReason.mockReturnValue(null)

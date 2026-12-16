@@ -217,7 +217,7 @@ sim organizations members usage-limit update <userId> [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--credit-limit <number\|null>` | Yes | Credit cap for this person. Send null to clear the cap or 0 to prevent further credit-consuming usage. Organization limits still apply. |
+| `--credit-limit <json\|@file>` | Yes | Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so the default applies. Organization limits still apply. (JSON, or @path / @- to read a file or stdin). |
 
 </CommandTable>
 
@@ -1408,6 +1408,26 @@ sim organizations search sources get <sourceId> [options]
 
 API request and response schemas: [getSearchSource](/api-reference/organizations/getSearchSource).
 
+### Get default member credit limit
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations usage-limits default get [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+
+</CommandTable>
+
+API request and response schemas: [getOrganizationDefaultMemberUsageLimit](/api-reference/organizations/getOrganizationDefaultMemberUsageLimit).
+
 ### Get organization webhook
 
 OAuth login or personal API key required.
@@ -1484,6 +1504,27 @@ sim organizations webhooks create [options]
 </CommandTable>
 
 API request and response schemas: [createOrganizationWebhook](/api-reference/organizations/createOrganizationWebhook).
+
+### Set default member credit limit
+
+OAuth login or personal API key required.
+
+```bash
+sim organizations usage-limits default set [options]
+```
+
+**Options**
+
+<CommandTable>
+
+| Option | Required | Description |
+| --- | --- | --- |
+| `--organization <value>` | Yes | Organization identifier. |
+| `--credit-limit <number\|null>` | Yes | Default credit cap in whole credits for every person without their own credit limit; 0 prevents their further credit-consuming usage. Send null to remove the default. |
+
+</CommandTable>
+
+API request and response schemas: [updateOrganizationDefaultMemberUsageLimit](/api-reference/organizations/updateOrganizationDefaultMemberUsageLimit).
 
 ### Update search source
 

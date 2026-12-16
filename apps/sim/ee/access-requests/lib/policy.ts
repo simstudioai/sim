@@ -3,6 +3,7 @@ import { permissionSatisfies } from '@sim/platform-authz/workspace'
 import { and, eq } from 'drizzle-orm'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { dollarsToCredits } from '@/lib/billing/credits/conversion'
+import { getOrgDefaultMemberUsageLimit } from '@/lib/billing/organizations/member-limits'
 import { isAccessControlEnabled, isHosted } from '@/lib/core/config/env-flags'
 import type { DbOrTx } from '@/lib/db/types'
 import { resolveDefaultGroup, resolveWorkspaceGroup } from '@/lib/permission-groups/resolve.server'
@@ -18,6 +19,12 @@ import {
   validateAccessRequestTarget,
 } from '@/ee/access-requests/lib/targets'
 
+/**
+ * The requester's effective member credit cap: their own, else the organization default, which
+ * applies to everyone without their own row. Null when no cap applies, including the explicit
+ * no-cap override. A lock covers only the member's own row; a default changed meanwhile moves the
+ * fingerprint, and applying writes the member's own cap, which outranks any default.
+ */
 export async function loadMemberLimit(
   executor: DbOrTx,
   organizationId: string,
@@ -37,7 +44,23 @@ export async function loadMemberLimit(
       )
     )
   const [row] = forUpdate ? await query.for('update').limit(1) : await query.limit(1)
-  return row ? { ...row, credits: dollarsToCredits(Number(row.usageLimit)) } : null
+  if (row) {
+    return row.usageLimit === null
+      ? null
+      : {
+          source: 'member' as const,
+          updatedAt: row.updatedAt,
+          credits: dollarsToCredits(Number(row.usageLimit)),
+        }
+  }
+  const defaultLimit = await getOrgDefaultMemberUsageLimit(organizationId, executor)
+  return defaultLimit === null
+    ? null
+    : {
+        source: 'organization_default' as const,
+        updatedAt: null,
+        credits: dollarsToCredits(defaultLimit),
+      }
 }
 
 export async function loadAccessRequestPolicy(
@@ -94,7 +117,11 @@ export async function evaluateAccessRequestTarget(
     const limit = policy.limit
     return {
       state: limit ? ('requestable' as const) : ('allowed' as const),
-      reason: limit ? 'An organization administrator set your credit limit.' : null,
+      reason: !limit
+        ? null
+        : limit.source === 'member'
+          ? 'An organization administrator set your credit limit.'
+          : 'Your organization sets a default credit limit.',
       group: null,
       delta: null,
       limit,
