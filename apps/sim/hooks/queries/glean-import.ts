@@ -580,7 +580,10 @@ export function useGleanOrganizationItems(organizationId: string, listing: strin
   })
 }
 
-/** What became of everything the latest import was for. */
+/**
+ * What became of everything the latest import was for, read once for whoever looks. Reading it again
+ * meanwhile could answer with another admin's import, since the server only knows the latest.
+ */
 export function useGleanOrganizationResults(organizationId: string, runId: string) {
   return useQuery({
     queryKey: gleanImportKeys.organizationResults(organizationId, runId),
@@ -592,7 +595,8 @@ export function useGleanOrganizationResults(organizationId: string, runId: strin
           signal,
         })
       ),
-    staleTime: GLEAN_IMPORT_STALE_TIME,
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchOnMount: 'always',
   })
 }
 
