@@ -157,8 +157,11 @@ export async function findOrganizationMemberRecord(
 
 /** What an organization workspace is: a member's own, created by the organization, or a team one. */
 type OrganizationWorkspaceKind = 'team' | 'member' | 'managed'
-/** Whether the member a member workspace belongs to has left, so it is retired. */
-type OrganizationWorkspaceStatus = 'active' | 'retired'
+/**
+ * Whether the member a member workspace belongs to has left, so it is retired. `deleted` is a
+ * retired workspace since archived; every other status lists only workspaces that are not.
+ */
+type OrganizationWorkspaceStatus = 'active' | 'retired' | 'deleted'
 
 export interface OrganizationWorkspaceFilters {
   /** One kind, or any of several. */
@@ -184,6 +187,7 @@ function workspaceKindFilter(kind: OrganizationWorkspaceFilters['kind']): SQL | 
 const workspaceStatusFilters = {
   active: isNull(workspace.retiredAt),
   retired: isNotNull(workspace.retiredAt),
+  deleted: isNotNull(workspace.retiredAt),
 } satisfies Record<OrganizationWorkspaceStatus, SQL>
 
 interface OrganizationWorkspaceRow {
@@ -192,6 +196,7 @@ interface OrganizationWorkspaceRow {
   memberUserId: string | null
   managedByOrganization: boolean
   retiredAt: Date | null
+  archivedAt: Date | null
   memberName: string | null
   memberEmail: string | null
 }
@@ -208,6 +213,7 @@ function presentOrganizationWorkspace(row: OrganizationWorkspaceRow) {
     name: row.name,
     kind,
     retiredAt: row.retiredAt,
+    archivedAt: row.archivedAt,
     member:
       row.memberUserId !== null && row.memberName !== null && row.memberEmail !== null
         ? { userId: row.memberUserId, name: row.memberName, email: row.memberEmail }
@@ -258,6 +264,7 @@ export async function listOrganizationWorkspaceRecords(
       memberUserId: workspace.memberUserId,
       managedByOrganization: workspace.managedByOrganization,
       retiredAt: workspace.retiredAt,
+      archivedAt: workspace.archivedAt,
       memberName: user.name,
       memberEmail: user.email,
     })
@@ -266,7 +273,9 @@ export async function listOrganizationWorkspaceRecords(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
+        options.status === 'deleted'
+          ? isNotNull(workspace.archivedAt)
+          : isNull(workspace.archivedAt),
         workspaceKindFilter(options.kind),
         options.status ? workspaceStatusFilters[options.status] : undefined,
         options.memberUserId ? eq(workspace.memberUserId, options.memberUserId) : undefined,

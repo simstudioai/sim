@@ -16,7 +16,7 @@ const DELETES_AT = '2026-08-30T09:00:00.000Z'
 const ACCESS =
   'Requires organization Admin access, or an organization API key with `retired-workspaces:read`.'
 const NOT_FOUND =
-  'Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted.'
+  'Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted.'
 
 export const retiredWorkspaceOpenApiRoutes = [
   defineOpenApiRoute(
@@ -51,6 +51,7 @@ export const retiredWorkspaceOpenApiRoutes = [
               memberUserId: 'user-123',
               retiredAt: RETIRED_AT,
               deletesAt: DELETES_AT,
+              deletedAt: null,
               counts: {
                 workflow: { pending: 4, moved: 0, deleted: 0 },
                 schedule: { pending: 1, moved: 0, deleted: 0 },
@@ -102,6 +103,7 @@ export const retiredWorkspaceOpenApiRoutes = [
                 id: 'file-123',
                 name: 'Q3 pipeline.csv',
                 status: 'pending',
+                movedTo: null,
                 createdAt: RETIRED_AT,
                 lastUsedAt: null,
                 usage: 'not_tracked',

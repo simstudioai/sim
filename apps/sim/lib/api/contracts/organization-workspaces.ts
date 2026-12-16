@@ -5,9 +5,15 @@ import { defineRouteContract } from '@/lib/api/contracts/types'
  * The groups an administrator browses the organization's workspaces by: `team` is every workspace
  * that is not a member's own (managed ones included), `member` the active member workspaces,
  * `retired` the member workspaces of members who left, which are deleted after a retention window,
- * and `inactive` the workspaces of any kind nobody has visited or run anything in for 90 days.
+ * `deleted` the ones already deleted, whose reports remain, and `inactive` the workspaces of any kind nobody has visited or run anything in for 90 days.
  */
-export const ORGANIZATION_WORKSPACE_GROUPS = ['team', 'member', 'retired', 'inactive'] as const
+export const ORGANIZATION_WORKSPACE_GROUPS = [
+  'team',
+  'member',
+  'retired',
+  'deleted',
+  'inactive',
+] as const
 export type OrganizationWorkspaceGroup = (typeof ORGANIZATION_WORKSPACE_GROUPS)[number]
 
 const organizationWorkspaceKindSchema = z.enum(['team', 'member', 'managed'])
@@ -28,6 +34,8 @@ const organizationWorkspaceDirectoryEntrySchema = z.object({
   retiredAt: z.string().nullable(),
   /** When the daily sweep deletes a retired workspace still retired by then. */
   deletesAt: z.string().nullable(),
+  /** When a retired workspace was deleted; set only in the `deleted` group. */
+  deletedAt: z.string().nullable(),
   /** How the workspace is used; listed only in the `inactive` group. */
   activity: z
     .object({

@@ -17,6 +17,7 @@ import {
   outboxEvent,
   permissions,
   project,
+  retiredWorkspaceItemOutcome,
   subscription,
   user,
   userStats,
@@ -54,20 +55,41 @@ vi.mock('@/lib/billing/core/usage', () => ({
   syncUsageLimitsFromSubscription: vi.fn(),
 }))
 vi.mock('@/lib/posthog/server', () => ({ captureServerEvent: vi.fn() }))
+const authState = vi.hoisted(() => ({ userId: '' }))
+vi.mock('@/lib/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth')>()),
+  getSession: async () => ({ user: { id: authState.userId }, session: { id: 'session-fixture' } }),
+}))
+vi.mock('@/lib/projects/rollout.server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/projects/rollout.server')>()),
+  requireProjectApiEnabled: async () => {},
+}))
 vi.mock('@/lib/messaging/email/mailer', () => emailMailerMock)
 
-import type { RetiredWorkspaceReportKind } from '@/lib/api/contracts/v2/retired-workspaces'
+import {
+  RETIRED_WORKSPACE_REPORT_KINDS,
+  type RetiredWorkspaceItem,
+  type RetiredWorkspaceReportKind,
+} from '@/lib/api/contracts/v2/retired-workspaces'
 import { generateOrganizationApiKey, hashApiKey } from '@/lib/api-key/crypto'
 import { removeUserFromOrganization } from '@/lib/billing/organizations/membership'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import type { SettingsContext } from '@/lib/mothership/application/settings-context'
 import { settingsOperations } from '@/lib/mothership/tools/server/settings-operations'
+import { listOrganizationWorkspaces } from '@/lib/organizations/application/reads'
+import { archiveProject } from '@/lib/projects/application/use-cases'
+import { disableUserResources } from '@/lib/workflows/lifecycle'
+import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { ensureMemberWorkspace } from '@/lib/workspaces/member-workspaces/provision'
 import {
   listRetiredWorkspaceReportItems,
   readRetiredWorkspaceReport,
 } from '@/lib/workspaces/member-workspaces/report'
-import { restoreMemberWorkspace } from '@/lib/workspaces/member-workspaces/retired'
+import {
+  archiveExpiredRetiredWorkspaces,
+  deleteRetiredWorkspace,
+  restoreMemberWorkspace,
+} from '@/lib/workspaces/member-workspaces/retired'
 import {
   RETIRED_WORKSPACE_NOTICE_DELAY_MS,
   type RetiredWorkspaceNoticePayload,
@@ -77,6 +99,7 @@ import { retiredWorkspaceNoticeOutboxHandlers } from '@/lib/workspaces/retiremen
 import { RETIRED_WORKSPACE_RETENTION_DAYS } from '@/lib/workspaces/retirement/state'
 import { GET as itemsRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/items/route'
 import { GET as reportRoute } from '@/app/api/v2/organizations/[organizationId]/retired-workspaces/[workspaceId]/report/route'
+import { DELETE as deleteWorkspaceRoute } from '@/app/api/workspaces/[id]/route'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -910,7 +933,275 @@ describe('retired workspace report in PostgreSQL', () => {
     })
   })
 
-  it('answers not found for a workspace that is not retired, in another organization, or deleted', async () => {
+  describe('what became of the items', () => {
+    const DELETED_COUNTS = {
+      workflow: 3,
+      schedule: 1,
+      deployment: 4,
+      knowledge_base: 1,
+      table: 1,
+      file: 3,
+    }
+    const outcomes = () =>
+      db
+        .select()
+        .from(retiredWorkspaceItemOutcome)
+        .where(eq(retiredWorkspaceItemOutcome.sourceWorkspaceId, workspaceId))
+
+    /** Records a live item as moved to `targetId`: stands in for a move, which nothing writes yet. */
+    async function recordMoved(item: RetiredWorkspaceItem, targetId: string) {
+      const [{ retiredAt }] = await db
+        .select({ retiredAt: workspace.retiredAt })
+        .from(workspace)
+        .where(eq(workspace.id, workspaceId))
+      if (!retiredAt) throw new Error('not retired')
+      await db.insert(retiredWorkspaceItemOutcome).values({
+        id: generateId(),
+        organizationId,
+        sourceWorkspaceId: workspaceId,
+        retiredAt,
+        itemKind: item.kind,
+        itemId: item.id,
+        itemName: item.name,
+        itemCreatedAt: new Date(item.createdAt),
+        itemUsage: item.usage,
+        details: { sizeBytes: 100, contentType: 'text/csv' },
+        outcome: 'moved',
+        targetWorkspaceId: targetId,
+        actorKind: 'user',
+        actorId: ownerId,
+      })
+    }
+
+    const moveFile = (id: string, to: string) =>
+      db.update(workspaceFiles).set({ workspaceId: to }).where(eq(workspaceFiles.id, id))
+
+    async function allItems() {
+      const pages = await Promise.all(
+        RETIRED_WORKSPACE_REPORT_KINDS.map(async (kind) => (await listItems(kind)).data)
+      )
+      return pages.flat()
+    }
+
+    /** The counts of the report equal what its pages list. */
+    async function expectCountsToMatchPages() {
+      const { counts } = await readReport()
+      const items = await allItems()
+      for (const kind of RETIRED_WORKSPACE_REPORT_KINDS) {
+        for (const status of ['pending', 'moved', 'deleted'] as const) {
+          expect(counts[kind][status]).toBe(
+            items.filter((item) => item.kind === kind && item.status === status).length
+          )
+        }
+      }
+      return counts
+    }
+
+    /** Ids the administrators' list shows in a group. */
+    const inGroup = async (status: 'retired' | 'deleted') =>
+      (
+        await listOrganizationWorkspaces.execute({
+          principal: session(ownerId),
+          input: { organizationId, status, sortBy: 'retiredAt', sortOrder: 'asc', limit: 50 },
+        })
+      ).data.map((row) => row.id)
+
+    const deleteNow = () =>
+      deleteRetiredWorkspace.execute({
+        principal: session(ownerId),
+        input: { organizationId, workspaceId },
+      })
+
+    beforeEach(async () => {
+      await seedItems()
+      await removeMember(leaverId)
+    })
+
+    it('reports the same items before and after the archive, and a cursor carries across it', async () => {
+      const before = await allItems()
+      expect(before.every((item) => item.status === 'pending')).toBe(true)
+      const first = await listItems('file', { limit: 1 })
+      const firstDeployments = await listItems('deployment', { limit: 2 })
+
+      await deleteNow()
+
+      const { workspace: summary } = await readReport()
+      expect(summary.deletedAt).toBeInstanceOf(Date)
+      expect(await allItems()).toEqual(
+        before.map((item) => ({ ...item, status: 'deleted', deletesAt: null }))
+      )
+      const rest = await listItems('file', { cursorKeys: first.nextCursorKeys ?? undefined })
+      expect(rest.data.map((item) => item.name)).toEqual(['b-unused.csv', 'c-older.csv'])
+      const restDeployments = await listItems('deployment', {
+        cursorKeys: firstDeployments.nextCursorKeys ?? undefined,
+      })
+      expect(
+        [...firstDeployments.data, ...restDeployments.data].map((item) => item.id).sort()
+      ).toEqual(before.flatMap((item) => (item.kind === 'deployment' ? [item.id] : [])).sort())
+      expect((await expectCountsToMatchPages()).deployment.deleted).toBe(4)
+    })
+
+    it('keeps listing from the record once the source rows are purged', async () => {
+      await deleteNow()
+      const recorded = await allItems()
+      await db.delete(workflow).where(eq(workflow.workspaceId, workspaceId))
+      await db.delete(knowledgeBase).where(eq(knowledgeBase.workspaceId, workspaceId))
+      await db.delete(workspaceFiles).where(eq(workspaceFiles.workspaceId, workspaceId))
+      expect(await allItems()).toEqual(recorded)
+    })
+
+    it('records no webhook path or chat secret', async () => {
+      await db.update(chat).set({ password: 'chat-secret' }).where(eq(chat.title, 'Support chat'))
+      const [hook] = await db
+        .select({ path: webhook.path })
+        .from(webhook)
+        .innerJoin(workflow, eq(workflow.id, webhook.workflowId))
+        .where(eq(workflow.workspaceId, workspaceId))
+      await deleteNow()
+      const record = JSON.stringify(await outcomes())
+      expect(record).toContain('slack')
+      expect(record).not.toContain(hook.path)
+      expect(record).not.toContain('chat-secret')
+    })
+
+    it('lists a moved item with its destination before and after the archive, and counts it once', async () => {
+      const targetId = await memberWorkspaceOf(colleagueId)
+      const [target] = await db
+        .select({ name: workspace.name })
+        .from(workspace)
+        .where(eq(workspace.id, targetId))
+      const [file] = (await listItems('file')).data
+      await recordMoved(file, targetId)
+      const moved = { status: 'moved', movedTo: { workspaceId: targetId, name: target.name } }
+
+      /** Recorded while its row is still here, and once it has left. */
+      expect((await listItems('file')).data[0]).toMatchObject({ id: file.id, ...moved })
+      expect((await expectCountsToMatchPages()).file).toEqual({ pending: 2, moved: 1, deleted: 0 })
+      await moveFile(file.id, targetId)
+      expect((await listItems('file')).data[0]).toMatchObject({ id: file.id, ...moved })
+
+      await deleteNow()
+      expect((await listItems('file')).data[0]).toMatchObject({ id: file.id, ...moved })
+      expect((await expectCountsToMatchPages()).file).toEqual({ pending: 0, moved: 1, deleted: 2 })
+    })
+
+    it('keeps a moved outcome when the item is still in the workspace at the archive', async () => {
+      const [file] = (await listItems('file')).data
+      await recordMoved(file, await memberWorkspaceOf(colleagueId))
+      await deleteNow()
+      expect((await expectCountsToMatchPages()).file).toEqual({ pending: 0, moved: 1, deleted: 2 })
+    })
+
+    it('starts a new record when the member returns, takes an item back, and leaves again', async () => {
+      const targetId = await memberWorkspaceOf(colleagueId)
+      const [file] = (await listItems('file')).data
+      await recordMoved(file, targetId)
+      await moveFile(file.id, targetId)
+
+      await db
+        .insert(member)
+        .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
+      expect(await restoreMemberWorkspace({ organizationId, userId: leaverId })).toBe(true)
+      await moveFile(file.id, workspaceId)
+      await removeMember(leaverId)
+
+      expect((await listItems('file')).data[0]).toMatchObject({ id: file.id, status: 'pending' })
+      await deleteNow()
+      expect((await listItems('file')).data[0]).toMatchObject({ id: file.id, status: 'deleted' })
+      expect((await expectCountsToMatchPages()).file).toEqual({ pending: 0, moved: 0, deleted: 3 })
+      const ofFile = (await outcomes()).filter((row) => row.itemId === file.id)
+      expect(ofFile.map((row) => row.outcome).sort()).toEqual(['deleted', 'moved'])
+    })
+
+    it('sends the counts once, and records nothing more when the archive runs again', async () => {
+      await db.insert(organizationWebhookEndpoint).values({
+        id: generateId(),
+        organizationId,
+        url: 'https://hooks.example.test/sim',
+        eventTypes: ['workspace.retired_items.deleted'],
+        encryptedSecret: 'not-read-by-these-tests',
+      })
+      await deleteNow()
+      const recorded = await outcomes()
+      await archiveWorkspace(workspaceId, { requestId: 'again', actor: { kind: 'system' } })
+      expect(await outcomes()).toHaveLength(recorded.length)
+      const events = await db
+        .select({ payload: organizationWebhookEvent.payload })
+        .from(organizationWebhookEvent)
+        .where(eq(organizationWebhookEvent.organizationId, organizationId))
+      expect(events.map((event) => (event.payload as { data: unknown }).data)).toEqual([
+        { workspaceId, counts: DELETED_COUNTS },
+      ])
+    })
+
+    it('records nothing when a workspace restored to its member is deleted later', async () => {
+      await db
+        .insert(member)
+        .values({ id: generateId(), userId: leaverId, organizationId, role: 'member' })
+      expect(await restoreMemberWorkspace({ organizationId, userId: leaverId })).toBe(true)
+      await archiveWorkspace(workspaceId, { requestId: 'restored', actor: { kind: 'system' } })
+      expect(await outcomes()).toHaveLength(0)
+      expect(await inGroup('deleted')).toEqual([])
+    })
+
+    it('lists a deleted workspace only in the Deleted group', async () => {
+      expect(await inGroup('retired')).toEqual([workspaceId])
+      expect(await inGroup('deleted')).toEqual([])
+      await deleteNow()
+      expect(await inGroup('retired')).toEqual([])
+      expect(await inGroup('deleted')).toEqual([workspaceId])
+    })
+
+    /** So that route never archives a retired workspace, and its actor is never recorded here. */
+    it('cannot be deleted through the workspace route, which sees it as read-only', async () => {
+      authState.userId = ownerId
+      const response = await deleteWorkspaceRoute(
+        new NextRequest(`http://localhost:3000/api/workspaces/${workspaceId}`, {
+          method: 'DELETE',
+          body: '{}',
+        }),
+        { params: Promise.resolve({ id: workspaceId }) }
+      )
+      expect(response.status).toBe(403)
+      expect(await outcomes()).toHaveLength(0)
+    })
+
+    it.each<[string, 'user' | 'system', () => Promise<unknown>]>([
+      ['an administrator deleting it', 'user', deleteNow],
+      [
+        'the daily sweep',
+        'system',
+        async () => {
+          await db
+            .update(workspace)
+            .set({ retiredAt: new Date(Date.now() - 91 * DAY_MS) })
+            .where(eq(workspace.id, workspaceId))
+          await archiveExpiredRetiredWorkspaces()
+        },
+      ],
+      [
+        'its Project being archived',
+        'user',
+        async () => {
+          const [{ projectId }] = await db
+            .select({ projectId: workspace.projectId })
+            .from(workspace)
+            .where(eq(workspace.id, workspaceId))
+          await archiveProject.execute({ principal: session(ownerId), input: { projectId } })
+        },
+      ],
+      ['its owner being banned', 'system', () => disableUserResources(ownerId)],
+    ])('names who deleted it: %s', async (_path, actorKind, archive) => {
+      await archive()
+      const rows = await outcomes()
+      expect(rows).toHaveLength(13)
+      for (const row of rows) {
+        expect(row).toMatchObject({ actorKind, actorId: actorKind === 'user' ? ownerId : null })
+      }
+    })
+  })
+
+  it('answers not found for a workspace that is not retired or in another organization', async () => {
     await expect(readReport()).rejects.toMatchObject({ code: 'not_found' })
 
     await removeMember(leaverId)
@@ -921,8 +1212,5 @@ describe('retired workspace report in PostgreSQL', () => {
         input: { organizationId: otherOrganizationId, workspaceId },
       })
     ).rejects.toMatchObject({ code: 'not_found' })
-
-    await db.update(workspace).set({ archivedAt: new Date() }).where(eq(workspace.id, workspaceId))
-    await expect(readReport()).rejects.toMatchObject({ code: 'not_found' })
   })
 })

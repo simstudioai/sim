@@ -1695,7 +1695,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetRetiredWorkspaceReportContract,
     summary: 'Get retired workspace report',
     description:
-      'When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'When a member leaves, their member workspace is retired: nothing in it runs, and it is deleted after 90 days, or sooner if an Admin deletes it, unless an Admin transfers it or the member rejoins first. Get what a retired workspace holds, counted by kind, and when it is deleted; list the items of one kind with List retired workspace items. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import(
@@ -2367,7 +2367,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListRetiredWorkspaceItemsContract,
     summary: 'List retired workspace items',
     description:
-      'List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization that has not been deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      'List one kind of item a retired workspace holds, in name order, with when each was last used and whether it is still there, was moved, or was deleted. Returns `404` unless the workspace is a retired member workspace of this organization; a deleted one still answers, from the record made when it was deleted. Requires organization Admin access, or an organization API key with `retired-workspaces:read`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
     workspaceKeyUnsupported: true,
     handler: () =>
       import(

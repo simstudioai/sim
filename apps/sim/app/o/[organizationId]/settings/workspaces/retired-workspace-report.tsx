@@ -19,7 +19,7 @@ import {
   type RetiredWorkspaceReportKind,
 } from '@/lib/api/contracts/v2/retired-workspaces'
 import { formatFileSize } from '@/lib/uploads/utils/file'
-import { plural } from '@/app/o/[organizationId]/settings/workspaces/format'
+import { deletionText, plural } from '@/app/o/[organizationId]/settings/workspaces/format'
 import { TransferWorkspaceModal } from '@/app/o/[organizationId]/settings/workspaces/transfer-workspace-modal'
 import {
   SettingsEmptyState,
@@ -97,7 +97,9 @@ function itemDescription(item: RetiredWorkspaceItem): string {
         return [item.sizeBytes === null ? null : formatFileSize(item.sizeBytes), usageText(item)]
     }
   })()
-  return parts.filter(Boolean).join(' · ')
+  return [item.movedTo ? `Moved to ${item.movedTo.name}` : null, ...parts]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 interface RetiredWorkspaceReportProps {
@@ -111,7 +113,7 @@ interface RetiredWorkspaceReportProps {
 /**
  * What a departed member's retired workspace holds, one kind at a time, with whether each item was
  * used and what became of it, so an administrator can decide what to keep before it is deleted.
- * The workspace is transferred or deleted from here.
+ * The workspace is transferred or deleted from here; once deleted, only its record is left.
  */
 export function RetiredWorkspaceReport({
   organizationId,
@@ -154,14 +156,16 @@ export function RetiredWorkspaceReport({
           workspace
             ? [
                 workspace.member?.name,
-                `Deletes ${formatDate(new Date(workspace.deletesAt))} unless you transfer it or the member rejoins`,
+                workspace.deletedAt
+                  ? deletionText(workspace)
+                  : `${deletionText(workspace)} unless you transfer it or the member rejoins`,
               ]
                 .filter(Boolean)
                 .join(' · ')
             : undefined
         }
         actions={
-          workspace
+          workspace && !workspace.deletedAt
             ? [
                 { text: 'Transfer', onSelect: () => setAction('transfer') },
                 { id: 'delete', text: 'Delete', onSelect: () => setAction('delete') },
@@ -180,7 +184,7 @@ export function RetiredWorkspaceReport({
         )}
         {notFound ? (
           <SettingsEmptyState variant='inline'>
-            This workspace is no longer retired. It was transferred, restored or deleted.
+            This workspace is no longer retired. It was transferred or restored.
           </SettingsEmptyState>
         ) : report.error && !report.data ? (
           <SettingsQueryErrorState

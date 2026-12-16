@@ -6,13 +6,17 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
-import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
+import {
+  defineAuthorizedOrganizationUseCase,
+  type OrganizationUseCaseContext,
+} from '@/lib/core/application/authorized-organization-use-case'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import { retiredWorkspaceOperations } from '@/lib/workspaces/member-workspaces/operations'
+import type { WorkspaceArchiveActor } from '@/lib/workspaces/retirement/outcomes'
 import {
   hasRetiredMemberWorkspace,
   RETIRED_WORKSPACE_RETENTION_MS,
@@ -223,21 +227,31 @@ export const transferRetiredWorkspace = defineAuthorizedOrganizationUseCase({
 async function archiveRetiredWorkspace(
   workspaceId: string,
   retiredBefore: Date,
-  requestId: string
+  requestId: string,
+  actor: WorkspaceArchiveActor
 ) {
-  return archiveWorkspace(workspaceId, { requestId, retiredBefore, deliverStops: deliverRunStops })
+  return archiveWorkspace(workspaceId, {
+    requestId,
+    retiredBefore,
+    actor,
+    deliverStops: deliverRunStops,
+  })
 }
 
 /** Deletes a retired workspace now instead of at the end of its retention window. */
 export const deleteRetiredWorkspace = defineAuthorizedOrganizationUseCase({
   operation: retiredWorkspaceOperations.delete,
-  async execute({ input }: { input: { organizationId: string; workspaceId: string } }) {
+  async execute({
+    input,
+    context,
+  }: OrganizationUseCaseContext<{ organizationId: string; workspaceId: string }>) {
     /** `requireRetired` is the guard: the archive re-reads the workspace under its row lock. */
     const retired = await findRetiredWorkspace(input.organizationId, input.workspaceId)
     const result = await archiveRetiredWorkspace(
       retired.id,
       new Date(),
-      `retired-workspace-delete-${retired.id}`
+      `retired-workspace-delete-${retired.id}`,
+      { kind: 'user', id: context.userId }
     )
     if (!result.archived) throw new OrchestrationError('not_found', 'Retired workspace not found')
     return { id: retired.id, name: retired.name, archivedProject: result.archivedProject }
@@ -280,7 +294,9 @@ export async function archiveExpiredRetiredWorkspaces(
   for (const { id } of expired) {
     if (Date.now() >= stopAt) break
     try {
-      const result = await archiveRetiredWorkspace(id, cutoff, `retired-workspace-expiry-${id}`)
+      const result = await archiveRetiredWorkspace(id, cutoff, `retired-workspace-expiry-${id}`, {
+        kind: 'system',
+      })
       if (result.archived) archived++
     } catch (error) {
       failed++

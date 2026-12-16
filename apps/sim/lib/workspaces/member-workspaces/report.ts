@@ -14,8 +14,8 @@ interface RetiredWorkspaceInput {
 
 /**
  * What a departed member's retired workspace holds, counted by kind, for the administrators who
- * decide what to keep before it is deleted. Not found unless the workspace is retired, in this
- * organization, and not yet deleted.
+ * decide what to keep before it is deleted. Still answers
+ * once it is deleted, from the record. Not found unless it is retired and in this organization.
  */
 export const readRetiredWorkspaceReport = defineAuthorizedOrganizationUseCase({
   operation: retiredWorkspaceOperations.readReport,

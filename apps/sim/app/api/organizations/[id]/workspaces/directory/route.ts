@@ -23,6 +23,7 @@ const GROUP_QUERIES = {
   team: { filters: { kind: ['team', 'managed'] }, sortBy: 'name' },
   member: { filters: { kind: 'member', status: 'active' }, sortBy: 'name' },
   retired: { filters: { status: 'retired' }, sortBy: 'retiredAt' },
+  deleted: { filters: { status: 'deleted' }, sortBy: 'retiredAt' },
   inactive: { filters: { activity: 'inactive' }, sortBy: 'name' },
 } as const satisfies Record<
   OrganizationWorkspaceGroup,
@@ -73,12 +74,13 @@ export const GET = defineInternalJsonRoute({
   },
   useCase: listOrganizationWorkspaces,
   present: ({ data, nextCursorKeys }, { input }) => ({
-    workspaces: data.map(({ activity, ...workspace }) => ({
+    workspaces: data.map(({ activity, archivedAt, ...workspace }) => ({
       ...workspace,
       retiredAt: workspace.retiredAt?.toISOString() ?? null,
       deletesAt: workspace.retiredAt
         ? retiredWorkspaceDeletesAt(workspace.retiredAt).toISOString()
         : null,
+      deletedAt: archivedAt?.toISOString() ?? null,
       activity: activity && {
         ...activity,
         lastVisitAt: activity.lastVisitAt?.toISOString() ?? null,
