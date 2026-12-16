@@ -20,7 +20,10 @@ const deploymentSettings = {
    * until sealing is on by default, so a deployment that has not passed it yet still starts; a
    * read of a sealed value without it fails.
    */
-  ENCRYPTION_KEY: z.string().optional(),
+  ENCRYPTION_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i, 'ENCRYPTION_KEY must be 64 hex characters, the same as the app')
+    .optional(),
   /** Comma-separated public origins admitted besides NEXT_PUBLIC_APP_URL, shared with the app. */
   TRUSTED_ORIGINS: z.string().optional(),
 } satisfies Record<DeploymentSettingKeyFor<'realtime'>, z.ZodType>

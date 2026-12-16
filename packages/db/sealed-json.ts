@@ -98,8 +98,13 @@ function openStoredJson(value: unknown): unknown {
   return openSealedJson(parsed)
 }
 
-/** A sealed leaf as it appears inside JSON text: the envelope as a JSON string literal. */
-const QUOTED_ENVELOPE = /"(enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:(?:[0-9a-f]{2})*:[0-9a-f]{32})"/g
+/**
+ * A sealed leaf as it appears inside compact JSON text: the envelope as a whole JSON string value,
+ * right after `:`, `,` or `[` and right before `,`, `}` or `]`. Text inside another string has its
+ * quotes escaped (`\\"`), so it never sits between those delimiters.
+ */
+const QUOTED_ENVELOPE =
+  /(?<=[:,[])"(enc:v1:[0-9a-f]{8}:[0-9a-f]{24}:(?:[0-9a-f]{2})*:[0-9a-f]{32})"(?=[,}\]])/g
 
 /**
  * A paused run's seed keeps its snapshot as a JSON string, so its sealed leaves sit inside that

@@ -56,10 +56,7 @@ export class SnapshotService {
 
     /** A row stored under the hash's other form (`storedDigest`) holds the same state. */
     const [existing] = await dbFor('exec')
-      .select({
-        id: workflowExecutionSnapshots.id,
-        stateHash: workflowExecutionSnapshots.stateHash,
-      })
+      .select({ id: workflowExecutionSnapshots.id })
       .from(workflowExecutionSnapshots)
       .where(
         and(
@@ -72,8 +69,12 @@ export class SnapshotService {
       )
       .limit(1)
 
-    if (existing) return { id: existing.id, workflowId, stateHash: existing.stateHash }
-    const id = await this.insertSnapshot(workflowId, stateHash, state)
+    /**
+     * Keyed by the current form, so a row found under the other form is cached where the next
+     * run looks. Two processes on opposite sides of a sealing switch can each miss the other's
+     * row and store the state twice; the rows are equivalent, and dedupe is only an economy.
+     */
+    const id = existing?.id ?? (await this.insertSnapshot(workflowId, stateHash, state))
     return { id, workflowId, stateHash }
   }
 

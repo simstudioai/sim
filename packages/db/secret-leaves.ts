@@ -3,6 +3,7 @@ import { isRecordLike } from '@sim/utils/object'
 import { findWorkflowReferenceTokens } from '@sim/utils/workflow-references'
 import {
   BLOCK_SECRET_FIELDS,
+  type BlockSecretFields,
   UNAMBIGUOUS_SECRET_IDS,
   WEBHOOK_CONFIG_SECRET_KEYS,
 } from './secret-fields.generated'
@@ -32,6 +33,13 @@ const SECRET_IDS_BY_TYPE = new Map(
     new Set([...UNAMBIGUOUS, ...fields.secretIds]),
   ])
 )
+
+/** The manifest entry of `blockType`, looked up as an own key so `toString` and kin are not types. */
+function secretFieldsOf(blockType: unknown): BlockSecretFields | undefined {
+  return typeof blockType === 'string' && Object.hasOwn(BLOCK_SECRET_FIELDS, blockType)
+    ? BLOCK_SECRET_FIELDS[blockType]
+    : undefined
+}
 
 function secretIdsOf(blockType: unknown): ReadonlySet<string> {
   return (typeof blockType === 'string' && SECRET_IDS_BY_TYPE.get(blockType)) || UNAMBIGUOUS
@@ -135,7 +143,7 @@ function sealToolInput(value: unknown, sealLeaf: SealLeaf): unknown {
   if (!Array.isArray(value)) return value
   return mapChangedArray(value, (tool: unknown) => {
     if (!isRecordLike(tool) || !isRecordLike(tool.params)) return tool
-    const registered = String(tool.type) in BLOCK_SECRET_FIELDS
+    const registered = secretFieldsOf(tool.type) !== undefined
     const secretIds = secretIdsOf(tool.type)
     const isSecret = (id: string) => secretIds.has(id) || (!registered && isCredentialParamName(id))
     const params = mapChanged(tool.params, (id, param) =>
@@ -170,7 +178,7 @@ function sealFieldValue(
     return sealIfLiteral(value, sealLeaf)
   }
   if (id === LEGACY_TRIGGER_CONFIG_ID) return sealWebhookConfig(value, sealLeaf)
-  const fields = typeof blockType === 'string' ? BLOCK_SECRET_FIELDS[blockType] : undefined
+  const fields = secretFieldsOf(blockType)
   if (uiType === 'tool-input' || fields?.toolInputIds.includes(id)) {
     return sealToolInput(value, sealLeaf)
   }

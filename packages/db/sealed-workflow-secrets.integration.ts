@@ -29,6 +29,8 @@ const TABLES = [
 ] as const
 
 const OPENAI_KEY = 'sk-test-0123456789abcdefghij'
+/** Prompt text quoting a real envelope; inside the snapshot string its quotes are escaped. */
+const QUOTED_REAL_ENVELOPE = `say "${seal(JSON.stringify('quoted'), Buffer.from('e'.repeat(64), 'hex'), 'workflow-field-secret:v1')}" verbatim`
 const REDIS_URL = 'redis://default:hunter2@cache.internal:6379'
 
 /** An agent's draft fields: a literal key, a reference-only key, a tool and a fallback list. */
@@ -276,6 +278,7 @@ describe('sealing typed secrets in workflow columns', () => {
         a: { id: 'a', type: 'agent', subBlocks: agentSubBlocks() },
         r: { id: 'r', type: 'redis', subBlocks: { url: { id: 'url', value: REDIS_URL } } },
         h: { id: 'h', type: 'api', subBlocks: { url: { id: 'url', value: 'https://x.test' } } },
+        c: { id: 'c', type: 'constructor', subBlocks: { tools: { id: 'tools', value: [] } } },
       },
       edges: [],
       loops: {},
@@ -358,7 +361,10 @@ describe('sealing typed secrets in workflow columns', () => {
             {
               id: 'a',
               metadata: { id: 'agent' },
-              config: { tool: 'agent', params: { apiKey: OPENAI_KEY, model: 'gpt-5' } },
+              config: {
+                tool: 'agent',
+                params: { apiKey: OPENAI_KEY, model: 'gpt-5', systemPrompt: QUOTED_REAL_ENVELOPE },
+              },
             },
             {
               id: 'r',

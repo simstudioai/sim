@@ -7,7 +7,7 @@ import { db } from '@sim/db'
 import { user, workflow, workflowExecutionSnapshots, workspace } from '@sim/db/schema'
 import { deleteWorkspaceFixture, insertWorkspaceFixture } from '@sim/db/testing/workspace-fixtures'
 import { generateId } from '@sim/utils/id'
-import { eq } from 'drizzle-orm'
+import { eq, inArray } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { storedDigest } from '@/lib/core/security/keyed-digest'
 import { snapshotService } from '@/lib/logs/execution/snapshot/service'
@@ -16,6 +16,7 @@ import { prepareWorkflowDeployment } from '@/lib/workflows/persistence/deploymen
 
 const ownerId = generateId()
 const workspaceId = generateId()
+const workflowIds: string[] = []
 
 function workflowState(key: string): WorkflowState {
   return {
@@ -48,6 +49,7 @@ async function insertWorkflow(): Promise<string> {
     createdAt: now,
     updatedAt: now,
   })
+  workflowIds.push(id)
   return id
 }
 
@@ -70,6 +72,11 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  if (workflowIds.length > 0) {
+    await db
+      .delete(workflowExecutionSnapshots)
+      .where(inArray(workflowExecutionSnapshots.workflowId, workflowIds))
+  }
   await deleteWorkspaceFixture(db, eq(workspace.id, workspaceId))
   await db.delete(user).where(eq(user.id, ownerId))
 })
