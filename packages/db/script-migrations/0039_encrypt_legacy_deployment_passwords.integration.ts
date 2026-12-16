@@ -5,6 +5,7 @@ import {
 import { runScriptMigrations } from '@sim/db/script-migrations/index'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { decrypt, encrypt } from '@sim/security/encryption'
+import { createDeferred } from '@sim/testing/helpers/deferred'
 import { generateId } from '@sim/utils/id'
 import postgres, { type Sql } from 'postgres'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -76,7 +77,7 @@ describe('encrypting legacy deployment passwords in PostgreSQL', () => {
   }
 
   it('encrypts plaintext passwords across batches so the reader opens what was typed', async () => {
-    const passwords = ['hunter2', 'abc12', 'with:one colon', 'x'.repeat(40), 'ünïcødé']
+    const passwords = ['hunter2', 'abc12', 'dead:beef:cafebabe', 'x'.repeat(40), 'ünïcødé']
     const ids = await Promise.all(passwords.map((password) => insertChat(password)))
     const leftover = await insertChat('left-on-a-public-chat', 'public')
 
@@ -120,14 +121,12 @@ describe('encrypting legacy deployment passwords in PostgreSQL', () => {
     const { encrypted: replacement } = await encrypt('set-meanwhile', KEY)
     /** Changes the row between the pass's read and its write, as a concurrent save would. */
     const racing = new Proxy(sql, {
-      apply(target, thisArg, args: Parameters<Sql>) {
-        const [strings] = args
-        if (Array.isArray(strings) && strings.join('').trimStart().startsWith('UPDATE')) {
-          return target`UPDATE chat SET password = ${replacement} WHERE id = ${id}`.then(() =>
-            Reflect.apply(target, thisArg, args)
-          )
+      get(target, property, receiver) {
+        if (property !== 'begin') return Reflect.get(target, property, receiver)
+        return async (...args: Parameters<Sql['begin']>) => {
+          await target`UPDATE chat SET password = ${replacement} WHERE id = ${id}`
+          return Reflect.apply(target.begin, target, args)
         }
-        return Reflect.apply(target, thisArg, args)
       },
     })
 
@@ -170,6 +169,39 @@ describe('encrypting legacy deployment passwords in PostgreSQL', () => {
 
       expect(await opened(await storedPassword('chat', chatId))).toBe('chat-secret')
       expect(await opened(await storedPassword('public_share', shareId))).toBe('share-secret')
+      expect(await isRecorded()).toBe(true)
+    })
+
+    it('stays pending when a batch waits out its lock timeout, and finishes on the next run', async () => {
+      vi.stubEnv('ENCRYPTION_KEY', KEY_HEX)
+      const id = await insertChat('locked-by-a-save')
+      const holder = postgres(databaseUrl, {
+        max: 1,
+        connection: { search_path: schemaName },
+        onnotice: () => undefined,
+      })
+      const released = createDeferred<void>()
+      const locked = createDeferred<void>()
+      const holding = holder.begin(async (tx) => {
+        await tx`SELECT 1 FROM chat WHERE id = ${id} FOR UPDATE`
+        locked.resolve()
+        await released.promise
+      })
+      try {
+        await locked.promise
+        await migrate()
+
+        expect(await storedPassword('chat', id)).toBe('locked-by-a-save')
+        expect(await isRecorded()).toBe(false)
+      } finally {
+        released.resolve()
+        await holding
+        await holder.end()
+      }
+
+      await migrate()
+
+      expect(await opened(await storedPassword('chat', id))).toBe('locked-by-a-save')
       expect(await isRecorded()).toBe(true)
     })
 
