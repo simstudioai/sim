@@ -1,3 +1,4 @@
+import { toError } from '@sim/utils/errors'
 import { RUN_FAILED_REASON } from '@/lib/core/async-jobs/readable-error'
 import { getTimeoutErrorMessage } from '@/lib/core/execution-limits'
 import {
@@ -13,6 +14,9 @@ import {
 
 /** Stands in for a block's error whose secret values cannot all be named. */
 export const BLOCK_FAILED_REASON = 'The block failed. Open the run log for details.'
+/** Stands in for an error saving a finished run's result, whose text can repeat that result. */
+export const RUN_RESULT_NOT_SAVED_REASON =
+  'The run finished, but its output could not be saved to the row.'
 
 export interface WorkflowCellResult {
   success: boolean
@@ -24,6 +28,19 @@ export interface WorkflowCellTerminalResult {
   error: string | null
 }
 
+/** Why a cell run's attempt stopped, as its timeout controller reports it. */
+interface WorkflowCellStop {
+  timedOut: boolean
+  timeoutMs?: number
+  stopReason?: unknown
+}
+
+/**
+ * Where a cell run was when it threw: before the workflow run started, during it, or after it
+ * returned, while its result was being saved.
+ */
+export type WorkflowCellRunStage = 'starting' | 'running' | 'saving'
+
 /**
  * Preserves user cancellation as a distinct cell outcome while keeping an
  * execution-deadline or memory-guard abort classified as an error. Any other
@@ -32,7 +49,7 @@ export interface WorkflowCellTerminalResult {
  */
 export function classifyWorkflowCellTerminalResult(
   result: WorkflowCellResult,
-  stop: { timedOut: boolean; timeoutMs?: number; stopReason?: unknown }
+  stop: WorkflowCellStop
 ): WorkflowCellTerminalResult {
   if (result.success) return { status: 'completed', error: null }
 
@@ -86,15 +103,14 @@ export function readableBlockError(
 }
 
 /**
- * What a cell shows for an error its workflow run threw. A block's failure reaches here as
- * `<block name>: <block error>`, and the run attaches the failed block's log, whose display
- * provenance covers that error: the text is kept with the block's secret values named. The latest
- * unhandled failure whose recorded error matches is the block that threw. Any other throw, or one
- * whose text is not exactly what such a block recorded, reads as {@link RUN_FAILED_REASON}.
+ * A block's failure as the run throws it: `<block name>: <block error>`, carrying the run's block
+ * logs. The latest unhandled failed log of the same node whose recorded error completes that text
+ * is the block that threw, and its display provenance covers the text, which is kept with the
+ * block's secret values named. Any other throw reads as {@link RUN_FAILED_REASON}.
  */
-export async function readableCellRunError(error: unknown): Promise<string> {
+async function readableBlockFailure(error: unknown): Promise<string> {
   if (!hasExecutionResult(error)) return RUN_FAILED_REASON
-  const { blockName } = error as { blockName?: unknown }
+  const { blockName, nodeId } = error as { blockName?: unknown; nodeId?: unknown }
   if (typeof blockName !== 'string') return RUN_FAILED_REASON
   const logs = error.executionResult.logs ?? []
   for (let index = logs.length - 1; index >= 0; index--) {
@@ -102,6 +118,7 @@ export async function readableCellRunError(error: unknown): Promise<string> {
     if (
       !log.success &&
       log.errorHandled !== true &&
+      (typeof nodeId !== 'string' || log.blockId === nodeId) &&
       typeof log.error === 'string' &&
       error.message === `${blockErrorPrefix(blockName)}${log.error}`
     ) {
@@ -113,4 +130,23 @@ export async function readableCellRunError(error: unknown): Promise<string> {
     }
   }
   return RUN_FAILED_REASON
+}
+
+/**
+ * What a cell shows for an error thrown out of its run. A deadline or memory stop reads as itself,
+ * as it does when the run returns. An error before the run starts keeps its text: nothing has been
+ * resolved from a secret yet, and there is no run log to open. During the run, only a block's own
+ * failure keeps its text, with its secret values named. After the run returns, the error is from
+ * saving its result, whose text can repeat that result.
+ */
+export async function readableCellRunError(
+  error: unknown,
+  stage: WorkflowCellRunStage,
+  stop: WorkflowCellStop
+): Promise<string> {
+  if (stop.timedOut) return getTimeoutErrorMessage(stop.timeoutMs)
+  if (isMemoryLimitAbortReason(stop.stopReason)) return EXECUTION_MEMORY_LIMIT_ERROR
+  if (stage === 'starting') return toError(error).message
+  if (stage === 'saving') return RUN_RESULT_NOT_SAVED_REASON
+  return readableBlockFailure(error)
 }

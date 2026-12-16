@@ -28,39 +28,35 @@ const REQUEST_BLOCK = {
   metadata: { id: 'api', name: 'Request' },
 } as SerializedBlock
 
-function failedLog(
-  recorded: string,
-  provenance: ResolvedSecretTraceProvenanceV1 | undefined,
-  executionOrder = 1
-): BlockLog {
+/** An attempt that stopped for neither its deadline nor the memory guard. */
+const NOT_STOPPED = { timedOut: false }
+
+function failedLog(overrides: Partial<BlockLog> = {}): BlockLog {
   return {
     blockId: 'request',
     blockName: 'Request',
     startedAt: '2026-01-01T00:00:00.000Z',
     endedAt: '2026-01-01T00:00:01.000Z',
     durationMs: 1000,
-    executionOrder,
+    executionOrder: 1,
     success: false,
-    error: recorded,
-    displayResolvedSecretTraceProvenance: provenance,
+    error: BLOCK_ERROR,
+    displayResolvedSecretTraceProvenance: PROVENANCE,
+    ...overrides,
   }
 }
 
 /**
- * Fails the way the executor does: the run throws `<block name>: <error>` and carries the run's
- * block logs, the failed block's last, whose display provenance covers what that block recorded.
+ * Fails the way the executor does: the run throws `<block name>: <error>` from the request node
+ * and carries the run's block logs.
  */
-function blockFailure(
-  recorded: string,
-  provenance: ResolvedSecretTraceProvenanceV1 | undefined,
-  earlierLogs: BlockLog[] = []
-): Error {
-  const error = buildBlockExecutionError({ block: REQUEST_BLOCK, error: new Error(BLOCK_ERROR) })
-  attachExecutionResult(error, {
-    success: false,
-    output: {},
-    logs: [...earlierLogs, failedLog(recorded, provenance, earlierLogs.length + 1)],
+function blockFailure(logs: BlockLog[]): Error {
+  const error = buildBlockExecutionError({
+    block: REQUEST_BLOCK,
+    error: new Error(BLOCK_ERROR),
+    additionalInfo: { nodeId: 'request' },
   })
+  attachExecutionResult(error, { success: false, output: {}, logs })
   return error
 }
 
@@ -109,44 +105,77 @@ describe('classifyWorkflowCellTerminalResult', () => {
   })
 })
 
-describe('readableCellRunError', () => {
-  it('keeps a failed block’s error with the secret it resolved named', async () => {
-    await expect(readableCellRunError(blockFailure(BLOCK_ERROR, PROVENANCE))).resolves.toBe(
-      'Request: Request to {{API_KEY}} failed'
-    )
-  })
-
-  /** An earlier failure an error port handled can share the text without knowing the secret. */
-  it('names secrets with the provenance of the block that threw, not an earlier handled one', async () => {
-    const handled = {
-      ...failedLog(BLOCK_ERROR, { ...PROVENANCE, entries: [] }),
-      errorHandled: true,
-    }
-
+describe('readableCellRunError for a block failure during the run', () => {
+  it('keeps the error with the secret the block resolved named', async () => {
     await expect(
-      readableCellRunError(blockFailure(BLOCK_ERROR, PROVENANCE, [handled]))
+      readableCellRunError(blockFailure([failedLog()]), 'running', NOT_STOPPED)
     ).resolves.toBe('Request: Request to {{API_KEY}} failed')
   })
+
+  /**
+   * A later failure with the same text can carry provenance that does not know the secret: one an
+   * error port handled, or a parallel branch of another node.
+   */
+  it.each([
+    ['an error port handled', { errorHandled: true }],
+    ['another node recorded', { blockId: 'request-branch-2' }],
+  ])(
+    'names the secret with the throwing block’s provenance, not a later failure %s',
+    async (_case, later) => {
+      const unaware = failedLog({
+        ...later,
+        executionOrder: 2,
+        displayResolvedSecretTraceProvenance: { ...PROVENANCE, entries: [] },
+      })
+
+      await expect(
+        readableCellRunError(blockFailure([failedLog(), unaware]), 'running', NOT_STOPPED)
+      ).resolves.toBe('Request: Request to {{API_KEY}} failed')
+    }
+  )
 
   it.each([
     [
       'its provenance is incomplete',
-      blockFailure(BLOCK_ERROR, { ...PROVENANCE, complete: false, entries: [] }),
+      [
+        failedLog({
+          displayResolvedSecretTraceProvenance: { ...PROVENANCE, complete: false, entries: [] },
+        }),
+      ],
     ],
     [
       'its provenance cannot be decrypted',
-      blockFailure(BLOCK_ERROR, {
-        ...PROVENANCE,
-        entries: [{ name: 'API_KEY', encryptedValue: 'rotated-key' }],
-      }),
+      [
+        failedLog({
+          displayResolvedSecretTraceProvenance: {
+            ...PROVENANCE,
+            entries: [{ name: 'API_KEY', encryptedValue: 'rotated-key' }],
+          },
+        }),
+      ],
     ],
-    ['the block recorded no provenance', blockFailure(BLOCK_ERROR, undefined)],
+    [
+      'the block recorded no provenance',
+      [failedLog({ displayResolvedSecretTraceProvenance: undefined })],
+    ],
     [
       'its text is not what the failed block recorded',
-      blockFailure('Request failed', { ...PROVENANCE, entries: [] }),
+      [
+        failedLog({
+          error: 'Request failed',
+          displayResolvedSecretTraceProvenance: { ...PROVENANCE, entries: [] },
+        }),
+      ],
     ],
-    ['no block failed', new Error(BLOCK_ERROR)],
-  ])('withholds the text when %s', async (_case, error) => {
-    await expect(readableCellRunError(error)).resolves.toBe(RUN_FAILED_REASON)
+  ])('withholds the text when %s', async (_case, logs) => {
+    await expect(readableCellRunError(blockFailure(logs), 'running', NOT_STOPPED)).resolves.toBe(
+      RUN_FAILED_REASON
+    )
+  })
+
+  it('withholds an error no block threw', async () => {
+    await expect(
+      readableCellRunError(new Error(BLOCK_ERROR), 'running', NOT_STOPPED)
+    ).resolves.toBe(RUN_FAILED_REASON)
   })
 })
