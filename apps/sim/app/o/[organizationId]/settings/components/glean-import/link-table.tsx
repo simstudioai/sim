@@ -86,7 +86,7 @@ export function LinkTable({ rows, endLabel, onTick, isReadOnly = false }: LinkTa
                   {heading}
                 </span>
               </th>
-              <th scope='col' className='w-[150px] px-3 py-2 font-normal'>
+              <th scope='col' className='w-[112px] px-3 py-2 font-normal sm:w-[150px]'>
                 {endLabel}
               </th>
             </tr>
