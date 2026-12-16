@@ -241,6 +241,67 @@ describe('what the admin confirmed', () => {
   })
 })
 
+describe('whose a link is and where it leads', () => {
+  const owned = (externalId: string) =>
+    link(externalId, {
+      ownerEmail: 'owner@example.test',
+      sourceUrl: `https://glean.example.test/${externalId}`,
+    })
+  const forgotten = { title: 'a', ownerEmail: null, sourceUrl: null, goneAt: expect.any(Date) }
+  const kept = { ownerEmail: 'owner@example.test', sourceUrl: expect.any(String), goneAt: null }
+
+  it('follows the listing', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = [owned('a'), owned('b')]
+    await run(admin, 'preview')
+    expect(await itemsOf(admin)).toMatchObject({ a: kept, b: kept })
+
+    glean.organizationItems = [link('a', { ownerEmail: 'next@example.test' }), owned('b')]
+    await run(admin, 'preview')
+    expect(await itemsOf(admin)).toMatchObject({ a: { ownerEmail: 'next@example.test' }, b: kept })
+  })
+
+  it('is forgotten once a complete listing no longer has the link, but its title is not', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = [owned('a'), owned('b')]
+    await run(admin, 'preview')
+    glean.organizationItems = [owned('b')]
+    glean.changeDiscovery = (result) => ({ ...result, coverage: 'since' })
+    await run(admin, 'preview')
+    expect((await itemsOf(admin)).a, 'that listing did not cover everything').toMatchObject(kept)
+
+    glean.changeDiscovery = (result) => result
+    await run(admin, 'preview')
+    expect(await itemsOf(admin)).toMatchObject({ a: forgotten, b: kept })
+  })
+
+  it('is forgotten when Glean says the link is gone as it is read', async () => {
+    const [admin] = await admins()
+    glean.organizationItems = [owned('a'), owned('b')]
+    await run(admin, 'preview')
+    glean.beforeRead = ({ externalId }) => {
+      if (externalId === 'a') glean.organizationItems = [owned('b')]
+    }
+    await run(admin, 'manual')
+
+    expect(await itemsOf(admin)).toMatchObject({ a: forgotten, b: kept })
+  })
+
+  it('is not recorded of a person’s own items, which keep their address when gone', async () => {
+    const [admin] = await admins()
+    const own = { organizationId: admin.organizationId, userId: admin.userId }
+    glean.items = [owned('a'), owned('b')].map((item) => ({ ...item, ownedByCaller: true }))
+    await run(own, 'preview')
+    glean.items = glean.items.slice(1)
+    await run(own, 'preview')
+
+    expect(await itemsOf(own)).toMatchObject({
+      a: { ownerEmail: null, sourceUrl: expect.any(String), goneAt: expect.any(Date) },
+      b: { ownerEmail: null },
+    })
+  })
+})
+
 describe('who may run it', () => {
   it('is refused to a member, for starting and for ticking', async () => {
     const [admin] = await admins()

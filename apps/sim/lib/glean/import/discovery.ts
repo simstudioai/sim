@@ -11,7 +11,7 @@ import {
   type GleanRunProgress,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
-import { type GleanRunLease, saveProgressInTx, withRun } from '@/lib/glean/import/runs'
+import { type GleanRunLease, goneValues, saveProgressInTx, withRun } from '@/lib/glean/import/runs'
 import { readModes, SHARED_SECTION, startsTicked } from '@/lib/glean/import/ticking'
 import type {
   GleanDiscoverResult,
@@ -34,6 +34,8 @@ const MAX_PASSED_OVER = 1_000_000
 const TITLE_MAX_LENGTH = 1_000
 const URL_MAX_LENGTH = 4_000
 const NOTE_MAX_LENGTH = 480
+/** As long as an address can be. A longer one is left out, since cut short it would be another. */
+const EMAIL_MAX_LENGTH = 320
 const MAX_PREVIEW_NOTES = 20
 
 type ModeOf = Awaited<ReturnType<typeof readModes>>
@@ -44,12 +46,19 @@ function listedText(value: string, maxLength: number): string {
   return truncateAtCodePoint(sanitizeForJsonb(value), maxLength)
 }
 
+/** Whose an item is, for the organization's import, where it may be anyone's. */
+function ownerEmailOf(ref: GleanItemRef, { person }: GleanRunLease): string | null {
+  const email = person.scope === 'organization' ? ref.ownerEmail?.trim() : undefined
+  return email && email.length <= EMAIL_MAX_LENGTH ? email : null
+}
+
 /** What a listing says of an item, whether it is new or known. */
-function listedValues(ref: GleanItemRef, runId: string, now: Date) {
+function listedValues(ref: GleanItemRef, held: GleanRunLease, now: Date) {
   return {
     kind: ref.kind,
     section: gleanImportSectionOf(ref.kind, ref.ownedByCaller),
     ownedByCaller: ref.ownedByCaller,
+    ownerEmail: ownerEmailOf(ref, held),
     title: listedText(ref.title, TITLE_MAX_LENGTH) || 'Untitled',
     sourceUrl: ref.sourceUrl && ref.sourceUrl.length <= URL_MAX_LENGTH ? ref.sourceUrl : null,
     previewNotes: (ref.previewNotes ?? [])
@@ -57,7 +66,7 @@ function listedValues(ref: GleanItemRef, runId: string, now: Date) {
       .map((note) => listedText(note, NOTE_MAX_LENGTH)),
     sourceUpdatedAt: ref.updatedAt ?? null,
     goneAt: null,
-    lastSeenRunId: runId,
+    lastSeenRunId: held.runId,
     updatedAt: now,
   }
 }
@@ -104,7 +113,7 @@ async function recordMeetings(
     .for('update')
   let fresh = false
   for (const ref of refs) {
-    const values = listedValues(ref, held.runId, now)
+    const values = listedValues(ref, held, now)
     const { changed, added } = matchMeeting(ref, known)
     if (added || changed.some((row) => row.lastSeenRunId !== held.runId)) fresh = true
     for (const row of changed) {
@@ -182,7 +191,7 @@ async function recordItems(
   }
   const values = kept.map(
     (ref): ItemInsert => ({
-      ...listedValues(ref, held.runId, now),
+      ...listedValues(ref, held, now),
       id: generateId(),
       importId: held.importId,
       externalId: ref.externalId,
@@ -201,6 +210,7 @@ async function recordItems(
         set: {
           section: sql`excluded.section`,
           ownedByCaller: sql`excluded.owned_by_caller`,
+          ownerEmail: sql`excluded.owner_email`,
           title: sql`excluded.title`,
           sourceUrl: sql`excluded.source_url`,
           previewNotes: sql`excluded.preview_notes`,
@@ -305,7 +315,7 @@ export async function recordPage(
         )
         await tx
           .update(sourceImportItem)
-          .set({ goneAt: now, updatedAt: now })
+          .set(goneValues(held, now))
           .where(and(missing, inArray(sourceImportItem.section, listed.sections)))
         const [unexplained] = await tx
           .select({ id: sourceImportItem.id })

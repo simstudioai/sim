@@ -86,6 +86,8 @@ interface GleanRefFields {
   updatedAt?: Date
   /** False for an item the person can open but does not own. */
   ownedByCaller: boolean
+  /** Who owns it, where the listing says. Kept for the organization's import only. */
+  ownerEmail?: string
   /** Short facts for the preview, such as an agent whose author Glean hides. */
   previewNotes?: string[]
 }

@@ -11,7 +11,13 @@ import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kind
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
-import { type GleanRunLease, itemDue, itemStillDue, withRun } from '@/lib/glean/import/runs'
+import {
+  type GleanRunLease,
+  goneValues,
+  itemDue,
+  itemStillDue,
+  withRun,
+} from '@/lib/glean/import/runs'
 import { GleanRunStoppedError, gleanTrouble } from '@/lib/glean/import/source'
 import {
   type GleanPriorWrite,
@@ -59,6 +65,7 @@ function refOf(row: ItemRow): GleanItemRef {
     versionKey: row.versionKey,
     title: row.title,
     sourceUrl: row.sourceUrl ?? undefined,
+    ownerEmail: row.ownerEmail ?? undefined,
     updatedAt: row.sourceUpdatedAt ?? undefined,
     ownedByCaller: row.ownedByCaller,
     previewNotes: row.previewNotes,
@@ -242,7 +249,7 @@ async function markGone(held: GleanRunLease, row: ItemRow): Promise<void> {
     const now = new Date()
     await tx
       .update(sourceImportItem)
-      .set({ goneAt: now, attempts: 0, settledRunId: held.runId, updatedAt: now })
+      .set({ ...goneValues(held, now), attempts: 0, settledRunId: held.runId })
       .where(eq(sourceImportItem.id, row.id))
   })
 }
