@@ -702,6 +702,19 @@ describe('who a new link belongs to', () => {
     expect((await simLinks()).theirs.createdBy).toBe(admin)
   })
 
+  it('is the admin when two accounts share the email but for its case', async () => {
+    const twin = await addMember(organizationId)
+    await db
+      .update(user)
+      .set({ email: emailOf(colleague).toUpperCase() })
+      .where(eq(user.id, twin))
+    glean.shortcuts = [shortcut(1, 'theirs', emailOf(colleague))]
+    await look()
+    expect((await toAdd())[0].owner).toBeNull()
+    await bring()
+    expect((await simLinks()).theirs.createdBy).toBe(admin)
+  })
+
   it('is never a member of another organization', async () => {
     const elsewhere = await addPerson({ withWorkspace: false })
     glean.shortcuts = [shortcut(1, 'theirs', emailOf(elsewhere.userId))]

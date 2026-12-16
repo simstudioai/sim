@@ -619,7 +619,7 @@ export const listGleanOrganizationItemsContract = defineRouteContract({
             /** `{*}` marks where a variable link places what is typed after its name. */
             url: z.string(),
             selected: z.boolean(),
-            /** It was brought before, and this is Glean's newer version. */
+            /** It is in Sim, and this is Glean's newer version. False once it was deleted there. */
             isInSim: z.boolean(),
             /**
              * Who it belongs to in Sim, or will. Null for one not in Sim yet that will be the admin's

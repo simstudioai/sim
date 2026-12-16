@@ -1726,6 +1726,18 @@ describe('documents', () => {
       category: 'provider_unavailable',
     })
   })
+
+  it('does not report a document gone for a missing page when its history cannot be asked', async () => {
+    glean.artifacts = [{ ...paper('1'), pageless: true }]
+    glean.tools = glean.tools.filter((tool) => tool !== 'list_artifact_versions')
+    const session = openSession()
+    const [ref] = (await session.discover('artifact', {})).refs
+
+    expect(await session.read(ref)).toMatchObject({
+      status: 'unreadable',
+      reason: 'toolset_disabled',
+    })
+  })
 })
 
 describe('a listing that is not whole', () => {
@@ -1853,6 +1865,13 @@ describe('failures on the way to Glean', () => {
     ]
 
     expect((await session.discover('artifact', {})).refs).toHaveLength(1)
+  })
+
+  it('reads a reply whose event is split over several lines', async () => {
+    glean.artifacts = [paper('1')]
+    glean.splitReplies = true
+
+    expect((await openSession().discover('artifact', {})).refs).toHaveLength(1)
   })
 
   it('refreshes once when the token is refused', async () => {

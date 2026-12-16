@@ -60,6 +60,7 @@ export function createGleanRest(options: {
         })
       )
       if (!response.ok) {
+        await response.body?.cancel().catch(() => {})
         throw new GleanUnreadableError('toolset_disabled', `Glean does not offer ${endpoint}`)
       }
       return checkGleanAnswer(endpoint, schema, await response.json().catch(() => undefined))

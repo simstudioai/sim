@@ -137,6 +137,8 @@ export class FakeGlean {
   /** Replaces one tool's answer. */
   overrides = new Map<string, (args: Record<string, unknown>) => object | undefined>()
   eventStream = true
+  /** Sends a streamed reply as one event of several `data:` lines. */
+  splitReplies = false
   private readonly sessions = new Set<string>()
   private readonly server = createServer((request, response) => {
     void this.handle(request, response)
@@ -222,7 +224,8 @@ export class FakeGlean {
     }
     // The stream stays open after the reply, as the protocol allows.
     response.writeHead(200, { ...headers, 'content-type': 'text/event-stream' })
-    response.write(`event: message\ndata: ${reply}\n\n`)
+    const lines = this.splitReplies ? JSON.stringify(JSON.parse(reply), null, 1) : reply
+    response.write(`event: message\ndata: ${lines.replaceAll('\n', '\ndata: ')}\n\n`)
   }
 
   private rest(url: string, { cursor, pageSize }: { cursor?: string; pageSize?: number }) {

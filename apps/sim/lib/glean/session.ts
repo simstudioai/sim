@@ -88,12 +88,19 @@ export function createGleanSession({
     return asked
   }
 
-  /** Chats, skills, agents, projects and memory each add a reader here. */
-  const readers: { [K in GleanItemKind]?: GleanReader<K> } = {
-    meeting: createMeetingReader(mcp),
-    artifact: createArtifactReader(mcp),
-    go_link: createGoLinkReader(rest, caller, scope),
-  }
+  const goLinks = createGoLinkReader(rest, caller, scope)
+  /**
+   * Chats, skills, agents, projects and memory each add a reader here. For the organization's import
+   * only one that goes by its scope: any other would list the admin's own things for every admin.
+   */
+  const readers: { [K in GleanItemKind]?: GleanReader<K> } =
+    scope === 'organization'
+      ? { go_link: goLinks }
+      : {
+          meeting: createMeetingReader(mcp),
+          artifact: createArtifactReader(mcp),
+          go_link: goLinks,
+        }
 
   const readabilityOf = async (
     kind: GleanItemKind,
