@@ -36,6 +36,8 @@ type WorkspaceMemberEventType = Extract<OrganizationWebhookEventType, `workspace
  * organization it leaves, added to the one it joins. Moving rewrites `workspace.organization_id`
  * and no `permissions` row, so the triggers see nothing. Call it in the transaction that does the
  * rewrite: grants and removals before or after it reach the organization the workspace had then.
+ * Each added event carries the member's permission at the rewrite; a later change to it in the
+ * same transaction sends nothing, as permission changes never do.
  */
 export async function emitWorkspaceOrganizationChangeTx(
   executor: DbOrTx,
@@ -85,6 +87,5 @@ async function emitForMembers(
           AND ${organizationWebhookEndpoint.status} = 'active'
           AND ${type}::text = ANY (${organizationWebhookEndpoint.eventTypes})
       )
-    ORDER BY ${permissions.entityId}, ${permissions.userId}
   `)
 }

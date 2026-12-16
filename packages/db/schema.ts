@@ -1808,8 +1808,13 @@ export const organizationWebhookEndpoint = pgTable(
       .default('active'),
     disabledReason: text('disabled_reason', { enum: ['manual', 'failing'] }),
     disabledAt: timestamp('disabled_at'),
-    /** The first failed attempt since the last successful one; a success clears it. */
+    /**
+     * The first failed attempt of the current failure streak. A success clears it, and a failure
+     * long enough after the previous one (`last_failure_at`) starts a new streak.
+     */
     failingSince: timestamp('failing_since'),
+    /** The latest failed attempt; cleared with `failing_since`. */
+    lastFailureAt: timestamp('last_failure_at'),
     /** Until when one drain owns the endpoint's queue; it lapses on its own if that drain dies. */
     drainLockedUntil: timestamp('drain_locked_until'),
     lastSuccessAt: timestamp('last_success_at'),
