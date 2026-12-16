@@ -50,7 +50,14 @@ describe('runSealAccountTokens', () => {
   it('seals by default once the worker holds a usable key', async () => {
     await expect(
       runSealAccountTokens({ mode: 'seal', dryRun: false, expectedKeyId: WORKER_KEY_ID })
-    ).resolves.toEqual({ keyId: WORKER_KEY_ID, scanned: 0, pending: 0, updated: 0, foreignKey: 0 })
+    ).resolves.toEqual({
+      keyId: WORKER_KEY_ID,
+      scanned: 0,
+      pending: 0,
+      updated: 0,
+      foreignKey: 0,
+      markerRecorded: true,
+    })
   })
 
   it('refuses to seal while this worker opts out of sealing, before connecting', async () => {
@@ -67,6 +74,13 @@ describe('runSealAccountTokens', () => {
 
     await expect(
       runSealAccountTokens({ mode: 'unseal', dryRun: false, expectedKeyId: WORKER_KEY_ID })
-    ).resolves.toEqual({ keyId: WORKER_KEY_ID, scanned: 0, pending: 0, updated: 0, foreignKey: 0 })
+    ).resolves.toEqual({
+      keyId: WORKER_KEY_ID,
+      scanned: 0,
+      pending: 0,
+      updated: 0,
+      foreignKey: 0,
+      markerRecorded: false,
+    })
   })
 })

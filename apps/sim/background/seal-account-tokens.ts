@@ -4,7 +4,7 @@ import {
   sealAccountTokensMigration,
 } from '@sim/db/script-migrations/0037_seal_account_tokens'
 import { accountTokenSealingDisabledReason, readEncryptionKey } from '@sim/db/sealed-text'
-import { recordScriptMigration } from '@sim/db/sealing-targets'
+import { clearScriptMigration, recordScriptMigration } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
 import { task } from '@trigger.dev/sdk'
@@ -76,6 +76,11 @@ export async function runSealAccountTokens(payload: SealAccountTokensPayload) {
     connection: { application_name: 'sim-account-token-sealing' },
   })
   try {
+    /** Unsealing first forgets 0037, so `migrate` seals the tokens again once sealing is back on. */
+    const cleared =
+      mode === 'unseal' && !dryRun
+        ? await clearScriptMigration(sql, sealAccountTokensMigration.name)
+        : undefined
     const result = await sealAccountTokens(sql, {
       mode,
       expectedKeyId,
@@ -87,11 +92,18 @@ export async function runSealAccountTokens(payload: SealAccountTokensPayload) {
      * A finished seal pass did the work of `0037_seal_account_tokens`, which defers wherever
      * `migrate` runs without the key (hosted Sim); recording it stops those deferrals.
      */
-    if (mode === 'seal' && !dryRun) {
-      await recordScriptMigration(sql, sealAccountTokensMigration.name)
+    const marker =
+      mode === 'seal' && !dryRun
+        ? await recordScriptMigration(sql, sealAccountTokensMigration.name)
+        : undefined
+    const unwritten = [marker, cleared].find((write) => write && !write.written)
+    const finished = {
+      ...result,
+      markerRecorded: marker?.written ?? false,
+      ...(unwritten && !unwritten.written ? { markerNote: unwritten.note } : {}),
     }
-    logger.info('Account token sealing finished', { mode, dryRun, ...result })
-    return result
+    logger.info('Account token sealing finished', { mode, dryRun, ...finished })
+    return finished
   } finally {
     await sql.end({ timeout: 5 })
   }

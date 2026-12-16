@@ -26,9 +26,9 @@ if (!isSealingTarget(targetName)) {
     `Pass --target with one of: ${[...MIGRATION_TARGETS, ...Object.keys(WORKFLOW_SECRET_TARGETS)].join(', ')}`
   )
 }
-if (!values['expect-key-id']) {
+if (!values['dry-run'] && !values['expect-key-id']) {
   throw new Error(
-    'Pass --expect-key-id with the key id the fleet logs at startup (`Workflow secret sealing`)'
+    'Pass --expect-key-id with the key id a dry run prints, which the fleet also logs at startup (`Workflow secret sealing`)'
   )
 }
 

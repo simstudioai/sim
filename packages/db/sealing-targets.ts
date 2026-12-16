@@ -1,5 +1,6 @@
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
+import { getPostgresErrorCode } from '@sim/utils/errors'
 import type { Sql } from 'postgres'
 import {
   encryptLegacyDeploymentPasswordsMigration,
@@ -44,25 +45,83 @@ export function isSealingTarget(name: string): name is SealingTarget {
 
 export interface SealingTargetResult {
   target: SealingTarget
+  /** The id of the key this process seals with. */
+  keyId: string
   /** Whether the pass reached the end of its rows (false: resume from `lastId`). */
   done: boolean
   lastId?: string
   stoppedBy?: string
-  /** The script migration this pass completed and recorded, if any. */
-  recorded?: string
+  /** The script migration this target stands for, if any. */
+  migration?: string
+  /** Whether this pass recorded `migration` as applied. */
+  markerRecorded: boolean
+  /**
+   * Why a seal pass did not record `migration` and what records it, or why an unseal pass could
+   * not clear it.
+   */
+  markerNote?: string
   counts: Record<string, unknown>
 }
 
-/** Records `name` as applied, as the script-migration runner does, so `migrate` skips it. */
-export async function recordScriptMigration(sql: Sql, name: string): Promise<void> {
-  await sql`
-    CREATE TABLE IF NOT EXISTS script_migrations (
-      name text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )
-  `
-  await sql`INSERT INTO script_migrations (name) VALUES (${name}) ON CONFLICT (name) DO NOTHING`
+export type ScriptMigrationMarkerWrite = { written: true } | { written: false; note: string }
+
+/** Postgres refused the role the write, or `migrate` never created the table. */
+const MARKER_WRITE_REFUSALS = new Set(['42501', '42P01'])
+
+/**
+ * Runs `statement` (shown to the operator as `display`) on `script_migrations`. Runs under the app's
+ * database role, which may not be allowed to write that table: the refusal is reported, with the
+ * statement to run as the migrator, rather than failing a pass whose work is committed.
+ */
+async function writeScriptMigrationMarker(
+  write: () => Promise<unknown>,
+  name: string,
+  display: string
+): Promise<ScriptMigrationMarkerWrite> {
+  try {
+    await write()
+    return { written: true }
+  } catch (error) {
+    const code = getPostgresErrorCode(error)
+    if (!code || !MARKER_WRITE_REFUSALS.has(code)) throw error
+    logger.warn('Could not update the script migration marker; run the statement as the migrator', {
+      migration: name,
+      code,
+      statement: display,
+    })
+    return {
+      written: false,
+      note: `this database role cannot update script_migrations (${code}); run as the migrator: ${display}`,
+    }
+  }
 }
+
+/** Records `name` as applied, as the script-migration runner does, so `migrate` skips it. */
+export function recordScriptMigration(sql: Sql, name: string): Promise<ScriptMigrationMarkerWrite> {
+  return writeScriptMigrationMarker(
+    () => sql`INSERT INTO script_migrations (name) VALUES (${name}) ON CONFLICT (name) DO NOTHING`,
+    name,
+    `INSERT INTO script_migrations (name) VALUES ('${name}') ON CONFLICT (name) DO NOTHING;`
+  )
+}
+
+/**
+ * Forgets that `name` ran, before an unseal pass turns its rows back to plaintext, so `migrate`
+ * seals them again once sealing is turned back on.
+ */
+export function clearScriptMigration(sql: Sql, name: string): Promise<ScriptMigrationMarkerWrite> {
+  return writeScriptMigrationMarker(
+    () => sql`DELETE FROM script_migrations WHERE name = ${name}`,
+    name,
+    `DELETE FROM script_migrations WHERE name = '${name}';`
+  )
+}
+
+/** Targets whose passes rescan from the start, skipping rows already done, instead of resuming. */
+const RESTART_TARGETS: ReadonlySet<SealingTarget> = new Set([
+  'deployment_passwords',
+  'id_tokens_and_inbox_secrets',
+])
 
 /** Why `mode` cannot run on `target` in this process, or null when it can. */
 function refusal(target: SealingTarget, mode: 'seal' | 'unseal'): string | null {
@@ -81,25 +140,49 @@ function refusal(target: SealingTarget, mode: 'seal' | 'unseal'): string | null 
 /**
  * Runs one sealing pass: a workflow table (see `WORKFLOW_SECRET_TARGETS`), legacy deployment
  * passwords (0039), Shopify tenant domains with id tokens and inbox secrets (0040), or webhook
- * configs (0041). Refuses a key id other than `expectedKeyId`, sealing while this process writes
- * plaintext, and unsealing while it still seals. A `seal` pass that is not a dry run and finishes
- * all its rows records the script migration it stands for.
+ * configs (0041). Refuses a key id other than `expectedKeyId` (which a dry run may omit, to learn
+ * the key id), sealing while this process writes plaintext, unsealing (dry run included) while it
+ * still seals, and `afterId` on a target that restarts instead of resuming. An unseal pass first
+ * clears the migration it stands for, so `migrate` seals again once sealing is back on. A
+ * `seal` pass that is not a dry run, started at the first row, and finished every row records the
+ * script migration it stands for; a resumed pass never saw the rows before `afterId`, so it does not.
  */
 export async function runSealingTarget(
   sql: Sql,
   target: SealingTarget,
-  options: SealedJsonBackfillOptions & { expectedKeyId: string }
+  options: SealedJsonBackfillOptions
 ): Promise<SealingTargetResult> {
   const { mode, dryRun = false, expectedKeyId } = options
   const key = readEncryptionKey()
   const keyId = sealingKeyId(key)
-  if (expectedKeyId !== keyId) {
-    throw new Error(`ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId}`)
+  if ((!dryRun || expectedKeyId !== undefined) && expectedKeyId !== keyId) {
+    throw new Error(
+      `ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId ?? '(none)'}`
+    )
   }
   const refused = refusal(target, mode)
-  if (refused && !dryRun) throw new Error(`Refusing to ${mode} ${target}: ${refused}`)
+  if (refused && (!dryRun || mode === 'unseal')) {
+    throw new Error(`Refusing to ${mode} ${target}: ${refused}`)
+  }
+  if (RESTART_TARGETS.has(target) && options.afterId !== undefined) {
+    throw new Error(
+      `${target} takes no afterId: run it again from the start, which skips rows already done`
+    )
+  }
 
-  let result: SealingTargetResult
+  const migration = Object.hasOwn(MIGRATION_TARGETS, target)
+    ? MIGRATION_TARGETS[target as keyof typeof MIGRATION_TARGETS]
+    : undefined
+  const marker: Pick<SealingTargetResult, 'migration' | 'markerRecorded' | 'markerNote'> = {
+    migration,
+    markerRecorded: false,
+  }
+  if (migration && mode === 'unseal' && !dryRun) {
+    const cleared = await clearScriptMigration(sql, migration)
+    if (!cleared.written) marker.markerNote = cleared.note
+  }
+
+  let result: Omit<SealingTargetResult, 'keyId' | 'markerRecorded'>
   if (target === 'deployment_passwords') {
     const counts: Record<string, unknown> = {}
     for (const table of PASSWORD_TABLES) {
@@ -136,13 +219,20 @@ export async function runSealingTarget(
     result = { target, done, lastId, stoppedBy, counts }
   }
 
-  const migration = Object.hasOwn(MIGRATION_TARGETS, target)
-    ? MIGRATION_TARGETS[target as keyof typeof MIGRATION_TARGETS]
-    : undefined
-  if (migration && mode === 'seal' && !dryRun && result.done && !result.stoppedBy) {
-    await recordScriptMigration(sql, migration)
-    result.recorded = migration
+  if (migration && mode === 'seal' && !dryRun) {
+    if (!result.done || result.stoppedBy) {
+      marker.markerNote = RESTART_TARGETS.has(target)
+        ? 'pass stopped before its last row: run it again from the start'
+        : 'pass stopped before its last row: resume from lastId'
+    } else if (options.afterId !== undefined) {
+      marker.markerNote = 'resumed run: run one full pass, without afterId, to record'
+    } else {
+      const recorded = await recordScriptMigration(sql, migration)
+      marker.markerRecorded = recorded.written
+      if (!recorded.written) marker.markerNote = recorded.note
+    }
   }
-  logger.info('Sealing target finished', { ...result, mode, dryRun })
-  return result
+  const finished: SealingTargetResult = { ...result, keyId, ...marker }
+  logger.info('Sealing target finished', { ...finished, mode, dryRun })
+  return finished
 }

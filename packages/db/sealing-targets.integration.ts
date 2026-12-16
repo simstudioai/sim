@@ -96,7 +96,7 @@ describe('sealing targets standing in for key-requiring script migrations', () =
     const result = await run('deployment_passwords')
 
     const [row] = await sql`SELECT password FROM chat WHERE id = ${id}`
-    expect(result.recorded).toBe(encryptLegacyDeploymentPasswordsMigration.name)
+    expect(result).toMatchObject({ markerRecorded: true, keyId: KEY_ID })
     expect((await decrypt(row.password, KEY)).decrypted).toBe('hunter2')
     expect(await recordedNames()).toEqual([encryptLegacyDeploymentPasswordsMigration.name])
 
@@ -117,27 +117,147 @@ describe('sealing targets standing in for key-requiring script migrations', () =
 
     const [account] = await sql`SELECT id_token, tenant_domain FROM account WHERE id = ${shop}`
     const [secret] = await sql`SELECT secret FROM mothership_inbox_webhook WHERE id = ${inbox}`
-    expect(result.recorded).toBe(sealIdTokensAndInboxSecretsMigration.name)
+    expect(result.markerRecorded).toBe(true)
+    expect(await recordedNames()).toEqual([sealIdTokensAndInboxSecretsMigration.name])
     expect(account.tenant_domain).toBe('store.myshopify.com')
     expect(unseal(account.id_token, KEY, 'account.id_token')).toBe('store.myshopify.com')
     expect(unseal(secret.secret, KEY, 'mothership_inbox_webhook.secret')).toBe('whsec_x')
   })
 
-  it('records nothing for a dry run or a pass stopped before its last row', async () => {
-    for (const path of ['a', 'b']) {
+  async function insertWebhooks(count: number) {
+    for (let index = 0; index < count; index++) {
       await sql`INSERT INTO webhook (id, workflow_id, path, provider_config)
-        VALUES (${generateId()}, 'wf', ${`${path}-${generateId()}`}, ${JSON.stringify({ botToken: '1:abc' })}::text::json)`
+        VALUES (${generateId()}, 'wf', ${`p${index}-${generateId()}`}, ${JSON.stringify({ botToken: '1:abc' })}::text::json)`
     }
+  }
+
+  it('records nothing for a dry run or a pass stopped before its last row', async () => {
+    await insertWebhooks(2)
 
     const dryRun = await run('webhook_configs', { dryRun: true })
     const stopped = await run('webhook_configs', { batchSize: 1, deadline: 0 })
-    expect(dryRun.recorded).toBeUndefined()
-    expect(stopped).toMatchObject({ done: false })
-    expect(stopped.recorded).toBeUndefined()
+    expect(dryRun.markerRecorded).toBe(false)
+    expect(stopped).toMatchObject({ done: false, markerRecorded: false })
+    expect(stopped.markerNote).toMatch(/resume from lastId/)
     expect(await recordedNames()).toEqual([])
+  })
 
-    const finished = await run('webhook_configs', { afterId: stopped.lastId })
-    expect(finished.recorded).toBe(sealWebhookConfigsMigration.name)
+  it('a resumed pass that finishes records nothing; only a pass from the first row does', async () => {
+    await insertWebhooks(3)
+    const [first] = await sql<{ id: string }[]>`SELECT id FROM webhook ORDER BY id LIMIT 1`
+
+    const resumed = await run('webhook_configs', { afterId: first.id })
+
+    expect(resumed).toMatchObject({ done: true, markerRecorded: false })
+    expect(resumed.markerNote).toMatch(/resumed run/)
+    expect(await recordedNames()).toEqual([])
+    const [skipped] =
+      await sql`SELECT provider_config::text AS config FROM webhook WHERE id = ${first.id}`
+    expect(skipped.config).toContain('1:abc')
+
+    const full = await run('webhook_configs')
+    expect(full.markerRecorded).toBe(true)
+    expect(await recordedNames()).toEqual([sealWebhookConfigsMigration.name])
+    const [sealed] =
+      await sql`SELECT provider_config::text AS config FROM webhook WHERE id = ${first.id}`
+    expect(sealed.config).not.toContain('1:abc')
+  })
+
+  it('a dry run may omit the key id and reports it; a write may not', async () => {
+    const options = { mode: 'seal' as const, pauseMs: 0 }
+    await expect(
+      runSealingTarget(sql, 'webhook_configs', { ...options, dryRun: true })
+    ).resolves.toMatchObject({
+      keyId: KEY_ID,
+    })
+    await expect(runSealingTarget(sql, 'webhook_configs', options)).rejects.toThrow(/key id/)
+  })
+
+  it('an unseal pass clears its migration, so migrate seals again once sealing is back on', async () => {
+    await insertWebhooks(1)
+    await run('webhook_configs')
+    expect(await recordedNames()).toEqual([sealWebhookConfigsMigration.name])
+    vi.stubEnv('ENCRYPT_WORKFLOW_SECRETS', 'false')
+
+    const unsealed = await run('webhook_configs', { mode: 'unseal' })
+
+    expect(unsealed.done).toBe(true)
+    expect(await recordedNames()).toEqual([])
+    const [row] = await sql`SELECT provider_config::text AS config FROM webhook`
+    expect(row.config).toContain('1:abc')
+  })
+
+  it('refuses an unseal dry run while this process still seals', async () => {
+    await expect(run('webhook_configs', { mode: 'unseal', dryRun: true })).rejects.toThrow(
+      /Refusing to unseal/
+    )
+    await expect(run('deployment_passwords', { mode: 'unseal', dryRun: true })).rejects.toThrow(
+      /no unseal mode/
+    )
+  })
+
+  it('refuses afterId on a target that reruns from the start', async () => {
+    await expect(run('id_tokens_and_inbox_secrets', { afterId: 'x' })).rejects.toThrow(
+      /takes no afterId/
+    )
+  })
+
+  describe('under a database role that is not the migrator', () => {
+    const roleName = `sealing_app_${generateId().replaceAll('-', '').slice(0, 16)}`
+    let restricted: Sql
+
+    beforeAll(async () => {
+      await admin.unsafe(`CREATE ROLE "${roleName}" NOLOGIN`)
+      await admin.unsafe(`GRANT "${roleName}" TO CURRENT_USER`)
+      await admin.unsafe(`GRANT USAGE ON SCHEMA "${schemaName}" TO "${roleName}"`)
+      await admin.unsafe(
+        `GRANT SELECT, UPDATE ON "${schemaName}".chat, "${schemaName}".public_share TO "${roleName}"`
+      )
+      restricted = postgres(databaseUrl, {
+        max: 1,
+        connection: { search_path: schemaName },
+        onnotice: () => undefined,
+      })
+      await restricted.unsafe(`SET ROLE "${roleName}"`)
+    })
+
+    afterAll(async () => {
+      await restricted?.end()
+      await admin.unsafe(`DROP OWNED BY "${roleName}"`)
+      await admin.unsafe(`DROP ROLE IF EXISTS "${roleName}"`)
+    })
+
+    const runAsApp = () =>
+      runSealingTarget(restricted, 'deployment_passwords', {
+        mode: 'seal',
+        expectedKeyId: KEY_ID,
+        pauseMs: 0,
+      })
+
+    it('records the marker with INSERT alone, needing no CREATE on the schema', async () => {
+      await admin.unsafe(
+        `GRANT SELECT, INSERT ON "${schemaName}".script_migrations TO "${roleName}"`
+      )
+
+      const result = await runAsApp()
+
+      expect(result.markerRecorded).toBe(true)
+      expect(await recordedNames()).toEqual([encryptLegacyDeploymentPasswordsMigration.name])
+    })
+
+    it('keeps the committed pass and reports the statement when the role cannot record it', async () => {
+      const id = await insertChat('hunter2')
+
+      const result = await runAsApp()
+
+      expect(result.markerRecorded).toBe(false)
+      expect(result.markerNote).toContain(
+        `INSERT INTO script_migrations (name) VALUES ('${encryptLegacyDeploymentPasswordsMigration.name}') ON CONFLICT (name) DO NOTHING;`
+      )
+      const [row] = await sql`SELECT password FROM chat WHERE id = ${id}`
+      expect((await decrypt(row.password, KEY)).decrypted).toBe('hunter2')
+      expect(await recordedNames()).toEqual([])
+    })
   })
 
   it('refuses to seal id tokens while ENCRYPT_ACCOUNT_TOKENS opts out', async () => {

@@ -1,5 +1,9 @@
 import { parseArgs } from 'node:util'
-import { sealAccountTokens } from '@sim/db/script-migrations/0037_seal_account_tokens'
+import {
+  sealAccountTokens,
+  sealAccountTokensMigration,
+} from '@sim/db/script-migrations/0037_seal_account_tokens'
+import { clearScriptMigration } from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import postgres from 'postgres'
 
@@ -46,6 +50,11 @@ const sql = postgres(databaseUrl.toString(), {
 })
 
 try {
+  /** Unsealing first forgets 0037, so `migrate` seals the tokens again once sealing is back on. */
+  if (values.unseal && !values['dry-run']) {
+    const cleared = await clearScriptMigration(sql, sealAccountTokensMigration.name)
+    if (!cleared.written) logger.warn('Account token migration marker not cleared', cleared)
+  }
   const result = await sealAccountTokens(sql, {
     mode: values.unseal ? 'unseal' : 'seal',
     expectedKeyId: values['expect-key-id'],
