@@ -4,7 +4,11 @@ import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isPlainRecord, isRecordLike } from '@sim/utils/object'
 import type { BillingAttributionSnapshot } from '@/lib/billing/core/attribution'
-import type { PiiBlockOutputRedaction, SideEffectPolicy } from '@/executor/execution/types'
+import type {
+  ContextExtensions,
+  PiiBlockOutputRedaction,
+  SideEffectPolicy,
+} from '@/executor/execution/types'
 import { WorkflowBlockHandler } from '@/executor/handlers/workflow/handler'
 import type {
   ExecutionContext,
@@ -84,6 +88,8 @@ export function buildCustomBlockExecutionContext(
     unrecordedModelCost?: UnrecordedModelCost
     /** The invoking run's side-effect policy, which the child's writes follow. */
     sideEffects?: SideEffectPolicy
+    /** The invoking run's gate subject and grants, which a regular child inherits. */
+    inheritedGovernedSubject?: ContextExtensions['inheritedGovernedSubject']
   }
 ): ExecutionContext {
   // Prefer the invoking agent run's ids so correlation and cancellation both
@@ -125,6 +131,7 @@ export function buildCustomBlockExecutionContext(
       userId: context.userId,
       principal: options.principal,
       billingAttribution: context.billingAttribution,
+      ...options.inheritedGovernedSubject,
       executionMode: 'sync',
     },
   }
