@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import { member, organization, organizationApiKey, user } from '@sim/db/schema'
 import { envFlagsMock } from '@sim/testing/mocks/env-flags.mock'
 import { generateId, generateShortId } from '@sim/utils/id'

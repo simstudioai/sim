@@ -171,6 +171,18 @@ export type ResolveAccessRequestBody = z.input<typeof resolveAccessRequestBodySc
 
 export const accessRequestSettingsSchema = z.object({ allowRequests: z.boolean() }).strict()
 
+/** A person or organization API key that filed or decided a request. */
+function accessRequestPartySchema(kindDescription: string, nameDescription: string) {
+  return z.object({
+    kind: z.enum(['user', 'organization_api_key']).describe(kindDescription),
+    id: z
+      .string()
+      .nullable()
+      .describe('User or organization API key identifier; null once it has been deleted.'),
+    name: z.string().describe(nameDescription),
+  })
+}
+
 export const accessRequestRecordSchema = z.object({
   id: requestIdSchema.describe('Access request identifier.'),
   organizationId: organizationIdSchema.describe('Organization that owns the request.'),
@@ -204,19 +216,20 @@ export const accessRequestRecordSchema = z.object({
       email: z.string().max(320).describe('Requester email address.'),
     })
     .describe('User the request is for.'),
-  filedBy: z
-    .object({
-      kind: z
-        .enum(['user', 'organization_api_key'])
-        .describe('Whether an organization owner or admin, or an organization API key, filed it.'),
-      id: z
-        .string()
-        .nullable()
-        .describe('User or organization API key identifier; null once it has been deleted.'),
-      name: z.string().describe('Name of the user or key when the request was filed.'),
-    })
+  filedBy: accessRequestPartySchema(
+    'Whether an organization owner or admin, or an organization API key, filed it.',
+    'Name of the user or key when the request was filed.'
+  )
     .nullable()
     .describe('Who filed the request for the requester; null when the requester filed it.'),
+  decidedBy: accessRequestPartySchema(
+    'Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it.',
+    'Name of the user or key when the request was decided.'
+  )
+    .nullable()
+    .describe(
+      'Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders.'
+    ),
   context: storedAccessRequestContextSchema
     .nullable()
     .describe('The request context the filer recorded; null when none was given.'),

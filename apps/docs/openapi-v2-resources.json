@@ -15724,6 +15724,7 @@
                             "email": "alex@example.com"
                           },
                           "filedBy": null,
+                          "decidedBy": null,
                           "context": null
                         }
                       ],
@@ -15872,6 +15873,7 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": null,
                         "context": null
                       }
                     }
@@ -15923,6 +15925,7 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": null,
                         "context": null
                       }
                     }
@@ -16050,6 +16053,11 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-123",
+                          "name": "Alex Example"
+                        },
                         "context": null
                       }
                     }
@@ -16419,6 +16427,7 @@
                             "email": "alex@example.com"
                           },
                           "filedBy": null,
+                          "decidedBy": null,
                           "context": null
                         }
                       ],
@@ -16568,6 +16577,7 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": null,
                         "context": null
                       }
                     }
@@ -16619,6 +16629,7 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": null,
                         "context": null
                       }
                     }
@@ -16803,6 +16814,7 @@
                             "email": "alex@example.com"
                           },
                           "filedBy": null,
+                          "decidedBy": null,
                           "context": null
                         }
                       ],
@@ -16925,6 +16937,11 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-123",
+                          "name": "Alex Example"
+                        },
                         "context": null
                       }
                     }
@@ -17047,6 +17064,7 @@
                             "email": "alex@example.com"
                           },
                           "filedBy": null,
+                          "decidedBy": null,
                           "context": null
                         },
                         "group": {
@@ -17211,6 +17229,44 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
+                        "decidedBy": {
+                          "kind": "organization_api_key",
+                          "id": "org-key-123",
+                          "name": "Access bot"
+                        },
+                        "context": null
+                      }
+                    }
+                  },
+                  "example2": {
+                    "summary": "Response example 2",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": "workspace-123",
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "declined",
+                        "decisionReason": "Tables are not available to this team",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": "2026-06-01T10:00:00.000Z",
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-456",
+                          "name": "Sam Admin"
+                        },
                         "context": null
                       }
                     }
@@ -33219,6 +33275,41 @@
             ],
             "description": "Who filed the request for the requester; null when the requester filed it."
           },
+          "decidedBy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": ["user", "organization_api_key"],
+                    "description": "Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it."
+                  },
+                  "id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "User or organization API key identifier; null once it has been deleted."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name of the user or key when the request was decided."
+                  }
+                },
+                "required": ["kind", "id", "name"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders."
+          },
           "context": {
             "anyOf": [
               {
@@ -33267,6 +33358,7 @@
           "groupName",
           "requester",
           "filedBy",
+          "decidedBy",
           "context"
         ],
         "additionalProperties": false
@@ -33321,6 +33413,7 @@
                   "email": "alex@example.com"
                 },
                 "filedBy": null,
+                "decidedBy": null,
                 "context": null
               }
             ],
@@ -33363,6 +33456,7 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
+              "decidedBy": null,
               "context": null
             }
           }
@@ -33679,6 +33773,11 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-123",
+                "name": "Alex Example"
+              },
               "context": null
             }
           }
@@ -33778,6 +33877,7 @@
                   "email": "alex@example.com"
                 },
                 "filedBy": null,
+                "decidedBy": null,
                 "context": null
               }
             ],
@@ -33820,6 +33920,7 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
+              "decidedBy": null,
               "context": null
             }
           }
@@ -34136,6 +34237,11 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-123",
+                "name": "Alex Example"
+              },
               "context": null
             }
           }
@@ -34191,6 +34297,7 @@
                   "email": "alex@example.com"
                 },
                 "filedBy": null,
+                "decidedBy": null,
                 "context": null
               }
             ],
@@ -34587,6 +34694,41 @@
                 ],
                 "description": "Who filed the request for the requester; null when the requester filed it."
               },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was decided."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders."
+              },
               "context": {
                 "anyOf": [
                   {
@@ -34635,6 +34777,7 @@
               "groupName",
               "requester",
               "filedBy",
+              "decidedBy",
               "context"
             ],
             "additionalProperties": false,
@@ -35247,6 +35390,41 @@
                 ],
                 "description": "Who filed the request for the requester; null when the requester filed it."
               },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was decided."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders."
+              },
               "context": {
                 "anyOf": [
                   {
@@ -35295,6 +35473,7 @@
               "groupName",
               "requester",
               "filedBy",
+              "decidedBy",
               "context"
             ],
             "additionalProperties": false,
@@ -35895,6 +36074,41 @@
                 ],
                 "description": "Who filed the request for the requester; null when the requester filed it."
               },
+              "decidedBy": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": ["user", "organization_api_key"],
+                        "description": "Whether a person (an organization owner or admin, or the requester or filer cancelling it) or an organization API key decided it."
+                      },
+                      "id": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "User or organization API key identifier; null once it has been deleted."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Name of the user or key when the request was decided."
+                      }
+                    },
+                    "required": ["kind", "id", "name"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Who decided the request; null while pending, when it closed on its own (such as by expiry), and for requests decided before Sim recorded deciders."
+              },
               "context": {
                 "anyOf": [
                   {
@@ -35943,6 +36157,7 @@
               "groupName",
               "requester",
               "filedBy",
+              "decidedBy",
               "context"
             ],
             "additionalProperties": false,
@@ -36253,6 +36468,7 @@
                   "email": "alex@example.com"
                 },
                 "filedBy": null,
+                "decidedBy": null,
                 "context": null
               },
               "group": {
@@ -36317,6 +36533,41 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
+              "decidedBy": {
+                "kind": "organization_api_key",
+                "id": "org-key-123",
+                "name": "Access bot"
+              },
+              "context": null
+            }
+          },
+          {
+            "data": {
+              "id": "request-123",
+              "organizationId": "org-123",
+              "workspaceId": "workspace-123",
+              "target": {
+                "kind": "feature",
+                "configKey": "hideTablesTab"
+              },
+              "targetLabel": "Tables",
+              "reason": "Maintain team data",
+              "status": "declined",
+              "decisionReason": "Tables are not available to this team",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "decidedAt": "2026-06-01T10:00:00.000Z",
+              "groupName": "Engineering",
+              "requester": {
+                "id": "user-123",
+                "name": "Alex Example",
+                "email": "alex@example.com"
+              },
+              "filedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-456",
+                "name": "Sam Admin"
+              },
               "context": null
             }
           }

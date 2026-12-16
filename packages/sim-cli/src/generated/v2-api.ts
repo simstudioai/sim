@@ -2211,6 +2211,11 @@ type CancelOrganizationAccessRequestResponseRef0 = {
     id: string | null
     name: string
   } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
   context: {
     externalRef?: string
     reason?: string
@@ -2598,6 +2603,11 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -4107,6 +4117,11 @@ type CreateOrganizationAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -5952,6 +5967,11 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -13034,6 +13054,11 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
     id: string | null
     name: string
   } | null
+  decidedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
   context: {
     externalRef?: string
     reason?: string
@@ -13156,6 +13181,11 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -13283,6 +13313,11 @@ type ListOrganizationAccessRequestsResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
@@ -16204,6 +16239,11 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       id: string | null
       name: string
     } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
     context: {
       externalRef?: string
       reason?: string
@@ -16383,6 +16423,11 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       id: string | null
       name: string
     } | null
+    decidedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
     context: {
       externalRef?: string
       reason?: string
@@ -16555,6 +16600,11 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       email: string
     }
     filedBy: {
+      kind: 'user' | 'organization_api_key'
+      id: string | null
+      name: string
+    } | null
+    decidedBy: {
       kind: 'user' | 'organization_api_key'
       id: string | null
       name: string
@@ -18442,6 +18492,11 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
     email: string
   }
   filedBy: {
+    kind: 'user' | 'organization_api_key'
+    id: string | null
+    name: string
+  } | null
+  decidedBy: {
     kind: 'user' | 'organization_api_key'
     id: string | null
     name: string
