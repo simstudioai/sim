@@ -1,3 +1,4 @@
+import { toBooleanFromInput } from '@sim/utils/coerce'
 import type { LumaCancelEventParams, LumaCancelEventResponse } from '@/tools/luma/types'
 import { LUMA_CREDENTIAL_OAUTH } from '@/tools/shared/saved-credentials'
 import type { ToolConfig } from '@/tools/types'
@@ -52,7 +53,8 @@ export const cancelEventTool: ToolConfig<LumaCancelEventParams, LumaCancelEventR
         event_id: params.eventId.trim(),
         cancellation_token: params.cancellationToken.trim(),
       }
-      if (params.shouldRefund !== undefined) body.should_refund = params.shouldRefund
+      const shouldRefund = toBooleanFromInput(params.shouldRefund)
+      if (shouldRefund !== undefined) body.should_refund = shouldRefund
       return body
     },
   },

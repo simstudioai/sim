@@ -1,6 +1,12 @@
 import { LumaIcon } from '@/components/icons'
 import { AuthMode, type BlockConfig, type BlockMeta, IntegrationType } from '@/blocks/types'
-import { defaultFor, noChangeOptionsUnless, withSavedCredential } from '@/blocks/utils'
+import {
+  defaultFor,
+  mapperOperation,
+  noChangeOptionsUnless,
+  parseOptionalBooleanInput,
+  withSavedCredential,
+} from '@/blocks/utils'
 
 export const LumaBlock: BlockConfig = {
   type: 'luma',
@@ -370,7 +376,6 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
         { label: 'Yes', id: 'true' },
         { label: 'No', id: 'false' },
       ],
-      fillWhenShown: 'true',
       condition: { field: 'operation', value: 'update_guest_status' },
       mode: 'advanced',
     },
@@ -395,7 +400,8 @@ Return ONLY the JSON array - no explanations, no markdown formatting, no extra t
         { label: 'No', id: 'false' },
         { label: 'Yes', id: 'true' },
       ],
-      fillWhenShown: 'false',
+      fillWhenShown: defaultFor(['cancel_event'], 'false'),
+      dependsOn: ['operation'],
       condition: { field: 'operation', value: ['update_guest_status', 'cancel_event'] },
       mode: 'advanced',
     },
@@ -523,15 +529,15 @@ Return ONLY the ISO 8601 timestamp - no explanations, no quotes, no extra text.`
     ],
     config: {
       tool: (params) => `luma_${params.operation}`,
-      params: (params) => {
+      params: (params, context) => {
         const result: Record<string, unknown> = {}
         if (params.paginationLimit) result.paginationLimit = Number(params.paginationLimit)
-        if (params.shouldRefund !== undefined && params.shouldRefund !== '') {
-          result.shouldRefund = params.shouldRefund === 'true' || params.shouldRefund === true
-        }
-        if (params.sendEmail !== undefined && params.sendEmail !== '') {
-          result.sendEmail = params.sendEmail === 'true' || params.sendEmail === true
-        }
+        // A cancellation keeps "No refund" when the choice is empty, as the editor fills it:
+        // Luma refuses to cancel an event with paid registrations without one.
+        result.shouldRefund =
+          parseOptionalBooleanInput(params.shouldRefund) ??
+          (mapperOperation(params, context) === 'cancel_event' ? false : undefined)
+        result.sendEmail = parseOptionalBooleanInput(params.sendEmail)
         return result
       },
     },
