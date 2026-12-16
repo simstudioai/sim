@@ -137,6 +137,7 @@ export function useDeleteRetiredWorkspace() {
     onSuccess: (_data, { organizationId }) => {
       queryClient.invalidateQueries({ queryKey: organizationWorkspaceKeys.all(organizationId) })
       queryClient.invalidateQueries({ queryKey: organizationKeys.roster(organizationId) })
+      queryClient.invalidateQueries({ queryKey: workspaceKeys.all })
     },
   })
 }
