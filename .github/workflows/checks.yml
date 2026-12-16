@@ -897,8 +897,9 @@ jobs:
       # Every zero-argument `check:*` script, run concurrently. The list is derived in
       # scripts/run-audits.ts, which also writes the per-audit timing table to the job
       # summary and annotates failures. Audits needing a base ref stay separate below.
+      # check:unused-exports runs in docs-content: knip resolves imports of the generated docs modules.
       - name: Repo audits
-        run: bun run check:audits
+        run: bun run check:audits --skip check:unused-exports
 
       - name: Migration safety (zero-downtime) audit
         run: bun run check:migrations "${{ steps.audit_base.outputs.ref }}"
@@ -923,8 +924,8 @@ jobs:
           fi
           echo "✅ Schema and migrations are in sync"
 
-  # Compiles and validates every docs page (frontmatter, links, media). No audit reads its output,
-  # so it runs beside lint rather than ahead of lint's audits, where it was the slowest step.
+  # Compiles and validates every docs page (frontmatter, links, media), then runs the one audit that
+  # reads the compiled modules, so lint's other audits need not wait for the compile.
   docs-content:
     name: docs-content
     needs: changes
@@ -945,6 +946,9 @@ jobs:
         with:
           provider: ${{ vars.CI_PROVIDER }}
           namespace: docs-content
+
+      - name: Unused exports audit
+        run: bun run check:unused-exports
 
       - name: Bound documentation content cache
         if: always()
