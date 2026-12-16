@@ -33,8 +33,12 @@ export interface DocxElement {
   pageBreakBefore?: boolean
   /** On the last paragraph of a section. The last section's are on the body, as `props`. */
   sectionProps?: DocxSection
-  /** On a cell merged with those below it: `restart` in the first, which holds the text. */
+  /** On a merged cell: `restart` in the top one, which holds the text, and `continue` below it. */
   verticalMerge?: string
+  /** How many grid columns a cell covers. */
+  span?: number
+  /** Grid columns a row skips before its first cell. */
+  gridBefore?: number
   /** A table's grid. */
   columns?: unknown[]
 }

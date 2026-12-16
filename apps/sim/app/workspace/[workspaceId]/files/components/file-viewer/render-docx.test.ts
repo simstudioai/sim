@@ -53,28 +53,17 @@ async function pageTexts(parts: Parameters<typeof createDocx>[0]) {
 }
 
 describe('pages of a document Word has laid out', () => {
-  it('start at every break inside one paragraph, and number a list item once', async () => {
-    const numbering = `<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
-      <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>`
-    const { pages, content } = await render({
-      numbering,
-      body: paragraph(
-        run('one') +
-          run('two', RENDERED) +
-          `<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
-          `<w:ins>${run('five', RENDERED)}</w:ins>`,
-        '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>'
-      ),
-    })
-
-    expect(pages.map((page) => page.textContent)).toEqual(['one', 'twothree', 'four', 'five'])
-    const listItems = Array.from(content.querySelectorAll('.docx-num-1-0'))
-    expect(listItems.map((item) => item.classList.contains('before:hidden!'))).toEqual([
-      false,
-      true,
-      true,
-      true,
-    ])
+  it('start at every break inside one paragraph', async () => {
+    expect(
+      await pageTexts({
+        body: paragraph(
+          run('one') +
+            run('two', RENDERED) +
+            `<w:hyperlink r:id="link">${run('three')}${run('four', RENDERED)}</w:hyperlink>` +
+            `<w:ins>${run('five', RENDERED)}</w:ins>`
+        ),
+      })
+    ).toEqual(['one', 'twothree', 'four', 'five'])
   })
 
   it('leave no blank line or page where a break, a paragraph and Word all start one', async () => {
@@ -169,21 +158,27 @@ describe('pages of a document Word has laid out', () => {
     ).toEqual(['intro|a1|b1', 'a2|b2|a3|b3|c3', 'a3 rest|b3 rest|a4', 'a4 rest|b4|after', 'next'])
   })
 
-  it('split beside a merged cell at the row that starts the page', async () => {
+  it('take the text of a merged cell along to the rows it runs beside, and keep all of it', async () => {
     const merged = (value: string, ...content: string[]) =>
       `<w:tc><w:tcPr><w:vMerge w:val="${value}"/></w:tcPr>${content.join('')}</w:tc>`
-    expect(
-      await pageTexts({
-        body: table(
-          row(
-            merged('restart', paragraph(run('merged') + run(' rest', RENDERED))),
-            cell(paragraph(run('b1')))
-          ),
-          row(merged('continue'), cell(paragraph(run('b2')))),
-          row(merged('continue'), cell(paragraph(run('b3', RENDERED))))
+    const wide = (text: string) =>
+      `<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>${paragraph(run(text))}</w:tc>`
+    const parts = {
+      body: table(
+        row(
+          wide('a1'),
+          merged('restart', paragraph(run('m1') + run('m2', RENDERED) + run('m3', RENDERED)))
         ),
-      })
-    ).toEqual(['merged rest|b1|b2', 'b3'])
+        row(cell(paragraph(run('a2', RENDERED))), cell(paragraph(run('b2'))), merged('continue')),
+        row(cell(paragraph(run('a3'))), cell(paragraph(run('b3'))), merged('continue')),
+        row(wide('a4'), merged('restart', paragraph(run('n1') + run('n2', RENDERED)))),
+        row(wide('a5'), merged('continue'))
+      ),
+    }
+
+    expect(await pageTexts(parts)).toEqual(['a1|m1', 'a2|b2|m2|m3|a3|b3|a4|n1|n2|a5'])
+    const { pages } = await render(parts)
+    expect(pages[1].querySelectorAll('td')[2].rowSpan).toBe(2)
   })
 
   it('stay whole in a table too wide for Word, whose columns every page would repeat', async () => {

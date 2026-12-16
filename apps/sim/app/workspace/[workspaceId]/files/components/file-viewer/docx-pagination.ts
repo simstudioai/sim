@@ -237,6 +237,14 @@ function splitInline(element: DocxElement, splitExplicit: boolean, depth = 0): I
   return { pieces: pieces.map((piece) => ({ ...element, children: piece })), breaks }
 }
 
+/** A merged cell whose text runs on over later pages. */
+interface MergedText {
+  /** The cell holding its text on the latest page. */
+  cell: DocxElement
+  /** Its text on each page after that one. */
+  rest: DocxElement[][]
+}
+
 function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
   if (table.columns && table.columns.length > MAX_TABLE_COLUMNS) return [table]
   const parts: (DocxElement | PageBreak)[] = []
@@ -246,40 +254,73 @@ function splitTable(table: DocxElement): (DocxElement | PageBreak)[] {
     parts.push('rendered')
     rows = []
   }
+  /** By grid column. All of a merged cell's text is in its first row, whichever rows it runs beside. */
+  const mergedTexts = new Map<number, MergedText>()
+  const endMerge = (column: number) => {
+    const merged = mergedTexts.get(column)
+    if (!merged) return
+    merged.cell.children = [...(merged.cell.children ?? []), ...merged.rest.flat()]
+    mergedTexts.delete(column)
+  }
+
   for (const row of table.children ?? []) {
-    const { startsPage, pieces } = splitRow(row)
+    const { startsPage, pieces, mergedRests } = splitRow(row)
     if (startsPage) endPart()
-    pieces.forEach((piece, index) => {
-      if (index > 0) endPart()
+    pieces.forEach((piece, pieceIndex) => {
+      if (pieceIndex > 0) endPart()
+      const continuesTable = rows.length === 0 && parts.length > 0
+      let column = row.gridBefore ?? 0
+      piece.children?.forEach((cell, cellIndex) => {
+        if (pieceIndex === 0 && cell.verticalMerge !== 'continue') {
+          endMerge(column)
+          const rest = mergedRests[cellIndex]
+          if (rest?.length) mergedTexts.set(column, { cell, rest })
+        } else if (continuesTable && cell.verticalMerge) {
+          cell.verticalMerge = 'restart'
+          const merged = mergedTexts.get(column)
+          const children = merged?.rest.shift()
+          if (merged && children) {
+            cell.children = children
+            merged.cell = cell
+          }
+        }
+        column += cell.span ?? 1
+      })
       rows.push(piece)
     })
   }
-  if (parts.length === 0) return [table]
+  for (const column of [...mergedTexts.keys()]) endMerge(column)
   return [...parts, { ...table, children: rows }]
+}
+
+interface RowSplit {
+  startsPage: boolean
+  pieces: DocxElement[]
+  /** For each cell, the text a merged one has left for the pages the rows below it are on. */
+  mergedRests: DocxElement[][][]
 }
 
 /**
  * A row that runs over a page has a break in each cell that does, so the cells' parts line up. Word
  * marks a row that starts a page in its first text, so a break there moves the whole row.
  */
-function splitRow(row: DocxElement): { startsPage: boolean; pieces: DocxElement[] } {
+function splitRow(row: DocxElement): RowSplit {
   const cells = row.children ?? []
-  if (cells.length > MAX_TABLE_COLUMNS) return { startsPage: false, pieces: [row] }
+  if (cells.length > MAX_TABLE_COLUMNS) return { startsPage: false, pieces: [row], mergedRests: [] }
 
-  const splits = cells.map((cell) => {
+  const mergedRests: DocxElement[][][] = []
+  const splits = cells.map((cell, index) => {
     const split = splitCell(cell)
-    /** A merged cell's text runs beside the rows below, which have breaks of their own. */
-    return cell.verticalMerge ? { ...split, parts: [cell.children ?? []] } : split
+    mergedRests[index] = cell.verticalMerge ? split.parts.splice(1) : []
+    return split
   })
   const firstBroken = splits.find(({ startsPage, parts }) => startsPage || parts.length > 1)
-  if (!firstBroken) return { startsPage: false, pieces: [row] }
-
-  const { startsPage } = firstBroken
+  const startsPage = firstBroken?.startsPage ?? false
   const cellParts = splits.map((split) =>
     split.startsPage && !startsPage ? [[], ...split.parts] : split.parts
   )
   const pieces = Array.from(
-    { length: Math.max(...cellParts.map((parts) => parts.length)) },
+    { length: Math.max(1, ...cellParts.map((parts) => parts.length)) },
     (_, index) => ({
       ...row,
       children: cells.map((cell, column) => ({
@@ -288,7 +329,7 @@ function splitRow(row: DocxElement): { startsPage: boolean; pieces: DocxElement[
       })),
     })
   )
-  return { startsPage, pieces }
+  return { startsPage, pieces, mergedRests }
 }
 
 /** Nested tables stay whole. */
