@@ -9,6 +9,7 @@ import {
   itemFailed,
   itemHasObject,
   itemPending,
+  itemRetryable,
   itemUpToDate,
   itemWaiting,
   ownImport,
@@ -109,7 +110,7 @@ export async function readLatestRun(importId: string): Promise<GleanImportRunRow
   return row ?? null
 }
 
-/** Makes failed items due again: the named ones, or all of the person's. */
+/** Makes failed items due again: the named ones, or all of the person's that may do better now. */
 async function reopenFailed(
   tx: DbTransaction,
   importId: string,
@@ -122,9 +123,13 @@ async function reopenFailed(
     .where(
       and(
         eq(gleanImportItem.importId, importId),
-        itemIds && inArray(gleanImportItem.id, itemIds),
-        eq(gleanImportItem.selected, true),
-        itemFailed
+        itemIds
+          ? and(
+              inArray(gleanImportItem.id, itemIds),
+              eq(gleanImportItem.selected, true),
+              itemFailed
+            )
+          : itemRetryable
       )
     )
 }

@@ -676,6 +676,22 @@ describe('trying failed items again', () => {
     expect([one.status, two.status, slow.status]).toEqual(['imported', 'imported', 'waiting'])
   })
 
+  it('leaves out what is too large, unless it is named', async () => {
+    const person = await addPerson()
+    await withFailures(person)
+    const { one } = await itemsOf(person)
+    await db
+      .update(gleanImportItem)
+      .set({ reason: 'too_large' })
+      .where(eq(gleanImportItem.id, one.id))
+
+    await run(person, 'retry')
+    expect(glean.reads).toEqual(['two'])
+
+    await run(person, 'retry', [one.id])
+    expect(glean.reads).toEqual(['two', 'one'])
+  })
+
   it('is the only thing that brings them while Glean has not changed', async () => {
     const person = await addPerson()
     await withFailures(person)

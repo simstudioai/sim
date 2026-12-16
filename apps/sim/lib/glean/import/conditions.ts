@@ -1,5 +1,16 @@
 import { gleanImport, gleanImportItem, gleanImportRun } from '@sim/db/schema'
-import { and, eq, inArray, isNotNull, not, or, type SQL, type SQLWrapper, sql } from 'drizzle-orm'
+import {
+  and,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  not,
+  or,
+  type SQL,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm'
 import type { GleanImportItemView } from '@/lib/api/contracts/glean-import'
 import {
   GLEAN_EDITED_IN_SIM_REASON,
@@ -37,6 +48,14 @@ export const itemFailed = sql<boolean>`(${or(
     inArray(gleanImportItem.reason, [...GLEAN_FAIL_REASONS])
   )
 )}) IS TRUE`
+
+/** Trying it again may help: not so for one that failed for its size, or that Glean no longer lists. */
+export const itemRetryable = and(
+  itemFailed,
+  sql`${gleanImportItem.reason} IS DISTINCT FROM 'too_large'`,
+  gleanImportItem.selected,
+  isNull(gleanImportItem.goneAt)
+)
 
 /** Its last attempt has to be made again later. */
 export const itemWaiting = sql<boolean>`(${or(
