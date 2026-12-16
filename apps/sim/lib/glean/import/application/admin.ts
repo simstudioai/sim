@@ -15,16 +15,26 @@ import { gleanImportOperations } from '@/lib/glean/import/application/operations
 import { notSetUp } from '@/lib/glean/import/errors'
 import { readSettings, saveSettings } from '@/lib/glean/import/settings'
 import { gleanImportWiring } from '@/lib/glean/import/wiring'
+import { areMemberWorkspacesEnabled } from '@/lib/workspaces/member-workspaces/find'
+
+/** What the settings page also has to know, which other settings decide. */
+async function readSurroundings(organizationId: string) {
+  const [registered, personalWorkspacesEnabled] = await Promise.all([
+    gleanImportWiring.source.isRegistered(organizationId),
+    areMemberWorkspacesEnabled(organizationId),
+  ])
+  return { registered, personalWorkspacesEnabled }
+}
 
 export const getGleanImportSettings = defineAuthorizedOrganizationUseCase({
   operation: gleanImportOperations.readSettings,
   authorizeResource: requireEnabled,
   async execute({ input }: OrganizationUseCaseContext<OrganizationInput>) {
-    const [registered, settings] = await Promise.all([
-      gleanImportWiring.source.isRegistered(input.organizationId),
+    const [surroundings, settings] = await Promise.all([
+      readSurroundings(input.organizationId),
       readSettings(input.organizationId),
     ])
-    return { registered, settings }
+    return { ...surroundings, settings }
   },
 })
 
@@ -42,7 +52,7 @@ export const updateGleanImportSettings = defineAuthorizedOrganizationUseCase({
       enabled,
       syncIntervalMinutes,
     })
-    return { registered: await gleanImportWiring.source.isRegistered(organizationId), settings }
+    return { ...(await readSurroundings(organizationId)), settings }
   },
   projectAudit: ({ input: { organizationId, enabled, syncIntervalMinutes } }) => ({
     action: AuditAction.ORGANIZATION_UPDATED,

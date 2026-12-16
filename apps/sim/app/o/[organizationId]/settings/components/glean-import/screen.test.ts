@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GleanImport, GleanImportRun } from '@/lib/api/contracts/glean-import'
 import {
+  blockedReason,
   gleanImportScreen,
   sectionsOf,
 } from '@/app/o/[organizationId]/settings/components/glean-import/screen'
@@ -19,19 +20,22 @@ function run(changes: Partial<GleanImportRun>): GleanImportRun {
   }
 }
 
-function screenOf(changes: Partial<GleanImport>) {
-  return gleanImportScreen({
+function importOf(changes: Partial<GleanImport>): GleanImport {
+  return {
     enabled: true,
     syncIntervalMinutes: 1440,
     connection: 'connected',
     kinds: [],
     keepImporting: true,
     hasPersonalWorkspace: true,
+    personalWorkspacesEnabled: true,
     latestRun: null,
     firstImportedAt: null,
     ...changes,
-  })
+  }
 }
+
+const screenOf = (changes: Partial<GleanImport>) => gleanImportScreen(importOf(changes))
 
 describe('which screen a person’s import calls for', () => {
   it('keeps the report through anything that happens after an import', () => {
@@ -77,5 +81,16 @@ describe('which types a person is shown', () => {
       'shared_artifact',
     ])
     expect(shown([{ kind: 'meeting', ...unreadable }])).toEqual(['meeting'])
+  })
+})
+
+describe('why documents cannot come over', () => {
+  const reason = (changes: Partial<GleanImport>) => blockedReason(importOf(changes), 'artifact')
+
+  it('promises a workspace only where one is coming', () => {
+    const none = { hasPersonalWorkspace: false }
+    expect(reason({ ...none, personalWorkspacesEnabled: true })).toContain('not ready yet')
+    expect(reason({ ...none, personalWorkspacesEnabled: false })).toContain('turned off')
+    expect(reason({ personalWorkspacesEnabled: false })).toBeNull()
   })
 })

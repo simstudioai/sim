@@ -24,6 +24,7 @@ import {
   GleanRunLostError,
   handBackRun,
   readImport,
+  recordLastCounts,
   saveCounts,
   saveProgressInTx,
   stopForRegistration,
@@ -393,15 +394,18 @@ export async function workOnRun(
   const claimed = await claimRun(runId)
   if (!claimed) return { next: 'nothing' }
   const { lease, progress } = claimed
+  /** Not thrown on: a failed query carries what it was given, and here that is people's titles. */
+  const stopped = (error: unknown) =>
+    logger.error('Glean import worker stopped', { runId, error: describeError(error) })
   try {
-    return await runWithOutboundOrganization(lease.person.organizationId, () =>
+    const result = await runWithOutboundOrganization(lease.person.organizationId, () =>
       workOn(lease, progress, budgetMs, signal ?? new AbortController().signal)
     )
+    if (result.next === 'continue') return result
   } catch (error) {
     /** Paused or taken over while it was being handed back. */
-    if (error instanceof GleanRunLostError) return { next: 'nothing' }
-    /** Not thrown on: a failed query carries what it was given, and here that is people's titles. */
-    logger.error('Glean import worker stopped', { runId, error: describeError(error) })
-    return { next: 'nothing' }
+    if (!(error instanceof GleanRunLostError)) stopped(error)
   }
+  await recordLastCounts(lease).catch(stopped)
+  return { next: 'nothing' }
 }

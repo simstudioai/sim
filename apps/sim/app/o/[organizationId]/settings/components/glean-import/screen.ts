@@ -47,7 +47,9 @@ export function blockedReason(state: GleanImport, section: ImportedSection): str
   const unreadable = state.kinds.find((row) => row.kind === kind && !row.readable)
   if (unreadable) return unreadable.reason ?? 'Not available to import.'
   if (kind === 'artifact' && !state.hasPersonalWorkspace) {
-    return 'Needs your personal workspace, which is not ready yet. Everything else can come over now.'
+    return state.personalWorkspacesEnabled
+      ? 'Needs your personal workspace, which is not ready yet. Everything else can come over now.'
+      : "Can't come over, because personal workspaces are turned off for your organization. Everything else can."
   }
   return null
 }

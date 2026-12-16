@@ -84,15 +84,14 @@ export function presentItem(row: ItemRow): GleanImportItem {
 }
 
 export function presentSettings({
-  registered,
   settings,
-}: {
-  registered: boolean
+  ...surroundings
+}: Pick<GleanImportSettings, 'registered' | 'personalWorkspacesEnabled'> & {
   settings: GleanImportSettingsRow | null
 }): { settings: GleanImportSettings } {
   return {
     settings: {
-      registered,
+      ...surroundings,
       ...effectiveSettings(settings),
     },
   }

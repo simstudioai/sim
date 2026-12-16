@@ -10,6 +10,7 @@ import {
   Switch,
   toast,
 } from '@sim/emcn'
+import { CircleAlert } from '@sim/emcn/icons'
 import { getErrorMessage } from '@sim/utils/errors'
 import { useRouter } from 'next/navigation'
 import { SettingsPanel } from '@/components/settings/settings-panel'
@@ -23,6 +24,7 @@ import {
 } from '@/app/o/[organizationId]/settings/components/glean-import/copy'
 import {
   LoadFailed,
+  Notice,
   RefreshFailed,
 } from '@/app/o/[organizationId]/settings/components/glean-import/notice'
 import { OrganizationContent } from '@/app/o/[organizationId]/settings/components/glean-import/organization-content'
@@ -121,7 +123,7 @@ function LoadedSetup({
   const remove = useRemoveOrganizationAccountMcpProvider()
   const refresh = useRefreshGleanImport(organizationId)
   const [dialog, setDialog] = useState<'register' | 'remove' | 'off' | null>(null)
-  const { registered, enabled, syncIntervalMinutes } = settings
+  const { registered, enabled, syncIntervalMinutes, personalWorkspacesEnabled } = settings
   const interval = String(syncIntervalMinutes)
   const intervals = IMPORT_INTERVALS.map(({ minutes, label }) => ({
     value: String(minutes),
@@ -223,6 +225,15 @@ function LoadedSetup({
               />
             </SetupRow>
           </ul>
+          {enabled && !personalWorkspacesEnabled && (
+            <div className='mt-3'>
+              <Notice tone='warning' icon={CircleAlert}>
+                Personal workspaces are turned off for your organization, so documents only come
+                over for members who already have one. Ask Sim to turn them on. Everything else
+                comes over for everyone.
+              </Notice>
+            </div>
+          )}
         </SettingsSection>
         {/* Otherwise the notice above already says that the page did not load. */}
         {!(isOutdated && organizationImport.isLoadingError) && (

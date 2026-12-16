@@ -2,7 +2,7 @@ import { db } from '@sim/db'
 import { member, sourceImport, sourceImportItem, sourceImportRun } from '@sim/db/schema'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
 import { generateId } from '@sim/utils/id'
-import { and, asc, desc, eq, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import { acquireSharedOrganizationMutationLock } from '@/lib/billing/organizations/membership'
 import {
   OrganizationMembershipNotFoundError,
@@ -588,6 +588,29 @@ export async function saveCounts(held: GleanRunLease, progress: GleanRunProgress
   await withRun(held, 'update', async (tx) =>
     saveProgressInTx(tx, held, progress, { counts: await countRun(tx, held, progress) })
   )
+}
+
+/**
+ * Saves what the run came to when it was stopped from outside, since counts are saved only now and
+ * then while it works. Whoever stops it does not wait for this, and a worker that has taken the run
+ * over since does its own counting.
+ */
+export async function recordLastCounts(held: GleanRunLease): Promise<void> {
+  await db.transaction(async (tx) => {
+    const ours = and(
+      eq(sourceImportRun.id, held.runId),
+      eq(sourceImportRun.lease, held.lease),
+      notInArray(sourceImportRun.status, ['running', 'completed'])
+    )
+    const [run] = await tx
+      .select({ progress: sourceImportRun.progress })
+      .from(sourceImportRun)
+      .where(ours)
+      .for('update')
+    if (!run) return
+    const counts = await countRun(tx, held, readProgress(run.progress))
+    await tx.update(sourceImportRun).set({ counts }).where(eq(sourceImportRun.id, held.runId))
+  })
 }
 
 /** Puts the run back for another worker, at once or not before `resumeAt`. */
