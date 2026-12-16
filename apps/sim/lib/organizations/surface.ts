@@ -35,8 +35,13 @@ interface OrganizationSurfaceOrganization {
   logo: string | null
   memberCount: number
   /**
-   * Whether the organization gives members their own workspaces or still has some, retired ones
-   * included. Resolved for administrators only, who are the ones who browse them; false otherwise.
+   * Whether members get their own member workspaces now. Resolved for administrators only; false
+   * for others.
+   */
+  memberWorkspacesEnabled: boolean
+  /**
+   * Whether the organization has member workspaces to browse: they are enabled, or some remain,
+   * retired ones included. Resolved for administrators only; false for others.
    */
   hasMemberWorkspaces: boolean
 }
@@ -147,6 +152,7 @@ async function resolveOrganizationSurfaceContext(
       slug: row.slug,
       logo: row.logo ?? null,
       memberCount,
+      memberWorkspacesEnabled: access.isAdmin && row.memberWorkspacesEnabled,
       hasMemberWorkspaces,
     },
     viewer: {

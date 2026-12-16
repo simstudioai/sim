@@ -118,7 +118,7 @@ export function OrganizationSettings({ section }: OrganizationSettingsProps) {
           organizationId={organizationId}
           canInviteMembers={viewer.canInviteMembers}
           billingHref={getOrganizationSettingsHref(organizationId, 'billing')}
-          canOpenMemberWorkspaces={viewer.isAdmin && organization.hasMemberWorkspaces}
+          canOpenMemberWorkspaces={organization.memberWorkspacesEnabled}
         />
       )}
       {section === 'workspaces' && <OrganizationWorkspaces organizationId={organizationId} />}

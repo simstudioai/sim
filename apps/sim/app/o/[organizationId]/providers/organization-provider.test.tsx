@@ -72,6 +72,7 @@ describe('OrganizationProvider', () => {
         slug: 'acme',
         logo: null,
         memberCount: 1,
+        memberWorkspacesEnabled: false,
         hasMemberWorkspaces: false,
       },
       searchAccess: { memberScoped: true, sourceMirrored: true },

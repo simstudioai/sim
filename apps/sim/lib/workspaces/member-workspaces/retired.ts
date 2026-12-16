@@ -5,14 +5,12 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
-import type { CursorKey } from '@/lib/api/list-query'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
-import { listOrganizationWorkspaceRecords } from '@/lib/organizations/queries'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import {
@@ -33,13 +31,6 @@ const ARCHIVE_CANDIDATE_LIMIT = 200
 const ARCHIVE_TIME_BUDGET_MS = 90_000
 
 export const retiredWorkspaceOperations = {
-  // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
-  list: defineOrganizationOperation({
-    id: 'organization.retired_workspaces.list',
-    minimumRole: 'admin',
-    capability: 'none',
-    principalKinds: ['session'],
-  }),
   // permission-group-exempt: organization administrators manage departed members' workspaces, outside any workspace group
   transfer: defineOrganizationOperation({
     id: 'organization.retired_workspaces.transfer',
@@ -195,40 +186,6 @@ export async function restoreMemberWorkspace({
   }
   return restoredId !== null
 }
-
-/** Retired workspaces oldest first, which is the order the daily sweep deletes them in. */
-export const listRetiredWorkspaces = defineAuthorizedOrganizationUseCase({
-  operation: retiredWorkspaceOperations.list,
-  async execute({
-    input,
-  }: {
-    input: { organizationId: string; limit: number; cursorKeys?: CursorKey[] }
-  }) {
-    const page = await listOrganizationWorkspaceRecords(input.organizationId, {
-      sortBy: 'retiredAt',
-      sortOrder: 'asc',
-      status: 'retired',
-      limit: input.limit,
-      cursorKeys: input.cursorKeys,
-    })
-    return {
-      data: page.data.flatMap(({ id, name, member, retiredAt }) =>
-        retiredAt
-          ? [
-              {
-                id,
-                name,
-                member,
-                retiredAt: retiredAt.toISOString(),
-                deletesAt: retiredWorkspaceDeletesAt(retiredAt).toISOString(),
-              },
-            ]
-          : []
-      ),
-      nextCursorKeys: page.nextCursorKeys,
-    }
-  },
-})
 
 /**
  * Hands a retired workspace to a current member of the organization as an ordinary organization

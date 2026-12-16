@@ -83,6 +83,7 @@ const SURFACE_CONTEXT = {
     slug: 'acme',
     logo: null,
     memberCount: 1,
+    memberWorkspacesEnabled: false,
     hasMemberWorkspaces: false,
   },
   viewer: { role: 'member', isAdmin: false },

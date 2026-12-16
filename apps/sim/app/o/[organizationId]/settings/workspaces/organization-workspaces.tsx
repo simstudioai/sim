@@ -136,7 +136,11 @@ export function OrganizationWorkspaces({ organizationId }: OrganizationWorkspace
             isRetrying={directory.isFetching}
             onRetry={() => void directory.refetch()}
           />
-        ) : isPending ? null : workspaces.length === 0 ? (
+        ) : isPending ? (
+          <SettingsEmptyState variant='inline'>
+            <span role='status'>Loading workspaces...</span>
+          </SettingsEmptyState>
+        ) : workspaces.length === 0 ? (
           <SettingsEmptyState variant={search ? 'inline' : 'fill'}>
             {search ? `No workspaces match “${search}”` : EMPTY_GROUP_TEXT[group]}
           </SettingsEmptyState>

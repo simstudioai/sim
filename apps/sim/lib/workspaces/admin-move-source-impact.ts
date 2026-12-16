@@ -65,6 +65,7 @@ const ENTERPRISE_GATED_SECTION_LABELS: Record<OrganizationSettingsSection, strin
   'search-slack': 'Sim Search in Slack',
   'connected-accounts': 'organization connected accounts',
   members: null,
+  workspaces: null,
   billing: null,
   usage: 'organization usage monitoring',
   'access-control': 'permission groups',
