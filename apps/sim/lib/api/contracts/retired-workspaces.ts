@@ -23,9 +23,16 @@ export const listRetiredWorkspacesContract = defineRouteContract({
   method: 'GET',
   path: '/api/organizations/[id]/retired-workspaces',
   params: organizationParamsSchema,
+  query: z.object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    cursor: z.string().min(1).max(512).optional(),
+  }),
   response: {
     mode: 'json',
-    schema: z.object({ workspaces: z.array(retiredWorkspaceSchema) }),
+    schema: z.object({
+      workspaces: z.array(retiredWorkspaceSchema),
+      nextCursor: z.string().nullable(),
+    }),
   },
 })
 

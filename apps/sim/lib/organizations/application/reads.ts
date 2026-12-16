@@ -31,6 +31,7 @@ import {
   type OrganizationInvitationSortBy,
   type OrganizationListOptions,
   type OrganizationSortBy,
+  type OrganizationWorkspaceFilters,
   type OrganizationWorkspaceSortBy,
   organizationCursorKeys,
   requireOrganizationInvitationRecord,
@@ -169,7 +170,9 @@ export const listOrganizationWorkspaces = defineAuthorizedOrganizationUseCase({
   execute: ({
     input,
   }: {
-    input: OrganizationInput & OrganizationListOptions<OrganizationWorkspaceSortBy>
+    input: OrganizationInput &
+      OrganizationListOptions<OrganizationWorkspaceSortBy> &
+      OrganizationWorkspaceFilters
   }) => listOrganizationWorkspaceRecords(input.organizationId, input),
 })
 

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   Checkbox,
   ChipLink,
@@ -42,8 +42,8 @@ import { useSettingsSearch } from '@/app/workspace/[workspaceId]/settings/compon
 import { GroupDetail } from '@/ee/access-control/components/group-detail'
 import { WorkspaceSelect } from '@/ee/access-control/components/workspace-select'
 import {
+  type PermissionGroupWorkspaceRef,
   useCreatePermissionGroup,
-  useOrganizationWorkspaces,
   usePermissionGroups,
 } from '@/ee/access-control/hooks/permission-groups'
 
@@ -71,8 +71,6 @@ export function AccessControl({
     refetch: refetchGroups,
   } = usePermissionGroups(organizationId, !!organizationId && isOrganizationAdmin)
   const permissionGroups = permissionGroupsData?.groups ?? []
-  const { data: organizationWorkspaces = [], isPending: workspacesLoading } =
-    useOrganizationWorkspaces(organizationId, !!organizationId && isOrganizationAdmin)
 
   const canManage = isOrganizationAdmin && !!organizationId
   const isLoading = canManage && groupsLoading
@@ -121,13 +119,8 @@ export function AccessControl({
   const [newGroupName, setNewGroupName] = useState('')
   const [newGroupDescription, setNewGroupDescription] = useState('')
   const [newGroupIsDefault, setNewGroupIsDefault] = useState(false)
-  const [newGroupWorkspaceIds, setNewGroupWorkspaceIds] = useState<string[]>([])
+  const [newGroupWorkspaces, setNewGroupWorkspaces] = useState<PermissionGroupWorkspaceRef[]>([])
   const [createError, setCreateError] = useState<string | null>(null)
-
-  const workspaceOptions = useMemo(
-    () => organizationWorkspaces.map((ws) => ({ value: ws.id, label: ws.name })),
-    [organizationWorkspaces]
-  )
 
   const searchLower = searchTerm.trim().toLowerCase()
   const filteredGroups = searchLower
@@ -146,13 +139,13 @@ export function AccessControl({
         name: newGroupName.trim(),
         description: newGroupDescription.trim() || undefined,
         isDefault: newGroupIsDefault,
-        workspaceIds: newGroupIsDefault ? undefined : newGroupWorkspaceIds,
+        workspaceIds: newGroupIsDefault ? undefined : newGroupWorkspaces.map((ws) => ws.id),
       })
       setShowCreateModal(false)
       setNewGroupName('')
       setNewGroupDescription('')
       setNewGroupIsDefault(false)
-      setNewGroupWorkspaceIds([])
+      setNewGroupWorkspaces([])
     } catch (error) {
       logger.error('Failed to create permission group', error)
       setCreateError(getErrorMessage(error, 'Failed to create permission group'))
@@ -164,7 +157,7 @@ export function AccessControl({
     setNewGroupName('')
     setNewGroupDescription('')
     setNewGroupIsDefault(false)
-    setNewGroupWorkspaceIds([])
+    setNewGroupWorkspaces([])
     setCreateError(null)
   }
 
@@ -227,9 +220,6 @@ export function AccessControl({
           unavailableFeatures={permissionGroupsData?.unavailableFeatures ?? []}
           organizationId={organizationId}
           workspaceId={workspaceId}
-          workspaceOptions={workspaceOptions}
-          organizationWorkspaces={organizationWorkspaces}
-          workspacesLoading={workspacesLoading}
           onBack={closeGroupDetail}
           onDeleted={closeGroupDetail}
         />
@@ -312,7 +302,7 @@ export function AccessControl({
                 onCheckedChange={(checked) => {
                   const isDefault = checked === true
                   setNewGroupIsDefault(isDefault)
-                  if (isDefault) setNewGroupWorkspaceIds([])
+                  if (isDefault) setNewGroupWorkspaces([])
                 }}
               />
               <Label htmlFor='default-group' className='cursor-pointer font-normal'>
@@ -331,11 +321,10 @@ export function AccessControl({
               <WorkspaceSelect
                 {...aria}
                 aria-label='Workspaces'
-                workspaceIds={newGroupWorkspaceIds}
-                onChange={setNewGroupWorkspaceIds}
-                options={workspaceOptions}
+                organizationId={organizationId}
+                selected={newGroupWorkspaces}
+                onChange={setNewGroupWorkspaces}
                 disabled={newGroupIsDefault}
-                isLoading={workspacesLoading}
                 allowAllWorkspaces={newGroupIsDefault}
                 fullWidth
               />
@@ -351,7 +340,7 @@ export function AccessControl({
             disabled:
               !newGroupName.trim() ||
               createPermissionGroup.isPending ||
-              (!newGroupIsDefault && newGroupWorkspaceIds.length === 0),
+              (!newGroupIsDefault && newGroupWorkspaces.length === 0),
           }}
         />
       </ChipModal>

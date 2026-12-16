@@ -4885,10 +4885,13 @@ sim organizations workspaces list [options]
 | Option | Required | Description |
 | --- | --- | --- |
 | `--organization <value>` | Yes | Organization identifier. |
-| `--search <value>` | No | Case-insensitive substring match against the workspace name. |
+| `--search <value>` | No | Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to. |
 | `--sort-by <value>` | No | Field used to sort the result. Do not rely on case-insensitive ordering when sorting by `name`. Defaults to "name". Accepted values: `name`, `id`. |
 | `--sort-order <value>` | No | Sort direction. Defaults to "asc". Accepted values: `asc`, `desc`. |
 | `--limit <n>` | No | Maximum items to return (0 for everything). Defaults to `0`. |
+| `--kind <value>` | No | Return only workspaces of this kind. Omit to include every kind. Accepted values: `team`, `member`, `managed`. |
+| `--status <value>` | No | Return only active workspaces, or only retired member workspaces. Omit to include both. Accepted values: `active`, `retired`. |
+| `--member-user-id <value>` | No | Return only the member workspace of this member. |
 
 </CommandTable>
 

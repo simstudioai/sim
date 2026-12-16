@@ -1596,7 +1596,12 @@ blocks you add from it.`,
     // create, so naming the group still lists.
     defaultSubcommand: true,
     pathFlags: ORGANIZATION_FLAG,
-    columns: [{ header: 'id' }, { header: 'name' }],
+    columns: [
+      { header: 'id' },
+      { header: 'name' },
+      { header: 'kind' },
+      { header: 'member', path: 'member.email' },
+    ],
   },
   createOrganizationWorkspace: {
     command: 'organizations workspaces create',

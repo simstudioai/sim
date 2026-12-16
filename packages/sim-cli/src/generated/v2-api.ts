@@ -13600,11 +13600,21 @@ export type ListOrganizationWorkspacesQuery = {
   sortOrder?: 'asc' | 'desc'
   limit?: number
   cursor?: string
+  kind?: 'team' | 'member' | 'managed'
+  status?: 'active' | 'retired'
+  memberUserId?: string
 }
 
 type ListOrganizationWorkspacesResponseRef0 = {
   id: string
   name: string
+  kind: 'team' | 'member' | 'managed'
+  retiredAt: string | null
+  member: {
+    userId: string
+    name: string
+    email: string
+  } | null
 }
 
 export type ListOrganizationWorkspacesResponse = {
@@ -27756,7 +27766,8 @@ export const V2_OPERATIONS = {
     query: {
       search: {
         kind: 'string',
-        describe: 'Case-insensitive substring match against the workspace name.',
+        describe:
+          'Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to.',
       },
       sortBy: {
         kind: 'enum',
@@ -27782,6 +27793,21 @@ export const V2_OPERATIONS = {
         kind: 'string',
         describe:
           'Opaque cursor from the previous page. Send it back with the same sort and filters; only `limit` may change. Change anything else and pagination must restart without a cursor.',
+      },
+      kind: {
+        kind: 'enum',
+        values: ['team', 'member', 'managed'] as const,
+        describe: 'Return only workspaces of this kind. Omit to include every kind.',
+      },
+      status: {
+        kind: 'enum',
+        values: ['active', 'retired'] as const,
+        describe:
+          'Return only active workspaces, or only retired member workspaces. Omit to include both.',
+      },
+      memberUserId: {
+        kind: 'string',
+        describe: 'Return only the member workspace of this member.',
       },
     },
   },
