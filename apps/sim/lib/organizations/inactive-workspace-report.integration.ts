@@ -294,7 +294,7 @@ describe('the report email', () => {
     }
   })
 
-  it('reaches every owner and admin exactly once when there are more than one run emails', async () => {
+  it('reaches every owner and admin exactly once across several runs of the job', async () => {
     const sent = await runReport(crowdedOrganizationId)
     expect(sent.map(({ to }) => to).sort()).toEqual(crowdedAdminIds.map(emailOf).sort())
   })
