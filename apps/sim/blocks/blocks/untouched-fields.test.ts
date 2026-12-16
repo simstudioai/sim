@@ -73,7 +73,11 @@ function requestBody(block: BlockState, tool: ToolConfig): Record<string, unknow
   const mapped = getBlock(block.type)?.tools.config?.params?.({ ...params }) ?? {}
   const body = tool.request.body
   if (typeof body !== 'function') throw new Error(`${tool.id} sends no body`)
-  return structuredClone(body({ ...params, ...mapped }))
+  const sent = body({ ...params, ...mapped })
+  if (typeof sent !== 'object' || sent === null || sent instanceof FormData) {
+    throw new Error(`${tool.id} sends no JSON body`)
+  }
+  return structuredClone(sent)
 }
 
 describe('an update leaves fields nobody set alone', () => {
