@@ -161,7 +161,16 @@ export const GET = withRouteHandler(
         unsetKeys,
       ] = await Promise.all([
         getPersonalAndWorkspaceEnv(userId, workspaceId),
-        getUnsetWorkspaceEnvKeys(workspaceId, userId, { isWorkspaceAdmin: permission === 'admin' }),
+        // Only the Secrets page reads these names, so a failure must not fail every env read.
+        getUnsetWorkspaceEnvKeys(workspaceId, userId, {
+          isWorkspaceAdmin: permission === 'admin',
+        }).catch((error: unknown): string[] => {
+          logger.warn('Failed to list workspace secret names without a value', {
+            workspaceId,
+            error: getErrorMessage(error),
+          })
+          return []
+        }),
       ])
 
       const workspace = await maskWorkspaceEnvForViewer({

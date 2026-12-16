@@ -983,7 +983,7 @@ export async function getUnsetWorkspaceEnvKeys(
         eq(credential.workspaceId, workspaceId),
         eq(credential.type, 'env_workspace'),
         options.isWorkspaceAdmin ? undefined : isNotNull(credentialMember.id),
-        sql`not exists (select 1 from ${workspaceEnvironment}, json_each_text(${workspaceEnvironment.variables}) as entry where ${workspaceEnvironment.workspaceId} = ${workspaceId} and entry.key = ${credential.envKey})`
+        sql`not exists (select 1 from ${workspaceEnvironment}, json_object_keys(${workspaceEnvironment.variables}) as entry(key) where ${workspaceEnvironment.workspaceId} = ${workspaceId} and entry.key = ${credential.envKey})`
       )
     )
     .orderBy(asc(credential.envKey))

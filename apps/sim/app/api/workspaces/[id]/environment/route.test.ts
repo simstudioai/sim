@@ -151,4 +151,19 @@ describe('GET /api/workspaces/[id]/environment', () => {
 
     expect(body.data.unsetWorkspace).toEqual(['RESERVED_KEY'])
   })
+
+  it('still returns the values when listing names with no value fails', async () => {
+    mockGetUserEntityPermissions.mockResolvedValue('admin')
+    mockGetWorkspaceEnvKeyAdminAccess.mockResolvedValue({
+      adminKeys: new Set<string>(),
+      knownKeys: new Set(['OPENAI_API_KEY', 'DATABASE_URL']),
+    })
+    mockGetUnsetWorkspaceEnvKeys.mockRejectedValueOnce(new Error('connection reset'))
+
+    const { status, body } = await callGet()
+
+    expect(status).toBe(200)
+    expect(body.data.workspace.OPENAI_API_KEY).toBe('sk-secret')
+    expect(body.data.unsetWorkspace).toEqual([])
+  })
 })
