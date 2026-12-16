@@ -45,6 +45,18 @@ export function PreviewError({ label, error }: { label: string; error: string })
   )
 }
 
+/** One line above a preview saying why it differs from the file's own rendering. */
+export function PreviewNotice({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role='status'
+      className='shrink-0 break-words border-[var(--border)] border-b px-4 py-2 text-[var(--text-body)] text-small'
+    >
+      {children}
+    </p>
+  )
+}
+
 /** Shown in place of a preview whose file holds no content. */
 export function PreviewEmpty() {
   return (

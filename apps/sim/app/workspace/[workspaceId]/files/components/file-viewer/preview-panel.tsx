@@ -2,7 +2,6 @@
 
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { toError } from '@sim/utils/errors'
-import { useRouter } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import '@sim/emcn/components/code/code.css'
 import {
@@ -11,7 +10,11 @@ import {
   simTokenOverrides,
   usesSimArtifactStyles,
 } from '@/lib/workspace-files/artifact-stylesheet'
-import { compileSimPage, isSimPageSource } from '@/lib/workspace-files/page-compile'
+import {
+  compileSimPage,
+  isSimPageSource,
+  simPageHeaderError,
+} from '@/lib/workspace-files/page-compile'
 import { ChartPreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/chart-preview'
 import {
   CsvGridPreview,
@@ -24,7 +27,10 @@ import { MermaidDiagram } from '@/app/workspace/[workspaceId]/files/components/f
 import {
   PreviewError,
   PreviewLoadingFrame,
+  PreviewNotice,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/preview-shared'
+import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
+import { useHtmlFrameMessages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-html-frame-messages'
 import { useInlinedPreviewImages } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-inlined-preview-images'
 import { ZoomablePreview } from '@/app/workspace/[workspaceId]/files/components/file-viewer/zoomable-preview'
 import { useWorkspaceFileBinary } from '@/hooks/queries/workspace-files'
@@ -57,7 +63,19 @@ export const PreviewPanel = memo(function PreviewPanel({
 }: PreviewPanelProps) {
   const previewType = resolvePreviewType(mimeType, filename)
 
-  if (previewType === 'html')
+  if (previewType === 'html') {
+    /** A header still streaming in is not an error yet; the preview holds the empty page. */
+    const headerError = isStreaming ? null : simPageHeaderError(content)
+    if (headerError)
+      return (
+        <div className='flex min-h-0 flex-1 flex-col'>
+          <PreviewNotice>
+            Showing the source because the --- block that opens this file is not a valid Sim page
+            header: {headerError}.
+          </PreviewNotice>
+          <ReadOnlySource key={fileId} content={content} name={filename} type={mimeType ?? ''} />
+        </div>
+      )
     return (
       <HtmlPreview
         key={fileId}
@@ -68,6 +86,7 @@ export const PreviewPanel = memo(function PreviewPanel({
         fileKey={fileKey}
       />
     )
+  }
   if (previewType === 'csv')
     return (
       <CsvPreview
@@ -104,7 +123,7 @@ const HTML_PREVIEW_CSP = [
 
 const HTML_PREVIEW_BOOTSTRAP = `<script>
 (() => {
-  const allowHref = (href) => /^\\s*javascript:/i.test(href)
+  const isScriptHref = (href) => /^\\s*javascript:/i.test(href)
 
   document.addEventListener(
     'click',
@@ -128,13 +147,16 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
         }
         return
       }
-      if (allowHref(href)) return
+      if (isScriptHref(href)) return
       event.preventDefault()
       // The sandbox can neither navigate nor open windows, so hand the click
       // to the host: workspace routes go through the app router, external
-      // http(s) links open a new tab.
-      if (href.startsWith('/workspace/') || /^https?:\\/\\//i.test(href)) {
-        parent.postMessage({ __simPageNav: href }, '*')
+      // http(s) links open a new tab, mail and phone links open their app.
+      if (href.startsWith('/workspace/') || /^(?:https?:\\/\\/|mailto:|tel:)/i.test(href)) {
+        parent.postMessage(
+          { __simPageNav: href },
+          { targetOrigin: '*', includeUserActivation: true }
+        )
       }
     },
     true
@@ -158,6 +180,14 @@ const HTML_PREVIEW_BOOTSTRAP = `<script>
   reportAlive()
   window.addEventListener('message', (event) => {
     if (event.source === host && event.data?.__simPagePing) reportAlive()
+  })
+
+  const reportedOrigins = new Set()
+  document.addEventListener('securitypolicyviolation', (event) => {
+    const origin = /^https?:\\/\\/[^/]+/i.exec(event.blockedURI)?.[0]
+    if (!origin || event.disposition !== 'enforce' || reportedOrigins.has(origin)) return
+    reportedOrigins.add(origin)
+    host.postMessage({ __simPageBlocked: origin }, '*')
   })
 })()
 </script>`
@@ -183,10 +213,10 @@ export function buildHtmlPreviewDocument(
   if (isSimPageSource(content)) {
     content = compileSimPage(content, { workspaceId })
   } else if (content.trimStart().startsWith('---')) {
-    // Page source that does not compile yet — frontmatter still streaming in,
-    // or a malformed header. Never show a reader raw source: hold the empty
+    // Page source whose frontmatter is still streaming in. Hold the empty
     // themed shell (the marker pulls the stylesheet in below) until a
-    // compilable snapshot arrives.
+    // compilable snapshot arrives; PreviewPanel shows the source of a saved
+    // file whose header is invalid.
     content =
       '<!DOCTYPE html><html><head><meta name="sim-artifact"><title>Page</title></head><body></body></html>'
   }
@@ -261,7 +291,6 @@ const HtmlPreview = memo(function HtmlPreview({
   fileKey?: string
 }) {
   const { resolvedTheme } = useTheme()
-  const router = useRouter()
   const pacedContent = usePacedValue(content, isStreaming === true)
   // A SAVED sim page prefers the server-compiled document — the pptx/docx
   // model: the serve route resolves chart references (reading a table's
@@ -290,35 +319,8 @@ const HtmlPreview = memo(function HtmlPreview({
   const wrappedContent = useInlinedPreviewImages(builtContent)
 
   const iframeRef = useRef<HTMLIFrameElement>(null)
+  const hasBlockedContent = useHtmlFrameMessages(iframeRef, wrappedContent)
 
-  // Receives sim-resource link clicks bridged out of the sandboxed page and
-  // routes them in the app. Only workspace-internal paths are honored.
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      // The sandboxed frame's origin is opaque ('null'), so bind to its window:
-      // any other window holding a handle to this tab could post the same shape.
-      if (event.source !== iframeRef.current?.contentWindow) return
-      const href = (event.data as { __simPageNav?: unknown } | null)?.__simPageNav
-      if (typeof href !== 'string') return
-      if (href.startsWith('/workspace/')) {
-        router.push(href)
-      } else if (/^https?:\/\//i.test(href)) {
-        // The server-compiled document absolutizes workspace links (so a
-        // DOWNLOADED copy reaches Sim) — recognize our own origin and route
-        // in-app rather than spawning a new tab of the whole app.
-        try {
-          const url = new URL(href)
-          if (url.origin === window.location.origin && url.pathname.startsWith('/workspace/')) {
-            router.push(`${url.pathname}${url.search}${url.hash}`)
-            return
-          }
-        } catch {}
-        window.open(href, '_blank', 'noopener,noreferrer')
-      }
-    }
-    window.addEventListener('message', onMessage)
-    return () => window.removeEventListener('message', onMessage)
-  }, [router])
   const containerRef = useRef<HTMLDivElement>(null)
   const [isRenderable, setIsRenderable] = useState(false)
   const [resumeNonce, setResumeNonce] = useState(0)
@@ -386,7 +388,12 @@ const HtmlPreview = memo(function HtmlPreview({
   }, [])
 
   return (
-    <div ref={containerRef} className='flex min-h-0 flex-1 overflow-hidden'>
+    <div ref={containerRef} className='flex min-h-0 flex-1 flex-col overflow-hidden'>
+      {hasBlockedContent && !isStreaming && (
+        <PreviewNotice>
+          This page loads content from other sites, which previews block. Some parts may be missing.
+        </PreviewNotice>
+      )}
       {isRenderable && (
         <iframe
           ref={iframeRef}
@@ -400,7 +407,7 @@ const HtmlPreview = memo(function HtmlPreview({
           sandbox='allow-scripts'
           referrerPolicy='no-referrer'
           title='HTML Preview'
-          className='size-full border-0 bg-[var(--surface-2)]'
+          className='min-h-0 w-full flex-1 border-0 bg-[var(--surface-2)]'
         />
       )}
     </div>
@@ -422,7 +429,7 @@ function SvgPreview({ content }: { content: string }) {
         <img
           src={blobUrl}
           alt='SVG preview'
-          className='max-h-full max-w-full select-none object-contain'
+          className='max-h-full max-w-full select-none bg-[image:repeating-conic-gradient(var(--surface-7)_0_25%,var(--surface-2)_0_50%)] bg-[length:16px_16px] object-contain'
           draggable={false}
         />
       )}

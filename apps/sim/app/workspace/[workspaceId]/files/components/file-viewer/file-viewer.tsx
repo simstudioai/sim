@@ -15,6 +15,7 @@ import {
   type PreviewMode,
   resolvePreviewType,
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/file-capabilities'
+import { ReadOnlySource } from '@/app/workspace/[workspaceId]/files/components/file-viewer/read-only-source'
 import { useStoredBytesProbe } from '@/app/workspace/[workspaceId]/files/components/file-viewer/use-stored-bytes-probe'
 import {
   useWorkspaceFileBinary,
@@ -76,7 +77,7 @@ interface FileViewerProps {
   canEdit: boolean
   /**
    * Render a read-only preview with no editing affordances. Text files render
-   * through {@link PreviewPanel} (or a plain `<pre>`) instead of the editable
+   * through {@link PreviewPanel} (or {@link ReadOnlySource}) instead of the editable
    * {@link TextEditor}. Used by the public share page.
    */
   readOnly?: boolean
@@ -193,7 +194,7 @@ function FileViewerContent({
           />
         )
       }
-      return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} />
+      return <ReadOnlyTextPreview file={file} workspaceId={workspaceId} autoFocus={autoFocus} />
     }
     if (isMarkdownFile(file)) {
       return (
@@ -285,16 +286,18 @@ function FileViewerContent({
 
 /**
  * Read-only text/markdown/code preview. Renders rich types (markdown, csv, svg,
- * mermaid, html) through {@link PreviewPanel} and plain text/code in a `<pre>`.
+ * mermaid, html) through {@link PreviewPanel} and plain text/code through {@link ReadOnlySource}.
  * Fetches content through the active content source, so it works for both
  * workspace files and public share links.
  */
 const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   file,
   workspaceId,
+  autoFocus,
 }: {
   file: WorkspaceFileRecord
   workspaceId: string
+  autoFocus?: boolean
 }) {
   const {
     data: content,
@@ -324,11 +327,13 @@ const ReadOnlyTextPreview = memo(function ReadOnlyTextPreview({
   }
 
   return (
-    <div className='min-h-0 w-full flex-1 overflow-auto bg-[var(--surface-1)] p-4'>
-      <pre className='whitespace-pre-wrap break-words font-mono text-[var(--text-body)] text-small'>
-        {content}
-      </pre>
-    </div>
+    <ReadOnlySource
+      key={file.id}
+      content={content}
+      name={file.name}
+      type={file.type}
+      autoFocus={autoFocus}
+    />
   )
 })
 
