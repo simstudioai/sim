@@ -6082,6 +6082,14 @@ import {
   updateIssueTool,
   updateProjectTool,
 } from '@/tools/sentry'
+import {
+  sequenzyAddTagTool,
+  sequenzyCreateSubscriberTool,
+  sequenzyGetSubscriberTool,
+  sequenzyRemoveTagTool,
+  sequenzySendEmailTool,
+  sequenzyTriggerEventTool,
+} from '@/tools/sequenzy'
 import { serperSearchTool } from '@/tools/serper'
 import {
   servicenowAddChangeCisTool,
@@ -14716,6 +14724,12 @@ export const tools: Record<string, ExecutableToolConfig> = {
   sentry_releases_create: createReleaseTool,
   sentry_releases_deploy: createDeployTool,
   sentry_teams_list: listTeamsTool,
+  sequenzy_send_email: sequenzySendEmailTool,
+  sequenzy_create_subscriber: sequenzyCreateSubscriberTool,
+  sequenzy_get_subscriber: sequenzyGetSubscriberTool,
+  sequenzy_trigger_event: sequenzyTriggerEventTool,
+  sequenzy_add_tag: sequenzyAddTagTool,
+  sequenzy_remove_tag: sequenzyRemoveTagTool,
   zoom_create_meeting: zoomCreateMeetingTool,
   zoom_list_meetings: zoomListMeetingsTool,
   zoom_get_meeting: zoomGetMeetingTool,

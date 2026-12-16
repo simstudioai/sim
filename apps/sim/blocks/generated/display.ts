@@ -275,6 +275,7 @@ import {
   SendblueIcon,
   SendgridIcon,
   SentryIcon,
+  SequenzyIcon,
   SerperIcon,
   ServiceNowIcon,
   SftpIcon,
@@ -3421,6 +3422,13 @@ export const BLOCK_DISPLAY: Readonly<Record<string, BlockDisplay>> = {
     bgColor: '#362D59',
     icon: SentryIcon,
     hideFromToolbar: false,
+  },
+  sequenzy: {
+    type: 'sequenzy',
+    name: 'Sequenzy',
+    category: 'tools',
+    bgColor: '#FC655F',
+    icon: SequenzyIcon,
   },
   serper: {
     type: 'serper',

@@ -27281,6 +27281,51 @@
       "updatedAt": "2026-11-10"
     },
     {
+      "type": "sequenzy",
+      "slug": "sequenzy",
+      "name": "Sequenzy",
+      "description": "Send transactional emails and manage subscribers, tags, and events with Sequenzy.",
+      "longDescription": "Send transactional or marketing emails via templates or direct HTML, create and retrieve subscribers, trigger lifecycle events, and add or remove subscriber tags in Sequenzy.",
+      "bgColor": "#FC655F",
+      "iconName": "SequenzyIcon",
+      "docsUrl": "https://docs.sim.ai/integrations/sequenzy",
+      "operations": [
+        {
+          "name": "Send Email",
+          "description": "Send a transactional or marketing email via Sequenzy using a saved template slug or direct subject and HTML body."
+        },
+        {
+          "name": "Create Subscriber",
+          "description": "Create or update a subscriber in Sequenzy with profile fields, tags, list memberships, and custom attributes."
+        },
+        {
+          "name": "Get Subscriber",
+          "description": "Retrieve a Sequenzy subscriber by email address, including tags, list memberships, and custom attributes."
+        },
+        {
+          "name": "Trigger Event",
+          "description": "Trigger a custom event for a Sequenzy subscriber to start event-based sequences and record timeline activity."
+        },
+        {
+          "name": "Add Tag",
+          "description": "Add a tag to a Sequenzy subscriber by email, creating the subscriber and tag definition if needed."
+        },
+        {
+          "name": "Remove Tag",
+          "description": "Remove a tag from a Sequenzy subscriber by email without creating a new subscriber."
+        }
+      ],
+      "operationCount": 6,
+      "triggers": [],
+      "triggerCount": 0,
+      "authType": "api-key",
+      "oauthServiceId": "sequenzy",
+      "category": "tools",
+      "integrationType": "email",
+      "tags": ["email-marketing", "messaging", "automation"],
+      "updatedAt": "2026-12-16"
+    },
+    {
       "type": "serper",
       "slug": "serper",
       "name": "Serper",

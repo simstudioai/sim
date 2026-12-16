@@ -69,6 +69,7 @@ import {
 import { RAILWAY_GRAPHQL_URL, railwayHeaders } from '@/tools/railway/utils'
 import { SENDGRID_REGIONS } from '@/tools/sendgrid/utils'
 import { SENTRY_REGIONS } from '@/tools/sentry/utils'
+import { SEQUENZY_API_BASE, sequenzyHeaders } from '@/tools/sequenzy/utils'
 import { SERVICENOW_BEARER_AUTH_STYLE, serviceNowAuthorization } from '@/tools/servicenow/utils'
 import type { CredentialRegions } from '@/tools/shared/credential-regions'
 import { buildSplunkHeaders, buildSplunkUrl } from '@/tools/splunk/utils'
@@ -1715,6 +1716,26 @@ export const validateSendGridServiceAccount = tokenCheckValidator({
     url: `${SENDGRID_REGIONS.apiBase(domain)}/scopes`,
     headers: { Authorization: `Bearer ${apiToken}`, Accept: 'application/json' },
   }),
+})
+
+/**
+ * Sequenzy's `/subscribers/me` endpoint answers 200 with the workspace's company info for a valid
+ * API key with `account:read`, 403 for a valid scoped key without `account:read` (such as a
+ * transactional-only key), and 401 for an invalid or revoked key.
+ */
+export const validateSequenzyServiceAccount = tokenCheckValidator({
+  serviceLabel: 'Sequenzy',
+  forbiddenMeansScoped: true,
+  request: ({ apiToken }) => ({
+    url: `${SEQUENZY_API_BASE}/subscribers/me`,
+    headers: sequenzyHeaders(apiToken),
+  }),
+  acceptsBody: (body) => {
+    const companyName = toRecord(toRecord(body).account).companyName
+    return typeof companyName === 'string' && companyName.trim()
+      ? { displayName: `Sequenzy (${companyName.trim()})` }
+      : true
+  },
 })
 
 /**

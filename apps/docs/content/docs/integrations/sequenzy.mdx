@@ -1,0 +1,262 @@
+---
+title: Sequenzy
+description: Send transactional emails and manage subscribers, tags, and events with Sequenzy.
+integration:
+  type: "sequenzy"
+  color: "#FC655F"
+---
+
+import { ReferenceDetails } from "@/components/ui/reference-details"
+
+
+{/* MANUAL-CONTENT-START:intro */}
+[Sequenzy](https://sequenzy.com) is an email marketing and transactional email platform built for SaaS lifecycle automation.
+
+With the Sequenzy block, you can:
+
+- **Send transactional and marketing emails**: Deliver emails using a saved Sequenzy template slug with merge variables or direct subject and HTML content, with optional idempotency keys and `trackAs` grouping.
+- **Manage subscribers**: Create or merge subscribers with profile fields, tags, list memberships, and custom attributes, or look up an existing subscriber by email.
+- **Trigger lifecycle events**: Emit custom subscriber events with structured properties and optional `eventId` deduplication to start event-triggered sequences.
+- **Segment with tags**: Add or remove tags on subscribers to move them across segments and tag-triggered automations.
+
+Create an API key in Sequenzy under **Settings > API Keys**, then add it as a Sequenzy credential in Sim.
+
+In Sim, the Sequenzy block lets your agents onboard new signups, send receipts and notifications, update lifecycle tags on billing changes, and trigger automated email sequences from workflow events.
+{/* MANUAL-CONTENT-END */}
+
+## Use the block [#usage-instructions]
+
+Send transactional or marketing emails via templates or direct HTML, create and retrieve subscribers, trigger lifecycle events, and add or remove subscriber tags in Sequenzy.
+
+## Actions
+
+### Sequenzy Send Email
+
+Send a transactional or marketing email via Sequenzy using a saved template slug or direct subject and HTML body.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `to` | string | Yes | Recipient email address, or comma-separated list of up to 50 recipient email addresses |
+| `slug` | string | No | Saved transactional template slug in Sequenzy \(provide either slug or both subject and body\) |
+| `subject` | string | No | Email subject line for direct-content sends |
+| `body` | string | No | Email HTML or plain text body for direct-content sends |
+| `preview` | string | No | Inbox preview text shown next to the subject line |
+| `from` | string | No | Custom sender address on a verified Sequenzy domain |
+| `replyTo` | string | No | Reply-to email address |
+| `cc` | string | No | Comma-separated carbon copy \(CC\) email addresses |
+| `bcc` | string | No | Comma-separated blind carbon copy \(BCC\) email addresses |
+| `variables` | json | No | JSON object of merge variables for template or body rendering |
+| `emailType` | string | No | Email type: "transactional" \(default\) or "marketing" |
+| `trackAs` | string | No | Slug to group direct-content sends under a code-managed transactional email for stats \(cannot be combined with slug\) |
+| `subscriberExternalId` | string | No | External user ID for analytics and localization on single-recipient sends |
+| `idempotencyKey` | string | No | Optional Idempotency-Key header to prevent duplicate sends when retrying the same request |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the email was accepted for sending |
+| `emailSendId` | string | Durable Sequenzy email send ID |
+| `emailType` | string | Accepted email type \("transactional" or "marketing"\) |
+| `jobId` | string | Queue job ID \(deprecated; prefer emailSendId\) |
+| `to` | array | Recipient email addresses accepted for delivery |
+| `captured` | boolean | Whether the send was captured without live delivery \(e.g., sink address\) |
+| `idempotentReplay` | boolean | Whether this response replayed a previous send with the same Idempotency-Key |
+| `transactional` | json | Template metadata when sent via slug or trackAs |
+|   ↳ `id` | string | Transactional email template ID |
+|   ↳ `slug` | string | Transactional email template slug |
+|   ↳ `name` | string | Transactional email template name |
+
+</ReferenceDetails>
+
+### Sequenzy Create Subscriber
+
+Create or update a subscriber in Sequenzy with profile fields, tags, list memberships, and custom attributes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | Yes | Subscriber email address |
+| `externalId` | string | No | External user ID from your application |
+| `firstName` | string | No | Subscriber first name |
+| `lastName` | string | No | Subscriber last name |
+| `tags` | json | No | Tags to apply \(JSON array of strings or comma-separated tag names\) |
+| `lists` | json | No | List IDs to add the subscriber to \(JSON array or comma-separated IDs\) |
+| `customAttributes` | json | No | JSON object of custom subscriber attributes |
+| `duplicateStrategy` | string | No | How to handle an existing subscriber: "skip" \(default\), "merge", or "overwrite" |
+| `enrollInSequences` | boolean | No | Whether to enroll the subscriber in matching sequences \(defaults to true\) |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the subscriber request succeeded |
+| `subscriber` | json | Created or matched subscriber record |
+|   ↳ `id` | string | Unique subscriber ID |
+|   ↳ `email` | string | Subscriber email address |
+|   ↳ `externalId` | string | External user identifier |
+|   ↳ `firstName` | string | Subscriber first name |
+|   ↳ `lastName` | string | Subscriber last name |
+|   ↳ `status` | string | Subscription status \(e.g., active, unsubscribed\) |
+|   ↳ `tags` | array | Tag names assigned to the subscriber |
+|   ↳ `customAttributes` | json | Custom subscriber attributes |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `unsubscribedAt` | string | Unsubscribe timestamp \(ISO 8601\), if unsubscribed |
+|   ↳ `created` | boolean | Whether a new subscriber record was created |
+|   ↳ `updated` | boolean | Whether an existing subscriber record was updated |
+|   ↳ `skipped` | boolean | Whether an existing subscriber record was skipped |
+| `sequencesStarted` | array | Automation sequences started for this subscriber |
+|   ↳ `id` | string | Sequence ID |
+|   ↳ `name` | string | Sequence name |
+
+</ReferenceDetails>
+
+### Sequenzy Get Subscriber
+
+Retrieve a Sequenzy subscriber by email address, including tags, list memberships, and custom attributes.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | Yes | Subscriber email address to look up |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the subscriber lookup succeeded |
+| `subscriber` | json | Detailed subscriber profile |
+|   ↳ `id` | string | Unique subscriber ID |
+|   ↳ `email` | string | Subscriber email address |
+|   ↳ `externalId` | string | External user identifier |
+|   ↳ `firstName` | string | Subscriber first name |
+|   ↳ `lastName` | string | Subscriber last name |
+|   ↳ `timezone` | string | IANA timezone identifier |
+|   ↳ `status` | string | Subscription status \(e.g., active, unsubscribed\) |
+|   ↳ `phone` | string | Phone number |
+|   ↳ `smsStatus` | string | SMS subscription status |
+|   ↳ `tags` | array | Tag names assigned to the subscriber |
+|   ↳ `lists` | array | Lists the subscriber belongs to |
+|     ↳ `id` | string | List ID |
+|     ↳ `name` | string | List name |
+|     ↳ `description` | string | List description |
+|     ↳ `isPrivate` | boolean | Whether the list is hidden from preference pages |
+|     ↳ `subscribedAt` | string | When the subscriber joined the list \(ISO 8601\) |
+|     ↳ `unsubscribedAt` | string | When the subscriber left the list \(ISO 8601\) |
+|   ↳ `customAttributes` | json | Custom subscriber attributes |
+|   ↳ `createdAt` | string | Creation timestamp \(ISO 8601\) |
+|   ↳ `updatedAt` | string | Last update timestamp \(ISO 8601\) |
+|   ↳ `unsubscribedAt` | string | Unsubscribe timestamp \(ISO 8601\), if unsubscribed |
+
+</ReferenceDetails>
+
+### Sequenzy Trigger Event
+
+Trigger a custom event for a Sequenzy subscriber to start event-based sequences and record timeline activity.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `event` | string | Yes | Event name \(e.g., "trial.started", "purchase.completed"\) |
+| `email` | string | No | Subscriber email address \(provide email or externalId\) |
+| `externalId` | string | No | Subscriber external ID \(provide email or externalId\) |
+| `eventId` | string | No | Optional unique event ID for idempotent deduplication across retries |
+| `properties` | json | No | JSON object of custom event properties |
+| `firstName` | string | No | Subscriber first name \(used if the subscriber is auto-created\) |
+| `lastName` | string | No | Subscriber last name \(used if the subscriber is auto-created\) |
+| `occurredAt` | string | No | Optional ISO 8601 timestamp when the event occurred |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the event was recorded |
+| `subscriber` | json | Subscriber associated with the event |
+|   ↳ `id` | string | Unique subscriber ID |
+|   ↳ `email` | string | Subscriber email address |
+|   ↳ `externalId` | string | External user identifier |
+|   ↳ `created` | boolean | Whether the subscriber was auto-created by this call |
+| `event` | json | Recorded event metadata |
+|   ↳ `id` | string | Event definition ID |
+|   ↳ `name` | string | Event name |
+|   ↳ `definitionCreated` | boolean | Whether a new event definition was created |
+| `duplicate` | boolean | Whether this event was deduplicated by eventId |
+
+</ReferenceDetails>
+
+### Sequenzy Add Tag
+
+Add a tag to a Sequenzy subscriber by email, creating the subscriber and tag definition if needed.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | Yes | Subscriber email address |
+| `tag` | string | Yes | Tag name to add to the subscriber |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the tag was added |
+| `subscriber` | json | Updated subscriber with current tags |
+|   ↳ `id` | string | Unique subscriber ID |
+|   ↳ `email` | string | Subscriber email address |
+|   ↳ `externalId` | string | External user identifier |
+|   ↳ `created` | boolean | Whether the subscriber was auto-created by this call |
+|   ↳ `tags` | array | Current tag names on the subscriber |
+| `tag` | json | Tag result |
+|   ↳ `name` | string | Tag name |
+|   ↳ `created` | boolean | Whether a new tag definition was created |
+
+</ReferenceDetails>
+
+### Sequenzy Remove Tag
+
+Remove a tag from a Sequenzy subscriber by email without creating a new subscriber.
+
+<ReferenceDetails>
+
+#### Input
+
+| Parameter | Type | Required | Description |
+| --------- | ---- | -------- | ----------- |
+| `email` | string | Yes | Subscriber email address |
+| `tag` | string | Yes | Tag name to remove from the subscriber |
+
+#### Output
+
+| Parameter | Type | Description |
+| --------- | ---- | ----------- |
+| `success` | boolean | Whether the tag removal request succeeded |
+| `subscriber` | json | Subscriber record with remaining tags |
+|   ↳ `id` | string | Unique subscriber ID |
+|   ↳ `email` | string | Subscriber email address |
+|   ↳ `externalId` | string | External user identifier |
+|   ↳ `created` | boolean | Whether the subscriber was auto-created by this call |
+|   ↳ `tags` | array | Current tag names on the subscriber |
+| `tag` | json | Tag removal result |
+|   ↳ `name` | string | Tag name |
+|   ↳ `removed` | boolean | Whether the tag was present and removed |
+| `subscriberFound` | boolean | Whether a matching subscriber existed in Sequenzy |
+
+</ReferenceDetails>
+
+
