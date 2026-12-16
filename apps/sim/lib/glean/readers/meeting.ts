@@ -2,6 +2,7 @@ import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { chunkArray } from '@sim/utils/helpers'
 import { z } from 'zod'
 import {
+  type GleanArtifactLocation,
   gleanArtifactIdOf,
   gleanDocumentsSchema,
   readGleanArtifact,
@@ -37,12 +38,18 @@ const LOOKUPS_AT_ONCE = 4
 const MADE_WITHIN_MS = 5_000
 /** The longest meeting whose notes and summary are joined by their title alone. */
 const LONGEST_MEETING_MS = 4 * 60 * MINUTE_MS
+/** The longest text taken for a placeholder. */
+const PLACEHOLDER_MAX_LENGTH = 500
 /** The section every summary Glean writes has. */
 const SUMMARY_SECTION = /^#{1,6}\s+meeting flow\s*$/im
 const PART_ATTACHMENT = /^ARTIFACTS_scribe_([\w-]+)$/
 
 /** A summary or a person's notes. Glean gives both the same type. */
 interface Part {
+  /** Whether search finds it. */
+  listed: boolean
+  /** Its history, where that had to be read. */
+  versions?: GleanArtifactLocation['versions']
   id: string
   title: string
   link: string
@@ -89,6 +96,7 @@ const isDefined = <T>(value: T | undefined): value is T => value !== undefined
 
 function partOf(result: GleanSearchResult): Part {
   return {
+    listed: true,
     id: gleanArtifactIdOf(result),
     title: result.title,
     link: result.link,
@@ -96,6 +104,31 @@ function partOf(result: GleanSearchResult): Part {
     updatedAt: result.updatedAt,
     readsAsSummary: SUMMARY_SECTION.test(result.snippet),
   }
+}
+
+/**
+ * Whether a summary that search does not find is only what Glean puts in its place when a meeting
+ * gave it too little to write from. No wording is compared, since Glean can change that: it is
+ * short and has no heading, and search does find the summaries Glean wrote.
+ */
+function isPlaceholder(markdown: string): boolean {
+  return markdown.length <= PLACEHOLDER_MAX_LENGTH && !/^#{1,6}\s/m.test(markdown)
+}
+
+const isBlank = (markdown: string) => markdown.trim() === ''
+
+/** Keeps one answer until asked for a new one. A failure is not kept. */
+function remember<T>(load: () => Promise<T>) {
+  let kept: Promise<T> | undefined
+  const refresh = (): Promise<T> => {
+    const loading = load().catch((error: unknown) => {
+      if (kept === loading) kept = undefined
+      throw error
+    })
+    kept = loading
+    return loading
+  }
+  return { refresh, get: () => kept ?? refresh() }
 }
 
 function openedWithRecording(
@@ -184,8 +217,13 @@ function groupIntoMeetings(parts: Part[], transcripts: Transcript[]): MeetingPar
   return [...meetings, ...joinByTitle([...unclaimed.values()])]
 }
 
-function partRefOf(part: Part): GleanMeetingPartRef {
-  return { externalId: part.id, versionKey: part.updatedAt.toISOString() }
+/**
+ * A summary that search does not find may be a placeholder. Once search finds it, it is known to be
+ * real, and it has to be read again though nothing in it changed.
+ */
+function versionKeyOf(part: Part, isSummary: boolean): string {
+  const updated = part.updatedAt.toISOString()
+  return isSummary && !part.listed ? `${updated} unlisted` : updated
 }
 
 function refOf({ summary, notes }: MeetingParts): GleanMeetingRef {
@@ -201,13 +239,16 @@ function refOf({ summary, notes }: MeetingParts): GleanMeetingRef {
     versionKey: [summary, notes]
       .filter(isDefined)
       .sort((a, b) => (a.id < b.id ? -1 : 1))
-      .map((part) => part.updatedAt.toISOString())
+      .map((part) => versionKeyOf(part, part === summary))
       .join('|'),
     title: main.title,
     sourceUrl: main.link,
     updatedAt,
     ownedByCaller: true,
-    parts: partsOf(summary && partRefOf(summary), notes && partRefOf(notes)),
+    parts: partsOf(
+      summary && { externalId: summary.id, versionKey: versionKeyOf(summary, true) },
+      notes && { externalId: notes.id, versionKey: versionKeyOf(notes, false) }
+    ),
   }
 }
 
@@ -218,36 +259,37 @@ function partsOf<T>(summary: T | undefined, notes: T | undefined): GleanMeetingP
 }
 
 export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
-  let recordings: Promise<Recording[]> | undefined
-
   /** The person's transcripts as search lists them, without the text it shows. */
-  const listRecordings = (): Promise<Recording[]> => {
-    recordings = searchAllOfGlean(mcp, {
+  const recordings = remember(async (): Promise<Recording[]> => {
+    const results = await searchAllOfGlean(mcp, {
       owner: 'me',
       filter: 'app:meetingnotes',
       sources: ['scribe', 'meetingnotes'],
     })
-      .then((results) =>
-        results.map(({ title, link, createdAt, updatedAt }) => ({
-          title,
-          link,
-          createdAt,
-          updatedAt,
-        }))
-      )
-      .catch((error: unknown) => {
-        recordings = undefined
-        throw error
-      })
-    return recordings
-  }
+    return results.map(({ title, link, createdAt, updatedAt }) => ({
+      title,
+      link,
+      createdAt,
+      updatedAt,
+    }))
+  })
+
+  /** The person's summaries and notes that search finds. */
+  const listedParts = remember(async (): Promise<Part[]> => {
+    const results = await searchAllOfGlean(mcp, {
+      app: 'artifacts',
+      owner: 'me',
+      filter: 'type:scribe',
+    })
+    return results.map(partOf)
+  })
 
   /**
    * Which parts each transcript has, and nothing in place of one that could not be read. The
    * transcript's text goes no further than this function.
    */
   const readTranscripts = async (): Promise<(Transcript | undefined)[]> => {
-    const listed = await listRecordings()
+    const listed = await recordings.refresh()
     const readBatch = async (batch: Recording[]) => {
       const { documents } = parseGleanAnswer(
         'read_document',
@@ -285,7 +327,16 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       const link = new URL(`/library/${id}`, transcript.link).href
       const { title } = transcript
       const createdAt = value?.[0].createdAt
-      return { id, title, link, createdAt, updatedAt, readsAsSummary: false }
+      return {
+        listed: false,
+        versions: value,
+        id,
+        title,
+        link,
+        createdAt,
+        updatedAt,
+        readsAsSummary: false,
+      }
     } catch (error) {
       if (error instanceof GleanGoneError) return undefined
       throw error
@@ -314,6 +365,41 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
       if (error instanceof GleanGoneError) return undefined
       throw error
     }
+  }
+
+  /**
+   * Whether a meeting has anything to import. One that search finds a part of does. One that it
+   * does not may be a placeholder and a page nobody wrote on, so those are read, notes first. A
+   * part that cannot be read counts, so that importing it says what is wrong.
+   */
+  const hasContent = async ({ summary, notes }: MeetingParts): Promise<boolean> => {
+    if (summary?.listed || notes?.listed) return true
+    for (const part of [notes, summary].filter(isDefined)) {
+      try {
+        const { value } = await unlessWithheld(() =>
+          readGleanArtifact(mcp, {
+            artifactId: part.id,
+            sourceUrl: part.link,
+            type: 'scribe',
+            versions: part.versions,
+          })
+        )
+        const text = value?.body
+        if (text === undefined) return true
+        if (!isBlank(text) && !(part === summary && isPlaceholder(text))) return true
+      } catch (error) {
+        if (error instanceof GleanUnreadableError) return true
+        if (!(error instanceof GleanGoneError)) throw error
+      }
+    }
+    return false
+  }
+
+  /** Whether a part of a meeting has text worth keeping in Sim. */
+  const isWritten = async ({ markdown, externalId }: GleanMeetingPart, isSummary: boolean) => {
+    if (isBlank(markdown)) return false
+    if (!isSummary || !isPlaceholder(markdown)) return true
+    return (await listedParts.get()).some(({ id }) => id === externalId)
   }
 
   /** The one calendar event with the meeting's title that was on when its first part was made. */
@@ -352,12 +438,7 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
      * with their own dates, so a page or a filter could hold one without the other.
      */
     async discover() {
-      const listed = await searchAllOfGlean(mcp, {
-        app: 'artifacts',
-        owner: 'me',
-        filter: 'type:scribe',
-      })
-      const found = listed.map(partOf)
+      const found = await listedParts.refresh()
       const foundIds = new Set(found.map(({ id }) => id))
       const read = await readTranscripts()
       const transcripts = read.filter(isDefined)
@@ -368,9 +449,12 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         findPart(transcript, id)
       )
       const parts = [...found, ...lookedUp.filter(isDefined)]
-      const ids = new Set(parts.map(({ id }) => id))
+      const meetings = groupIntoMeetings(parts, transcripts)
+      const worthReading = await mapWithConcurrency(meetings, LOOKUPS_AT_ONCE, hasContent)
+      const kept = meetings.filter((_meeting, index) => worthReading[index])
+      const ids = new Set(kept.flatMap(({ summary, notes }) => [summary?.id, notes?.id]))
       return {
-        refs: groupIntoMeetings(parts, transcripts).map(refOf),
+        refs: kept.map(refOf),
         hasMore: false,
         // What an unread transcript would have named must not be taken for gone from Glean.
         coverage: read.every(isDefined) ? 'full' : 'since',
@@ -390,16 +474,24 @@ export function createMeetingReader(mcp: GleanMcp): GleanReader<'meeting'> {
         !ref.parts.summary &&
         notes !== undefined &&
         SUMMARY_SECTION.test(notes.part.markdown) &&
-        !(await (recordings ?? listRecordings())).some(
+        !(await recordings.get()).some(
           (one) =>
             titleKey(one.title) === titleKey(ref.title) &&
             (!notes.createdAt || openedWithRecording(notes, one))
         )
-      // Glean keeps a notes page for every recording, written on or not.
-      const isBlank = summary !== undefined && notes?.part.markdown.trim() === ''
-      const parts = isSummary
-        ? partsOf(notes?.part, undefined)
-        : partsOf(summary?.part, isBlank ? undefined : notes?.part)
+      // A part is filed whole, as what it is, whoever wrote its latest version.
+      const [asSummary, asNotes] = isSummary
+        ? [notes?.part, undefined]
+        : [summary?.part, notes?.part]
+      const keptSummary = asSummary && (await isWritten(asSummary, true)) ? asSummary : undefined
+      const keptNotes = asNotes && (await isWritten(asNotes, false)) ? asNotes : undefined
+      const isEmpty = !keptSummary && !keptNotes
+      const parts = isEmpty
+        ? partsOf(
+            asSummary && { ...asSummary, markdown: '' },
+            asNotes && { ...asNotes, markdown: '' }
+          )
+        : partsOf(keptSummary, keptNotes)
       const madeAt = [summary?.createdAt, notes?.createdAt]
         .filter(isDefined)
         .sort((a, b) => a.getTime() - b.getTime())[0]

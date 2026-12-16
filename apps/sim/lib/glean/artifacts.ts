@@ -46,13 +46,13 @@ const versionsSchema = z.object({
     .min(1),
 })
 
-/** Not seen yet, only described by the tool itself, so each field is used only when it is there. */
 const versionSchema = z.object({
-  content: z.string().optional(),
+  artifactId: z.string(),
+  type: typeSchema.optional(),
   files: z.array(z.looseObject({ uri: z.string().optional() })).optional(),
-  artifactType: typeSchema.optional(),
-  docType: typeSchema.optional(),
 })
+
+type GleanArtifactVersion = z.infer<typeof versionsSchema>['versions'][number]
 
 export const gleanDocumentsSchema = z.object({
   documents: z.array(
@@ -73,6 +73,8 @@ export interface GleanArtifactLocation {
   sourceUrl?: string
   /** Its type, where the caller knows it. */
   type?: string
+  /** Its history, where the caller has read it. */
+  versions?: GleanArtifactVersion[]
 }
 
 interface GleanArtifactFacts {
@@ -155,6 +157,26 @@ export async function readGleanArtifactHistory(mcp: GleanMcp, artifactId: string
 }
 
 /**
+ * Reads one version: the text as it is, then a rule, then the fields. Text can hold rules of its
+ * own, so the last one counts, and what follows it has to be about this artifact.
+ */
+async function readVersion(mcp: GleanMcp, artifactId: string, version: number) {
+  const answer = await mcp.call('get_artifact_version', { artifact_id: artifactId, version })
+  const text = `\n${answer.text}`
+  const rule = text.lastIndexOf('\n---\n')
+  const content = rule === -1 ? undefined : text.slice(1, rule).replace(/\n$/, '')
+  const fields = parseGleanAnswer('get_artifact_version', versionSchema, {
+    ...answer,
+    text: text.slice(rule === -1 ? 1 : rule + '\n---\n'.length),
+  })
+  if (fields.artifactId !== artifactId) {
+    throw new GleanUnreadableError('unexpected_shape', 'get_artifact_version: artifactId')
+  }
+  const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
+  return { type: fields.type, content, uris, links: answer.links }
+}
+
+/**
  * Reads the latest version of an artifact in full, as text or as the file it is.
  *
  * `get_artifact_version` is the only tool that promises the whole text and the only way to a file.
@@ -168,19 +190,13 @@ export async function readGleanArtifact(
   if (!ARTIFACT_ID.test(artifactId)) {
     throw new GleanUnreadableError('unexpected_shape', 'search: link')
   }
-  const history = await unlessRefused(() => readGleanArtifactHistory(mcp, artifactId))
+  const history = location.versions
+    ? { value: location.versions }
+    : await unlessRefused(() => readGleanArtifactHistory(mcp, artifactId))
   const versions = history.value ?? []
   const latest = versions.at(-1)
   const current = latest
-    ? await unlessRefused(async () => {
-        const answer = await mcp.call('get_artifact_version', {
-          artifact_id: artifactId,
-          version: latest.version,
-        })
-        const fields = parseGleanAnswer('get_artifact_version', versionSchema, answer)
-        const uris = fileUrisOf(artifactId, answer, fields.files ?? [])
-        return { ...fields, uris, links: answer.links }
-      })
+    ? await unlessRefused(() => readVersion(mcp, artifactId, latest.version))
     : undefined
   const version = current?.value
 
@@ -189,7 +205,7 @@ export async function readGleanArtifact(
     createdAt: versions[0]?.createdAt,
     owner: ownerOf(versions[0]?.createdBy),
   })
-  const versionType = version?.artifactType ?? version?.docType ?? location.type
+  const versionType = version?.type ?? location.type
   const readPage = async () => {
     try {
       return await readDocument(mcp, location)

@@ -20,6 +20,8 @@ export interface FakeArtifact {
   text?: string
   files?: { id: string; name: string; mimeType: string; bytes: Buffer; size?: number }[]
   threads?: string
+  /** Its versions before the latest, oldest first. Its `created` is then the first one's. */
+  earlier?: { updated: string; text: string }[]
   deleted?: boolean
   /** Set for one that opens but that no search finds. */
   unlisted?: boolean
@@ -224,31 +226,50 @@ export class FakeGlean {
     }
     const artifact = this.artifacts.find(({ id, deleted }) => id === args.artifact_id && !deleted)
     if (!artifact) return toolFailure('Artifact not found')
+    const { earlier = [], created, updated, text } = artifact
+    const versions = [
+      ...earlier.map((version, index) => ({
+        ...version,
+        created: index === 0 ? created : version.updated,
+      })),
+      { created: earlier.length === 0 ? created : updated, updated, text },
+    ]
     switch (name) {
       case 'list_artifact_versions':
         return toolText(
           [
             `artifactId: ${artifact.id}`,
-            'versions[1]:',
-            `  - contentSize: ${artifact.text?.length ?? 0}`,
-            `    createdAt: ${quote(artifact.created)}`,
-            `    updatedAt: ${quote(artifact.updated)}`,
-            '    createdBy:',
-            `      email: ${(artifact.mine ?? artifact.owner === ME.name) ? ME.email : 'kim@acme.example'}`,
-            `      name: ${artifact.owner}`,
-            '    version: 3',
+            `versions[${versions.length}]:`,
+            ...versions.flatMap(({ created, updated, text }, index) => [
+              `  - contentSize: ${text?.length ?? 0}`,
+              `    createdAt: ${quote(created)}`,
+              `    updatedAt: ${quote(updated)}`,
+              '    createdBy:',
+              `      email: ${(artifact.mine ?? artifact.owner === ME.name) ? ME.email : 'kim@acme.example'}`,
+              `      name: ${artifact.owner}`,
+              `    version: ${index + 1}`,
+            ]),
           ].join('\n')
         )
       case 'get_artifact_version': {
         const files = artifact.files ?? []
         return toolText(
           [
+            // The text as it is, then a rule, then the fields.
+            ...(artifact.text === undefined
+              ? []
+              : [`${versions[Number(args.version) - 1].text}\n`, '---']),
             `artifactId: ${artifact.id}`,
-            ...(artifact.text === undefined ? [] : [`content: ${quote(artifact.text)}`]),
+            `createdAt: ${quote(created)}`,
             `files[${files.length}]:`,
             ...files.map(
               ({ id }) => `  - uri: ${quote(`glean://artifact/${artifact.id}/file/${id}`)}`
             ),
+            `name: ${artifact.title}`,
+            `revision: v${args.version}.0`,
+            `type: ${artifact.type.toUpperCase()}`,
+            `updatedAt: ${quote(updated)}`,
+            `version: ${args.version}`,
           ].join('\n'),
           files.map((file) => ({
             type: 'resource_link',

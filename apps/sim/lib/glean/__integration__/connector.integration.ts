@@ -505,6 +505,99 @@ describe('meetings', () => {
     expect(result).not.toHaveProperty('item.parts.notes.markdown')
   })
 
+  /** What stands in for a summary Glean had nothing to write from, in words of this test's own. */
+  const placeholder = (text = 'This one was too short to sum up.\n\n* Talk more\n* Try again') => ({
+    ...summaryPart(),
+    text,
+    unlisted: true,
+  })
+
+  it('imports the notes alone while the summary is a placeholder, and the summary once it is real', async () => {
+    const notes = { ...notesPart(), unlisted: true, pageless: true }
+    glean.artifacts = [placeholder(), notes]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    const session = openSession()
+    const [before] = (await session.discover('meeting', {})).refs
+
+    for (const reader of [session, openSession()]) {
+      const result = await reader.read(before)
+      expect(result).toMatchObject({
+        status: 'ok',
+        item: { parts: { notes: { markdown: 'Ask Kim about paint' } } },
+      })
+      expect(result).not.toHaveProperty('item.parts.summary.markdown')
+    }
+
+    glean.artifacts = [{ ...placeholder(SUMMARY_TEXT), updated: '2026-03-03T09:00:00Z' }, notes]
+    const [after] = (await openSession().discover('meeting', {})).refs
+    expect(after.externalId).toBe(before.externalId)
+    expect(after.versionKey).not.toBe(before.versionKey)
+    expect(await openSession().read(after)).toMatchObject({
+      status: 'ok',
+      item: { parts: { summary: { markdown: SUMMARY_TEXT }, notes: {} } },
+    })
+  })
+
+  it('counts a meeting with nothing but a placeholder and a blank page as not importable', async () => {
+    glean.artifacts = [
+      placeholder('Reworded: there was not enough here.'),
+      { ...notesPart(), text: '\n', unlisted: true, pageless: true },
+    ]
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+
+    expect(await openSession().discover('meeting', {})).toMatchObject({
+      refs: [],
+      notImportable: 1,
+      coverage: 'full',
+    })
+  })
+
+  it('takes a short plain summary for a placeholder only until search lists it', async () => {
+    const notes = { ...notesPart(), unlisted: true }
+    glean.transcripts = [transcript([SUMMARY, NOTES])]
+    glean.artifacts = [placeholder('Blue it is.'), notes]
+    const [before] = (await openSession().discover('meeting', {})).refs
+    glean.artifacts = [{ ...placeholder('Blue it is.'), unlisted: false }, notes]
+    const [after] = (await openSession().discover('meeting', {})).refs
+
+    expect(after.versionKey).not.toBe(before.versionKey)
+    expect(await openSession().read(after)).toMatchObject({
+      item: { parts: { summary: { markdown: 'Blue it is.' } } },
+    })
+  })
+
+  it('sees a new version of notes that search does not list, and reads that one', async () => {
+    const first = { ...notesPart(), unlisted: true, pageless: true }
+    glean.artifacts = [first]
+    glean.transcripts = [transcript([NOTES])]
+    const [before] = (await openSession().discover('meeting', {})).refs
+    expect(await openSession().read(before)).toMatchObject({
+      item: { parts: { notes: { markdown: 'Ask Kim about paint' } } },
+    })
+
+    const updated = '2026-03-02T10:31:00Z'
+    const text = '# Paint\n\n---\n\nKim said yes'
+    glean.artifacts = [
+      {
+        ...first,
+        updated,
+        text,
+        earlier: [{ updated: first.updated, text: 'Ask Kim about paint' }],
+      },
+    ]
+    const [after] = (await openSession().discover('meeting', {})).refs
+    expect(after.externalId).toBe(before.externalId)
+    expect(after.versionKey).not.toBe(before.versionKey)
+    const result = await openSession().read(after)
+    expect(result).toMatchObject({
+      status: 'ok',
+      item: {
+        parts: { notes: { externalId: NOTES, markdown: text } },
+        createdAt: new Date('2026-03-02T10:00:00Z'),
+      },
+    })
+  })
+
   it('joins a summary written a moment before its transcript was last touched', async () => {
     glean.artifacts = [notesPart(), scribe(SUMMARY, '2026-03-02T10:30:08Z', 'Blue it is')]
     glean.transcripts = [transcript([SUMMARY, NOTES])]
@@ -958,7 +1051,7 @@ describe('documents', () => {
 
     glean.overrides.set('get_artifact_version', () => ({
       content: [
-        { type: 'text', text: `content: ""\nfiles[0]:` },
+        { type: 'text', text: `\n\n---\nartifactId: ${id('1')}\ntype: SPREADSHEET` },
         { type: 'resource_link', uri: `glean://artifact/${id('1')}/file/f1`, name: 'a' },
       ],
     }))
