@@ -3557,6 +3557,13 @@
       "when": 1797370777553,
       "tag": "0508_access_request_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1797379879443,
+      "tag": "0509_compact_permission_readers",
+      "breakpoints": true
     }
   ]
 }
