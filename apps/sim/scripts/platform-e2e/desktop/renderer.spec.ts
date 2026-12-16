@@ -145,7 +145,7 @@ test('the actual desktop renderer shares product routes, reserves native chrome 
     await memberPage.getByRole('link', { name: /^Gmail / }).click()
     await memberPage
       .getByRole('region', { name: 'Connected credentials', exact: true })
-      .getByRole('button', { name: /^emir@sim.ai / })
+      .getByRole('link', { name: /^emir@sim.ai / })
       .click()
     await memberPage.getByRole('tab', { name: 'Permissions', exact: true }).click()
     const send = memberPage.getByRole('group', { name: 'Gmail Send permission' })

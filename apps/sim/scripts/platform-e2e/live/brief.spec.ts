@@ -323,7 +323,7 @@ test.describe('Sidebar (L103–250)', () => {
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36',
     })
 
-    test('L205–209: Help offers Download apps and Documentation, and macOS wears the Sim logo', async ({
+    test('L205–209: Help offers Download apps and Documentation, and macOS wears its platform mark', async ({
       page,
     }) => {
       await open(page, liveRoute('/home'))
@@ -331,9 +331,8 @@ test.describe('Sidebar (L103–250)', () => {
       await expectMenu(page, 'Help', ['Download apps', 'Documentation'])
       await page.getByRole('menuitem', { name: 'Download apps' }).hover()
       const mac = page.getByRole('menuitem', { name: 'Sim for macOS' })
-      const logo = await box(mac.locator('svg').first())
-      expect(logo.width).toBeGreaterThan(logo.height)
-      near(logo.height, await token(page, '--size-icon'), 'logo height')
+      const mark = await box(mac.locator('svg').first())
+      near(mark.height, await token(page, '--size-icon'), 'mark height')
     })
   })
 

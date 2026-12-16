@@ -193,5 +193,7 @@ export function useFixtureChatRuntime(
     approvals: { outstanding: [], submitted: [], rememberable: true },
     registerApproval: () => () => {},
     decideTools: async () => 'ok',
+    /** The fixture keeps no feedback; rating only opens and closes its dialog. */
+    rate: async () => {},
   }
 }

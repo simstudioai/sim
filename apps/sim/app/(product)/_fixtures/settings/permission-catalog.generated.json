@@ -105,7 +105,7 @@
     {
       "type": "enrichment",
       "name": "Data Enrichment",
-      "description": "Enrich data with a Sim enrichment",
+      "description": "Look up work emails, phone numbers, and company data",
       "category": "blocks",
       "hidden": false,
       "sourceWorkspaceName": null,

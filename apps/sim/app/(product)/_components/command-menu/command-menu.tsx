@@ -113,7 +113,22 @@ export function CommandMenu({
               value: `${COMMAND_PREFIX}${item.id}`,
             })),
           },
-          { items: destinations },
+          {
+            /** Settings is no sidebar destination (L199), but the palette reaches it after Home. */
+            items: destinations.flatMap((item) =>
+              item.id === 'home'
+                ? [
+                    item,
+                    {
+                      id: 'settings',
+                      label: 'Settings',
+                      icon: 'I116' as const,
+                      value: surfaceHref(scope, '/settings'),
+                    },
+                  ]
+                : [item]
+            ),
+          },
           {
             label: 'Workspaces',
             items: workspaces.map((item) => ({

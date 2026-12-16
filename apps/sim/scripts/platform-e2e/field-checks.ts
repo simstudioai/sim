@@ -16,7 +16,7 @@ export async function checkCredentialFields(
   await waitUntilHydrated(page)
   await page
     .getByRole('region', { name: 'Connected credentials', exact: true })
-    .getByRole('button', { name: /^emir@sim.ai / })
+    .getByRole('link', { name: /^emir@sim.ai / })
     .click()
   const field = page.getByRole('textbox', { name: 'Credential ID', exact: true })
   await expect(field).toHaveAttribute('readonly', '')

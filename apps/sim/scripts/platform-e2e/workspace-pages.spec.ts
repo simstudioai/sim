@@ -235,12 +235,12 @@ test('trace rows share one disclosure-to-name gap and hang guides under open par
 
 test('logs filter from the table bar, filters before sorting, with no search', async ({ page }) => {
   await page.goto(fixtureUrl('/workspace/it/logs?state=full'))
-  await expect(main(page).getByRole('button', { name: /Status/ })).toBeVisible()
+  await expect(main(page).getByRole('button', { name: /^Filter runs/ })).toBeVisible()
   // Logs is the workspace's data table without its search (docs/platform-brief.md L598–602), and its
-  // bar runs from filters to sorting (L586).
+  // bar runs from the filter menu to sorting (L586).
   await expect(main(page).getByRole('searchbox')).toHaveCount(0)
   const order = await Promise.all(
-    ['Status', 'Trigger', 'Workflow', 'Period', 'Sort runs'].map(async (label) => {
+    ['Filter runs', 'Sort runs'].map(async (label) => {
       const control = await main(page).locator(`[aria-label^="${label}"]`).first().boundingBox()
       if (!control) throw new Error(`Control geometry is unavailable: ${label}`)
       return control.x

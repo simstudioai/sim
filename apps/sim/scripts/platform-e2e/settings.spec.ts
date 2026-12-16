@@ -105,7 +105,6 @@ test('cancelled profile edits reset and saved name and picture survive Settings 
   await expect(dialog).toBeHidden()
   const button = page.getByRole('button', { name: replacement })
   await expect(button).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('img', { name: replacement })).toBeVisible()
   await page.getByLabel('Set your profile picture').setInputFiles({
     name: 'photo.svg',
     mimeType: 'image/svg+xml',

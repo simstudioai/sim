@@ -36,12 +36,16 @@ test('a notice stays actionable while hovered and can be reopened after its feed
     probe.remove()
     return shadow
   })
-  // A notice card adds no elevation of its own: it is as flat as the dashboard it sits over, and the
-  // stack's surface carries the popover's.
-  const flatShadow = await page
-    .getByRole('region', { name: 'Home dashboard' })
-    .evaluate((region) => getComputedStyle(region).boxShadow)
-  expect(flatShadow).not.toBe(outlineShadow)
+  // A notice is a popup card: it wears the menu elevation, not a control's outline ring.
+  const menuShadow = await page.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.dataset.elevation = 'menu'
+    document.querySelector('[data-emcn]')?.append(probe)
+    const shadow = getComputedStyle(probe).boxShadow
+    probe.remove()
+    return shadow
+  })
+  expect(menuShadow).not.toBe(outlineShadow)
   await page.clock.install()
   await page.getByRole('button', { name: 'Customize Home' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Email', exact: true }).click()
@@ -51,7 +55,7 @@ test('a notice stays actionable while hovered and can be reopened after its feed
   await undo.hover()
   await page.clock.fastForward(5000)
   await expect(undo).toBeVisible()
-  await expect(tray.getByRole('article')).toHaveCSS('box-shadow', flatShadow)
+  await expect(tray.getByRole('article')).toHaveCSS('box-shadow', menuShadow)
   await page.getByRole('heading', { name: 'Tasks run' }).hover()
   await page.clock.fastForward(5000)
   await expect(undo).toBeHidden()
@@ -64,10 +68,8 @@ test('a notice stays actionable while hovered and can be reopened after its feed
   const viewport = tray.locator('[data-scroll-axis="vertical"]')
   await expect(viewport).toHaveAttribute('data-edges', 'end')
   for (const card of await tray.getByRole('article').all()) {
-    await expect(card).toHaveCSS('box-shadow', flatShadow)
+    await expect(card).toHaveCSS('box-shadow', menuShadow)
   }
-  const surface = viewport.locator('..')
-  await expect(surface).toHaveCSS('box-shadow', outlineShadow)
 
   // Sample just below the scrolling edge, where the shadow falls on the page.
   const clip = await viewport.evaluate((element) => {

@@ -60,7 +60,7 @@ test('a chat panel preserves its file, tabs and focus across resize, collapse an
   // On the web a new tab goes straight to the workspace list, and a workspace to its pages (L553–559).
   await panel.getByRole('button', { name: 'New panel tab' }).click()
   await panel
-    .getByRole('list', { name: 'Workspaces' })
+    .getByRole('region', { name: 'Workspaces', exact: true })
     .getByRole('button', { name: 'Workspace', exact: true })
     .click()
   await panel.getByRole('link', { name: 'Logs', exact: true }).click()

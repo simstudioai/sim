@@ -6,6 +6,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { SettingsLeaveGuard } from '@/app/(product)/_components/session-state/settings-leave-guard'
 import type { FixtureConnect } from '@/app/(product)/_fixtures/types'
 import { surfaceHref } from '@/app/(product)/_lib/data/organization-model'
+import type { IntegrationCatalogEntry } from '@/app/(product)/_lib/integrations/catalog-model'
 import type { AppSummary } from '@/app/(product)/_lib/integrations/connect-model'
 import { connectHref } from '@/app/(product)/_lib/integrations/connect-navigation'
 import {
@@ -21,29 +22,32 @@ import {
   ConnectPage as PageFrame,
 } from '@/app/(product)/o/[organizationId]/connect/_components/connect-page/connect-page'
 import { CredentialDetail } from '@/app/(product)/o/[organizationId]/connect/_components/credential-detail/credential-detail'
+import { IntegrationTemplates } from '@/app/(product)/o/[organizationId]/connect/_components/integration-templates/integration-templates'
 import { LiveIntegrationDetails } from '@/app/(product)/o/[organizationId]/connect/_components/live-integration-details/live-integration-details'
 
 interface ConnectPageProps {
   data: FixtureConnect
   section?: string
+  /** The app's agent templates, which only draft on Home, so they are offered here too. */
+  templates?: IntegrationCatalogEntry['templates']
 }
 
 /**
  * Example Connect data through the live components: the directory's Apps and Credentials, and an
- * app's page with its credentials, which open read-only. Nothing here writes, so no Connect,
- * rename, sharing or disconnect is offered.
+ * app's page with its credentials, which open read-only, and its agent templates. Nothing here
+ * writes, so no Connect, rename, sharing or disconnect is offered.
  */
-export function ConnectPage({ data, section }: ConnectPageProps) {
+export function ConnectPage({ data, section, templates }: ConnectPageProps) {
   return (
     <NuqsAdapter>
       {/* The live shell mounts this dialog for every page; a fixture build's shell does not. */}
       <SettingsLeaveGuard />
-      <ConnectContent data={data} section={section} />
+      <ConnectContent data={data} section={section} templates={templates} />
     </NuqsAdapter>
   )
 }
 
-function ConnectContent({ data, section }: ConnectPageProps) {
+function ConnectContent({ data, section, templates }: ConnectPageProps) {
   const search = useSearchParams()
   const scope = useSurfaceScope()
   const [{ credential: accountId }] = useQueryStates(credentialParams)
@@ -74,6 +78,9 @@ function ConnectContent({ data, section }: ConnectPageProps) {
               viewer={data.viewer}
             />
           )}
+          capabilities={
+            templates && <IntegrationTemplates providerId={app.providerId} templates={templates} />
+          }
         />
       </PageFrame>
     )

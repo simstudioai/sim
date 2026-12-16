@@ -17,10 +17,10 @@ function paint(control: Locator) {
       brush.fillStyle = value
       return brush.fillStyle
     }
-    const mutedInk = css.getPropertyValue('--color-text-muted').trim()
-    if (!mutedInk) throw new Error('The registry muted ink is not defined here')
+    const iconInk = css.getPropertyValue('--color-icon').trim()
+    if (!iconInk) throw new Error('The registry icon ink is not defined here')
     return {
-      muted: normalized(css.stroke) === normalized(mutedInk),
+      iconInk: normalized(css.stroke) === normalized(iconInk),
       stroke: css.stroke,
       width: Number.parseFloat(css.strokeWidth) * scale,
       surface: getComputedStyle(element).backgroundColor,
@@ -45,10 +45,10 @@ test('quiet actions and menu rows share one icon ink and stroke, and hover fills
     const docs = page.getByRole('menuitem', { name: 'Documentation' })
     const row = await paint(docs)
     expect(row.stroke).toBe(quiet.stroke)
-    // Every interface icon takes the one muted ink placeholders use (L293), and a menu row is a
-    // default button (L295): its hover fills the row and leaves the icon's ink as it was.
-    expect(quiet.muted).toBe(true)
-    expect(row.muted).toBe(true)
+    // Every interface icon takes the one icon ink, a step lighter than muted text (L293), and a menu
+    // row is a default button (L295): its hover fills the row and leaves the icon's ink as it was.
+    expect(quiet.iconInk).toBe(true)
+    expect(row.iconInk).toBe(true)
     await docs.hover()
     const active = await paint(docs)
     expect(active.stroke).toBe(row.stroke)

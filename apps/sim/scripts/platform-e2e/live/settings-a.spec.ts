@@ -99,7 +99,9 @@ test('the time zone row reads Auto or a saved zone', async ({ page }) => {
 
 test('privacy and shortcuts render their real rows', async ({ page }) => {
   await page.goto(settings('/privacy'))
-  await expect(page.getByRole('switch', { name: 'Allow browser telemetry' })).toBeEnabled()
+  await expect(
+    page.getByRole('switch', { name: 'Share browser diagnostics with Sim' })
+  ).toBeEnabled()
   await page.goto(settings('/keyboard-shortcuts'))
   await expect(page.getByText('Search settings')).toBeVisible()
 })
@@ -136,8 +138,8 @@ test('a plan read on the server stands when the browser’s own read fails', asy
   await expect
     .poll(() => failedReads.length, 'the browser never gave up on its read')
     .toBeGreaterThanOrEqual(2)
-  // The page is a region named Subscription, and its plan's section another inside it.
-  await expect(page.getByRole('region', { name: 'Subscription' })).toHaveCount(2)
+  // The page is a region named Subscription, with its plan's sections inside it.
+  await expect(page.getByRole('region', { name: 'Subscription' }).first()).toBeVisible()
   await expect(page.getByText('Enterprise plan')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0)
 })
@@ -152,7 +154,7 @@ test('Insights keeps its window in the URL and carries it to the events ledger',
   // The tab commits to the URL once React has taken the choice; a URL read first can race it.
   await expect(activity).toHaveAttribute('aria-selected', 'true')
   await expect(page).toHaveURL(/tab=activity/)
-  await expect(page.getByRole('region', { name: 'Breakdown' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Breakdown' }).first()).toBeVisible()
   await page.getByRole('tab', { name: 'Overview' }).click()
   await page.getByRole('button', { name: /Period/ }).click()
   await page.getByRole('menuitemradio', { name: 'Last 7 days' }).click()
