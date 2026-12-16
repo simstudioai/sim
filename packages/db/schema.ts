@@ -8782,9 +8782,20 @@ export const knowledgeConnector = pgTable(
      * alongside standalone documents, since the workspace ledger already includes it.
      */
     detachReservedBytes: bigint('detach_reserved_bytes', { mode: 'number' }).notNull().default(0),
+    /**
+     * Set with `detached_at` when the organization's retention policy keeps a disconnected
+     * connector restorable. Until then its documents stay attached but hidden from every read;
+     * a restore clears both, and once it passes the documents are deleted with the connector.
+     */
+    restorableUntil: timestamp('restorable_until', { precision: 3 }),
   },
   (table) => ({
     knowledgeBaseIdIdx: index('kc_knowledge_base_id_idx').on(table.knowledgeBaseId),
+    /** The expiry sweep's due scan; partial so connectors that are not restorable cost nothing. */
+    restorableUntilPartialIdx: index('kc_restorable_until_partial_idx')
+      .on(table.restorableUntil)
+      .where(sql`${table.restorableUntil} IS NOT NULL`)
+      .concurrently(),
     statusNextSyncIdx: index('kc_status_next_sync_idx').on(table.status, table.nextSyncAt),
     archivedAtPartialIdx: index('kc_archived_at_partial_idx')
       .on(table.archivedAt)
