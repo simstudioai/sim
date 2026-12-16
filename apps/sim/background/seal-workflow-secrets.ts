@@ -1,6 +1,11 @@
 import { resolveDbUrl } from '@sim/db'
 import { readEncryptionKey } from '@sim/db/sealed-text'
-import { isSealingTarget, runSealingTarget, type SealingTarget } from '@sim/db/sealing-targets'
+import {
+  isSealingTarget,
+  runSealingTarget,
+  type SealingTarget,
+  sealingRefusal,
+} from '@sim/db/sealing-targets'
 import { createLogger } from '@sim/logger'
 import { sealingKeyId } from '@sim/security/encryption'
 import { task } from '@trigger.dev/sdk'
@@ -164,6 +169,17 @@ export async function runSealWorkflowSecrets(
   const passes =
     target === 'all' ? ALL_TARGETS.slice(ALL_TARGETS.indexOf(from ?? ALL_TARGETS[0])) : [target]
   const firstPass = passes[0]
+  /** A pass refused mid-way would fail the run after earlier passes wrote: refuse up front. */
+  if (!dryRun) {
+    for (const pass of passes) {
+      const refused = pass === WEBHOOK_FINGERPRINTS ? null : sealingRefusal(pass, mode)
+      if (refused) {
+        throw new Error(
+          `Refusing to ${mode} ${pass}: ${refused}. Start after it with "from", or fix the setting`
+        )
+      }
+    }
+  }
   const deadline = Date.now() + RUN_BUDGET_MS
   const result: SealWorkflowSecretsResult = { keyId, done: true, passes: [] }
   logger.info('Workflow secret sealing started', { target, mode, dryRun, keyId, from, afterId })

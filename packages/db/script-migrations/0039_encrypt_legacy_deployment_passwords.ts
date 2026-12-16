@@ -1,6 +1,7 @@
 import { type ScriptMigration, ScriptMigrationDeferred } from '@sim/db/script-migrations/types'
+import { readEncryptionKeyOrNull, UNUSABLE_KEY_REASON } from '@sim/db/sealed-text'
 import { createLogger } from '@sim/logger'
-import { decrypt, encrypt, isHexEncryptionKey } from '@sim/security/encryption'
+import { decrypt, encrypt } from '@sim/security/encryption'
 import { isPostgresBatchTimeout } from '@sim/utils/errors'
 import type { Sql } from 'postgres'
 
@@ -112,11 +113,8 @@ export async function encryptLegacyPasswords(
 export const encryptLegacyDeploymentPasswordsMigration: ScriptMigration = {
   name: '0039_encrypt_legacy_deployment_passwords',
   async up(sql) {
-    const hex = process.env.ENCRYPTION_KEY
-    if (!isHexEncryptionKey(hex)) {
-      throw new ScriptMigrationDeferred('ENCRYPTION_KEY is not a 64-character hex key')
-    }
-    const key = Buffer.from(hex, 'hex')
+    const key = readEncryptionKeyOrNull()
+    if (!key) throw new ScriptMigrationDeferred(UNUSABLE_KEY_REASON)
     for (const table of PASSWORD_TABLES) {
       let result: PasswordEncryptionResult
       try {

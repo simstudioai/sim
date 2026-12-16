@@ -60,7 +60,7 @@ export interface SealingTargetResult {
 }
 
 /** Why `mode` cannot run on `target` in this process, or null when it can. */
-function refusal(target: SealingTarget, mode: 'seal' | 'unseal'): string | null {
+export function sealingRefusal(target: SealingTarget, mode: 'seal' | 'unseal'): string | null {
   if (target === 'deployment_passwords') {
     return mode === 'unseal' ? 'deployment passwords have no unseal mode' : null
   }
@@ -91,7 +91,7 @@ export async function runSealingTarget(
       `ENCRYPTION_KEY has key id ${keyId}, not the expected ${expectedKeyId ?? '(none)'}`
     )
   }
-  const refused = refusal(target, mode)
+  const refused = sealingRefusal(target, mode)
   if (refused && (!dryRun || mode === 'unseal')) {
     throw new Error(`Refusing to ${mode} ${target}: ${refused}`)
   }

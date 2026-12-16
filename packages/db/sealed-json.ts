@@ -154,7 +154,7 @@ function writeSealingKey(): Buffer | null {
 
 /**
  * Logs once per process whether writes seal workflow secrets, why not, and the key id (never the
- * key). An unusable key is a warning: writes stay as given and sealed values will not open.
+ * key). An unusable key is a warning whatever the flag says: sealed values will not open.
  */
 export function reportWorkflowSecretSealing(): void {
   if (reportedSealing) return
@@ -162,8 +162,10 @@ export function reportWorkflowSecretSealing(): void {
   const reason = workflowSecretSealingDisabledReason()
   const key = readEncryptionKeyOrNull()
   const message = `Workflow secret sealing: ${reason ? `disabled (${reason})` : 'enabled'}`
-  if (reason === UNUSABLE_KEY_REASON) {
-    reportLogger.warn(`${message}; sealed values will not open`, { keyId: null })
+  if (!key) {
+    reportLogger.warn(`${message}; ${UNUSABLE_KEY_REASON}, so sealed values will not open`, {
+      keyId: null,
+    })
     return
   }
   reportLogger.info(message, { keyId: key ? sealingKeyId(key) : null })
