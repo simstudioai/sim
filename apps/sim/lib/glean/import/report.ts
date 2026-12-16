@@ -1,9 +1,9 @@
 import { db } from '@sim/db'
 import {
   folder,
-  type GleanImportChoiceMode,
-  type GleanImportObjectType,
-  gleanImportItem,
+  type SourceImportChoiceMode,
+  type SourceImportObjectType,
+  sourceImportItem,
 } from '@sim/db/schema'
 import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
 import {
@@ -23,8 +23,6 @@ import {
 } from '@/lib/glean/import/ledger'
 import { type GleanSectionCounts, readDiscoveryState } from '@/lib/glean/import/progress'
 import { readImport } from '@/lib/glean/import/runs'
-import { reportKeptUntil } from '@/lib/glean/import/schedule'
-import { readSettings } from '@/lib/glean/import/settings'
 import { readModes, tickedWithSection } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 import { checkWorkspaceAccess } from '@/lib/workspaces/permissions/utils'
@@ -35,7 +33,7 @@ type GleanLeftToDo = 'share_again' | 'rename_link' | 'rebuild_agent'
 export interface GleanReport {
   sections: (GleanSectionCounts & {
     section: GleanImportSection
-    mode: GleanImportChoiceMode
+    mode: SourceImportChoiceMode
     tickable: number
     tickableSelected: number
     importedSelected: number
@@ -44,7 +42,7 @@ export interface GleanReport {
     keptSimEdit: number
     separateCopies: number
     destination: {
-      type: GleanImportObjectType
+      type: SourceImportObjectType
       id: string | null
       workspaceId: string | null
     } | null
@@ -52,7 +50,6 @@ export interface GleanReport {
   })[]
   whatsLeft: { action: GleanLeftToDo; count: number }[]
   lastRunCompletedAt: Date | null
-  availableUntil: Date | null
 }
 
 /** The workspace of each folder that is still there, where the person can open it. */
@@ -75,58 +72,57 @@ async function openableFolders(
 
 /**
  * What Sim found in a person's Glean and what became of it, counted from the items. It needs no
- * sign-in, so it can be read after Glean has shut off.
+ * sign-in, so it can be read while the import is off and after the person's Glean is gone.
  */
 export async function readReport(person: GleanImportPerson): Promise<GleanReport> {
-  const [row, settings] = await Promise.all([
-    readImport(person),
-    readSettings(person.organizationId),
-  ])
-  const availableUntil = settings && reportKeptUntil(settings.shutoffAt)
-  if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null, availableUntil }
+  const row = await readImport(person)
+  if (!row) return { sections: [], whatsLeft: [], lastRunCompletedAt: null }
 
-  const inImport = eq(gleanImportItem.importId, row.id)
+  const inImport = eq(sourceImportItem.importId, row.id)
   const [counts, noted, modeOf, workspaceOf] = await Promise.all([
     db
       .select({
-        section: gleanImportItem.section,
+        section: sourceImportItem.section,
         found: sql<number>`count(*)::int`,
-        selected: tally(gleanImportItem.selected),
+        selected: tally(sourceImportItem.selected),
         imported: tally(itemHasObject),
-        skipped: tally(eq(gleanImportItem.status, 'skipped')),
+        skipped: tally(eq(sourceImportItem.status, 'skipped')),
         waiting: tally(itemWaiting),
         failed: tally(itemFailed),
         tickable: tally(tickedWithSection()),
-        tickableSelected: tally(and(gleanImportItem.selected, tickedWithSection())),
-        importedSelected: tally(and(gleanImportItem.selected, itemHasObject)),
+        tickableSelected: tally(and(sourceImportItem.selected, tickedWithSection())),
+        importedSelected: tally(and(sourceImportItem.selected, itemHasObject)),
         retryable: tally(itemRetryable),
         notSynced: tally(
           and(
-            gleanImportItem.selected,
-            eq(gleanImportItem.status, 'found'),
-            isNull(gleanImportItem.goneAt)
+            sourceImportItem.selected,
+            eq(sourceImportItem.status, 'found'),
+            isNull(sourceImportItem.goneAt)
           )
         ),
         keptSimEdit: tally(itemKeptSimEdit),
-        separateCopies: tally(and(itemKeptSimEdit, isNotNull(gleanImportItem.conflictObjectId))),
+        separateCopies: tally(and(itemKeptSimEdit, isNotNull(sourceImportItem.conflictObjectId))),
         shareable: tally(
-          and(eq(gleanImportItem.status, 'imported'), gleanImportItem.ownedByCaller)
+          and(eq(sourceImportItem.status, 'imported'), sourceImportItem.ownedByCaller)
         ),
-        nameConflicts: tally(eq(gleanImportItem.reason, 'name_conflict')),
+        nameConflicts: tally(eq(sourceImportItem.reason, 'name_conflict')),
       })
-      .from(gleanImportItem)
+      .from(sourceImportItem)
       .where(inImport)
-      .groupBy(gleanImportItem.section),
+      .groupBy(sourceImportItem.section),
     db
       .select({
-        section: gleanImportItem.section,
+        section: sourceImportItem.section,
         note: sql<string>`note.value`,
         count: sql<number>`count(*)::int`,
       })
-      .from(gleanImportItem)
-      .innerJoin(sql`jsonb_array_elements_text(${gleanImportItem.notes}) AS note(value)`, sql`true`)
+      .from(sourceImportItem)
+      .innerJoin(
+        sql`jsonb_array_elements_text(${sourceImportItem.notes}) AS note(value)`,
+        sql`true`
+      )
       .where(and(inImport, itemHasObject))
-      .groupBy(gleanImportItem.section, sql`note.value`),
+      .groupBy(sourceImportItem.section, sql`note.value`),
     readModes(db, row.id),
     openableFolders(person, Object.values(row.destinations)),
   ])
@@ -176,6 +172,5 @@ export async function readReport(person: GleanImportPerson): Promise<GleanReport
     sections,
     whatsLeft: whatsLeft.filter(({ count }) => count > 0),
     lastRunCompletedAt: row.lastRunCompletedAt,
-    availableUntil,
   }
 }

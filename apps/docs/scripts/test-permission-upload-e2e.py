@@ -108,6 +108,9 @@ class ImportFixture(BaseHTTPRequestHandler):
                 if state["scenario"] == "padded-headers":
                     rows = [[cell.strip() for cell in row] for row in rows]
                 header = ["user_id", "email"] if expected_field == "userMapping" else ["project_path", "user_id"]
+                if state["scenario"] in ("compact", "pack-pairs") and expected_field == "projectPermissions":
+                    header = ["project_path", "user_ids"]
+                    assert state["manifest"][expected_field]["format"] == "project-readers"
                 assert rows[0] == header and 1 <= len(rows) - 1 <= 5000
                 state["parts"][number] = payload
                 state["rows"][expected_field].extend(rows[1:])
@@ -158,7 +161,7 @@ def run():
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
             try:
-                for scenario in ("parts", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable", "create-throttled",
+                for scenario in ("parts", "compact", "pack-pairs", "split-project", "malformed-pair", "record-bound", "padded-headers", "retry", "validation-error", "conflict", "redirect", "create-unavailable", "create-throttled",
                                  "malformed", "invalid-utf8", "empty", "too-many-users"):
                     started = time.monotonic()
                     state = {"scenario": scenario, "requests": [], "creates": 0, "completes": 0,
@@ -172,6 +175,19 @@ def run():
                         writer = csv.writer(handle, quoting=csv.QUOTE_ALL)
                         writer.writerow(["project_path", "user_id"])
                         writer.writerows(expected)
+                    if scenario == "compact":
+                        expected = [[f"team/repo-{i}", " ".join(map(str, range(1, 4001)))] for i in range(65)]
+                        with grants.open("w", newline="") as handle:
+                            writer = csv.writer(handle)
+                            writer.writerow(["project_path", "user_ids"])
+                            writer.writerows(expected)
+                    elif scenario == "split-project":
+                        grants.write_text("team/a,1\nteam/b,1\nteam/a,2\n")
+                    elif scenario == "malformed-pair":
+                        grants.write_text("team/a,1 2\n")
+                    elif scenario == "pack-pairs":
+                        grants.write_text("project_path,user_id\nteam/a,1\nteam/a,2\nteam/b,1\n")
+                        expected = [["team/a", "1 2"], ["team/b", "1"]]
                     if scenario == "malformed":
                         grants.write_text('project_path,user_id\n"unclosed,1\n')
                     elif scenario == "invalid-utf8":
@@ -188,13 +204,14 @@ def run():
                         grants.write_text(" project_path , user_id \n team/project , 1 \n")
                     result = subprocess.run([
                         sys.executable, str(SCRIPT), "--provider", "gitlab", "--expected-revision", "17",
+                        *(["--compact"] if scenario in ("pack-pairs", "split-project", "malformed-pair") else []),
                         "--user-mapping", str(users), "--project-permissions", str(grants),
                     ], capture_output=True, text=True, timeout=45, env={**os.environ,
                         "SIM_BASE_URL": f"https://127.0.0.1:{server.server_port}",
                         "SIM_ORG_ID": "org-fixture", "SIM_SOURCE_ID": "source-fixture",
                         "SIM_API_KEY": TOKEN, "SSL_CERT_FILE": str(cert)})
                     assert TOKEN not in result.stdout + result.stderr, "API key leaked"
-                    if scenario in ("parts", "record-bound", "padded-headers", "retry"):
+                    if scenario in ("parts", "compact", "pack-pairs", "record-bound", "padded-headers", "retry"):
                         assert result.returncode == 0, result.stderr
                         assert json.loads(result.stdout)["revision"] == 18
                         assert state["published"] and state["creates"] == 1
@@ -202,8 +219,11 @@ def run():
                         assert state["rows"]["userMapping"] == [["1", "alice@example.com"]] * (1 if scenario == "padded-headers" else 2)
                         if scenario == "parts":
                             assert state["manifest"]["projectPermissions"]["parts"] > 2, "Did not split on UTF-8 bytes"
-                        elif scenario == "record-bound":
+                        elif scenario in ("record-bound", "compact"):
                             assert state["manifest"]["projectPermissions"]["parts"] == 2
+                            if scenario == "compact":
+                                assert result.stderr.strip(), "Multi-part imports must report progress separately from stdout"
+                                assert "alice@example.com" not in result.stderr and "team/repo-" not in result.stderr
                         elif scenario == "retry":
                             assert len(state["attempts"][0]) == 2 and len(state["attempts"][1]) == 2
                             assert state["throttled"] and state["completes"] == 2
@@ -214,7 +234,7 @@ def run():
                     else:
                         assert result.returncode != 0, f"{scenario}: upload unexpectedly succeeded"
                         assert not state["published"] and state["completes"] == 0
-                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users"):
+                        if scenario in ("malformed", "invalid-utf8", "empty", "too-many-users", "split-project", "malformed-pair"):
                             assert not state["requests"], "Started an import before validating both files"
                         elif scenario in ("validation-error", "conflict"):
                             assert [r[1] for r in state["requests"]] == [DISCOVERY, PREFIX, PREFIX + "/import-fixture/parts/0"], "Retried a conflicting revision or started over"

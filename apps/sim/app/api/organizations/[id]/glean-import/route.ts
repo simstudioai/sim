@@ -9,11 +9,9 @@ export const GET = defineInternalJsonRoute({
   operation: getGleanImport.operation,
   useCase: getGleanImport,
   mapInput: ({ params }) => ({ organizationId: params.id }),
-  present: ({ settings, latestRun, firstImportedAt, ...rest }) => ({
+  present: ({ latestRun, firstImportedAt, ...rest }) => ({
     import: {
       ...rest,
-      shutoffAt: settings?.shutoffAt.toISOString() ?? null,
-      paused: settings?.pausedAt != null,
       latestRun: latestRun && presentRun(latestRun),
       firstImportedAt: firstImportedAt?.toISOString() ?? null,
     },

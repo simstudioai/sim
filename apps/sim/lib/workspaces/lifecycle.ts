@@ -32,6 +32,7 @@ import {
   WORKFLOW_ARCHIVE_BATCH_SIZE,
 } from '@/lib/workflows/lifecycle'
 import { getWorkspaceWithOwner } from '@/lib/workspaces/permissions/utils'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 
 const logger = createLogger('WorkspaceLifecycle')
 
@@ -270,6 +271,8 @@ async function archiveWorkspaceRecordsInTransaction(
           )`
       )
     )
+
+  await cancelPendingAccessRequestsTx(tx, { workspaceId, reason: 'The workspace was deleted.' })
 
   await tx
     .delete(apiKey)

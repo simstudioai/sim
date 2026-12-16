@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { gleanImportRun } from '@sim/db/schema'
+import { sourceImportRun } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { eq } from 'drizzle-orm'
@@ -29,9 +29,9 @@ async function workInline(runId: string): Promise<void> {
 /** One task each time the run is waiting for a worker: asking twice in between starts it once. */
 async function startWork(runId: string, resumeAt?: Date): Promise<void> {
   const [run] = await db
-    .select({ lease: gleanImportRun.lease, heartbeatAt: gleanImportRun.heartbeatAt })
-    .from(gleanImportRun)
-    .where(eq(gleanImportRun.id, runId))
+    .select({ lease: sourceImportRun.lease, heartbeatAt: sourceImportRun.heartbeatAt })
+    .from(sourceImportRun)
+    .where(eq(sourceImportRun.id, runId))
   if (!run) return
   await dispatchBackgroundTask<typeof gleanImportTask>(
     GLEAN_IMPORT_TASK_ID,

@@ -1,4 +1,4 @@
-import type { GleanImportExtraObject } from '@sim/db/schema'
+import type { SourceImportExtraObject } from '@sim/db/schema'
 import type { DbTransaction } from '@/lib/db/types'
 import { renderArtifact } from '@/lib/glean/import/files/render'
 import {
@@ -21,8 +21,8 @@ interface StagedArtifact extends StagedFiles<'document' | typeof COMMENTS_KEY> {
 /** The comments file beside the document, recorded as the item's other object. */
 function asExtra(
   outcome: FileOutcome,
-  before: GleanImportExtraObject | undefined
-): GleanImportExtraObject {
+  before: SourceImportExtraObject | undefined
+): SourceImportExtraObject {
   const deleted = outcome.outcome === 'deleted_in_sim'
   return {
     key: COMMENTS_KEY,
@@ -43,7 +43,7 @@ async function writeArtifact(
 
   const before = prior?.extraObjects.find(({ key }) => key === COMMENTS_KEY)
   const commentsDeleted = before !== undefined && before.object === null
-  let extraObjects: GleanImportExtraObject[] | undefined
+  let extraObjects: SourceImportExtraObject[] | undefined
   if (staged.files.comments && main.outcome !== 'deleted_in_sim' && !commentsDeleted) {
     const known = before?.object
       ? { object: before.object, conflictCopy: before.conflictCopy }

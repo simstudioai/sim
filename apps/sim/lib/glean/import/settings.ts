@@ -1,37 +1,35 @@
 import { db } from '@sim/db'
-import { gleanImport, gleanImportRun, gleanImportSettings, member } from '@sim/db/schema'
-import { and, eq, gt, inArray, isNull, sql } from 'drizzle-orm'
-import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { enqueueOutboxEvent, enqueueOutboxEvents } from '@/lib/core/outbox/service'
+import { sourceImport, sourceImportRun, sourceImportSettings } from '@sim/db/schema'
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { askedToImport } from '@/lib/glean/import/conditions'
-import {
-  GLEAN_IMPORT_NOTICE_EVENT,
-  GLEAN_IMPORT_SHUTOFF_EVENT,
-  type GleanImportNotice,
-  type GleanImportShutoff,
-} from '@/lib/glean/import/events'
-import { lastDailyRun, reportKeptUntil } from '@/lib/glean/import/schedule'
+import { IMPORT_SOURCE } from '@/lib/glean/import/conditions'
+import { nextRunAfter } from '@/lib/glean/import/schedule'
 
-export type GleanImportSettingsRow = typeof gleanImportSettings.$inferSelect
+export type GleanImportSettingsRow = typeof sourceImportSettings.$inferSelect
+
+const settingsOf = (organizationId: string) =>
+  and(
+    eq(sourceImportSettings.organizationId, organizationId),
+    eq(sourceImportSettings.source, IMPORT_SOURCE)
+  )
+
+const importsOf = (organizationId: string) =>
+  and(eq(sourceImport.organizationId, organizationId), eq(sourceImport.source, IMPORT_SOURCE))
 
 function selectSettings(executor: DbOrTx, organizationId: string) {
-  return executor
-    .select()
-    .from(gleanImportSettings)
-    .where(eq(gleanImportSettings.organizationId, organizationId))
+  return executor.select().from(sourceImportSettings).where(settingsOf(organizationId))
 }
 
-/** The organization's import settings; null until an admin has set the shutoff date. */
-export async function readSettings(
-  organizationId: string,
-  executor: DbOrTx = db
-): Promise<GleanImportSettingsRow | null> {
-  const [row] = await selectSettings(executor, organizationId)
+/** The organization's import settings; null until an admin has saved any, which is the same as off. */
+export async function readSettings(organizationId: string): Promise<GleanImportSettingsRow | null> {
+  const [row] = await selectSettings(db, organizationId)
   return row ?? null
 }
 
-/** The settings, held until commit, so a pause or a new date waits for what is being started. */
+/**
+ * The settings, held until commit, so turning the import off or changing how often it runs waits
+ * for what goes by them. Taken before any lock on a run or an import.
+ */
 export async function holdSettings(
   tx: DbTransaction,
   organizationId: string
@@ -40,7 +38,7 @@ export async function holdSettings(
   return row ?? null
 }
 
-async function lockSettings(
+export async function lockSettings(
   tx: DbTransaction,
   organizationId: string
 ): Promise<GleanImportSettingsRow | null> {
@@ -50,7 +48,7 @@ async function lockSettings(
 
 /**
  * Moves every run of the organization between going and parked. It waits for the item being
- * written by each, so once a pause returns nothing more is written.
+ * written by each, so once the import is off nothing more is written.
  */
 async function moveRuns(
   tx: DbTransaction,
@@ -59,120 +57,79 @@ async function moveRuns(
   now: Date
 ): Promise<void> {
   const imports = tx
-    .select({ id: gleanImport.id })
-    .from(gleanImport)
-    .where(eq(gleanImport.organizationId, organizationId))
+    .select({ id: sourceImport.id })
+    .from(sourceImport)
+    .where(importsOf(organizationId))
   await tx
-    .update(gleanImportRun)
+    .update(sourceImportRun)
     .set({ status: to, heartbeatAt: now })
     .where(
       and(
-        inArray(gleanImportRun.importId, imports),
+        inArray(sourceImportRun.importId, imports),
         to === 'paused'
-          ? sql`${gleanImportRun.status} IN ('queued', 'running')`
-          : sql`${gleanImportRun.status} = 'paused'`
+          ? sql`${sourceImportRun.status} IN ('queued', 'running')`
+          : sql`${sourceImportRun.status} = 'paused'`
       )
     )
 }
 
-/** Changes the shutoff date, the pause switch, or both. */
+/**
+ * Moves what is already scheduled by as much as the interval changed. Someone who has to sign in
+ * again is looked at sooner than any interval, and only ever moved closer.
+ */
+async function moveNextRuns(
+  tx: DbTransaction,
+  organizationId: string,
+  change: { from: number; to: number },
+  now: Date
+): Promise<void> {
+  const { nextRunAt, reconnectNotifiedAt } = sourceImport
+  const at = (time: Date) => sql`${sql.param(time, nextRunAt)}::timestamp`
+  await tx
+    .update(sourceImport)
+    .set({
+      nextRunAt: sql`CASE
+        WHEN ${reconnectNotifiedAt} IS NOT NULL THEN least(${nextRunAt}, ${at(nextRunAfter(now, change.to))})
+        ELSE greatest(${nextRunAt} + make_interval(mins => ${change.to - change.from}::int), ${at(now)})
+      END`,
+      updatedAt: now,
+    })
+    .where(and(importsOf(organizationId), isNotNull(nextRunAt)))
+}
+
+/** Turns the organization's import on or off, changes how often it runs, or both. */
 export async function saveSettings(
   organizationId: string,
   userId: string,
-  { shutoffAt, paused }: { shutoffAt?: Date; paused?: boolean }
+  { enabled, syncIntervalMinutes }: { enabled?: boolean; syncIntervalMinutes?: number }
 ): Promise<GleanImportSettingsRow> {
   const now = new Date()
-  if (shutoffAt && shutoffAt <= now) {
-    throw new OrchestrationError('validation', 'The shutoff date has to be in the future')
-  }
   return db.transaction(async (tx) => {
-    if (shutoffAt) {
-      await tx
-        .insert(gleanImportSettings)
-        .values({ organizationId, shutoffAt, updatedBy: userId, createdAt: now, updatedAt: now })
-        .onConflictDoNothing()
-    }
+    await tx
+      .insert(sourceImportSettings)
+      .values({ organizationId, source: IMPORT_SOURCE, createdAt: now, updatedAt: now })
+      .onConflictDoNothing()
     const current = await lockSettings(tx, organizationId)
-    if (!current) throw new OrchestrationError('validation', 'Set the shutoff date first')
-    if (shutoffAt && reportKeptUntil(current.shutoffAt) <= now) {
-      throw new OrchestrationError('conflict', 'This import is over and its reports are deleted')
-    }
-    const pauses = paused === true && current.pausedAt === null
-    const resumes = paused === false && current.pausedAt !== null
+    if (!current) throw new Error('The import settings were not saved')
     const [saved] = await tx
-      .update(gleanImportSettings)
-      .set({
-        ...(shutoffAt && { shutoffAt }),
-        ...(pauses && { pausedAt: now, pausedBy: userId }),
-        ...(resumes && { pausedAt: null, pausedBy: null }),
-        updatedAt: now,
-        updatedBy: userId,
-      })
-      .where(eq(gleanImportSettings.organizationId, organizationId))
+      .update(sourceImportSettings)
+      .set({ enabled, syncIntervalMinutes, updatedAt: now, updatedBy: userId })
+      .where(settingsOf(organizationId))
       .returning()
-    if (pauses) await moveRuns(tx, organizationId, 'paused', now)
-    if (resumes) await moveRuns(tx, organizationId, 'queued', now)
-    if (shutoffAt) {
-      /** Where the date moves again, the event for the old one finds that out and does nothing. */
-      await enqueueOutboxEvent<GleanImportShutoff>(
-        tx,
-        GLEAN_IMPORT_SHUTOFF_EVENT,
-        { organizationId },
-        { availableAt: shutoffAt }
-      )
+    if (saved.enabled !== current.enabled) {
+      await moveRuns(tx, organizationId, saved.enabled ? 'queued' : 'paused', now)
     }
-    if (shutoffAt && shutoffAt > current.shutoffAt) {
-      /** People whose last daily run had been and gone have days left again. */
-      await tx
-        .update(gleanImport)
-        .set({ nextRunAt: now, updatedAt: now })
-        .where(
-          and(
-            eq(gleanImport.organizationId, organizationId),
-            eq(gleanImport.keepImporting, true),
-            isNull(gleanImport.nextRunAt),
-            askedToImport
-          )
-        )
-    } else if (shutoffAt) {
-      /** Nobody's last run may be left for a time when Glean is already off. */
-      const last = lastDailyRun(now, shutoffAt)
-      await tx
-        .update(gleanImport)
-        .set({ nextRunAt: last, updatedAt: now })
-        .where(and(eq(gleanImport.organizationId, organizationId), gt(gleanImport.nextRunAt, last)))
-    }
+    const change = { from: current.syncIntervalMinutes, to: saved.syncIntervalMinutes }
+    if (change.from !== change.to) await moveNextRuns(tx, organizationId, change, now)
     return saved
   })
 }
 
-/**
- * Pauses an organization whose Glean registration stopped working, and tells its admins. Nobody's
- * import can go on until one of them has fixed it and resumed, and each then goes on from where it
- * stood. An organization already paused is left as it is, so the admins are told once.
- */
-export async function pauseForRegistration(
-  organizationId: string,
-  now = new Date()
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    const settings = await lockSettings(tx, organizationId)
-    if (!settings || settings.pausedAt) return
-    await tx
-      .update(gleanImportSettings)
-      .set({ pausedAt: now, pausedBy: null, updatedAt: now, updatedBy: null })
-      .where(eq(gleanImportSettings.organizationId, organizationId))
-    await moveRuns(tx, organizationId, 'paused', now)
-    const admins = await tx
-      .select({ userId: member.userId })
-      .from(member)
-      .where(
-        and(eq(member.organizationId, organizationId), inArray(member.role, ['owner', 'admin']))
-      )
-    await enqueueOutboxEvents<GleanImportNotice>(
-      tx,
-      GLEAN_IMPORT_NOTICE_EVENT,
-      admins.map(({ userId }) => ({ kind: 'registration_rejected', organizationId, userId }))
-    )
-  })
+/** Turns the import off with nobody asking. The caller has the settings locked. */
+export async function turnOff(tx: DbTransaction, organizationId: string, now: Date): Promise<void> {
+  await tx
+    .update(sourceImportSettings)
+    .set({ enabled: false, updatedAt: now, updatedBy: null })
+    .where(settingsOf(organizationId))
+  await moveRuns(tx, organizationId, 'paused', now)
 }

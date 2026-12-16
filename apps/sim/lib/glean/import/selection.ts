@@ -1,21 +1,22 @@
 import { db } from '@sim/db'
 import {
-  type GleanImportChoiceMode,
-  gleanImport,
-  gleanImportChoice,
-  gleanImportItem,
+  type SourceImportChoiceMode,
+  sourceImport,
+  sourceImportChoice,
+  sourceImportItem,
 } from '@sim/db/schema'
 import { and, eq, inArray, ne, sql } from 'drizzle-orm'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import { askedToImport, ownImport, tally } from '@/lib/glean/import/conditions'
 import { GLEAN_IMPORT_SECTIONS, type GleanImportSection } from '@/lib/glean/import/ledger'
-import { nextDailyRun } from '@/lib/glean/import/schedule'
+import { cancelOwnRun } from '@/lib/glean/import/runs'
+import { nextRunAfter } from '@/lib/glean/import/schedule'
 import { holdSettings } from '@/lib/glean/import/settings'
 import { readModes, tickedWithSection, ticks } from '@/lib/glean/import/ticking'
 import type { GleanImportPerson } from '@/lib/glean/import/writer'
 
 export interface GleanSelectionChange {
-  sections?: { section: GleanImportSection; mode: GleanImportChoiceMode }[]
+  sections?: { section: GleanImportSection; mode: SourceImportChoiceMode }[]
   items?: { id: string; selected: boolean }[]
   keepImporting?: boolean
 }
@@ -24,7 +25,7 @@ export interface GleanSelection {
   keepImporting: boolean
   sections: {
     section: GleanImportSection
-    mode: GleanImportChoiceMode
+    mode: SourceImportChoiceMode
     found: number
     selected: number
   }[]
@@ -41,30 +42,32 @@ export async function changeSelection(
   return db.transaction(async (tx) => {
     const now = new Date()
     const settings = await holdSettings(tx, person.organizationId)
-    const [row] = await tx.select().from(gleanImport).where(ownImport(person)).for('update')
+    /** Before the import is locked: a worker takes its run first too. */
+    if (keepImporting === false) await cancelOwnRun(tx, person, now)
+    const [row] = await tx.select().from(sourceImport).where(ownImport(person)).for('update')
     if (!row || !settings) {
       throw new OrchestrationError('conflict', 'Look at what is in Glean before choosing from it')
     }
-    const inImport = eq(gleanImportItem.importId, row.id)
-    const choose = (section: string, mode: GleanImportChoiceMode) =>
+    const inImport = eq(sourceImportItem.importId, row.id)
+    const choose = (section: string, mode: SourceImportChoiceMode) =>
       tx
-        .insert(gleanImportChoice)
+        .insert(sourceImportChoice)
         .values({ importId: row.id, section, mode, updatedAt: now })
         .onConflictDoUpdate({
-          target: [gleanImportChoice.importId, gleanImportChoice.section],
+          target: [sourceImportChoice.importId, sourceImportChoice.section],
           set: { mode, updatedAt: now },
         })
     for (const { section, mode } of sections) {
       await choose(section, mode)
       const selected = ticks(mode)
       await tx
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({ selected, updatedAt: now })
         .where(
           and(
             inImport,
-            eq(gleanImportItem.section, section),
-            ne(gleanImportItem.selected, selected),
+            eq(sourceImportItem.section, section),
+            ne(sourceImportItem.selected, selected),
             /** What belongs to someone else comes over only when ticked by itself. */
             selected ? tickedWithSection() : undefined
           )
@@ -75,35 +78,35 @@ export async function changeSelection(
       const ids = items.filter((item) => item.selected === selected).map(({ id }) => id)
       if (ids.length === 0) continue
       const changed = await tx
-        .update(gleanImportItem)
+        .update(sourceImportItem)
         .set({ selected, updatedAt: now })
         .where(
-          and(inImport, inArray(gleanImportItem.id, ids), ne(gleanImportItem.selected, selected))
+          and(inImport, inArray(sourceImportItem.id, ids), ne(sourceImportItem.selected, selected))
         )
-        .returning({ section: gleanImportItem.section })
+        .returning({ section: sourceImportItem.section })
       if (!selected) for (const { section } of changed) unticked.add(section)
     }
     if (keepImporting !== undefined && keepImporting !== row.keepImporting) {
       await tx
-        .update(gleanImport)
+        .update(sourceImport)
         .set({
           keepImporting,
           nextRunAt: keepImporting
-            ? sql`CASE WHEN ${askedToImport} THEN ${sql.param(nextDailyRun(now, settings.shutoffAt), gleanImport.nextRunAt)}::timestamp END`
+            ? sql`CASE WHEN ${askedToImport} THEN ${sql.param(nextRunAfter(now, settings.syncIntervalMinutes), sourceImport.nextRunAt)}::timestamp END`
             : null,
           updatedAt: now,
         })
-        .where(eq(gleanImport.id, row.id))
+        .where(eq(sourceImport.id, row.id))
     }
     const counts = await tx
       .select({
-        section: gleanImportItem.section,
+        section: sourceImportItem.section,
         found: sql<number>`count(*)::int`,
-        selected: tally(gleanImportItem.selected),
+        selected: tally(sourceImportItem.selected),
       })
-      .from(gleanImportItem)
+      .from(sourceImportItem)
       .where(inImport)
-      .groupBy(gleanImportItem.section)
+      .groupBy(sourceImportItem.section)
     const countOf = new Map(counts.map((count) => [count.section, count]))
     /** Nothing is left ticked, so nothing new is wanted either, unless the person just said so. */
     for (const { section } of sections) unticked.delete(section)

@@ -1,4 +1,4 @@
-import { gleanImport } from '@sim/db/schema'
+import { sourceImport } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { mapWithConcurrency } from '@sim/utils/concurrency'
 import { describeError } from '@sim/utils/errors'
@@ -21,14 +21,13 @@ import {
   type GleanRunError,
   type GleanRunLease,
   GleanRunLostError,
-  GleanShutOffError,
   handBackRun,
   readImport,
   saveCounts,
   saveProgressInTx,
+  stopForRegistration,
   withRun,
 } from '@/lib/glean/import/runs'
-import { pauseForRegistration } from '@/lib/glean/import/settings'
 import {
   GleanRegistrationError,
   GleanSignInError,
@@ -62,7 +61,7 @@ const COUNTS_EVERY_MS = 5_000
 
 /** Times a listing may begin again because Glean no longer knew the cursor it had given. */
 const MAX_LISTING_RESTARTS = 3
-/** A daily run asks for what changed since the last listing, less this much for safety. */
+/** A scheduled run asks for what changed since the last listing, less this much for safety. */
 const SINCE_OVERLAP_MS = DAY_MS
 /** And lists everything this often, which is the only way to see what was deleted in Glean. */
 const FULL_LISTING_EVERY_MS = 7 * DAY_MS
@@ -144,6 +143,7 @@ class Slice {
       stalePages: 0,
       restarts: 0,
       full: true,
+      sections: [],
       notImportable: {},
     }
     if (this.held.trigger !== 'scheduled') return listing
@@ -283,24 +283,27 @@ async function recordSignIn(
 ): Promise<boolean> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
-      .select({ gleanPersonId: gleanImport.gleanPersonId, connectedAt: gleanImport.connectedAt })
-      .from(gleanImport)
-      .where(eq(gleanImport.id, held.importId))
+      .select({
+        externalAccountId: sourceImport.externalAccountId,
+        connectedAt: sourceImport.connectedAt,
+      })
+      .from(sourceImport)
+      .where(eq(sourceImport.id, held.importId))
       .for('update')
-    const { gleanPersonId } = capabilities.person
-    if (row.gleanPersonId !== null && row.gleanPersonId !== gleanPersonId) return false
+    const { gleanPersonId: externalAccountId } = capabilities.person
+    if (row.externalAccountId !== null && row.externalAccountId !== externalAccountId) return false
     const now = new Date()
     await tx
-      .update(gleanImport)
+      .update(sourceImport)
       .set({
-        gleanPersonId,
-        gleanHost: host,
+        externalAccountId,
+        externalHost: host,
         capabilities,
         connectedAt: row.connectedAt ?? now,
         reconnectNotifiedAt: null,
         updatedAt: now,
       })
-      .where(eq(gleanImport.id, held.importId))
+      .where(eq(sourceImport.id, held.importId))
     return true
   })
 }
@@ -335,11 +338,10 @@ async function workOn(
     if (error instanceof GleanRunLostError) return { next: 'nothing' }
     if (error instanceof SliceOverError) return handBack(error.resumeAt)
     if (error instanceof GleanRegistrationError) {
-      await pauseForRegistration(held.person.organizationId)
+      await stopForRegistration(held)
       return { next: 'nothing' }
     }
     if (error instanceof GleanSignInError) return fail(error.reason)
-    if (error instanceof GleanShutOffError) return fail('shut_off')
     if (slice) throw error
     if (isSignInLost(error)) return fail('needs_reauth')
     logger.warn('Glean could not be opened', { runId: held.runId, error: describeError(error) })

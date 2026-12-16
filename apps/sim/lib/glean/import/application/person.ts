@@ -1,6 +1,6 @@
 import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
-import { gleanImportRun } from '@sim/db/schema'
+import { sourceImportRun } from '@sim/db/schema'
 import { and, eq } from 'drizzle-orm'
 import {
   defineAuthorizedOrganizationUseCase,
@@ -11,6 +11,7 @@ import { type OrganizationInput, requireEnabled } from '@/lib/glean/import/appli
 import { gleanImportOperations } from '@/lib/glean/import/application/operations'
 import { dispatchRun } from '@/lib/glean/import/dispatch'
 import { notSetUp } from '@/lib/glean/import/errors'
+import { GLEAN_IMPORT_MIN_INTERVAL_MINUTES } from '@/lib/glean/import/ledger'
 import { type GleanItemsQuery, listItems } from '@/lib/glean/import/listing'
 import { readReport } from '@/lib/glean/import/report'
 import { readImport, readLatestRun, startRun } from '@/lib/glean/import/runs'
@@ -46,16 +47,15 @@ export const getGleanImport = defineAuthorizedOrganizationUseCase({
   authorizeResource: requireEnabled,
   async execute({ context }: OrganizationUseCaseContext<OrganizationInput>) {
     const { source } = gleanImportWiring
-    const [registered, connection, settings, row, workspaceId] = await Promise.all([
-      source.isRegistered(context.organizationId),
+    const [connection, settings, row, workspaceId] = await Promise.all([
       source.connection(context),
       readSettings(context.organizationId),
       readImport(context),
       findMemberWorkspace(context),
     ])
     return {
-      available: registered && settings !== null,
-      settings,
+      enabled: settings?.enabled ?? false,
+      syncIntervalMinutes: settings?.syncIntervalMinutes ?? GLEAN_IMPORT_MIN_INTERVAL_MINUTES,
       connection,
       kinds: await readableKinds(
         context.organizationId,
@@ -125,8 +125,8 @@ export const getGleanImportRun = defineAuthorizedOrganizationUseCase({
     const [run] = own
       ? await db
           .select()
-          .from(gleanImportRun)
-          .where(and(eq(gleanImportRun.id, input.runId), eq(gleanImportRun.importId, own.id)))
+          .from(sourceImportRun)
+          .where(and(eq(sourceImportRun.id, input.runId), eq(sourceImportRun.importId, own.id)))
       : []
     if (!run) throw new OrchestrationError('not_found', 'Import not found')
     return { run }

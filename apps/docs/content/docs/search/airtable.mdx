@@ -13,9 +13,9 @@ Airtable has no search API across bases. For each table, Sim asks Airtable for t
 
 ## Coverage and scope
 
-Without a scope, Sim searches 3 tables in each of the first 5 bases Airtable lists for your account that you can read records in, and returns up to 20 records per table. Tables without text fields are skipped and don't count toward this limit. Search results show the searched fields and the primary field; reads show every field. These searches have no continuation; Sim reports which bases, tables, and records it left out.
+Without a scope, Sim searches the first 7 bases Airtable lists for your account that you can read records in. Each base gets at least 3 tables searched, and up to 10 when you've granted fewer bases, since one search has a fixed number of Airtable requests to share. Sim returns up to 20 records per table. When one search runs several queries against the same base, they share 24 table searches in it, so later queries can search fewer tables. Tables without text fields are skipped and don't count toward these limits. Search results show the searched fields and the primary field; reads show every field. These searches have no continuation; Sim reports which bases, tables, and records it left out.
 
-Ask Sim to narrow a native query to a base ID such as `appXXXXXXXXXXXXXX` to search up to 8 of its tables, or to one table written `appXXXXXXXXXXXXXX/tblXXXXXXXXXXXXXX`. Only a single-table search returns a cursor for more records. Base and table names are not accepted as scope.
+Ask Sim to narrow a native query to a base ID such as `appXXXXXXXXXXXXXX` to search up to 10 of its tables, or to one table written `appXXXXXXXXXXXXXX/tblXXXXXXXXXXXXXX`. Only a single-table search returns a cursor for more records. Base and table names are not accepted as scope.
 
 Airtable records report when they were created, not when they last changed, so date filters and newest/oldest sorting are not supported. Searches need keywords; Sim does not list records without them.
 

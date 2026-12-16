@@ -1,8 +1,8 @@
 import type {
-  GleanImportExtraObject,
-  GleanImportItemStatus,
-  GleanImportObjectRef,
-  gleanImportItem,
+  SourceImportExtraObject,
+  SourceImportItemStatus,
+  SourceImportObjectRef,
+  sourceImportItem,
 } from '@sim/db/schema'
 import type { DbTransaction } from '@/lib/db/types'
 import {
@@ -16,10 +16,10 @@ import type { GleanItemKind, GleanItemOf } from '@/lib/glean/types'
 
 /** What the import last wrote for an item. */
 export interface GleanPriorWrite {
-  object: GleanImportObjectRef
+  object: SourceImportObjectRef
   /** The copy beside an object the person edited, if one was ever written. */
-  conflictCopy: GleanImportObjectRef | null
-  extraObjects: GleanImportExtraObject[]
+  conflictCopy: SourceImportObjectRef | null
+  extraObjects: SourceImportExtraObject[]
 }
 
 /** The person an import writes for. Nothing is ever written for anyone else. */
@@ -49,23 +49,23 @@ export interface GleanWriteInput<K extends GleanItemKind, Staged> extends GleanS
 export type GleanWriteResult =
   | {
       outcome: 'created' | 'updated'
-      object: GleanImportObjectRef
-      extraObjects?: GleanImportExtraObject[]
+      object: SourceImportObjectRef
+      extraObjects?: SourceImportExtraObject[]
       /** What this write left out. It replaces what an earlier write said; none means nothing was. */
       notes?: GleanImportNote[]
     }
   /** Sim already holds this version. */
-  | { outcome: 'unchanged'; extraObjects?: GleanImportExtraObject[] }
+  | { outcome: 'unchanged'; extraObjects?: SourceImportExtraObject[] }
   /** The person edited the object, so Glean's version went into a separate copy beside it. */
   | {
       outcome: 'conflict_copy'
-      copy: GleanImportObjectRef
-      extraObjects?: GleanImportExtraObject[]
+      copy: SourceImportObjectRef
+      extraObjects?: SourceImportExtraObject[]
       /** What the copy left out. It replaces what an earlier write said. */
       notes?: GleanImportNote[]
     }
   /** The person edited the object, and it was left exactly as they made it. */
-  | { outcome: 'kept_sim_edit'; extraObjects?: GleanImportExtraObject[] }
+  | { outcome: 'kept_sim_edit'; extraObjects?: SourceImportExtraObject[] }
   /** The person deleted the object. It is never written again. */
   | { outcome: 'deleted_in_sim' }
   | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
@@ -98,7 +98,7 @@ const OUTCOMES_OF_AN_IMPORTED_ITEM: ReadonlySet<GleanWriteResult['outcome']> = n
   'deleted_in_sim',
 ])
 
-type GleanItemRecord = typeof gleanImportItem.$inferInsert
+type GleanItemRecord = typeof sourceImportItem.$inferInsert
 
 type GleanLedgerUpdate = Partial<
   Pick<
@@ -127,7 +127,7 @@ export interface GleanLedgerContext {
   runId: string
   now: Date
   /** The item's status before this write, read while its record is locked. */
-  status: GleanImportItemStatus
+  status: SourceImportItemStatus
 }
 
 /**
@@ -155,9 +155,9 @@ export function ledgerUpdateFor(
   }
   const base = { settledRunId: context.runId, updatedAt: context.now }
   const settled = { ...base, handledVersionKey: context.versionKey }
-  const unlessImported = (status: GleanImportItemStatus): GleanImportItemStatus =>
+  const unlessImported = (status: SourceImportItemStatus): SourceImportItemStatus =>
     wasImported ? 'imported' : status
-  const extras = (extraObjects?: GleanImportExtraObject[]) =>
+  const extras = (extraObjects?: SourceImportExtraObject[]) =>
     extraObjects === undefined ? {} : { extraObjects }
 
   switch (result.outcome) {

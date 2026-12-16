@@ -1,4 +1,4 @@
-import { folder, type GleanImportObjectType, gleanImport } from '@sim/db/schema'
+import { folder, type SourceImportObjectType, sourceImport } from '@sim/db/schema'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { type GleanImportSection, gleanImportSectionOf } from '@/lib/glean/import/ledger'
 import { type GleanRunLease, withRun } from '@/lib/glean/import/runs'
@@ -17,7 +17,7 @@ type GleanFolder = keyof typeof GLEAN_FOLDERS
 
 interface GleanLanding {
   /** What the person finds there. */
-  type: GleanImportObjectType
+  type: SourceImportObjectType
   /** Whether that is in their own workspace, which they may not have yet. */
   inWorkspace: boolean
   folder?: GleanFolder
@@ -58,9 +58,9 @@ export async function ensureFolders(
 ): Promise<Record<string, string>> {
   return withRun(held, 'share', async (tx) => {
     const [row] = await tx
-      .select({ destinations: gleanImport.destinations })
-      .from(gleanImport)
-      .where(eq(gleanImport.id, held.importId))
+      .select({ destinations: sourceImport.destinations })
+      .from(sourceImport)
+      .where(eq(sourceImport.id, held.importId))
       .for('update')
     const known = row.destinations
     const ids = Object.values(known)
@@ -110,9 +110,9 @@ export async function ensureFolders(
     }
     if (made) {
       await tx
-        .update(gleanImport)
+        .update(sourceImport)
         .set({ destinations: folders, updatedAt: new Date() })
-        .where(eq(gleanImport.id, held.importId))
+        .where(eq(sourceImport.id, held.importId))
     }
     return folders
   })

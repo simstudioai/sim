@@ -65,7 +65,7 @@ import { revokeWorkspaceCredentialMembershipsTx } from '@/lib/credentials/access
 import { acquireAdvisoryXactLock, acquireAdvisoryXactLocks } from '@/lib/db/advisory-locks'
 import { isRetryableTransactionError } from '@/lib/db/transaction'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
-import { stopMemberGleanImport } from '@/lib/glean/import/membership'
+import { deleteMemberImports } from '@/lib/glean/import/membership'
 import { acquireInvitationMutationLocks } from '@/lib/invitations/locks'
 import { removeMemberMeetings } from '@/lib/meetings/membership'
 import { type StoppedRun, stopLiveRunsTx } from '@/lib/mothership/async-runs/repository'
@@ -86,6 +86,7 @@ import { notAnotherMembersWorkspace } from '@/lib/workspaces/member-workspaces/s
 import { reassignSharedResourceOwnershipForWorkspaceMemberRemovalTx } from '@/lib/workspaces/resource-handoff'
 import { hasRetiredMemberWorkspace } from '@/lib/workspaces/retirement/state'
 import { WorkspaceBillingAccountRemovalError } from '@/lib/workspaces/utils'
+import { cancelPendingAccessRequestsTx } from '@/ee/access-requests/lib/filing'
 import { endDirectoryMembershipTx } from '@/ee/scim/lib/identity/end-directory-membership'
 import { assertSelfLeaveNotScimManaged } from '@/ee/scim/lib/managed-membership'
 
@@ -1273,7 +1274,7 @@ export async function transferUserBetweenOrganizations(
           organizationId: params.sourceOrganizationId,
           userId: params.userId,
         })
-        await stopMemberGleanImport(tx, {
+        await deleteMemberImports(tx, {
           organizationId: params.sourceOrganizationId,
           userId: params.userId,
         })
@@ -1292,6 +1293,11 @@ export async function transferUserBetweenOrganizations(
               .returning({ id: invitation.id })
           : []
 
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId: params.sourceOrganizationId,
+          requesterId: params.userId,
+          reason: 'They left the organization.',
+        })
         await tx
           .delete(permissionGroupMember)
           .where(
@@ -1505,7 +1511,7 @@ export async function removeUserFromOrganization(
         }
         await enqueueMemoryCleanup(tx, [{ kind: 'organization_member', organizationId, userId }])
         await removeMemberMeetings(tx, { organizationId, userId })
-        await stopMemberGleanImport(tx, { organizationId, userId })
+        await deleteMemberImports(tx, { organizationId, userId })
 
         if (!skipBillingLogic) {
           await enqueueOutboxEvent(tx, MEMBER_BILLING_RECONCILIATION_EVENT_TYPE, {
@@ -1527,6 +1533,12 @@ export async function removeUserFromOrganization(
               )
               .returning({ id: invitation.id })
           : []
+
+        await cancelPendingAccessRequestsTx(tx, {
+          organizationId,
+          requesterId: userId,
+          reason: 'They left the organization.',
+        })
 
         // Permission groups are organization-scoped, so a departing member's group
         // membership must be cleared whenever they leave the org — including the

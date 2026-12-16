@@ -1,5 +1,9 @@
 import path from 'node:path'
-import { type GleanImportObjectRef, workspaceFileCollabState, workspaceFiles } from '@sim/db/schema'
+import {
+  type SourceImportObjectRef,
+  workspaceFileCollabState,
+  workspaceFiles,
+} from '@sim/db/schema'
 import { eq } from 'drizzle-orm'
 import { prepareFileAccountingInTx } from '@/lib/billing/storage/accounting'
 import type { DbTransaction } from '@/lib/db/types'
@@ -31,8 +35,8 @@ function nameFor(row: FileRow, content: StagedFileContent): string {
 
 /** What became of one file, with the copy beside it, if it has one. */
 export type FileOutcome =
-  | { outcome: 'created' | 'updated'; object: GleanImportObjectRef }
-  | { outcome: 'conflict_copy'; copy: GleanImportObjectRef }
+  | { outcome: 'created' | 'updated'; object: SourceImportObjectRef }
+  | { outcome: 'conflict_copy'; copy: SourceImportObjectRef }
   | { outcome: 'unchanged' | 'kept_sim_edit' | 'deleted_in_sim' }
 
 /** What Glean's content is told apart by: the bytes last given to the file. */
@@ -41,7 +45,7 @@ function hashOf({ contentHash }: StagedFileContent): string {
   return contentHash
 }
 
-function refTo(row: FileRow, content: StagedFileContent): GleanImportObjectRef {
+function refTo(row: FileRow, content: StagedFileContent): SourceImportObjectRef {
   return {
     type: 'workspace_file',
     id: row.id,
@@ -107,7 +111,7 @@ export class FileTransaction {
     content: StagedFileContent,
     folderId: string | null,
     name?: string
-  ): Promise<GleanImportObjectRef> {
+  ): Promise<SourceImportObjectRef> {
     const row = await commitFileCreateInTx(this.tx, {
       owner: this.owner,
       staged: content,
@@ -133,7 +137,7 @@ export class FileTransaction {
     }
   }
 
-  private async replace(row: FileRow, content: StagedFileContent): Promise<GleanImportObjectRef> {
+  private async replace(row: FileRow, content: StagedFileContent): Promise<SourceImportObjectRef> {
     const { file, sizeDiff } = await commitFileContentInTx(this.tx, {
       owner: this.owner,
       fileId: row.id,
@@ -163,7 +167,7 @@ export class FileTransaction {
    */
   async write(
     staged: StagedFileContent,
-    prior: { object: GleanImportObjectRef; conflictCopy: GleanImportObjectRef | null } | null,
+    prior: { object: SourceImportObjectRef; conflictCopy: SourceImportObjectRef | null } | null,
     folderId: string | null
   ): Promise<FileOutcome> {
     const hash = hashOf(staged)

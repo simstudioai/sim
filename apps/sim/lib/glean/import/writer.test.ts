@@ -1,20 +1,20 @@
 /**
  * @vitest-environment node
  */
-import type { GleanImportObjectRef } from '@sim/db/schema'
+import type { SourceImportObjectRef } from '@sim/db/schema'
 import { describe, expect, it } from 'vitest'
 import { type GleanWriteResult, ledgerUpdateFor } from '@/lib/glean/import/writer'
 
 const now = new Date('2026-12-15T12:00:00.000Z')
 const fresh = { versionKey: 'v2', runId: 'run-1', now, status: 'found' } as const
 const imported = { ...fresh, status: 'imported' } as const
-const file: GleanImportObjectRef = {
+const file: SourceImportObjectRef = {
   type: 'workspace_file',
   id: 'wf_1',
   revision: '3',
   contentHash: 'a1',
 }
-const copy: GleanImportObjectRef = {
+const copy: SourceImportObjectRef = {
   type: 'workspace_file',
   id: 'wf_2',
   revision: '1',
@@ -125,7 +125,7 @@ describe('ledgerUpdateFor', () => {
     expect(update).toMatchObject({ status: 'waiting', reason: 'glean_unavailable' })
   })
 
-  it('settles a lasting failure so daily runs do not read it again until it changes', () => {
+  it('settles a lasting failure so scheduled runs do not read it again until it changes', () => {
     const result: GleanWriteResult = { outcome: 'failed', reason: 'too_large', detail: '61 MB' }
 
     expect(ledgerUpdateFor(result, fresh)).toMatchObject({

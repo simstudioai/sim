@@ -9,7 +9,5 @@ export const GET = defineInternalJsonRoute({
   operation: getGleanImportAdoption.operation,
   useCase: getGleanImportAdoption,
   mapInput: ({ params }) => ({ organizationId: params.id }),
-  present: ({ shutoffAt, ...adoption }) => ({
-    adoption: { ...adoption, shutoffAt: shutoffAt?.toISOString() ?? null },
-  }),
+  present: (adoption) => ({ adoption }),
 })

@@ -276,7 +276,7 @@ function WorkspaceHeaderImpl({
   const canCreateWorkspace = workspaceCreationPolicy?.canCreate ?? true
   const createWorkspaceDisabledReason =
     workspaceCreationPolicy?.canCreate === false ? workspaceCreationPolicy.reason : null
-  const { isInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
+  const { isWorkspaceInvitationsDisabled: isInvitationsDisabledByConfig } = usePermissionConfig()
   /**
    * Only workspace admins can invite. The modal takes this as a prop, so each
    * entry point supplies it — the pre-consolidation modal derived it internally,

@@ -102,6 +102,11 @@ export const createSearchSourcePermissionImport = defineAuthorizedOrganizationUs
         'permissions'
       ),
     })
+    if (input.manifest.projectPermissions.format === 'project-readers' && !('group' in scope))
+      throw new OrchestrationError(
+        'validation',
+        'Compact reader lists require a GitLab group source.'
+      )
     const id = generateId()
     const expiresAt = new Date(Date.now() + PERMISSION_IMPORT_TTL_MS)
     await withPermissionSourceLock(principal, input, source, async (tx) => {

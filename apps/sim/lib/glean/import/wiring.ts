@@ -9,7 +9,6 @@ const noGlean: GleanImportSource = {
   open: async () => {
     throw new GleanSignInError('not_registered')
   },
-  signOutEveryone: async () => {},
 }
 
 /** The one place that says where Glean is read from and which kinds Sim can write. */

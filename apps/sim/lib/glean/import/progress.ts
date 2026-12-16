@@ -1,4 +1,4 @@
-import type { gleanImport, gleanImportRun } from '@sim/db/schema'
+import type { sourceImport, sourceImportRun } from '@sim/db/schema'
 import { z } from 'zod'
 import { GLEAN_IMPORT_SECTIONS } from '@/lib/glean/import/ledger'
 import { GLEAN_ITEM_KINDS } from '@/lib/glean/types'
@@ -22,6 +22,8 @@ const listingSchema = z.object({
   restarts: count.default(0),
   /** False once a page left items out, which can then not be told from deleted ones. */
   full: z.boolean().default(true),
+  /** Sections Glean has named an item of, whether or not there was room for it. */
+  sections: z.array(section).default([]),
   /** Seen in Glean but never coming over, by section. */
   notImportable: z.partialRecord(section, count).default({}),
 })
@@ -85,5 +87,5 @@ export function readDiscoveryState(stored: unknown): GleanDiscoveryState {
   return discoveryStateSchema.parse(stored)
 }
 
-export type GleanImportRow = typeof gleanImport.$inferSelect
-export type GleanImportRunRow = typeof gleanImportRun.$inferSelect
+export type GleanImportRow = typeof sourceImport.$inferSelect
+export type GleanImportRunRow = typeof sourceImportRun.$inferSelect
