@@ -232,7 +232,9 @@ describe('organization webhook event emission in PostgreSQL', () => {
           workspaceId,
           target: { kind: 'feature', configKey: 'hideTablesTab' },
           status: 'pending',
+          filedBy: null,
           createdAt: new Date().toISOString(),
+          expiresAt: null,
         },
       },
     })
@@ -260,7 +262,9 @@ describe('organization webhook event emission in PostgreSQL', () => {
               workspaceId,
               target: { kind: 'feature', configKey: 'hideTablesTab' },
               status: 'pending',
+              filedBy: null,
               createdAt: new Date().toISOString(),
+              expiresAt: null,
             },
           },
         })

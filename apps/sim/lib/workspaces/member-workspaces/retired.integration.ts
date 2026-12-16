@@ -450,9 +450,9 @@ describe('retired member workspaces in PostgreSQL', () => {
       expect(
         await rt.listRetiredWorkspaces.execute({
           principal: otherAdmin,
-          input: { organizationId: otherOrganizationId },
+          input: { organizationId: otherOrganizationId, limit: 50 },
         })
-      ).toEqual([])
+      ).toEqual({ data: [], nextCursorKeys: null })
       await expect(
         rt.deleteRetiredWorkspace.execute({
           principal: otherAdmin,
@@ -461,7 +461,10 @@ describe('retired member workspaces in PostgreSQL', () => {
       ).rejects.toMatchObject({ code: 'not_found' })
       /** A non-member is told the organization does not exist. */
       await expect(
-        rt.listRetiredWorkspaces.execute({ principal: otherAdmin, input: { organizationId } })
+        rt.listRetiredWorkspaces.execute({
+          principal: otherAdmin,
+          input: { organizationId, limit: 50 },
+        })
       ).rejects.toMatchObject({ code: 'not_found' })
     } finally {
       await rt.db
@@ -475,9 +478,9 @@ describe('retired member workspaces in PostgreSQL', () => {
 
     const listed = await rt.listRetiredWorkspaces.execute({
       principal: ownerSession(),
-      input: { organizationId },
+      input: { organizationId, limit: 50 },
     })
-    expect(listed).toEqual([
+    expect(listed.data).toEqual([
       expect.objectContaining({
         id: workspaceId,
         member: expect.objectContaining({ userId: leaverId }),

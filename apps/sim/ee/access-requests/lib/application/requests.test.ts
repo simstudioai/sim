@@ -154,6 +154,9 @@ function stored(overrides: Partial<StoredAccessRequest> = {}): StoredAccessReque
     filedByUserId: null,
     filedByApiKeyId: null,
     filedByName: null,
+    decidedByKind: null,
+    decidedByApiKeyId: null,
+    decidedByName: null,
     requestContext: null,
     ...overrides,
   }
@@ -174,6 +177,7 @@ function record(row: StoredAccessRequest): AccessRequestRecord {
     groupName: row.groupName,
     requester: { id: row.requesterId, name: 'Requester', email: 'requester@example.com' },
     filedBy: null,
+    decidedBy: null,
     context: null,
   }
 }

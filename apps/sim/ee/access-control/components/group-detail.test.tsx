@@ -107,9 +107,6 @@ function render(currentGroup = group, unavailableFeatures: string[] = [], tab = 
               group={currentGroup}
               unavailableFeatures={unavailableFeatures}
               organizationId='org-1'
-              workspaceOptions={[]}
-              organizationWorkspaces={[]}
-              workspacesLoading={false}
               onBack={() => {}}
               onDeleted={() => {}}
             />
@@ -158,7 +155,6 @@ describe('permission group settings availability', () => {
         groups: [group],
         unavailableFeatures: [],
       })
-      client.setQueryData(permissionGroupKeys.orgWorkspaces('org-1'), [])
       client.setQueryData(allowedProvidersKeys.blacklisted(), { blacklistedProviders: [] })
       const requests: string[] = []
       vi.stubGlobal(

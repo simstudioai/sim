@@ -2299,7 +2299,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2ListOrganizationWorkspacesContract,
     summary: 'List organization workspaces',
     description:
-      'List active workspaces owned by the organization. Requires organization Admin access; does not require Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      "List the organization's workspaces that are not deleted: team workspaces, workspaces it created, and each member's member workspace, including retired ones whose member left. Filter by `kind`, `status`, or `memberUserId`, or search by workspace name or member name or email to find a member's workspace. Requires organization Admin access; does not require Access Control. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/organizations/[organizationId]/workspaces/route').then(

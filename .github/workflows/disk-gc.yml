@@ -24,11 +24,11 @@ on:
   workflow_dispatch:
     inputs:
       retention_days:
-        description: Delete node_modules disks unused for more than this many days.
+        description: Delete node_modules and docs content disks unused for more than this many days.
         required: false
         default: '3'
       docs_retention_days:
-        description: Delete docs content and Next build cache disks unused for more than this many days, keeping the newest of each kind.
+        description: Delete hash-keyed docs disks (Next build cache, retired content-v1) unused for more than this many days, keeping the newest Next disk of each kind.
         required: false
         default: '1'
       dry_run:
@@ -178,28 +178,35 @@ jobs:
           total=$(jq 'length' eligible.json)
           count=$(wc -l < stale.tsv | tr -d ' ')
 
-          # Docs content and Next build caches (.github/actions/docs-content-cache) key on a
-          # hash of every package, so each PR that touches a shared package creates a new
-          # disk per docs job; on 2026-12-10 they were 438 of 490 disks and hit Blacksmith's
-          # 500-disk limit. They are rebuilt cheaply, so they go after DOCS_RETENTION_DAYS
-          # idle, but the newest disk of each kind (key without its hash) always stays, so a
-          # restore still finds the latest content.
+          # Docs caches (.github/actions/docs-content-cache). Content disks key on job and event
+          # class only, a bounded set that goes after RETENTION_DAYS idle like node_modules. The
+          # Next build cache and the retired content-v1 disks key on a 64-hex hash, so they churn
+          # per lockfile (Next) or per package change (v1, 438 of 490 disks on 2026-12-10, which
+          # hit Blacksmith's 500-disk limit); they go after DOCS_RETENTION_DAYS idle. The newest
+          # Next disk of each kind (key without its hash) stays so a restore finds the latest
+          # build; nothing restores content-v1 any more, so all of it drains.
           list_all '-docs-' > docs-disks.json
-          jq -r --arg repo "$TARGET_REPO" --argjson days "$DOCS_RETENTION_DAYS" '
+          jq -r --arg repo "$TARGET_REPO" --argjson days "$DOCS_RETENTION_DAYS" --argjson stable_days "$RETENTION_DAYS" '
             (now - ($days * 86400)) as $cutoff
+            | (now - ($stable_days * 86400)) as $stable_cutoff
             | .entries
             | map(select(.type == "stickydisk"))
-            | map(select(.key | test("^" + ($repo | gsub("/"; "\\/")) + "-docs-(content|next)-v[0-9]+-[A-Za-z0-9._-]+-[0-9a-f]{64}$")))
+            | map(select(.key | test("^" + ($repo | gsub("/"; "\\/")) + "-docs-(content|next)-v[0-9]+-[A-Za-z0-9._-]+$")))
             | group_by(.key)
             | map({
                 key: .[0].key,
+                hashed: (.[0].key | test("-[0-9a-f]{64}$")),
                 kind: (.[0].key | sub("-[0-9a-f]{64}$"; "")),
                 gb: (map(.size_bytes) | add / 1000000000 * 100 | round / 100),
                 last_used: (map(.last_used_at | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) | max)
               })
-            | group_by(.kind)
-            | map(sort_by(-.last_used) | .[1:] | map(select(.last_used < $cutoff)))
-            | flatten
+            | (map(select((.hashed | not) and .last_used < $stable_cutoff)))
+              + (map(select(.hashed))
+                | group_by(.kind)
+                | map(sort_by(-.last_used)
+                  | (if .[0].kind | test("-docs-content-v1-") then . else .[1:] end)
+                  | map(select(.last_used < $cutoff)))
+                | flatten)
             | .[] | "\(.key)\t\(.gb)"
           ' docs-disks.json > docs-stale.tsv
           docs_count=$(wc -l < docs-stale.tsv | tr -d ' ')
@@ -210,7 +217,7 @@ jobs:
             echo ""
             echo "Retention **${RETENTION_DAYS}d** · dry run **${DRY_RUN}** · **${count}** of ${total} node_modules disks idle (**${reclaimed} GB**)"
             echo ""
-            echo "Docs caches: retention **${DOCS_RETENTION_DAYS}d** · **${docs_count}** idle, newest of each kind kept (**${docs_reclaimed} GB**)"
+            echo "Docs caches: retention **${RETENTION_DAYS}d** content, **${DOCS_RETENTION_DAYS}d** hashed · **${docs_count}** idle, newest Next disk of each kind kept (**${docs_reclaimed} GB**)"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 

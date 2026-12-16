@@ -222,7 +222,14 @@ const CURSOR_BINDINGS: Record<string, readonly string[]> = {
     'sortBy',
     'sortOrder',
   ],
-  'GET /api/v2/organizations/[organizationId]/workspaces': ['search', 'sortBy', 'sortOrder'],
+  'GET /api/v2/organizations/[organizationId]/workspaces': [
+    'search',
+    'kind',
+    'status',
+    'memberUserId',
+    'sortBy',
+    'sortOrder',
+  ],
   'GET /api/v2/organizations/[organizationId]/permission-groups': ['search', 'sortBy', 'sortOrder'],
   'GET /api/v2/organizations/[organizationId]/permission-groups/[groupId]/members': [
     'sortBy',

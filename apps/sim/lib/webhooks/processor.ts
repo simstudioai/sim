@@ -1,6 +1,7 @@
 import { type ExternalUserSubject, serializePrincipal } from '@sim/auth/principal'
 import { db, webhook, webhookPathClaim, workflow, workflowDeploymentVersion } from '@sim/db'
 import { createLogger } from '@sim/logger'
+import { isSealed } from '@sim/security/encryption'
 import { toError } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { isRecordLike } from '@sim/utils/object'
@@ -559,10 +560,12 @@ function providerConfigReferencesEnvVars(config: Record<string, unknown>): boole
 /**
  * Resolves the env-var references in the provider config's top-level string values for auth.
  *
- * A value whose reference has no variable keeps its literal `{{VAR}}` text and is exposed through
- * a getter that records the read in `unresolvedReads`. Fields auth never reads, like a response
- * body that legitimately contains braces, cannot affect the outcome; a handler that enumerates
- * the config reads every field, so it errs toward rejecting.
+ * A value whose reference has no variable keeps its literal `{{VAR}}` text, and a sealed value that
+ * did not open keeps its envelope (`sealedJson` reads it as stored). Either is exposed through a
+ * getter that records the read in `unresolvedReads`, so auth never treats an unreadable secret as
+ * an absent one. Fields auth never reads, like a response body that legitimately contains braces,
+ * cannot affect the outcome; a handler that enumerates the config reads every field, so it errs
+ * toward rejecting.
  */
 function resolveAuthProviderConfig(
   config: Record<string, unknown>,
@@ -574,7 +577,7 @@ function resolveAuthProviderConfig(
     const missingKeys: string[] = []
     const resolvedValue =
       typeof value === 'string' ? resolveEnvVarReferences(value, envVars, { missingKeys }) : value
-    if (missingKeys.length === 0) {
+    if (missingKeys.length === 0 && !(typeof value === 'string' && isSealed(value))) {
       resolved[key] = resolvedValue
       continue
     }
