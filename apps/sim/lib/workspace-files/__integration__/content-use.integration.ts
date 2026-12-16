@@ -33,6 +33,7 @@ import { downloadFileFromStorage } from '@/lib/uploads/utils/file.server'
 import { downloadWorkspaceFileStream } from '@/lib/workspace-files/application/download-workspace-file'
 import {
   listAllWorkspaceFiles,
+  queryWorkspaceFilePage,
   searchWorkspaceFiles,
 } from '@/lib/workspace-files/application/list-workspace-files'
 import { readWorkspaceFileContentRecord } from '@/lib/workspace-files/application/read-workspace-file-record'
@@ -232,6 +233,18 @@ describe('workspace file use', () => {
       input: { workspaceId, scope: 'active' },
     })
     expect(listed.files.find((entry) => entry.id === file.id)?.lastUsedAt).toEqual(stamped)
+    for (const sortBy of ['name', 'type', 'owner'] as const) {
+      const page = await queryWorkspaceFilePage.execute({
+        principal,
+        input: { workspaceId, fileId: file.id, sortBy, sortOrder: 'asc', limit: 10 },
+      })
+      expect(page.files.map((entry) => entry.lastUsedAt)).toEqual([stamped])
+    }
+    const read = await readWorkspaceFileContentRecord.execute({
+      principal,
+      input: { fileId: file.id, assertedWorkspaceId: workspaceId },
+    })
+    expect(read.file.lastUsedAt).toEqual(stamped)
   })
 
   it('stamps nothing for a listing, a filename search, or a metadata read', async () => {

@@ -44,6 +44,7 @@ export const workspaceFileBroker: SandboxBroker<WorkspaceFileArgs, WorkspaceFile
       ) {
         throw new Error('Prepared file exceeds the document broker byte limit')
       }
+      recordContentUse({ fileIds: [args.fileId] })
       return { dataUri: `${prefix}${file.content.toString('base64')}` }
     }
     if (!ctx.workspaceId) {

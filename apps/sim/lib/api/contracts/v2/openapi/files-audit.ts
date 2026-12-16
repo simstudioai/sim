@@ -80,7 +80,7 @@ const FILE_EXAMPLE = {
   uploadedByEmail: 'jane@example.com',
   uploadedAt: '2026-01-15T10:30:00Z',
   updatedAt: '2026-01-15T10:30:00Z',
-  lastUsedAt: '2026-01-20T14:05:00Z',
+  lastUsedAt: null,
   deletedAt: null,
 } as const
 
@@ -208,7 +208,7 @@ const declaredRoutes = [
         'V2FileListResponse',
         'File list response',
         'A cursor-paginated page of workspace files.',
-        [{ data: [FILE_EXAMPLE], nextCursor: null }]
+        [{ data: [{ ...FILE_EXAMPLE, lastUsedAt: '2026-01-20T14:05:00Z' }], nextCursor: null }]
       ),
     }
   ),

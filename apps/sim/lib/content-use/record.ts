@@ -184,28 +184,34 @@ async function writePending(current: ContentUseState): Promise<void> {
     })
     current.droppedIds = 0
   }
+  if (!current.pendingCount) return
+  // No stamp is written before the tracking start is: a stamp without it has no boundary.
+  if (!(await startTracking(current))) return
   const batch = current.pending
   current.pending = emptyPending()
-  if (!current.pendingCount) return
   current.pendingCount = 0
-  await startTracking(current)
   for (const target of TARGET_NAMES) {
     for (const values of chunkArray([...batch[target]], FLUSH_THRESHOLD))
       await writeBatch(current, target, values)
   }
 }
 
-/** Stores when recording began, once: the first flush in any process wins. */
-async function startTracking(current: ContentUseState): Promise<void> {
-  if (current.trackingStarted) return
+/**
+ * Stores when recording began, once: the first flush in any process wins. False when it could not
+ * be stored, so the pending stamps wait for the next flush.
+ */
+async function startTracking(current: ContentUseState): Promise<boolean> {
+  if (current.trackingStarted) return true
   try {
     await db
       .insert(contentUseTracking)
       .values({ id: TRACKER_ID, trackingStartedAt: sql`now()` })
       .onConflictDoNothing()
     current.trackingStarted = true
+    return true
   } catch (error) {
     logger.warn('Failed to store content use tracking start', { error: getErrorMessage(error) })
+    return false
   }
 }
 

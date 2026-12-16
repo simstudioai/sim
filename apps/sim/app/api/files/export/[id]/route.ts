@@ -185,7 +185,10 @@ export const GET = withRouteHandler(
     }
 
     auditExport(exported.format, exported.assetCount)
-    recordContentUse({ fileIds: [record.id] })
+    // A person's export is a use of the document and every embedded file it carries; an internal
+    // token may be processing it.
+    if (authResult.authType === AuthType.SESSION)
+      recordContentUse({ fileIds: [record.id, ...exported.includedAssetIds] })
     return new NextResponse(new Uint8Array(exported.buffer), {
       status: 200,
       headers: {

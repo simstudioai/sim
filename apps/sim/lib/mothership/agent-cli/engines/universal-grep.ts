@@ -750,15 +750,19 @@ export async function executeGrep(positionals: string[], flags: AgentCliFlags, s
     }
     if (countOnly || selected.size === 0 || out.length >= limit) continue
     const header = `${resource.scope}/${resource.label}${resource.label === resource.id ? '' : ` (${resource.id})`}`
+    let showsMatch = false
     for (const [i, isMatch] of selected) {
       out.push(`${header}:${i + 1}: ${clip(lines[i])}`)
-      if (isMatch) shownMatches++
+      if (isMatch) {
+        shownMatches++
+        showsMatch = true
+      }
     }
-    if (resource.scope === 'files') matchedFileIds.push(resource.id)
+    if (showsMatch && resource.scope === 'files') matchedFileIds.push(resource.id)
   }
-  // Files are read as scans; only those whose matching lines are returned are used.
-  recordContentUse({ fileIds: matchedFileIds })
   checkScan()
+  // Files are read as scans; only those a returned matching line comes from are used.
+  recordContentUse({ fileIds: matchedFileIds })
 
   if (countOnly) {
     const breakdown = [...perScope.entries()].map(([s, n]) => `${s}=${n}`).join(' ')

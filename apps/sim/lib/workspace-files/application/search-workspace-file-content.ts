@@ -94,6 +94,7 @@ export const searchWorkspaceFileContent = defineAuthorizedWorkspaceFileUseCase({
             fileId: dependency.fileId,
             fileContext: dependency.context ?? '',
           })
+        recordContentUse({ fileIds: result.results.map((hit) => hit.fileId) })
         return toWorkspaceFileSearchResult(result)
       }
       // One repeatable-read snapshot keeps the folder scope and file rows consistent with each other.

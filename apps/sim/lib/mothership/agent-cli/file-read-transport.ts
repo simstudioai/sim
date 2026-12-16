@@ -62,7 +62,8 @@ export function createFileReadTransport(context: {
     }
     const scan = url.searchParams.get(CONTENT_SCAN_QUERY_PARAM) === 'scan'
     url.searchParams.delete(CONTENT_SCAN_QUERY_PARAM)
-    const request = new NextRequest(new Request(url, input instanceof Request ? input : init))
+    // Merge the caller's init (its abort signal included) before the URL loses the scan marker.
+    const request = new NextRequest(new Request(url, new Request(input, init)))
     let stream: ReadableStream<Uint8Array> | undefined
     try {
       request.signal.throwIfAborted()

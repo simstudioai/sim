@@ -14,6 +14,7 @@ import { generateId } from '@sim/utils/id'
 import { eq, inArray } from 'drizzle-orm'
 import JSZip from 'jszip'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import * as XLSX from 'xlsx'
 
 const fixtureStorage = vi.hoisted(() => ({ root: '' }))
 vi.mock('@/lib/uploads/core/setup.server', () => ({
@@ -22,9 +23,11 @@ vi.mock('@/lib/uploads/core/setup.server', () => ({
   },
 }))
 
+import { fileParseBodySchema } from '@/lib/api/contracts/storage-transfer'
 import { fileManageBodySchema } from '@/lib/api/contracts/tools/file'
 import { flushContentUse } from '@/lib/content-use/record'
 import { executeFileManageOperation } from '@/lib/internal/file/operations'
+import { executeFileParserOperation } from '@/lib/internal/file/parser'
 import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
@@ -98,7 +101,42 @@ afterAll(async () => {
   await rm(fixtureStorage.root, { recursive: true, force: true })
 })
 
+async function parse(file: Uploaded) {
+  return executeFileParserOperation(
+    fileParseBodySchema.parse({ filePath: file.url, workspaceId: ids.workspaceId }),
+    {
+      principal: createWorkspaceFileDelegatedPrincipal({
+        serviceId: 'executor',
+        subjectUserId: ids.aliceId,
+        workspaceId: ids.workspaceId,
+        delegationId: generateId(),
+      }),
+      workspaceId: ids.workspaceId,
+      workflowId: generateId(),
+      attributedUserId: ids.aliceId,
+      fileAccessUserId: ids.aliceId,
+    }
+  )
+}
+
 describe('File block content use', () => {
+  it('stamps a file a workflow parses, and not one whose parse returns no content', async () => {
+    const parsed = await upload(`parsed-${generateId()}.txt`, Buffer.from('notes'), 'text/plain')
+    // A workbook with no cell content parses as degraded, which returns no content.
+    const workbook = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet([]), 'Empty')
+    const broken = await upload(
+      `empty-${generateId()}.xlsx`,
+      XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }),
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    )
+    expect((await parse(parsed)).status).toBe(200)
+    const refused = await (await parse(broken)).json()
+    expect(refused.success).toBe(false)
+    expect(await isStamped(parsed.id)).toBe(true)
+    expect(await isStamped(broken.id)).toBe(false)
+  })
+
   it('stamps a file whose text a workflow reads', async () => {
     const source = await upload(`read-${generateId()}.txt`, Buffer.from('notes'), 'text/plain')
     await runOperation({ operation: 'content', fileInput: reference(source) })

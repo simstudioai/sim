@@ -271,6 +271,8 @@ const downloadVersion = defineAuthorizedWorkspaceFileUseCase({
         files: result.receipt?.files.filter((entry) => entry.id !== file.id) ?? [],
       },
       stream: result.stream,
+      // The version was admitted, with its recorded provenance, before its bytes were read.
+      admit: null,
     })
     recordContentUse({ fileIds: [file.id] })
     return { ...result, file, version }

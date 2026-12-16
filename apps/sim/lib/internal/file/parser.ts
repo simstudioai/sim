@@ -110,6 +110,8 @@ interface ParseResult {
   userFile?: UserFile // UserFile object for the raw file
   /** Canonical lineage used only when presenting the private tool response. */
   provenanceSource?: FileContentProvenanceSource
+  /** The stored object a successful parse read, recorded as used once the response is built. */
+  storedSource?: { context: string; key: string }
   metadata?: {
     fileType: string
     size: number
@@ -117,6 +119,9 @@ interface ParseResult {
     processingTime: number
   }
 }
+
+/** Parse result fields used in process only, never sent in a response. */
+const PRIVATE_PARSE_FIELDS: (keyof ParseResult)[] = ['provenanceSource', 'storedSource']
 
 function getContentBytes(content: unknown): number {
   return typeof content === 'string' ? Buffer.byteLength(content, 'utf8') : 0
@@ -168,6 +173,13 @@ export async function executeFileParserOperation(
     }
     const { attributedUserId, workspaceId } = context
     const sources: FileContentProvenanceSource[] = []
+    const storedSources: NonNullable<ParseResult['storedSource']>[] = []
+    /** Only a response that returns parsed content records the stored files it read. */
+    const recordStoredSources = (response: Response) => {
+      if (response.ok)
+        for (const source of storedSources) recordStorageKeyUse(source.context, source.key)
+      return response
+    }
     const includePrivateProvenance = Boolean(
       context.headers &&
         requestsPrivateToolMetadata(context.headers, RESOLVED_SECRET_PROVENANCE_METADATA_V1)
@@ -257,6 +269,7 @@ export async function executeFileParserOperation(
             return await partialResponse(results)
           }
           if (result.provenanceSource) sources.push(result.provenanceSource)
+          if (result.storedSource) storedSources.push(result.storedSource)
 
           const displayName =
             result.originalName || extractCleanFilename(result.filePath) || 'unknown'
@@ -280,13 +293,15 @@ export async function executeFileParserOperation(
           return await partialResponse(results)
         }
 
-        results.push(omit(result, ['provenanceSource']))
+        results.push(omit(result, PRIVATE_PARSE_FIELDS))
       }
 
-      return await contentResponse({
-        success: true,
-        results,
-      })
+      return recordStoredSources(
+        await contentResponse({
+          success: true,
+          results,
+        })
+      )
     }
 
     const result = await parseFileSingle(
@@ -307,23 +322,26 @@ export async function executeFileParserOperation(
 
     if (result.success) {
       if (result.provenanceSource) sources.push(result.provenanceSource)
+      if (result.storedSource) storedSources.push(result.storedSource)
       const displayName = result.originalName || extractCleanFilename(result.filePath) || 'unknown'
-      return await contentResponse({
-        success: true,
-        output: {
-          content: result.content,
-          name: displayName,
-          fileType: result.metadata?.fileType || 'application/octet-stream',
-          size: result.metadata?.size || 0,
-          binary: false,
-          file: result.userFile,
-        },
-        filePath: result.filePath,
-        viewerUrl: result.viewerUrl,
-      })
+      return recordStoredSources(
+        await contentResponse({
+          success: true,
+          output: {
+            content: result.content,
+            name: displayName,
+            fileType: result.metadata?.fileType || 'application/octet-stream',
+            size: result.metadata?.size || 0,
+            binary: false,
+            file: result.userFile,
+          },
+          filePath: result.filePath,
+          viewerUrl: result.viewerUrl,
+        })
+      )
     }
 
-    return Response.json(omit(result, ['provenanceSource']))
+    return Response.json(omit(result, PRIVATE_PARSE_FIELDS))
   } catch (error) {
     logger.error('Error in file parse API:', error)
     return Response.json(
@@ -818,7 +836,6 @@ async function handleCloudFile(
       maxBytes: maxDownloadBytes,
     })
     signal?.throwIfAborted()
-    recordStorageKeyUse(context, cloudKey)
     logger.info(
       `Downloaded file from ${context} storage: ${cloudKey}, size: ${fileBuffer.length} bytes`
     )
@@ -929,6 +946,7 @@ async function handleCloudFile(
     if (parseResult.success && sourceProvenance.source) {
       parseResult.provenanceSource = sourceProvenance.source
     }
+    if (parseResult.success) parseResult.storedSource = { context, key: cloudKey }
 
     signal?.throwIfAborted()
 
@@ -1023,7 +1041,6 @@ async function handleLocalFile(
       label: 'local file',
       signal,
     })
-    recordStorageKeyUse(context, storageKey)
     const extension = path.extname(filename).toLowerCase().substring(1)
     const result = await parseBuffer(fileBuffer, extension, { signal })
     if (result.metadata?.degraded === true) {
@@ -1065,6 +1082,7 @@ async function handleLocalFile(
       filePath,
       userFile,
       provenanceSource: sourceProvenance.source,
+      storedSource: { context, key: storageKey },
       metadata: {
         fileType: mimeType,
         size: fileBuffer.length,

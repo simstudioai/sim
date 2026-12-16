@@ -39,6 +39,7 @@ import {
   createKnowledgeAclFixtureIds,
   seedKnowledgeAclFixture,
 } from '@/lib/knowledge/__integration__/seed-source-access-fixture'
+import { toInternalKnowledgeDocument } from '@/lib/knowledge/api/internal-route'
 import { listKnowledgeChunks, readKnowledgeChunk } from '@/lib/knowledge/application/chunks'
 import {
   listKnowledgeDocuments,
@@ -220,6 +221,8 @@ describe('knowledge document use', () => {
       input: { knowledgeBaseId: ids.knowledgeBaseId, search: doc.id },
     })
     expect(listed.documents[0]?.lastUsedAt).toEqual(stamped)
+    // The internal routes present it as a wire date.
+    expect(toInternalKnowledgeDocument(listed.documents[0]).lastUsedAt).toBe(stamped?.toISOString())
     const detail = await readKnowledgeDocument.execute({
       principal,
       input: { knowledgeBaseId: ids.knowledgeBaseId, documentId: doc.id },

@@ -244,6 +244,22 @@ describe('recordContentUse', () => {
     expect(await fileLastUsedAt(file.id)).toBeNull()
   })
 
+  it('keeps stamps pending until the tracking start is stored', async () => {
+    const file = await seedFile()
+    // A new process, whose tracking start is not stored yet.
+    delete (globalThis as Record<symbol, unknown>)[Symbol.for('sim.content-use')]
+    const failing = vi.spyOn(db, 'insert').mockImplementationOnce(() => {
+      throw new Error('database down')
+    })
+    recordContentUse({ fileIds: [file.id] })
+    await flushContentUse()
+    failing.mockRestore()
+    expect(await fileLastUsedAt(file.id)).toBeNull()
+
+    await flushContentUse()
+    expect(await fileLastUsedAt(file.id)).toBeInstanceOf(Date)
+  })
+
   it('stores when tracking started once, whichever process writes first', async () => {
     recordContentUse({ fileIds: [(await seedFile()).id] })
     await flushContentUse()

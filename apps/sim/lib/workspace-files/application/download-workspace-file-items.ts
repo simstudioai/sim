@@ -61,6 +61,8 @@ export interface DownloadWorkspaceFileItemsResult {
   renderedDocuments: Map<string, Buffer>
   declaredBytes: number
   excludedFileIds: string[]
+  /** Every file the archive's bytes carry: the zipped files and those their renders embedded. */
+  usedFileIds: string[]
 }
 
 function validationError(message: string): never {
@@ -270,6 +272,7 @@ async function executeDownloadWorkspaceFileItems({
     renderedDocuments,
     /** Counted over what is zipped, after any rendered document whose contributors were refused. */
     declaredBytes,
+    usedFileIds: receipts.flatMap((receipt) => receipt.files.map((file) => file.id)),
   }
 }
 
@@ -308,6 +311,5 @@ export const downloadWorkspaceFileItems = defineAuthorizedWorkspaceFileUseCase({
       },
     }
   },
-  afterSuccess: ({ result }) =>
-    recordContentUse({ fileIds: result.filesToZip.map((file) => file.id) }),
+  afterSuccess: ({ result }) => recordContentUse({ fileIds: result.usedFileIds }),
 })

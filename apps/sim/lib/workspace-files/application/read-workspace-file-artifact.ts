@@ -42,7 +42,15 @@ export const readWorkspaceFileArtifact = defineAuthorizedWorkspaceFileUseCase({
       artifact.contributingFiles,
       'opaque'
     )
-    return { file: context.file, buffer: artifact.buffer, contentType: artifact.contentType }
+    return {
+      file: context.file,
+      buffer: artifact.buffer,
+      contentType: artifact.contentType,
+      contributingFiles: artifact.contributingFiles,
+    }
   },
-  afterSuccess: ({ context }) => recordContentUse({ fileIds: [context.file.id] }),
+  afterSuccess: ({ result }) =>
+    recordContentUse({
+      fileIds: [result.file.id, ...(result.contributingFiles ?? []).map((file) => file.fileId)],
+    }),
 })

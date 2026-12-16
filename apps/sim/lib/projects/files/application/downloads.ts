@@ -6,6 +6,7 @@ import { PASTE_LIMITS, utf8ByteLength } from '@sim/utils/paste'
 import { compareStrings } from '@sim/utils/string'
 import { and, asc, inArray, isNull, or } from 'drizzle-orm'
 import JSZip from 'jszip'
+import { recordContentUse } from '@/lib/content-use/record'
 import { requireAdmittedContent } from '@/lib/core/application/content-delivery'
 import { asOrchestrationError, OrchestrationError } from '@/lib/core/orchestration/types'
 import { assertKnownSizeWithinLimit } from '@/lib/core/utils/stream-limits'
@@ -79,6 +80,8 @@ interface DownloadResult {
   contentType: 'application/zip'
   fileCount: number
   secretProvenance: WorkspaceFileSecretProvenance
+  /** Every file the archive's bytes carry: the zipped files and those their renders embedded. */
+  usedFileIds: string[]
 }
 
 export interface ExportProjectFileSnapshotInput extends ProjectFileTarget {
@@ -271,6 +274,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
       contentType: 'application/zip',
       fileCount: prepared.fileCount,
       secretProvenance: mergeWorkspaceFileSecretProvenance(...evidence),
+      usedFileIds: prepared.receipts.flatMap((receipt) => receipt.files.map((file) => file.id)),
     }
   },
   afterSuccess: async ({ principal, input, result }) => {
@@ -281,6 +285,7 @@ const downloadProjectFileItemsUseCase = defineAuthorizedProjectFileUseCase<
       view: 'opaque',
     })
     await reportWorkspaceFileDelivery(result.secretProvenance)
+    recordContentUse({ fileIds: result.usedFileIds })
   },
   projectAudit: ({ context, result }) => ({
     action: AuditAction.FILE_DOWNLOADED,
@@ -382,6 +387,8 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
   MarkdownExportResult & {
     file: ReturnType<typeof mapFileRecord>
     secretProvenance: WorkspaceFileSecretProvenance
+    /** The embedded files the export carries. */
+    usedFileIds: string[]
   },
   PreparedSnapshot
 >({
@@ -472,6 +479,7 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
     return {
       ...prepared.export,
       secretProvenance,
+      usedFileIds: prepared.receipt.files.map((file) => file.id),
       file: mapFileRecord(
         context.file,
         context.owner,
@@ -487,6 +495,7 @@ export const exportProjectFileSnapshot = defineAuthorizedProjectFileUseCase<
       view: 'opaque',
     })
     await reportWorkspaceFileDelivery(result.secretProvenance, result.file.id)
+    recordContentUse({ fileIds: result.usedFileIds })
   },
   projectAudit: ({ context, result }) => ({
     action: AuditAction.FILE_DOWNLOADED,

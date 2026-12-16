@@ -1802,6 +1802,22 @@ const workspaceFileListColumns = {
   contentUpdatedAt: workspaceFiles.contentUpdatedAt,
 } as const
 
+/**
+ * When each of these files' content was last used, by primary key, for a page whose own query
+ * cannot carry the per-row read.
+ */
+export async function readFileLastUsedAt(
+  fileIds: readonly string[],
+  client: DbOrTx = db
+): Promise<Map<string, Date>> {
+  if (fileIds.length === 0) return new Map()
+  const rows = await client
+    .select({ fileId: workspaceFileLastUsed.fileId, lastUsedAt: workspaceFileLastUsed.lastUsedAt })
+    .from(workspaceFileLastUsed)
+    .where(inArray(workspaceFileLastUsed.fileId, [...fileIds]))
+  return new Map(rows.map((row) => [row.fileId, row.lastUsedAt]))
+}
+
 /** The listing columns plus `lastUsedAt`, for the listings that present it. */
 const presentedWorkspaceFileColumns = { ...workspaceFileListColumns, lastUsedAt: fileLastUsedAt }
 
@@ -2147,7 +2163,15 @@ async function readComputedSortPage(
     .where(resumeCondition(keys, options.after, options.sortOrder))
     .orderBy(...keysetOrderBy(keys, options.sortOrder))
     .limit(options.limit + 1)
-  return cutPage(keys, rows, options.limit)
+  const cut = cutPage(keys, rows, options.limit)
+  const lastUsed = await readFileLastUsedAt(
+    cut.page.map((row) => row.id),
+    client
+  )
+  return {
+    ...cut,
+    page: cut.page.map((row) => ({ ...row, lastUsedAt: lastUsed.get(row.id) ?? null })),
+  }
 }
 
 function normalizeWorkspaceFileReferenceSegments(fileReference: string): string[] {
@@ -2828,7 +2852,12 @@ export async function loadActiveWorkspaceContext(
 export async function getWorkspaceFile(
   workspaceId: string,
   fileId: string,
-  options?: WorkspaceFileLookupOptions & { includeDeleted?: boolean; throwOnError?: boolean }
+  options?: WorkspaceFileLookupOptions & {
+    includeDeleted?: boolean
+    throwOnError?: boolean
+    /** Also read when the content was last used, for a read that presents it. */
+    includeLastUsed?: boolean
+  }
 ): Promise<WorkspaceFileRecord | null> {
   try {
     const { includeDeleted = false } = options ?? {}
@@ -2845,9 +2874,13 @@ export async function getWorkspaceFile(
       )
       .limit(1)
 
-    if (files.length === 0) return null
+    const [row] = files
+    if (!row) return null
+    const lastUsedAt = options?.includeLastUsed
+      ? ((await readFileLastUsedAt([row.id])).get(row.id) ?? null)
+      : undefined
 
-    return mapSingleWorkspaceFileRecord(files[0], workspaceId)
+    return mapSingleWorkspaceFileRecord({ ...row, lastUsedAt }, workspaceId)
   } catch (error) {
     logger.error(`Failed to get workspace file ${fileId}:`, error)
     if (options?.throwOnError) throw error

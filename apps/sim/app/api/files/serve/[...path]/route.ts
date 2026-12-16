@@ -478,7 +478,8 @@ export const GET = withRouteHandler(
           )
         : await handleLocalFile(cloudKey, userId, options, request, storageContext, knowledgeAccess)
       // A person opening it is a use; an internal token may be indexing or processing it.
-      if (knowledgeAccess && response.status < 400) recordStorageKeyUse(storageContext, cloudKey)
+      if (knowledgeAccess && request.method !== 'HEAD' && response.status < 400)
+        recordStorageKeyUse(storageContext, cloudKey)
       return response
     } catch (error) {
       if (request.signal.aborted) throw error
@@ -606,7 +607,8 @@ async function handleWorkspaceFile(
     MAX_BUFFERED_TRANSFER_BYTES,
     'served file response'
   )
-  await finishFileDelivery({ principal, authorize, receipt: rendered.receipt })
+  // A served render's principals (sessions, internal tokens) are never classified: no final admission.
+  await finishFileDelivery({ principal, authorize, receipt: rendered.receipt, admit: null })
 
   logger.info('Workspace file served', {
     fileId: file.id,
