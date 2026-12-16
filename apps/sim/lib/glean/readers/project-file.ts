@@ -29,7 +29,7 @@ function identityOf(entry: GleanMemoryEntry): string {
   return `project:${sha256Hex(JSON.stringify([toolIdOf(entry) ?? null, project]))}`
 }
 
-const savedAt = ({ updatedAt }: GleanMemoryEntry) => updatedAt?.getTime() ?? 0
+const savedAt = ({ updatedAt, createdAt }: GleanMemoryEntry) => updatedAt ?? createdAt
 
 /** The project's name: of a path its last part, since the rest can be the person's home folder. */
 function projectOf(entry: GleanMemoryEntry): string {
@@ -41,7 +41,7 @@ function projectOf(entry: GleanMemoryEntry): string {
 }
 
 function fileIn(entry: GleanMemoryEntry): GleanProjectFileItem {
-  const { content: text, createdAt, updatedAt } = entry
+  const { content: text, createdAt } = entry
   const title = `${projectOf(entry)} (${toolOf(entry)})`
   return {
     kind: 'project_file',
@@ -49,7 +49,7 @@ function fileIn(entry: GleanMemoryEntry): GleanProjectFileItem {
     versionKey: sha256Hex(JSON.stringify([title, text])),
     title,
     createdAt,
-    updatedAt,
+    updatedAt: savedAt(entry),
     ownedByCaller: true,
     text,
   }
@@ -62,7 +62,7 @@ export function createProjectFileReader(source: GleanMemoryEntries): GleanReader
       items: entries
         .filter(({ category, content }) => category === PROJECT_FILES && content.trim() !== '')
         /** Of two for one project the last counts, which has to be the newest. */
-        .sort((a, b) => savedAt(a) - savedAt(b))
+        .sort((a, b) => Number(savedAt(a) ?? 0) - Number(savedAt(b) ?? 0))
         .map(fileIn),
       notImportable: 0,
     }),

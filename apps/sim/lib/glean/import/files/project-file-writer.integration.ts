@@ -191,6 +191,20 @@ describe('a project that its tool saved again', () => {
     expect(await importFrom(saved('4', 'Four', 4))).toEqual([])
   })
 
+  it('goes by when an entry was made where Glean does not say when it changed', async () => {
+    const undated = ({ updatedAt, ...memory }: FakeMemory): FakeMemory => memory
+    const [older, newer] = [saved('1', 'One', 1), saved('2', 'Two', 2)].map(undated)
+    expect(texts(await importFrom(newer, older))).toEqual([['api (Codex).md', 'Two']])
+    expect(texts(await importFrom(older))).toEqual([['api (Codex).md', 'Two']])
+  })
+
+  it('keeps what is known of its age through an answer without any date', async () => {
+    const { createdAt, updatedAt, ...dateless } = saved('3', 'Three', 3)
+    await importFrom(saved('3', 'Three', 3))
+    await importFrom(dateless)
+    expect(texts(await importFrom(saved('2', 'Two', 2)))).toEqual([['api (Codex).md', 'Three']])
+  })
+
   it('is told from one of the same name elsewhere, or in another tool', async () => {
     const files = await importFrom(
       saved('1', 'Work', 1, '/work/api'),

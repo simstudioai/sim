@@ -243,7 +243,10 @@ async function recordItems(
               ? sql`coalesce(excluded.source_url, ${sourceImportItem.sourceUrl})`
               : sql`excluded.source_url`,
           previewNotes: newest(sourceImportItem.previewNotes),
-          sourceUpdatedAt: newest(sourceImportItem.sourceUpdatedAt),
+          /** An answer without a date takes away nothing of what protects from older ones. */
+          sourceUpdatedAt: mayLag(kind)
+            ? sql`coalesce(${newest(sourceImportItem.sourceUpdatedAt)}, ${sourceImportItem.sourceUpdatedAt})`
+            : sql`excluded.source_updated_at`,
           sortAt: sql`coalesce(${newest(sourceImportItem.sourceUpdatedAt)}, ${sourceImportItem.sortAt})`,
           versionKey: newest(sourceImportItem.versionKey),
           lastSeenRunId: sql`excluded.last_seen_run_id`,
