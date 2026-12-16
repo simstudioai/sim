@@ -57,7 +57,8 @@ function agent(
   return {
     kind: 'agent',
     externalId,
-    versionKey: JSON.stringify([instructions, values.leftOut]),
+    /** Whose it is is not part of it, so that a move alone is no new version. */
+    versionKey: JSON.stringify([instructions, { ...values, ownedByCaller: undefined }]),
     title: `Agent ${externalId}`,
     ownedByCaller: true,
     current: { instructions, skills: [], dependencies: [], toolsets: [], subagents: [] },
