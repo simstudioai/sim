@@ -90,7 +90,7 @@ function check(userId: string) {
   return checkOrganizationMemberUsageLimit(userId, f.orgId, period)
 }
 
-function setOwnLimit(userId: string, creditLimit: number | 'unlimited' | null) {
+function setOwnLimit(userId: string, creditLimit: number | null) {
   /** The use case's `execute` is typed by its operation's input, which omits the cap itself. */
   const input: UpdateOrganizationMemberUsageLimitInput = {
     organizationId: f.orgId,
@@ -158,17 +158,18 @@ describe('default member credit cap on PostgreSQL', () => {
     expect(await check(f.memberId)).toMatchObject({ isExceeded: true, limit: 1 })
   })
 
-  it('leaves a member with the explicit no-cap override uncapped despite the default', async () => {
+  it('reads a member row with no limit as uncapped despite the default', async () => {
     await seed('1')
     await spend(f.memberId, '1')
-    await setOwnLimit(f.memberId, 'unlimited')
+    /** Nothing writes this override yet; a later release will, once every reader tolerates it. */
+    await db.insert(organizationMemberUsageLimit).values({
+      id: generateId(),
+      organizationId: f.orgId,
+      userId: f.memberId,
+      usageLimit: null,
+    })
 
     expect(await check(f.memberId)).toEqual({ isExceeded: false, currentUsage: 0, limit: null })
-    const [row] = await db
-      .select({ usageLimit: organizationMemberUsageLimit.usageLimit })
-      .from(organizationMemberUsageLimit)
-      .where(eq(organizationMemberUsageLimit.userId, f.memberId))
-    expect(row).toEqual({ usageLimit: null })
   })
 
   it('admits only as many parallel runs as the default leaves headroom for', async () => {

@@ -38,8 +38,8 @@ interface ManageCreditsModalProps {
  * Modal for viewing a member's credits used in the organization's workspaces and
  * setting their per-member credit limit. "Credits used" is a read-only chip;
  * "Credit limit" is editable, and blank follows the organization's default member
- * limit (no limit when it sets none). With a default, the footer can return the
- * member to it or exempt them from it. Hosted-only feature — surfaced only from
+ * limit (no limit when it sets none). With a default, the footer can return a
+ * member who has their own limit to it. Hosted-only feature — surfaced only from
  * the Organization tab, which already requires hosted + Team plan.
  */
 export function ManageCreditsModal({
@@ -76,9 +76,10 @@ export function ManageCreditsModal({
     trimmed === '' || (parsedLimit !== null && Number.isInteger(parsedLimit) && parsedLimit >= 0)
   const currentSetting = data?.memberCreditLimit ?? null
   const defaultLimit = data?.defaultCreditLimit ?? null
+  /** A member row with no limit: no cap applies to them, even with a default. */
+  const hasNoCapOverride = data?.limitSource === 'member' && currentSetting === null
   /** A blank field shows the no-cap override too; only Reset to default clears it. */
-  const isDirty =
-    parsedLimit === null ? typeof currentSetting === 'number' : parsedLimit !== currentSetting
+  const isDirty = parsedLimit === null ? currentSetting !== null : parsedLimit !== currentSetting
   const isSaving = updateLimit.isPending
   const defaultLabel =
     defaultLimit === null
@@ -90,7 +91,7 @@ export function ManageCreditsModal({
     ? `Credits used this ${data.billingInterval === 'year' ? 'year' : 'month'}`
     : 'Credits used'
 
-  const saveSetting = (creditLimit: number | 'unlimited' | null) => {
+  const saveSetting = (creditLimit: number | null) => {
     if (!userId) return
     setError(null)
     updateLimit.mutate(
@@ -113,8 +114,6 @@ export function ManageCreditsModal({
     }
     saveSetting(parsedLimit)
   }
-
-  const footerActionsDisabled = isLoading || isSaving
 
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Manage credits'>
@@ -151,12 +150,10 @@ export function ManageCreditsModal({
             setDraft(value)
           }}
           placeholder={
-            defaultLimit === null || currentSetting === 'unlimited'
-              ? 'No limit'
-              : 'Organization default'
+            defaultLimit === null || hasNoCapOverride ? 'No limit' : 'Organization default'
           }
           hint={
-            currentSetting === 'unlimited'
+            hasNoCapOverride
               ? defaultLimit === null
                 ? 'No limit.'
                 : 'No limit, even with the organization default.'
@@ -174,28 +171,15 @@ export function ManageCreditsModal({
         onCancel={() => onOpenChange(false)}
         cancelDisabled={isSaving}
         secondaryActions={
-          defaultLimit === null
-            ? undefined
-            : [
-                ...(currentSetting === null
-                  ? []
-                  : [
-                      {
-                        label: 'Reset to default',
-                        onClick: () => saveSetting(null),
-                        disabled: footerActionsDisabled,
-                      },
-                    ]),
-                ...(currentSetting === 'unlimited'
-                  ? []
-                  : [
-                      {
-                        label: 'No limit',
-                        onClick: () => saveSetting('unlimited'),
-                        disabled: footerActionsDisabled,
-                      },
-                    ]),
+          defaultLimit !== null && data?.limitSource === 'member'
+            ? [
+                {
+                  label: 'Reset to default',
+                  onClick: () => saveSetting(null),
+                  disabled: isLoading || isSaving,
+                },
               ]
+            : undefined
         }
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',

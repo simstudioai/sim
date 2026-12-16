@@ -3036,7 +3036,13 @@ export const organizationMemberUsageLimit = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    /** Dollars per billing period; null is the explicit "no cap" override. */
+    /**
+     * Dollars per billing period; null is the explicit "no cap" override, which every reader
+     * already treats as no cap.
+     * contract-pending(SIM-1156 PR 1 fully deployed): enable writing the no-cap override (a null
+     * limit) — releases before PR 1 read a null limit as a $0 cap, so nothing may write one until
+     * they are gone.
+     */
     usageLimit: decimal('usage_limit'),
     /** Admin who set the cap (audit only). Soft FK: nulled if that user is
      *  deleted so the member's limit row survives — never cascade-deleted. */

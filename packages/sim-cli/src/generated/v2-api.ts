@@ -8735,7 +8735,7 @@ type GetOrganizationMemberUsageLimitResponseRef0 = {
   creditsUsed: number
   creditLimit: number | null
   limitSource: 'member' | 'organization_default' | 'none'
-  memberCreditLimit: number | 'unlimited' | null
+  memberCreditLimit: number | null
   defaultCreditLimit: number | null
   billingInterval: 'month' | 'year'
 }
@@ -20344,11 +20344,11 @@ export type UpdateOrganizationMemberUsageLimitParams = {
 export type UpdateOrganizationMemberUsageLimitQuery = Record<string, never>
 
 export type UpdateOrganizationMemberUsageLimitBody = {
-  creditLimit: number | 'unlimited' | null
+  creditLimit: number | null
 }
 
 type UpdateOrganizationMemberUsageLimitResponseRef0 = {
-  creditLimit: number | 'unlimited' | null
+  creditLimit: number | null
 }
 
 export type UpdateOrganizationMemberUsageLimitResponse = {
@@ -31562,10 +31562,11 @@ export const V2_OPERATIONS = {
     workspaceKeyUnsupported: true,
     body: {
       creditLimit: {
-        kind: 'unknown',
+        kind: 'integer',
+        nullable: true,
         required: true,
         describe:
-          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send unlimited to exempt them from the default member credit limit, or null to clear their own setting so the default applies. Organization limits still apply.',
+          'Credit cap for this person in whole credits; 0 prevents further credit-consuming usage. Send null to clear their own cap so the default member credit limit applies. Organization limits still apply.',
       },
     },
   },

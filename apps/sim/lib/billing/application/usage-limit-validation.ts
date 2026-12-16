@@ -21,21 +21,9 @@ const creditLimitSchema = z
   .int('Credit limit must be a whole number of credits')
   .min(0, 'Credit limit cannot be negative')
 
-/** The explicit "no cap" member override, which ignores the organization default. */
-export const UNLIMITED_MEMBER_CREDIT_LIMIT = 'unlimited'
-
-/** A member's own setting: whole credits, the no-cap override, or null to follow the default. */
-export const memberCreditLimitSettingSchema = z
-  .union([creditLimitSchema, z.literal(UNLIMITED_MEMBER_CREDIT_LIMIT)], {
-    error: (issue) =>
-      issue.code === 'invalid_union'
-        ? 'creditLimit must be a whole number of credits, "unlimited", or null'
-        : undefined,
-  })
-  .nullable()
-
+/** A member's own cap in whole credits, or null to follow the organization default. */
 export const memberCreditLimitUpdateSchema = z.object({
-  creditLimit: memberCreditLimitSettingSchema,
+  creditLimit: creditLimitSchema.nullable(),
 })
 
 export const defaultMemberCreditLimitUpdateSchema = z.object({

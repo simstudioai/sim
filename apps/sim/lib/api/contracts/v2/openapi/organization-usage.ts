@@ -71,11 +71,11 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.update,
       operationId: 'updateOrganizationMemberUsageLimit',
       summary: 'Update organization member credit limit',
-      description: `Set a person’s own credit cap, exempt them from the organization’s default member credit limit, or return them to it. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage; \`"unlimited"\` sets no per-person cap even when the organization has a default; \`null\` clears the person’s own setting so the default applies. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Set a person’s own credit cap, or clear it so the organization’s default member credit limit applies. Hosted deployments only. The \`userId\` must identify an organization member or external collaborator with workspace access in this organization. The cap is a nonnegative whole number of credits, not dollars: \`0\` prevents further credit-consuming usage; \`null\` clears the person’s own cap so the default applies, or no per-person cap when the organization has none. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {
-        description: 'The saved setting: credits, unlimited, or null when the default applies.',
+        description: 'The saved credit cap, or null when the default applies.',
         headers: RATE_LIMIT_HEADERS,
       },
     },
@@ -96,14 +96,14 @@ export const organizationUsageOpenApiRoutes = [
         v2UpdateOrganizationMemberUsageLimitContract.body,
         'UpdateOrganizationMemberUsageLimitBody',
         'Update organization member credit limit body',
-        'Credit cap in whole credits, unlimited, or null to follow the default.',
-        [{ creditLimit: 10000 }, { creditLimit: 'unlimited' }, { creditLimit: null }]
+        'Credit cap in whole credits; null follows the default.',
+        [{ creditLimit: 10000 }, { creditLimit: null }]
       ),
       response: documentedSchema(
         v2UpdateOrganizationMemberUsageLimitContract.response.schema,
         'UpdateOrganizationMemberUsageLimitResponse',
         'Update organization member credit limit response',
-        'The saved setting: credits, unlimited, or null when the default applies.',
+        'The saved credit cap, or null when the default applies.',
         [{ data: { creditLimit: 10000 } }]
       ),
     }
@@ -150,7 +150,7 @@ export const organizationUsageOpenApiRoutes = [
       applicationOperation: memberUsageLimitOperations.updateDefault,
       operationId: 'updateOrganizationDefaultMemberUsageLimit',
       summary: 'Set default member credit limit',
-      description: `Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the default. A person’s own credit limit, including \`"unlimited"\`, takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
+      description: `Set or remove the credit cap for every person in the organization without their own credit limit, owners and admins included. Hosted deployments only. The cap is a nonnegative whole number of credits per billing period, not dollars: \`0\` prevents further credit-consuming usage; \`null\` removes the default. A person’s own credit limit takes precedence. Organization limits continue to apply. Retrying the same value is safe. Requires organization Admin access, or an organization API key with \`usage-limits:write\`. ${WORKSPACE_API_KEY_DENIED}`,
       tags: ['Organizations'],
       errors: RESOURCE_ERRORS,
       success: {

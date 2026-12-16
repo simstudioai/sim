@@ -9,7 +9,6 @@ import { organizationBillingDataSchema } from '@/lib/api/contracts/subscription'
 import { defineRouteContract } from '@/lib/api/contracts/types'
 import {
   defaultMemberCreditLimitUpdateSchema,
-  memberCreditLimitSettingSchema,
   memberCreditLimitUpdateSchema,
 } from '@/lib/billing/application/usage-limit-validation'
 import {
@@ -409,8 +408,11 @@ export const organizationMemberUsageLimitDataSchema = z.object({
   /** The cap that applies: the member's own, else the organization default; null for none. */
   creditLimit: z.number().nullable(),
   limitSource: z.enum(['member', 'organization_default', 'none']),
-  /** The member's own setting: credits, `'unlimited'`, or null when following the default. */
-  memberCreditLimit: memberCreditLimitSettingSchema,
+  /**
+   * The member's own cap in credits; null when they follow the default. With
+   * `limitSource: 'member'` a null here (and in `creditLimit`) means no cap applies to them.
+   */
+  memberCreditLimit: z.number().nullable(),
   defaultCreditLimit: z.number().nullable(),
   /** Billing cadence of the org's subscription, so the UI can label the usage window. */
   billingInterval: z.enum(['month', 'year']),
@@ -441,7 +443,7 @@ export const updateOrganizationMemberUsageLimitContract = defineRouteContract({
     schema: successResponseSchema.extend({
       data: z
         .object({
-          creditLimit: memberCreditLimitSettingSchema,
+          creditLimit: z.number().nullable(),
         })
         .optional(),
     }),

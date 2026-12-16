@@ -187,7 +187,7 @@ describe('organization usage reads with an organization API key against PostgreS
     expect(write.status).toBe(404)
   })
 
-  it('sets the default and a member’s no-cap override only with usage-limits:write', async () => {
+  it('sets the default and member caps only with usage-limits:write', async () => {
     const orgParams = { organizationId: f.orgId }
     const memberParams = { organizationId: f.orgId, userId: f.ownerId }
     const defaultPath = `${f.orgId}/usage-limits/default`
@@ -205,7 +205,7 @@ describe('organization usage reads with an organization API key against PostgreS
       (
         await call(setMemberLimit as Handler, f.membersKey, memberPath, memberParams, {
           method: 'PATCH',
-          body: { creditLimit: 'unlimited' },
+          body: { creditLimit: 100 },
         })
       ).status
     ).toBe(404)
@@ -235,18 +235,26 @@ describe('organization usage reads with an organization API key against PostgreS
     expect(
       await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
         method: 'PATCH',
-        body: { creditLimit: 'unlimited' },
+        body: { creditLimit: 1000 },
       })
-    ).toEqual({ status: 200, body: { data: { creditLimit: 'unlimited' } } })
+    ).toEqual({ status: 200, body: { data: { creditLimit: 1000 } } })
+    expect(
+      (
+        await call(setMemberLimit as Handler, f.limitsKey, memberPath, memberParams, {
+          method: 'PATCH',
+          body: { creditLimit: 'unlimited' },
+        })
+      ).status
+    ).toBe(400)
     expect(
       await call(getMemberLimit as Handler, f.usageKey, memberPath, memberParams)
     ).toMatchObject({
       status: 200,
       body: {
         data: {
-          creditLimit: null,
+          creditLimit: 1000,
           limitSource: 'member',
-          memberCreditLimit: 'unlimited',
+          memberCreditLimit: 1000,
           defaultCreditLimit: 400,
         },
       },

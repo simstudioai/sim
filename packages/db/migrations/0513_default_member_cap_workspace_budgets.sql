@@ -3,15 +3,14 @@
 -- table and the usage_log stamp are written only by a later release.
 --
 -- `organization_member_usage_limit.usage_limit` becomes nullable: a row with a null limit is the
--- explicit "no cap" override, while an absent row follows the organization default. The deployed
--- app writes only non-null limits. An app older than this release reads a null limit as a $0 cap,
--- so a no-cap override written during the rollout, or kept across a rollback, blocks that member on
--- old pods until they drain.
+-- explicit "no cap" override, while an absent row follows the organization default. This release
+-- only teaches every reader that a null limit means no cap; nothing writes one until a later
+-- release, after this one has fully replaced the apps that read a null limit as $0.
 --
 -- An earlier migration in the same deploy may COMMIT the runner's batch transaction, so this one
 -- opens its own, and every statement is replay-safe in case the runner stops after the COMMIT and
 -- before journaling.
--- migration-safe: additive for the deployed app; one new table, two nullable columns, a dropped NOT NULL (see the rollout note above), and two partial indexes built concurrently.
+-- migration-safe: additive for the deployed app; one new table, two nullable columns, a dropped NOT NULL that nothing writes null into yet, and two partial indexes built concurrently.
 BEGIN;--> statement-breakpoint
 -- usage_log first: waiting for its lock then holds no lock on the other tables.
 ALTER TABLE "usage_log" ADD COLUMN IF NOT EXISTS "budget_workspace_id" text;--> statement-breakpoint
@@ -32,6 +31,7 @@ CREATE TABLE IF NOT EXISTS "workspace_usage_budget" (
 CREATE INDEX IF NOT EXISTS "workspace_usage_budget_organization_id_idx" ON "workspace_usage_budget" USING btree ("organization_id");--> statement-breakpoint
 ALTER TABLE "organization_member_usage_limit" ALTER COLUMN "usage_limit" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "organization" ADD COLUMN IF NOT EXISTS "default_member_usage_limit" numeric;--> statement-breakpoint
+-- Concurrent builds on usage_log follow 0441 and 0446; migrate.ts sets no statement timeout.
 -- A failed concurrent build leaves an INVALID index that IF NOT EXISTS would skip: move it aside
 -- so the builds below replace it.
 DO $$

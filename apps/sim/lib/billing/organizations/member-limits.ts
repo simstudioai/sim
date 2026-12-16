@@ -10,7 +10,6 @@ import {
 import { createLogger } from '@sim/logger'
 import { generateId } from '@sim/utils/id'
 import { and, eq, gte, isNull, lt, or, sql } from 'drizzle-orm'
-import { UNLIMITED_MEMBER_CREDIT_LIMIT } from '@/lib/billing/application/usage-limit-validation'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { readLedgerBounded } from '@/lib/billing/core/ledger-read'
@@ -59,9 +58,6 @@ export async function isOrgMemberUsageLimitTarget(
   return Boolean(workspaceMember)
 }
 
-/** A member's own setting in dollars, the no-cap override, or null to follow the default. */
-export type OrgMemberUsageLimitSetting = number | typeof UNLIMITED_MEMBER_CREDIT_LIMIT | null
-
 /** Where a member's effective cap comes from; `none` when neither sets one. */
 type OrgMemberUsageLimitSource = 'member' | 'organization_default' | 'none'
 
@@ -69,7 +65,8 @@ export interface OrgMemberUsageLimit {
   /** Effective cap in dollars, or null when no per-member cap applies. */
   limit: number | null
   source: OrgMemberUsageLimitSource
-  memberLimit: OrgMemberUsageLimitSetting
+  /** The member's own cap in dollars; null without one, or for a no-cap override row. */
+  memberLimit: number | null
   /** The organization default in dollars, or null when it sets none. */
   defaultLimit: number | null
 }
@@ -113,7 +110,7 @@ export async function getOrgMemberUsageLimit(
     return {
       limit: memberLimit,
       source: 'member',
-      memberLimit: memberLimit ?? UNLIMITED_MEMBER_CREDIT_LIMIT,
+      memberLimit,
       defaultLimit,
     }
   }
@@ -127,14 +124,13 @@ export async function getOrgMemberUsageLimit(
 
 /**
  * Upsert or clear a member's own per-organization usage limit. A number sets a cap in
- * dollars, `'unlimited'` records the explicit no-cap override, and `null` deletes the row so
- * the member follows the organization default again. The target need not be an organization
- * `member` row, so external members are supported.
+ * dollars; `null` deletes the row so the member follows the organization default again.
+ * The target need not be an organization `member` row, so external members are supported.
  */
 export async function setOrgMemberUsageLimit(
   organizationId: string,
   userId: string,
-  limitDollars: OrgMemberUsageLimitSetting,
+  limitDollars: number | null,
   setBy?: string,
   executor: DbOrTx = db
 ): Promise<void> {
@@ -151,20 +147,23 @@ export async function setOrgMemberUsageLimit(
     return
   }
 
-  const usageLimit = limitDollars === UNLIMITED_MEMBER_CREDIT_LIMIT ? null : limitDollars.toString()
   await executor
     .insert(organizationMemberUsageLimit)
     .values({
       id: generateId(),
       organizationId,
       userId,
-      usageLimit,
+      usageLimit: limitDollars.toString(),
       setBy: setBy ?? null,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
       target: [organizationMemberUsageLimit.organizationId, organizationMemberUsageLimit.userId],
-      set: { usageLimit, setBy: setBy ?? null, updatedAt: new Date() },
+      set: {
+        usageLimit: limitDollars.toString(),
+        setBy: setBy ?? null,
+        updatedAt: new Date(),
+      },
     })
 
   logger.info('Set per-member usage limit', { organizationId, userId, limitDollars, setBy })

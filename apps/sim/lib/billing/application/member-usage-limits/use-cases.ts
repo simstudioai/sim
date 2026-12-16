@@ -2,7 +2,6 @@ import { AuditAction, AuditResourceType } from '@sim/audit'
 import { db } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { memberUsageLimitOperations } from '@/lib/billing/application/member-usage-limits/operations'
-import { UNLIMITED_MEMBER_CREDIT_LIMIT } from '@/lib/billing/application/usage-limit-validation'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { creditsToDollars, dollarsToCredits } from '@/lib/billing/credits/conversion'
 import {
@@ -39,11 +38,9 @@ type MemberUsageLimitReadContext = OrganizationUseCaseContext<
   OrganizationContextFor<typeof memberUsageLimitOperations.read>
 >
 
-/** A member's own setting in credits: a cap, the no-cap override, or null to follow the default. */
-type MemberCreditLimitSetting = number | typeof UNLIMITED_MEMBER_CREDIT_LIMIT | null
-
 export interface UpdateOrganizationMemberUsageLimitInput extends OrganizationMemberUsageLimitInput {
-  creditLimit: MemberCreditLimitSetting
+  /** Whole credits, or null to clear the member's own cap so the organization default applies. */
+  creditLimit: number | null
 }
 
 export interface UpdateOrganizationDefaultMemberUsageLimitInput {
@@ -84,10 +81,7 @@ export const getOrganizationMemberUsageLimit = defineAuthorizedOrganizationUseCa
       creditsUsed: dollarsToCredits(used),
       creditLimit: toCredits(cap.limit),
       limitSource: cap.source,
-      memberCreditLimit:
-        cap.memberLimit === UNLIMITED_MEMBER_CREDIT_LIMIT
-          ? cap.memberLimit
-          : toCredits(cap.memberLimit),
+      memberCreditLimit: toCredits(cap.memberLimit),
       defaultCreditLimit: toCredits(cap.defaultLimit),
       billingInterval: resolveBillingInterval(subscription),
     }
@@ -124,7 +118,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
       await setOrgMemberUsageLimit(
         organizationId,
         userId,
-        typeof creditLimit === 'number' ? creditsToDollars(creditLimit) : creditLimit,
+        creditLimit === null ? null : creditsToDollars(creditLimit),
         actingUserId,
         tx
       )
@@ -144,9 +138,7 @@ export const updateOrganizationMemberUsageLimit = defineAuthorizedOrganizationUs
     description:
       result.creditLimit === null
         ? `Cleared the credit limit for member ${input.userId}, who now follows the organization default`
-        : result.creditLimit === UNLIMITED_MEMBER_CREDIT_LIMIT
-          ? `Removed the credit limit for member ${input.userId}`
-          : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,
+        : `Set credit limit for member ${input.userId} to ${result.creditLimit} credits`,
     metadata: { targetUserId: input.userId, creditLimit: result.creditLimit },
   }),
 })
@@ -162,8 +154,11 @@ export const getOrganizationDefaultMemberUsageLimit = defineAuthorizedOrganizati
 export const updateOrganizationDefaultMemberUsageLimit = defineAuthorizedOrganizationUseCase({
   operation: memberUsageLimitOperations.updateDefault,
   authorizeResource: requireHostedMemberUsageLimits,
+  /**
+   * Authorized by the use case before this runs, like the other organization settings writes;
+   * the transaction locks only the organization row, to read the previous value for the audit.
+   */
   async execute({
-    principal,
     input,
   }: OrganizationUseCaseContext<
     UpdateOrganizationDefaultMemberUsageLimitInput,
@@ -171,15 +166,6 @@ export const updateOrganizationDefaultMemberUsageLimit = defineAuthorizedOrganiz
   >) {
     const { organizationId, creditLimit } = input
     const previousCreditLimit = await db.transaction(async (tx) => {
-      await authorizeOrganizationAuthority(
-        principal,
-        memberUsageLimitOperations.updateDefault,
-        input,
-        {
-          executor: tx,
-          forUpdate: true,
-        }
-      )
       const previous = await getOrgDefaultMemberUsageLimit(organizationId, tx, { forUpdate: true })
       await setOrgDefaultMemberUsageLimit(
         organizationId,
