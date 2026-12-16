@@ -46,6 +46,38 @@ function sliceUtf8WithinByteLimit(value: string, maxBytes: number): string {
   return value.slice(0, low)
 }
 
+/**
+ * The part of a sheet's saved range that holds values, or null when none does.
+ *
+ * Excel keeps `!ref` as wide and as long as formatting ever reached, so it can
+ * run far past the data. Only populated cells are visited, because a single
+ * cell in the last column makes its row 16,384 slots long. A chart sheet has
+ * no dense data, so its saved range stands.
+ */
+function findUsedRange(sheet: XLSX.WorkSheet): XLSX.Range | null {
+  if (!sheet['!ref']) return null
+  const savedRange = XLSX.utils.decode_range(sheet['!ref'])
+  const data: (XLSX.CellObject[] | undefined)[] | undefined = sheet['!data']
+  if (!data) return savedRange
+  const { s: start, e: end } = savedRange
+  let lastRow = -1
+  let lastColumn = -1
+  for (const rowKey in data) {
+    const r = Number(rowKey)
+    const row = data[r]
+    if (!row || r < start.r || r > end.r) continue
+    for (const columnKey in row) {
+      const c = Number(columnKey)
+      if (c < start.c || c > end.c) continue
+      const cell = row[c]
+      if (!cell || cell.t === 'z' || cell.v == null || cell.v === '') continue
+      lastRow = Math.max(lastRow, r)
+      lastColumn = Math.max(lastColumn, c)
+    }
+  }
+  return lastRow < 0 ? null : { s: start, e: { r: lastRow, c: lastColumn } }
+}
+
 export class XlsxParser implements FileParser {
   /**
    * Read the file into a buffer and delegate to {@link parseBuffer} so the
@@ -205,26 +237,29 @@ export class XlsxParser implements FileParser {
     for (const sheetName of sheetNames) {
       const worksheet = workbook.Sheets[sheetName]
 
-      // Get sheet dimensions
-      const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1')
-      const rowCount = range.e.r - range.s.r + 1
-      const columnCount = range.e.c - range.s.c + 1
+      const range = findUsedRange(worksheet)
+      const rowCount = range ? range.e.r - range.s.r + 1 : 0
 
       logger.info(`Processing sheet: ${sheetName} with ${rowCount} rows`)
+
+      if (!appendContent(`\n=== Sheet: ${sanitizeTextForUTF8(sheetName)} ===\n`)) break
+
+      if (!range) {
+        if (!appendContent('[Empty sheet]\n')) break
+        continue
+      }
 
       /**
        * Converted over a bounded window rather than the whole sheet.
        *
-       * `sheet_to_json` allocates from the worksheet's DECLARED `!ref` range,
-       * not from its populated cells, and Excel routinely writes an inflated
-       * range from stray formatting — a sheet claiming hundreds of thousands of
-       * rows materializes that many arrays whatever it actually contains. The
-       * row cap below used to be applied after the conversion, so it bounded the
-       * emitted string while the allocation it was meant to bound had already
-       * happened: an 880 KB workbook exhausted an 8 GB worker, and the same
-       * content exhausted 16 GB when this ran inside the connector sync. No
-       * machine size fixes that, because the allocation scales with a number the
-       * file declares about itself.
+       * `sheet_to_json` allocates from the range it is given, not from the
+       * populated cells, so one stray value far down a sheet materializes an
+       * array for every row above it. The row cap below used to be applied after
+       * the conversion, so it bounded the emitted string while the allocation it
+       * was meant to bound had already happened: an 880 KB workbook exhausted
+       * an 8 GB worker, and the same content exhausted 16 GB when this ran
+       * inside the connector sync. No machine size fixes that, because the
+       * allocation scales with a cell address the file chooses.
        *
        * `defval` is gone with it. Defaulting every cell in the range made each
        * row dense — allocation proportional to columns x rows rather than to
@@ -256,8 +291,6 @@ export class XlsxParser implements FileParser {
         range: previewRange,
       })
 
-      // Reported from the declared range, as before, so bounding the conversion
-      // does not change what the metadata says the workbook holds.
       const actualRowCount = sheetData.length
       totalRows += rowCount
 
@@ -291,61 +324,35 @@ export class XlsxParser implements FileParser {
         }
       }
 
-      // Already bounded by the conversion window above.
-      const rowsToProcess = actualRowCount
-      const cleanSheetName = sanitizeTextForUTF8(sheetName)
-
-      // Add sheet header
-      const sheetHeader = `\n=== Sheet: ${cleanSheetName} ===\n`
-      if (!appendContent(sheetHeader)) break
-
-      if (actualRowCount > 0) {
-        // Get headers if available
-        const headers = sheetData[0]
-        if (headers && headers.length > 0) {
-          const headerRow = headers.map((h) => this.truncateCell(h)).join('\t')
-          if (!appendContent(`${headerRow}\n${'-'.repeat(Math.min(80, headerRow.length))}\n`)) {
-            break
-          }
+      for (const row of sheetData) {
+        if (row.length > 0) {
+          const rowString = row.map((cell) => this.truncateCell(cell)).join('\t')
+          if (!appendContent(`${rowString}\n`)) break
         }
+      }
 
-        for (let i = 1; i < rowsToProcess; i++) {
-          const row = sheetData[i]
-          if (row && row.length > 0) {
-            const rowString = row.map((cell) => this.truncateCell(cell)).join('\t')
-            if (!appendContent(`${rowString}\n`)) break
-          }
-        }
+      if (outputLimitReached) break
 
-        if (outputLimitReached) break
-
-        /**
-         * Truncated means the WINDOW cut the sheet short, which is a question
-         * about the declared range against the cap — not about how many rows
-         * survived conversion. Comparing the converted length to the cap made
-         * this unreachable once the conversion was bounded (the two are equal by
-         * construction); comparing the declared count to the converted length
-         * instead reported truncation for any sheet merely containing blank
-         * rows, since those are now skipped. The CSV parser asks the same
-         * question the same way.
-         */
-        if (rowCount > CONFIG.MAX_PREVIEW_ROWS || columnCount > CONFIG.MAX_PREVIEW_COLUMNS) {
-          const rowSummary = `${rowCount.toLocaleString()} total rows, showing first ${rowsToProcess.toLocaleString()}`
-          const columnSummary = `${columnCount.toLocaleString()} total columns, showing first ${Math.min(columnCount, CONFIG.MAX_PREVIEW_COLUMNS).toLocaleString()}`
-          appendContent(
-            truncationNotice(
-              [
-                rowCount > CONFIG.MAX_PREVIEW_ROWS ? rowSummary : null,
-                columnCount > CONFIG.MAX_PREVIEW_COLUMNS ? columnSummary : null,
-              ]
-                .filter((summary): summary is string => summary !== null)
-                .join('; ')
-            )
+      /**
+       * Truncated means the window cut the used range short. The converted
+       * length cannot answer that: it never exceeds the cap, and it leaves out
+       * blank rows.
+       */
+      const columnCount = range.e.c - range.s.c + 1
+      if (rowCount > CONFIG.MAX_PREVIEW_ROWS || columnCount > CONFIG.MAX_PREVIEW_COLUMNS) {
+        const rowSummary = `${rowCount.toLocaleString()} total rows, showing first ${actualRowCount.toLocaleString()}`
+        const columnSummary = `${columnCount.toLocaleString()} total columns, showing first ${Math.min(columnCount, CONFIG.MAX_PREVIEW_COLUMNS).toLocaleString()}`
+        appendContent(
+          truncationNotice(
+            [
+              rowCount > CONFIG.MAX_PREVIEW_ROWS ? rowSummary : null,
+              columnCount > CONFIG.MAX_PREVIEW_COLUMNS ? columnSummary : null,
+            ]
+              .filter((summary): summary is string => summary !== null)
+              .join('; ')
           )
-          truncated = true
-        }
-      } else {
-        appendContent('[Empty sheet]\n')
+        )
+        truncated = true
       }
 
       if (outputLimitReached) break
