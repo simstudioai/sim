@@ -528,6 +528,51 @@ describe('rotating', () => {
     ])
   })
 
+  it('reports a word the new session left out of a line it reported', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].hear(
+      ['a', startMs + 600, startMs + 620],
+      ['b', startMs + 640, startMs + 660],
+      ['c', startMs + 680, startMs + 700]
+    )
+    sessions[1].hear(['a', 600, 620], ['c', 680, 700])
+    sessions[1].die()
+    expect(lines().map(({ text }) => text)).toEqual(['a c', 'b'])
+  })
+
+  it('remembers what every failed hand-over reported, not just the last', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[1].hear(['one', 600, 640])
+    sessions[1].hear(['two', 660, 700])
+    sessions[1].die()
+    while (sessions.length < 3) await listen(CHUNK_MS)
+    await listen(CHUNK_MS)
+    sessions[2].die()
+    sessions[0].hear(['one', startMs + 600, startMs + 640], ['two', startMs + 660, startMs + 700])
+    expect(lines().map(({ text }) => text)).toEqual(['one', 'two'])
+  })
+
+  it('names a set-aside line by whom its speaker turned out to be', async () => {
+    await overlap()
+    const startMs = sessions[0].sentMs
+    await listen(750)
+    sessions[0].events.onSegment({
+      text: 'past',
+      words: [{ text: 'past', startMs: startMs + 600, endMs: startMs + 700, spoken: true }],
+      index: 3,
+    })
+    sessions[0].events.onSpeaker?.(3, 'speaker_1')
+    sessions[0].events.onSpeakersMerged?.('speaker_1', 'speaker_0')
+    sessions[1].die()
+    expect(events.filter((e) => e.type === 'speaker')).toEqual([
+      expect.objectContaining({ speaker: 'speaker_0' }),
+    ])
+  })
+
   it('reports what the old session set aside when the meeting stops mid hand-over', async () => {
     await overlap()
     const startMs = sessions[0].sentMs

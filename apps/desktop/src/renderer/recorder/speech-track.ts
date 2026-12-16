@@ -472,8 +472,12 @@ export class SpeechTrack {
             this.emitSpeaker(listener, index, speaker)
           }
         },
-        onSpeakersMerged: (from, to) =>
-          this.deps.emit({ type: 'speakers-merged', session: this.name(listener), from, to }),
+        onSpeakersMerged: (from, to) => {
+          for (const [index, speaker] of listener.deferredSpeakers) {
+            if (speaker === from) listener.deferredSpeakers.set(index, to)
+          }
+          this.deps.emit({ type: 'speakers-merged', session: this.name(listener), from, to })
+        },
       })
       listener.connection = connection
     })
@@ -581,12 +585,29 @@ export class SpeechTrack {
     this.reportLine(listener, segment, heardFromMs)
   }
 
+  /** Where in the meeting what a session reported of a segment lies: word by word, or the turn. */
+  private spans(listener: Listener, segment: SpeechSegment): Stretch[] {
+    const { timeline } = listener
+    const span = (startMs: number, endMs: number): Stretch => ({
+      fromMs: timeline.toMeeting(startMs, 'start'),
+      untilMs: timeline.toMeeting(endMs, 'end'),
+    })
+    if (segment.words?.some(({ spoken }) => spoken)) {
+      return listener
+        .own(segment.words)
+        .filter(({ spoken }) => spoken)
+        .map(({ startMs, endMs }) => span(startMs, endMs))
+    }
+    if (segment.startMs === undefined || segment.endMs === undefined) return []
+    return [span(segment.startMs, segment.endMs)]
+  }
+
   /**
    * Gives up a hand-over: the old session speaks for the meeting again, except for what its
    * successor already reported, and reports what it set aside for it.
    */
   private abandonHandover(old: Listener, next: Listener): void {
-    old.reportedElsewhere = [...next.reported]
+    old.reportedElsewhere.push(...next.reported)
     old.untilMs = Number.POSITIVE_INFINITY
     for (const segment of old.deferred.splice(0)) {
       this.reportLine(old, segment, null)
@@ -621,9 +642,7 @@ export class SpeechTrack {
     endMs = Math.max(startMs, endMs)
     this.lastLine = { text: normalized(text), endMs, session: listener.id }
     // What a session taking over reports, placed where it was said, its predecessor must not repeat.
-    const timed = words !== null || (segment.startMs !== undefined && segment.endMs !== undefined)
-    if (timed && this.successor === listener)
-      listener.reported.push({ fromMs: startMs, untilMs: endMs })
+    if (this.successor === listener) listener.reported.push(...this.spans(listener, segment))
     this.held = this.held.filter((chunk) => !chunk.sent || chunk.endMs > endMs)
     const { track } = this.deps
     this.deps.emit({
