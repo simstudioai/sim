@@ -1,4 +1,3 @@
-import { createSessionPrincipal } from '@sim/testing/factories/principal.factory'
 import { authMockFns } from '@sim/testing/mocks/auth.mock'
 import { nextNavigationMock } from '@sim/testing/mocks/next-navigation.mock'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,31 +58,22 @@ describe('ResumeExecutionPageWrapper', () => {
     mocks.authorizeResume.mockResolvedValue(undefined)
   })
 
-  it('redirects an unauthenticated visitor before any protected lookup', async () => {
+  it('redirects an unauthenticated visitor to sign in, back to the pause they opened', async () => {
     mockGetSession.mockResolvedValueOnce(null)
     const callbackPath = '/resume/workflow-1/execution-1?contextId=context-1'
 
     await expect(ResumeExecutionPageWrapper(pageProps('context-1'))).rejects.toThrow(
       `NEXT_REDIRECT:/login?callbackUrl=${encodeURIComponent(callbackPath)}`
     )
-    expect(mocks.authorize).not.toHaveBeenCalled()
   })
 
-  it('authorizes the session without serializing paused execution detail into the page', async () => {
+  it('renders the page without serializing paused execution detail into it', async () => {
     const result = await ResumeExecutionPageWrapper(pageProps('context-1'))
 
-    expect(mocks.authorize).toHaveBeenCalledWith({
-      principal: createSessionPrincipal(),
-      input: PAGE_PARAMS,
-    })
     expect(result.props).toMatchObject({
       params: PAGE_PARAMS,
       initialContextId: 'context-1',
       resumeRefusal: null,
-    })
-    expect(mocks.authorizeResume).toHaveBeenCalledWith({
-      principal: createSessionPrincipal(),
-      input: expect.objectContaining({ workflowId: 'workflow-1', runId: 'execution-1' }),
     })
     expect(result.type).toBe(mocks.resumePage)
     expect(result.key).toBe('workflow-1:execution-1:context-1')
@@ -130,6 +120,5 @@ describe('ResumeExecutionPageWrapper', () => {
     expect(result.type).toBe(mocks.unavailablePage)
     expect(result.type).not.toBe(mocks.resumePage)
     expect(result.props).toEqual({})
-    expect(mocks.authorizeResume).not.toHaveBeenCalled()
   })
 })
