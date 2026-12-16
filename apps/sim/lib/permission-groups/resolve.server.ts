@@ -15,7 +15,7 @@
  */
 import { db } from '@sim/db'
 import { permissionGroup, permissionGroupMember, permissionGroupWorkspace } from '@sim/db/schema'
-import { and, asc, eq, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, or, sql } from 'drizzle-orm'
 import { isOrganizationGovernanceActive } from '@/lib/billing/core/subscription'
 import {
   getAllowedIntegrationsFromEnv,
@@ -384,6 +384,42 @@ export async function isOrganizationPermissionRegimeActive(
   return executor
     ? isOrganizationGovernanceActive(organizationId, executor)
     : isOrganizationGovernanceActive(organizationId)
+}
+
+/**
+ * Whether `userId` may use organization Search and the Assistant with an API key: the organization's
+ * default group allows it, or any other group that names them as a member does, whichever workspaces
+ * that group targets. A group without members names no one, even in `inherit` mode. Where permission
+ * groups govern nothing it is allowed, as every rule is; where they govern and no group grants it,
+ * an organization with no groups included, it is not.
+ *
+ * A grant is the person's alone: an organization's admins need it too. Callers establish that the
+ * person is a current member first. Nothing here is cached, so removing a grant applies to the next
+ * request.
+ */
+export async function isSearchApiGranted(
+  userId: string,
+  organizationId: string,
+  executor?: DbOrTx
+): Promise<boolean> {
+  if (!(await isOrganizationPermissionRegimeActive(organizationId, executor))) return true
+  const groups = await (executor ?? db)
+    .select({ config: permissionGroup.config })
+    .from(permissionGroup)
+    .leftJoin(
+      permissionGroupMember,
+      and(
+        eq(permissionGroupMember.permissionGroupId, permissionGroup.id),
+        eq(permissionGroupMember.userId, userId)
+      )
+    )
+    .where(
+      and(
+        eq(permissionGroup.organizationId, organizationId),
+        or(eq(permissionGroup.isDefault, true), isNotNull(permissionGroupMember.id))
+      )
+    )
+  return groups.some(({ config }) => parsePermissionGroupConfig(config).allowSearchApi)
 }
 
 /**

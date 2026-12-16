@@ -96,7 +96,7 @@ export const userPermissionConfigSchema = z.object({
   config: permissionGroupFullConfigSchema
     .nullable()
     .describe(
-      'Effective group settings. True disables a boolean capability; null allowlists allow all values and empty allowlists allow none. Null config means no group applies.'
+      'Effective group settings. True disables a boolean capability, except `allowSearchApi`, which it grants; null allowlists allow all values and empty allowlists allow none. Null config means no group applies.'
     ),
   entitled: z.boolean().describe('Whether organization permission governance is active.'),
   organizationId: z
@@ -106,6 +106,12 @@ export const userPermissionConfigSchema = z.object({
   isOrgAdmin: z
     .boolean()
     .describe('Whether the caller is an owner or administrator of the workspace’s organization.'),
+  managesPersonalApiKeys: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether the caller has personal API keys to manage. False only when their group withholds API keys, no group gives them the Search API, and they hold no personal key.'
+    ),
   invitationApproval: z
     .enum(['none', 'required', 'unavailable'])
     .optional()
@@ -129,9 +135,9 @@ const workspaceIdsSchema = z.array(z.string().min(1)).max(MAX_PERMISSION_GROUP_W
  * assertion here.
  *
  * Other scope rules are enforced by the shared manager: a non-default group targets the
- * workspaces in `workspaceIds` (empty is allowed on update — the group then
- * governs nothing, since the resolver inner-joins the workspace link table), and
- * creation requires at least one workspace up front.
+ * workspaces in `workspaceIds`, and creation requires the list. An empty one is allowed: the
+ * group then restricts nothing, since the resolver inner-joins the workspace link table, but
+ * still gives its members any grant it holds.
  */
 function refineWorkspaceScope(
   body: { workspaceIds?: string[]; isDefault?: boolean },
@@ -170,7 +176,7 @@ export const createPermissionGroupBodySchema = z
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation; an empty update makes the group inactive.'
+        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)
@@ -204,7 +210,7 @@ export const updatePermissionGroupBodySchema = z
     workspaceIds: workspaceIdsSchema
       .optional()
       .describe(
-        'Workspace identifiers for a non-default group. Required on creation; an empty update makes the group inactive.'
+        'Workspace identifiers for a non-default group. Required on creation. With an empty list the group restricts no one.'
       ),
   })
   .superRefine(refineWorkspaceScope)

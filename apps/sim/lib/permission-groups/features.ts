@@ -1,13 +1,16 @@
 import {
   PERMISSION_GROUP_FIELDS,
-  type PermissionGroupConfig,
   type PermissionGroupConfigKey,
+  type PermissionGroupFields,
   type PlatformFeatureMeta,
 } from '@/lib/permission-groups/fields'
 
+/** The boolean keys that withhold access; a grant is boolean too, but means the opposite. */
 export type BooleanPermissionGroupConfigKey = {
-  [Key in keyof PermissionGroupConfig]: PermissionGroupConfig[Key] extends boolean ? Key : never
-}[keyof PermissionGroupConfig]
+  [Key in PermissionGroupConfigKey]: PermissionGroupFields[Key]['kind'] extends 'boolean-restriction'
+    ? Key
+    : never
+}[PermissionGroupConfigKey]
 
 export interface PermissionGroupPlatformFeature extends PlatformFeatureMeta {
   configKey: BooleanPermissionGroupConfigKey

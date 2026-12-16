@@ -9,6 +9,7 @@ import {
   type WorkspaceSettingsSection,
   workspaceSectionUsesPermissionConfig,
 } from '@/components/settings/navigation'
+import { managesOwnPersonalKeys } from '@/lib/api-key/application/personal-key-scopes'
 import { isOrganizationOnEnterprisePlan } from '@/lib/billing/core/subscription'
 import { getDeploymentShape } from '@/lib/core/config/deployment-shape'
 import { canOpenOrganizationSettingsSection } from '@/lib/organizations/settings-access'
@@ -59,9 +60,18 @@ async function authorizeWorkspaceSection(
   ])
 
   const deployment = getDeploymentShape()
+  /** A group that withholds API keys still leaves a person the page when they have keys of their own. */
+  const opensForOwnKeys =
+    section === 'api-keys' &&
+    accessControl?.config?.hideApiKeysTab === true &&
+    workspace.organizationId !== null &&
+    (await managesOwnPersonalKeys(input.userId, workspace.organizationId))
   const navigationOptions = {
     permission,
-    permissionConfig: accessControl?.config ?? {},
+    permissionConfig: {
+      ...accessControl?.config,
+      ...(opensForOwnKeys ? { hideApiKeysTab: false } : {}),
+    },
     deployment,
     entitlements: {
       inbox: true,
