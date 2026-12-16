@@ -1,19 +1,15 @@
 import { Badge, cn } from '@sim/emcn'
 import { formatDate } from '@sim/utils/formatting'
+import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
+import { formatCreditsLabel } from '@/lib/billing/credits/conversion'
 
 interface WorkspaceBudgetMeterProps {
-  creditsUsed: number
-  creditLimit: number
-  /** Exclusive end of the budget month, as an ISO timestamp. */
-  periodEnd: string
+  budget: WorkspaceBudgetData & { creditLimit: number }
 }
 
 /** Credits used against a workspace's monthly budget, as a figure and a meter. */
-export function WorkspaceBudgetMeter({
-  creditsUsed,
-  creditLimit,
-  periodEnd,
-}: WorkspaceBudgetMeterProps) {
+export function WorkspaceBudgetMeter({ budget }: WorkspaceBudgetMeterProps) {
+  const { creditsUsed, creditLimit } = budget
   const reached = creditsUsed >= creditLimit
   const share = creditLimit > 0 ? Math.min(1, creditsUsed / creditLimit) : 1
 
@@ -21,7 +17,7 @@ export function WorkspaceBudgetMeter({
     <div className='flex flex-col gap-1.5'>
       <div className='flex items-baseline gap-2 whitespace-nowrap'>
         <span className='text-[var(--text-body)] text-sm tabular-nums'>
-          {`${creditsUsed.toLocaleString()} of ${creditLimit.toLocaleString()} credits`}
+          {`${creditsUsed.toLocaleString()} of ${formatCreditsLabel(creditLimit)}`}
         </span>
         {reached && (
           <Badge variant='red' size='sm'>
@@ -47,7 +43,7 @@ export function WorkspaceBudgetMeter({
           />
         </div>
         <span className='text-[var(--text-muted)] text-caption'>
-          {`Resets ${formatDate(new Date(periodEnd))}`}
+          {`Resets ${formatDate(new Date(budget.period.end))}`}
         </span>
       </div>
     </div>

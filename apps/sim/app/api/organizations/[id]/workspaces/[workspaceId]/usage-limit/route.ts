@@ -29,7 +29,10 @@ export const GET = defineInternalJsonRoute({
   errorPolicy: internalMemberUsageLimitErrorPolicy,
   mapInput: ({ params }) => ({ organizationId: params.id, workspaceId: params.workspaceId }),
   useCase: getOrganizationWorkspaceBudget,
-  present: (budget) => ({ success: true, data: presentWorkspaceBudget(budget) }),
+  present: (budget) => ({
+    success: true,
+    data: { ...presentWorkspaceBudget(budget), teamWorkspace: budget.teamWorkspace },
+  }),
 })
 
 export const PUT = defineInternalJsonRoute({

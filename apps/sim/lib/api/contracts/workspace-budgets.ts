@@ -29,11 +29,21 @@ const organizationWorkspaceParamsSchema = z.object({
 const organizationWorkspaceBudgetPath =
   '/api/organizations/[id]/workspaces/[workspaceId]/usage-limit'
 
+/** The admin's view adds whether the workspace can take a budget: member workspaces cannot. */
+const organizationWorkspaceBudgetSchema = workspaceBudgetSchema.extend({
+  teamWorkspace: z.boolean(),
+})
+
+export type OrganizationWorkspaceBudgetData = z.infer<typeof organizationWorkspaceBudgetSchema>
+
 export const getOrganizationWorkspaceBudgetContract = defineRouteContract({
   method: 'GET',
   path: organizationWorkspaceBudgetPath,
   params: organizationWorkspaceParamsSchema,
-  response: { mode: 'json', schema: workspaceBudgetResponseSchema },
+  response: {
+    mode: 'json',
+    schema: z.object({ success: z.boolean(), data: organizationWorkspaceBudgetSchema }),
+  },
 })
 
 export const setOrganizationWorkspaceBudgetContract = defineRouteContract({

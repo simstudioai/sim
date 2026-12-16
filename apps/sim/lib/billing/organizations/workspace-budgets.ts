@@ -3,14 +3,12 @@ import { workspace, workspaceUsageBudget } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import { and, eq, isNull } from 'drizzle-orm'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
-import { defaultBillingPeriod } from '@/lib/billing/core/billing-period'
 import { budgetAppliesTo } from '@/lib/billing/core/budget-rule'
 import {
   resolveBudgetMonth,
-  resolveSubscriptionUsagePeriod,
+  resolveSubscriptionUsagePeriodOrDefault,
 } from '@/lib/billing/core/reporting-period'
-import { getWorkspaceBudgetUsage } from '@/lib/billing/organizations/member-limits'
-import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
+import { getWorkspaceBudgetUsage, readDollars } from '@/lib/billing/organizations/member-limits'
 import type { DbOrTx } from '@/lib/db/types'
 
 const logger = createLogger('WorkspaceBudgets')
@@ -67,7 +65,7 @@ export async function getWorkspaceBudgetLimitForUpdate(
     .for('update')
     .limit(1)
   if (!row || row.organizationId !== organizationId) return null
-  return toNumber(toDecimal(row.usageLimit))
+  return readDollars(row.usageLimit)
 }
 
 /** Set the workspace's monthly credit budget in dollars, replacing any it had. */
@@ -81,20 +79,11 @@ export async function setWorkspaceBudget(
   }
 ): Promise<void> {
   const { organizationId, workspaceId, limitDollars, setBy } = params
-  const now = new Date()
+  const row = { organizationId, usageLimit: limitDollars.toString(), setBy, updatedAt: new Date() }
   await executor
     .insert(workspaceUsageBudget)
-    .values({
-      workspaceId,
-      organizationId,
-      usageLimit: limitDollars.toString(),
-      setBy,
-      updatedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: workspaceUsageBudget.workspaceId,
-      set: { organizationId, usageLimit: limitDollars.toString(), setBy, updatedAt: now },
-    })
+    .values({ workspaceId, ...row })
+    .onConflictDoUpdate({ target: workspaceUsageBudget.workspaceId, set: row })
   logger.info('Set workspace credit budget', { organizationId, workspaceId, limitDollars, setBy })
 }
 
@@ -106,48 +95,40 @@ export async function clearWorkspaceBudget(executor: DbOrTx, workspaceId: string
   logger.info('Cleared workspace credit budget', { workspaceId })
 }
 
-export interface WorkspaceBudgetStatus {
-  /** The budget in dollars, or null when the workspace has none. */
-  limit: number | null
-  /** Dollars counted against the workspace's budget in `period`. */
-  used: number
-  /** The budget month admission judges the workspace in now, `[start, end)`. */
-  period: { start: Date; end: Date }
+/** The budget month admission judges an organization's workspaces in now, `[start, end)`. */
+async function resolveCurrentBudgetMonth(organizationId: string) {
+  const subscription = await getOrganizationSubscription(organizationId, { onError: 'throw' })
+  return resolveBudgetMonth(resolveSubscriptionUsagePeriodOrDefault(subscription))
 }
 
-/** The open window a payer without a resolvable usage period is billed in. */
-function openUsagePeriod() {
-  return { ...defaultBillingPeriod(), source: 'default' as const }
+/** Dollars counted against the workspace's budget in the current budget month, and that month. */
+export async function getWorkspaceBudgetMonthUsage(organizationId: string, workspaceId: string) {
+  const period = await resolveCurrentBudgetMonth(organizationId)
+  return { period, used: await getWorkspaceBudgetUsage(organizationId, workspaceId, period) }
 }
 
 /**
- * The workspace's budget and its standing in the current budget month, read the way admission
- * reads it: the budget that {@link budgetAppliesTo} the organization, and the month
- * {@link resolveBudgetMonth} slices from the organization's usage period. Usage counts the rows
- * stamped with this workspace, so it stays visible after the budget is cleared. A workspace
- * outside any organization (`organizationId` null) never has a budget.
+ * The workspace's budget in dollars (null without one) and its standing in the current budget
+ * month, read the way admission reads it: the budget that {@link budgetAppliesTo} the organization,
+ * and the month {@link resolveBudgetMonth} slices from the organization's usage period. Usage
+ * counts the rows stamped with this workspace, so it stays visible after the budget is cleared.
+ * A workspace outside any organization (`organizationId` null) never has a budget.
  */
-export async function getWorkspaceBudgetStatus(
-  organizationId: string | null,
-  workspaceId: string
-): Promise<WorkspaceBudgetStatus> {
+export async function getWorkspaceBudgetStatus(organizationId: string | null, workspaceId: string) {
   if (organizationId === null) {
-    return { limit: null, used: 0, period: resolveBudgetMonth(openUsagePeriod()) }
+    return {
+      limit: null,
+      used: 0,
+      period: resolveBudgetMonth(resolveSubscriptionUsagePeriodOrDefault(null)),
+    }
   }
-  const [[budget], subscription] = await Promise.all([
+  const [[budget], usage] = await Promise.all([
     db
       .select({ usageLimit: workspaceUsageBudget.usageLimit })
       .from(workspaceUsageBudget)
       .where(budgetAppliesTo(workspaceId, organizationId))
       .limit(1),
-    getOrganizationSubscription(organizationId, { onError: 'throw' }),
+    getWorkspaceBudgetMonthUsage(organizationId, workspaceId),
   ])
-  const period = resolveBudgetMonth(
-    resolveSubscriptionUsagePeriod(subscription) ?? openUsagePeriod()
-  )
-  return {
-    limit: budget ? toNumber(toDecimal(budget.usageLimit)) : null,
-    used: await getWorkspaceBudgetUsage(organizationId, workspaceId, period),
-    period,
-  }
+  return { limit: readDollars(budget?.usageLimit ?? null), ...usage }
 }

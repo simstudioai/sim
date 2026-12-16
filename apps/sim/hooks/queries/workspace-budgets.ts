@@ -5,6 +5,7 @@ import {
   clearOrganizationWorkspaceBudgetContract,
   getOrganizationWorkspaceBudgetContract,
   getWorkspaceBudgetContract,
+  type OrganizationWorkspaceBudgetData,
   setOrganizationWorkspaceBudgetContract,
   type WorkspaceBudgetData,
 } from '@/lib/api/contracts/workspace-budgets'
@@ -18,7 +19,7 @@ async function fetchOrganizationWorkspaceBudget(
   organizationId: string,
   workspaceId: string,
   signal?: AbortSignal
-): Promise<WorkspaceBudgetData | null> {
+): Promise<OrganizationWorkspaceBudgetData | null> {
   try {
     const response = await requestJson(getOrganizationWorkspaceBudgetContract, {
       params: { id: organizationId, workspaceId },
@@ -49,12 +50,12 @@ async function fetchWorkspaceBudget(
 export function useOrganizationWorkspaceBudget(
   organizationId: string,
   workspaceId: string,
-  options: { enabled?: boolean; forEditing?: boolean } = {}
+  options: { forEditing?: boolean } = {}
 ) {
   return useQuery({
     queryKey: workspaceBudgetKeys.organization(organizationId, workspaceId),
     queryFn: ({ signal }) => fetchOrganizationWorkspaceBudget(organizationId, workspaceId, signal),
-    enabled: Boolean(organizationId && workspaceId) && (options.enabled ?? true),
+    enabled: Boolean(organizationId && workspaceId),
     staleTime: WORKSPACE_BUDGET_STALE_TIME,
     refetchOnMount: options.forEditing ? 'always' : true,
     refetchOnWindowFocus: !options.forEditing,

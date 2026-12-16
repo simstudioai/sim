@@ -5,23 +5,19 @@ import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/componen
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
 import { useWorkspaceBudget } from '@/hooks/queries/workspace-budgets'
 
-interface WorkspaceBudgetSectionProps {
+interface CurrentWorkspaceBudgetProps {
   workspaceId: string
 }
 
 /** The current workspace's monthly credit budget, shown only when it has one. */
-export function WorkspaceBudgetSection({ workspaceId }: WorkspaceBudgetSectionProps) {
+export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetProps) {
   const { hosted } = useDeploymentShape()
   const { data } = useWorkspaceBudget(workspaceId, { enabled: hosted })
   if (!hosted || !data || data.creditLimit === null) return null
 
   return (
     <SettingsSection label='Workspace budget'>
-      <WorkspaceBudgetMeter
-        creditsUsed={data.creditsUsed}
-        creditLimit={data.creditLimit}
-        periodEnd={data.period.end}
-      />
+      <WorkspaceBudgetMeter budget={{ ...data, creditLimit: data.creditLimit }} />
     </SettingsSection>
   )
 }

@@ -29,6 +29,7 @@ import { NextRequest } from 'next/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hashApiKey } from '@/lib/api-key/crypto'
 import {
+  getOrganizationWorkspaceBudget,
   getWorkspaceBudget,
   type SetOrganizationWorkspaceBudgetInput,
   setOrganizationWorkspaceBudget,
@@ -313,6 +314,13 @@ describe('workspace credit budget API on PostgreSQL and Redis', () => {
     expect(await putBudget(f.writeKey, 5000, f.archived)).toMatchObject({ status: 404 })
     expect(await budgetRow(f.memberWorkspace)).toBeUndefined()
     expect(await budgetRow(f.archived)).toBeUndefined()
+    const read = (workspaceId: string) =>
+      getOrganizationWorkspaceBudget.execute({
+        principal: session(f.ownerId),
+        input: { organizationId: f.orgId, workspaceId },
+      })
+    expect(await read(f.memberWorkspace)).toMatchObject({ teamWorkspace: false, creditLimit: null })
+    expect(await read(f.team)).toMatchObject({ teamWorkspace: true })
   })
 
   it('refuses a member who is not an organization admin', async () => {

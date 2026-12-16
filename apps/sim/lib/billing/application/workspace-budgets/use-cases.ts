@@ -7,6 +7,7 @@ import { acquireOrganizationMutationLock } from '@/lib/billing/organizations/mem
 import {
   clearWorkspaceBudget,
   getWorkspaceBudgetLimitForUpdate,
+  getWorkspaceBudgetMonthUsage,
   getWorkspaceBudgetStatus,
   loadWorkspaceBudgetTarget,
   setWorkspaceBudget,
@@ -69,22 +70,19 @@ async function readWorkspaceBudget(
   }
 }
 
-async function requireOrganizationWorkspace({
-  input,
-}: {
-  input: OrganizationWorkspaceBudgetInput
-}): Promise<void> {
-  requireHostedWorkspaceBudgets()
-  if (!(await loadWorkspaceBudgetTarget(input.organizationId, input.workspaceId))) {
-    throw new OrchestrationError('not_found', WORKSPACE_NOT_FOUND)
-  }
-}
-
 export const getOrganizationWorkspaceBudget = defineAuthorizedOrganizationUseCase({
   operation: workspaceBudgetOperations.read,
-  authorizeResource: requireOrganizationWorkspace,
-  execute: async ({ input }: { input: OrganizationWorkspaceBudgetInput }) =>
-    readWorkspaceBudget(input.organizationId, input.workspaceId),
+  authorizeResource: requireHostedWorkspaceBudgets,
+  async execute({ input }: { input: OrganizationWorkspaceBudgetInput }) {
+    const { organizationId, workspaceId } = input
+    const [target, budget] = await Promise.all([
+      loadWorkspaceBudgetTarget(organizationId, workspaceId),
+      readWorkspaceBudget(organizationId, workspaceId),
+    ])
+    if (!target) throw new OrchestrationError('not_found', WORKSPACE_NOT_FOUND)
+    /** Member workspaces never take a budget; the settings UI offers none for them. */
+    return { ...budget, teamWorkspace: !target.isMemberWorkspace }
+  },
 })
 
 interface WorkspaceBudgetChange extends WorkspaceBudget {
@@ -96,7 +94,8 @@ interface WorkspaceBudgetChange extends WorkspaceBudget {
  * changes also take, so a demotion cannot land mid-write), then the actor's authority is rechecked
  * under its member row lock, then the workspace row is locked FOR SHARE (a move or archive waits)
  * and the budget row FOR UPDATE to read the previous budget. An unchanged budget writes nothing.
- * Usage is read first, so nothing that can fail runs after the write commits and loses its audit.
+ * Usage is read first, so nothing that can fail runs after the write commits and loses its audit;
+ * the target workspace is checked only under those locks.
  */
 async function writeWorkspaceBudget(
   principal: Principal,
@@ -105,7 +104,7 @@ async function writeWorkspaceBudget(
   setBy: string | null
 ): Promise<WorkspaceBudgetChange> {
   const { organizationId, workspaceId } = input
-  const before = await readWorkspaceBudget(organizationId, workspaceId)
+  const usage = await getWorkspaceBudgetMonthUsage(organizationId, workspaceId)
   const previousCreditLimit = await db.transaction(async (tx) => {
     await acquireOrganizationMutationLock(tx, organizationId)
     await authorizeOrganizationAuthority(principal, workspaceBudgetOperations.update, input, {
@@ -138,7 +137,13 @@ async function writeWorkspaceBudget(
     }
     return previous
   })
-  return { ...before, creditLimit, previousCreditLimit }
+  return {
+    creditLimit,
+    creditsUsed: dollarsToCredits(usage.used),
+    period: usage.period,
+    pendingRequestId: null,
+    previousCreditLimit,
+  }
 }
 
 type WorkspaceBudgetWriteContext<I> = OrganizationUseCaseContext<
@@ -176,7 +181,7 @@ function actingUserId(context: WorkspaceBudgetWriteContext<unknown>['context']):
 
 export const setOrganizationWorkspaceBudget = defineAuthorizedOrganizationUseCase({
   operation: workspaceBudgetOperations.update,
-  authorizeResource: requireOrganizationWorkspace,
+  authorizeResource: requireHostedWorkspaceBudgets,
   execute: ({
     principal,
     input,
@@ -188,7 +193,7 @@ export const setOrganizationWorkspaceBudget = defineAuthorizedOrganizationUseCas
 
 export const clearOrganizationWorkspaceBudget = defineAuthorizedOrganizationUseCase({
   operation: workspaceBudgetOperations.update,
-  authorizeResource: requireOrganizationWorkspace,
+  authorizeResource: requireHostedWorkspaceBudgets,
   execute: ({ principal, input }: WorkspaceBudgetWriteContext<OrganizationWorkspaceBudgetInput>) =>
     writeWorkspaceBudget(principal, input, null, null),
   projectAudit: projectBudgetAudit,

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Chip, Skeleton } from '@sim/emcn'
+import type { WorkspaceBudgetData } from '@/lib/api/contracts/workspace-budgets'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsSection } from '@/app/workspace/[workspaceId]/settings/components/settings-section/settings-section'
 import { WorkspaceBudgetMeter } from '@/ee/organization-usage/components/workspace-budget-meter'
@@ -24,8 +25,11 @@ export function WorkspaceBudgetSection({
     workspaceId
   )
 
-  /** A deleted workspace, still listed for its past usage, has no budget to manage. */
-  if (data === null) return null
+  /**
+   * A deleted workspace, still listed for its past usage, has no budget to manage, and a member
+   * workspace can only have one cleared.
+   */
+  if (data === null || (data && !data.teamWorkspace && data.creditLimit === null)) return null
 
   return (
     <SettingsSection
@@ -36,27 +40,12 @@ export function WorkspaceBudgetSection({
         </Chip>
       }
     >
-      {data ? (
-        data.creditLimit === null ? (
-          <span className='text-[var(--text-muted)] text-small'>No budget</span>
-        ) : (
-          <WorkspaceBudgetMeter
-            creditsUsed={data.creditsUsed}
-            creditLimit={data.creditLimit}
-            periodEnd={data.period.end}
-          />
-        )
-      ) : isError ? (
-        <SettingsQueryErrorState
-          variant='inline'
-          error={error}
-          fallback='Failed to load the budget'
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-        />
-      ) : (
-        <Skeleton className='h-[38px] w-[200px]' />
-      )}
+      <WorkspaceBudgetBody
+        budget={data}
+        error={isError ? error : null}
+        isRetrying={isFetching}
+        onRetry={() => void refetch()}
+      />
       <WorkspaceBudgetModal
         open={modalOpen}
         onOpenChange={setModalOpen}
@@ -65,4 +54,31 @@ export function WorkspaceBudgetSection({
       />
     </SettingsSection>
   )
+}
+
+interface WorkspaceBudgetBodyProps {
+  budget: WorkspaceBudgetData | undefined
+  error: unknown
+  isRetrying: boolean
+  onRetry: () => void
+}
+
+function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBudgetBodyProps) {
+  if (!budget) {
+    return error ? (
+      <SettingsQueryErrorState
+        variant='inline'
+        error={error}
+        fallback='Failed to load the budget'
+        isRetrying={isRetrying}
+        onRetry={onRetry}
+      />
+    ) : (
+      <Skeleton className='h-[38px] w-[200px]' />
+    )
+  }
+  if (budget.creditLimit === null) {
+    return <span className='text-[var(--text-muted)] text-small'>No budget</span>
+  }
+  return <WorkspaceBudgetMeter budget={{ ...budget, creditLimit: budget.creditLimit }} />
 }

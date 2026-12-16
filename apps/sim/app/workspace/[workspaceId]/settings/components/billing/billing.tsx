@@ -49,6 +49,7 @@ import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { AwsMarketplaceSubscriptionSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/aws-marketplace-subscription-section/aws-marketplace-subscription-section'
 import { CreditUsageSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/credit-usage-section/credit-usage-section'
+import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/billing/components/current-workspace-budget/current-workspace-budget'
 import { EnterprisePaymentMethodRow } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-payment-method-row/enterprise-payment-method-row'
 import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-seats-section/enterprise-seats-section'
 import {
@@ -61,7 +62,6 @@ import {
   useSponsorshipActions,
 } from '@/app/workspace/[workspaceId]/settings/components/billing/components/sponsorship/sponsorship'
 import { UsageLimitField } from '@/app/workspace/[workspaceId]/settings/components/billing/components/usage-limit-field/usage-limit-field'
-import { WorkspaceBudgetSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/workspace-budget-section/workspace-budget-section'
 import { getSubscriptionPermissions } from '@/app/workspace/[workspaceId]/settings/components/billing/subscription-permissions'
 import { SettingsQueryErrorState } from '@/app/workspace/[workspaceId]/settings/components/settings-empty-state'
 import { SettingsPanel } from '@/app/workspace/[workspaceId]/settings/components/settings-panel'
@@ -597,7 +597,7 @@ export function Billing({ scope, organizationId, creditUsageHref, workspaceId }:
         />
       )}
 
-      {workspaceId && isOrganizationScope && <WorkspaceBudgetSection workspaceId={workspaceId} />}
+      {workspaceId && isOrganizationScope && <CurrentWorkspaceBudget workspaceId={workspaceId} />}
 
       {showOnDemand && (
         <SettingsSection label='Enable on-demand usage'>

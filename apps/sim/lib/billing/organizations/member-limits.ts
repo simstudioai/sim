@@ -73,7 +73,8 @@ export interface OrgMemberUsageLimit {
   defaultLimit: number | null
 }
 
-function readDollars(value: string | null): number | null {
+/** A stored dollar column as a number, or null when unset. */
+export function readDollars(value: string | null): number | null {
   return value === null ? null : toNumber(toDecimal(value))
 }
 
