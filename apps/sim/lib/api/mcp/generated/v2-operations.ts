@@ -1952,7 +1952,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2GetWorkspaceOperationContract,
     summary: 'Get workspace operation',
     description:
-      'Read a committed operation and refresh its copy progress, exact admitted deployment readiness, and structured issues with workspace read access. `applied: true` means the transaction committed even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.',
+      'Read a committed operation and refresh its copy progress, the readiness of the deployments it started, and structured issues with workspace read access. `applied: true` means the changes were saved even if follow-up work failed. This read does not require the fork-specific Admin role or feature gate.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/operations/[operationId]/route').then(
         (route) => route.GET
@@ -2575,7 +2575,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PlanWorkflowSourceContract,
     summary: 'Plan workflow source',
     description:
-      'Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, draws on the source-plan budget rather than the source-write budget (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never spends what an apply needs. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.',
+      "Report what Apply Workflow Source would do with this source, without writing: whether the draft changed since `base` (`E_APPLY_STALE`), the diff, and every finding, exactly as `dry=true` reports them, with `200`. A read: it needs only workspace read access, is rate limited separately from applies (a server already running as many plans as it allows answers `429`), and records no audit or analytics event, so `sim workflows source status` never uses up an apply's rate limit. `allowDelete=true` plans block and variable deletes instead of reporting `E_APPLY_BLOCK_DELETE` or `E_APPLY_VARIABLE_DELETE`. Workspace API keys return `403`; use a personal API key or scoped OAuth token.\n\nOAuth scope: `api:read`.",
     workspaceKeyUnsupported: true,
     handler: () =>
       import('@/app/api/v2/workflows/[workflowId]/source/plan/route').then((route) => route.POST),
@@ -2584,7 +2584,7 @@ export const V2_MCP_OPERATIONS = {
     contract: v2PlanWorkspaceSourceContract,
     summary: 'Plan workspace source',
     description:
-      'Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, draws on the source-plan budget, one unit per workflow folder it evaluates as an apply does, takes no apply lease or apply slot and records no audit event, so `sim workspaces source status` never spends the source-write budget or holds up an apply. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.',
+      'Report what Apply Workspace Source would do with this directory, without writing: every planned change and finding, exactly as `dry=true` reports them (a resource changed on the server since the directory was read included). A read: it needs only workspace read access, is rate limited separately from applies, counting one request per workflow folder it evaluates, never blocks an apply, and records no audit event, so `sim workspaces source status` never uses up the rate limit applies draw on. A server already running as many plans as it allows answers `429`, as does a caller already sending as many plan body bytes as one request may carry (both with `Retry-After`); a body not fully received by its read deadline gets `408` (`BAD_REQUEST`) and should be retried. Each change is still checked by the operation that owns it, so a change the caller may not write is reported as refused. The body is an apply body without `provenance`.\n\nOAuth scope: `api:read`.',
     handler: () =>
       import('@/app/api/v2/workspaces/[workspaceId]/source/plan/route').then((route) => route.POST),
   },

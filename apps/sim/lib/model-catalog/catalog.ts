@@ -429,6 +429,49 @@ function buildCapabilityTags(capabilities: ModelCapabilities, retired: boolean):
   return tags
 }
 
+/**
+ * The capability tags as prose fragments, in the same order, for sentences such as "It supports
+ * tool choice and structured outputs." Omits the memory tag, which is a limitation.
+ */
+function buildCapabilityPhrases(capabilities: ModelCapabilities, retired: boolean): string[] {
+  const phrases: string[] = []
+  if (capabilities.temperature) {
+    phrases.push(
+      `temperature from ${capabilities.temperature.min} to ${capabilities.temperature.max}`
+    )
+  }
+  if (capabilities.toolUsageControl) phrases.push('tool choice')
+  if (supportsCatalogStructuredOutputs(capabilities, retired)) phrases.push('structured outputs')
+  if (capabilities.computerUse) phrases.push('computer use')
+  if (capabilities.reasoningEffort) {
+    phrases.push(`reasoning effort (${capabilities.reasoningEffort.values.join(', ')})`)
+  }
+  if (capabilities.verbosity) {
+    phrases.push(`verbosity (${capabilities.verbosity.values.join(', ')})`)
+  }
+  if (capabilities.thinking) {
+    phrases.push(`thinking levels (${capabilities.thinking.levels.join(', ')})`)
+  }
+  if (capabilities.maxOutputTokens) {
+    phrases.push(`up to ${formatTokenCount(capabilities.maxOutputTokens)} output tokens`)
+  }
+  return phrases
+}
+
+/** "a", "a and b", or "a, b, and c". */
+function joinWithAnd(items: string[]): string {
+  if (items.length <= 2) return items.join(' and ')
+  return `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
+}
+
+/** "costs" for a flat rate, "starts at" when larger requests are priced higher. */
+function describeBasePrice(pricing: PricingInfo, retired: boolean): string {
+  const rates = `${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens`
+  const tiered = (pricing.tiers ?? []).length > 0
+  if (retired) return `Its listed price ${tiered ? 'started at' : 'was'} ${rates}.`
+  return tiered ? `Pricing starts at ${rates}.` : `It costs ${rates}.`
+}
+
 function buildBestForLine(model: {
   pricing: PricingInfo
   capabilities: ModelCapabilities
@@ -463,16 +506,23 @@ function buildModelSummary(
   displayName: string,
   pricing: PricingInfo,
   contextWindow: number | null,
-  capabilityTags: string[]
+  capabilities: ModelCapabilities,
+  retired: boolean
 ): string {
+  const article = retired || !/^[aeiouAEIOU]|^x[A-Z]/.test(providerName) ? 'a' : 'an'
+  const capabilityPhrases = buildCapabilityPhrases(capabilities, retired).slice(0, 3)
   const parts = [
-    `${displayName} is ${/^[aeiouAEIOU]|^x[A-Z]/.test(providerName) ? 'an' : 'a'} ${providerName} model tracked in Sim.`,
-    contextWindow ? `It supports a ${formatTokenCount(contextWindow)} token context window.` : null,
+    retired
+      ? `${displayName} is ${article} retired ${providerName} model.`
+      : `${displayName} is ${article} ${providerName} model available in Sim.`,
+    contextWindow
+      ? `It ${retired ? 'had' : 'supports'} a ${formatTokenCount(contextWindow)} token context window.`
+      : null,
     hasPublishedPricing(pricing)
-      ? `Pricing starts at ${formatPrice(pricing.input)}/1M input tokens and ${formatPrice(pricing.output)}/1M output tokens.`
+      ? describeBasePrice(pricing, retired)
       : 'Its API pricing is not published.',
-    capabilityTags.length > 0
-      ? `Key capabilities include ${capabilityTags.slice(0, 3).join(', ')}.`
+    capabilityPhrases.length > 0
+      ? `It ${retired ? 'supported' : 'supports'} ${joinWithAnd(capabilityPhrases)}.`
       : null,
   ]
 
@@ -542,7 +592,8 @@ const rawProviders = Object.values(PROVIDER_DEFINITIONS).map((provider) => {
         displayName,
         model.pricing,
         model.contextWindow ?? null,
-        capabilityTags
+        mergedCapabilities,
+        retired
       ),
       ...(bestFor ? { bestFor } : {}),
       searchText: [
@@ -576,7 +627,7 @@ const rawProviders = Object.values(PROVIDER_DEFINITIONS).map((provider) => {
     href: `/models/${providerSlug}`,
     name: providerDisplayName,
     description: provider.description,
-    summary: `${providerDisplayName} has ${models.length} tracked model${models.length === 1 ? '' : 's'} in Sim with pricing, context window, and capability metadata.`,
+    summary: `Sim lists ${models.length} ${providerDisplayName} model${models.length === 1 ? '' : 's'} with ${models.some((model) => hasPublishedPricing(model.pricing)) ? 'their pricing, context windows, and capabilities' : 'their context windows and capabilities'}.`,
     defaultModel: provider.defaultModel,
     defaultModelDisplayName,
     icon: provider.icon,
@@ -715,7 +766,7 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
   const faqs: CatalogFaq[] = [
     {
       question: `What ${provider.name} models are available in Sim?`,
-      answer: `Sim currently supports ${provider.currentModels.length} ${provider.name} model${provider.currentModels.length === 1 ? '' : 's'} including ${namedModels
+      answer: `Sim supports ${provider.currentModels.length} ${provider.name} model${provider.currentModels.length === 1 ? '' : 's'} including ${namedModels
         .map((model) => model.displayName)
         .join(', ')}${provider.currentModels.length > namedModels.length ? ', and more' : ''}.`,
     },
@@ -726,9 +777,9 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
         : `${provider.name} does not have a fixed default model in the public catalog because models are loaded dynamically.`,
     },
     {
-      question: `What is the cheapest ${provider.name} model tracked in Sim?`,
+      question: `What is the cheapest ${provider.name} model in Sim?`,
       answer: cheapestModel
-        ? `${cheapestModel.displayName} currently has the lowest listed input price at ${formatPrice(
+        ? `${cheapestModel.displayName} has the lowest listed input price at ${formatPrice(
             cheapestModel.pricing.input
           )}/1M tokens.`
         : `Sim does not currently expose a fixed public pricing table for ${provider.name} models on this page.`,
@@ -736,7 +787,7 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
     {
       question: `Which ${provider.name} model has the largest context window?`,
       answer: largestContextModel?.contextWindow
-        ? `${largestContextModel.displayName} currently has the largest listed context window at ${formatTokenCount(
+        ? `${largestContextModel.displayName} has the largest listed context window at ${formatTokenCount(
             largestContextModel.contextWindow
           )} tokens.`
         : `Context window details are not fully available for every ${provider.name} model in the public catalog.`,
@@ -763,6 +814,14 @@ export function buildProviderFaqs(provider: CatalogProvider): CatalogFaq[] {
 
 export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
   const pricingTiers = model.pricing.tiers ?? []
+  const tiered = pricingTiers.length > 0
+  const priceVerb = model.retired
+    ? tiered
+      ? 'started at'
+      : 'was listed at'
+    : tiered
+      ? 'starts at'
+      : 'costs'
   const faqs: CatalogFaq[] = [
     {
       question: `What is ${model.displayName}?`,
@@ -771,7 +830,7 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     {
       question: `How much does ${model.displayName} cost?`,
       answer: hasPublishedPricing(model.pricing)
-        ? `${model.displayName} starts at ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens` : ''}, and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
+        ? `${model.displayName} ${priceVerb} ${formatPrice(model.pricing.input)}/1M input tokens${model.pricing.cachedInput !== undefined ? `, ${formatPrice(model.pricing.cachedInput)}/1M cached input tokens,` : ''} and ${formatPrice(model.pricing.output)}/1M output tokens.${pricingTiers
             .map((tier) => ` ${formatPricingTier(tier)}.`)
             .join('')}`
         : `${model.displayName}'s API pricing is not published, so Sim lists no per-token rate for it.`,
@@ -779,15 +838,12 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
     {
       question: `What is the context window for ${model.displayName}?`,
       answer: model.contextWindow
-        ? `${model.displayName} supports a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.`
+        ? `${model.displayName} ${model.retired ? 'had' : 'supports'} a context window of ${formatTokenCount(model.contextWindow)} tokens in Sim. In an agent, this determines how much conversation history, tool outputs, and retrieved documents the model can hold in a single call.`
         : `A public context window value is not currently tracked for ${model.displayName}.`,
     },
     {
       question: `What capabilities does ${model.displayName} support?`,
-      answer:
-        model.capabilityTags.length > 0
-          ? `${model.displayName} supports the following capabilities in Sim: ${model.capabilityTags.join(', ')}.`
-          : `${model.displayName} supports standard text generation in Sim. No additional capability flags such as tool use or structured outputs are currently tracked for this model.`,
+      answer: describeModelCapabilities(model),
     },
   ]
 
@@ -799,6 +855,16 @@ export function buildModelFaqs(model: CatalogModel): CatalogFaq[] {
   }
 
   return faqs
+}
+
+function describeModelCapabilities(model: CatalogModel): string {
+  const phrases = buildCapabilityPhrases(model.capabilities, model.retired)
+  const verb = model.retired ? 'supported' : 'supports'
+  const memory =
+    model.capabilities.memory === false ? ' It does not support Agent block memory.' : ''
+  return phrases.length > 0
+    ? `${model.displayName} ${verb} ${joinWithAnd(phrases)} in Sim.${memory}`
+    : `${model.displayName} ${verb} standard text generation in Sim. Sim lists no additional capabilities, such as tool choice or structured outputs, for it.${memory}`
 }
 
 export function buildModelCapabilityFacts(model: CatalogModel): CapabilityFact[] {
@@ -847,8 +913,8 @@ export function buildModelCapabilityFacts(model: CatalogModel): CapabilityFact[]
       value: formatCapabilityBoolean(capabilities.computerUse),
     },
     {
-      label: 'Memory support',
-      value: capabilities.memory === false ? 'Disabled' : 'Supported',
+      label: 'Agent memory',
+      value: capabilities.memory === false ? 'Not supported' : 'Supported',
     },
     {
       label: 'Max output tokens',

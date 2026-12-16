@@ -22,7 +22,7 @@ curl -X POST "$BASE_URL/api/v2/organizations/$ORGANIZATION_ID/webhooks" \
 
 The response includes the endpoint's signing secret, `whsec_…`. Sim shows it only here and when you rotate it, so store it now. An organization can register up to 10 endpoints.
 
-On Sim's hosted service the URL must use HTTPS and resolve to a public address. A self-hosted deployment applies the same rule, except that plain HTTP and private addresses are allowed for a host its operator allowlists in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, and for the server's own loopback address. Sim checks the URL when you save it and again before every delivery, and never follows a redirect. See the [SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the allowlist.
+On Sim Cloud the URL must use HTTPS and resolve to a public address. A self-hosted deployment applies the same rule, except that plain HTTP and private addresses are allowed for a host its operator allowlists in `EGRESS_ALLOWED_HOSTS` or `EGRESS_ALLOWED_IP_RANGES`, and for the server's own loopback address. Sim checks the URL when you save it and again before every delivery, and never follows a redirect. See the [SSRF boundary](/platform/self-hosting/security#the-ssrf-boundary) for the allowlist.
 
 ## Events [#events]
 

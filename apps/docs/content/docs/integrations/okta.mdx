@@ -683,7 +683,7 @@ List the group rules in your Okta organization. Each rule assigns users to group
 |   ↳ `expressionType` | string | Expression language, typically urn:okta:expression:1.0 |
 |   ↳ `assignUserToGroupIds` | array | Groups that matching users are assigned to |
 |   ↳ `excludedUserIds` | array | Users excluded from the rule |
-|   ↳ `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not currently support group exclusions. |
+|   ↳ `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not support group exclusions. |
 | `count` | number | Number of rules returned |
 | `nextCursor` | string | Cursor for the next page, or null on the last page |
 | `hasMore` | boolean | Whether more rules are available |
@@ -717,7 +717,7 @@ Retrieve a single Okta group rule by ID, including the expression that decides w
 | `expressionType` | string | Expression language, typically urn:okta:expression:1.0 |
 | `assignUserToGroupIds` | array | Groups that matching users are assigned to |
 | `excludedUserIds` | array | Users excluded from the rule |
-| `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not currently support group exclusions. |
+| `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not support group exclusions. |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -751,7 +751,7 @@ Create a group rule that automatically assigns users matching an Okta expression
 | `expressionType` | string | Expression language, typically urn:okta:expression:1.0 |
 | `assignUserToGroupIds` | array | Groups that matching users are assigned to |
 | `excludedUserIds` | array | Users excluded from the rule |
-| `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not currently support group exclusions. |
+| `excludedGroupIds` | array | Groups excluded from the rule. Always empty — Okta does not support group exclusions. |
 | `success` | boolean | Operation success status |
 
 </ReferenceDetails>
@@ -1468,9 +1468,9 @@ Trigger workflow when Okta locks a user account
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1510,9 +1510,9 @@ Trigger workflow when a user account is unlocked automatically (not by an admin)
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1552,9 +1552,9 @@ Trigger workflow when an admin unlocks a user account in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1594,9 +1594,9 @@ Trigger workflow when a user is activated in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1636,9 +1636,9 @@ Trigger workflow when a user is added to a group in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1678,9 +1678,9 @@ Trigger workflow when a user app assignment is updated in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1720,9 +1720,9 @@ Trigger workflow when a user is assigned to an app in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1762,9 +1762,9 @@ Trigger workflow when a user is created in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1804,9 +1804,9 @@ Trigger workflow when a user is deactivated in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1846,9 +1846,9 @@ Trigger workflow when deletion of a user starts in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1888,9 +1888,9 @@ Trigger workflow when a user password is reset in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1930,9 +1930,9 @@ Trigger workflow when an Okta user's password is updated
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -1972,9 +1972,9 @@ Trigger workflow when a user profile is updated in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2014,9 +2014,9 @@ Trigger workflow when a deactivated user is reactivated in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2056,9 +2056,9 @@ Trigger workflow when a user is removed from a group in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2098,9 +2098,9 @@ Trigger workflow when a user is suspended in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2140,9 +2140,9 @@ Trigger workflow when a user is unassigned from an app in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2182,9 +2182,9 @@ Trigger workflow when a suspended user is unsuspended in Okta
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2224,9 +2224,9 @@ Trigger workflow on any Okta user lifecycle, account, group membership, or app a
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Okta Account | Credential | Yes | Sim creates an Okta event hook with this API token and deletes it when the workflow is undeployed. |
 
 #### Output
 

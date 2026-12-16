@@ -47,7 +47,7 @@ export const createFolderTool: ToolConfig<GoogleDriveToolParams, GoogleDriveUplo
       type: 'string',
       required: false,
       visibility: 'hidden',
-      description: 'ID of the parent folder (internal use)',
+      description: 'ID of the parent folder. Used when no parent folder is selected.',
     },
   },
 

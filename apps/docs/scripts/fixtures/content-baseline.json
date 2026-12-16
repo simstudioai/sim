@@ -1388,11 +1388,6 @@
           "depth": 2
         },
         {
-          "title": "Private knowledge graphs",
-          "url": "#private-knowledge-graphs",
-          "depth": 2
-        },
-        {
           "title": "Related docs",
           "url": "#related-docs",
           "depth": 2
@@ -2075,7 +2070,7 @@
         {
           "lang": "yaml",
           "meta": "title=\".github/workflows/nightly.yml\"",
-          "sha256": "1c2d19196f8f3dfd09170fd080de00c6ad81de2c7038aeb76d0373c78535a3d8",
+          "sha256": "7aa19114662a0e6896e21b7e32d4d8725c9da31f4d5786fce64534254ae5ec7d",
           "bytes": 391,
           "line": 159
         },
@@ -16852,11 +16847,6 @@
           "title": "Recover a lost response",
           "url": "#recover-a-lost-response",
           "depth": 3
-        },
-        {
-          "title": "Validation boundary",
-          "url": "#validation-boundary",
-          "depth": 2
         },
         {
           "title": "Related docs",
@@ -174453,11 +174443,6 @@
           "depth": 2
         },
         {
-          "title": "CloudWatch metrics",
-          "url": "#cloudwatch-metrics",
-          "depth": 3
-        },
-        {
           "title": "What to alert on",
           "url": "#what-to-alert-on",
           "depth": 2
@@ -175217,8 +175202,8 @@
         {
           "lang": "yaml",
           "meta": null,
-          "sha256": "c9c13d672d61503cefa87f564b69639b616f8d40025c1fe4bee7d7419cee09ac",
-          "bytes": 477,
+          "sha256": "e32a50eca5c27cbebb92cc41d4e34ece13b97bc6206502c06ac9d504fb281241",
+          "bytes": 508,
           "line": 131
         }
       ],
@@ -181141,11 +181126,6 @@
         {
           "title": "Abort",
           "url": "#abort",
-          "depth": 3
-        },
-        {
-          "title": "Reconnect",
-          "url": "#reconnect",
           "depth": 3
         },
         {

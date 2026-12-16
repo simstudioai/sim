@@ -428,7 +428,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_SDK_MAJOR` | The header's major is not the one the server reads. |
 | `E_UNSUPPORTED_SYNTAX` | A construct outside this grammar; the hint names the supported form. |
 | `E_WORKFLOW_EXPORT` | Not exactly one `export default workflow(…)`. |
-| `E_LIMIT_EXCEEDED` | Over the block, edge, total-byte, depth or `codeFile()` reference cap (`SOURCE_LIMITS`). Apply answers 413. |
+| `E_LIMIT_EXCEEDED` | Over the block, edge, total-byte, depth or `codeFile()` reference cap. Apply answers 413. |
 | `E_TOO_MANY_ERRORS` | The compile stopped after 100 errors; fix those and compile again to see the rest. |
 | `I_FINDINGS_TRUNCATED` | 100 warnings, or 20 of one code, were listed and the rest omitted, so a flood of one finding never hides another. A finding repeated at the same place is listed once. Infos are capped apart (100, the rest dropped), so they never displace a warning, and errors are never displaced by either. An answer that merges findings from several stages is capped the same way as a whole; when that cuts it, it ends in one `I_FINDINGS_TRUNCATED` counting what it left out, in place of the stages' own. |
 | `E_DUPLICATE_NAME` | Two blocks normalize to one key. |
@@ -465,7 +465,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `E_BRANCH_KEY_COLLIDES` | A branch key equal to an output name, `to` or `onError`. |
 | `E_BRANCH_ELSE_LAST` | Two or more condition rows that do not end with `else`. |
 | `W_RAW_HANDLE` | `edge()` with a handle kept verbatim. |
-| `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (the executor runs it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
+| `W_SUBFLOW_HANDLE_SCOPE` | `edge()` from a loop or parallel's start handle to a block outside it (a run treats it as the container's exit), or from another of its handles into its own child. The canvas never draws one; stored ones print this way so they round-trip. |
 | `E_EDGE_CYCLE` | Wiring that closes a cycle among enabled blocks, a self-loop included: no block on it ever runs. Framed at the edge back to a block declared earlier, the one to remove; repeat work with `loop.forEach()`/`loop.for()` or `parallel()`. |
 | `W_EDGE_CYCLE` | A cycle the stored workflow already holds, kept so it round-trips; none of it runs. An offline check reports it for a cycle among blocks the lock binds, which an apply keeps only if the stored workflow holds every edge of it. |
 | `W_BRANCH_UNWIRED` | A condition or router branch no edge leaves, so a run that takes it ends there and completes: right for an `else` that should do nothing, so it is never more than a warning; the hint names the wiring. Not reported for a branch the stored workflow already leaves unwired. |
@@ -483,7 +483,7 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `I_SCHEDULE_UTC` | A schedule created from source with no `timezone`, which runs in UTC (the editor would have seeded the viewer's zone). |
 | `E_STORED_VALUE_MISSING` | `stored()` where the stored workflow holds no value. |
 | `W_VALUE_KIND` | A value whose JSON type differs from the field's. |
-| `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and the executor forwards it unclamped. |
+| `W_OUT_OF_RANGE` | A literal slider value outside the catalog `min`/`max`, off its `step`, or fractional where it takes whole numbers; kept as written, and runs use it unclamped. |
 | `W_TABLE_FILTER_SHAPE` | A literal table filter the runtime refuses: the legacy `$` operator grammar, or predicate and builder rows mixed. |
 | `W_LITERAL_SECRET` | A password field (an API key, a token) holding literal text instead of an env reference, or any field or workflow variable holding a detected credential (a token format, an `Authorization` header, a credential-named property or query parameter); get prints it as `stored()`. A value Sim minted at creation (a webhook token) is not reported. For a literal token in a credential field, the hint says `credential('<key>')`. On a code field (a Function's code) get hides the whole code, and the hint says how to make it editable: store the key as a workspace secret and read it in the code as `{{NAME}}` (`$env.NAME` in a JavaScript code file). |
 | `W_SUBFLOW_COUNT` | A loop or parallel count, or a parallel batch size, the runtime replaces or clamps. |
@@ -535,8 +535,8 @@ Errors refuse the whole apply. Warnings are saved as written; info is informatio
 | `W_CANON_UNKNOWN_BLOCK_TYPE` | A type the catalog does not have; params kept. |
 | `W_CANON_UNRESOLVED_ID` | A resource id with no key; kept verbatim. |
 | `W_CANON_TITLE_OVERRIDE` | A branch title that differs from its positional title. |
-| `W_CANON_SUBFLOW_REPAIRED` | A loop or parallel config the loader would repair. |
-| `W_CANON_SUBBLOCK_TYPE_DRIFT` | A stored subBlock type differs from the catalog's. |
+| `W_CANON_SUBFLOW_REPAIRED` | A loop or parallel config that Sim repairs when it loads the workflow. |
+| `W_CANON_SUBBLOCK_TYPE_DRIFT` | A stored field's type differs from the catalog's. |
 | `W_CANON_UNDECODABLE_JSON` | A stored JSON-text field that does not parse, kept as text; or a branch list that is not rows with distinct ids, kept verbatim. |
 
 **Materialize** (binding the compiled workflow to stored ids)

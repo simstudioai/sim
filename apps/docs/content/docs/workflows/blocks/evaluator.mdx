@@ -57,7 +57,7 @@ The Logs UI and run-resource API use credits. See [Costs](/platform/costs) for u
 
 The requested JSON Schema has numeric fields and no extra text. Its field types do not enforce the metric ranges. Keep the same metrics and rubric when comparing variations.
 
-A missing score or unparseable response can produce `0` without failing the block. Zero alone does not prove that the model assessed the content. Present scores are converted with `Number()` without a finite-number check, so malformed values can produce `NaN` before serialization. Validate that scores are finite and within the required bounds before using them to authorize an action, especially when a low score permits it.
+A missing score or unparseable response can produce `0` without failing the block. Zero alone does not prove that the model assessed the content. A malformed score can come through as a value that is not a number. Validate that scores are finite and within the required bounds before using them to authorize an action, especially when a low score permits it.
 
 ## Related docs
 

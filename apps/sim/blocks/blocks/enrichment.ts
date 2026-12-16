@@ -90,9 +90,9 @@ blockOutputs.provider = {
 export const EnrichmentBlock: BlockConfig = {
   type: 'enrichment',
   name: 'Data Enrichment',
-  description: 'Enrich data with a Sim enrichment',
+  description: 'Look up work emails, phone numbers, and company data',
   longDescription:
-    'Run a Sim enrichment to look up data — work email, phone number, company domain, company info, and more — from the fields you map in. Uses the same provider cascade as table enrichments.',
+    'Look up a work email, phone number, company domain, company info, and more from the fields you map in. Sim tries data providers in order until one returns a match, as table enrichments do.',
   docsLink: 'https://docs.sim.ai/integrations/enrichment',
   category: 'blocks',
   integrationType: IntegrationType.Sales,

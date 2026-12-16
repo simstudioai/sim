@@ -27,14 +27,14 @@ To connect another account of the same app, such as Google Drive for two differe
 - Slack accounts must belong to your organization's connected workspace.
 - For another Confluence or Jira site on the same Atlassian login, choose **Add account** or **Reconnect** and pick the site. The site joins your existing account. Search reads up to four sites per Atlassian account in one search and notes when it leaves sites out.
 - Each Notion workspace is its own account, so add one per workspace. If Sim asks you to reconnect first, reconnect your existing Notion account once, then add the other workspace.
-- Zoom, Lucid, and Databricks allow one account, because Sim cannot yet tell their accounts apart.
+- Zoom, Lucid, and Databricks allow one account each.
 - If the provider signs you straight back into a connected account, sign in to the other account with the provider first, then choose **Add account** again.
 
 Reconnecting keeps the same account. To use a different one, add it as a new account or disconnect the old one first. If Sim asks you to reconnect before adding another account, it could not confirm which account an existing connection belongs to. Reconnect that one, then add the other. Your organization and the provider must allow each account to authorize Sim.
 
-The connection is usable when authorization completes; no initial indexing run is required. If a provider is missing, ask an admin to add it in **Sources**. `Not configured` means its app or deployment setup needs an admin's attention.
+The connection is usable as soon as authorization completes. If a provider is missing, ask an admin to add it in **Sources**. `Not configured` means its app or deployment setup needs an admin's attention.
 
-You do not choose repositories, channels, labels, or an indexing method during personal authorization. Member mode uses your provider access; service mode further restricts results with the admin's source settings.
+You do not choose repositories, channels, or labels during personal authorization. Member mode uses your provider access; service mode further restricts results with the admin's source settings.
 
 ## Provider exceptions
 
@@ -50,7 +50,7 @@ You do not choose repositories, channels, labels, or an indexing method during p
 
 Gmail, Calendar, and Drive have separate grants. Connecting one does not authorize the others. Except for GitLab's permission model, a service account restricts resources rather than replacing your personal connection.
 
-Creating Jira sprints requires the Jira sprint permission. If your account was connected before sprint actions were added, reconnect it to grant that permission. Existing Jira operations continue to use their existing permissions.
+Creating Jira sprints requires the Jira sprint permission. If creating a sprint fails because that permission is missing, reconnect Jira to grant it.
 
 ## Tool permissions
 
@@ -90,8 +90,6 @@ For an account-connection request, sign in as the verified Sim user associated w
 - Ask an admin to check service-source filters when that mode is selected.
 - Check scope errors, rate limits, and incomplete-coverage status.
 - Try the query in the provider's search; its limitations still apply.
-
-Live Search calls the provider for each request. Waiting for a Sim sync or retrying document indexing will not resolve a live Search failure.
 
 ## Related docs
 

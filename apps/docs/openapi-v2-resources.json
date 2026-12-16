@@ -27129,7 +27129,7 @@
             }
           },
           "addAllOrganizationMembers": {
-            "description": "Add every current organization member in bounded batches within one transaction. Cannot be combined with userIds.",
+            "description": "Add every current organization member; either all are added or none are. Cannot be combined with userIds.",
             "type": "boolean"
           }
         },
@@ -37186,7 +37186,7 @@
                                 "type": "boolean"
                               },
                               "hideFromCopilot": {
-                                "description": "Not offered to Copilot.",
+                                "description": "Not offered to Sim.",
                                 "type": "boolean"
                               },
                               "context": {
@@ -38246,7 +38246,7 @@
                                 "type": "boolean"
                               },
                               "hideFromCopilot": {
-                                "description": "Not offered to Copilot.",
+                                "description": "Not offered to Sim.",
                                 "type": "boolean"
                               },
                               "context": {
@@ -39114,7 +39114,7 @@
                       "type": "boolean"
                     },
                     "hideFromCopilot": {
-                      "description": "Not offered to Copilot.",
+                      "description": "Not offered to Sim.",
                       "type": "boolean"
                     },
                     "context": {
@@ -39338,7 +39338,7 @@
         "required": ["data"],
         "additionalProperties": false,
         "title": "Get source catalog response",
-        "description": "The source catalog core shard.",
+        "description": "The source catalog: block types, fields, outputs, triggers, and SDK builder names.",
         "examples": [
           {
             "data": {
