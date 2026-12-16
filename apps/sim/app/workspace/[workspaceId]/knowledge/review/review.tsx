@@ -1,6 +1,5 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import { Chip } from '@sim/emcn'
 import { Database } from '@sim/emcn/icons'
 import { formatDate } from '@sim/utils/formatting'
@@ -37,7 +36,6 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
   const archived = useArchivedDocumentReview(workspaceId)
 
   if (awaiting.isPending || archived.isPending) return <DocumentReviewLoading />
-  const archivedDocuments = archived.data?.pages.flatMap((page) => page.documents) ?? []
 
   return (
     <Resource>
@@ -49,32 +47,17 @@ export function DocumentReview({ workspaceId }: DocumentReviewProps) {
             emptyLabel='Nothing is awaiting review'
             dateLabel='Archives {date} without an answer'
             workspaceId={workspaceId}
-            documents={awaiting.data?.awaiting ?? []}
+            query={awaiting}
             answers={['keep', 'remove']}
-            error={awaiting.error}
-            isRetrying={awaiting.isFetching}
-            onRetry={() => awaiting.refetch()}
           />
           <ReviewSection
             title='Archived'
             emptyLabel='No archived documents'
             dateLabel='Archived {date}'
             workspaceId={workspaceId}
-            documents={archivedDocuments}
+            query={archived}
             answers={['restore']}
-            error={archived.isFetchNextPageError ? null : archived.error}
-            isRetrying={archived.isFetching}
-            onRetry={() => archived.refetch()}
-          >
-            <SettingsListPagination
-              hasNextPage={archived.hasNextPage}
-              isFetchingNextPage={archived.isFetchingNextPage}
-              isFetchNextPageError={archived.isFetchNextPageError}
-              error={archived.error}
-              fetchNextPage={archived.fetchNextPage}
-              fallback='Could not load more archived documents'
-            />
-          </ReviewSection>
+          />
         </div>
       </div>
     </Resource>
@@ -93,41 +76,37 @@ interface ReviewSectionProps {
   /** How a row's date reads, `{date}` standing for it. */
   dateLabel: string
   workspaceId: string
-  documents: ReviewDocumentData[]
+  query: ReturnType<typeof useDocumentReview>
   answers: DocumentReviewAnswer[]
-  /** The list's last load failed; shown above any rows still cached from an earlier load. */
-  error: Error | null
-  isRetrying: boolean
-  onRetry: () => void
-  /** Below the rows, e.g. a control loading the next page. */
-  children?: ReactNode
 }
 
+/**
+ * One paged review list. A failed load shows above any rows still cached from an earlier one, and
+ * a failed next page shows where the next page would load.
+ */
 function ReviewSection({
   title,
   emptyLabel,
   dateLabel,
   workspaceId,
-  documents,
+  query,
   answers,
-  error,
-  isRetrying,
-  onRetry,
-  children,
 }: ReviewSectionProps) {
+  const documents = query.data?.pages.flatMap((page) => page.documents) ?? []
+  const loadFailed = query.error && !query.isFetchNextPageError
   return (
     <SettingsSection label={title}>
-      {error && (
+      {loadFailed && (
         <SettingsQueryErrorState
           variant='inline'
-          error={error}
+          error={query.error}
           fallback={`Could not load ${title.toLowerCase()}`}
-          isRetrying={isRetrying}
-          onRetry={onRetry}
+          isRetrying={query.isFetching}
+          onRetry={() => query.refetch()}
         />
       )}
       {documents.length === 0 ? (
-        !error && <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
+        !loadFailed && <SettingsEmptyState variant='inline'>{emptyLabel}</SettingsEmptyState>
       ) : (
         <div className={RESOURCE_LIST_STACK}>
           {documents.map((doc) => (
@@ -141,7 +120,14 @@ function ReviewSection({
           ))}
         </div>
       )}
-      {children}
+      <SettingsListPagination
+        hasNextPage={query.hasNextPage}
+        isFetchingNextPage={query.isFetchingNextPage}
+        isFetchNextPageError={query.isFetchNextPageError}
+        error={query.error}
+        fetchNextPage={query.fetchNextPage}
+        fallback='Could not load more documents'
+      />
     </SettingsSection>
   )
 }

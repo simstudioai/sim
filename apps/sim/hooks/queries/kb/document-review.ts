@@ -1,7 +1,6 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { requestJson } from '@/lib/api/client/request'
 import {
-  type DocumentReviewList,
   keepReviewedDocumentsContract,
   listArchivedDocumentReviewContract,
   listDocumentReviewContract,
@@ -21,18 +20,18 @@ const documentReviewKeys = {
 
 const DOCUMENT_REVIEW_STALE_TIME = 60 * 1000
 
-async function fetchDocumentReview(
-  workspaceId: string,
-  signal?: AbortSignal
-): Promise<DocumentReviewList> {
-  return requestJson(listDocumentReviewContract, { params: { id: workspaceId }, signal })
-}
-
-/** The documents awaiting the viewer's answer. */
+/** The documents awaiting the viewer's answer, a page at a time. */
 export function useDocumentReview(workspaceId: string) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: documentReviewKeys.awaiting(workspaceId),
-    queryFn: ({ signal }) => fetchDocumentReview(workspaceId, signal),
+    queryFn: ({ pageParam, signal }) =>
+      requestJson(listDocumentReviewContract, {
+        params: { id: workspaceId },
+        query: pageParam ? { cursor: pageParam } : {},
+        signal,
+      }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     staleTime: DOCUMENT_REVIEW_STALE_TIME,
   })
 }

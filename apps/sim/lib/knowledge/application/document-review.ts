@@ -17,8 +17,8 @@ import type { DbOrTx } from '@/lib/db/types'
 import {
   archiveAwaitingDocumentsTx,
   archiveDateFor,
+  awaitingConditions,
   knowledgeBaseIsLive,
-  listAwaitingDocuments,
   reviewDocumentColumns,
 } from '@/lib/knowledge/documents/unused-review'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
@@ -53,9 +53,6 @@ interface WorkspaceInput {
 interface AnswerInput extends WorkspaceInput {
   documentIds: string[]
 }
-
-const resolveContext = ({ input }: { input: WorkspaceInput }) =>
-  resolveActiveWorkspaceApplicationContext(input.workspaceId)
 
 const resolveAnswerContext = ({ input }: { input: AnswerInput }) =>
   resolveActiveWorkspaceApplicationContext(input.workspaceId)
@@ -105,33 +102,56 @@ function auditEntries(
   }
 }
 
-/** The documents awaiting the caller's answer, with when each is archived without one. */
+interface PageInput extends WorkspaceInput {
+  limit: number
+  cursorKeys?: CursorKey[]
+}
+
+const resolvePageContext = ({ input }: { input: PageInput }) =>
+  resolveActiveWorkspaceApplicationContext(input.workspaceId)
+
+type AwaitingRow = { id: string; requestedAt: Date | null }
+
+/** Oldest request first, then document id. */
+const AWAITING_KEYS = [
+  timestampKey<AwaitingRow>(documentReview.requestedAt, (row) => row.requestedAt ?? new Date(0)),
+  textKey<AwaitingRow>(documentReview.documentId, (row) => row.id),
+]
+
+/**
+ * One page of the documents awaiting the caller's answer, oldest request first, with when each is
+ * archived without one.
+ */
 export const listDocumentReview = defineAuthorizedWorkspaceUseCase({
   operation: documentReviewOperations.list,
-  resolveContext,
+  resolveContext: resolvePageContext,
   authorizationOptions: {},
-  async execute({ context, principal }) {
+  async execute({ context, input, principal }) {
     const uploader = await answerableUploader(principal, context.workspaceId)
-    const awaiting = await listAwaitingDocuments(
-      context.workspaceId,
-      uploader ? eq(document.uploadedBy, uploader) : undefined
-    )
+    const rows = await db
+      .select(reviewDocumentColumns)
+      .from(documentReview)
+      .innerJoin(document, eq(document.id, documentReview.documentId))
+      .innerJoin(knowledgeBase, eq(knowledgeBase.id, document.knowledgeBaseId))
+      .where(
+        and(
+          ...awaitingConditions(context.workspaceId),
+          uploader ? eq(document.uploadedBy, uploader) : undefined,
+          resumeKeyset(AWAITING_KEYS, input.cursorKeys, 'asc')
+        )
+      )
+      .orderBy(...keysetOrderBy(AWAITING_KEYS, 'asc'))
+      .limit(input.limit + 1)
+    const page = keysetPage(AWAITING_KEYS, rows, input.limit)
     return {
-      awaiting: awaiting.map((doc) => ({
+      ...page,
+      data: page.data.map((doc) => ({
         ...doc,
         date: doc.requestedAt ? archiveDateFor(doc.requestedAt) : null,
       })),
     }
   },
 })
-
-interface ArchivedListInput extends WorkspaceInput {
-  limit: number
-  cursorKeys?: CursorKey[]
-}
-
-const resolveArchivedListContext = ({ input }: { input: ArchivedListInput }) =>
-  resolveActiveWorkspaceApplicationContext(input.workspaceId)
 
 type ArchivedRow = { id: string; date: Date | null }
 
@@ -144,7 +164,7 @@ const ARCHIVED_KEYS = [
 /** One page of the documents the review archived that the caller may restore, newest first. */
 export const listArchivedReviewDocuments = defineAuthorizedWorkspaceUseCase({
   operation: documentReviewOperations.list,
-  resolveContext: resolveArchivedListContext,
+  resolveContext: resolvePageContext,
   authorizationOptions: {},
   async execute({ context, input, principal }) {
     const uploader = await answerableUploader(principal, context.workspaceId)
@@ -247,29 +267,30 @@ export const restoreReviewedDocuments = defineAuthorizedWorkspaceUseCase({
         .orderBy(asc(documentReview.documentId))
         .for('update')
       if (locked.length === 0) return []
-      const rows = await tx
+      const lockedIds = locked.map((row) => row.documentId)
+      await tx
         .update(document)
         .set({ archivedAt: null })
         .where(
           and(
-            inArray(
-              document.id,
-              locked.map((row) => row.documentId)
-            ),
+            inArray(document.id, lockedIds),
             isNotNull(document.archivedAt),
             isNull(document.deletedAt),
             knowledgeBaseIsLive()
           )
         )
-        .returning({ id: document.id })
-      const restoredIds = rows.map((row) => row.id)
-      if (restoredIds.length > 0) {
-        await tx
-          .update(documentReview)
-          .set({ archivedAt: null, requestedAt: null, keptAt: sql`now()` })
-          .where(inArray(documentReview.documentId, restoredIds))
-      }
-      return restoredIds
+      /** Also clears a marker whose document something else already unarchived. */
+      const released = await tx
+        .update(documentReview)
+        .set({ archivedAt: null, requestedAt: null, keptAt: sql`now()` })
+        .where(
+          and(
+            inArray(documentReview.documentId, lockedIds),
+            sql`EXISTS (SELECT 1 FROM ${document} WHERE ${document.id} = ${documentReview.documentId} AND ${document.archivedAt} IS NULL AND ${document.deletedAt} IS NULL)`
+          )
+        )
+        .returning({ id: documentReview.documentId })
+      return released.map((row) => row.id)
     })
     return { documentIds: restored }
   },

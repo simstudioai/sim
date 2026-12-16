@@ -200,7 +200,7 @@ function newCandidateConditions(workspaceId: string, hours: number, trackingStar
 }
 
 /** A workspace's documents awaiting an answer. */
-function awaitingConditions(workspaceId: string) {
+export function awaitingConditions(workspaceId: string) {
   return [
     isNull(documentReview.archivedAt),
     isNotNull(documentReview.requestedAt),
@@ -214,7 +214,8 @@ function listNewCandidates(
   workspaceId: string,
   hours: number,
   trackingStartedAt: Date,
-  scope: SQL | undefined
+  scope: SQL | undefined,
+  limit: number
 ) {
   return db
     .select(reviewDocumentColumns)
@@ -224,11 +225,11 @@ function listNewCandidates(
     .leftJoin(documentReview, eq(documentReview.documentId, document.id))
     .where(and(...newCandidateConditions(workspaceId, hours, trackingStartedAt), scope))
     .orderBy(asc(document.uploadedAt), asc(document.id))
-    .limit(RECIPIENT_DOCUMENT_LIMIT)
+    .limit(limit)
 }
 
 /** A workspace's documents awaiting an answer within `scope`, oldest request first. */
-export function listAwaitingDocuments(workspaceId: string, scope?: SQL) {
+function listAwaitingDocuments(workspaceId: string, scope?: SQL) {
   return db
     .select(reviewDocumentColumns)
     .from(documentReview)
@@ -359,10 +360,14 @@ async function planRecipientDigest(
   const recipient = reachable.get(userId)
   if (!recipient) return null
   const scope = recipientScope(recipient, reachable)
-  const [awaiting, candidates] = await Promise.all([
-    listAwaitingDocuments(workspaceId, scope),
-    listNewCandidates(workspaceId, hours, trackingStartedAt, scope),
-  ])
+  const awaiting = await listAwaitingDocuments(workspaceId, scope)
+  /**
+   * New requests only fill the room the awaiting ones leave, so a recipient is never asked about
+   * more documents than one digest can list and the review page can answer before they archive.
+   */
+  const room = RECIPIENT_DOCUMENT_LIMIT - awaiting.length
+  const candidates =
+    room > 0 ? await listNewCandidates(workspaceId, hours, trackingStartedAt, scope, room) : []
   const documents = [...awaiting, ...candidates]
   return documents.length > 0 ? { recipient, documents } : null
 }
@@ -377,6 +382,33 @@ function digestWeekStart(now: Date): Date {
 function reviewInWorkspaces(workspaceIds: string[]) {
   if (workspaceIds.length === 0) return sql`false`
   return sql`EXISTS (SELECT 1 FROM ${knowledgeBase} WHERE ${knowledgeBase.id} = ${documentReview.knowledgeBaseId} AND ${inArray(knowledgeBase.workspaceId, workspaceIds)})`
+}
+
+/** The database's current time, to the millisecond. */
+async function readDatabaseTime(): Promise<Date> {
+  const [row] = await db.execute<{ ms: string }>(
+    sql`SELECT floor(extract(epoch FROM statement_timestamp()) * 1000)::text AS ms`
+  )
+  return new Date(Number(row?.ms))
+}
+
+/**
+ * Clears the review's archive marker on documents that are no longer archived, which a restore
+ * outside the review (an older release restoring their knowledge base) can leave behind. Without
+ * this the document would be listed nowhere and never asked about again.
+ */
+async function releaseStaleArchives(): Promise<number> {
+  const released = await db
+    .update(documentReview)
+    .set({ archivedAt: null, requestedAt: null, keptAt: sql`now()` })
+    .where(
+      and(
+        isNotNull(documentReview.archivedAt),
+        sql`EXISTS (SELECT 1 FROM ${document} WHERE ${document.id} = ${documentReview.documentId} AND ${document.archivedAt} IS NULL AND ${document.deletedAt} IS NULL)`
+      )
+    )
+    .returning({ documentId: documentReview.documentId })
+  return released.length
 }
 
 /**
@@ -572,7 +604,10 @@ async function claimDigests(
 export async function runUnusedDocumentReview(signal?: AbortSignal, now: Date = new Date()) {
   const policies = await listUnusedDocumentReviewPolicies()
   const enabledWorkspaceIds = [...policies.keys()]
-  const dropped = (await dropRequestsOutside(enabledWorkspaceIds)) + (await releaseUsedRequests())
+  const dropped =
+    (await dropRequestsOutside(enabledWorkspaceIds)) +
+    (await releaseUsedRequests()) +
+    (await releaseStaleArchives())
   const archived = await archiveExpiredDocuments(enabledWorkspaceIds, signal)
   const trackingStartedAt = await readContentUseTrackingStart()
   const claimed = trackingStartedAt
@@ -599,8 +634,11 @@ async function sendUnusedDocumentDigest(
   ])
   const hours = policies.get(workspaceId)
   if (hours === undefined || !trackingStartedAt || !ws) return
-  /** A review counts from the plan, so a use while the email is sent still keeps the document. */
-  const plannedAt = new Date()
+  /**
+   * A review counts from the plan, so a use while the email is sent still keeps the document.
+   * Read from the database clock, which use stamps and Keep are written with.
+   */
+  const plannedAt = await readDatabaseTime()
   const digest = await planRecipientDigest(workspaceId, userId, hours, trackingStartedAt)
   if (!digest) return
 
@@ -655,7 +693,12 @@ async function sendUnusedDocumentDigest(
       .onConflictDoUpdate({
         target: documentReview.documentId,
         set: { requestedAt: plannedAt },
-        setWhere: and(isNull(documentReview.requestedAt), isNull(documentReview.archivedAt)),
+        // Another digest may have asked, or someone answered, since this one was planned.
+        setWhere: and(
+          isNull(documentReview.requestedAt),
+          isNull(documentReview.archivedAt),
+          or(isNull(documentReview.keptAt), lt(documentReview.keptAt, plannedAt))
+        ),
       })
   } catch (error) {
     // Not retried: the email is out, and a retry would send it again. The next digest asks again.

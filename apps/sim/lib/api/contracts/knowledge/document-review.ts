@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { workspaceIdSchema } from '@/lib/api/contracts/primitives'
-import { type ContractJsonResponse, defineRouteContract } from '@/lib/api/contracts/types'
+import { defineRouteContract } from '@/lib/api/contracts/types'
 
 /** Documents one Keep, Remove or Restore may answer for. */
 const MAX_DOCUMENT_REVIEW_BATCH = 100
@@ -20,34 +20,33 @@ const reviewDocumentSchema = z.object({
 
 export type ReviewDocumentData = z.output<typeof reviewDocumentSchema>
 
+/** Query of a paged review list; pass `nextCursor` back as `cursor` for the page after. */
+const reviewPageQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  cursor: z.string().min(1).max(512).optional(),
+})
+
+const reviewPageSchema = z.object({
+  documents: z.array(reviewDocumentSchema),
+  nextCursor: z.string().nullable(),
+})
+
+/** The documents awaiting the caller's answer, oldest request first. */
 export const listDocumentReviewContract = defineRouteContract({
   method: 'GET',
   path: '/api/workspaces/[id]/document-review',
   params: documentReviewParamsSchema,
-  response: {
-    mode: 'json',
-    schema: z.object({ awaiting: z.array(reviewDocumentSchema) }),
-  },
+  query: reviewPageQuerySchema,
+  response: { mode: 'json', schema: reviewPageSchema },
 })
 
-export type DocumentReviewList = ContractJsonResponse<typeof listDocumentReviewContract>
-
-/** The documents the review archived, newest first; pass `nextCursor` back as `cursor`. */
+/** The documents the review archived, newest first. */
 export const listArchivedDocumentReviewContract = defineRouteContract({
   method: 'GET',
   path: '/api/workspaces/[id]/document-review/archived',
   params: documentReviewParamsSchema,
-  query: z.object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
-    cursor: z.string().min(1).max(512).optional(),
-  }),
-  response: {
-    mode: 'json',
-    schema: z.object({
-      documents: z.array(reviewDocumentSchema),
-      nextCursor: z.string().nullable(),
-    }),
-  },
+  query: reviewPageQuerySchema,
+  response: { mode: 'json', schema: reviewPageSchema },
 })
 
 const documentReviewBodySchema = z.object({

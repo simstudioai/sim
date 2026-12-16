@@ -60,6 +60,7 @@ vi.mock('@/lib/auth', async (importOriginal) => ({
       : null,
 }))
 
+import type { CursorKey } from '@/lib/api/list-query'
 import { processOutboxEventById } from '@/lib/core/outbox/service'
 import { SYSTEM_ACCESS_SCOPE } from '@/lib/knowledge/access/types'
 import {
@@ -229,11 +230,16 @@ async function runWeek() {
       )
     )
   for (const { id } of queued) {
-    await db
-      .update(outboxEvent)
-      .set({ availableAt: new Date(Date.now() - 1_000) })
-      .where(eq(outboxEvent.id, id))
-    expect(await processOutboxEventById(id, unusedDocumentReviewOutboxHandlers)).toBe('completed')
+    let outcome = 'pending'
+    // A failed send is retried until its last attempt, which gives up and completes.
+    for (let attempt = 0; attempt < 10 && outcome === 'pending'; attempt++) {
+      await db
+        .update(outboxEvent)
+        .set({ availableAt: new Date(Date.now() - 1_000) })
+        .where(eq(outboxEvent.id, id))
+      outcome = await processOutboxEventById(id, unusedDocumentReviewOutboxHandlers)
+    }
+    expect(outcome).toBe('completed')
   }
   return result
 }
@@ -533,7 +539,7 @@ describe('unused document review', () => {
     for (const id of docs) expect((await reviewOf(id))?.requestedAt).toBeInstanceOf(Date)
   })
 
-  it('opens no review when nobody can be emailed, the email is not delivered, or there is no email service', async () => {
+  it('opens no review when nobody can be emailed, the email is skipped or fails, or there is no email service', async () => {
     const unsubscribedAdmin = await seedUser({ unsubscribed: true })
     const departed = await seedUser()
     const unreachable = await seedWorkspace(organizationOn, { [unsubscribedAdmin]: 'admin' })
@@ -549,6 +555,14 @@ describe('unused document review', () => {
     })
     await runWeek()
     expect(await reviewOf(orphan)).toBeUndefined()
+    expect(await reviewOf(skipped)).toBeUndefined()
+
+    emailMailerMockFns.mockSendEmail.mockResolvedValue({
+      success: false,
+      message: 'provider unavailable',
+    })
+    await runWeek()
+    expect(emailMailerMockFns.mockSendEmail).toHaveBeenCalled()
     expect(await reviewOf(skipped)).toBeUndefined()
 
     emailMailerMockFns.mockHasEmailService.mockReturnValue(false)
@@ -740,9 +754,9 @@ describe('unused document review', () => {
     expect(digestsByRecipient().get(uploader) ?? '').not.toContain(`unused-${doc}`)
     const listed = await listDocumentReview.execute({
       principal: session(uploader),
-      input: { workspaceId },
+      input: { workspaceId, limit: 50 },
     })
-    expect(listed.awaiting).toEqual([])
+    expect(listed.data).toEqual([])
   })
   it('treats an admin on the access-control list as unreachable', async () => {
     const uploader = await seedUser()
@@ -935,5 +949,99 @@ describe('unused document review', () => {
     expect(second.data).toHaveLength(1)
     expect(second.nextCursorKeys).toBeNull()
     expect([...first.data, ...second.data].map((doc) => doc.id).sort()).toEqual([...docs].sort())
+  })
+  it('does not reopen a request another digest opened and someone answered after this one was planned', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const doc = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    // The send runs after this digest was planned: another digest opens the request, then Keep.
+    emailMailerMockFns.mockSendEmail.mockImplementation(async ({ to }: { to: string }) => {
+      if (to !== emailOf(uploader)) {
+        return { success: true, message: 'sent', data: { id: 'provider-message' } }
+      }
+      await db
+        .insert(documentReview)
+        .values({ documentId: doc, knowledgeBaseId, requestedAt: new Date() })
+      await keepReviewedDocuments.execute({
+        principal: session(uploader),
+        input: answer(workspaceId, [doc]),
+      })
+      return { success: true, message: 'sent', data: { id: 'provider-message' } }
+    })
+
+    await runWeek()
+
+    const review = await reviewOf(doc)
+    expect(review?.keptAt).toBeInstanceOf(Date)
+    expect(review?.requestedAt).toBeNull()
+  })
+
+  it('opens no new requests while a recipient already has a full page awaiting, and pages them', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const awaitingIds = await seedDocuments(knowledgeBaseId, 1_000, {
+      uploadedBy: uploader,
+      ageDays: 30,
+    })
+    await db.insert(documentReview).values(
+      awaitingIds.map((documentId, index) => ({
+        documentId,
+        knowledgeBaseId,
+        requestedAt: new Date(Date.now() - (index + 1) * 1_000),
+      }))
+    )
+    const extra = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+
+    await runWeek()
+
+    expect(await reviewOf(extra)).toBeUndefined()
+    const seen = new Set<string>()
+    let cursorKeys: CursorKey[] | undefined
+    for (let page = 0; page < 30; page++) {
+      const listed = await listDocumentReview.execute({
+        principal: session(uploader),
+        input: { workspaceId, limit: 100, cursorKeys },
+      })
+      for (const doc of listed.data) seen.add(doc.id)
+      if (!listed.nextCursorKeys) break
+      cursorKeys = listed.nextCursorKeys
+    }
+    expect(seen.size).toBe(1_000)
+    expect([...seen].sort()).toEqual([...awaitingIds].sort())
+  })
+
+  it('clears a review archive left behind when something else unarchived the document', async () => {
+    const uploader = await seedUser()
+    const { workspaceId, knowledgeBaseId } = await seedWorkspace(organizationOn, {
+      [uploader]: 'admin',
+    })
+    const swept = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    const restored = await seedDocument(knowledgeBaseId, { uploadedBy: uploader })
+    await runWeek()
+    await removeReviewedDocuments.execute({
+      principal: session(uploader),
+      input: answer(workspaceId, [swept, restored]),
+    })
+    // An older release restoring the base clears the document's archive but not the review's.
+    await db
+      .update(document)
+      .set({ archivedAt: null })
+      .where(inArray(document.id, [swept, restored]))
+
+    const byRestore = await restoreReviewedDocuments.execute({
+      principal: session(uploader),
+      input: answer(workspaceId, [restored]),
+    })
+    expect(byRestore.documentIds).toEqual([restored])
+    expect((await reviewOf(restored))?.archivedAt).toBeNull()
+
+    await runWeek()
+    const review = await reviewOf(swept)
+    expect(review?.archivedAt).toBeNull()
+    expect(review?.keptAt).toBeInstanceOf(Date)
   })
 })
