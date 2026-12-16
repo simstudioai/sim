@@ -10,15 +10,19 @@ const CLICK_LIFETIME_MS = 5_000
 const MAX_APP_LINK_LENGTH = 4_096
 
 /**
- * Whether the reader just clicked inside the frame that sent `event`, which the frame's own word
- * cannot prove. Chromium attaches the sender's activation to the message. Elsewhere only the host's
- * activation is known, and a click on the host sets that too, so it counts once the host's own last
- * input is too old to explain it.
+ * Whether the reader just clicked inside the frame that sent `event`. Chromium attaches the sender's
+ * activation to the message, which the page cannot forge; undefined where the browser does not say.
  */
-function wasFrameClicked(event: MessageEvent, lastHostInputAt: number): boolean {
-  if ('userActivation' in event) {
-    return (event.userActivation as UserActivation | null)?.isActive === true
-  }
+function wasFrameClicked(event: MessageEvent): boolean | undefined {
+  if (!('userActivation' in event)) return undefined
+  return (event.userActivation as UserActivation | null)?.isActive === true
+}
+
+/**
+ * Whether a recent click can only have been in the frame. The host's activation covers clicks in
+ * both, so it counts once the host's own last input is too old to explain it.
+ */
+function wasOnlyFrameClicked(lastHostInputAt: number): boolean {
   return (
     navigator.userActivation?.isActive === true && Date.now() - lastHostInputAt > CLICK_LIFETIME_MS
   )
@@ -55,6 +59,8 @@ export function useHtmlFrameMessages(
 
   useEffect(() => {
     const openLink = (event: MessageEvent, href: string) => {
+      const clicked = wasFrameClicked(event)
+      if (clicked === false) return
       if (href.startsWith('/workspace/')) {
         router.push(href)
       } else if (/^https?:\/\//i.test(href)) {
@@ -70,7 +76,7 @@ export function useHtmlFrameMessages(
         } catch {}
         window.open(href, '_blank', 'noopener,noreferrer')
       } else if (/^(?:mailto|tel):/i.test(href) && href.length <= MAX_APP_LINK_LENGTH) {
-        if (!wasFrameClicked(event, lastHostInputAtRef.current)) return
+        if (!clicked && !wasOnlyFrameClicked(lastHostInputAtRef.current)) return
         /** Activation outlives one message, so a click opens one app however many are posted. */
         if (Date.now() - lastAppLinkAtRef.current < CLICK_LIFETIME_MS) return
         lastAppLinkAtRef.current = Date.now()

@@ -1,4 +1,5 @@
 import { getFiletypeFromFileName, type SupportedLanguages } from '@pierre/diffs'
+import { normalizeMimeType } from '@/lib/uploads/utils/mime'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 
 /**
@@ -31,5 +32,7 @@ export function languageOverride(file: {
   type: string
   name: string
 }): SupportedLanguages | undefined {
-  return getFiletypeFromFileName(file.name) === 'text' ? LANGUAGE_BY_MIME[file.type] : undefined
+  return getFiletypeFromFileName(file.name) === 'text'
+    ? LANGUAGE_BY_MIME[normalizeMimeType(file.type)]
+    : undefined
 }

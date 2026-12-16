@@ -26,7 +26,7 @@ import {
 import type { FileDownloadSource } from '@/lib/uploads/client/download'
 import { restoreByteOrderMark } from '@/lib/uploads/client/text-content'
 import type { WorkspaceFileRecord } from '@/lib/uploads/contexts/workspace'
-import { isSimPageSource, simPageHeaderError } from '@/lib/workspace-files/page-compile'
+import { isSimPageSource } from '@/lib/workspace-files/page-compile'
 import { SIM_PAGE_CONTENT_TYPE } from '@/lib/workspace-files/page-content-type'
 import { EditorContextMenu } from '@/app/workspace/[workspaceId]/files/components/file-viewer/editor-context-menu'
 import {
@@ -284,6 +284,7 @@ export const TextEditor = memo(function TextEditor({
     try {
       text = await navigator.clipboard.readText()
     } catch {
+      editorRef.current?.focus()
       toast.error(`Failed to paste. Press ${formatShortcut('V')} to paste.`)
       return
     }
@@ -326,9 +327,7 @@ export const TextEditor = memo(function TextEditor({
   useLayoutEffect(() => {
     if (detectedSimPage) rememberPage(file.id)
   }, [detectedSimPage, file.id, rememberPage])
-  /** A page remembered mid-stream stops being one when its saved header turns out invalid. */
-  const isSimPageFile =
-    detectedSimPage || (knownPage && (isStreaming || simPageHeaderError(content) === null))
+  const isSimPageFile = detectedSimPage || knownPage
   const effectiveMode = isSimPageFile
     ? 'preview'
     : isStreaming && isIframeRendered

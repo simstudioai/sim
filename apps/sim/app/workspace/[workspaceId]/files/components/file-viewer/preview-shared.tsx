@@ -45,8 +45,12 @@ export function PreviewError({ label, error }: { label: string; error: string })
   )
 }
 
+interface PreviewNoticeProps {
+  children: ReactNode
+}
+
 /** One line above a preview saying why it differs from the file's own rendering. */
-export function PreviewNotice({ children }: { children: ReactNode }) {
+export function PreviewNotice({ children }: PreviewNoticeProps) {
   return (
     <p
       role='status'

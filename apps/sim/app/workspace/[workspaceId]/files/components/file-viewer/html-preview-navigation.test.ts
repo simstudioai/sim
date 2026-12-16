@@ -160,9 +160,21 @@ describe('a mounted preview', () => {
     expect(routerPush).toHaveBeenCalledWith('/workspace/ws-1/files')
   })
 
-  it('opens one mail or phone app per click and none without a click in the frame', async () => {
+  it('follows no link the frame posts without a click, when the browser can tell', async () => {
     await render('<p>page</p>')
-    await post({ __simPageNav: 'mailto:a@example.com' }, frameWindow(), false)
+    const routerPush = nextNavigationMockFns.router.push
+    const links = ['/workspace/ws-1/files', 'https://example.com/help', 'mailto:a@example.com']
+    for (const href of links) await post({ __simPageNav: href }, frameWindow(), false)
+    expect(routerPush).not.toHaveBeenCalled()
+    expect(openWindow).not.toHaveBeenCalled()
+
+    for (const href of links) await post({ __simPageNav: href }, frameWindow(), true)
+    expect(routerPush).toHaveBeenCalledOnce()
+    expect(openWindow).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens one mail or phone app per click', async () => {
+    await render('<p>page</p>')
     await post({ __simPageNav: `mailto:${'a'.repeat(5_000)}@example.com` }, frameWindow(), true)
     expect(openWindow).not.toHaveBeenCalled()
 
