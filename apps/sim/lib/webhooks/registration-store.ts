@@ -129,7 +129,7 @@ function fingerprintPersistedWebhook(row: WebhookRegistrationRow): string {
     provider: row.provider,
     path: row.path,
     routingKey: row.routingKey,
-    desiredConfig: projectDesiredWebhookProviderConfig(rowProviderConfig(row)),
+    desiredConfig: projectDesiredWebhookProviderConfig(row.provider, rowProviderConfig(row)),
   }).value
 }
 
