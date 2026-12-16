@@ -1,5 +1,6 @@
 import { sha256Hex } from '@sim/security/hash'
 import { isPlainRecord } from '@sim/utils/object'
+import { keyedDigest } from '@/lib/core/security/keyed-digest'
 
 export interface DesiredWebhookRegistrationIdentity {
   provider: string
@@ -76,8 +77,24 @@ function canonicalize(value: unknown, ancestors: Set<object>): CanonicalValue {
   )
 }
 
+function canonicalIdentityText(identity: DesiredWebhookRegistrationIdentity): string {
+  return JSON.stringify(
+    canonicalize(
+      {
+        provider: identity.provider,
+        path: normalizeWebhookRegistrationPath(identity.path),
+        routingKey: identity.routingKey,
+        desiredConfig: identity.desiredConfig,
+      },
+      new Set()
+    )
+  )
+}
+
 /**
- * Returns a deterministic fingerprint for a desired webhook registration.
+ * Returns a deterministic fingerprint for a desired webhook registration. It is keyed
+ * (`keyedDigest`): the config it covers holds the trigger's secrets, and a stored unkeyed hash of
+ * a short secret could be brute-forced from a database read.
  *
  * The caller must pass the explicit user-controlled config projection built from the trigger,
  * never a persisted providerConfig row that may contain mutable provider or polling state.
@@ -85,15 +102,16 @@ function canonicalize(value: unknown, ancestors: Set<object>): CanonicalValue {
 export function fingerprintDesiredWebhookRegistration(
   identity: DesiredWebhookRegistrationIdentity
 ): string {
-  const canonicalIdentity = canonicalize(
-    {
-      provider: identity.provider,
-      path: normalizeWebhookRegistrationPath(identity.path),
-      routingKey: identity.routingKey,
-      desiredConfig: identity.desiredConfig,
-    },
-    new Set()
-  )
+  return keyedDigest(canonicalIdentityText(identity), 'webhook-registration')
+}
 
-  return sha256Hex(JSON.stringify(canonicalIdentity))
+/**
+ * The unkeyed fingerprint registrations stored before fingerprints were keyed. Reconciliation
+ * accepts it as a match and rewrites the keyed one, so an unchanged trigger keeps its external
+ * subscription instead of re-registering.
+ */
+export function legacyFingerprintDesiredWebhookRegistration(
+  identity: DesiredWebhookRegistrationIdentity
+): string {
+  return sha256Hex(canonicalIdentityText(identity))
 }

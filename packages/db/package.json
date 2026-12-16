@@ -29,6 +29,10 @@
       "types": "./sealed-text.ts",
       "default": "./sealed-text.ts"
     },
+    "./sealed-json": {
+      "types": "./sealed-json.ts",
+      "default": "./sealed-json.ts"
+    },
     "./legacy-owner-claim-offers": {
       "types": "./legacy-owner-claim-offers.ts",
       "default": "./legacy-owner-claim-offers.ts"

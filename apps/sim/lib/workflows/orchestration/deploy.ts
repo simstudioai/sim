@@ -3,13 +3,13 @@ import type { PrincipalActor } from '@sim/auth/principal'
 import { db, workflowDeploymentVersion, workflow as workflowTable } from '@sim/db'
 import { createLogger } from '@sim/logger'
 import { assertWorkflowMutable, WorkflowLockedError } from '@sim/platform-authz/workflow'
-import { sha256Hex } from '@sim/security/hash'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, eq } from 'drizzle-orm'
 import type { NextRequest } from 'next/server'
 import { env } from '@/lib/core/config/env'
 import type { OrchestrationErrorCode } from '@/lib/core/orchestration/types'
+import { keyedDigest } from '@/lib/core/security/keyed-digest'
 import { generateRequestId } from '@/lib/core/utils/request'
 import { getSocketServerUrl } from '@/lib/core/utils/urls'
 import type { DbOrTx } from '@/lib/db/types'
@@ -375,8 +375,12 @@ function canonicalizeDeploymentWorkflowState(
   return { ...stableState, edges: sortedEdges }
 }
 
+/**
+ * The request's idempotency hash, keyed because a deploy request carries the workflow's typed
+ * secrets and the hash is stored with the operation.
+ */
 function createDeploymentRequestHash(value: Record<string, unknown>): string {
-  return sha256Hex(normalizedStringify(value))
+  return keyedDigest(normalizedStringify(value), 'deployment-request')
 }
 
 function bindIdempotencyKeyToRequest(idempotencyKey: string, requestHash: string): string {

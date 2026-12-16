@@ -16,7 +16,7 @@ export const defaultMockEnv = {
   // Core
   DATABASE_URL: 'postgresql://test:test@localhost:5432/test',
   BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-chars-long',
-  ENCRYPTION_KEY: 'test-encryption-key-32-chars-long!',
+  ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
   INTERNAL_API_SECRET: 'test-internal-api-secret-32-chars!',
   REDIS_URL: 'redis://localhost:6379',
 

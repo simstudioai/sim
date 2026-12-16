@@ -1,11 +1,11 @@
 import { dbFor } from '@sim/db'
 import { workflowExecutionLogs, workflowExecutionSnapshots } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
-import { sha256Hex } from '@sim/security/hash'
 import { generateId } from '@sim/utils/id'
 import { and, eq, inArray, lt, notExists, sql } from 'drizzle-orm'
 import { LRUCache } from 'lru-cache'
 import { consumeRowBudget, type RowBudget } from '@/lib/cleanup/batch-delete'
+import { keyedDigest } from '@/lib/core/security/keyed-digest'
 import type { WorkflowState } from '@/lib/logs/types'
 import { normalizedStringify, normalizeWorkflowState } from '@/lib/workflows/comparison'
 
@@ -77,8 +77,9 @@ export class SnapshotService {
    * Inserts the snapshot, or — when a concurrent run stored the identical
    * (workflowId, stateHash) row first — returns that row's id without rewriting it.
    *
-   * The hash is a sha256 of the normalized state, so an existing row's stateData is
-   * byte-identical; there is nothing to update. SET touches only the small
+   * The hash is a keyed digest of the normalized state (keyed because the state holds typed
+   * secrets), so an existing row's stateData holds the same state (its sealed secrets may carry
+   * other nonces); there is nothing to update. SET touches only the small
    * state_hash column so the upsert still RETURNs the row's id, while the unchanged,
    * TOASTed stateData keeps its existing out-of-line storage.
    */
@@ -105,7 +106,7 @@ export class SnapshotService {
   computeStateHash(state: WorkflowState): string {
     const normalizedState = normalizeWorkflowState(state)
     const stateString = normalizedStringify(normalizedState)
-    return sha256Hex(stateString)
+    return keyedDigest(stateString, 'execution-snapshot')
   }
 
   /** Only invoked from the cleanup-logs background job, so it runs on the cleanup pool. */

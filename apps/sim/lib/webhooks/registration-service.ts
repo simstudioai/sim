@@ -9,7 +9,10 @@ import {
 } from '@/lib/webhooks/provider-subscriptions'
 import { getProviderHandler } from '@/lib/webhooks/providers'
 import type { WebhookProviderHandler } from '@/lib/webhooks/providers/types'
-import { fingerprintDesiredWebhookRegistration } from '@/lib/webhooks/registration-identity'
+import {
+  fingerprintDesiredWebhookRegistration,
+  legacyFingerprintDesiredWebhookRegistration,
+} from '@/lib/webhooks/registration-identity'
 import {
   checkpointWebhookCandidate,
   type DesiredWebhookRegistrationIntent,
@@ -81,19 +84,23 @@ export interface PrepareStableWebhookRegistrationsInput {
 function buildDesiredIntents(
   desired: readonly StableDesiredWebhookRegistration[]
 ): DesiredWebhookRegistrationIntent[] {
-  return desired.map((registration) => ({
-    blockId: registration.blockId,
-    provider: registration.provider,
-    path: registration.path,
-    routingKey: registration.routingKey,
-    providerConfig: registration.providerConfig,
-    configFingerprint: fingerprintDesiredWebhookRegistration({
+  return desired.map((registration) => {
+    const identity = {
       provider: registration.provider,
       path: registration.path,
       routingKey: registration.routingKey,
       desiredConfig: registration.desiredConfig,
-    }),
-  }))
+    }
+    return {
+      blockId: registration.blockId,
+      provider: registration.provider,
+      path: registration.path,
+      routingKey: registration.routingKey,
+      providerConfig: registration.providerConfig,
+      configFingerprint: fingerprintDesiredWebhookRegistration(identity),
+      legacyConfigFingerprint: legacyFingerprintDesiredWebhookRegistration(identity),
+    }
+  })
 }
 
 async function cleanupGenerationFencedRegistration(

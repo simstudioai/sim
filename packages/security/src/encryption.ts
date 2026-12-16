@@ -1,6 +1,7 @@
 import {
   createCipheriv,
   createDecipheriv,
+  createHmac,
   hkdfSync,
   randomBytes,
   timingSafeEqual,
@@ -158,4 +159,18 @@ export function unseal(value: string, key: Buffer, context: string): string {
     decipher.update(Buffer.from(ciphertextHex, 'hex')),
     decipher.final(),
   ]).toString('utf8')
+}
+
+/**
+ * A keyed digest of `data` (HMAC-SHA256, hex) under a key derived from `key` for `purpose`. Use it
+ * where a stored hash covers values that may hold secrets: an unkeyed hash of a short secret can
+ * be brute-forced offline by anyone who reads the database, a keyed one cannot without the key.
+ * Each purpose derives its own key, so digests from different uses never match each other.
+ */
+export function keyedDigestHex(data: string, key: Buffer, purpose: string): string {
+  assertKey(key)
+  const digestKey = Buffer.from(
+    hkdfSync('sha256', key, Buffer.alloc(0), `sim:digest:v1:${purpose}`, 32)
+  )
+  return createHmac('sha256', digestKey).update(data, 'utf8').digest('hex')
 }
