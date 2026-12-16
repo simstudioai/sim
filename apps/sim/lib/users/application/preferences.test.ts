@@ -57,8 +57,9 @@ describe('account preference mutations', () => {
       principal: delegated,
       input: { timezone: 'UTC' },
     })
-    const conflict = dbChainMockFns.onConflictDoUpdate.mock.calls[0][0]
-    expect(conflict.set).toEqual({ timezone: 'UTC', updatedAt: expect.any(Date) })
+    expect(dbChainMockFns.onConflictDoUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ set: { timezone: 'UTC', updatedAt: expect.any(Date) } })
+    )
   })
   it('refuses turning browser telemetry on when the organization turned it off', async () => {
     mocks.isWithheld.mockResolvedValue(true)

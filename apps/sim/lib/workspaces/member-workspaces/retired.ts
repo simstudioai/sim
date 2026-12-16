@@ -5,12 +5,14 @@ import { createLogger } from '@sim/logger'
 import { getErrorMessage } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
 import { and, asc, eq, isNotNull, isNull, lt } from 'drizzle-orm'
+import type { CursorKey } from '@/lib/api/list-query'
 import { acquireOrganizationUserMutationLocks } from '@/lib/billing/organizations/membership'
 import { defineAuthorizedOrganizationUseCase } from '@/lib/core/application/authorized-organization-use-case'
 import { defineOrganizationOperation } from '@/lib/core/application/organization-operation'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
 import type { DbTransaction } from '@/lib/db/types'
 import { deliverRunStops } from '@/lib/mothership/request/application/stop-delivery'
+import { listOrganizationWorkspaceRecords } from '@/lib/organizations/queries'
 import { archiveWorkspace } from '@/lib/workspaces/lifecycle'
 import { handOverRetiredWorkspacesTx } from '@/lib/workspaces/member-workspaces/handover'
 import {
@@ -54,29 +56,8 @@ export const retiredWorkspaceOperations = {
   }),
 } as const
 
-interface RetiredWorkspaceRow {
-  id: string
-  name: string
-  memberUserId: string | null
-  memberName: string | null
-  memberEmail: string | null
-  retiredAt: Date
-}
-
 function deletesAt(retiredAt: Date): Date {
   return new Date(retiredAt.getTime() + RETENTION_MS)
-}
-
-function presentRetiredWorkspace(row: RetiredWorkspaceRow) {
-  return {
-    id: row.id,
-    name: row.name,
-    member: row.memberUserId
-      ? { userId: row.memberUserId, name: row.memberName, email: row.memberEmail }
-      : null,
-    retiredAt: row.retiredAt.toISOString(),
-    deletesAt: deletesAt(row.retiredAt).toISOString(),
-  }
 }
 
 /** Locks a retired workspace of the organization, or refuses with not-found. */
@@ -214,31 +195,37 @@ export async function restoreMemberWorkspace({
   return restoredId !== null
 }
 
+/** Retired workspaces oldest first, which is the order the daily sweep deletes them in. */
 export const listRetiredWorkspaces = defineAuthorizedOrganizationUseCase({
   operation: retiredWorkspaceOperations.list,
-  async execute({ input }: { input: { organizationId: string } }) {
-    const rows = await db
-      .select({
-        id: workspace.id,
-        name: workspace.name,
-        memberUserId: workspace.memberUserId,
-        memberName: user.name,
-        memberEmail: user.email,
-        retiredAt: workspace.retiredAt,
-      })
-      .from(workspace)
-      .leftJoin(user, eq(user.id, workspace.memberUserId))
-      .where(
-        and(
-          eq(workspace.organizationId, input.organizationId),
-          isNotNull(workspace.retiredAt),
-          isNull(workspace.archivedAt)
-        )
-      )
-      .orderBy(asc(workspace.retiredAt), asc(workspace.id))
-    return rows.flatMap((row) =>
-      row.retiredAt ? [presentRetiredWorkspace({ ...row, retiredAt: row.retiredAt })] : []
-    )
+  async execute({
+    input,
+  }: {
+    input: { organizationId: string; limit: number; cursorKeys?: CursorKey[] }
+  }) {
+    const page = await listOrganizationWorkspaceRecords(input.organizationId, {
+      sortBy: 'retiredAt',
+      sortOrder: 'asc',
+      status: 'retired',
+      limit: input.limit,
+      cursorKeys: input.cursorKeys,
+    })
+    return {
+      data: page.data.flatMap(({ id, name, member, retiredAt }) =>
+        retiredAt
+          ? [
+              {
+                id,
+                name,
+                member,
+                retiredAt: retiredAt.toISOString(),
+                deletesAt: deletesAt(retiredAt).toISOString(),
+              },
+            ]
+          : []
+      ),
+      nextCursorKeys: page.nextCursorKeys,
+    }
   },
 })
 

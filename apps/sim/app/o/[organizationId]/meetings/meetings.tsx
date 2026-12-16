@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Avatar, Chip, ChipLink, ChipSwitch, OverflowText, toast } from '@sim/emcn'
 import { Mic } from '@sim/emcn/icons'
 import Link from 'next/link'
@@ -12,8 +12,12 @@ import { isDesktopApp } from '@/lib/desktop'
 import { getMeetingRecorder } from '@/lib/desktop/meetings'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import { MEETING_COLUMNS, MEETING_VIEWS } from '@/app/o/[organizationId]/meetings/columns'
+import { copyMeetingLink } from '@/app/o/[organizationId]/meetings/copy-meeting-link'
+import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
+import { MeetingContextMenu } from '@/app/o/[organizationId]/meetings/meeting-context-menu'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
+import { MeetingsEmptyGraphic } from '@/app/o/[organizationId]/meetings/meetings-empty-graphic'
 import { meetingsParsers, meetingsUrlKeys } from '@/app/o/[organizationId]/meetings/search-params'
 import { useRecordMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
 import { ResourceLoadError } from '@/app/workspace/[workspaceId]/components/resource/components/resource-empty-state'
@@ -22,11 +26,13 @@ import {
   type ResourceRow,
 } from '@/app/workspace/[workspaceId]/components/resource/resource'
 import {
+  isRecording,
   isRefused,
   type MeetingView,
   useMeetings,
   useRestoreMeeting,
 } from '@/hooks/queries/meetings'
+import { useContextMenu } from '@/hooks/use-context-menu'
 
 interface RestoreMeetingProps {
   organizationId: string
@@ -57,11 +63,13 @@ interface MeetingsEmptyProps {
 }
 
 function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
-  if (view === 'deleted') return <EmptyState title='No deleted meetings' />
+  const graphic = <MeetingsEmptyGraphic />
+  if (view === 'deleted') return <EmptyState graphic={graphic} title='No deleted meetings' />
   if (view === 'shared')
-    return <EmptyState title='Meetings people share with you will appear here' />
+    return <EmptyState graphic={graphic} title='Meetings people share with you will appear here' />
   return getMeetingRecorder() ? (
     <EmptyState
+      graphic={graphic}
       title='Your meetings will appear here'
       description={recordBlocked}
       action={
@@ -72,6 +80,7 @@ function MeetingsEmpty({ view, recordBlocked, onRecord }: MeetingsEmptyProps) {
     />
   ) : (
     <EmptyState
+      graphic={graphic}
       title='Your meetings will appear here'
       description='Record your first meeting in Sim Desktop'
       action={
@@ -96,7 +105,21 @@ export function Meetings({ organizationId }: MeetingsProps) {
   const meetings = useMeetings(organizationId, view)
   const { action, modal, start } = useRecordMeeting(organizationId)
 
+  const restore = useRestoreMeeting(organizationId)
+  const contextMenu = useContextMenu()
+  const [menuMeetingId, setMenuMeetingId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<MeetingListItem | null>(null)
+
   const pages = isRefused(meetings.error) ? undefined : meetings.data?.pages
+  const meetingsById = useMemo(
+    () => new Map((pages ?? []).flatMap((page) => page.meetings).map((m) => [m.id, m])),
+    [pages]
+  )
+  const menuMeeting = menuMeetingId ? meetingsById.get(menuMeetingId) : undefined
+  // A meeting can leave the list while its menu is open; forgetting it keeps the menu from
+  // reappearing at the old position.
+  if (menuMeetingId && !menuMeeting) setMenuMeetingId(null)
+  const menuPath = menuMeeting && organizationRoutes(organizationId).meeting(menuMeeting.id)
   const rows: ResourceRow[] = useMemo(() => {
     const { meeting: meetingHref } = organizationRoutes(organizationId)
     return (pages ?? []).flatMap((page) =>
@@ -104,6 +127,7 @@ export function Meetings({ organizationId }: MeetingsProps) {
         id: meeting.id,
         cells: {
           title: {
+            label: meeting.title,
             content: (
               <span className='flex min-w-0 items-center gap-2 text-[var(--text-body)] text-sm'>
                 {view === 'deleted' ? (
@@ -161,6 +185,11 @@ export function Meetings({ organizationId }: MeetingsProps) {
             ? undefined
             : (meetingId) => router.push(organizationRoutes(organizationId).meeting(meetingId))
         }
+        onRowContextMenu={(event, meetingId) => {
+          if (!meetingsById.has(meetingId)) return
+          setMenuMeetingId(meetingId)
+          contextMenu.handleContextMenu(event)
+        }}
         onLoadMore={() => void meetings.fetchNextPage()}
         hasMore={meetings.hasNextPage}
         isLoadingMore={meetings.isFetchingNextPage}
@@ -181,6 +210,39 @@ export function Meetings({ organizationId }: MeetingsProps) {
           )
         }
       />
+      {menuMeeting && menuPath && (
+        <MeetingContextMenu
+          isOpen={contextMenu.isOpen}
+          position={contextMenu.position}
+          onClose={contextMenu.closeMenu}
+          onOpen={view === 'deleted' ? undefined : () => router.push(menuPath)}
+          onCopyLink={
+            view === 'deleted'
+              ? undefined
+              : () => void copyMeetingLink(organizationId, menuMeeting.id)
+          }
+          onRestore={
+            view === 'deleted'
+              ? () =>
+                  restore.mutate(menuMeeting.id, {
+                    onError: (error) => toast.error(error.message),
+                  })
+              : undefined
+          }
+          onDelete={
+            view === 'mine' && !isRecording(menuMeeting.status)
+              ? () => setDeleting(menuMeeting)
+              : undefined
+          }
+        />
+      )}
+      {deleting && (
+        <DeleteMeetingModal
+          organizationId={organizationId}
+          meeting={deleting}
+          onClose={() => setDeleting(null)}
+        />
+      )}
       {modal}
     </Resource>
   )

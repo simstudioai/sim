@@ -2,9 +2,7 @@
 
 import { useRef, useState } from 'react'
 import {
-  ChipConfirmModal,
   ChipLink,
-  ChipModalError,
   cn,
   scrollFadeAttributes,
   scrollFadeClass,
@@ -25,6 +23,7 @@ import { MeetingSummary } from '@/app/o/[organizationId]/meetings/[meetingId]/me
 import { meetingParsers } from '@/app/o/[organizationId]/meetings/[meetingId]/search-params'
 import { ShareMeetingModal } from '@/app/o/[organizationId]/meetings/[meetingId]/share-meeting-modal'
 import { TranscriptPanel } from '@/app/o/[organizationId]/meetings/[meetingId]/transcript-panel'
+import { DeleteMeetingModal } from '@/app/o/[organizationId]/meetings/delete-meeting-modal'
 import { formatMeetingDate, formatMeetingLength } from '@/app/o/[organizationId]/meetings/format'
 import { MeetingStatus } from '@/app/o/[organizationId]/meetings/meeting-status'
 import { useResumeMeeting } from '@/app/o/[organizationId]/meetings/use-record-meeting'
@@ -35,7 +34,6 @@ import {
   hasSpeech,
   isRecording,
   isRefused,
-  useDeleteMeeting,
   useMeeting,
   useMeetingTranscript,
   useRenameMeeting,
@@ -62,39 +60,6 @@ function describeMeeting({
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-interface DeleteMeetingModalProps {
-  organizationId: string
-  meeting: Meeting
-  onClose: () => void
-}
-
-function DeleteMeetingModal({ organizationId, meeting, onClose }: DeleteMeetingModalProps) {
-  const router = useRouter()
-  const remove = useDeleteMeeting(organizationId, meeting.id)
-  return (
-    <ChipConfirmModal
-      open
-      onOpenChange={(open) => !open && !remove.isPending && onClose()}
-      title='Delete meeting'
-      text={[
-        { text: meeting.title, bold: true },
-        ' will move to Recently deleted, and people you shared it with will lose access.',
-      ]}
-      confirm={{
-        label: 'Delete',
-        pendingLabel: 'Deleting...',
-        pending: remove.isPending,
-        onClick: () =>
-          remove.mutate(undefined, {
-            onSuccess: () => router.push(organizationRoutes(organizationId).meetings),
-          }),
-      }}
-    >
-      <ChipModalError>{remove.error?.message}</ChipModalError>
-    </ChipConfirmModal>
-  )
 }
 
 interface MeetingViewProps {
@@ -275,6 +240,7 @@ function MeetingView({ organizationId, meeting }: MeetingViewProps) {
           organizationId={organizationId}
           meeting={meeting}
           onClose={() => setDeleting(false)}
+          onDeleted={() => router.push(organizationRoutes(organizationId).meetings)}
         />
       )}
     </Resource>

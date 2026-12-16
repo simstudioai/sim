@@ -65,6 +65,23 @@ describe('literal consts', () => {
     expect(withConst.workflow).toEqual(written.workflow)
   })
 
+  it.each([
+    ['a reference to no block', '<nope.x>'],
+    ['a reference not written with the block key', '<A.status>'],
+  ])('warns on %s spliced into a t template as on the text written there', (_, text) => {
+    const top = `const REF = '${text}'`
+    const body = (url: string) =>
+      `${START}\nconst a = api('A', { url: 'u' })\nconst b = api('B', { url: ${url} })`
+    const spliced = compile(top, body('t`pre ${REF}`')).diagnostics
+    const written = compile('', body(`t\`pre ${text}\``)).diagnostics
+    const direct = compile(top, body('REF')).diagnostics
+    expect(written).toHaveLength(1)
+    expect(spliced.map(({ code, message }) => ({ code, message }))).toEqual(
+      written.map(({ code, message }) => ({ code, message }))
+    )
+    expect(spliced.map((d) => d.span)).toEqual(direct.map((d) => d.span))
+  })
+
   it('stores a const declared in the workflow body', () => {
     const withConst = compile(
       '',

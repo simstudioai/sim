@@ -63,10 +63,35 @@ const v2OrganizationMemberSchema = z
     description: 'An organization membership identified by user ID.',
   })
 
-const v2OrganizationWorkspaceSchema = z
-  .object({
-    id: z.string().describe('Workspace identifier.'),
-    name: z.string().describe('Workspace display name.'),
+const v2OrganizationWorkspaceIdentitySchema = z.object({
+  id: z.string().describe('Workspace identifier.'),
+  name: z.string().describe('Workspace display name.'),
+})
+
+const v2OrganizationWorkspaceKindSchema = z
+  .enum(['team', 'member', 'managed'])
+  .describe(
+    "What the workspace is: `member` is a member's own member workspace, `managed` was created through Create organization workspace, and `team` is any other organization workspace."
+  )
+
+const v2OrganizationWorkspaceSchema = v2OrganizationWorkspaceIdentitySchema
+  .extend({
+    kind: v2OrganizationWorkspaceKindSchema,
+    retiredAt: v2TimestampSchema
+      .nullable()
+      .describe(
+        'When the member this member workspace belongs to left the organization, or null while it is active. A retired workspace is read-only and runs nothing.'
+      ),
+    member: z
+      .object({
+        userId: z.string().describe('User identifier of the member.'),
+        name: z.string().describe('Member display name.'),
+        email: z.string().describe('Member email address.'),
+      })
+      .nullable()
+      .describe(
+        "The member a member workspace belongs to, or null for other workspaces and for a retired one whose member's account was deleted."
+      ),
   })
   .meta({
     id: 'V2OrganizationWorkspace',
@@ -74,7 +99,7 @@ const v2OrganizationWorkspaceSchema = z
     description: 'A workspace owned by the organization.',
   })
 
-const v2OrganizationInvitationWorkspaceSchema = v2OrganizationWorkspaceSchema
+const v2OrganizationInvitationWorkspaceSchema = v2OrganizationWorkspaceIdentitySchema
   .extend({
     permission: workspacePermissionSchema.describe(
       'Workspace permission offered by the invitation.'
@@ -132,14 +157,32 @@ const v2ListOrganizationMembersQuerySchema = z
     ...v2PaginationFields({ description: 'Maximum members to return per page.' }),
   })
   .strict()
-const v2ListOrganizationWorkspacesQuerySchema = z
+const v2ListOrganizationInvitationWorkspacesQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the workspace name.'),
     ...v2SortFields(['name', 'id'] as const, { sortBy: 'name', sortOrder: 'asc' }),
     ...v2PaginationFields({ description: 'Maximum workspaces to return per page.' }),
   })
   .strict()
-const v2ListOrganizationInvitationWorkspacesQuerySchema = v2ListOrganizationWorkspacesQuerySchema
+const v2ListOrganizationWorkspacesQuerySchema = v2ListOrganizationInvitationWorkspacesQuerySchema
+  .extend({
+    search: v2SearchSchema.describe(
+      'Case-insensitive substring match against the workspace name, or the name or email of the member a member workspace belongs to.'
+    ),
+    kind: v2OrganizationWorkspaceKindSchema
+      .optional()
+      .describe('Return only workspaces of this kind. Omit to include every kind.'),
+    status: z
+      .enum(['active', 'retired'])
+      .optional()
+      .describe(
+        'Return only active workspaces, or only retired member workspaces. Omit to include both.'
+      ),
+    memberUserId: nonEmptyIdSchema
+      .optional()
+      .describe('Return only the member workspace of this member.'),
+  })
+  .strict()
 const v2ListOrganizationInvitationsQuerySchema = z
   .object({
     search: v2SearchSchema.describe('Case-insensitive substring match against the invitee email.'),
@@ -203,7 +246,7 @@ const v2CreateOrganizationWorkspaceBodySchema = z
   })
   .strict()
 
-const v2CreatedOrganizationWorkspaceSchema = v2OrganizationWorkspaceSchema
+const v2CreatedOrganizationWorkspaceSchema = v2OrganizationWorkspaceIdentitySchema
   .extend({
     ownerUserId: z.string().describe('User identifier of the workspace owner.'),
     permissionGroupId: z

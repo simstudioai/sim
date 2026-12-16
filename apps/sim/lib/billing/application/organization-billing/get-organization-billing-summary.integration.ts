@@ -5,7 +5,7 @@
  * unavailable within the same budget, and a limit save as saved without its data.
  */
 import { db } from '@sim/db'
-import { member, organization, subscription, usageLog, user } from '@sim/db/schema'
+import { member, organization, subscription, usageLog, user, userStats } from '@sim/db/schema'
 import { readTestDatabaseUrl } from '@sim/db/testing/test-infrastructure'
 import { createRouteContext } from '@sim/testing/helpers/http'
 import { authMock, authMockFns } from '@sim/testing/mocks/auth.mock'
@@ -60,6 +60,7 @@ vi.mock('@sim/db', async (importOriginal) => {
 })
 vi.mock('@/lib/auth', () => authMock)
 
+import { getOrganizationBillingData } from '@/lib/billing/core/organization'
 import { GET as getBilling } from '@/app/api/billing/route'
 import { GET } from '@/app/api/organizations/[id]/billing-summary/route'
 import { PUT as putUsageLimit } from '@/app/api/usage/route'
@@ -167,6 +168,47 @@ async function readSummary(organizationId: string) {
   return { status: response.status, body: await response.json() }
 }
 
+/**
+ * A member who spent `cost` on the payer in the period's third day, under `usageLimit`. Named to
+ * sort after the owner, so each lands on its own page of one.
+ */
+async function addMember(
+  organizationId: string,
+  name: string,
+  cost: string,
+  usageLimit: string
+): Promise<string> {
+  const userId = `billing-summary-member-${generateId()}`
+  ownerIds.push(userId)
+  const now = new Date()
+  await db.insert(user).values({
+    id: userId,
+    name,
+    email: `${userId}@billing-summary.test`,
+    emailVerified: true,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await db
+    .insert(member)
+    .values({ id: generateId(), userId, organizationId, role: 'member', createdAt: now })
+  await db.insert(userStats).values({ id: generateId(), userId, currentUsageLimit: usageLimit })
+  await db.insert(usageLog).values({
+    id: generateId(),
+    userId,
+    category: 'model',
+    source: 'workflow',
+    description: 'billing summary fixture',
+    cost,
+    billingEntityType: 'organization',
+    billingEntityId: organizationId,
+    billingPeriodStart: periodStart,
+    billingPeriodEnd: periodEnd,
+    createdAt: new Date(periodStart.getTime() + 2 * DAY_MS),
+  })
+  return userId
+}
+
 async function readOverview(organizationId: string, memberOffset = 0) {
   const response = await getBilling(
     new NextRequest(
@@ -222,6 +264,7 @@ afterAll(async () => {
   await db.delete(subscription).where(inArray(subscription.referenceId, organizationIds))
   await db.delete(member).where(inArray(member.organizationId, organizationIds))
   await db.delete(organization).where(inArray(organization.id, organizationIds))
+  await db.delete(userStats).where(inArray(userStats.userId, ownerIds))
   await db.delete(user).where(inArray(user.id, ownerIds))
 })
 
@@ -362,5 +405,35 @@ describe('organization billing overview usage', () => {
     ledgerFailure.code = code
 
     expect((await readOverview(organizationId)).status).toBe(status)
+  })
+
+  it('reports the members on a later page of a reporting-window payer, and the member-limit counts', async () => {
+    const organizationId = await createPayer('reporting')
+    const [owner] = await db
+      .select({ userId: member.userId })
+      .from(member)
+      .where(eq(member.organizationId, organizationId))
+    if (!owner) throw new Error('The payer has no owner')
+    await db
+      .insert(userStats)
+      .values({ id: generateId(), userId: owner.userId, currentUsageLimit: '1000' })
+    // Exactly at the limit, and exactly at 80% of it: both near, neither over.
+    const atLimitId = await addMember(organizationId, 'Member At Limit', '10', '10')
+    await addMember(organizationId, 'Member Near', '4.8', '6')
+    await addMember(organizationId, 'Member Over', '20', '10')
+
+    const response = await getBilling(
+      new NextRequest(
+        `http://localhost:3000/api/billing?context=organization&id=${organizationId}&memberLimit=1&memberOffset=1`
+      ),
+      createRouteContext({})
+    )
+    const { data } = await response.json()
+
+    expect(data.members).toEqual([expect.objectContaining({ userId: atLimitId, currentUsage: 10 })])
+    // Counted on the same one-member page: the member over their limit is off it.
+    await expect(
+      getOrganizationBillingData(organizationId, db, { limit: 1, offset: 1 })
+    ).resolves.toMatchObject({ membersOverLimit: 1, membersNearLimit: 2 })
   })
 })

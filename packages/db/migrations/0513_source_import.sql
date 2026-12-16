@@ -1,5 +1,5 @@
--- Imports from other products (SIM-1336): the per-source settings, per-person state, runs and ledger
--- of an import, and what a meeting needs to be imported instead of recorded.
+-- Imports from other products (SIM-1336): the per-source settings, the imports of people and of whole
+-- organizations with their runs and ledger, and what a meeting needs to be imported instead of recorded.
 --
 -- Every statement is replay-safe, and the file commits first so each one keeps its locks only until
 -- it ends.
@@ -11,7 +11,8 @@ COMMIT;
 CREATE TABLE IF NOT EXISTS "source_import" (
 	"id" text PRIMARY KEY NOT NULL,
 	"organization_id" text NOT NULL,
-	"user_id" text NOT NULL,
+	"scope" text DEFAULT 'person' NOT NULL,
+	"user_id" text,
 	"source" text NOT NULL,
 	"connected_at" timestamp,
 	"external_account_id" text,
@@ -28,8 +29,12 @@ CREATE TABLE IF NOT EXISTS "source_import" (
 	"imported_count" integer DEFAULT 0 NOT NULL,
 	"failed_count" integer DEFAULT 0 NOT NULL,
 	"last_reminded_at" timestamp,
+	"owner_left_at" timestamp,
 	"created_at" timestamp DEFAULT now() NOT NULL,
-	"updated_at" timestamp DEFAULT now() NOT NULL
+	"updated_at" timestamp DEFAULT now() NOT NULL,
+	CONSTRAINT "source_import_scope_check" CHECK ("source_import"."scope" IN ('person', 'organization')),
+	CONSTRAINT "source_import_owner_check" CHECK (("source_import"."scope" = 'person') = ("source_import"."user_id" IS NOT NULL)),
+	CONSTRAINT "source_import_organization_check" CHECK ("source_import"."scope" <> 'organization' OR (NOT "source_import"."keep_importing" AND "source_import"."next_run_at" IS NULL AND "source_import"."owner_left_at" IS NULL))
 );
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "source_import_choice" (
@@ -50,6 +55,7 @@ CREATE TABLE IF NOT EXISTS "source_import_item" (
 	"notes_external_id" text,
 	"section" text NOT NULL,
 	"owned_by_caller" boolean NOT NULL,
+	"owner_email" text,
 	"title" text NOT NULL,
 	"source_url" text,
 	"selected" boolean NOT NULL,
@@ -89,6 +95,7 @@ CREATE TABLE IF NOT EXISTS "source_import_run" (
 	"id" text PRIMARY KEY NOT NULL,
 	"import_id" text NOT NULL,
 	"trigger" text NOT NULL,
+	"started_by" text,
 	"status" text DEFAULT 'queued' NOT NULL,
 	"lease" integer DEFAULT 0 NOT NULL,
 	"progress" jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -134,6 +141,10 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
 DO $$ BEGIN
+  ALTER TABLE "source_import_run" ADD CONSTRAINT "source_import_run_started_by_user_id_fk" FOREIGN KEY ("started_by") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+--> statement-breakpoint
+DO $$ BEGIN
   ALTER TABLE "source_import_settings" ADD CONSTRAINT "source_import_settings_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action;
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
@@ -143,9 +154,13 @@ EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "source_import_person_unique" ON "source_import" USING btree ("organization_id","user_id","source");
 --> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "source_import_organization_unique" ON "source_import" USING btree ("organization_id","source") WHERE "source_import"."scope" = 'organization';
+--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "source_import_user_idx" ON "source_import" USING btree ("user_id");
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "source_import_due_idx" ON "source_import" USING btree ("next_run_at") WHERE "source_import"."keep_importing" AND "source_import"."next_run_at" IS NOT NULL;
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "source_import_owner_left_idx" ON "source_import" USING btree ("owner_left_at") WHERE "source_import"."owner_left_at" IS NOT NULL;
 --> statement-breakpoint
 CREATE UNIQUE INDEX IF NOT EXISTS "source_import_item_identity_unique" ON "source_import_item" USING btree ("import_id","kind","external_id");
 --> statement-breakpoint
@@ -164,6 +179,8 @@ CREATE INDEX IF NOT EXISTS "source_import_item_object_idx" ON "source_import_ite
 CREATE UNIQUE INDEX IF NOT EXISTS "source_import_run_one_unfinished_idx" ON "source_import_run" USING btree ("import_id") WHERE "source_import_run"."status" IN ('queued', 'running', 'paused');
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "source_import_run_import_created_idx" ON "source_import_run" USING btree ("import_id","created_at");
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "source_import_run_started_by_idx" ON "source_import_run" USING btree ("started_by") WHERE "source_import_run"."started_by" IS NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "meeting" ADD COLUMN IF NOT EXISTS "import_source" text;
 --> statement-breakpoint
@@ -207,22 +224,22 @@ ALTER TABLE "meeting" VALIDATE CONSTRAINT "meeting_origin_check";
 -- so the build below replaces it.
 DO $$ BEGIN
   IF EXISTS (
-    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0511')
+    SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique_failed_0513')
       AND (indisvalid OR indrelid <> 'meeting'::regclass)
   ) THEN
-    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0511';
+    RAISE EXCEPTION 'Refusing to drop unexpected recovery index meeting_import_identity_unique_failed_0513';
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_index WHERE indexrelid = to_regclass('meeting_import_identity_unique')
       AND indrelid = 'meeting'::regclass AND NOT indisvalid
   ) THEN
-    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0511";
+    ALTER INDEX "meeting_import_identity_unique" RENAME TO "meeting_import_identity_unique_failed_0513";
   END IF;
 END $$;
 --> statement-breakpoint
 SET lock_timeout = 0;
 --> statement-breakpoint
-DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0511";
+DROP INDEX CONCURRENTLY IF EXISTS "meeting_import_identity_unique_failed_0513";
 --> statement-breakpoint
 CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "meeting_import_identity_unique" ON "meeting" USING btree ("organization_id","owner_user_id","import_source","import_external_id") WHERE "meeting"."import_source" IS NOT NULL;
 --> statement-breakpoint

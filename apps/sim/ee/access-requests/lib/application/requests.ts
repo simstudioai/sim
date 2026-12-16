@@ -65,8 +65,8 @@ import {
 } from '@/ee/access-requests/lib/targets'
 import type {
   AccessRequestDiscovery,
-  AccessRequestFiler,
   AccessRequestPaging,
+  AccessRequestParty,
   AccessRequestRecord,
   AccessRequestSettings,
   AccessRequestStatus,
@@ -241,7 +241,7 @@ async function describeFiler(
   executor: DbOrTx,
   actor: AccessRequestActor,
   subjectUserId: string
-): Promise<AccessRequestFiler | null> {
+): Promise<AccessRequestParty | null> {
   if (actor.kind === 'organization_api_key')
     return { kind: 'organization_api_key', id: actor.keyId, name: actor.keyName }
   if (actor.userId === subjectUserId) return null
@@ -529,7 +529,7 @@ export const cancelAccessRequest = defineAuthorizedAccessRequestUseCase({
       return { request: await presentAccessRequest(executor, row), changed: false }
     const updated = await decideAccessRequest(executor, row.id, {
       status: 'cancelled',
-      decidedBy: callerUserId,
+      decider: actor,
     })
     return { request: await presentAccessRequest(executor, updated), changed: true }
   },

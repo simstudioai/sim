@@ -155,7 +155,9 @@ async function emitEvent(): Promise<string> {
         workspaceId: null,
         target: { kind: 'usage_limit', id: 'member' },
         status: 'pending',
+        filedBy: null,
         createdAt: new Date().toISOString(),
+        expiresAt: null,
       },
     },
   })
@@ -658,7 +660,9 @@ describe('organization webhooks in PostgreSQL', () => {
             workspaceId: null,
             target: { kind: 'usage_limit', id: 'member' },
             status: 'pending',
+            filedBy: null,
             createdAt: new Date().toISOString(),
+            expiresAt: null,
           },
         },
       })

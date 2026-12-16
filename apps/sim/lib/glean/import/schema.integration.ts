@@ -10,6 +10,7 @@ import {
   sourceImportItem,
   sourceImportRun,
   sourceImportSettings,
+  user,
 } from '@sim/db/schema'
 import { getPostgresConstraintName } from '@sim/utils/errors'
 import { generateId } from '@sim/utils/id'
@@ -170,12 +171,80 @@ describe('one import per person and source', () => {
     ).resolves.toBeDefined()
   })
 
+  it.each([
+    [
+      "a person's import that names nobody",
+      { scope: 'person' as const },
+      'source_import_owner_check',
+    ],
+    ['an import with a scope nothing handles', { scope: sql`'team'` }, 'source_import_scope_check'],
+  ])('refuses %s', async (_, values, constraint) => {
+    const write = db
+      .insert(sourceImport)
+      .values({ id: generateId(), organizationId, source: 'glean', ...values })
+
+    expect(await refusedBy(write)).toBe(constraint)
+  })
+
   it('refuses a schedule with no time between runs, which would never stop running', async () => {
     const write = db
       .insert(sourceImportSettings)
       .values({ organizationId, source: 'glean', syncIntervalMinutes: 0 })
 
     expect(await refusedBy(write)).toBe('source_import_settings_interval_check')
+  })
+})
+
+describe("the organization's import", () => {
+  const organizationImport = (values: Partial<typeof sourceImport.$inferInsert> = {}) => ({
+    id: generateId(),
+    organizationId,
+    source: 'glean' as const,
+    scope: 'organization' as const,
+    keepImporting: false,
+    ...values,
+  })
+
+  it.each([
+    ['belongs to a person too', () => ({ userId: owner }), 'source_import_owner_check'],
+    ['keeps importing', () => ({ keepImporting: true }), 'source_import_organization_check'],
+    ['is due a run', () => ({ nextRunAt: new Date() }), 'source_import_organization_check'],
+    [
+      'has an owner who left',
+      () => ({ ownerLeftAt: new Date() }),
+      'source_import_organization_check',
+    ],
+  ])(
+    "refuses one that %s, which people's schedule or cleanup would act on",
+    async (_, values, constraint) => {
+      const write = db.insert(sourceImport).values(organizationImport(values()))
+
+      expect(await refusedBy(write)).toBe(constraint)
+    }
+  )
+
+  it("is one per source, beside its people's, and outlives the admin who ran it", async () => {
+    const admin = await addMember(organizationId)
+    const theirs = await addImport(admin)
+    const shared = organizationImport()
+    await db.insert(sourceImport).values(shared)
+    const runId = generateId()
+    await db
+      .insert(sourceImportRun)
+      .values({ id: runId, importId: shared.id, trigger: 'manual', startedBy: admin })
+
+    expect(await refusedBy(db.insert(sourceImport).values(organizationImport()))).toBe(
+      'source_import_organization_unique'
+    )
+
+    await db.delete(user).where(eq(user.id, admin))
+
+    expect(await db.$count(sourceImport, eq(sourceImport.id, theirs))).toBe(0)
+    const runs = await db
+      .select({ startedBy: sourceImportRun.startedBy })
+      .from(sourceImportRun)
+      .where(eq(sourceImportRun.id, runId))
+    expect(runs).toEqual([{ startedBy: null }])
   })
 })
 

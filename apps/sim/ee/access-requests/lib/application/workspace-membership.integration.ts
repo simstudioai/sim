@@ -1,6 +1,6 @@
 import type { SessionPrincipal } from '@sim/auth/principal'
 import { db } from '@sim/db'
-import type { OrganizationApiKeyScope } from '@sim/db/schema'
+import type { OrganizationApiKeyScope } from '@sim/db/organization-api-key-scopes'
 import {
   apiKey,
   auditLog,
@@ -10,6 +10,8 @@ import {
   organization,
   organizationAccessRequestSettings,
   organizationApiKey,
+  organizationWebhookEndpoint,
+  organizationWebhookEvent,
   outboxEvent,
   permissionAccessRequest,
   permissionGroup,
@@ -110,6 +112,7 @@ function newFixture() {
     >,
     wsAdminKey: `sk-sim-fixture-${generateId()}`,
     reviewKey: `sk-sim-org-${generateShortId(24)}`,
+    reviewKeyId: generateId(),
   }
 }
 
@@ -194,7 +197,7 @@ async function seed() {
     type: 'personal',
   })
   await db.insert(organizationApiKey).values({
-    id: generateId(),
+    id: f.reviewKeyId,
     organizationId: f.orgId,
     name: 'Review bot',
     keyHash: hashApiKey(f.reviewKey),
@@ -208,6 +211,9 @@ async function cleanup() {
   const workspaceIds = Object.values(f.workspaceIds)
   const organizationIds = [f.orgId, f.otherOrgId]
   await db.delete(auditLog).where(inArray(auditLog.workspaceId, workspaceIds))
+  await db
+    .delete(organizationWebhookEvent)
+    .where(inArray(organizationWebhookEvent.organizationId, organizationIds))
   await db
     .delete(permissionAccessRequest)
     .where(inArray(permissionAccessRequest.organizationId, organizationIds))
@@ -340,6 +346,32 @@ async function decidedEvents(requestId: string) {
     .from(outboxEvent)
     .where(eq(outboxEvent.eventType, PERMISSION_ACCESS_REQUEST_DECIDED_EVENT))
   return rows.filter((row) => (row.payload as { requestId?: string }).requestId === requestId)
+}
+
+/** Subscribes an endpoint to the access request events, so emitting them records them. */
+async function subscribeToAccessRequestEvents() {
+  await db.insert(organizationWebhookEndpoint).values({
+    id: generateId(),
+    organizationId: f.orgId,
+    url: 'https://hooks.example.test/sim',
+    eventTypes: ['access_request.created', 'access_request.resolved'],
+    encryptedSecret: 'not-read-by-these-tests',
+  })
+}
+
+async function accessRequestEvents(type: 'access_request.created' | 'access_request.resolved') {
+  const rows = await db
+    .select({ payload: organizationWebhookEvent.payload })
+    .from(organizationWebhookEvent)
+    .where(
+      and(
+        eq(organizationWebhookEvent.organizationId, f.orgId),
+        eq(organizationWebhookEvent.type, type)
+      )
+    )
+  return rows.map(
+    ({ payload }) => (payload as { data: { accessRequest: Record<string, unknown> } }).data
+  )
 }
 
 async function setGroupConfig(config: Record<string, unknown>) {
@@ -907,16 +939,56 @@ describe('workspace invitations that need approval, against PostgreSQL', () => {
     expect(await requestsFor('target')).toHaveLength(0)
   })
 
-  it('lets an organization key with access-requests:review resolve it', async () => {
+  it('announces a membership request with who filed it and when it expires', async () => {
+    await subscribeToAccessRequestEvents()
+    const requestId = await fileForTarget()
+    const [request] = await requestsFor('target')
+
+    expect(await accessRequestEvents('access_request.created')).toEqual([
+      {
+        accessRequest: expect.objectContaining({
+          id: requestId,
+          filedBy: { kind: 'user', id: f.users.wsAdmin },
+          expiresAt: request.expiresAt?.toISOString(),
+        }),
+      },
+    ])
+  })
+
+  it('lets an organization key with access-requests:review resolve it, recording the key as its decider', async () => {
+    await subscribeToAccessRequestEvents()
     const requestId = await fileForTarget()
     const view = await preview(requestId)
 
     const response = await resolveWithKey(requestId, {
       action: 'apply',
       expectedFingerprint: view.fingerprint,
+      permission: 'read',
     })
 
-    expect(response).toMatchObject({ status: 200, body: { data: { status: 'fulfilled' } } })
-    expect(await roleOf('target')).toBe('write')
+    const decidedBy = { kind: 'organization_api_key', id: f.reviewKeyId, name: 'Review bot' }
+    expect(response).toMatchObject({
+      status: 200,
+      body: { data: { status: 'fulfilled', decidedBy } },
+    })
+    expect(await roleOf('target')).toBe('read')
+    expect(await requestsFor('target')).toMatchObject([
+      {
+        decidedBy: null,
+        decidedByKind: 'organization_api_key',
+        decidedByApiKeyId: f.reviewKeyId,
+        decidedByName: 'Review bot',
+      },
+    ])
+    expect(await accessRequestEvents('access_request.resolved')).toEqual([
+      {
+        accessRequest: expect.objectContaining({
+          id: requestId,
+          status: 'fulfilled',
+          resolvedBy: { kind: 'organization_api_key', id: f.reviewKeyId },
+          appliedPermission: 'read',
+        }),
+      },
+    ])
   })
 })
