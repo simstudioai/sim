@@ -29,14 +29,14 @@ function StepItem({ organizationId, step, item, workspaceId, onPress, onDone }: 
   const title = item.title || 'Untitled'
   const madeBy = item.previewNotes.find((note) => note.startsWith('Created by '))
   return (
-    <li className='flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm'>
-      <div className='flex min-w-[160px] flex-1 flex-col gap-0.5'>
+    <li className='flex items-center justify-between gap-x-4 gap-y-1 py-1.5 text-sm max-sm:flex-col max-sm:items-stretch'>
+      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <OverflowText label={title} className='text-[var(--text-body)]' />
         {madeBy && (
           <OverflowText label={madeBy} className='text-[var(--text-muted)] text-caption' />
         )}
       </div>
-      <div className='-ml-2 flex shrink-0 flex-wrap items-center gap-1 sm:ml-0'>
+      <div className='flex shrink-0 flex-wrap items-center gap-1 max-sm:-ml-2'>
         {item.simObject && workspaceId && (
           <ChipLink
             href={`/workspace/${workspaceId}/files/${encodeURIComponent(item.simObject.id)}`}
