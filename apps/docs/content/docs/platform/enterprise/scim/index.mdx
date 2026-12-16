@@ -8,13 +8,13 @@ import { Step, Steps } from '@sim/emcn-docs/steps'
 import { Image } from '@/components/docs/image/image'
 import { Tab, Tabs } from '@sim/emcn-docs/tabs'
 
-Directory provisioning uses SCIM 2.0, a standard protocol for syncing accounts, to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access, permission groups, or the organization admin role.
+Directory provisioning uses SCIM 2.0, a standard protocol for syncing accounts, to create, update, and deactivate organization members from your identity provider. Map directory groups to workspace access, permission groups, or the organization **Admin** role.
 
 Configure [SSO](/platform/enterprise/sso) separately for authentication. SCIM can manage membership without a saved SSO provider.
 
 ## Before you start
 
-- On Sim Cloud, use an Enterprise organization and an organization owner or admin account.
+- On Sim Cloud, use an Enterprise organization and an organization owner or **Admin** account.
 - [Verify every email domain](/platform/enterprise/verified-domains) you will provision. Sim refuses account creation or an email change to an unverified domain.
 - On self-hosted deployments, enable SSO to reach **Single sign-on → Provisioning**, and enable SCIM. `ENTERPRISE_ENABLED` enables both; individual setup uses `SSO_ENABLED` and `SCIM_ENABLED`. See [Self-hosted SSO setup](/platform/enterprise/sso#self-hosted-setup) and [Deployment and upgrades](#deployment-and-upgrades).
 
@@ -48,7 +48,7 @@ Deactivation itself does not withdraw grants. Group or mapping changes can still
 
 Deactivation stops the person's active Chat runs. Reactivation permits new runs; it does not resume runs stopped during suspension.
 
-Deactivation deletes the member's sessions and stops personal API-key authentication when it completes. Organization security-version invalidation reaches cached browser sessions on other application instances within up to 60 seconds.
+Deactivation deletes the member's sessions and stops personal API-key authentication when it completes. Browsers where the member is signed in can take up to 60 seconds to sign out.
 
 Sim refuses directory suspension or removal of an organization owner. Transfer ownership in Sim first.
 
@@ -205,12 +205,12 @@ While the connection is disabled, **Lock managed membership** and **Disable just
 Apply database migrations before the new application code. The SCIM tables and suspension fields are additive, allowing older code to run against the expanded schema during rollout.
 
 <Callout type="warn">
-  Keep `SCIM_ENABLED=false` until all older application instances and workers are drained. Older code does not enforce SCIM suspension or explicit permission-group membership. This explicit flag also overrides the hosted default.
+  Keep `SCIM_ENABLED=false` until all older application instances and workers are drained. Older code does not enforce SCIM suspension or explicit permission-group membership. This explicit flag also overrides the Sim Cloud default.
 </Callout>
 
 After SCIM has suspended accounts or established managed access, rolling back to code that predates SCIM is unsafe: it cannot enforce those restrictions. Disabling synchronization does not undo suspension or restore earlier membership semantics.
 
-Migration `0325_scim_manual_workspace_baseline` tracks prior manual workspace access, but cannot reconstruct levels overwritten by older SCIM code. Review existing directory-owned grants before withdrawing mappings with locking off. Restore prior manual access explicitly where needed.
+Sim tracks manual workspace access granted before a mapping covered it, but cannot restore manual levels that earlier Sim versions' SCIM sync overwrote. Review existing directory-owned grants before withdrawing mappings with locking off. Restore prior manual access explicitly where needed.
 
 ## Protocol reference
 

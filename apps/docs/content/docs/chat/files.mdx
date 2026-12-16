@@ -20,7 +20,7 @@ Ask Sim to read an attachment, create a deliverable, or edit a workspace file. N
 
 Drag a supported file into the input, paste it, or select **Attach file**. Chat supports images, PDFs, text and code files, JSON, XML, and other supported document formats.
 
-Attachments are stored under `uploads/` and stay readable within the conversation. They do not automatically appear in workspace **Files** or workflow file listings. Ask Sim to save a copy when you need a workspace file:
+Attachments stay readable within the conversation. They do not automatically appear in workspace **Files** or workflow file listings. Ask Sim to save a copy when you need a workspace file:
 
 - "Summarize this document and extract the action items." Attach the document.
 - "Create a table from this CSV." Attach the CSV.
@@ -30,9 +30,9 @@ Attachments are stored under `uploads/` and stay readable within the conversatio
 
 Sim can also download a file from an accessible URL: "Download the JSON at [URL] and save it as source-data.json."
 
-A successful upload does not mean every format's contents have been parsed. For a file without a supported reader, Sim may need to process the original bytes with code. ZIP archives must be extracted before their contents can be read.
+A successful upload does not mean every format's contents have been parsed. For a file without a supported reader, Sim may need to process the raw file with code. ZIP archives must be extracted before their contents can be read.
 
-Direct uploads are deliberate input and are not automatically scanned for secrets. For stored files, Chat can mask tracked secret values or withhold content it cannot safely check. Your viewer can still open a file that Chat cannot read or receive as a rendered preview. Creating or returning a sharing link through Chat can also be refused.
+Direct uploads are deliberate input and are not automatically scanned for secrets. Chat can withhold a stored file it cannot safely check; see [Permissions and limits](/chat#permissions-and-limits). You can still open such a file in the viewer. Creating or returning a sharing link through Chat can also be refused.
 
 ## Create a text file [#creating-documents]
 
@@ -90,9 +90,9 @@ Sim can run code for calculations and one-off transformations:
 - "Convert these Unix timestamps to ISO 8601."
 - "Deduplicate this email list without case sensitivity."
 
-Results can be returned in the chat. Ask Sim to save a file when you need to reuse them. The Chat workbench holds temporary computation files while its session exists; those files become workspace files only when explicitly saved or exported. Code outputs written to the per-call `SIM_OUTPUT_DIR` are exported to workspace **Files**.
+Results can be returned in the chat. Ask Sim to save a file when you need to reuse them. Temporary files Sim creates while computing are not kept unless Sim saves them to workspace **Files**; files the code produces as outputs are saved there.
 
-If a requested stored file, folder input, or table snapshot is withheld, the code does not run. Check the excluded-input report before trying again. Later calls without that input remain available.
+If a requested stored file, folder, or table is withheld from Chat, the code does not run and Sim reports which inputs were withheld. Remove or replace those inputs before trying again.
 
 ## View and reuse files [#file-viewer-modes]
 

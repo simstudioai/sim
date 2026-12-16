@@ -12,7 +12,7 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 Use [ClickHouse](https://clickhouse.com) to query and insert analytical data, manage databases and tables, inspect schemas and system state, and execute SQL.
 
-The block uses ClickHouse’s [HTTP interface](https://clickhouse.com/docs/interfaces/http). The endpoint must be reachable from the Sim execution runtime and allowed by its network policy.
+The block uses ClickHouse’s [HTTP interface](https://clickhouse.com/docs/interfaces/http). The server must be reachable from Sim and allowed by its network policy.
 
 ## Connection details
 
@@ -26,7 +26,7 @@ The block uses ClickHouse’s [HTTP interface](https://clickhouse.com/docs/inter
 
 - `UPDATE` and `DELETE` are implemented as ClickHouse [mutations](https://clickhouse.com/docs/sql-reference/statements/alter/update) (`ALTER TABLE ... UPDATE/DELETE`). Mutations run **asynchronously** in the background, so the affected row count is not returned immediately.
 - ClickHouse is optimized for bulk inserts. Prefer batching many rows per insert over many single-row inserts.
-- Private and internal hosts are blocked by default. Self-hosted operators can configure an explicit database egress allowlist; a host must also be reachable from the runtime.
+- Private and internal hosts are blocked by default. Self-hosted operators can configure an explicit database egress allowlist; a host must also be reachable from Sim.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

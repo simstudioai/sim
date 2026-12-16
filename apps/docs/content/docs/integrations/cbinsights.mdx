@@ -14,11 +14,11 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 
 ## Credentials and access
 
-Obtain a client ID and secret from your CB Insights Customer Success Manager and save them once as a CB Insights credential. Sim checks the pair by exchanging it for an access token, and exchanges it for a short-lived bearer token on each run. Workflows built with the earlier CB Insights block keep the client ID and secret they entered in the block. Most data operations consume credits; access depends on your license for Firmographics, Financial Transactions, Business Relationships, Management and Board, Outlook, or Scouting Reports. Check your entitlements before building a workflow around a dataset.
+Obtain a client ID and secret from your CB Insights Customer Success Manager and save them once as a CB Insights credential. Sim checks the pair when you save it. Workflows built with the earlier CB Insights block keep the client ID and secret they entered in the block. Most data operations consume credits; access depends on your license for Firmographics, Financial Transactions, Business Relationships, Management and Board, Outlook, or Scouting Reports. Check your entitlements before building a workflow around a dataset.
 
 ## Working with company data
 
-Use **Look Up Organizations** to match names or websites to CB Insights IDs before requesting paid data. The lookup is described as credit-free by the integration's endpoint contract; confirm current credit terms with CB Insights. Multi-organization **List** operations accept up to 100 organizations per call.
+Use **Look Up Organizations** to match names or websites to CB Insights IDs before requesting paid data. Lookups are expected not to consume credits; confirm your credit terms with CB Insights. Multi-organization **List** operations accept up to 100 organizations per call.
 
 **Get Strategy Map** groups connected companies by category and includes their partnerships, investments, and acquisitions. **Get Scouting Report** generates company analysis, **Ask ChatCBI** answers questions with sources, and **Retrieve Context** supplies structured records for another model.
 
@@ -35,7 +35,7 @@ Look up companies, retrieve firmographic and transaction data, map business rela
 
 ### CB Insights Look Up Organizations
 
-Resolve company names or websites to CB Insights organization IDs. The integration contract describes lookup as credit-free; confirm current credit terms with CB Insights before requesting paid datasets.
+Resolve company names or websites to CB Insights organization IDs before requesting paid datasets. Lookups are expected not to consume credits; confirm your credit terms with CB Insights.
 
 <ReferenceDetails>
 

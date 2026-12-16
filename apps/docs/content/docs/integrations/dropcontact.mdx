@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Dropcontact](https://www.dropcontact.com/) to enrich contact data from a name, company, website, or LinkedIn URL. Requests are asynchronous; Sim makes up to 24 polls, waiting five seconds before each attempt, then fails if the result is still pending. Request time adds to that wait budget. With your own API key, [Dropcontact charges one credit](https://developer.dropcontact.com/) when enrichment returns a verified email, or when you supply an existing email for verification. Inspect `qualification` before using a returned address.
+Use [Dropcontact](https://www.dropcontact.com/) to enrich contact data from a name, company, website, or LinkedIn URL. Sim waits up to about two minutes for each result, then fails the step if enrichment is still pending. With your own API key, [Dropcontact charges one credit](https://developer.dropcontact.com/) when enrichment returns a verified email, or when you supply an existing email for verification. Inspect `qualification` before using a returned address.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -21,7 +21,7 @@ Use Dropcontact to verify and enrich B2B contacts. Submit a contact with their n
 
 ### Dropcontact Enrich Contact
 
-Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an async enrichment request, then makes up to 24 polls, waiting five seconds before each attempt. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL.
+Enrich a contact with verified B2B email, phone, company data, and LinkedIn info via Dropcontact. Submits an enrichment request and waits up to about two minutes for the result, then fails if it is still pending. Dropcontact charges 1 credit for successful email enrichment or for checking an email supplied for verification. Provide at least one of: email, first_name+last_name+company, full_name+company, or linkedin URL.
 
 <ReferenceDetails>
 

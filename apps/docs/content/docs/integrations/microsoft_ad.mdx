@@ -1705,11 +1705,11 @@ Triggers when users or groups are created, updated, or deleted in Azure AD (Micr
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect a Microsoft account that can read users and groups. |
-| `watchedResource` | string | Yes | Which directory objects to watch. |
-| `changeTypeFilter` | string | No | Only trigger for one kind of change. Defaults to all changes. For groups, Updated includes membership changes. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Connect a Microsoft account that can read users and groups. |
+| Watch | Dropdown | Yes | Which directory objects to watch. |
+| Change Type | Dropdown | No | Only trigger for one kind of change. Defaults to all changes. For groups, Updated includes membership changes. |
 
 #### Output
 

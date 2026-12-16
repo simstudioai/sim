@@ -166,13 +166,22 @@ Apply without `dry`. Set `atomic: true` in the body to write nothing when any op
 
 ## 7. Test the draft [#test-run]
 
-Run the saved draft with `run.source: "draft"` and `run.dry: true`. A dry run sends no writes. Each call that could change something outside the run returns a correctly shaped placeholder and is listed under `sideEffects.stubbed` with the request it would have sent, credentials, secrets and password fields redacted: every tool call not declared `read` (table writes, sends, custom tools), every MCP call, and an HTTP request other than a `GET`, `HEAD` or `OPTIONS`, or one carrying a method-override header. A table row insert, upsert or update echoes the data it would have written, secrets masked, so a block reading `row.data` gets the values it wrote. Check those payloads instead of cleaning up test data.
+Run the saved draft with `run.source: "draft"` and `run.dry: true`. A dry run sends no writes. Each call that could change something outside the run returns a correctly shaped placeholder and is listed under `sideEffects.stubbed` with the request it would have sent, with credentials, secrets, and password fields redacted. Check those payloads instead of cleaning up test data.
 
-Placeholder ids, and values the request cannot determine, are distinctive: strings shaped `dry_run_<kind>_<n>` and numbers above 900000000. A read that would send one (a placeholder row's id or issue number in a URL, or free text quoting one) is not sent either, so a create-then-read chain does not fail: it gets a placeholder and its entry has `reason: "placeholder"`. An MCP call is stubbed even when its server declares the tool read-only, which Sim cannot verify: its entry has `reason: "mcp-read-only"`, and naming its block in `run.allow` sends it.
+| Call | In a dry run |
+| --- | --- |
+| Tool call declared `read`, model call | Runs for real |
+| Any other tool call, such as a table write, a send, or a custom tool | Stubbed. A table row insert, upsert, or update echoes the data it would have written, secrets masked, so a block reading `row.data` gets the values it wrote |
+| MCP call | Stubbed, even when its server declares the tool read-only, which Sim cannot verify. Its entry has `reason: "mcp-read-only"`; name its block in `run.allow` to send it |
+| HTTP request | `GET`, `HEAD`, and `OPTIONS` are sent. Any other method, or a request carrying a method-override header, is stubbed |
+| `fetch` from code Sim runs itself | Same rule as an HTTP request. A stubbed call gets an empty `200` and is listed as tool `function_execute` |
+| Code in a remote sandbox | Runs for real, with network access the run cannot see. Listed under `sideEffects.unchecked` |
 
-Reads, model calls and code run for real. Code in the isolate (JavaScript without imports: a Function block's, a Condition's expressions, a While or Do While loop's condition, or code an Agent's model writes) sends its `GET`, `HEAD` and `OPTIONS` `fetch` calls, so an API that writes on a `GET` is not stubbed; any other request, or one with a method-override header, gets an empty `200` and is listed under `sideEffects.stubbed` as tool `function_execute`. Code in a remote sandbox (shell, Python, JavaScript with imports, a selected sandbox or files) has network the run cannot see, and is listed under `sideEffects.unchecked`.
+- Code Sim runs itself is JavaScript without imports: a Function block's code, a Condition's expressions, a While or Do While loop's condition, or code an Agent's model writes. Code in a remote sandbox is shell, Python, JavaScript with imports, or code that uses a selected sandbox or files.
+- An API that writes on a `GET` is not stubbed. Point those calls at a test resource.
+- Placeholder IDs, and values the request cannot determine, are distinctive: strings shaped `dry_run_<kind>_<n>` and numbers above 900000000. A read that would send one, such as a placeholder row's ID or issue number in a URL, or free text quoting one, is not sent either. It gets a placeholder and its entry has `reason: "placeholder"`, so a create-then-read chain does not fail.
 
-Child workflows run dry too. `run.allow` and `run.mocks` name a block of a workflow this one calls as `<workflow>.<block>`, and the entry applies wherever that workflow runs. Custom, Human in the loop and Wait blocks are answered whole, so a dry run never pauses, and a test run is never resumed. Allowing an Agent sends only its own tool calls, not a workflow or custom block it calls. A dry run keeps nothing beyond its own log, which is under the `test` trigger: Agents read their memory but write none, and it raises no workspace event and does not count as a run of the workflow.
+Child workflows run dry too. `run.allow` and `run.mocks` name a block of a workflow this one calls as `<workflow>.<block>`, and the entry applies wherever that workflow runs. Custom, Human, and Wait blocks are answered whole, so a dry run never pauses, and a test run is never resumed. Allowing an Agent sends only its own tool calls, not a workflow or custom block it calls. A dry run keeps nothing beyond its own log, which is under the `test` trigger: Agents read their memory but write none, and it raises no workspace event and does not count as a run of the workflow.
 
 A mock is data: it cannot replace a locked block or set a field the run's execution, trace or billing reads (such as `cost`, `tokens`, `model` or a field starting with `_`). `run.mocksFrom: {runId, blocks}` answers this workflow's blocks with the outputs they recorded in an earlier run of it. The result's `overrides` names the allowed and mocked blocks (`<blockId>`, or `<workflowId>.<blockId>` for a child's), but never a mock's output, so a rerun passes `run.mocks` again. `sideEffects.unreached` lists an allowed or mocked block the run never reached, and `sideEffects.mockFields` a mock's fields a block reading them never gets; both are absent when empty. `run.allow`, `run.mocks` and `run.mocksFrom.blocks` each name at most 50 blocks. A failed dry run still returns its `sideEffects`, and only another dry run can use it, or a workflow test's run, as `run.entry.sourceRunId`. Draft runs are synchronous or streamed, never `async`; a dry run is synchronous only.
 
@@ -296,7 +305,7 @@ Each span has `blockId`, `name`, `type`, `status`, `errorMessage`, `input`, `out
 
 ## 11. Resume a paused run [#approvals]
 
-A Human in the Loop block pauses the run until someone responds. The run resource reports `status: "paused"` and lists each pause under `paused.points`, with its `contextId`, `kind`, and, for a human pause, the `inputFields` to fill. A `time` pause resumes on its own at `resumeAt`.
+A Human block pauses the run until someone responds. The run resource reports `status: "paused"` and lists each pause under `paused.points`, with its `contextId`, `kind`, and, for a human pause, the `inputFields` to fill. A `time` pause resumes on its own at `resumeAt`.
 
 <Tabs items={['curl', 'CLI']}>
   <Tab value="curl">

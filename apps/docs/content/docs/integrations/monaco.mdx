@@ -2123,10 +2123,10 @@ Trigger workflow when an account is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2149,11 +2149,11 @@ Trigger workflow when a chosen field changes on an account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2176,10 +2176,10 @@ Trigger workflow when a user or the API creates a contact in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2202,11 +2202,11 @@ Trigger workflow when a chosen field changes on a contact in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2229,10 +2229,10 @@ Trigger workflow when a deal (opportunity) is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2255,11 +2255,11 @@ Trigger workflow when a chosen field changes on a deal (opportunity) in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerField` | string | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Text | Yes | Key of the field to watch. Use Get Field Schemas to find field keys. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2282,12 +2282,12 @@ Trigger workflow when a deal (opportunity) moves to another stage in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerStage` | string | No | Only fire when a deal moves to this stage key from List Pipelines. Without a pipeline ID, it matches deals in the default pipeline. |
-| `triggerPipelineId` | string | No | Only fire for deals in this pipeline. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Stage | Text | No | Only fire when a deal moves to this stage key from List Pipelines. Without a pipeline ID, it matches deals in the default pipeline. |
+| Pipeline ID | Text | No | Only fire for deals in this pipeline. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2310,10 +2310,10 @@ Trigger workflow when a deal (opportunity) is won in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
-| `triggerCustomFieldIds` | string | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Custom Field IDs | Text | No | Custom fields to include in the payload, by the custom_field_settings ID from Get Field Schemas. Monaco sends none by default. |
 
 #### Output
 
@@ -2336,9 +2336,9 @@ Trigger workflow when a LinkedIn connection is made in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2361,9 +2361,9 @@ Trigger workflow when a meeting is booked with an external domain in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2386,9 +2386,9 @@ Trigger workflow when a meeting transcript is ready in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2411,9 +2411,9 @@ Trigger workflow when an inbound email is received in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2445,9 +2445,9 @@ Trigger workflow when an outbound email is sent in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2479,9 +2479,9 @@ Trigger workflow when a contact replies to a sequence in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2511,9 +2511,9 @@ Trigger workflow when a tag is added to a contact or account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2541,9 +2541,9 @@ Trigger workflow when a tag is removed from a contact or account in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2571,9 +2571,9 @@ Trigger workflow when a task is created in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 
@@ -2596,9 +2596,9 @@ Trigger workflow when a task is updated in Monaco
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Monaco Account | Credential | Yes | Sim creates the Monaco webhook with this API key and deletes it when the workflow is undeployed. |
 
 #### Output
 

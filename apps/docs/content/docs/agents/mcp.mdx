@@ -22,7 +22,7 @@ You need **Write** or **Admin** access. Sim supports remote **Streamable HTTP** 
 
 Open the server detail to inspect **Tools**, including parameter names, types, and required flags. A successful connection can expose no tools. When editing a registration, use **Test connection** to check connectivity.
 
-The registration uses `streamable-http` and defaults to a 30,000 ms connection timeout. These are configuration values rather than selectable controls in the form. Each connection attempt is capped at 60,000 ms. OAuth requires HTTPS outside loopback development.
+OAuth servers must use HTTPS, except loopback addresses during local development.
 
 **Edit JSON** accepts a remote configuration with a named `mcpServers` entry containing `url` and optional `headers`, or a configuration containing `url` directly. If several entries are present, it reads the first. It does not import a desktop client's executable command configuration.
 
@@ -31,7 +31,7 @@ The registration uses `streamable-http` and defaults to a 30,000 ms connection t
 Before anyone can sign in to an OAuth-protected server, Sim needs a client ID at that server. Sim uses the first option that applies:
 
 1. The **Client ID** and **Client Secret** entered in **Advanced settings**.
-2. Sim's client ID metadata document, when the server supports these documents. It is a public page describing Sim, served at `<your Sim URL>/api/mcp/oauth/client-metadata`. Its URL is the client ID, so the server needs no registration step. Sim skips it for Canva, which accepts these documents only from clients it has approved.
+2. Sim's client ID metadata document, when the server supports these documents. It is a public page describing Sim, served at `<your Sim URL>/api/mcp/oauth/client-metadata`. Its URL is the client ID, so the server needs no registration step.
 3. Automatic registration, when the server offers it.
 
 If none applies, **Authorize** reports that the server cannot register Sim automatically; enter a client ID in **Advanced settings**. Sim Cloud uses its metadata document by default. A self-hosted deployment uses it once an operator sets `MCP_OAUTH_CLIENT_METADATA_DOCUMENT_ENABLED` to `true`.
@@ -49,9 +49,9 @@ When a secret is successfully substituted, Sim masks exact recognized values in 
 
 ### Connection identity
 
-Ordinary OAuth registrations use the acting user's OAuth connection. Unattended workflow runs use the run's trusted execution actor. Each member who needs an ordinary OAuth connection may need to authorize their own account.
+Ordinary OAuth registrations use the OAuth connection of the user running the workflow. Deployed runs with no signed-in caller, such as schedules and webhooks, use the connection of the user the run is attributed to. Each member who needs an ordinary OAuth connection may need to authorize their own account.
 
-A managed connection uses the explicitly selected [Credential Group connection](/platform/connected-accounts) and its access grants. Servers managed by Connected accounts are configured there.
+A managed connection uses the account you select from [Credential Groups](/platform/connected-accounts) and its access grants. Servers managed by Credential Groups are configured in **Settings → Credential Groups**.
 
 <Callout type="warn">
 MCP calls use the authorized connection's headers or OAuth credential. Review its operations before giving them to an Agent, and restrict access where needed. Allowing a generic operation such as `execute_sql` does not restrict the SQL it can run.
@@ -80,7 +80,7 @@ Operation names in **Tool IDs** are configuration, not model arguments or upstre
 | **All except selected** | Denies the selected exact names. An empty selection allows everything otherwise permitted. Denied names remain saved if they temporarily disappear. |
 | **All permitted** | Allows every operation available to the authorized credential. |
 
-New restricted attachments start with an empty explicit selection. Existing saved configurations retain their prior access through normalization, subject to current authorization.
+New restricted attachments start with an empty explicit selection.
 
 The policy is saved on the Agent attachment. Discovery filters the tools offered to the model, and execution checks the resolved server, connection, and policy again before calling the provider. Names are case-sensitive. The policy can narrow credential access; it cannot grant access the credential lacks.
 
@@ -113,20 +113,20 @@ While `hasMore` is true, pass `nextCursor` into **Cursor** on the next list requ
 
 Use **Refresh** on the server detail to fetch current schemas. Matching individual MCP bindings in draft Agent blocks receive updated schemas and server metadata. Removed operations remain referenced and can fail; review validation badges to see affected workflows. Deploy an updated draft when the deployed version needs those changes. Dynamic attachments discover authorized tools when they run.
 
-Discovery normally uses a five-minute cache. Failed server probes can be cached for two minutes; Refresh forces a retry. A cached or partially discovered inventory does not prove the provider has no other operations.
+The tool list can be a few minutes old, and a failed connection is not retried for a short time. Select **Refresh** to fetch current tools or retry a failed server. A partial tool list does not prove the provider has no other operations.
 
 ### Discovery limits
 
 Client discovery follows the provider's `tools/list` pages within these bounds:
 
-| Budget | Hard limit |
+| Limit | Maximum |
 | --- | --- |
 | Pages | 50 |
 | Aggregated tools | 1,000 |
 | Combined tool payload | 5 MiB |
 | Aggregate discovery time | 60 seconds |
 
-Repeated provider cursors also stop discovery. Settings discovery may return a partial inventory after a bound or later-page failure. Runtime discovery requires completion and fails if the inventory is truncated. The standalone block's page size applies after this discovery and authorization.
+Settings can show a partial tool list when a server exceeds a limit or a later page fails. During a workflow run, discovery must complete, so the call fails when the list is incomplete. The MCP block's **Page size** applies after discovery.
 
 If a call fails, check the server's connectivity, authorization, current schema, and saved access policy. An Agent can receive the tool error and respond or try another action; a standalone block uses the workflow's configured error handling. Verify the provider's state before repeating an operation that may have side effects.
 

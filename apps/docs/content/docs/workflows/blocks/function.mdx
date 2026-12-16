@@ -26,27 +26,26 @@ Later blocks read `<extract.result>` for a Function named **Extract**.
 
 ## Language and runtime
 
-JavaScript without imports runs in the local isolated VM unless a special file-path reference requires a remote mount. JavaScript with `import` or `require`, Python, and Shell run in the configured remote provider. Local VM workers run within the Sim app container on self-hosted deployments.
+JavaScript without imports runs inside Sim, unless it reads a file by path (see [Files](#files)). JavaScript with `import` or `require`, Python, and Shell run in a remote sandbox.
 
 | Feature | JavaScript | Python | Shell |
 | --- | --- | --- | --- |
-| **Execution** | Local without imports or file-path mounts; remote otherwise | Always remote | Always remote |
+| **Execution** | Inside Sim without imports or file paths; remote otherwise | Always remote | Always remote |
 | **Return a value** | `return { … }` | Assign `__sim_result__ = { … }` | Print `__SIM_RESULT__={…}` |
 | **HTTP requests** | `fetch()` built in | `requests` or `httpx` | `curl` or an installed CLI |
 | **Best for** | quick transforms and JSON | scripts, data science, charts, complex math | CLI workflows and system utilities |
 
-Python and Shell require a remote sandbox. They are enabled by default on sim.ai;
-on a self-hosted instance, build and configure the provider's dedicated
-[Function base](/platform/enterprise/self-hosted) first. Python can return plots as images; you can also write image files under `/tmp/sim/outputs`.
+Python and Shell require a remote sandbox. They are available by default on Sim Cloud;
+on a self-hosted deployment, an operator configures a
+[sandbox provider](/platform/self-hosting/sandboxes) first. Python can return plots as images; you can also write image files under `/tmp/sim/outputs`.
 
-If no remote provider is configured, JavaScript without `import` or `require`
-continues to run in Sim's local isolated VM. Missing E2B or Daytona configuration
-does not disable that path. Remote-only code fails with an explicit configuration
-error; Sim does not reinterpret Python or Shell as JavaScript.
+Without a sandbox provider, JavaScript without `import` or `require` still runs
+inside Sim. Code that needs a remote sandbox fails with a configuration error;
+Sim never runs Python or Shell as JavaScript.
 
-The dedicated Function base has the same runtime and universal package contract
-on E2B and Daytona. It includes this data-science stack; use a workspace sandbox
-when another dependency must be present:
+With no sandbox selected, remote code runs on the Function base, which includes
+this data-science stack. Use a workspace sandbox when another dependency must be
+present:
 
 - **Data and graphs:** `pandas`, `numpy`, `scipy`, `xarray`, `numba`, `networkx`
 - **ML and NLP:** `scikit-learn`, `gensim`, `nltk`, `spacy`, `textblob`
@@ -155,7 +154,7 @@ Sim supplies the rendered heredoc privately while preserving the quoted delimite
 | `<function.stdout>` | Captured `console.log()`, `print()`, or Shell output, subject to the diagnostic limits below |
 | `<function.files>` | Files your code wrote to `/tmp/sim/outputs`, ready to attach or upload |
 
-Local JavaScript stdout is truncated after 200,000 characters by default, with a `[stdout truncated]` marker. Operators can change that default with `IVM_MAX_STDOUT_CHARS`.
+For JavaScript that runs inside Sim, stdout is truncated after 200,000 characters by default, with a `[stdout truncated]` marker. Self-hosted operators can change that default.
 
 Remote execution has a separate 10 MiB combined process-output budget for stdout, stderr, result text, and structured error text. Exceeding it fails the block. Export large remote results as files under `/tmp/sim/outputs`; the separate 20-file and 50 MiB export limits still apply.
 
@@ -180,19 +179,16 @@ reference dropdown next to `.name` and `.size`.
 attach them to an email, upload them to storage, or save them to the workspace with
 the File block. There is nothing to turn on.
 
-The separate Function tool supports explicit `outputSandboxPath` exports. That tool option exports only the named paths and disables automatic directory harvesting for the call; it is not a field on the Function block.
-
-Referencing `.path` runs the block in the remote sandbox, since the local
-JavaScript VM has no filesystem — expect the slower start of a remote run even for
-plain JavaScript. Referencing the file itself (`<gmail.attachments[0]>`, `.name`,
-`.url`) does not, and stays local. Up to 20 files come back per run, 50 MiB total,
+Referencing `.path` runs the block in the remote sandbox, so expect the slower
+start of a remote run even for plain JavaScript. Referencing the file itself
+(`<gmail.attachments[0]>`, `.name`, `.url`) does not, and the code runs inside Sim. Up to 20 files come back per run, 50 MiB total,
 nested no more than 11 directories deep; a run that exceeds any of these fails
 rather than returning part of what your code wrote.
 
 <Callout type="warn">
 Returned files live with the execution rather than in your workspace, and a text
 file containing a resolved secret value is refused rather than returned — there is
-nowhere on an execution file to record that it carries one. Keep secrets out of execution-file exports. For an explicitly authorized persistent destination, use a compatible workspace File action; the separate Function tool also has workspace output controls.
+nowhere on an execution file to record that it carries one. Keep secrets out of execution-file exports. For an explicitly authorized persistent destination, use a compatible workspace File action.
 </Callout>
 
 ## Sandboxes
@@ -203,9 +199,9 @@ CLI tools. Select one on a Function block and its code can import the dependenci
 and run the commands it declares. Leave the selection empty to use the dedicated
 Function base.
 
-Create and edit sandboxes in **Settings → Sandboxes**. Only workspace admins can
-create or edit them. On sim.ai they need an active Max or Enterprise plan;
-self-hosted deployments turn them on with `SANDBOXES_ENABLED` (see
+Create and edit sandboxes in **Settings → Sandboxes**. Only workspace Admins can
+create or edit them. On Sim Cloud they need an active Max or Enterprise plan;
+self-hosted deployments turn them on in their configuration (see
 [self-hosted enterprise](/platform/enterprise/self-hosted)). The section is
 usable only when the deployment also has a remote provider and immutable Function
 base configured. The Function block hides its custom Sandbox selector when that
@@ -242,7 +238,7 @@ Then open the block's advanced options and choose the sandbox under **Sandbox**.
 
 The default and custom behavior is intentionally explicit:
 
-- **JavaScript without imports or file-path mounts** stays in the local isolated runtime and ignores the sandbox selection.
+- **JavaScript without imports or file paths** runs inside Sim and ignores the sandbox selection.
 - **JavaScript with `import` or `require`** runs remotely. With no selection it
   uses the Function base; with a sandbox it gets that sandbox's npm packages and
   system packages and managed CLI tools.
@@ -261,8 +257,8 @@ the old one. Deleting a sandbox frees its build once nothing else uses it.
 
 ### Build status
 
-On sim.ai, each sandbox specification is prebuilt into a reusable image, so runs
-pay no install cost. The status row in Settings shows **Queued**, **Building**,
+Each sandbox specification is prebuilt into a reusable image, so runs pay no
+install cost. The status row in Settings shows **Queued**, **Building**,
 **Ready**, or **Failed**. A failed build reports what went wrong — a package that
 does not exist, a version that has no match, a resolver conflict — with the
 installer log behind a disclosure.
@@ -428,9 +424,9 @@ const chunk = await sim.files.readTextChunk(file, { offset: 0, length: 1024 * 10
 const bytes = await sim.files.readBase64Chunk(file, { offset: 0, length: 1024 * 1024 });
 ```
 
-`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action. The separate Function tool exposes `outputPath`, `outputSandboxPath`, and `outputTable` for explicit persistence; those are not builder fields.
+`sim.files` reads a file of up to 64 MiB and returns at most 10 MiB per call, so read larger files in chunks. `sim.values.read(ref)` and `sim.values.readArray(ref)` read large value and array references. Chunk `offset` and `length` are byte-based, so for exact Unicode parsing prefer smaller structured references. For large generated data in a remote Function block, write files under `/tmp/sim/outputs` and pass them to a compatible File or Table action.
 
-The lazy `sim.files` and `sim.values` helpers are available only in JavaScript functions without imports. JavaScript with imports, Python, and Shell do not support them yet. See [Large data](/workflows/large-data) for every size limit.
+The lazy `sim.files` and `sim.values` helpers are available only in JavaScript functions without imports. JavaScript with imports, Python, and Shell do not support them. See [Large data](/workflows/large-data) for every size limit.
 
 ## Errors and timeout
 
@@ -445,7 +441,7 @@ On the error path, the failed block has two outputs:
 
 Use `<function.errorMessage>` in a reply to a caller, such as a Response block's body, so the caller never sees your code. Use `<function.error>` when you need the line to debug. A failure your code did not throw, such as a timeout, has no line, so both hold the same message.
 
-Function uses the workflow's remaining execution time when a deadline exists. Without a workflow deadline, it still has a fallback timeout of 300,000 ms (5 minutes) by default, configurable through `EXECUTION_TIMEOUT_FREE`. An explicit internal timeout can replace that fallback or shorten the workflow budget; it cannot extend the workflow deadline. There is no separate timeout field in the current block editor. Exceeding the budget terminates execution and reports a block error.
+A Function block can run for the rest of the run's [time limit](/workflows/how-it-runs#how-long-a-run-can-take). When the run has no time limit, the block stops after 5 minutes by default; self-hosted operators can change that default. The block has no timeout setting of its own. Code that runs past the limit is stopped and reports a block error.
 
 ## Related docs
 

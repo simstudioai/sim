@@ -46,7 +46,7 @@ List files and folders in Google Drive with complete metadata
 | Parameter | Type | Required | Description |
 | --------- | ---- | -------- | ----------- |
 | `folderSelector` | string | No | Google Drive folder ID to list files from \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | The ID of the folder to list files from \(internal use\) |
+| `folderId` | string | No | ID of the folder to list files from. Takes precedence over the selected folder. |
 | `query` | string | No | Search term to filter files by name \(e.g. "budget" finds files with "budget" in the name\). Do NOT use Google Drive query syntax here - just provide a plain search term. |
 | `pageSize` | number | No | The maximum number of files to return \(default: 100\) |
 | `pageToken` | string | No | The page token to use for pagination |
@@ -251,7 +251,7 @@ Create a new folder in Google Drive with complete metadata returned
 | --------- | ---- | -------- | ----------- |
 | `fileName` | string | Yes | Name of the folder to create |
 | `folderSelector` | string | No | Google Drive parent folder ID to create the folder in \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | ID of the parent folder \(internal use\) |
+| `folderId` | string | No | ID of the parent folder. Used when no parent folder is selected. |
 
 #### Output
 
@@ -313,7 +313,7 @@ Upload a file to Google Drive with complete metadata returned
 | `content` | string | No | Text content to upload \(use this OR file, not both\) |
 | `mimeType` | string | No | The MIME type of the file to upload \(auto-detected from file if not provided\) |
 | `folderSelector` | string | No | Google Drive folder ID to upload the file to \(e.g., 1ABCxyz...\) |
-| `folderId` | string | No | The ID of the folder to upload the file to \(internal use\) |
+| `folderId` | string | No | ID of the folder to upload the file to. Used when no folder is selected. |
 
 #### Output
 
@@ -1231,14 +1231,13 @@ Triggers when files are created, modified, or deleted in Google Drive
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | Connect your Google account to access Google Drive. |
-| `folderId` | file-selector | No | Optional: The folder to monitor. Leave empty to monitor all files in Drive. |
-| `manualFolderId` | string | No | Optional: The folder ID from the Google Drive URL to monitor. Leave empty to monitor all files. |
-| `mimeTypeFilter` | string | No | Optional: Only trigger for specific file types. |
-| `eventTypeFilter` | string | No | Only trigger for specific change types. Defaults to all changes. |
-| `includeSharedDrives` | boolean | No | Include files from shared \(team\) drives. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Connect your Google account to access Google Drive. |
+| Folder | Selector or manual entry | No | Optional: The folder to monitor. Leave empty to monitor all files in Drive. Manual entry: Optional: The folder ID from the Google Drive URL to monitor. Leave empty to monitor all files. |
+| File Type Filter | Dropdown | No | Optional: Only trigger for specific file types. |
+| Event Type | Dropdown | No | Only trigger for specific change types. Defaults to all changes. |
+| Include Shared Drives | Toggle | No | Include files from shared \(team\) drives. |
 
 #### Output
 

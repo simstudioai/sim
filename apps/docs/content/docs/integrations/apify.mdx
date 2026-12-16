@@ -10,7 +10,7 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-[Apify](https://apify.com/) runs Actors for web scraping and browser automation. Run an Actor synchronously when it can finish within the synchronous endpoint’s five-minute limit. **Run Actor (Async)** starts a provider run and polls it within the same Sim step; it does not return immediately for detached processing. Its polling budget follows Sim’s default synchronous execution timeout. If that wait ends before the Actor finishes, use the returned run ID with **Get Run**, then retrieve dataset items after success. You can also run saved Actor tasks and fetch dataset items directly.
+[Apify](https://apify.com/) runs Actors for web scraping and browser automation. Run an Actor synchronously when it can finish within the synchronous endpoint’s five-minute limit. **Run Actor (Async)** starts a run and waits for it within the same step, for up to five minutes by default; it does not return immediately. If that wait ends before the Actor finishes, use the returned run ID with **Get Run**, then retrieve dataset items after success. You can also run saved Actor tasks and fetch dataset items directly.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -48,7 +48,7 @@ Run an APIFY actor synchronously and get results (max 5 minutes)
 
 ### APIFY Run Actor (Async)
 
-Start an APIFY Actor run and poll it within the same workflow step until completion or the polling deadline
+Start an Apify Actor run and wait for it to finish within the same workflow step, for up to five minutes by default
 
 <ReferenceDetails>
 

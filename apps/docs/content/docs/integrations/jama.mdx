@@ -28,7 +28,7 @@ Jama uses the OAuth client credentials grant for these personal API credentials.
 - **Test execution:** Read the test run and its item type before updating execution fields. Use Jama's configured field names and status values, and supply ISO 8601 timestamps for execution dates.
 - **Pagination:** List and search operations return one page, with a default of 20 and a maximum of 50 results. Set the next **Start Offset** to `pageInfo.startIndex + pageInfo.resultCount` and stop when it reaches `pageInfo.totalResults`, or when the page is empty.
 
-Requests use the supported `/rest/v1` API. Read requests and idempotent updates retry bounded transient failures; creates and JSON Patch updates are not automatically replayed. Jama Cloud and self-hosted instances can apply their own API throttling. See [Jama's API cookbook](https://dev.jamasoftware.com/cookbook/).
+Requests use the supported `/rest/v1` API. Sim retries reads and idempotent updates after temporary failures; creates and JSON Patch updates are not retried. Jama Cloud and self-hosted instances can apply their own API throttling. See [Jama's API cookbook](https://dev.jamasoftware.com/cookbook/).
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

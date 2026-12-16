@@ -8,7 +8,7 @@ import { Image } from '@/components/docs/image/image'
 
 Data retention controls age-based cleanup of logs, deleted resources, Chat data, and previous file versions. The same policy can redact PII in workflow inputs, block outputs, or persisted logs.
 
-Organization owners and admins set the organization policy and workspace overrides. Billing-enabled deployments require Enterprise to configure these policies. Billing-disabled deployments can configure them; applying cleanup also requires the feature and a scheduler. See [self-hosted setup](#self-hosted-setup).
+Organization owners and **Admins** set the organization policy and workspace overrides. Billing-enabled deployments require Enterprise to configure these policies. Billing-disabled deployments can configure them; applying cleanup also requires the feature and a scheduler. See [self-hosted setup](#self-hosted-setup).
 
 ## Defaults
 
@@ -50,7 +50,7 @@ PII settings use **Inherit** or **Override** for the whole policy. Override repl
 
 ### Log retention
 
-Cleans workflow execution logs and background job logs for deployed APIs, schedules, and webhooks, based on `startedAt`. Related execution files are also scheduled for storage cleanup; logical record deletion does not guarantee immediate physical removal of every object.
+Cleans workflow execution logs and background job logs for deployed APIs, schedules, and webhooks, based on `startedAt`. Related execution files are also removed from storage, which can happen later than the log records.
 
 Logs and referenced files for an active paused execution are protected while that execution still has live paused state. They become eligible after that protection ends and the retention window applies.
 
@@ -69,17 +69,17 @@ Recover supported resources through Recently Deleted before cleanup removes them
 
 ### Task cleanup
 
-Removes old Chat conversations, run history, checkpoints, async tool calls, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.
+Removes old Chat conversations with their run history, and inbox tasks. Chat conversations and runs use their last update time; inbox tasks use creation time. This is separate from execution-log retention and soft-deletion cleanup.
 
 ### Previous file versions
 
-`fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it is not yet a settings-page field. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
+`fileVersionRetentionHours` is available through the data-retention API, including workspace overrides; it isn't a field on the settings page. Read or revert versions through the [Files API](/api-reference/files/listFileVersions), [CLI](/cli/files), or MCP.
 
 File edits can coalesce into an editing session rather than create a version for every keystroke. Sessions have a ten-minute window and five-minute idle threshold. Age cleanup protects the current version and nine newest previous versions, regardless of age. Superseded versions also have a 500-version ceiling; Free cleanup keeps at most 99 previous versions. Forever prevents age expiry but does not remove that ceiling.
 
 ## PII redaction
 
-A stored policy must enable a redaction stage and select entity types or custom patterns. A reachable `PII_URL` alone does not enable redaction. Matches are replaced with tokens such as `<EMAIL_ADDRESS>` using the Presidio service.
+A stored policy must enable a redaction stage and select entity types or custom patterns. Matches are replaced with tokens such as `<EMAIL_ADDRESS>`.
 
 | Stage | Effect |
 | --- | --- |
@@ -130,7 +130,7 @@ On billing-disabled deployments, enable retention through enterprise configurati
 DATA_RETENTION_ENABLED=true
 ```
 
-An explicit feature value takes precedence over the enterprise master configuration. No plan-based default window is introduced: configure the windows you intend to apply.
+An explicit feature value takes precedence over the enterprise master configuration. There is no plan-based default window: configure the windows you intend to apply.
 
 Deletion requires all three: an enabled feature, an effective retention period, and a scheduled authenticated request. Set `CRON_SECRET` on the app and use the same secret on the scheduler.
 
@@ -151,7 +151,7 @@ curl --fail-with-body \
   https://sim.example.com/api/logs/cleanup
 ```
 
-Use the secret already configured on the app. A newly generated token that was not installed there returns `401`. Schedule each category you use, then check cleanup results. Trigger.dev is optional: without it, the dispatcher runs bounded cleanup chunks inline. A successful request is not a guarantee that all eligible stored bytes disappeared in one pass.
+Use the secret already configured on the app. A newly generated token that was not installed there returns `401`. Schedule each category you use, then check cleanup results. Cleanup runs whether or not Trigger.dev is configured. A successful request is not a guarantee that all eligible stored bytes disappeared in one pass.
 
 ### Deploy the PII service
 
@@ -163,7 +163,7 @@ PII_URL=http://pii:5001
 
 On Helm, `pii.enabled` deploys and wires the bundled service automatically; a manual `PII_URL` is ignored while it is enabled. For an external service, set `pii.enabled: false` and supply `PII_URL`. The bundled service is `<release>-sim-pii`, or `<release>-pii` when the release name already contains `sim`.
 
-Docker Compose does not ship a PII service. Add one to the project or point to a reachable external service. After verifying service access, save a policy with enabled stages and selected entities or patterns under **Data retention**.
+Docker Compose does not ship a PII service. Add one to the project or point to a reachable external service. Setting `PII_URL` alone does not enable redaction: after verifying service access, save a policy with enabled stages and selected entities or patterns under **Data retention**.
 
 ## Related docs
 

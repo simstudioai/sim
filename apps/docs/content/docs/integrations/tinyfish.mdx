@@ -46,9 +46,9 @@ The goal is handed to the agent's model verbatim, so it behaves like a prompt. N
 
 ## API key and hosted keys
 
-When hosted keys are enabled for the deployment, **Run Agent**, **Search**, and **Fetch URLs** can use Sim’s TinyFish key, metered to the workspace. Agent runs are billed per step; Search and Fetch currently have no provider usage charge. Check [TinyFish pricing](https://www.tinyfish.ai/pricing) for current rates and limits. You can bring your own key in **Settings → API Keys** to bill TinyFish directly instead.
+When the deployment provides hosted keys, **Run Agent**, **Search**, and **Fetch URLs** can use Sim’s TinyFish key, billed to the workspace. Agent runs are billed per step; Search and Fetch are free. Check [TinyFish pricing](https://www.tinyfish.ai/pricing) for current rates and limits. You can bring your own key in **Settings → BYOK** to bill TinyFish directly instead.
 
-**Start Agent Run**, **Get Run**, **Cancel Run**, **List Runs**, **List Vault Items**, and **List Browser Profiles** require your own key. An async run accrues its charge after the request returns, so there is nothing for Sim to meter at call time.
+**Start Agent Run**, **Get Run**, **Cancel Run**, **List Runs**, **List Vault Items**, and **List Browser Profiles** require your own key.
 
 ## Errors
 

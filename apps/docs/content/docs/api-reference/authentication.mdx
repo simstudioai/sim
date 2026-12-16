@@ -23,8 +23,8 @@ Workspace Admins can turn off **Allow personal API keys**. The workspace policy 
 
 ## Create and store a key [#generating-api-keys]
 
-1. Open **Account settings → Sim API keys** to create a personal key, or **Workspace settings → Sim API keys** to create a workspace key.
-2. Select **Create API key** and enter a name. Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission.
+1. Open **Settings → Sim API keys** and select **Create API key**.
+2. Choose the **Key type**, **Personal** or **Workspace**, and enter a name. Choose its **Access** and when it **Expires**, then create it. Workspace-key creation requires workspace **Admin** access and the applicable key-management permission; without it, the dialog creates a personal key.
 3. Copy the key and store it in a server-side environment variable such as `SIM_API_KEY`.
 
 <Callout type="warn">

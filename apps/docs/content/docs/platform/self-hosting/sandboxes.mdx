@@ -32,7 +32,7 @@ E2B_API_KEY=... \
   --name sim-function
 ```
 
-The builder uses E2B's maintained `code-interpreter-v1` base and prints the immutable template/build reference and a release generation. `--generation` supports release automation; `--base-template` accepts an immutable base override.
+The builder uses E2B's maintained `code-interpreter-v1` base and prints the immutable template/build reference and a release generation. Pass `--generation` to set the generation yourself; `--base-template` accepts an immutable base override.
 
 Verify the printed values and capture the package manifest. `SANDBOX_PROVIDER=e2b` keeps an exported Daytona selection from changing this step:
 
@@ -107,7 +107,7 @@ Use the accepted E2B manifest as the release baseline, and verify the exact E2B 
 
 ## Configure other code images
 
-Chat's `run_function` and `run_code` tools use a separate shell image, even for plain JavaScript; workflow Function blocks use the Function image.
+Chat's code tools use a separate shell image, even for plain JavaScript; workflow Function blocks use the Function image.
 
 ```dotenv
 # E2B shell image
@@ -130,6 +130,8 @@ DAYTONA_DOC_SNAPSHOT_ID=<doc-snapshot-ref>
 Each takes effect with its provider's API key: `E2B_API_KEY` or `DAYTONA_API_KEY`.
 
 Shell, Function, document, and Pi images have separate package contracts and release cadences. Pi runs on its own image, `E2B_PI_TEMPLATE_ID` or `DAYTONA_PI_SNAPSHOT_ID`. The Pi block's cloud modes appear when the selected provider is enabled and has its Pi image: on Daytona, `DAYTONA_API_KEY` and `DAYTONA_PI_SNAPSHOT_ID`. On E2B, `E2B_ENABLED` alone reveals them, but runs fail closed until `E2B_PI_TEMPLATE_ID` is set.
+
+Build the E2B Pi image with `E2B_API_KEY=<key> bun run apps/sim/scripts/build-pi-e2b-template.ts`, then set `E2B_PI_TEMPLATE_ID` to the template name it prints (default `sim-pi`). A Pi sandbox has 4 vCPUs and 8 GiB of memory, and providers bill for those allocated resources per second. Its sizing is fixed when the image is built, so rebuild to change it. A Pi sandbox lives no longer than the run's remaining time, and at most the provider's ceiling: 24 hours on E2B Pro, 1 hour on Hobby. `PI_SANDBOX_LIFETIME_MS` lowers that ceiling, to no less than 31 minutes. A sandbox keeps billing until its lifetime ends, even if the Sim process that started it stops.
 
 ## Kubernetes (no third party) [#kubernetes-no-third-party]
 
@@ -392,7 +394,7 @@ Point `SANDBOX_K8S_E2E_DENIED_TARGETS` at the app Service and database (`host:po
 
 - **No pause or resume.** An idle Chat workbench or Pi session keeps its pod running, and counting against the quota, until its idle deadline or the 24-hour limit.
 - **Process cleanup.** Stopping a command kills its process group. A process that starts its own session with `setsid` escapes that kill and runs until the sandbox ends.
-- **Managed CLIs** are not yet available on this provider.
+- **Managed CLIs** are not available on this provider.
 
 ## Related docs
 

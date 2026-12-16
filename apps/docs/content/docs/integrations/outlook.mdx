@@ -1241,13 +1241,13 @@ Triggers when new emails are received in Outlook (requires Microsoft credentials
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | This trigger requires outlook credentials to access your account. |
-| `folderIds` | string | No | Choose which Outlook folders to monitor. Leave empty to monitor all emails. |
-| `folderFilterBehavior` | string | Yes | Include only emails from selected folders, or exclude emails from selected folders |
-| `markAsRead` | boolean | No | Automatically mark emails as read after processing |
-| `includeAttachments` | boolean | No | Download and include email attachments in the trigger payload |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | The Outlook account to check for new email. |
+| Outlook Folders to Monitor | Dropdown | No | Choose which Outlook folders to monitor. Leave empty to monitor all emails. |
+| Folder Filter Behavior | Dropdown | Yes | Include only emails from selected folders, or exclude emails from selected folders |
+| Mark as Read | Toggle | No | Automatically mark emails as read after processing |
+| Include Attachments | Toggle | No | Download and include email attachments in the trigger payload |
 
 #### Output
 

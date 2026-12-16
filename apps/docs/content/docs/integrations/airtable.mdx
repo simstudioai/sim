@@ -10,11 +10,11 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 
 
 {/* MANUAL-CONTENT-START:intro */}
-Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. Accounts connected before the comment and table/field operations were added need to reconnect Airtable to use them. Self-hosted deployments must first enable the new scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [Personal Access Tokens](/integrations/airtable-service-account).
+Use [Airtable](https://airtable.com/) to list bases and table schemas, read or write records, read and add record comments, create or update tables and fields, and start workflows from record changes. An Airtable account connected without the comment, table, or field scopes must reconnect to use those operations. Self-hosted deployments must first enable those scopes on their Airtable OAuth app; see [Integrations and OAuth](/platform/self-hosting/integrations-oauth#everything-else). For token setup, see [personal access tokens](/integrations/airtable-service-account).
 
-Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array currently consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
+Trigger mode handles record creation, updates, and deletion. Inspect `payloads` or `latestPayload` for Airtable's raw changes; deleted record IDs are under `changedTablesById[tableId].destroyedRecordIds`. The `airtableChanges` array consolidates created and updated records and returns changed cell values in `changedFields`, with the prior values in `previousFields`. With **Include Full Record Data** on, `changedFields` also holds the record's unchanged fields.
 
-Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration: a webhook registered before `previousFields` and full record data were supported keeps its original options until it is recreated. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
+Sim registers the Airtable webhook when you deploy and keeps it alive afterwards. Its options are fixed at registration, so a webhook registered by an older deployment may not include `previousFields` or full record data. Change a trigger setting, such as toggling **Include Full Record Data**, and redeploy to recreate it with the current options. Redeploying without a settings change keeps the existing webhook.
 {/* MANUAL-CONTENT-END */}
 
 Connection guides: [Personal access tokens](/integrations/airtable-service-account).
@@ -500,12 +500,12 @@ Trigger workflow from Airtable record changes like create, update, and delete ev
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `triggerCredentials` | string | Yes | This trigger requires airtable credentials to access your account. |
-| `baseId` | string | Yes | The ID of the Airtable Base this webhook will monitor. |
-| `tableId` | string | Yes | The ID of the table within the Base that the webhook will monitor. |
-| `includeCellValues` | boolean | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Credentials | Credential | Yes | Airtable account that can manage webhooks and read records in the base. |
+| Base ID | Text | Yes | The ID of the Airtable Base this webhook will monitor. |
+| Table ID | Text | Yes | The ID of the table within the Base that the webhook will monitor. |
+| Include Full Record Data | Toggle | No | Enable to receive the complete record data in the payload, not just changes. Changing this recreates the Airtable webhook when you redeploy. |
 
 #### Output
 

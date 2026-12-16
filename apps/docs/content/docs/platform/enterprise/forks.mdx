@@ -17,7 +17,7 @@ Billing-enabled deployments require Enterprise, including when self-hosted. Bill
 | Action | Required access |
 | --- | --- |
 | View forks or create a child | Admin of the source/current workspace. |
-| Sync or edit mappings | Admin of both workspaces on the direct edge. |
+| Sync or edit mappings | Admin of both the parent and the child. |
 | Change a workflow's sync checkbox | Admin of that workflow's workspace. |
 | Change the new-workflow default | Admin of any workspace in the lineage. |
 | Roll back | Admin of the target that received the sync. |
@@ -36,13 +36,13 @@ Billing-enabled deployments require Enterprise, including when self-hosted. Bill
 
 Deployed workflows arrive as drafts. Undeployed workflows and uncommitted drafts stay in the source. If no eligible workflow is copied, the child receives a blank starter workflow. Deselecting a referenced resource clears the corresponding child fields.
 
-The child stays in the source's organization and Project, inherits workspace mode and personal-key policy, and receives a snapshot of workspace memberships and roles, including external members. The creator becomes a child admin. Later membership changes do not sync automatically.
+The child stays in the source's organization and Project, inherits workspace mode and personal-key policy, and receives a snapshot of workspace memberships and roles, including external members. The creator becomes a workspace **Admin** of the child. Later membership changes do not sync automatically.
 
 Workspace-specific permission-group scopes and retention overrides are not copied onto the new workspace; organization fallback policies still apply. Table rows, knowledge documents, and file contents can continue copying after workspace creation. A created workspace is not proof that every copy finished.
 
 ## Push or pull changes
 
-From the **child**, open **Settings → Workspace → Workspace forks**, open the **Parent** menu, and choose **Edit mappings**. Child rows on the parent offer **Open workspace** and **Disconnect**. Opening is disabled when you lack other-workspace access; disconnecting remains available to an admin on your side.
+From the **child**, open **Settings → Workspace → Workspace forks**, open the **Parent** menu, and choose **Edit mappings**. Child rows on the parent offer **Open workspace** and **Disconnect**. Opening is disabled when you lack other-workspace access; disconnecting remains available to a workspace **Admin** on your side.
 
 ### 1. Choose direction and review workflows
 
@@ -90,13 +90,9 @@ Click **Sync**, review the overwrite confirmation, and confirm. If the source or
 
 A push/pull acknowledgement can precede content copying and deployment activation. Open **See activity** or **Activity**, expand the operation, and inspect copy progress, deployment results, and warnings. If deployment requires configuration or fails, open the affected workflow, fix it, and redeploy. Verify the target's active deployment and trigger/chat endpoints before sending traffic there.
 
-### Automated preview and retry protocol
+### Sync with the API or CLI [#automated-preview-and-retry-protocol]
 
-The [API and CLI sync guide](/api-reference/workflow-sync) covers preview fingerprints, mappings, dependent values, copy choices, and trigger choices. Apply exactly the reviewed request with its `previewFingerprint` and a stable `requestId`.
-
-After an uncertain response, retry the identical payload with the original request ID or find the original operation by request ID. A fresh ID can repeat the mutation. A changed payload under the same ID or a stale preview is refused; obtain a new preview and ID for a revised request that was not committed.
-
-An operation receipt with `applied: true` means the transaction committed, including when follow-up work fails. Poll under the receipt's `workspaceId` while `status` is `processing`; inspect `issues`, `copyProgress`, admitted deployment `ready` values, and `pendingComponents`. Terminal status alone does not make a copied draft live. Fork-creation receipts belong to the source; push/pull receipts belong to the current workspace named in the request URL.
+The [API and CLI sync guide](/api-reference/workflow-sync) covers previews, mappings, dependent values, copy choices, and trigger choices. Apply exactly the reviewed request. To check progress or retry safely after an uncertain response, see [Verify operations and recover](/api-reference/workflow-sync#receipts-polling-and-retries); retrying with a new request ID can repeat the change.
 
 ## Synced workflows
 
@@ -114,9 +110,9 @@ For example, staging can exclude a scratch experiment while production excludes 
 | Setting | New workflow behavior |
 | --- | --- |
 | **Sync** (default) | Starts checked and can sync after deployment. |
-| **Don't sync** | Starts unchecked until an admin selects it. |
+| **Don't sync** | Starts unchecked until a workspace **Admin** selects it. |
 
-This setting applies to the whole lineage: root, ancestors, descendants, and siblings. Any workspace admin in that lineage can change it; changed workspaces receive audit entries naming the originating workspace. New forks inherit it.
+This setting applies to the whole lineage: root, ancestors, descendants, and siblings. Any workspace **Admin** in that lineage can change it; changed workspaces receive audit entries naming the originating workspace. New forks inherit it.
 
 The change is forward-only. It does not alter existing checkboxes. Creating, duplicating, importing, or creating a blank starter workflow uses this default. Workflows arriving through fork, push, or pull are already selected for sync and arrive synced regardless of the default.
 
@@ -148,7 +144,7 @@ For example, copying `Brand/brand-guide.pdf` and a workflow's empty `/Incoming` 
 
 ### Connector-synced documents are not copied
 
-Knowledge-base copies include active uploaded documents, tag definitions, and settings. Connectors and their managed documents do not cross the edge.
+Knowledge-base copies include active uploaded documents, tag definitions, and settings. Connectors and their managed documents are not copied.
 
 <Callout type="warn">
 A knowledge base containing only connector-managed content arrives with no documents. Add a connector in the child to populate it, or download source documents and upload them as an intentional frozen snapshot.
@@ -170,11 +166,11 @@ Chat copies include authentication configuration, such as password hashes or all
 
 Rollback applies only to the last sync into the target. It restores eligible workflows' prior deployed versions, unarchives workflows that sync archived, and archives/undeploys workflows that sync created. It does not restore arbitrary prior drafts or remove copied tables, files, or knowledge bases. Created chats are archived with their workflows.
 
-Check restored deployment readiness. Activation can remain pending or fail after the restore commits; the undo point is retained while restored versions are not live so retrying can drive the remaining activations. Hard-deleted workflows or versions cannot be restored and are reported as skipped. A newer sync requires reviewing the newest undo point.
+Check restored deployment readiness. Activation can remain pending or fail after the restore commits; rollback stays available until the restored versions are live, so you can retry it to finish the remaining activations. Hard-deleted workflows or versions cannot be restored and are reported as skipped. A newer sync requires reviewing the newest undo point.
 
 ### Disconnect
 
-Disconnect permanently deletes the edge, its mappings and saved dependent choices, workflow identity links, and pair sync history. Both workspaces and their data remain. Disconnecting also separates the fork subtree's Project grouping. The old edge cannot be reconnected; a later fork creates a new child.
+Disconnect permanently deletes the fork link, its mappings and saved dependent choices, workflow identity links, and pair sync history. Both workspaces and their data remain. Disconnecting also separates the fork subtree's Project grouping. The old link cannot be reconnected; a later fork creates a new child.
 
 ## Troubleshoot sync
 

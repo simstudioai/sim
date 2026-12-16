@@ -370,8 +370,9 @@ interface TriggerInfo {
 }
 
 interface TriggerConfigField {
-  id: string
+  /** The label the editor shows for the field. */
   title: string
+  /** Reader-facing control type, such as `Selector` or `Text`. */
   type: string
   required: boolean
   description?: string
@@ -389,6 +390,9 @@ interface RegistrySubBlock {
   required?: unknown
   hidden?: boolean
   readOnly?: boolean
+  mode?: string
+  /** Shared by a selector and its manual-entry twin; the editor shows one at a time. */
+  canonicalParamId?: string
 }
 
 interface RegistryTrigger {
@@ -5008,9 +5012,9 @@ async function buildOAuthScopesSection(
 
   let section = `${OAUTH_SCOPES_HEADING}\n\n`
   const article = /^[aeiou]/i.test(service.name) ? 'an' : 'a'
-  section += requested.length
-    ? `Sim requests these scopes when someone connects ${article} ${service.name} account. `
-    : `Sim requests no OAuth scopes for ${service.name}. `
+  if (requested.length) {
+    section += `Sim requests these scopes when someone connects ${article} ${service.name} account. `
+  }
   section += `For a self-hosted deployment, register your own app with the provider using the settings below. See [Integrations and OAuth](${SELF_HOSTING_OAUTH_GUIDE}) for setup.\n\n`
 
   const providerIds = [service.providerId, ...(service.additionalProviderIds ?? [])]
@@ -5315,25 +5319,62 @@ function normalizeTriggerOutputNode(node: Record<string, any>): Record<string, a
  * declare it. Wrong config is worse than absent config, so this evaluates the real objects.
  */
 function triggerConfigFields(trigger: RegistryTrigger | undefined): TriggerConfigField[] {
+  const visible = (trigger?.subBlocks ?? []).filter(
+    (subBlock) =>
+      subBlock.id &&
+      subBlock.hidden !== true &&
+      !TRIGGER_UI_ONLY_IDS.has(subBlock.id) &&
+      subBlock.type !== 'text' &&
+      subBlock.readOnly !== true
+  )
   const fields: TriggerConfigField[] = []
-  for (const subBlock of trigger?.subBlocks ?? []) {
-    if (!subBlock.id || subBlock.hidden === true || TRIGGER_UI_ONLY_IDS.has(subBlock.id)) continue
-    if (subBlock.type === 'text' || subBlock.readOnly === true) continue
+  for (const subBlock of visible) {
+    const isManualEntry = subBlock.mode === 'trigger-advanced'
+    // A selector and its manual-entry twin share a canonicalParamId and the editor shows one
+    // at a time, so the pair is documented as one row on the selector.
+    const twin = subBlock.canonicalParamId
+      ? visible.find(
+          (other) =>
+            other !== subBlock &&
+            other.canonicalParamId === subBlock.canonicalParamId &&
+            (other.mode === 'trigger-advanced') !== isManualEntry
+        )
+      : undefined
+    if (twin && isManualEntry) continue
+    const type = triggerFieldType(subBlock.type)
     fields.push({
-      id: subBlock.id,
-      title: subBlock.title ?? subBlock.id,
-      type: subBlock.type ?? 'short-input',
+      title: subBlock.title ?? subBlock.id ?? '',
+      type: twin ? `${type} or manual entry` : type,
       // Only an unconditional `true` counts. `required` is also allowed to be a
       // condition object (`{ field, value }`), which makes the field required for
       // some configurations and not others — "No" is the honest summary there.
       required: subBlock.required === true,
       placeholder: typeof subBlock.placeholder === 'string' ? subBlock.placeholder : undefined,
-      // Falling back to the title keeps oauth-input and other description-less
-      // fields from rendering an empty cell.
-      description: subBlock.description ?? subBlock.title,
+      description: twin
+        ? withManualEntryDetail(
+            subBlock.description,
+            twin.description ??
+              (typeof twin.placeholder === 'string' ? twin.placeholder : undefined)
+          )
+        : subBlock.description,
     })
   }
   return fields
+}
+
+/**
+ * Keeps what the manual-entry field tells the reader to type, such as an accepted ID format:
+ * appended as-is when it extends the selector's wording, otherwise as a "Manual entry" note.
+ */
+function withManualEntryDetail(description: string | undefined, manual: string | undefined) {
+  if (!manual || manual === description) return description
+  if (!description) return `Manual entry: ${manual}`
+  if (manual.startsWith(description)) {
+    const extra = manual.slice(description.length).trim()
+    return extra ? `${description} ${extra}` : description
+  }
+  const separator = /[.!?]$/.test(description.trim()) ? ' ' : '. '
+  return `${description.trim()}${separator}Manual entry: ${manual}`
 }
 
 /**
@@ -5467,25 +5508,28 @@ function groupTriggersByProvider(
   return groups
 }
 
-/**
- * Map subBlock UI type identifiers to semantic data types for documentation.
- * Users care about the data type (string/boolean/number), not the UI widget.
- */
-const SUBBLOCK_TYPE_TO_SEMANTIC: Record<string, string> = {
-  'short-input': 'string',
-  'long-input': 'string',
-  dropdown: 'string',
-  switch: 'boolean',
-  slider: 'number',
-  'oauth-input': 'string',
-  code: 'string',
-  'file-upload': 'string',
-  'model-fallback-list': 'json',
-  text: 'string',
+/** Reader-facing names for the controls a trigger's configuration renders. */
+const TRIGGER_FIELD_TYPES: Record<string, string> = {
+  'short-input': 'Text',
+  'long-input': 'Text',
+  code: 'Code',
+  dropdown: 'Dropdown',
+  combobox: 'Dropdown',
+  switch: 'Toggle',
+  slider: 'Number',
+  'oauth-input': 'Credential',
+  'file-upload': 'File',
+  table: 'Table',
+  'input-format': 'Field list',
+  'checkbox-list': 'Checkboxes',
+  'time-input': 'Time',
+  modal: 'Setup dialog',
 }
 
-function toSemanticType(uiType: string): string {
-  return SUBBLOCK_TYPE_TO_SEMANTIC[uiType] ?? uiType
+function triggerFieldType(subBlockType: string | undefined): string {
+  if (!subBlockType) return 'Text'
+  if (subBlockType.endsWith('-selector')) return 'Selector'
+  return TRIGGER_FIELD_TYPES[subBlockType] ?? subBlockType
 }
 
 /**
@@ -5509,12 +5553,11 @@ function buildTriggersSection(triggers: TriggerFullInfo[]): string {
     let configSection = ''
     if (trigger.configFields.length > 0) {
       configSection = '#### Configuration\n\n'
-      configSection += '| Parameter | Type | Required | Description |\n'
-      configSection += '| --------- | ---- | -------- | ----------- |\n'
+      configSection += '| Field | Type | Required | Description |\n'
+      configSection += '| ----- | ---- | -------- | ----------- |\n'
       for (const field of trigger.configFields) {
-        const type = toSemanticType(field.type)
         const desc = escapeMdxCell(field.description ?? field.placeholder ?? '')
-        configSection += `| \`${field.id}\` | ${type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
+        configSection += `| ${escapeMdxCell(field.title)} | ${field.type} | ${field.required ? 'Yes' : 'No'} | ${desc} |\n`
       }
       configSection += '\n'
     }

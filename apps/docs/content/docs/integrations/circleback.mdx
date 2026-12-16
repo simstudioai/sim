@@ -14,7 +14,7 @@ Use [Circleback](https://circleback.ai/) to read and search meetings, notes, tra
 
 The **Meeting Completed**, **Meeting Notes Ready**, and **General Webhook** triggers receive the meeting outcomes selected in your Circleback automation. The notes trigger receives the payload Circleback sends; it does not establish that notes arrive before the complete meeting is processed. Configure the webhook in Circleback and use the setup instructions below.
 
-Webhook output includes meeting identity, title, creation time, duration in seconds, meeting URL, tags, calendar event ID, attendees, Markdown notes, action items, transcript segments, insights, and the complete payload in `meeting`. [Circleback's webhook reference](https://circleback.ai/docs/support/automations/export-meeting-data-with-webhooks) documents `id` as a string; Sim forwards the received value. `recordingUrl` is present only when recording storage is enabled and is valid for 24 hours.
+Webhook output includes meeting identity, title, creation time, duration in seconds, meeting URL, tags, calendar event ID, attendees, Markdown notes, action items, transcript segments, insights, and the complete payload in `meeting`. `id` is passed through exactly as Circleback sends it; [Circleback's webhook reference](https://circleback.ai/docs/support/automations/export-meeting-data-with-webhooks) documents it as a string. `recordingUrl` is present only when recording storage is enabled and is valid for 24 hours.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]
@@ -774,9 +774,9 @@ Trigger workflow when a meeting is processed and ready in Circleback
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Signing Secret | Text | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
 
 #### Output
 
@@ -825,9 +825,9 @@ Trigger workflow when meeting notes and action items are ready
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Signing Secret | Text | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
 
 #### Output
 
@@ -876,9 +876,9 @@ Generic webhook trigger for all Circleback events
 
 #### Configuration
 
-| Parameter | Type | Required | Description |
-| --------- | ---- | -------- | ----------- |
-| `webhookSecret` | string | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
+| Field | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| Signing Secret | Text | No | Validates that webhook deliveries originate from Circleback using HMAC-SHA256. |
 
 #### Output
 

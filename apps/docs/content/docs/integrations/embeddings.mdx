@@ -18,7 +18,7 @@ The Embeddings block accepts a string or list of strings and returns one vector 
 
 Compare vectors from the same model at the same size. Changing either requires re-embedding the text you intend to compare.
 
-The block accepts at most 1,000 non-empty texts and 1,000,000 total characters per call. Provider model limits also apply. Text that exceeds the selected model's token limit is truncated with a server-log warning; chunk long documents before embedding when the full content matters.
+The block accepts at most 1,000 non-empty texts and 1,000,000 total characters per call. Provider model limits also apply. Text that exceeds the selected model's token limit is truncated without an error; chunk long documents before embedding when the full content matters.
 
 ## AWS Bedrock
 
@@ -26,7 +26,7 @@ Bedrock runs Amazon Titan Text Embeddings V2 at 1,024 (default), 512, or 256 dim
 
 ## Ollama
 
-Ollama requires no API key and adds no hosted embedding-provider charge. Your deployment's workflow billing still applies where enabled. Configure `OLLAMA_URL` to point to a server Sim can reach. Self-hosted Sim can use its local default; hosted Sim requires an explicitly configured server and returns an empty model list when none is configured.
+Ollama requires no API key and adds no hosted embedding-provider charge. Your deployment's workflow billing still applies where enabled. Configure `OLLAMA_URL` to point to a server Sim can reach. Self-hosted Sim can use its local default; Sim Cloud requires an explicitly configured server and returns an empty model list when none is configured.
 
 The model picker reads installed models and filters out those reporting no embedding capability. When available, it shows the reported vector width. Older Ollama servers may list chat models or omit widths, but execution still requires an embedding-capable model with a reported width. Upgrade Ollama or select another model if width validation fails.
 

@@ -12,12 +12,12 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 {/* MANUAL-CONTENT-START:intro */}
 [Microsoft Dynamics 365 CRM](https://www.microsoft.com/en-us/dynamics-365) stores its sales and customer-service data in Microsoft Dataverse. This integration presents the standard CRM tables and lifecycle actions while keeping the generic Microsoft Dataverse integration available for custom tables and advanced operations.
 
-Two block operations intentionally reuse the new CRM tools under a simpler CRM label:
+Two operations manage record ownership:
 
 - **List Owners** lists active users or owner-capable teams. The results are candidates; Dynamics security roles and table privileges still determine whether a particular user or team can own a record.
 - **Assign Record** updates the selected record's `ownerid@odata.bind` to an explicitly chosen user or team.
 
-Connect one credential per Dynamics environment. The credential is bound to that environment during Microsoft OAuth, and CRM requests refuse a different environment. This release supports public-cloud Dataverse hosts only.
+Connect one credential per Dynamics environment. The credential is bound to that environment during Microsoft OAuth, and requests to a different environment fail. Only public-cloud Dataverse environments are supported.
 
 To run as an application user instead of a signed-in person, use a [Microsoft app credential](/integrations/microsoft-app-credentials).
 {/* MANUAL-CONTENT-END */}

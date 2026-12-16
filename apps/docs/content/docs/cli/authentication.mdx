@@ -18,7 +18,7 @@ The CLI prefers OAuth on a local machine. SSH sessions and headless Linux termin
 | Method | Credential and requirements |
 | --- | --- |
 | OAuth | Short-lived access token with automatic renewal; requires server OAuth and a browser that can reach the CLI's loopback callback |
-| API-key pairing | Permanent personal API key; approval can happen on another device, and the server must support `platform` API-key pairing |
+| API-key pairing | Permanent personal API key; approval can happen on another device, and the server must support API-key pairing |
 | Existing API key | Supply `SIM_API_KEY`; no browser or stored login is required |
 
 Choose the method explicitly when the credential type matters:
@@ -28,7 +28,7 @@ sim login --method oauth
 sim login --method api-key
 ```
 
-Explicit OAuth never falls back and overrides remote-session detection. Pairing creates a new key; use `SIM_API_KEY` to supply one you already have. Older deployments that issue only `copilot` keys must be upgraded: those keys cannot authenticate the platform CLI. OAuth discovery does not verify pairing compatibility.
+Explicit OAuth never falls back and overrides remote-session detection. Pairing creates a new key; use `SIM_API_KEY` to supply one you already have. If pairing ends with `Server issued a … key, but the CLI requires a platform API key`, the self-hosted deployment is too old for the CLI: update it and sign in again. OAuth discovery does not verify pairing compatibility.
 
 ### OAuth approval
 
@@ -167,7 +167,7 @@ jobs:
     steps:
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
       - uses: oven-sh/setup-bun@v2
       - run: bun add -g sim
       - run: sim workflows run 3a9e21d8-5f47-4c0b-b2ea-91d7c6034ef8 --output json
@@ -218,7 +218,7 @@ sim configure --set-endpoint http://localhost:3000 --profile local
 
 An OAuth login belongs to its issuing deployment. Log out before changing or removing that endpoint. API keys must also belong to the selected deployment.
 
-OAuth is available by default when server authentication is enabled. `DISABLE_AUTH=true` disables OAuth. Servers without OAuth can use pairing if they support platform API keys. See [Sign in with Sim](/platform/self-hosting/authentication#sign-in-with-sim) for server setup and upgrade requirements.
+OAuth is available by default when server authentication is enabled. `DISABLE_AUTH=true` disables OAuth. Servers without OAuth can use pairing if they support it. See [Sign in with Sim](/platform/self-hosting/authentication#sign-in-with-sim) for server setup and upgrade requirements.
 
 ## Where the login is stored
 
@@ -237,7 +237,7 @@ oauth_scope = offline_access api:read api:write
 api_key = sim_…
 ```
 
-Concurrent local commands coordinate OAuth renewal through the credentials lock. A process rereads credentials after taking the lock and adopts an already-renewed token instead of reusing the old refresh token.
+Commands running at the same time on one machine share a renewed OAuth token safely.
 
 Run login separately on each machine. Copying the credentials file copies one single-use refresh-token family. Concurrent use of those copies can be treated as replay and revoke that login.
 

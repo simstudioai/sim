@@ -386,9 +386,9 @@ Multi-column sorting:
 
 ## Pagination
 
-Omit **Limit** to return every matching row in one response; queries exceeding the fixed 5 MiB row-data budget fail. Narrow with a filter, select fewer columns, or set a limit.
+Omit **Limit** to return every matching row in one response; a query that returns more than 5 MiB of row data fails. Narrow with a filter, select fewer columns, or set a limit.
 
-With a **Limit**, results page. A page can end at the limit or early at the row-data budget (5 MiB by default; self-hosted operators can configure `TABLE_MAX_PAGE_BYTES`), so a short page does not mean the end. Pass the returned `nextCursor` back as **Cursor** to fetch the next page and stop only when `nextCursor` is null — never infer completion from the row count.
+With a **Limit**, results page. A page can end at the limit or early once it holds 5 MiB of row data (self-hosted operators can change this with `TABLE_MAX_PAGE_BYTES`), so a short page does not mean the end. Pass the returned `nextCursor` back as **Cursor** to fetch the next page and stop only when `nextCursor` is null — never infer completion from the row count.
 
 ## Built-in columns [#built-in-columns]
 
@@ -411,7 +411,7 @@ These can be used in filters and sorting.
 | Columns per table | 1,000 |
 | Max row size | 400 KiB by default; configurable on self-hosted deployments |
 | Text value size | Constrained by the row byte limit |
-| Query limit | 1,000 rows |
+| Maximum **Limit** value | 1,000 rows |
 | Batch insert size | 1,000 rows |
 | Bulk update/delete | 1,000 rows |
 

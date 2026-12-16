@@ -13,7 +13,7 @@ import { ReferenceDetails } from "@sim/emcn-docs/reference-details"
 Use [Azure DevOps](https://azure.microsoft.com/en-us/products/devops) to inspect pipelines and run history, retrieve build timelines and logs, and manage work items and comments.
 
 - Compare work items between builds to prepare release notes or investigate a regression.
-- Run WIQL queries to return hydrated work item fields, rather than IDs alone.
+- Run WIQL queries that return full work item fields, not just IDs.
 - Create or update work items with titles, descriptions, priority, assignees, area paths, iterations, tags, effort, and dates.
 - Start workflows from service hooks when builds fail or work items are created.
 {/* MANUAL-CONTENT-END */}
@@ -374,8 +374,8 @@ Execute a WIQL query to search for work items in Azure DevOps and return full fi
 | --------- | ---- | ----------- |
 | `content` | string | Human-readable summary of matching work items |
 | `metadata` | object | Work items metadata |
-|   ↳ `count` | number | Number of work items returned \(after hydration\) |
-|   ↳ `totalMatched` | number | Total number of work items matched by the WIQL query before hydration |
+|   ↳ `count` | number | Number of work items returned with their fields |
+|   ↳ `totalMatched` | number | Total number of work items matched by the WIQL query, which can exceed the number returned |
 |   ↳ `workItemRelations` | array | Links returned by a link query \(FROM WorkItemLinks\); source and target items are included in workItems |
 |     ↳ `rel` | string | Link type, or null for a root item |
 |     ↳ `sourceId` | number | Source work item ID |

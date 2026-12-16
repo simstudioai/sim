@@ -53,7 +53,7 @@ Create the token under **Access tokens** in Dynatrace, and grant only the scopes
 | Synthetic | `syntheticExecutions.read`, `ReadSyntheticData` | `syntheticExecutions.write` |
 | Audit log | `auditLogs.read` | — |
 
-**Synthetic monitors use Environment API v1** — Sim handles the path difference, but the token scopes differ from the v2 endpoints.
+**Synthetic monitors use Environment API v1**, so they need the Synthetic scopes listed above rather than the v2 scopes.
 
 **Selectors**
 
@@ -74,7 +74,7 @@ Most Dynatrace configuration is a *settings object*: a JSON `value` whose shape 
 
 **Pagination**
 
-List operations return a `nextPageKey` (a `nextSliceKey` for log search). Feed it back into the next call to read the following page. Dynatrace encodes the original filters into the cursor, so Sim sends the cursor alone and ignores the other filters on that call — which is what the API requires.
+List operations return a `nextPageKey` (a `nextSliceKey` for log search). Feed it back into the next call to read the following page. The cursor already carries the original filters, so other filters are ignored on that call.
 {/* MANUAL-CONTENT-END */}
 
 ## Use the block [#usage-instructions]

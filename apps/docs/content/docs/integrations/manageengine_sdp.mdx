@@ -16,13 +16,13 @@ Lookup fields such as status, priority, category, technician, group, topic, and 
 
 ## Before you start
 
-Connect your Zoho account from the block's credential field. Self-hosted deployments additionally need Sim's Zoho OAuth client configured in the [Zoho API console](https://api-console.zoho.com/). The same client serves Zoho Desk and ServiceDesk Plus — Zoho scopes are chosen per authorization request, not per registered client, so no second app is needed.
+Connect your Zoho account from the block's credential field. Self-hosted deployments also need a Zoho OAuth client registered in the [Zoho API console](https://api-console.zoho.com/); one client serves both Zoho Desk and ServiceDesk Plus. See [Integrations and OAuth](/platform/self-hosting/integrations-oauth).
 
 Three things shape what will work:
 
-- **Data center.** Connecting requires a Zoho account in the **US** data center. Sim's authorize and token-exchange legs are pinned to `accounts.zoho.com`, and a Zoho access token is only valid in the data center that issued it. The **Data Center** field lists every documented host (US, EU, IN, AU, JP, CA, SA, UK, CN, AE) because that mapping is stable, but only US is reachable with a credential connected through Sim today.
+- **Data center.** Only US-data-center Zoho accounts can connect. Leave **Data Center** set to **US**; requests to the other listed data centers fail.
 - **Portal.** Accounts with more than one portal must set the **Portal** field to the portal's URL name — found under *ESM Directory → Service Desk Instances*. Leaving it empty addresses the account's default portal.
-- **Scopes.** The connection requests `SDPOnDemand.{requests,problems,changes,assets,solutions}` at the exact verbs these operations use, plus `aaaserver.profile.READ` to label the credential. Nothing broader is requested, so an operation whose module your Zoho user cannot access will fail at ServiceDesk Plus rather than being silently skipped.
+- **Scopes.** The connection requests `SDPOnDemand.{requests,problems,changes,assets,solutions}` at the exact verbs these operations use, plus `aaaserver.profile.READ` to identify your account. Nothing broader is requested, so an operation whose module your Zoho user cannot access will fail at ServiceDesk Plus rather than being silently skipped.
 
 ## Updates and pagination
 
@@ -31,7 +31,7 @@ Three things shape what will work:
 - **Updates only send what you fill in.** Fields left empty are omitted from the request rather than sent as null, so changing a status never clears the technician or category. The two flags that cannot express this with a toggle — **Emergency Change** and **Visible to Requesters** — become *Leave unchanged / Yes / No* dropdowns on their update operations for the same reason.
 - **A solution only becomes requester-visible once approved.** ServiceDesk Plus ignores `is_public` until the article's approval status is Approved.
 - **Lists cap at 100 rows.** `Row Count` is clamped to the documented maximum; page with `Start Index` and watch `has_more_rows` in the returned `listInfo`. Set **Include Total Count** when you need the true size of a queue rather than the page size.
-- **The standalone Tasks module is not covered.** Its endpoints are documented but the ServiceDesk Plus scope table publishes no `tasks` entry, so requesting one would put an unverified scope on the consent screen.
+- **The standalone Tasks module is not covered.**
 {/* MANUAL-CONTENT-END */}
 
 ## OAuth scopes [#oauth-scopes]

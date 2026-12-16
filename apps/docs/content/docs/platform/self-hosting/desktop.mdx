@@ -6,7 +6,7 @@ description: Connect the macOS desktop app to a Sim deployment you operate
 import { Callout } from '@sim/emcn-docs/callout'
 import { Step, Steps } from '@sim/emcn-docs/steps'
 
-Install the official Sim desktop app and connect it to your deployment. You do not need a custom build to change servers. The app is currently macOS-only; use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
+Install the official Sim desktop app and connect it to your deployment. You do not need a custom build to change servers. The app is macOS-only; use the web app on other platforms. See [Sim Desktop](/desktop) for general installation and use.
 
 ## Server prerequisites [#requirements-for-the-server-url]
 
@@ -86,30 +86,19 @@ Your deployment exposes two public endpoints:
 | `/api/desktop/update/download` | `302` to the newest official installer for the deployment channel. |
 | `/api/desktop/update/latest-mac.yml` | `200` with a `text/yaml` update manifest. |
 
-Both resolve official GitHub release assets and cache lookups for five minutes. They return `404` when the channel has no release and `502` when GitHub lookup fails or candidates lack valid desktop artifacts.
+Both resolve the newest stable release from Sim's official GitHub releases and cache lookups for five minutes. They return `404` when no release is found and `502` when GitHub lookup fails or candidates lack valid desktop artifacts.
 
 The server serves release selection and the manifest; clients download installers from GitHub. These endpoints cannot distribute your custom artifacts. Set `GITHUB_TOKEN` on the Sim server if its shared egress IP reaches GitHub's unauthenticated 60-requests/hour limit; authenticated user-token requests typically allow 5,000/hour. See [GitHub rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api).
 
 ### Deployment channel [#which-channel-your-deployment-serves]
 
-`APPCONFIG_ENVIRONMENT` selects the channel:
-
-| Value | Channel | Repository |
-| --- | --- | --- |
-| `dev` | `dev` | `simstudioai/sim-desktop-releases` |
-| `staging` | `staging` | `simstudioai/sim-desktop-releases` |
-| Anything else, including unset | `latest` | `simstudioai/sim` |
-
-<Callout type="warn">
-  A self-hosted deployment with `APPCONFIG_ENVIRONMENT=dev` or `staging` serves prerelease installers. Leave it unset when you intend to offer the stable desktop app.
-</Callout>
+Leave `APPCONFIG_ENVIRONMENT` unset. With it unset, your deployment serves the stable desktop app. The values `dev` and `staging` select Sim's internal prerelease channels, which self-hosted deployments should not serve.
 
 ### Unavailable update feed [#what-an-installed-app-does-when-the-feed-fails]
 
 A feed `404` with the no-release header means no update is available. For `502`, timeout, or connection failure:
 
 - A stable build eligible for self-update falls back to Sim's packaged GitHub feed.
-- A `dev` or `staging` build skips the check because the stable fallback cannot update its bundle identity.
 - Other builds receive no update offer until the deployment feed answers again.
 
 Self-update requires a Developer ID build installed in **Applications**. Other packaged builds can offer manual downloads when the feed works. Release selection therefore follows your deployment only while its feed answers; an eligible stable app can use the fallback during an outage.
@@ -131,7 +120,7 @@ SIM_DESKTOP_DEFAULT_ORIGIN=https://sim.example.com bun run package:mac
 
 The default origin applies to fresh installs; the server picker remains available. The macOS target builds a universal binary. Output files are `apps/desktop/release/Sim-<version>-universal.dmg` and `.zip`. Pass `-c.appId=com.example.sim` to choose a bundle identifier.
 
-The baked default determines the app's channel identity, userData directory, and single-instance lock. Loopback, `dev.sim.ai`, and `staging.sim.ai` defaults produce separate Local, Dev, and Staging app identities; other origins use the production Sim identity. A Local build can still be pointed at another HTTPS server, but changing servers does not turn it into a production build or change its update eligibility.
+The baked default determines the app's identity, data directory, and single-instance lock. A loopback default (`localhost`, `127.0.0.1`, or `::1`) produces a separate Local app; a default on your own domain produces the standard Sim app. A Local build can still be pointed at another HTTPS server, but changing servers does not turn it into a standard build or change its update eligibility.
 
 `package:share` instead writes `apps/desktop/release/<channel-slug>/<channel-slug>-<version>-<arch>.<ext>` and disables trusted timestamps. Use `package:mac` for notarized distribution.
 

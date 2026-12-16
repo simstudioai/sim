@@ -44,7 +44,7 @@ A child failure raises an error in the parent. Connect the Workflow block's erro
 
 ## Approvals and async waits
 
-A child can't pause yet. If it reaches a Human block or a Wait block with **Async** on, the Workflow block fails with an error naming the child and that block, so the parent never carries on as if the child had finished. Put approvals and async waits in the parent workflow. A Wait block with **Async** off works as usual in a child. Custom blocks fail the same way, without naming the source workflow's blocks.
+A child workflow can't pause. If it reaches a Human block or a Wait block with **Async** on, the Workflow block fails with an error naming the child and that block, so the parent never carries on as if the child had finished. Put approvals and async waits in the parent workflow. A Wait block with **Async** off works as usual in a child. Custom blocks fail the same way, without naming the source workflow's blocks.
 
 ## Drafts and deployments
 
@@ -60,7 +60,7 @@ Deploy the child before deploying its parent. Editing a child draft does not upd
 
 ## Nested calls
 
-The selector blocks direct self-selection, and Sim tracks nested calls with the internal `X-Sim-Via` chain. The maximum call-chain depth is 25 hops; a request that exceeds it is rejected with `409`. Keep reusable child workflows focused and avoid cycles.
+A workflow can't select itself. Nested calls can go at most 25 levels deep; a call past that depth is rejected with `409`. Keep reusable child workflows focused and avoid cycles.
 
 ## Related docs
 
