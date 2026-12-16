@@ -903,6 +903,7 @@ export const DOCS_MANIFEST: readonly string[] = [
   'platform/self-hosting/reference-architectures.mdx',
   'platform/self-hosting/sandboxes.mdx',
   'platform/self-hosting/scaling.mdx',
+  'platform/self-hosting/search.mdx',
   'platform/self-hosting/security.mdx',
   'platform/self-hosting/troubleshooting.mdx',
   'platform/self-hosting/upgrades.mdx',

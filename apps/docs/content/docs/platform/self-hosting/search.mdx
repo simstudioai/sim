@@ -88,7 +88,7 @@ Connect the [Chat service](/platform/self-hosting/chat) to use them. The **Assis
 | **Add source** shows **Unavailable in this deployment**, or saving a source reports that authorization is not configured | Set the provider's credentials and recreate the app. |
 | Zoom is missing from **Add source** | Set `ZOOM_SEARCH=true` and recreate the app. |
 | **Integrations** shows **Not configured** | For Slack, an **Admin** finishes the app setup in **Settings → Sources**. For other providers, check that the credentials are still set. |
-| The provider rejects the redirect | Match the registered callback to `NEXT_PUBLIC_APP_URL` exactly. |
+| The provider rejects the redirect | Register the full callback for that source. Its origin must match `NEXT_PUBLIC_APP_URL`, and its path must match the source's setup guide. |
 | Search works but **Assistant** fails | Check the [Chat service](/platform/self-hosting/chat#verify). |
 
 For missing or incomplete results, see [Search troubleshooting](/search/troubleshooting).
