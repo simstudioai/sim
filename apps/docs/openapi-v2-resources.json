@@ -16053,7 +16053,11 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
-                        "decidedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-123",
+                          "name": "Alex Example"
+                        },
                         "context": null
                       }
                     }
@@ -16933,7 +16937,11 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
-                        "decidedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-123",
+                          "name": "Alex Example"
+                        },
                         "context": null
                       }
                     }
@@ -17221,7 +17229,44 @@
                           "email": "alex@example.com"
                         },
                         "filedBy": null,
-                        "decidedBy": null,
+                        "decidedBy": {
+                          "kind": "organization_api_key",
+                          "id": "org-key-123",
+                          "name": "Access bot"
+                        },
+                        "context": null
+                      }
+                    }
+                  },
+                  "example2": {
+                    "summary": "Response example 2",
+                    "value": {
+                      "data": {
+                        "id": "request-123",
+                        "organizationId": "org-123",
+                        "workspaceId": "workspace-123",
+                        "target": {
+                          "kind": "feature",
+                          "configKey": "hideTablesTab"
+                        },
+                        "targetLabel": "Tables",
+                        "reason": "Maintain team data",
+                        "status": "declined",
+                        "decisionReason": "Tables are not available to this team",
+                        "createdAt": "2026-06-01T09:00:00.000Z",
+                        "decidedAt": "2026-06-01T10:00:00.000Z",
+                        "groupName": "Engineering",
+                        "requester": {
+                          "id": "user-123",
+                          "name": "Alex Example",
+                          "email": "alex@example.com"
+                        },
+                        "filedBy": null,
+                        "decidedBy": {
+                          "kind": "user",
+                          "id": "user-456",
+                          "name": "Sam Admin"
+                        },
                         "context": null
                       }
                     }
@@ -33728,7 +33773,11 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
-              "decidedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-123",
+                "name": "Alex Example"
+              },
               "context": null
             }
           }
@@ -34188,7 +34237,11 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
-              "decidedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-123",
+                "name": "Alex Example"
+              },
               "context": null
             }
           }
@@ -36480,7 +36533,41 @@
                 "email": "alex@example.com"
               },
               "filedBy": null,
-              "decidedBy": null,
+              "decidedBy": {
+                "kind": "organization_api_key",
+                "id": "org-key-123",
+                "name": "Access bot"
+              },
+              "context": null
+            }
+          },
+          {
+            "data": {
+              "id": "request-123",
+              "organizationId": "org-123",
+              "workspaceId": "workspace-123",
+              "target": {
+                "kind": "feature",
+                "configKey": "hideTablesTab"
+              },
+              "targetLabel": "Tables",
+              "reason": "Maintain team data",
+              "status": "declined",
+              "decisionReason": "Tables are not available to this team",
+              "createdAt": "2026-06-01T09:00:00.000Z",
+              "decidedAt": "2026-06-01T10:00:00.000Z",
+              "groupName": "Engineering",
+              "requester": {
+                "id": "user-123",
+                "name": "Alex Example",
+                "email": "alex@example.com"
+              },
+              "filedBy": null,
+              "decidedBy": {
+                "kind": "user",
+                "id": "user-456",
+                "name": "Sam Admin"
+              },
               "context": null
             }
           }

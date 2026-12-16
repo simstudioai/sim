@@ -40,6 +40,14 @@ const requestExample = {
   context: null,
 } as const
 
+const requesterDecider = { kind: 'user', id: 'user-123', name: 'Alex Example' } as const
+const cancelledExample = {
+  ...requestExample,
+  status: 'cancelled',
+  decidedAt: '2026-06-01T10:00:00.000Z',
+  decidedBy: requesterDecider,
+} as const
+
 const FOR_MEMBER_DISCOVERY =
   'Organization owners and Admins, and organization API keys with `access-requests:create`, can pass `forUserId` to see what one of the organization’s members can request. States and reasons are the member’s own, worded as the member sees them in Sim; a key must name a member.'
 const FOR_MEMBER_CREATE =
@@ -223,7 +231,7 @@ export const accessRequestOpenApiRoutes = [
         'The cancelled request, or the unchanged request if already resolved.',
         [
           {
-            data: { ...requestExample, status: 'cancelled', decidedAt: '2026-06-01T10:00:00.000Z' },
+            data: cancelledExample,
           },
         ]
       ),
@@ -405,12 +413,7 @@ export const accessRequestOpenApiRoutes = [
         'The cancelled request, or the unchanged request if already resolved.',
         [
           {
-            data: {
-              ...requestExample,
-              workspaceId: null,
-              status: 'cancelled',
-              decidedAt: '2026-06-01T10:00:00.000Z',
-            },
+            data: { ...cancelledExample, workspaceId: null },
           },
         ]
       ),
@@ -551,7 +554,21 @@ export const accessRequestOpenApiRoutes = [
         'The applied or declined request, or its unchanged resolved state.',
         [
           {
-            data: { ...requestExample, status: 'fulfilled', decidedAt: '2026-06-01T10:00:00.000Z' },
+            data: {
+              ...requestExample,
+              status: 'fulfilled',
+              decidedAt: '2026-06-01T10:00:00.000Z',
+              decidedBy: { kind: 'organization_api_key', id: 'org-key-123', name: 'Access bot' },
+            },
+          },
+          {
+            data: {
+              ...requestExample,
+              status: 'declined',
+              decisionReason: 'Tables are not available to this team',
+              decidedAt: '2026-06-01T10:00:00.000Z',
+              decidedBy: { kind: 'user', id: 'user-456', name: 'Sam Admin' },
+            },
           },
         ]
       ),
