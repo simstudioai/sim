@@ -244,6 +244,8 @@ const reportSectionSchema = sectionCountsSchema.extend({
   mode,
   /** Items that ticking the whole section picks. What someone else owns is left out, documents aside. */
   tickable: count,
+  /** How many of those are picked. `selected` also has what someone else owns, ticked by itself. */
+  tickableSelected: count,
   /** Items that are picked and in Sim. `imported` also has those unticked since. */
   importedSelected: count,
   /** Failed items that a retry would try: picked, and still listed by Glean. */
