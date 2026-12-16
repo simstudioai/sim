@@ -107,7 +107,7 @@ describe('XlsxParser preview bound', () => {
     { rows: 1001, truncated: true },
   ])('counts $rows used rows from where the range starts', async ({ rows, truncated }) => {
     const data = Array.from({ length: rows }, (_, row) => [`r${row + 1}`])
-    const sheet = XLSX.utils.aoa_to_sheet(data, { origin: 'C5' })
+    const sheet = XLSX.utils.sheet_add_aoa({}, data, { origin: 'C5' })
     sheet['!ref'] = 'C5:Z5000'
 
     const result = await new XlsxParser().parseBuffer(workbookBuffer(sheet))
@@ -117,7 +117,7 @@ describe('XlsxParser preview bound', () => {
   })
 
   it('reports truncation when every value sits past the preview window', async () => {
-    const sheet = XLSX.utils.aoa_to_sheet([['late']], { origin: 'A1500' })
+    const sheet = XLSX.utils.sheet_add_aoa({}, [['late']], { origin: 'A1500' })
     sheet['!ref'] = 'A1:A1500'
 
     const result = await new XlsxParser().parseBuffer(workbookBuffer(sheet))
