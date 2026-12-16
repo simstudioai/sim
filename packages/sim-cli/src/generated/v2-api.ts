@@ -2155,6 +2155,7 @@ type CancelOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -2545,6 +2546,7 @@ type CancelWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -3965,6 +3967,7 @@ export type CreateOrganizationAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -4052,6 +4055,7 @@ type CreateOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -4258,6 +4262,7 @@ export type CreatePermissionGroupBody = {
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -4337,6 +4342,7 @@ type CreatePermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -5762,6 +5768,7 @@ export type CreateWorkspaceAccessRequestBody = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -5849,6 +5856,7 @@ type CreateWorkspaceAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -6951,6 +6959,7 @@ type DiscoverOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -7061,6 +7070,7 @@ type DiscoverWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -8795,6 +8805,7 @@ type GetPermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -11317,6 +11328,7 @@ type GetWorkspacePermissionConfigResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   } | null
   entitled: boolean
   organizationId: string | null
@@ -12874,6 +12886,7 @@ type ListMyOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -12999,6 +13012,7 @@ type ListMyWorkspaceAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -13125,6 +13139,7 @@ type ListOrganizationAccessRequestsResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -13567,6 +13582,7 @@ type ListPermissionGroupsResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string
@@ -15968,6 +15984,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16078,6 +16095,7 @@ type PreviewOrganizationAccessRequestResponseRef0 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16145,6 +16163,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16255,6 +16274,7 @@ type PreviewOrganizationAccessRequestResponseRef1 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -16319,6 +16339,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
             | 'disableOAuthAppAccess'
             | 'disableKnowledgeBaseExport'
             | 'disableComputerUse'
+            | 'disableBrowserTelemetry'
         }
       | {
           kind: 'integration'
@@ -16429,6 +16450,7 @@ type PreviewOrganizationAccessRequestResponseRef2 = {
       | 'disableComputerUse'
       | 'allowedOAuthApps'
       | 'deniedModelVendors'
+      | 'disableBrowserTelemetry'
     label: string
     before: boolean | Array<string> | null
     after: boolean | Array<string> | null
@@ -18169,6 +18191,7 @@ type ResolveOrganizationAccessRequestResponseRef0 = {
           | 'disableOAuthAppAccess'
           | 'disableKnowledgeBaseExport'
           | 'disableComputerUse'
+          | 'disableBrowserTelemetry'
       }
     | {
         kind: 'integration'
@@ -20073,6 +20096,7 @@ export type UpdatePermissionGroupBody = {
     > | null
     deniedModelVendors?: Array<'cohere' | 'falai'>
     invitationApproval?: 'none' | 'required'
+    disableBrowserTelemetry?: boolean
   }
   isDefault?: boolean
   workspaceIds?: Array<string>
@@ -20152,6 +20176,7 @@ type UpdatePermissionGroupResponseRef0 = {
     > | null
     deniedModelVendors: Array<'cohere' | 'falai'>
     invitationApproval: 'none' | 'required'
+    disableBrowserTelemetry: boolean
   }
   isDefault: boolean
   membershipMode: string

@@ -1,6 +1,7 @@
-import type { UserProfileApiUser, UserSettingsApi } from '@/lib/api/contracts/user'
+import type { CurrentUserSettingsApi, UserProfileApiUser } from '@/lib/api/contracts/user'
 import type { OperationUseCase } from '@/lib/core/application'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
+import { isCapabilityWithheldForUser } from '@/lib/permission-groups/user-scope.server'
 import { userAccountOperations } from '@/lib/users/application/operations'
 import { authorizeAccountPreferences } from '@/lib/users/application/preferences-authorization'
 import { getUserProfile, getUserSettings } from '@/lib/users/queries'
@@ -22,11 +23,20 @@ export const getCurrentUserProfileUseCase: OperationUseCase<
 export const getCurrentUserSettingsUseCase: OperationUseCase<
   typeof userAccountOperations.readSettings,
   Record<string, never>,
-  UserSettingsApi
+  CurrentUserSettingsApi
 > = {
   operation: userAccountOperations.readSettings,
   async execute({ principal }) {
     const userId = await authorizeAccountPreferences(principal, userAccountOperations.readSettings)
-    return getUserSettings(userId)
+    const [settings, telemetryWithheld] = await Promise.all([
+      getUserSettings(userId),
+      // permission-group-enforced: telemetry.browser — the browser collects only when this reads true
+      isCapabilityWithheldForUser(userId, 'telemetry.browser'),
+    ])
+    return {
+      ...settings,
+      telemetryEnabled: settings.telemetryEnabled && !telemetryWithheld,
+      telemetryManagedByOrganization: telemetryWithheld,
+    }
   },
 }

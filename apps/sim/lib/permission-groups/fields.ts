@@ -593,6 +593,13 @@ export const PERMISSION_GROUP_FIELDS = {
     default: 'none' as const,
     enforcement: 'request',
   },
+  disableBrowserTelemetry: booleanRestriction('capability', {
+    scope: 'organization',
+    id: 'disable-browser-telemetry',
+    label: 'Browser Telemetry',
+    category: 'Privacy',
+    hint: "Revoke browser telemetry. Members' browsers stop sending performance and error diagnostics to Sim.",
+  }),
 } satisfies Record<string, PermissionGroupField>
 
 export type PermissionGroupFields = typeof PERMISSION_GROUP_FIELDS
