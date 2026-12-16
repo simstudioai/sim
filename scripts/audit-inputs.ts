@@ -44,8 +44,16 @@ const AUDIT_SOURCE = /^bun run (scripts\/check-[\w-]+\.ts)(\s|$)/
 const SCRIPT_TEST = /^scripts\/.+\.test\.ts$/
 /** Prose: guidance, rules, and docs name files without running them. */
 const DOCUMENT = /\.(md|mdx|mdc)$|^\.(agents|claude|cursor)\//
-/** A TypeScript, shell, or YAML comment line: it can name a file but never runs or imports it. */
-const COMMENT = /^\s*(#|\/\/|\/\*|\*)/
+const SCRIPT_SOURCE = /\.[cm]?[jt]sx?$|\.jsonc?$/
+/**
+ * Whether a line is only a comment, which can name a file but never runs or imports it: `//`,
+ * a block comment line, or `#` outside JavaScript (where `#` starts a private field).
+ */
+function isComment(file: string, line: string): boolean {
+  return SCRIPT_SOURCE.test(file)
+    ? /^\s*(\/\/|\*|\/\*(?!.*\*\/\s*\S))/.test(line)
+    : /^\s*#/.test(line)
+}
 const PLANNER_VISIBLE = /^(\.github|scripts)\/|^[^/]+$|(^|\/)(package|turbo)\.json$/
 const CHECKS_WORKFLOW = '.github/workflows/checks.yml'
 const THIS_FILE = 'scripts/audit-inputs.ts'
@@ -171,7 +179,7 @@ function referencesIn(root: string, file: string, skip?: Set<number>): Set<strin
   readFileSync(join(root, file), 'utf8')
     .split('\n')
     .forEach((line, index) => {
-      if (COMMENT.test(line) || skip?.has(index)) return
+      if (isComment(file, line) || skip?.has(index)) return
       for (const word of mentions(line)) words.add(word)
     })
   return words
@@ -243,7 +251,7 @@ export function unseenReferences(root: string): string[] {
         hit !== '' &&
         !PLANNER_VISIBLE.test(file) &&
         !DOCUMENT.test(file) &&
-        !COMMENT.test(line) &&
+        !isComment(file, line) &&
         mentions(line).some((word) => paths.has(word))
       )
     })
