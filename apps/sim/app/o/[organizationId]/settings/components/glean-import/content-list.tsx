@@ -76,6 +76,7 @@ function SectionRow({
   const {
     found = 0,
     tickable = 0,
+    tickableSelected = 0,
     selected = 0,
     imported = 0,
     failed = 0,
@@ -83,7 +84,7 @@ function SectionRow({
   } = counts ?? {}
   const canChoose = blocked === null && found > 0
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
-  const isAll = selected >= tickable
+  const isAll = tickableSelected === tickable
   const canOpen = counts?.destination?.type === 'meeting' || Boolean(counts?.destination?.id)
 
   const describeCount = () => {

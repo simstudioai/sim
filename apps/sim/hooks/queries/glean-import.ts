@@ -222,12 +222,21 @@ function tickReport(
     ...report,
     sections: report.sections.map((section) => {
       const mode = body.sections?.find((change) => change.section === section.section)?.mode
-      if (mode)
-        return { ...section, mode, selected: mode === 'all_except_excluded' ? section.tickable : 0 }
+      const { found, tickable, tickableSelected } = section
+      if (mode === 'all_except_excluded') {
+        const selected = section.selected - tickableSelected + tickable
+        return { ...section, mode, selected, tickableSelected: tickable }
+      }
+      if (mode) return { ...section, mode, selected: 0, tickableSelected: 0 }
       if (section.section !== sectionOfItems || !body.items) return section
       const change = body.items.reduce((sum, { selected }) => sum + (selected ? 1 : -1), 0)
-      const selected = Math.min(section.found, Math.max(0, section.selected + change))
-      return { ...section, selected }
+      const within = (most: number, count: number) => Math.min(most, Math.max(0, count + change))
+      return {
+        ...section,
+        selected: within(found, section.selected),
+        /** Right for nearly every item. The reading after the save corrects the rest. */
+        tickableSelected: within(tickable, tickableSelected),
+      }
     }),
   }
 }
