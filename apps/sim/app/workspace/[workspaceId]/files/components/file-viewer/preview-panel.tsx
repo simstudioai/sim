@@ -493,9 +493,9 @@ const CsvPreview = memo(function CsvPreview({
   const parsed = useMemo(() => {
     if (!parse) return null
     try {
-      return { ...readCsvPreviewRecords(parse, content), error: null }
+      return { records: readCsvPreviewRecords(parse, content), error: null }
     } catch (err) {
-      return { records: [], truncated: false, error: toError(err).message }
+      return { records: [], error: toError(err).message }
     }
   }, [parse, content])
 
@@ -506,7 +506,6 @@ const CsvPreview = memo(function CsvPreview({
   return (
     <CsvGridPreview
       records={parsed.records}
-      truncated={parsed.truncated}
       workspaceId={workspaceId}
       file={file}
       readOnly={readOnly}

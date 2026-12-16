@@ -56,14 +56,14 @@ export function columnLabel(index: number): string {
  * Lays plain records, such as a parsed CSV, out as a sheet grid. Row 1 is
  * data, not a header, and the grid is as wide as the widest row, so a file
  * that opens with a title line keeps every column. Rows and columns past the
- * last value are not drawn.
+ * last value, or holding only spaces, are not drawn.
  */
 export function gridFromRecords(records: string[][]): SheetGridData & { columnTruncated: boolean } {
   let lastRow = -1
   let lastColumn = -1
   records.forEach((record, r) => {
     record.forEach((value, c) => {
-      if (value === '') return
+      if (value.trim() === '') return
       lastRow = r
       lastColumn = Math.max(lastColumn, c)
     })

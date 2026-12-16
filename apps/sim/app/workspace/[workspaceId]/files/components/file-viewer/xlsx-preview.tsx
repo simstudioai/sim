@@ -77,7 +77,7 @@ export const XlsxPreview = memo(function XlsxPreview({
 
     let cancelled = false
 
-    async function parseSheet() {
+    async function parseSheet(workbook: WorkBook) {
       try {
         const XLSX = await import('xlsx')
         const data = readXlsxPreviewData(XLSX, workbook.Sheets[sheetNames[activeSheet]])
@@ -91,7 +91,7 @@ export const XlsxPreview = memo(function XlsxPreview({
       }
     }
 
-    parseSheet()
+    parseSheet(workbook)
     return () => {
       cancelled = true
     }

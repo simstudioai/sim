@@ -1,7 +1,10 @@
 import { parse } from 'csv-parse/sync'
 import { describe, expect, it } from 'vitest'
 import { CSV_PREVIEW_MAX_ROWS } from '@/lib/api/contracts/workspace-file-table'
-import { readCsvPreviewRecords } from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-grid-preview'
+import {
+  csvPreviewGrid,
+  readCsvPreviewRecords,
+} from '@/app/workspace/[workspaceId]/files/components/file-viewer/csv-grid-preview'
 import {
   columnLabel,
   gridFromRecords,
@@ -9,8 +12,9 @@ import {
 } from '@/app/workspace/[workspaceId]/files/components/file-viewer/sheet-grid-data'
 
 function texts(csv: string): string[][] {
-  const { records } = readCsvPreviewRecords(parse, csv)
-  return gridFromRecords(records).rows.map((row) => row.cells.map((cell) => cell.text))
+  return csvPreviewGrid(readCsvPreviewRecords(parse, csv)).rows.map((row) =>
+    row.cells.map((cell) => cell.text)
+  )
 }
 
 describe('CSV preview grid', () => {
@@ -70,19 +74,30 @@ describe('CSV preview grid', () => {
     ])
   })
 
-  it('stops after the preview cap and flags the cut', () => {
+  it('shows the same row cap as the xlsx grid and flags the cut', () => {
     const lines = Array.from({ length: CSV_PREVIEW_MAX_ROWS + 5 }, (_, i) => `row${i}`)
 
-    const result = readCsvPreviewRecords(parse, `${lines.join('\n')}\n`)
+    const grid = csvPreviewGrid(readCsvPreviewRecords(parse, `${lines.join('\n')}\n`))
 
-    expect(result.records).toHaveLength(CSV_PREVIEW_MAX_ROWS + 1)
-    expect(result.truncated).toBe(true)
+    expect(grid.rows).toHaveLength(CSV_PREVIEW_MAX_ROWS)
+    expect(grid.rowTruncated).toBe(true)
   })
 
   it('shows a file exactly at the cap without flagging a cut', () => {
-    const lines = Array.from({ length: CSV_PREVIEW_MAX_ROWS + 1 }, (_, i) => `row${i}`)
+    const lines = Array.from({ length: CSV_PREVIEW_MAX_ROWS }, (_, i) => `row${i}`)
 
-    expect(readCsvPreviewRecords(parse, lines.join('\n')).truncated).toBe(false)
+    const grid = csvPreviewGrid(readCsvPreviewRecords(parse, lines.join('\n')))
+
+    expect(grid.rows).toHaveLength(CSV_PREVIEW_MAX_ROWS)
+    expect(grid.rowTruncated).toBe(false)
+  })
+
+  it('flags the cut when the source already stopped early', () => {
+    expect(csvPreviewGrid([['a']], true).rowTruncated).toBe(true)
+  })
+
+  it('keeps the spaces inside a quoted field', () => {
+    expect(texts('a,"  padded  "\n')).toEqual([['a', '  padded  ']])
   })
 
   it('caps the grid width and says so', () => {

@@ -33,7 +33,7 @@ export interface CsvPreviewSlice {
 }
 
 function cell(value: unknown): string {
-  return truncate(String(value ?? '').trim(), MAX_CELL_LENGTH)
+  return truncate(String(value ?? ''), MAX_CELL_LENGTH)
 }
 
 /** Running out of the byte or record-size budget ends the preview early instead of failing it. */
