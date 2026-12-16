@@ -18,6 +18,7 @@ import {
 import { encryptSecret } from '@/lib/core/security/encryption'
 import { validateUrlWithDNS } from '@/lib/core/security/input-validation.server'
 import { acquireAdvisoryXactLock, withLockTimeout } from '@/lib/db/advisory-locks'
+import type { DbTransaction } from '@/lib/db/types'
 import { organizationWebhookOperations } from '@/lib/organization-webhooks/application/operations'
 import {
   loadOrganizationWebhookEndpoint,
@@ -78,6 +79,28 @@ async function assertDeliverableUrl(url: string): Promise<void> {
   if (!result.isValid) throw new OrchestrationError('validation', result.error)
 }
 
+/** Serializes registering an organization's endpoints, for the cap and for deleting them all. */
+function lockOrganizationEndpointsTx(tx: DbTransaction, organizationId: string): Promise<void> {
+  return withLockTimeout(tx, ENDPOINT_LIMIT_LOCK_TIMEOUT_MS, () =>
+    acquireAdvisoryXactLock(tx, 'organization_webhooks', `organization-webhooks:${organizationId}`)
+  )
+}
+
+/**
+ * Deletes every endpoint of an organization that is about to be deleted, with their deliveries.
+ * Run it first in that transaction: with no endpoint left, nothing the rest of it does records an
+ * event, and the lock keeps a new endpoint from being registered until it commits.
+ */
+export async function deleteOrganizationWebhookEndpointsTx(
+  tx: DbTransaction,
+  organizationId: string
+): Promise<void> {
+  await lockOrganizationEndpointsTx(tx, organizationId)
+  await tx
+    .delete(organizationWebhookEndpoint)
+    .where(eq(organizationWebhookEndpoint.organizationId, organizationId))
+}
+
 export const listOrganizationWebhooks = defineAuthorizedOrganizationUseCase({
   operation: organizationWebhookOperations.list,
   async execute({ input }: { input: OrganizationInput }) {
@@ -116,13 +139,7 @@ export const createOrganizationWebhook = defineAuthorizedOrganizationUseCase({
     const secret = generateOrganizationWebhookSecret()
     const { encrypted } = await encryptSecret(secret)
     const row = await db.transaction(async (tx) => {
-      await withLockTimeout(tx, ENDPOINT_LIMIT_LOCK_TIMEOUT_MS, () =>
-        acquireAdvisoryXactLock(
-          tx,
-          'organization_webhooks',
-          `organization-webhooks:${input.organizationId}`
-        )
-      )
+      await lockOrganizationEndpointsTx(tx, input.organizationId)
       const [existing] = await tx
         .select({ total: count() })
         .from(organizationWebhookEndpoint)
@@ -185,7 +202,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
       const [updated] = await tx
         .update(organizationWebhookEndpoint)
         .set({
-          ...(urlChanged ? { url: input.url, failingSince: null } : {}),
+          ...(urlChanged ? { url: input.url, failingSince: null, lastFailureAt: null } : {}),
           ...(input.eventTypes !== undefined ? { eventTypes: input.eventTypes } : {}),
           ...(input.description !== undefined ? { description: input.description || null } : {}),
           ...(disabling ? { status: 'disabled', disabledReason: 'manual', disabledAt: now } : {}),
@@ -195,6 +212,7 @@ export const updateOrganizationWebhook = defineAuthorizedOrganizationUseCase({
                 disabledReason: null,
                 disabledAt: null,
                 failingSince: null,
+                lastFailureAt: null,
               }
             : {}),
           updatedAt: now,

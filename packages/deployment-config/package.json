@@ -50,6 +50,14 @@
     "./service-account-metadata": {
       "types": "./src/service-account-metadata.ts",
       "default": "./src/service-account-metadata.ts"
+    },
+    "./aws-region": {
+      "types": "./src/aws-region.ts",
+      "default": "./src/aws-region.ts"
+    },
+    "./speech-provider": {
+      "types": "./src/speech-provider.ts",
+      "default": "./src/speech-provider.ts"
     }
   },
   "scripts": {

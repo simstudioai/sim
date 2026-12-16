@@ -782,7 +782,13 @@ describe('organization workspace membership against PostgreSQL', () => {
           organizationId: f.orgId,
           userId: f.users.target,
           role: 'write',
-          actor: { kind: 'organization', organizationId: f.orgId },
+          mode: 'set',
+          actor: {
+            kind: 'organization_api_key',
+            organizationId: f.orgId,
+            keyId: generateId(),
+            keyName: 'Access automation',
+          },
           audit: {
             operation: workspaceMemberOperations.set,
             principal: {

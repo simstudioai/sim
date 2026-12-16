@@ -20,7 +20,7 @@ There are no PostgreSQL or in-memory fallbacks: each of these runs only on Redis
 | One-time passcodes | Email OTPs for deployed chats and public file shares |
 | Idempotency store | Deduplicates webhook deliveries and retried operations |
 | Execution progress markers | Event buffers and progress for running executions |
-| Distributed execution limits | Per-deployment concurrency and provider admission limits |
+| Distributed execution limits | Per-deployment concurrency and provider rate limits |
 | CLI pairing-code approval store | API-key login through pairing; OAuth login uses a separate path |
 | OAuth flow state | Short-lived state for in-progress OAuth, MCP OAuth, and Slack OAuth connections |
 | Pending webhook verifications | Challenge state while a provider verifies a newly registered webhook |

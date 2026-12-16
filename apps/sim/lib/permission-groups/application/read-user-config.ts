@@ -7,6 +7,11 @@ import {
 } from '@/lib/permission-groups/resolve.server'
 import { resolveActiveWorkspaceApplicationContext } from '@/lib/workspaces/application/context'
 import { isOrganizationAdminOrOwner } from '@/lib/workspaces/permissions/utils'
+import {
+  needsInvitationApproval,
+  readInvitationApproval,
+} from '@/ee/access-requests/lib/invitation-approval'
+import { isAccessRequestEnabled } from '@/ee/access-requests/lib/settings'
 
 export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
   operation: permissionGroupWorkspaceOperations.readUserConfig,
@@ -28,6 +33,11 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
         : null
 
     return {
+      invitationApproval: await readViewerInvitationApproval(
+        userId,
+        context.workspaceId,
+        resolved?.config?.invitationApproval === 'required'
+      ),
       permissionGroupId: resolved?.permissionGroupId ?? null,
       groupName: resolved?.groupName ?? null,
       config: resolved?.config ?? null,
@@ -37,3 +47,20 @@ export const readUserPermissionConfig = defineAuthorizedWorkspaceUseCase({
     }
   },
 })
+
+/**
+ * How invitation approval applies to the viewer's invitations here: `unavailable` when they need
+ * approval while their organization has access requests turned off, so every invitation of theirs
+ * would fail.
+ */
+async function readViewerInvitationApproval(
+  userId: string,
+  workspaceId: string,
+  groupAsksForApproval: boolean
+): Promise<'none' | 'required' | 'unavailable'> {
+  if (!groupAsksForApproval) return 'none'
+  const approval = await readInvitationApproval(userId, workspaceId)
+  if (!approval.organizationId || !approval.groupRequires) return 'none'
+  if (!needsInvitationApproval(approval)) return 'required'
+  return (await isAccessRequestEnabled(approval.organizationId)) ? 'required' : 'unavailable'
+}

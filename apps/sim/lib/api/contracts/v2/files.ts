@@ -138,6 +138,13 @@ export const v2FileSchema = z
       .string()
       .describe('ISO 8601 timestamp of the last content or metadata write.')
       .meta({ format: 'date-time', examples: ['2026-01-15T10:30:00Z'] }),
+    lastUsedAt: z
+      .string()
+      .nullable()
+      .describe(
+        'ISO 8601 timestamp when the file content was last returned to a person or an agent (an open, preview, download, read, or search match), updated at most once a day; null if not since tracking began. Set on list and metadata responses; other responses may return null.'
+      )
+      .meta({ format: 'date-time', examples: ['2026-01-20T14:05:00Z'] }),
     /** Non-null only for a file `DELETE` archived; see `scope` on the list. */
     deletedAt: z
       .string()

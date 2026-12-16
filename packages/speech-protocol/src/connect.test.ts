@@ -1,0 +1,429 @@
+import { EventStreamCodec } from '@smithy/core/event-streams'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { connectSpeech } from './connect'
+import type { SpeechSegment, SpeechSession, SpeechSessionEvents } from './types'
+
+const encoder = new TextEncoder()
+const decoder = new TextDecoder()
+const codec = new EventStreamCodec(
+  (bytes) => decoder.decode(bytes),
+  (text) => encoder.encode(text)
+)
+
+/** A WebSocket that records what is sent and lets the test answer, with no network. */
+class FakeSocket {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSED = 3
+  static instances: FakeSocket[] = []
+  readyState = FakeSocket.CONNECTING
+  bufferedAmount = 0
+  binaryType = 'blob'
+  sent: unknown[] = []
+  onopen: (() => void) | null = null
+  onclose: (() => void) | null = null
+  onmessage: ((event: { data: unknown }) => void) | null = null
+
+  constructor(
+    readonly url: string,
+    readonly protocols?: string[]
+  ) {
+    FakeSocket.instances.push(this)
+  }
+
+  send(data: unknown) {
+    this.sent.push(data)
+  }
+  close() {
+    this.readyState = FakeSocket.CLOSED
+  }
+  open() {
+    this.readyState = FakeSocket.OPEN
+    this.onopen?.()
+  }
+  answer(data: unknown) {
+    this.onmessage?.({ data })
+  }
+  json(message: Record<string, unknown>) {
+    this.answer(JSON.stringify(message))
+  }
+  drop() {
+    this.readyState = FakeSocket.CLOSED
+    this.onclose?.()
+  }
+}
+
+interface Heard {
+  ready: number
+  partials: string[]
+  segments: SpeechSegment[]
+  speakers: [number, string][]
+  closed: number
+}
+
+function listen(): { heard: Heard; events: SpeechSessionEvents } {
+  const heard: Heard = { ready: 0, partials: [], segments: [], speakers: [], closed: 0 }
+  return {
+    heard,
+    events: {
+      onReady: () => void heard.ready++,
+      onPartial: (text) => void heard.partials.push(text),
+      onSegment: (segment) => void heard.segments.push(segment),
+      onSpeaker: (index, speaker) => void heard.speakers.push([index, speaker]),
+      onSpeakersMerged: () => {},
+      onClosed: () => void heard.closed++,
+    },
+  }
+}
+
+function open(session: SpeechSession) {
+  const { heard, events } = listen()
+  const connection = connectSpeech(session, events)
+  const socket = FakeSocket.instances.at(-1)
+  if (!socket) throw new Error('No socket was opened')
+  return { heard, connection, socket }
+}
+
+let nowMs: number
+
+beforeEach(() => {
+  FakeSocket.instances = []
+  vi.stubGlobal('WebSocket', FakeSocket)
+  nowMs = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => nowMs)
+})
+
+const LOUD = new Int16Array(1_600).fill(5_000)
+const QUIET = new Int16Array(1_600)
+
+/** Sends a chunk a second for `seconds`, as a recorder does, letting time pass. */
+function speakFor(
+  connection: { sendAudio(samples: Int16Array): void },
+  seconds: number,
+  chunk = LOUD
+) {
+  for (let i = 0; i < seconds; i += 1) {
+    connection.sendAudio(chunk)
+    nowMs += 1_000
+  }
+}
+
+describe('OpenAI Realtime transcription', () => {
+  const session: SpeechSession = {
+    protocol: 'openai-realtime',
+    url: 'wss://api.openai.com/v1/realtime?intent=transcription',
+    subprotocols: ['realtime', 'openai-insecure-api-key.ek_secret'],
+    sampleRate: 24_000,
+    maxDurationMs: 900_000,
+  }
+
+  it('authenticates with the subprotocols Sim gave and sends 24 kHz sound', () => {
+    const { connection, socket } = open(session)
+    expect(socket.protocols).toEqual(session.subprotocols)
+    socket.open()
+    connection.sendAudio(new Int16Array(1_600))
+    const [append] = socket.sent.map((data) => JSON.parse(String(data)))
+    expect(append.type).toBe('input_audio_buffer.append')
+    // 100 ms at 24 kHz, less the one sample that waits for the next chunk.
+    expect(Buffer.from(append.audio, 'base64').length).toBe(2 * 2_399)
+  })
+
+  it('reports a turn as it is heard and once it completes', () => {
+    const { heard, socket } = open(session)
+    socket.open()
+    socket.json({ type: 'session.created', session: { type: 'transcription' } })
+    socket.json({
+      type: 'conversation.item.input_audio_transcription.delta',
+      item_id: 'a',
+      delta: 'Hel',
+    })
+    socket.json({
+      type: 'conversation.item.input_audio_transcription.delta',
+      item_id: 'a',
+      delta: 'lo there',
+    })
+    socket.json({
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: 'a',
+      transcript: ' Hello there. ',
+    })
+    expect(heard.ready).toBe(1)
+    expect(heard.partials).toEqual(['Hel', 'Hello there'])
+    expect(heard.segments).toEqual([{ text: 'Hello there.', words: null, index: null }])
+  })
+
+  it('ends a failed turn empty, and closes on an error that is not about an empty commit', () => {
+    const { heard, connection, socket } = open(session)
+    socket.open()
+    connection.flush()
+    expect(JSON.parse(String(socket.sent[0]))).toEqual({ type: 'input_audio_buffer.commit' })
+    socket.json({ type: 'error', error: { code: 'input_audio_buffer_commit_empty' } })
+    socket.json({ type: 'conversation.item.input_audio_transcription.failed', item_id: 'b' })
+    expect(heard.closed).toBe(0)
+    expect(heard.segments).toEqual([{ text: '', words: null, index: null }])
+    socket.json({ type: 'error', error: { code: 'session_expired' } })
+    expect(heard.closed).toBe(1)
+  })
+
+  it('reports turns in the order they were spoken, whichever transcript comes first', () => {
+    const { heard, connection, socket } = open(session)
+    socket.open()
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'a', previous_item_id: null })
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'c', previous_item_id: 'a' })
+    // Committed late, but spoken between the two.
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'b', previous_item_id: 'a' })
+    const done = (item_id: string, transcript: string) =>
+      socket.json({
+        type: 'conversation.item.input_audio_transcription.completed',
+        item_id,
+        transcript,
+      })
+    done('c', 'Third.')
+    done('b', 'Second.')
+    expect(heard.segments).toEqual([])
+    done('a', 'First.')
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'd', previous_item_id: 'c' })
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'e', previous_item_id: 'd' })
+    done('e', 'Fifth.')
+    connection.close()
+    expect(heard.segments.map(({ text }) => text)).toEqual([
+      'First.',
+      'Second.',
+      'Third.',
+      'Fifth.',
+    ])
+  })
+
+  it('asks a session that sound goes to for an answer, and counts until any comes', () => {
+    const { connection, socket } = open(session)
+    socket.open()
+    const probes = () =>
+      socket.sent.filter((data) => JSON.parse(String(data)).type === 'session.update')
+    connection.sendAudio(LOUD)
+    expect(JSON.parse(String(probes()[0]))).toEqual({
+      type: 'session.update',
+      event_id: 'sim-liveness',
+      session: { type: 'transcription' },
+    })
+    // A long, healthy turn: each probe is answered, so nothing goes unanswered for long.
+    for (let second = 0; second < 30; second += 1) {
+      nowMs += 1_000
+      connection.sendAudio(LOUD)
+      if (second % 3 === 0) socket.json({ type: 'session.updated', session: {} })
+      expect(connection.unansweredMs).toBeLessThanOrEqual(3_000)
+    }
+    // A dead socket answers nothing, so the wait grows past any limit.
+    speakFor(connection, 12)
+    expect(connection.unansweredMs).toBeGreaterThanOrEqual(10_000)
+    expect(probes().length).toBeLessThan(15)
+  })
+
+  it('keeps a session whose answer to the probe is an error about it', () => {
+    const { heard, connection, socket } = open(session)
+    socket.open()
+    connection.sendAudio(LOUD)
+    socket.json({ type: 'error', error: { code: 'invalid_value', event_id: 'sim-liveness' } })
+    expect(heard.closed).toBe(0)
+    expect(connection.unansweredMs).toBe(0)
+  })
+
+  it('places each turn in the sound by where OpenAI heard it begin and end', () => {
+    const { heard, socket } = open(session)
+    socket.open()
+    socket.json({ type: 'input_audio_buffer.speech_started', item_id: 'a', audio_start_ms: 1_200 })
+    socket.json({ type: 'input_audio_buffer.speech_stopped', item_id: 'a', audio_end_ms: 3_400 })
+    socket.json({ type: 'input_audio_buffer.committed', item_id: 'a', previous_item_id: null })
+    socket.json({
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: 'a',
+      transcript: 'Hello.',
+    })
+    expect(heard.segments).toEqual([
+      { text: 'Hello.', words: null, index: null, startMs: 1_200, endMs: 3_400 },
+    ])
+  })
+
+  it.each([
+    { caller: 'replays unsettled sound', replaysUnsettled: true, expected: ['closed'] },
+    { caller: 'cannot replay', replaysUnsettled: false, expected: ['Second.', 'closed'] },
+  ])(
+    'on failing, holds a turn finished behind a missing one only for a caller that $caller',
+    ({ replaysUnsettled, expected }) => {
+      const order: string[] = []
+      connectSpeech(session, {
+        replaysUnsettled,
+        onReady: () => {},
+        onPartial: () => {},
+        onSegment: ({ text }) => void order.push(text),
+        onClosed: () => void order.push('closed'),
+      })
+      const socket = FakeSocket.instances.at(-1)
+      if (!socket) throw new Error('No socket was opened')
+      socket.open()
+      socket.json({ type: 'input_audio_buffer.committed', item_id: 'a', previous_item_id: null })
+      socket.json({ type: 'input_audio_buffer.committed', item_id: 'b', previous_item_id: 'a' })
+      socket.json({
+        type: 'conversation.item.input_audio_transcription.completed',
+        item_id: 'b',
+        transcript: 'Second.',
+      })
+      socket.drop()
+      expect(order).toEqual(expected)
+    }
+  )
+})
+
+describe('Amazon Transcribe streaming', () => {
+  const session: SpeechSession = {
+    protocol: 'aws-transcribe',
+    url: 'wss://transcribestreaming.us-gov-west-1.amazonaws.com:8443/stream-transcription-websocket?X-Amz-Signature=x',
+    sampleRate: 16_000,
+    maxDurationMs: 900_000,
+  }
+
+  function transcriptEvent(results: unknown[]): ArrayBuffer {
+    const bytes = codec.encode({
+      headers: {
+        ':content-type': { type: 'string', value: 'application/json' },
+        ':event-type': { type: 'string', value: 'TranscriptEvent' },
+        ':message-type': { type: 'string', value: 'event' },
+      },
+      body: encoder.encode(JSON.stringify({ Transcript: { Results: results } })),
+    })
+    return bytes.slice().buffer
+  }
+
+  it('is ready once connected, and sends sound as audio events', () => {
+    const { heard, connection, socket } = open(session)
+    expect(socket.binaryType).toBe('arraybuffer')
+    socket.open()
+    expect(heard.ready).toBe(1)
+    connection.sendAudio(Int16Array.from([1, -1]))
+    connection.sendAudio(new Int16Array(0))
+    expect(socket.sent).toHaveLength(1)
+    const message = codec.decode(socket.sent[0] as Uint8Array)
+    expect(message.headers[':event-type']).toEqual({ type: 'string', value: 'AudioEvent' })
+    expect(Array.from(message.body)).toEqual([1, 0, 255, 255])
+  })
+
+  it('reports partial results, then a final one with its words and main speaker', () => {
+    const { heard, socket } = open(session)
+    socket.open()
+    socket.answer(
+      transcriptEvent([{ IsPartial: true, Alternatives: [{ Transcript: 'Hi the', Items: [] }] }])
+    )
+    socket.answer(
+      transcriptEvent([
+        {
+          IsPartial: false,
+          Alternatives: [
+            {
+              Transcript: 'Hi there.',
+              Items: [
+                {
+                  Content: 'Hi',
+                  Type: 'pronunciation',
+                  StartTime: 1.5,
+                  EndTime: 1.75,
+                  Speaker: '1',
+                },
+                {
+                  Content: 'there',
+                  Type: 'pronunciation',
+                  StartTime: 1.75,
+                  EndTime: 2,
+                  Speaker: '1',
+                },
+                { Content: '.', Type: 'punctuation', StartTime: 2, EndTime: 2 },
+              ],
+            },
+          ],
+        },
+      ])
+    )
+    expect(heard.partials).toEqual(['Hi the'])
+    expect(heard.segments).toEqual([
+      {
+        text: 'Hi there.',
+        index: 0,
+        words: [
+          { text: 'Hi', startMs: 1_500, endMs: 1_750, spoken: true },
+          { text: ' ', startMs: 1_750, endMs: 1_750, spoken: false },
+          { text: 'there', startMs: 1_750, endMs: 2_000, spoken: true },
+          { text: '.', startMs: 2_000, endMs: 2_000, spoken: false },
+        ],
+      },
+    ])
+    expect(heard.speakers).toEqual([[0, 'speaker_1']])
+  })
+
+  it('ends the stream to settle it, and takes the close that follows as the end', () => {
+    const { heard, connection, socket } = open(session)
+    socket.open()
+    connection.flush()
+    expect(socket.sent).toHaveLength(0)
+    connection.end()
+    const end = codec.decode(socket.sent[0] as Uint8Array)
+    expect(end.headers[':event-type']).toEqual({ type: 'string', value: 'AudioEvent' })
+    expect(end.body).toHaveLength(0)
+    connection.sendAudio(LOUD)
+    expect(socket.sent).toHaveLength(1)
+    socket.answer(
+      transcriptEvent([
+        { IsPartial: false, Alternatives: [{ Transcript: 'Last words.', Items: [] }] },
+      ])
+    )
+    socket.drop()
+    expect(heard.closed).toBe(0)
+    expect(heard.segments.map(({ text }) => text)).toEqual(['Last words.', ''])
+  })
+
+  it('counts speech left unanswered until Transcribe says anything', () => {
+    const { connection, socket } = open(session)
+    socket.open()
+    speakFor(connection, 12, QUIET)
+    expect(connection.unansweredMs).toBe(0)
+    speakFor(connection, 11)
+    expect(connection.unansweredMs).toBe(11_000)
+    socket.answer(transcriptEvent([]))
+    expect(connection.unansweredMs).toBe(0)
+  })
+
+  it('closes on an exception', () => {
+    const { heard, socket } = open(session)
+    socket.open()
+    const exception = codec.encode({
+      headers: {
+        ':content-type': { type: 'string', value: 'application/json' },
+        ':exception-type': { type: 'string', value: 'LimitExceededException' },
+        ':message-type': { type: 'string', value: 'exception' },
+      },
+      body: encoder.encode('{"Message":"Too many streams"}'),
+    })
+    socket.answer(exception.slice().buffer)
+    expect(heard.closed).toBe(1)
+  })
+})
+
+describe('ElevenLabs realtime', () => {
+  it('sends sound as JSON chunks at 16 kHz and commits with an empty one', () => {
+    const { connection, socket } = open({
+      protocol: 'elevenlabs-realtime',
+      url: 'wss://api.elevenlabs.io/v1/speech-to-text/realtime?token=t',
+      sampleRate: 16_000,
+      maxDurationMs: 900_000,
+    })
+    socket.open()
+    connection.sendAudio(Int16Array.from([1, 2]))
+    connection.end()
+    expect(socket.sent.map((data) => JSON.parse(String(data)))).toEqual([
+      {
+        message_type: 'input_audio_chunk',
+        audio_base_64: 'AQACAA==',
+        sample_rate: 16_000,
+        commit: false,
+      },
+      { message_type: 'input_audio_chunk', audio_base_64: '', sample_rate: 16_000, commit: true },
+    ])
+  })
+})

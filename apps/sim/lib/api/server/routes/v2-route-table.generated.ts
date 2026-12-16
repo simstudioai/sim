@@ -531,6 +531,10 @@ export const V2_ROUTES: readonly V2RouteEntry[] = [
       ),
   },
   {
+    pattern: '/api/v2/organizations/{organizationId}/usage-limits/default',
+    load: () => import('@/app/api/v2/organizations/[organizationId]/usage-limits/default/route'),
+  },
+  {
     pattern: '/api/v2/organizations/{organizationId}/usage/breakdown',
     load: () => import('@/app/api/v2/organizations/[organizationId]/usage/breakdown/route'),
   },

@@ -153,6 +153,7 @@ export const env = createEnv({
     ENCRYPTION_KEY:                        z.string().regex(/^[0-9a-f]{64}$/i),    // Key for encrypting sensitive data: 64 hex characters (openssl rand -hex 32)
     API_ENCRYPTION_KEY:                    z.string().regex(/^[0-9a-f]{64}$/i).optional(), // Dedicated key for encrypting API keys: 64 hex characters (optional for OSS)
     ENCRYPT_ACCOUNT_TOKENS:                z.boolean().optional(),                 // Opt-out: OAuth access/refresh tokens are sealed on write (read by @sim/db) and backfilled by migrate whenever ENCRYPTION_KEY is 64 hex characters; false or 0 writes plaintext. Sealed tokens need v0.9.33+ on every process that reads them
+    ENCRYPT_WORKFLOW_SECRETS:              z.boolean().optional(),                 // Opt-in for this release: true seals secrets typed into workflow fields and webhook configs on write (read by @sim/db). Reads open sealed values regardless; every app, realtime and background process must run a release that reads them first
     INTERNAL_API_SECRET:                   z.string().min(32),                     // Secret for internal API authentication
     INTERNAL_JWT_SECRET:                   z.string().min(32).optional(),          // Dedicated signing key for internal JWTs (falls back to INTERNAL_API_SECRET); separating limits blast radius if one leaks
     WORKLOAD_IDENTITY_SIGNING_KEY:         z.string().min(1).optional(),           // PKCS#8 PEM RSA private key that signs Sim workload-identity (OIDC) tokens for keyless AWS/cloud credentials; unset disables the OIDC credential mode
@@ -299,6 +300,10 @@ export const env = createEnv({
     COHERE_API_KEY_2:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     COHERE_API_KEY_3:                      z.string().min(1).optional(),           // Additional Cohere API key for load balancing
     ELEVENLABS_API_KEY:                    z.string().min(1).optional(),           // ElevenLabs API key for workspace speech-to-text
+    SPEECH_TO_TEXT_PROVIDER:               z.string().optional(),                  // Live speech-to-text (dictation, meeting notes): elevenlabs, openai, aws-transcribe; unset: ElevenLabs when its key is set. An unknown value turns it off with a warning
+    OPENAI_SPEECH_TO_TEXT_MODEL:           z.string().min(1).optional(),           // OpenAI realtime transcription model: gpt-4o-mini-transcribe (default), gpt-4o-mini-transcribe-2025-12-15, gpt-4o-transcribe
+    AWS_TRANSCRIBE_REGION:                 z.string().min(1).optional(),           // Amazon Transcribe streaming Region, GovCloud included (default: the Bedrock Region)
+    AWS_TRANSCRIBE_LANGUAGE_CODE:          z.string().min(1).optional(),           // Amazon Transcribe streaming language code (default en-US)
     SERPER_API_KEY:                        z.string().min(1).optional(),           // Serper API key for online search
     EXA_API_KEY:                           z.string().min(1).optional(),           // Exa AI API key for enhanced online search
     BLACKLISTED_PROVIDERS:                 z.string().optional(),                  // Comma-separated provider IDs to hide (e.g., "openai,anthropic")

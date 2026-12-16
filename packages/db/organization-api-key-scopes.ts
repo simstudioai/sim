@@ -8,6 +8,7 @@ export const ORGANIZATION_API_KEY_SCOPES = [
   'workspaces:create',
   'workspace-members:write',
   'usage:read',
+  'usage-limits:write',
   'access-requests:create',
   'access-requests:review',
   'webhooks:manage',

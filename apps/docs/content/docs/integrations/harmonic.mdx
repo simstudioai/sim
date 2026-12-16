@@ -14,19 +14,19 @@ import { ReferenceDetails } from "@/components/ui/reference-details"
 
 ## Authentication
 
-This integration uses a reusable Harmonic **team API key** connection. It does not use delegated OAuth. You need an existing Harmonic workspace with API access; ask your Harmonic workspace administrator or [Harmonic support](mailto:support@harmonic.ai) for the team key, then create a Harmonic connection from the block's **Harmonic Account** field. Sim validates and stores the key once, then sends it only in Harmonic's `apikey` request header. The same connection can be reused across Harmonic blocks and replaced or revoked from the credentials settings.
+This integration uses a reusable Harmonic **team API key** credential, not OAuth. You need an existing Harmonic workspace with API access; ask your Harmonic workspace administrator or [Harmonic support](mailto:support@harmonic.ai) for the team key, then add it as a Harmonic credential from the block's **Harmonic Account** field. Sim checks the key when you save it. The same credential can be reused across Harmonic blocks and replaced or revoked from the credentials settings.
 
 ## Working with people data
 
-- **Scout search:** **Search People with Scout** uses an integration-owned schema so every successful request returns the same normalized contact fields. Scout task errors, timeouts, interruptions, and malformed structured results stop the workflow instead of returning an ambiguous partial result.
+- **Scout search:** **Search People with Scout** returns the same contact fields for every successful request. Scout task errors, timeouts, interruptions, and malformed structured results stop the workflow instead of returning an ambiguous partial result.
 - **Saved searches:** A team API key can read only saved searches shared with the team. Make a private people search shared in the Harmonic console, then choose it with the basic selector. Advanced mode accepts a numeric saved-search ID or full URN when a search is not shown. Follow `pageInfo.nextCursor` while `pageInfo.hasNext` is true.
-- **URN-only rows:** Saved-search pages may contain person URNs without full profiles. Pass `personUrns` to **Batch Get People** to hydrate them into the common contact shape. **Get Company Employees** returns URNs the same way, so account-based sourcing chains through the same step.
+- **URN-only rows:** Saved-search pages may contain person URNs without full profiles. Pass `personUrns` to **Batch Get People** to fetch their full profiles in the common contact shape. **Get Company Employees** returns URNs the same way, so account-based sourcing chains through the same step.
 - **Starting from an identifier:** **Enrich Person** turns a LinkedIn profile URL or an email address into a contact. When Harmonic has no record yet it returns an error naming the enrichment it just scheduled; poll that URN with **Get Enrichment Status** and read the person once it completes.
 - **Net-new monitoring:** **Get People Saved Search Net-New Results** returns only people who newly matched, which avoids reprocessing the whole result set on every poll. It requires a saved search you have subscribed to in the Harmonic console — there is no API to subscribe. Acknowledge what you processed with **Clear People Saved Search Net-New Results** so the next poll starts clean.
 - **Email enrichment:** **Submit Email Enrichment Job** queues up to 5,000 people from either person URNs or LinkedIn URLs (one list or the other, never both). Poll **Get Email Enrichment Job** until `isTerminal` is true; the per-person rows carry a status but never an address, so pass `succeededPersonUrns` to **Batch Get People** to read the resolved emails. Check **Get Email Enrichment Usage** first to avoid exhausting the monthly quota.
 - **Downstream workflows:** Pass `contacts` directly into Sim tables, scoring or approval steps, and other integrations such as a CRM. Every contact-producing action uses the same camelCase output shape. A nullable array means Harmonic did not return that collection for the record; an empty array means Harmonic returned the collection with no values.
-- **Large batches:** Batch Get People accepts at most 500 combined IDs and URNs and requests only the fields used by the normalized contact output. Exceptionally large profiles can still exceed Sim's response limit; retry with smaller batches if that occurs.
-- **Workspace and list APIs:** This first version intentionally omits Harmonic's retiring V1 workspace and people-list endpoints. Harmonic says those APIs stop serving traffic on November 5, 2026 and already fail after a workspace completes its V2 migration. Confirm that deadline for your workspace with Harmonic. See its [Workspace API migration guide](https://console.harmonic.ai/docs/api-reference/workspace/migration) for the V2 GraphQL replacement.
+- **Large batches:** Batch Get People accepts at most 500 combined IDs and URNs. A response over 10 MiB fails; retry with a smaller batch.
+- **Workspace and list APIs:** This integration does not include Harmonic's V1 workspace and people-list endpoints, which Harmonic is retiring. Harmonic says those APIs stop serving traffic on November 5, 2026 and already fail after a workspace completes its V2 migration. Confirm that deadline for your workspace with Harmonic. See its [Workspace API migration guide](https://console.harmonic.ai/docs/api-reference/workspace/migration) for the V2 GraphQL replacement.
 
 Harmonic recommends no more than 100 saved-search results per page. Its general API limit is 10 requests per second, while [Scout task creation](https://support.harmonic.ai/en/articles/15058239-scout-via-api) is limited to 10 requests per minute and 100 per hour. Endpoint and field availability can also depend on your Harmonic subscription.
 
@@ -214,7 +214,7 @@ Fetch full Harmonic person profiles for up to 500 combined numeric IDs and perso
 
 ### Harmonic Get Company Employees
 
-List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to hydrate contacts.
+List person URNs for a company, filtered by role group and employment status. Pair with Batch Get People to fetch full contacts.
 
 <ReferenceDetails>
 

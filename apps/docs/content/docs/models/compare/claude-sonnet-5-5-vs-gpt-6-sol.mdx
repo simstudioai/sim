@@ -44,6 +44,6 @@ Their context windows are about the same size: 1M versus 1.05M tokens. Both can 
 
 Claude Sonnet 5.5 and GPT-6 Sol cost about the same: 1,000 agent calls with 10k input and 1k output tokens each cost $30 and $30 at standard rates. Claude Sonnet 5.5 charges $2 input and $10 output per 1M tokens; GPT-6 Sol charges $2 and $10. Their context windows are about the same size: 1M versus 1.05M tokens. Both can generate up to 128k output tokens per response. Only Claude Sonnet 5.5 supports native structured outputs in Sim.
 
-### Can I use Claude Sonnet 5.5 and GPT-6 Sol in the same Sim agent?
+### Can I use Claude Sonnet 5.5 and GPT-6 Sol in the same Sim workflow?
 
-Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One agent can run Claude Sonnet 5.5 on high-volume steps and GPT-6 Sol on the steps that need it, and switching a block's model does not change the rest of the agent.
+Yes. Both models are available in the Sim Agent block, and each Agent block selects its own model. One workflow can run Claude Sonnet 5.5 on high-volume steps and GPT-6 Sol on the steps that need it, and switching a block's model does not change the rest of the workflow.

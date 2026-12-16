@@ -18,7 +18,7 @@ export const billingUsageMonitorMockFns = {
   mockCheckBillingBlocked: vi.fn(),
   mockCheckBillingEntityBlocked: vi.fn(),
   mockCheckServerSideUsageLimits: vi.fn(),
-  mockCheckOrganizationMemberUsageLimit: vi.fn(),
+  mockCheckActorUsageCaps: vi.fn(),
   mockCheckActorUsageLimits: vi.fn(),
 }
 
@@ -35,7 +35,6 @@ export const billingUsageMonitorMock = {
   checkBillingBlocked: billingUsageMonitorMockFns.mockCheckBillingBlocked,
   checkBillingEntityBlocked: billingUsageMonitorMockFns.mockCheckBillingEntityBlocked,
   checkServerSideUsageLimits: billingUsageMonitorMockFns.mockCheckServerSideUsageLimits,
-  checkOrganizationMemberUsageLimit:
-    billingUsageMonitorMockFns.mockCheckOrganizationMemberUsageLimit,
+  checkActorUsageCaps: billingUsageMonitorMockFns.mockCheckActorUsageCaps,
   checkActorUsageLimits: billingUsageMonitorMockFns.mockCheckActorUsageLimits,
 }

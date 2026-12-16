@@ -1,3 +1,4 @@
+import type { ContentUseDeclaration } from '@/lib/content-use/declaration'
 import type { HostedKeyRateLimitConfig } from '@/lib/core/rate-limiter'
 import type { HttpRedirectPolicy } from '@/lib/core/security/http-redirect-policy'
 import type { PrivateSecretProvenanceSelection } from '@/lib/execution/model-input-provenance'
@@ -268,6 +269,11 @@ export interface ToolConfig<P = any, R = any> {
   description: string
   version: string
   effect: ToolEffect
+  /**
+   * Whether the tool returns knowledge base document or workspace file content and records it as
+   * used. Required on every `knowledge_*` and `file_*` tool (`check:content-use`).
+   */
+  contentUse?: ContentUseDeclaration
 
   // Parameter schema - what this tool accepts
   params: Record<

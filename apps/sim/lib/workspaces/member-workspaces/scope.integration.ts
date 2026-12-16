@@ -47,11 +47,18 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
   const [staleVisitId, freshVisitId, unvisitedId] = memberWorkspaceIds
   const foreignOrganizationId = generateId()
   const foreignWorkspaceId = generateId()
-  const workspaceIds = [teamWorkspaceId, ...memberWorkspaceIds, foreignWorkspaceId]
+  const departedId = generateId()
+  const retiredWorkspaceId = generateId()
+  const workspaceIds = [
+    teamWorkspaceId,
+    ...memberWorkspaceIds,
+    foreignWorkspaceId,
+    retiredWorkspaceId,
+  ]
 
   beforeAll(async () => {
     rt = await loadRuntime()
-    const { db, schema, sql } = rt
+    const { db, schema, eq, sql } = rt
     await db.insert(schema.user).values(
       [adminId, ...memberIds].map((id, index) => ({
         id,
@@ -133,6 +140,33 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
       entityId: foreignWorkspaceId,
       permissionType: 'admin' as const,
     })
+    /**
+     * A departed member's retired workspace, anchored to the admin, whose account was then
+     * deleted: the foreign key clears `member_user_id` and `retired_at` stays set.
+     */
+    await db.insert(schema.user).values({
+      id: departedId,
+      name: 'Departed',
+      email: `${departedId}@admin-workspace-lists.test`,
+      emailVerified: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    })
+    await db
+      .insert(schema.project)
+      .values({ id: retiredWorkspaceId, name: 'Lists', ownerId: adminId, organizationId })
+    await db.insert(schema.workspace).values({
+      id: retiredWorkspaceId,
+      name: 'Retired workspace',
+      ownerId: adminId,
+      memberUserId: departedId,
+      retiredAt: new Date(),
+      projectId: retiredWorkspaceId,
+      organizationId,
+      billedAccountUserId: adminId,
+      workspaceMode: 'organization' as const,
+    })
+    await db.delete(schema.user).where(eq(schema.user.id, departedId))
     await db.insert(schema.workspaceVisit).values([
       { userId: adminId, workspaceId: staleVisitId, visitedAt: sql`now() - interval '31 days'` },
       { userId: adminId, workspaceId: freshVisitId },
@@ -168,6 +202,10 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     return workspaces
   }
 
+  async function copilotIds() {
+    return (await inventory(adminId)).map((workspace) => workspace.id)
+  }
+
   it('drops a member workspace last opened over 30 days ago and lists it again once opened', async () => {
     const listed = await switcherIds()
     expect(listed).toEqual(expect.arrayContaining([teamWorkspaceId, freshVisitId]))
@@ -188,6 +226,33 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
 
     await rt.recordWorkspaceVisitRecord(adminId, staleVisitId)
     expect(await switcherIds()).toContain(staleVisitId)
+  })
+
+  it('lists a retired workspace whose member account was deleted only once pinned or opened', async () => {
+    const [retired] = await rt.db
+      .select({ memberUserId: rt.schema.workspace.memberUserId })
+      .from(rt.schema.workspace)
+      .where(rt.eq(rt.schema.workspace.id, retiredWorkspaceId))
+    expect(retired).toEqual({ memberUserId: null })
+    expect(await switcherIds()).not.toContain(retiredWorkspaceId)
+    expect(await copilotIds()).not.toContain(retiredWorkspaceId)
+
+    const pinId = generateId()
+    await rt.db.insert(rt.schema.pinnedItem).values({
+      id: pinId,
+      userId: adminId,
+      workspaceId: retiredWorkspaceId,
+      resourceType: 'workspace',
+      resourceId: retiredWorkspaceId,
+    })
+    expect(await switcherIds()).toContain(retiredWorkspaceId)
+    expect(await copilotIds()).toContain(retiredWorkspaceId)
+    await rt.db.delete(rt.schema.pinnedItem).where(rt.eq(rt.schema.pinnedItem.id, pinId))
+    expect(await switcherIds()).not.toContain(retiredWorkspaceId)
+
+    await rt.recordWorkspaceVisitRecord(adminId, retiredWorkspaceId)
+    expect(await switcherIds()).toContain(retiredWorkspaceId)
+    expect(await copilotIds()).toContain(retiredWorkspaceId)
   })
 
   it("gives Copilot the admin's listed set by default and any member workspace by search", async () => {

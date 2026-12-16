@@ -106,9 +106,9 @@ Deploying and changing the live version require workspace Admin permission. Draf
 | Task | How |
 | --- | --- |
 | Add, edit, or delete a workflow variable | Workflow More actions menu → **Variables**. Click **+** to add, edit **Name**, **Type**, and **Value**, or use the variable's delete control. |
-| Add an environment variable | **Settings → Workspace → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
+| Add a secret | **Settings → Secrets**. Enter a name and value in a workspace or personal row, then **Save**. See [Variables](/workflows/variables) for scope and overrides. |
 | Reference a workflow variable | Use `<variable.name>` in a block input. |
-| Reference an environment variable | Use `{{ENV_VAR}}` in a block input. |
+| Reference a secret | Use `{{KEY}}` in a block input. |
 
 ## Related docs
 

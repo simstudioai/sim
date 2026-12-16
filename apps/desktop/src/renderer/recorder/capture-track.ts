@@ -1,7 +1,7 @@
 import type { DesktopMeetingTrack } from '@sim/desktop-bridge'
+import { connectSpeech } from '@sim/speech-protocol'
 import { type AudioSource, openAudioSource } from '@/renderer/recorder/audio-source'
 import { ChunkPlacer } from '@/renderer/recorder/audio-timeline'
-import { connectSpeech } from '@/renderer/recorder/speech-session'
 import { SpeechTrack } from '@/renderer/recorder/speech-track'
 import { type CapturePageApi, MEETING_SAMPLE_RATE } from '@/shared/meeting-capture'
 import type { MeetingClock } from '@/shared/meeting-clock'

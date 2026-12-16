@@ -1,8 +1,12 @@
 import { globSync, readFileSync } from 'node:fs'
 import path from 'path'
 import react from '@vitejs/plugin-react'
-import { defineConfig, mergeConfig } from 'vitest/config'
-import sharedConfig, { integrationTestConfig } from '../../vitest.shared'
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config'
+import sharedConfig, {
+  durationBalancedSequencer,
+  FileDurationReporter,
+  integrationTestConfig,
+} from '../../vitest.shared'
 
 const nextEnv = require('@next/env')
 const { loadEnvConfig } = nextEnv.default || nextEnv
@@ -18,6 +22,20 @@ const { loadEnvConfig } = nextEnv.default || nextEnv
  */
 const UNIT_TESTS = '**/*.test.{ts,tsx}'
 const LIVE_TESTS = '**/*.live.test.ts'
+
+/**
+ * Splits `--shard` runs by each file's measured seconds in `vitest.unit-durations.json` (refreshed
+ * by `scripts/update-unit-durations.ts`); a file without a weight counts as the median measured
+ * file. Within a shard the few files of five seconds or more start first, longest first, so none is
+ * left running alone at the end, and the rest start in a seeded random order.
+ */
+const UnitSequencer = durationBalancedSequencer({
+  durationsFile: 'apps/sim/vitest.unit-durations.json',
+  refreshScript: 'scripts/update-unit-durations.ts',
+  shuffle: true,
+  leadSeconds: 5,
+  minimumSeconds: 0.05,
+})
 
 /**
  * Unit test files that declare `@vitest-environment jsdom`. Vitest builds a worker's environment
@@ -56,13 +74,21 @@ export default defineConfig(({ mode }) => {
          * Unit runs reuse each worker across files but still evaluate every source module and
          * reset app globals per file (see `vitest.runner.ts`), so `vi.mock` stays per-file while
          * `node_modules` imports and the worker spawn are paid once per worker. jsdom files are
-         * the exception (see `domTestFiles`). Files run in a random order, so anything one file
-         * still leaks into the next in its worker fails a run instead of hiding behind a fixed
-         * neighbour; rerun a failure with `--sequence.seed=<seed>` from the run header.
+         * the exception (see `domTestFiles`). Files run in a random order (`UnitSequencer`), so
+         * anything one file still leaks into the next in its worker fails a run instead of hiding
+         * behind a fixed neighbour; rerun a failure with `--sequence.seed=<seed>` from the line
+         * naming the seed.
          */
         ...(!integration &&
           !live && {
-            sequence: { shuffle: { files: true, tests: false } },
+            sequence: { sequencer: UnitSequencer },
+            // CI sets the path so each shard uploads its per-file seconds for the next refresh.
+            ...(process.env.UNIT_DURATIONS_REPORT_PATH && {
+              reporters: [
+                ...configDefaults.reporters,
+                new FileDurationReporter(process.env.UNIT_DURATIONS_REPORT_PATH),
+              ],
+            }),
             projects: (() => {
               const dom = domTestFiles()
               return [

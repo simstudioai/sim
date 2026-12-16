@@ -215,10 +215,16 @@ beforeEach(() => {
   collectWorkspaceCredentialSummary.mockResolvedValue(EMPTY_CREDENTIALS)
   getSourceOrganization.mockResolvedValue(SOURCE_ORGANIZATION)
   changeProjectAndWorkspaceStoragePayersInTx.mockResolvedValue({
-    billableBytes: 128,
-    newPayer: { type: 'organization', id: destination.id },
-    oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
-    repairedWorkspaceLedger: false,
+    projects: [],
+    workspaces: [
+      {
+        billableBytes: 128,
+        newPayer: { type: 'organization', id: destination.id },
+        oldPayer: { type: 'user', id: personalWorkspace.billedAccountUserId },
+        repairedWorkspaceLedger: false,
+      },
+    ],
+    removedProjects: [],
   })
 })
 
