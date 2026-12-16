@@ -30,13 +30,19 @@ export function WorkspaceBudgetSection({
    * workspace can only have one cleared.
    */
   if (data === null || (data && !data.teamWorkspace && data.creditLimit === null)) return null
+  const teamWorkspace = data?.teamWorkspace ?? true
+  const actionLabel = !teamWorkspace
+    ? 'Remove budget'
+    : typeof data?.creditLimit === 'number'
+      ? 'Edit budget'
+      : 'Set budget'
 
   return (
     <SettingsSection
-      label='Monthly budget'
+      label={teamWorkspace ? 'Monthly budget' : 'Monthly budget (member workspace)'}
       action={
         <Chip onClick={() => setModalOpen(true)} disabled={!data}>
-          {typeof data?.creditLimit === 'number' ? 'Edit budget' : 'Set budget'}
+          {actionLabel}
         </Chip>
       }
     >
@@ -51,6 +57,7 @@ export function WorkspaceBudgetSection({
         onOpenChange={setModalOpen}
         organizationId={organizationId}
         workspaceId={workspaceId}
+        teamWorkspace={teamWorkspace}
       />
     </SettingsSection>
   )

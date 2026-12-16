@@ -49,7 +49,6 @@ import { buildUpgradeHref } from '@/lib/billing/upgrade-reasons'
 import { getBaseUrl } from '@/lib/core/utils/urls'
 import { AwsMarketplaceSubscriptionSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/aws-marketplace-subscription-section/aws-marketplace-subscription-section'
 import { CreditUsageSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/credit-usage-section/credit-usage-section'
-import { CurrentWorkspaceBudget } from '@/app/workspace/[workspaceId]/settings/components/billing/components/current-workspace-budget/current-workspace-budget'
 import { EnterprisePaymentMethodRow } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-payment-method-row/enterprise-payment-method-row'
 import { EnterpriseSeatsSection } from '@/app/workspace/[workspaceId]/settings/components/billing/components/enterprise-seats-section/enterprise-seats-section'
 import {
@@ -139,11 +138,9 @@ interface BillingProps {
   scope: 'account' | 'organization'
   organizationId?: string
   creditUsageHref?: string
-  /** The workspace whose settings show this page; its credit budget is shown when it has one. */
-  workspaceId?: string
 }
 
-export function Billing({ scope, organizationId, creditUsageHref, workspaceId }: BillingProps) {
+export function Billing({ scope, organizationId, creditUsageHref }: BillingProps) {
   const router = useRouter()
   const isOrganizationScope = scope === 'organization'
 
@@ -596,8 +593,6 @@ export function Billing({ scope, organizationId, creditUsageHref, workspaceId }:
           }
         />
       )}
-
-      {workspaceId && isOrganizationScope && <CurrentWorkspaceBudget workspaceId={workspaceId} />}
 
       {showOnDemand && (
         <SettingsSection label='Enable on-demand usage'>

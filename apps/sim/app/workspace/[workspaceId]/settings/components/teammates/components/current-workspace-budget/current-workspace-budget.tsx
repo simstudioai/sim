@@ -9,7 +9,7 @@ interface CurrentWorkspaceBudgetProps {
   workspaceId: string
 }
 
-/** The current workspace's monthly credit budget, shown only when it has one. */
+/** The current workspace's monthly credit budget, shown only when it has one; runs here answer to it instead of member credit limits. */
 export function CurrentWorkspaceBudget({ workspaceId }: CurrentWorkspaceBudgetProps) {
   const { hosted } = useDeploymentShape()
   const { data } = useWorkspaceBudget(workspaceId, { enabled: hosted })

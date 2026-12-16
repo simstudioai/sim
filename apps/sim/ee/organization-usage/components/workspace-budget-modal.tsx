@@ -4,6 +4,7 @@ import { useState } from 'react'
 import {
   ChipModal,
   ChipModalBody,
+  ChipModalDescription,
   ChipModalError,
   ChipModalField,
   ChipModalFooter,
@@ -21,17 +22,20 @@ interface WorkspaceBudgetModalProps {
   onOpenChange: (open: boolean) => void
   organizationId: string
   workspaceId: string
+  /** False for a member or retired workspace, which can only have an old budget removed. */
+  teamWorkspace: boolean
 }
 
 /**
  * Sets a team workspace's monthly credit budget, which replaces member credit limits for runs
- * there. Blank removes the budget.
+ * there. Blank removes the budget. A member workspace can only have an old budget removed.
  */
 export function WorkspaceBudgetModal({
   open,
   onOpenChange,
   organizationId,
   workspaceId,
+  teamWorkspace,
 }: WorkspaceBudgetModalProps) {
   return (
     <ChipModal open={open} onOpenChange={onOpenChange} srTitle='Monthly budget'>
@@ -40,6 +44,7 @@ export function WorkspaceBudgetModal({
         <WorkspaceBudgetContent
           organizationId={organizationId}
           workspaceId={workspaceId}
+          teamWorkspace={teamWorkspace}
           onClose={() => onOpenChange(false)}
         />
       )}
@@ -50,6 +55,7 @@ export function WorkspaceBudgetModal({
 interface WorkspaceBudgetContentProps {
   organizationId: string
   workspaceId: string
+  teamWorkspace: boolean
   onClose: () => void
 }
 
@@ -62,6 +68,7 @@ interface WorkspaceBudgetContentProps {
 function WorkspaceBudgetContent({
   organizationId,
   workspaceId,
+  teamWorkspace,
   onClose,
 }: WorkspaceBudgetContentProps) {
   const [openedAt] = useState(Date.now)
@@ -75,6 +82,7 @@ function WorkspaceBudgetContent({
       key={seeded ? 'ready' : 'loading'}
       organizationId={organizationId}
       workspaceId={workspaceId}
+      teamWorkspace={teamWorkspace}
       savedLimit={seeded ? (data?.creditLimit ?? null) : undefined}
       loadError={
         isError && !isFetching ? getErrorMessage(error, 'Failed to load the budget') : null
@@ -88,6 +96,7 @@ function WorkspaceBudgetContent({
 interface WorkspaceBudgetFormProps {
   organizationId: string
   workspaceId: string
+  teamWorkspace: boolean
   /** Undefined while loading; null when the workspace has no budget. */
   savedLimit: number | null | undefined
   loadError: string | null
@@ -98,6 +107,7 @@ interface WorkspaceBudgetFormProps {
 function WorkspaceBudgetForm({
   organizationId,
   workspaceId,
+  teamWorkspace,
   savedLimit,
   loadError,
   onRetry,
@@ -123,11 +133,31 @@ function WorkspaceBudgetForm({
     ? getErrorMessage(updateBudget.error, 'Failed to update the budget')
     : null
 
-  const handleSave = () =>
-    updateBudget.mutate(
-      { organizationId, workspaceId, creditLimit: parsedLimit },
-      { onSuccess: onClose }
+  const save = (creditLimit: number | null) =>
+    updateBudget.mutate({ organizationId, workspaceId, creditLimit }, { onSuccess: onClose })
+
+  if (!teamWorkspace) {
+    return (
+      <>
+        <ChipModalBody>
+          <ChipModalDescription>
+            This workspace can't have a budget. Remove it so member credit limits apply here.
+          </ChipModalDescription>
+          <ChipModalError>{saveError ?? loadError}</ChipModalError>
+        </ChipModalBody>
+        <ChipModalFooter
+          onCancel={onClose}
+          cancelDisabled={isSaving}
+          secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
+          primaryAction={{
+            label: isSaving ? 'Removing…' : 'Remove budget',
+            onClick: () => save(null),
+            disabled: savedLimit === null || isSaving || isLoading || loadError !== null,
+          }}
+        />
+      </>
     )
+  }
 
   return (
     <>
@@ -160,7 +190,7 @@ function WorkspaceBudgetForm({
         secondaryActions={loadError ? [{ label: 'Retry', onClick: onRetry }] : undefined}
         primaryAction={{
           label: isSaving ? 'Saving…' : 'Save',
-          onClick: handleSave,
+          onClick: () => save(parsedLimit),
           disabled: !isValid || !isDirty || isSaving || isLoading || loadError !== null,
         }}
       />

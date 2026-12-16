@@ -329,6 +329,18 @@ describe('organization-managed workspace creation in PostgreSQL', () => {
       usageLimit: '25',
       setBy: adminId,
     })
+    const budgetAudits = await rt.db
+      .select({ metadata: rt.schema.auditLog.metadata })
+      .from(rt.schema.auditLog)
+      .where(
+        rt.and(
+          rt.eq(rt.schema.auditLog.workspaceId, first.workspace.id),
+          rt.eq(rt.schema.auditLog.action, 'workspace.usage_budget_changed')
+        )
+      )
+    expect(budgetAudits).toEqual([
+      { metadata: expect.objectContaining({ creditLimit: 5000, previousCreditLimit: null }) },
+    ])
     expect(await create(body, adminSession())).toMatchObject({
       created: false,
       workspace: { id: first.workspace.id },

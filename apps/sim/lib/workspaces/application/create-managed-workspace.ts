@@ -209,6 +209,24 @@ export const createManagedWorkspace = defineAuthorizedOrganizationUseCase({
             limitDollars: creditsToDollars(creditLimit),
             setBy: 'userId' in authority ? authority.userId : null,
           })
+          await recordUseCaseAuditTx(
+            tx,
+            {
+              operation: organizationOperations.createWorkspace,
+              workspaceId: createdWorkspace.id,
+              organizationId,
+              principal,
+              request,
+            },
+            {
+              action: AuditAction.WORKSPACE_USAGE_BUDGET_CHANGED,
+              resourceType: AuditResourceType.WORKSPACE,
+              resourceId: createdWorkspace.id,
+              resourceName: name,
+              description: `Set the workspace credit budget to ${creditLimit} credits per month`,
+              metadata: { creditLimit, previousCreditLimit: null },
+            }
+          )
         }
 
         await recordUseCaseAuditTx(

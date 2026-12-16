@@ -179,7 +179,6 @@ function SettingsSectionBody({
           scope={organizationId ? 'organization' : 'account'}
           organizationId={organizationId ?? undefined}
           creditUsageHref={`/workspace/${workspaceId}/settings/billing/credit-usage`}
-          workspaceId={workspaceId}
         />
       )
     case 'teammates':
