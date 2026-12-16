@@ -215,29 +215,76 @@ function toPerson({ joinedMs, sortName, ...row }: PersonRow): PersonRecord {
   return { ...row, joinedAt: joinedMs === null ? null : new Date(joinedMs) }
 }
 
+/** Who a directory listing or count covers. Both apply it the same way, so they always agree. */
+export interface PeopleScope {
+  search?: string
+  /** Each set field narrows to people whose field holds it; `email` matches the whole address. */
+  fields?: PeopleFieldFilters
+  /** Only the direct reports of this person, by account or directory ID. */
+  managerId?: string
+  /** Only the people under this person at any depth, by account or directory ID. */
+  underId?: string
+  /** Only people whose start date is on or after this `YYYY-MM-DD` date. */
+  startedAfter?: string
+  /** Only people whose start date is on or before this `YYYY-MM-DD` date. */
+  startedBefore?: string
+}
+
+/** `under_links`: the person `underId` names and everyone under them, followed by a comma. */
+function underRelations(underId: string) {
+  return sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},
+    under_links AS (
+      SELECT l.* FROM links l
+      WHERE l.id IN (SELECT id FROM descendants) OR l.id IN (SELECT id FROM under_root)
+    ),`
+}
+
+/** A value with runs of whitespace made one space and the ends trimmed; blank is no value. */
+function tidied(value: SQL) {
+  return sql`nullif(btrim(regexp_replace(${value}, '[[:space:]]+', ' ', 'g')), '')`
+}
+
+/**
+ * The scope's conditions on `people p`, apart from its start dates ({@link startedFilter}). An
+ * employee type matches ignoring case and spacing, as a count by employee type groups it.
+ */
+function scopeFilters({ search, fields, managerId, underId }: PeopleScope) {
+  const terms = search?.trim().split(/\s+/).filter(Boolean).slice(0, PEOPLE_SEARCH_MAX_TERMS) ?? []
+  return [
+    ...terms.map((term) => or(...SEARCHED_COLUMNS.map((column) => searchFilter(column, term)))),
+    ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
+    fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
+    fields?.employeeType
+      ? sql`lower(${tidied(sql`p.employee_type`)}) = lower(${tidied(sql`${fields.employeeType}`)})`
+      : undefined,
+    managerId
+      ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`
+      : undefined,
+    underId ? sql`p.id IN (SELECT id FROM descendants)` : undefined,
+  ]
+}
+
+/** The scope's start dates on `p.start_date`, both inclusive; a person with no start date fails it. */
+function startedFilter({ startedAfter, startedBefore }: PeopleScope) {
+  return and(
+    startedAfter ? sql`p.start_date >= ${startedAfter}::date` : undefined,
+    startedBefore ? sql`p.start_date <= ${startedBefore}::date` : undefined
+  )
+}
+
 export async function listPeople(
   organizationId: string,
   {
-    search,
     department,
     departmentKey,
     scope,
     cursorKeys,
-    fields,
-    managerId,
-    underId,
-  }: {
-    search?: string
+    ...peopleScope
+  }: PeopleScope & {
     department?: string
     departmentKey?: string
     scope?: 'roots' | 'members'
     cursorKeys?: CursorKey[]
-    /** Each set field narrows to people whose field holds it; `email` matches the whole address. */
-    fields?: PeopleFieldFilters
-    /** Only the direct reports of this person, by account or directory ID. */
-    managerId?: string
-    /** Only the people under this person at any depth, by account or directory ID. */
-    underId?: string
   }
 ): Promise<KeysetPage<PersonRecord> & { selectedDepartment: string | null }> {
   if (departmentKey && department)
@@ -258,32 +305,18 @@ export async function listPeople(
     : department
       ? eq(sql`p.department`, department)
       : undefined
-  const terms = search?.trim().split(/\s+/).filter(Boolean).slice(0, PEOPLE_SEARCH_MAX_TERMS) ?? []
+  const { underId } = peopleScope
   const where = and(
-    ...terms.map((term) => or(...SEARCHED_COLUMNS.map((column) => searchFilter(column, term)))),
+    ...scopeFilters(peopleScope),
+    startedFilter(peopleScope),
     departmentFilter,
-    ...FIELD_COLUMNS.map(([field, column]) => searchFilter(column, fields?.[field])),
-    fields?.email ? eq(foldedEmail(sql`p.email`), normalizeEmail(fields.email)) : undefined,
-    fields?.employeeType ? sql`lower(p.employee_type) = lower(${fields.employeeType})` : undefined,
-    managerId
-      ? sql`p.manager_id = (SELECT l.id FROM links l WHERE ${isPerson(managerId)} LIMIT 1)`
-      : undefined,
-    underId ? sql`p.id IN (SELECT id FROM descendants)` : undefined,
     scope === 'members' ? sql`p.user_id IS NOT NULL` : undefined,
     resumeKeyset(PEOPLE_KEYS, cursorKeys, 'asc')
   )
   const roots = scope === 'roots'
   const rows = await db.execute<PersonRow>(sql`
     WITH RECURSIVE ${identityRelations(organizationId)}, ${roots ? ROOT_LINKS : sql``}
-      ${
-        underId
-          ? sql`${descendantRelations(sql`SELECT l.id FROM links l WHERE ${isPerson(underId)} LIMIT 1`)},
-            under_links AS (
-              SELECT l.* FROM links l
-              WHERE l.id IN (SELECT id FROM descendants) OR l.id IN (SELECT id FROM under_root)
-            ),`
-          : sql``
-      }
+      ${underId ? underRelations(underId) : sql``}
       ${profileRelations(roots ? sql`root_links` : underId ? sql`under_links` : sql`links`)},
     page AS MATERIALIZED (
       SELECT p.* FROM people p ${where ? sql`WHERE ${where}` : sql``}
@@ -315,6 +348,93 @@ export async function listPeople(
     nextCursorKeys,
     selectedDepartment: department || departmentKey ? selectedDepartment : null,
   }
+}
+
+/** The profile fields a count can break people down by, each read as the person's profile shows it. */
+const GROUPED_COLUMNS = {
+  department: sql`p.department`,
+  division: sql`p.division`,
+  costCenter: sql`p.cost_center`,
+  employeeType: sql`p.employee_type`,
+  location: sql`p.location`,
+  timezone: sql`coalesce(p.timezone, slack.timezone)`,
+}
+
+/** What a count breaks people down by: a profile field, or `manager` for each manager's direct reports. */
+export type PeopleGroupField = keyof typeof GROUPED_COLUMNS | 'manager'
+
+/** Values past this many are summed into `other`, so a long tail can't flood the result. */
+const MAX_GROUPS = 50
+
+interface PeopleCount {
+  /** People in the scope. */
+  total: number
+  /**
+   * The largest groups, largest first. A field's values group ignoring case and spacing, named by
+   * their most common spelling; a manager's group is keyed by their ID and named by their name.
+   */
+  groups: { key: string; value: string; count: number }[]
+  /** People in the scope with no value, or no manager the chart shows. */
+  unset: number
+  /** The groups past the largest {@link MAX_GROUPS}, and the people in them. */
+  other: { values: number; people: number }
+  /** People who would be in the scope but for its start dates, having no start date. */
+  withoutStartDate: number
+}
+
+/**
+ * Counts the people a listing with the same scope would list, from the same relations and
+ * conditions, optionally broken down by `groupBy`.
+ */
+export async function countPeople(
+  organizationId: string,
+  { groupBy, ...peopleScope }: PeopleScope & { groupBy?: PeopleGroupField }
+): Promise<PeopleCount> {
+  const { underId } = peopleScope
+  const value = !groupBy
+    ? sql`NULL::text`
+    : groupBy === 'manager'
+      ? sql`manager.name`
+      : tidied(GROUPED_COLUMNS[groupBy])
+  const key = groupBy === 'manager' ? sql`manager."memberId"` : sql`lower(${value})`
+  const filters = and(...scopeFilters(peopleScope))
+  const started = startedFilter(peopleScope)
+  const [row] = await db.execute<
+    Omit<PeopleCount, 'other'> & { otherValues: number; otherPeople: number }
+  >(sql`
+    WITH RECURSIVE ${identityRelations(organizationId)}, ${underId ? underRelations(underId) : sql``}
+      ${profileRelations(underId ? sql`under_links` : sql`links`)},
+    scoped AS (
+      SELECT p.start_date, ${key} AS key, ${value} AS value FROM people p
+      ${groupBy === 'manager' || groupBy === 'timezone' ? personJoins(organizationId) : sql``}
+      ${filters ? sql`WHERE ${filters}` : sql``}
+    ),
+    counted AS (SELECT * FROM scoped p ${started ? sql`WHERE ${started}` : sql``}),
+    spellings AS (
+      SELECT key, value, count(*)::int AS count FROM counted WHERE key IS NOT NULL GROUP BY key, value
+    ),
+    value_groups AS (
+      SELECT key, (array_agg(value ORDER BY count DESC, value COLLATE "C"))[1] AS value,
+        sum(count)::int AS count
+      FROM spellings GROUP BY key
+    ),
+    ranked AS (
+      SELECT g.*, row_number() OVER (ORDER BY count DESC, value COLLATE "C", key COLLATE "C") AS rank
+      FROM value_groups g
+    )
+    SELECT (SELECT count(*)::int FROM counted) AS total,
+      (SELECT count(*)::int FROM counted WHERE key IS NULL) AS unset,
+      (SELECT count(*)::int FROM scoped WHERE start_date IS NULL) AS "withoutStartDate",
+      coalesce((
+        SELECT jsonb_agg(jsonb_build_object('key', key, 'value', value, 'count', count) ORDER BY rank)
+        FROM ranked WHERE rank <= ${MAX_GROUPS}
+      ), '[]'::jsonb) AS groups,
+      (SELECT count(*)::int FROM ranked WHERE rank > ${MAX_GROUPS}) AS "otherValues",
+      (SELECT coalesce(sum(count), 0)::int FROM ranked WHERE rank > ${MAX_GROUPS}) AS "otherPeople"
+  `)
+  if (!row) throw new Error('A people count returned no row')
+  const { otherValues, otherPeople, ...count } = row
+  return { ...count, other: { values: otherValues, people: otherPeople } }
 }
 
 type Department = { name: string; count: number }

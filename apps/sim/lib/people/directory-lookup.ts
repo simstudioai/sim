@@ -7,9 +7,14 @@ import {
   OrchestrationError,
   type OrchestrationRequestContext,
 } from '@/lib/core/orchestration/types'
-import { getPerson, listPeople } from '@/lib/people/application/use-cases'
+import { countPeople, getPerson, listPeople } from '@/lib/people/application/use-cases'
 import { isPeopleEnabled } from '@/lib/people/feature-flag'
-import type { DirectoryIdentity, PeopleFieldFilters, PersonRecord } from '@/lib/people/repository'
+import type {
+  DirectoryIdentity,
+  PeopleFieldFilters,
+  PeopleGroupField,
+  PersonRecord,
+} from '@/lib/people/repository'
 import { readSortedCursor, writeSortedCursor } from '@/app/api/v2/lib/response'
 
 /** Said when a query matches no one, so a caller looks for people outside the organization in search. */
@@ -128,7 +133,9 @@ export async function readDirectoryPerson({
  * Finds people in the organization's directory through the People page's use cases. A first page
  * holding exactly one person answers with that person's reporting line, so "who is X's manager" or
  * "who reports to X" takes one call. The cursor resumes only the organization and query it was
- * minted for.
+ * minted for. With `groupBy`, counts the people the same filters would list instead, by that
+ * field's values or by manager. With start dates, also says how many people they leave out for
+ * having no start date.
  */
 export async function findDirectoryPeople({
   principal,
@@ -137,6 +144,9 @@ export async function findDirectoryPeople({
   query,
   managerPersonId,
   underPersonId,
+  startedAfter,
+  startedBefore,
+  groupBy,
   cursor,
   ...fields
 }: DirectoryLookupInput &
@@ -144,41 +154,78 @@ export async function findDirectoryPeople({
     query?: string
     managerPersonId?: string
     underPersonId?: string
+    startedAfter?: string
+    startedBefore?: string
+    groupBy?: PeopleGroupField
     cursor?: string
   }) {
+  const peopleScope = {
+    organizationId,
+    search: query,
+    fields,
+    managerId: managerPersonId,
+    underId: underPersonId,
+    startedAfter,
+    startedBefore,
+  }
+  const datesSet = Boolean(startedAfter || startedBefore)
+  const noMatchNote = managerPersonId || underPersonId ? NO_REPORT_MATCH_NOTE : NO_PEOPLE_MATCH_NOTE
+  if (groupBy) {
+    const { total, groups, unset, other, withoutStartDate } = await countPeople.execute({
+      principal,
+      input: { ...peopleScope, groupBy },
+      request,
+    })
+    return {
+      total,
+      groups: groups.map(({ key, value, count }) =>
+        groupBy === 'manager' ? { value, personId: key, count } : { value, count }
+      ),
+      unset,
+      ...(other.values ? { other } : {}),
+      ...(datesSet ? { withoutStartDate } : {}),
+      ...(total ? {} : { note: noMatchNote }),
+    }
+  }
   const scope = cursorScopeKey(cursorRoute(listPeopleContract, { id: organizationId }), {
     search: query,
     managerPersonId,
     underPersonId,
+    startedAfter,
+    startedBefore,
     ...fields,
   })
-  const page = await listPeople.execute({
-    principal,
-    input: {
-      organizationId,
-      search: query,
-      fields,
-      managerId: managerPersonId,
-      underId: underPersonId,
-      cursorKeys: readSortedCursor(cursor, 'name', 'asc', scope),
-    },
-    request,
-  })
+  const [page, withoutStartDate] = await Promise.all([
+    listPeople.execute({
+      principal,
+      input: { ...peopleScope, cursorKeys: readSortedCursor(cursor, 'name', 'asc', scope) },
+      request,
+    }),
+    datesSet && !cursor
+      ? countPeople
+          .execute({ principal, input: peopleScope, request })
+          .then((count) => ({ withoutStartDate: count.withoutStartDate }))
+      : undefined,
+  ])
   const [only] = page.data
   if (only && page.data.length === 1 && !cursor)
-    return readDirectoryPerson({ principal, organizationId, request, personId: only.memberId })
+    return {
+      ...(await readDirectoryPerson({
+        principal,
+        organizationId,
+        request,
+        personId: only.memberId,
+      })),
+      ...withoutStartDate,
+    }
   const nextCursor = writeSortedCursor(page.nextCursorKeys, 'name', 'asc', scope)
-  const note = page.data.length
-    ? undefined
-    : managerPersonId || underPersonId
-      ? NO_REPORT_MATCH_NOTE
-      : NO_PEOPLE_MATCH_NOTE
   return {
     people: page.data.map((person) => ({
       ...personFacts(person),
       totalDirectReports: person.reportCount ?? 0,
     })),
     ...(nextCursor ? { nextCursor } : {}),
-    ...(note ? { note } : {}),
+    ...withoutStartDate,
+    ...(page.data.length ? {} : { note: noMatchNote }),
   }
 }

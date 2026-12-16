@@ -59,6 +59,32 @@ const OUTPUTS: Record<OrganizationToolName, NonNullable<ToolDefinition['outputs'
         'The one matching person with managerChain, directReports, totalDirectReports and totalOrgSize',
     },
     nextCursor: { type: 'string', description: 'Cursor for the next page of the same query' },
+    total: {
+      type: 'number',
+      description: 'With groupBy: the number of people the filters match',
+      optional: true,
+    },
+    groups: {
+      type: 'array',
+      description:
+        'With groupBy: value and count for each of the 50 largest values, largest first; with manager, also the manager’s personId',
+      optional: true,
+    },
+    unset: {
+      type: 'number',
+      description: 'With groupBy: people with no value, or with no manager',
+      optional: true,
+    },
+    other: {
+      type: 'json',
+      description: 'With groupBy: values past the first 50 and the people they hold',
+      optional: true,
+    },
+    withoutStartDate: {
+      type: 'number',
+      description: 'With startedAfter or startedBefore: people left out for having no start date',
+      optional: true,
+    },
     note: { type: 'string', description: 'Guidance when no one matches' },
   },
   search_experts: {

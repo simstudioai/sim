@@ -313,6 +313,40 @@ export const OrganizationBlock: BlockConfig = {
       mode: 'advanced',
     },
     {
+      id: 'startedAfter',
+      title: 'Started On or After',
+      type: 'short-input',
+      placeholder: '2026-01-01',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'startedBefore',
+      title: 'Started On or Before',
+      type: 'short-input',
+      placeholder: '2026-03-31',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
+      id: 'groupBy',
+      title: 'Count By',
+      type: 'dropdown',
+      options: [
+        { label: 'None (list people)', id: '' },
+        { label: 'Department', id: 'department' },
+        { label: 'Division', id: 'division' },
+        { label: 'Cost Center', id: 'costCenter' },
+        { label: 'Employee Type', id: 'employeeType' },
+        { label: 'Location', id: 'location' },
+        { label: 'Time Zone', id: 'timezone' },
+        { label: 'Manager', id: 'manager' },
+      ],
+      value: () => '',
+      condition: { field: 'operation', value: 'search_people' },
+      mode: 'advanced',
+    },
+    {
       id: 'personId',
       title: 'Person ID',
       type: 'short-input',
@@ -402,6 +436,19 @@ export const OrganizationBlock: BlockConfig = {
       type: 'string',
       description: 'Search People: list everyone under this person at any depth',
     },
+    startedAfter: {
+      type: 'string',
+      description: 'Search People: only people who started on or after this date (YYYY-MM-DD)',
+    },
+    startedBefore: {
+      type: 'string',
+      description: 'Search People: only people who started on or before this date (YYYY-MM-DD)',
+    },
+    groupBy: {
+      type: 'string',
+      description:
+        'Search People: count people by this field or by manager instead of listing them',
+    },
     personId: { type: 'string', description: 'Person to show with their reporting line' },
     cursor: { type: 'string', description: 'Next page of a people search or activity listing' },
     historyCursor: { type: 'string', description: 'Chat history: next page of the same window' },
@@ -429,6 +476,19 @@ export const OrganizationBlock: BlockConfig = {
     },
     people: { type: 'array', description: 'Search People: matching people' },
     person: { type: 'json', description: 'Search People: the one matching person' },
+    groups: {
+      type: 'array',
+      description: 'Search People with Count By: each value and its count, largest first',
+    },
+    unset: { type: 'number', description: 'Search People with Count By: people with no value' },
+    other: {
+      type: 'json',
+      description: 'Search People with Count By: values past the first 50, and their people',
+    },
+    withoutStartDate: {
+      type: 'number',
+      description: 'Search People with start dates: people left out for having no start date',
+    },
     nextCursor: {
       type: 'string',
       description:
@@ -440,7 +500,8 @@ export const OrganizationBlock: BlockConfig = {
     },
     total: {
       type: 'number',
-      description: 'List My Chat History: questions in the window, on the first page only',
+      description:
+        'List My Chat History: questions in the window, on the first page only; Search People with Count By: people matching',
     },
     note: { type: 'string', description: 'Search People and Search Experts: guidance' },
     window: {

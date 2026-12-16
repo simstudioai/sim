@@ -556,6 +556,32 @@ export const searchPeopleInputSchema = z
       .describe(
         'Only the people under this personId at any depth: their direct reports, their reports’ reports, and so on.'
       ),
+    startedAfter: z.iso
+      .date()
+      .optional()
+      .describe(
+        'Only people whose start date is on or after this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.'
+      ),
+    startedBefore: z.iso
+      .date()
+      .optional()
+      .describe(
+        'Only people whose start date is on or before this date (YYYY-MM-DD). People with no start date are left out; withoutStartDate says how many.'
+      ),
+    groupBy: z
+      .enum([
+        'department',
+        'division',
+        'costCenter',
+        'employeeType',
+        'location',
+        'timezone',
+        'manager',
+      ])
+      .optional()
+      .describe(
+        'Count the people the filters match instead of listing them: total, then each value with its count, largest first, with unset for people with no value and other for values past the first 50. Values that differ only in case or spacing count together. manager counts each manager’s direct reports and gives their personId.'
+      ),
     cursor: z
       .string()
       .min(1)
@@ -571,6 +597,15 @@ export const searchPeopleInputSchema = z
       path: ['personId'],
       message: 'Pass either personId or a query with its filters and cursor, not both.',
     }
+  )
+  .refine(({ groupBy, cursor }) => !groupBy || !cursor, {
+    path: ['cursor'],
+    message: 'groupBy returns counts, not pages: leave out cursor.',
+  })
+  .refine(
+    ({ startedAfter, startedBefore }) =>
+      !startedAfter || !startedBefore || startedAfter <= startedBefore,
+    { path: ['startedBefore'], message: 'startedBefore must be on or after startedAfter.' }
   )
 
 /**
@@ -726,7 +761,7 @@ export const assistantToolContracts = [
     id: 'search_people',
     route: 'sim',
     description:
-      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
+      'Look up people in this organization’s directory by name, email, title, department, or location, with query across all of them or a filter per field, which also covers cost center, division, and employee type; managerPersonId lists someone’s direct reports, and underPersonId everyone under them at any depth (add name to check whether someone is in their org). Returns each person’s title, department, location, email, start date, time zone, cost center, division, employee type, Slack user ID, manager, and direct report count. When exactly one person matches, or with a personId, returns that person with managerChain (direct manager first), directReports, and totalOrgSize, the number of people under them at every level. To count the matching people, or break them down by department, division, cost center, employee type, location, time zone or manager (span of control), use groupBy instead of paging through them; startedAfter and startedBefore narrow to people who started between two dates, such as new hires. Covers only this organization’s people; use search_workspace for customers, vendors, and other outside contacts. Who knows a topic: search_experts.',
     inputSchema: searchPeopleInputSchema,
   },
   {

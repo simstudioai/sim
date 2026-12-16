@@ -56,8 +56,24 @@ export const listPeople = defineAuthorizedOrganizationUseCase({
       fields?: repository.PeopleFieldFilters
       managerId?: string
       underId?: string
+      startedAfter?: string
+      startedBefore?: string
     }
   >) => repository.listPeople(input.organizationId, input),
+})
+
+/**
+ * How many people a listing with the same scope would list, optionally by a field or manager. It
+ * reads what the listing reads, so it is the listing's operation with the listing's checks.
+ */
+export const countPeople = defineAuthorizedOrganizationUseCase({
+  operation: peopleOperations.list,
+  authorizeResource: authorizeDirectory,
+  execute: ({
+    input,
+  }: OrganizationUseCaseContext<
+    OrganizationInput & repository.PeopleScope & { groupBy?: repository.PeopleGroupField }
+  >) => repository.countPeople(input.organizationId, input),
 })
 
 export const getPeopleChart = defineAuthorizedOrganizationUseCase({
