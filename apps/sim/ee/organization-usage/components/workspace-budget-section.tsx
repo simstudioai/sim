@@ -74,7 +74,7 @@ function WorkspaceBudgetBody({ budget, error, isRetrying, onRetry }: WorkspaceBu
         onRetry={onRetry}
       />
     ) : (
-      <Skeleton className='h-[38px] w-[200px]' />
+      <Skeleton className='h-[44px] w-[200px]' />
     )
   }
   if (budget.creditLimit === null) {

@@ -107,7 +107,6 @@ function WorkspaceBudgetForm({
   const [draft, setDraft] = useState(
     savedLimit === null || savedLimit === undefined ? '' : String(savedLimit)
   )
-  const [error, setError] = useState<string | null>(null)
 
   const isLoading = savedLimit === undefined
   const trimmed = draft.trim()
@@ -117,20 +116,18 @@ function WorkspaceBudgetForm({
   const isDirty = parsedLimit !== (savedLimit ?? null)
   const isSaving = updateBudget.isPending
 
-  const handleSave = () => {
-    if (!isValid) {
-      setError('Enter a whole number of credits, or leave blank for no budget.')
-      return
-    }
-    setError(null)
+  const validationError = isValid
+    ? null
+    : 'Enter a whole number of credits, or leave blank for no budget.'
+  const saveError = updateBudget.error
+    ? getErrorMessage(updateBudget.error, 'Failed to update the budget')
+    : null
+
+  const handleSave = () =>
     updateBudget.mutate(
       { organizationId, workspaceId, creditLimit: parsedLimit },
-      {
-        onSuccess: onClose,
-        onError: (err) => setError(getErrorMessage(err, 'Failed to update the budget')),
-      }
+      { onSuccess: onClose }
     )
-  }
 
   return (
     <>
@@ -155,7 +152,7 @@ function WorkspaceBudgetForm({
           hint='Leave blank for no budget.'
           disabled={isLoading || isSaving}
         />
-        <ChipModalError>{error ?? loadError}</ChipModalError>
+        <ChipModalError>{validationError ?? saveError ?? loadError}</ChipModalError>
       </ChipModalBody>
       <ChipModalFooter
         onCancel={onClose}

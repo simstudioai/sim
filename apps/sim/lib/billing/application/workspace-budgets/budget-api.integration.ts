@@ -417,7 +417,7 @@ describe('workspace credit budget API on PostgreSQL and Redis', () => {
     ).rejects.toMatchObject({ name: 'NoWorkspaceAccessError' })
   })
 
-  it('refuses a run once the budget set through the API is spent', async () => {
+  it('refuses a cross-workspace run into a workspace whose API-set budget is spent', async () => {
     expect((await putBudget(f.writeKey, 200)).status).toBe(200)
     await spend(f.team, 1)
 
