@@ -24,9 +24,9 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { isBillingEnabled } from '@/lib/core/config/env-flags'
 import type { DbOrTx, DbTransaction } from '@/lib/db/types'
+import { capabilityWithheldFrom } from '@/lib/permission-groups/capabilities'
 import {
   capabilityRefusal,
-  capabilityWithheldFrom,
   isEntitledOrganizationCapabilityWithheld,
 } from '@/lib/permission-groups/capability-assertions'
 import type { PermissionGroupConfig } from '@/lib/permission-groups/fields'

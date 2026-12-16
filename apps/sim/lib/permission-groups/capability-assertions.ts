@@ -19,11 +19,7 @@ import {
  * Re-exported so a caller that gates inline reaches the decision, the refusal
  * sentence and the assertions through one module.
  */
-export {
-  capabilityDeniedBy,
-  capabilityRefusal,
-  capabilityWithheldFrom,
-} from '@/lib/permission-groups/capabilities'
+export { capabilityDeniedBy, capabilityRefusal } from '@/lib/permission-groups/capabilities'
 
 /**
  * Throws when `userId`'s group in `workspaceId` withholds `capability`.
