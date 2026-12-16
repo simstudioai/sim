@@ -14,7 +14,6 @@
     "apps/sim/app/api/workspace-events/poll/route.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/components/credential-detail/components/credential-members-section.tsx": 1,
     "apps/sim/app/workspace/[workspaceId]/files/[fileId]/view/page.tsx": 1,
-    "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/docx-preview.tsx": 3,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-category.test.ts": 1,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/file-viewer.tsx": 13,
     "apps/sim/app/workspace/[workspaceId]/files/components/file-viewer/image-preview.tsx": 2,
