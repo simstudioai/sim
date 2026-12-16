@@ -20,11 +20,14 @@ export const SEALED_JSON_CONTEXT = 'workflow-field-secret:v1'
  * The leaf an envelope holds, or the envelope itself when it does not open. Leaves are copied from
  * text people type into fields, so a string shaped like an envelope may be one nobody sealed; it
  * reads back as typed (never as another context's plaintext) instead of failing the whole read,
- * which for a query over many rows would fail every other row with it.
+ * which for a query over many rows would fail every other row with it. A deployment without a
+ * usable key still throws. Webhook auth refuses a config field still holding an envelope, so an
+ * unopened secret is never mistaken for an absent one.
  */
 function openLeaf(envelope: string): unknown {
+  const key = readEncryptionKey()
   try {
-    return JSON.parse(unseal(envelope, readEncryptionKey(), SEALED_JSON_CONTEXT))
+    return JSON.parse(unseal(envelope, key, SEALED_JSON_CONTEXT))
   } catch {
     if (!reportedUnopenedLeaf) {
       reportedUnopenedLeaf = true
