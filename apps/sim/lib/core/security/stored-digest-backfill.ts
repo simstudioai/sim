@@ -169,6 +169,7 @@ export async function convertSnapshotStateHashes({
     const sizes = await db
       .select({
         id: workflowExecutionSnapshots.id,
+        // sealed-json-sql: a byte count of the stored form, never its values
         size: sql<number>`pg_column_size(${workflowExecutionSnapshots.stateData})`.mapWith(Number),
       })
       .from(workflowExecutionSnapshots)
