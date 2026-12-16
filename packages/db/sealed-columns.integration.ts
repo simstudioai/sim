@@ -245,10 +245,27 @@ describe('reading sealed values from columns whose writes are not sealed yet', (
       expect(await readConfig(id)).toEqual({ botToken: 'bot-123', eventType: 'no_activity' })
     })
 
-    it('refuses a leaf sealed for an account column', async () => {
-      const id = await insertRawConfig({ botToken: seal('"x"', KEY, 'account.access_token') })
+    it('reads a leaf sealed for an account column as stored, never as its plaintext', async () => {
+      const foreign = seal('"x"', KEY, 'account.access_token')
+      const id = await insertRawConfig({ botToken: foreign })
 
-      await expect(readConfig(id)).rejects.toThrow()
+      expect(await readConfig(id)).toEqual({ botToken: foreign })
+    })
+
+    it('reads a typed envelope lookalike as stored without failing the other rows', async () => {
+      const lookalike = `enc:v1:00000000:${'0'.repeat(24)}::${'0'.repeat(32)}`
+      const plantedId = await insertRawConfig({ password: lookalike })
+      const sealedId = await insertRawConfig({ botToken: sealLeaf('bot-123') })
+
+      const rows = await db
+        .select({ id: webhook.id, providerConfig: webhook.providerConfig })
+        .from(webhook)
+        .where(dsql`${webhook.id} IN (${plantedId}, ${sealedId})`)
+
+      expect(Object.fromEntries(rows.map((row) => [row.id, row.providerConfig]))).toEqual({
+        [plantedId]: { password: lookalike },
+        [sealedId]: { botToken: 'bot-123' },
+      })
     })
 
     it.each([

@@ -1,6 +1,11 @@
 import { readEncryptionKey } from '@sim/db/sealed-text'
+import { createLogger } from '@sim/logger'
 import { isSealed, unseal } from '@sim/security/encryption'
 import { customType } from 'drizzle-orm/pg-core'
+
+const logger = createLogger('SealedJson')
+
+let reportedUnopenedLeaf = false
 
 /**
  * The one context every sealed leaf of a JSON column is bound to. A secret typed into a block is
@@ -12,17 +17,31 @@ import { customType } from 'drizzle-orm/pg-core'
 export const SEALED_JSON_CONTEXT = 'workflow-field-secret:v1'
 
 /**
+ * The leaf an envelope holds, or the envelope itself when it does not open. Leaves are copied from
+ * text people type into fields, so a string shaped like an envelope may be one nobody sealed; it
+ * reads back as typed (never as another context's plaintext) instead of failing the whole read,
+ * which for a query over many rows would fail every other row with it.
+ */
+function openLeaf(envelope: string): unknown {
+  try {
+    return JSON.parse(unseal(envelope, readEncryptionKey(), SEALED_JSON_CONTEXT))
+  } catch {
+    if (!reportedUnopenedLeaf) {
+      reportedUnopenedLeaf = true
+      logger.warn('A sealed JSON leaf did not open and was read as stored')
+    }
+    return envelope
+  }
+}
+
+/**
  * Opens every sealed leaf in `value`, at any depth. A sealed leaf is the envelope of the leaf's
  * JSON text (`seal(JSON.stringify(leaf), key, SEALED_JSON_CONTEXT)`), so a secret that was not a
  * string comes back as the type it was. Everything else is returned as stored, and a value without
  * a sealed leaf is returned as the same object.
  */
 function openSealedJson(value: unknown): unknown {
-  if (typeof value === 'string') {
-    return isSealed(value)
-      ? JSON.parse(unseal(value, readEncryptionKey(), SEALED_JSON_CONTEXT))
-      : value
-  }
+  if (typeof value === 'string') return isSealed(value) ? openLeaf(value) : value
   if (Array.isArray(value)) {
     let opened: unknown[] | undefined
     value.forEach((item, index) => {
