@@ -214,9 +214,10 @@ async function deliverRows<R extends { id: string; data: RowData }>(
 }
 
 /**
- * Run-state and enrichment error text is captured from executor output, which can hold resolved
- * secret plaintext, and nothing records its provenance, so Chat sees that an error occurred but
- * not its text. Every other caller sees the text unchanged.
+ * Run-state and enrichment error text is captured from executor output. A workflow cell's errors
+ * are written with each value the run resolved from a secret named, but enrichment errors and rows
+ * written before that are not, and no provenance is stored with the text to tell them apart, so
+ * Chat sees that an error occurred but not its text. Every other caller sees the text unchanged.
  */
 const WITHHELD_ERROR_TEXT =
   'Error details are not shown to Chat: they were captured from run output, which can hold secret values.'
