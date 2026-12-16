@@ -10,8 +10,7 @@ import { getErrorMessage, getPostgresErrorCode } from '@sim/utils/errors'
 import { and, desc, eq, getTableColumns, gt, isNull } from 'drizzle-orm'
 import { defineAuthorizedOrganizationBillingUseCase } from '@/lib/billing/application/organization-billing/authorized-organization-billing-use-case'
 import { organizationBillingOperations } from '@/lib/billing/application/organization-billing/operations'
-import { computePooledOrgUsage } from '@/lib/billing/calculations/usage-monitor'
-import { BILLING_SUMMARY_USAGE_BUDGET_MS } from '@/lib/billing/constants'
+import { readPooledOrgUsageWithinBudget } from '@/lib/billing/calculations/usage-monitor'
 import { getOrganizationSubscription } from '@/lib/billing/core/billing'
 import { getOrganizationBillingPolicy } from '@/lib/billing/core/billing-policy'
 import {
@@ -34,13 +33,17 @@ import {
 } from '@/lib/billing/subscriptions/utils'
 import { toDecimal, toNumber } from '@/lib/billing/utils/decimal'
 import { OrchestrationError } from '@/lib/core/orchestration/types'
-import { DeadlineExceededError, withinDeadline } from '@/lib/core/utils/deadline'
 import { isTimeoutOrTransientDatabaseReadError } from '@/lib/db/read-retry'
 
 const logger = createLogger('OrganizationBillingSummary')
 
 export interface OrganizationBillingSummaryInput {
   organizationId: string
+  /**
+   * False for a caller that reads the usage total elsewhere: the summary then skips its ledger sum
+   * and reports `totalCurrentUsage` as `null`.
+   */
+  includeUsage?: boolean
 }
 
 export interface OrganizationBillingSummaryResult {
@@ -52,7 +55,7 @@ export interface OrganizationBillingSummaryResult {
   billingInterval: 'month' | 'year'
   cancelAtPeriodEnd: boolean
   totalSeats: number
-  /** Null when the period's usage was not read within {@link BILLING_SUMMARY_USAGE_BUDGET_MS}. */
+  /** Null when the period's usage was not read within {@link readPooledOrgUsageWithinBudget}'s budget. */
   totalCurrentUsage: number | null
   totalUsageLimit: number
   minimumBillingAmount: number
@@ -102,36 +105,20 @@ function roundCurrency(value: number): number {
 }
 
 /**
- * The organization's pooled usage for the period, as the usage gate reads it, or `null` when it
- * is not read within {@link BILLING_SUMMARY_USAGE_BUDGET_MS}. Usage is the only figure here that
- * sums the ledger, so a payer too large to sum in time, or a transient database failure, costs
- * the summary this one figure instead of failing it.
+ * The organization's pooled usage for the period, or `null` when it is not read within budget or
+ * fails with a temporary database error. Usage is the only figure here that sums the ledger, so a
+ * payer too large to sum in time costs the summary this one figure instead of failing it. A
+ * permanent error is rethrown, so it never hides behind usage that is always unknown.
  */
-async function readPooledUsageWithinBudget(
+async function readPooledUsageOrUnknown(
   organizationId: string,
   subscription: UsageLimitSubscription,
   billingPeriod: ResolvedUsagePeriod
 ): Promise<number | null> {
   try {
-    const usage = await withinDeadline(
-      () =>
-        computePooledOrgUsage(
-          organizationId,
-          subscription,
-          billingPeriod,
-          BILLING_SUMMARY_USAGE_BUDGET_MS
-        ),
-      Date.now() + BILLING_SUMMARY_USAGE_BUDGET_MS
-    )
-    // A plain ledger sum can net below zero; the summary has always shown that as no usage.
-    return Math.max(0, usage)
+    return await readPooledOrgUsageWithinBudget(organizationId, subscription, billingPeriod)
   } catch (error) {
-    if (
-      !(error instanceof DeadlineExceededError) &&
-      !isTimeoutOrTransientDatabaseReadError(error)
-    ) {
-      throw error
-    }
+    if (!isTimeoutOrTransientDatabaseReadError(error)) throw error
     logger.warn('Organization usage was not read within the billing summary budget', {
       organizationId,
       code: getPostgresErrorCode(error),
@@ -149,7 +136,7 @@ async function readPooledUsageWithinBudget(
 export const getOrganizationBillingSummary = defineAuthorizedOrganizationBillingUseCase({
   operation: organizationBillingOperations.read,
   organizationId: (input: OrganizationBillingSummaryInput) => input.organizationId,
-  async execute({ context }): Promise<OrganizationBillingSummaryResult> {
+  async execute({ input, context }): Promise<OrganizationBillingSummaryResult> {
     const { organizationId, actorUserId, userRole } = context
     const [
       organizationRows,
@@ -217,9 +204,11 @@ export const getOrganizationBillingSummary = defineAuthorizedOrganizationBilling
       ? getEnterpriseSelfServeTerms(entitledSubscription)
       : null
     const [totalCurrentUsage, openWindow] = await Promise.all([
-      entitledSubscription && billingPeriod
-        ? readPooledUsageWithinBudget(organizationId, entitledSubscription, billingPeriod)
-        : 0,
+      input.includeUsage === false
+        ? null
+        : entitledSubscription && billingPeriod
+          ? readPooledUsageOrUnknown(organizationId, entitledSubscription, billingPeriod)
+          : 0,
       entitledSubscription && selfServeTerms ? getOpenTrueUpWindow(entitledSubscription.id) : null,
     ])
     // The open window bills at the rate it opened with, which a mid-window change does not move.

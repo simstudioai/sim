@@ -45,7 +45,8 @@ describe('getOrganizationMemberUsageSnapshot', () => {
       expect.objectContaining({ source: 'reporting' }),
       undefined,
       expect.anything(),
-      ['user-1']
+      ['user-1'],
+      undefined
     )
   })
 
