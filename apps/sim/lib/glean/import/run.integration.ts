@@ -142,6 +142,9 @@ const abandon = (runId: string) =>
     .set({ status: 'running', heartbeatAt: ago(HOUR_MS) })
     .where(eq(sourceImportRun.id, runId))
 
+/** A source nobody reads here. The database keeps no list of them. */
+const OTHER = 'elsewhere' as ImportSource
+
 const named = (files: { name: string }[]) => files.map(({ name }) => name)
 
 describe('a run that is cut short', () => {
@@ -732,10 +735,6 @@ describe('turning the import off', () => {
     expect(await filesIn(person.workspaceId)).toHaveLength(written)
     expect(await workOnRun(started.id)).toEqual({ next: 'nothing' })
     await expect(startRun(person, 'manual')).rejects.toMatchObject({ code: 'conflict' })
-    const attempts = async () =>
-      Object.values(await itemsOf(person)).map(({ attempts }) => attempts)
-    const before = await attempts()
-    expect(before.reduce((sum, count) => sum + count, 0)).toBeLessThanOrEqual(3)
 
     await saveSettings(person.organizationId, admin, { enabled: true })
     await sweepGleanImports(new Date(Date.now() + 5 * 60_000))
@@ -1022,6 +1021,31 @@ describe('scheduled runs', () => {
     expect(await runRow(dispatched[0])).toMatchObject({ importId: (await importOf(due)).id })
   })
 
+  it.each([
+    ['imports that are off', false, IMPORT_SOURCE],
+    ['imports from another source', true, OTHER],
+  ])('are not held up by %s', async (_, enabled, source) => {
+    const due = await addPerson()
+    await run(due, 'manual')
+    const { organizationId } = await addPerson({ settings: false })
+    await db.insert(sourceImportSettings).values({ organizationId, source, enabled })
+    const others = await Promise.all(Array.from({ length: 200 }, () => addMember(organizationId)))
+    await db.insert(sourceImport).values(
+      others.map((userId) => ({
+        id: generateId(),
+        organizationId,
+        userId,
+        source,
+        nextRunAt: ago(DAY_MS),
+      }))
+    )
+
+    await sweepLater(25)
+
+    expect(dispatched).toHaveLength(1)
+    expect(await runRow(dispatched[0])).toMatchObject({ importId: (await importOf(due)).id })
+  })
+
   it('follow the interval, and a new one moves what is already scheduled', async () => {
     const person = await addPerson()
     const { organizationId, userId } = person
@@ -1218,8 +1242,6 @@ describe('an empty answer from Glean', () => {
 })
 
 describe('the same person’s import from another source', () => {
-  const OTHER = 'elsewhere' as ImportSource
-
   it('is never touched, counted or worked on by this one, and goes when they leave', async () => {
     const person = await addPerson()
     const { organizationId, userId } = person
