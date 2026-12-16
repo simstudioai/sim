@@ -15,6 +15,7 @@ import { requestJson } from '@/lib/api/client/request'
 import {
   type GleanImport,
   type GleanImportAdoptionMember,
+  type GleanImportItem,
   type GleanImportItemsQuery,
   type GleanImportReport,
   type GleanImportRun,
@@ -243,8 +244,7 @@ function tickItems(data: ItemPages | undefined, body: UpdateGleanImportSelection
 
 function tickReport(
   report: GleanImportReport | undefined,
-  body: UpdateGleanImportSelectionBody,
-  sectionOfItems: GleanImportSection | undefined
+  { body, section: sectionOfItems, status }: UpdateGleanImportSelectionVariables
 ) {
   if (!report) return report
   return {
@@ -265,6 +265,12 @@ function tickReport(
         selected: within(found, section.selected),
         /** Right for nearly every item. The reading after the save corrects the rest. */
         tickableSelected: within(tickable, tickableSelected),
+        importedSelected:
+          status === 'imported'
+            ? within(section.imported, section.importedSelected)
+            : section.importedSelected,
+        deletedInSim:
+          status === 'deleted_in_sim' ? within(found, section.deletedInSim) : section.deletedInSim,
       }
     }),
   }
@@ -286,6 +292,8 @@ interface UpdateGleanImportSelectionVariables {
   body: UpdateGleanImportSelectionBody
   /** The type the named items are in, whose count changes with them. */
   section?: GleanImportSection
+  /** What had become of them, which the counts tell apart. */
+  status?: GleanImportItem['status']
 }
 
 /**
@@ -303,10 +311,11 @@ export function useUpdateGleanImportSelection(organizationId: string) {
   const showItems = (body: UpdateGleanImportSelectionBody) =>
     client.setQueriesData<ItemPages>({ queryKey: itemsKey }, (data) => tickItems(data, body))
 
-  const show = ({ body, section }: UpdateGleanImportSelectionVariables) => {
+  const show = (change: UpdateGleanImportSelectionVariables) => {
+    const { body } = change
     showItems(body)
     client.setQueriesData<GleanImportReport>({ queryKey: reportsKey }, (report) =>
-      tickReport(report, body, section)
+      tickReport(report, change)
     )
     const { keepImporting } = body
     if (keepImporting === undefined) return
@@ -401,6 +410,7 @@ export function useUpdateGleanImportSelection(organizationId: string) {
       show({
         body: { items: items.map(({ id, selected }) => ({ id, selected: !selected })) },
         section: variables.section,
+        status: variables.status,
       })
     },
     onSettled: async (_data, error, { body }) => {

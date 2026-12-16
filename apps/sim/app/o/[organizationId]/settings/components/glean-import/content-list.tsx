@@ -3,7 +3,11 @@
 import { type ReactNode, useState } from 'react'
 import { Checkbox, ChipLink, cn, Expandable, ExpandableContent, Label, Switch } from '@sim/emcn'
 import { ChevronDown } from '@sim/emcn/icons'
-import type { GleanImport, GleanImportReport } from '@/lib/api/contracts/glean-import'
+import type {
+  GleanImport,
+  GleanImportItem,
+  GleanImportReport,
+} from '@/lib/api/contracts/glean-import'
 import { organizationRoutes } from '@/lib/navigation/paths'
 import {
   describeInterval,
@@ -66,7 +70,7 @@ interface SectionRowProps {
   /** Says what has come over, for someone who has imported before. */
   hasImported: boolean
   onTickAll: (selected: boolean) => void
-  onTick: (id: string, selected: boolean) => void
+  onTick: (item: GleanImportItem, selected: boolean) => void
 }
 
 function SectionRow({
@@ -93,7 +97,7 @@ function SectionRow({
     deletedInSim = 0,
   } = counts ?? {}
   const canChoose = blocked === null && found > 0
-  /** Of those ticked, and never more than are: an untick shows before the rest is counted again. */
+  /** Never more than are ticked: unticking the whole type shows before the rest is counted again. */
   const deleted = Math.min(selected, deletedInSim)
   /** Everything ticking the type can reach, which leaves out what belongs to someone else. */
   const isAll = tickableSelected === tickable
@@ -242,7 +246,9 @@ export function ContentList({ organizationId, state, report, asOf }: ContentList
               },
             })
           }
-          onTick={(id, selected) => update.mutate({ body: { items: [{ id, selected }] }, section })}
+          onTick={({ id, status }, selected) =>
+            update.mutate({ body: { items: [{ id, selected }] }, section, status })
+          }
         />
       ))}
     </ul>

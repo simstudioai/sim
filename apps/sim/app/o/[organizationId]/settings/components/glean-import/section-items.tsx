@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Checkbox, Chip, ChipInput, cn, OverflowText } from '@sim/emcn'
 import { Search } from '@sim/emcn/icons'
+import type { GleanImportItem } from '@/lib/api/contracts/glean-import'
 import { formatDay } from '@/lib/core/utils/date-display'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
@@ -27,7 +28,7 @@ interface SectionItemsProps {
   newComeOver: boolean
   /** Says what became of each item, for someone who has imported before. */
   hasImported: boolean
-  onTick: (id: string, selected: boolean) => void
+  onTick: (item: GleanImportItem, selected: boolean) => void
 }
 
 /** One type's items, to tick one by one. */
@@ -93,7 +94,7 @@ export function SectionItems({
                     id={item.id}
                     size='sm'
                     checked={item.selected}
-                    onCheckedChange={(checked) => onTick(item.id, checked === true)}
+                    onCheckedChange={(checked) => onTick(item, checked === true)}
                   />
                   <OverflowText
                     label={item.title || 'Untitled'}
