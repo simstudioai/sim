@@ -1,0 +1,183 @@
+import { createLogger } from '@sim/logger'
+import { sha256Hex } from '@sim/security/hash'
+import { describeError } from '@sim/utils/errors'
+import { z } from 'zod'
+import { ForbiddenOperationError } from '@/lib/core/application/forbidden'
+import { requireOrganizationSubjectMembership } from '@/lib/core/application/organization-authorization'
+import { env } from '@/lib/core/config/env'
+import { isHosted } from '@/lib/core/config/env-flags'
+import { uuidV5 } from '@/lib/core/utils/uuid-v5'
+import type { DbTransaction } from '@/lib/db/types'
+import type { GleanRemoteKind, RemoteAnswer } from '@/lib/glean/import/kinds'
+import { isMemoryEraseOutstanding } from '@/lib/glean/import/memories/erase'
+import type { GleanImportPerson } from '@/lib/glean/import/writer'
+import type { GleanItem, GleanMemoryItem } from '@/lib/glean/types'
+import {
+  type MemoryImportInput,
+  MemoryImportRefusal,
+  MemoryImportResult,
+} from '@/lib/mothership/generated/memory-import'
+import { mothershipRequestHeaders } from '@/lib/mothership/request/headers'
+import { fetchWorker } from '@/lib/mothership/request/worker/fetch'
+import { getMothershipBaseURL } from '@/lib/mothership/server/agent-url'
+
+const logger = createLogger('GleanMemoryStore')
+
+/** Where the IDs of imported memories come from. Changing it would make every one a new memory. */
+const RECORD_NAMESPACE = '5f3c1d0e-8a44-4c56-9d7a-3f0b6a1e2c97'
+
+const refusalSchema = z.object({ code: MemoryImportRefusal.optional().catch(undefined) })
+const issuesSchema = z.object({ issues: z.array(z.string()).min(1) })
+
+/** The same on every call about a memory, or the worker takes it for someone else's. */
+const sourceOf = (externalId: string) => ({
+  connector: 'glean',
+  document: sha256Hex(externalId),
+})
+
+function documentOf({ title, text, savedBy, entryId, updatedAt }: GleanMemoryItem) {
+  return {
+    title,
+    kind: 'memory',
+    /** What another tool concluded is no statement of the person's. */
+    status: savedBy ? ('inference' as const) : ('assertion' as const),
+    summary: '',
+    content: text,
+    sources: [
+      {
+        reference: `glean:${entryId}`,
+        observedAt: (updatedAt ?? new Date()).toISOString(),
+        coverage: savedBy ? `Saved by ${savedBy} through Glean.` : 'Saved by the person in Glean.',
+      },
+    ],
+  }
+}
+
+async function answerOf(response: Response): Promise<RemoteAnswer> {
+  const body: unknown = await response.json().catch(() => null)
+  if (response.ok) {
+    const { data } = MemoryImportResult.safeParse(body)
+    const revision = data?.revision?.toString()
+    switch (data?.outcome) {
+      case 'saved':
+      case 'unchanged':
+        return revision ? { outcome: 'saved', revision } : { outcome: 'unanswered' }
+      case 'kept_sim_version':
+        return revision ? { outcome: 'kept', revision } : { outcome: 'unanswered' }
+      case 'removed':
+      case 'deleted':
+        return { outcome: data.outcome }
+      case 'off':
+        return { outcome: 'refused', reason: 'memory_off' }
+      default:
+        return { outcome: 'unanswered' }
+    }
+  }
+  const { code } = refusalSchema.safeParse(body).data ?? {}
+  if (response.status === 503) {
+    if (code === 'memory_erased') return { outcome: 'refused', reason: 'memory_erasing' }
+    if (code === 'memory_contended') return { outcome: 'refused', reason: 'memory_unavailable' }
+    return { outcome: 'unanswered' }
+  }
+  if (response.status >= 500) return { outcome: 'unanswered' }
+  /** A worker that is older than the import. */
+  if (response.status === 404) return { outcome: 'refused', reason: 'memory_off' }
+  if (response.status === 400) {
+    const issues = issuesSchema.safeParse(body).data?.issues.join(', ')
+    return { outcome: 'rejected', detail: issues ?? code ?? 'The memory was refused' }
+  }
+  return { outcome: 'refused', reason: 'memory_unavailable' }
+}
+
+async function call(
+  baseUrl: string,
+  request: MemoryImportInput,
+  signal: AbortSignal
+): Promise<RemoteAnswer> {
+  const about = { action: request.action, recordId: request.recordId }
+  try {
+    const response = await fetchWorker(`${baseUrl}/api/memories/import`, {
+      method: 'POST',
+      headers: mothershipRequestHeaders(),
+      body: JSON.stringify(request),
+      signal,
+      redirect: 'error',
+    })
+    const answer = await answerOf(response)
+    if (!response.ok) {
+      logger.warn('A memory was not taken', {
+        ...about,
+        status: response.status,
+        outcome: answer.outcome,
+      })
+    }
+    return answer
+  } catch (error) {
+    logger.warn('The memory worker did not answer', { ...about, error: describeError(error) })
+    return { outcome: 'unanswered' }
+  }
+}
+
+/** In the transaction that approves a call, with the membership held until it commits. */
+async function refusalFor(
+  tx: DbTransaction,
+  person: GleanImportPerson,
+  baseUrl: string
+): Promise<'chat_off' | 'memory_erasing' | null> {
+  const { organizationId, userId } = person
+  try {
+    await requireOrganizationSubjectMembership(
+      userId,
+      organizationId,
+      'member',
+      'copilot.use',
+      undefined,
+      { executor: tx, forShare: true }
+    )
+  } catch (error) {
+    if (error instanceof ForbiddenOperationError) return 'chat_off'
+    throw error
+  }
+  return (await isMemoryEraseOutstanding(tx, person, baseUrl)) ? 'memory_erasing' : null
+}
+
+function memoryOf(item: GleanItem): GleanMemoryItem {
+  if (item.kind !== 'memory') throw new Error(`Glean returned a ${item.kind} in place of a memory`)
+  return item
+}
+
+/**
+ * Brings Glean memories into the person's private memory, at their own level for the organization.
+ * The worker that keeps it decides what each call does, and never overwrites, brings back or removes
+ * what the person changed or deleted.
+ */
+export const memoryKind: GleanRemoteKind = {
+  kind: 'memory',
+  /** A customer's own key may not write memories, so only where Sim is hosted. */
+  isAvailable: async () => isHosted && Boolean(env.COPILOT_API_KEY),
+  remote: {
+    objectType: 'memory',
+    async connect(person) {
+      const baseUrl = (await getMothershipBaseURL({ userId: person.userId })).replace(/\/+$/, '')
+      const aboutIt = (recordId: string, externalId: string) => ({
+        version: 1 as const,
+        userId: person.userId,
+        organizationId: person.organizationId,
+        recordId,
+        source: sourceOf(externalId),
+      })
+      return {
+        refusal: (tx) => refusalFor(tx, person, baseUrl),
+        recordId: (itemId, removedId) =>
+          uuidV5(removedId ? `${itemId}:${removedId}` : itemId, RECORD_NAMESPACE),
+        save(recordId, item, signal) {
+          const memory = memoryOf(item)
+          const about = aboutIt(recordId, memory.externalId)
+          return call(baseUrl, { ...about, action: 'save', document: documentOf(memory) }, signal)
+        },
+        remove: (recordId, externalId, signal) =>
+          call(baseUrl, { ...aboutIt(recordId, externalId), action: 'remove' }, signal),
+      }
+    },
+  },
+}

@@ -3,6 +3,7 @@ import { gleanFileWriter } from '@/lib/glean/import/files/writer'
 import { type GleanKindImport, importWith } from '@/lib/glean/import/kinds'
 import { organizationLinkKind } from '@/lib/glean/import/links/organization-writer'
 import { goLinkWriter } from '@/lib/glean/import/links/writer'
+import { memoryKind } from '@/lib/glean/import/memories/store'
 import { type GleanImportSource, GleanSignInError } from '@/lib/glean/import/source'
 import { isSimLinksEnabled } from '@/lib/sim-links/feature-flag'
 
@@ -27,6 +28,7 @@ export const gleanImportWiring: {
   kinds: [
     importWith(gleanFileWriter),
     importWith(goLinkWriter, { isAvailable: isSimLinksEnabled }),
+    memoryKind,
     importWith(agentFileWriter),
   ],
   organizationKinds: [organizationLinkKind],

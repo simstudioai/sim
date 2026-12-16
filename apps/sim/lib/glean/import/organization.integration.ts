@@ -138,6 +138,8 @@ async function run(actor: GleanImportActor, trigger: GleanImportRunTrigger, item
   return runRow(run.id)
 }
 
+const { signal } = new AbortController()
+
 const names = () => written.map(({ name }) => name)
 
 describe('what the admin confirmed', () => {
@@ -235,7 +237,7 @@ describe('what the admin confirmed', () => {
       kind: 'go_link',
       stage: async () => null,
       /** Only an item that was imported before can be, so the record refuses it. */
-      write: async () => ({ outcome: 'deleted_in_sim' }),
+      write: async () => ({ outcome: 'unchanged' }),
       discard: async () => {
         discarded++
       },
@@ -245,7 +247,7 @@ describe('what the admin confirmed', () => {
     if (!claimed) throw new Error('The run was not claimed')
     const { session } = await glean.open(admin)
 
-    const attempt = await importItem(claimed.lease, session, importWith(impossible), a, {})
+    const attempt = await importItem(claimed.lease, session, importWith(impossible), a, {}, signal)
 
     expect(attempt).toBe('unfinished')
     expect(discarded).toBe(1)
@@ -414,7 +416,7 @@ describe('who may run it', () => {
 
     const { session } = await glean.open(admin)
     await expect(
-      importItem(claimed.lease, session, importWith(linkWriter), row, {})
+      importItem(claimed.lease, session, importWith(linkWriter), row, {}, signal)
     ).rejects.toThrow(GleanAdminLostError)
 
     expect((await itemsOf(admin))[row.externalId].attempts).toBe(0)
@@ -439,7 +441,7 @@ describe('who may run it', () => {
     const { lease, progress } = claimed
     const [row] = await readQueue(lease, progress, 'go_link', { afterId: '', limit: 1 })
     const { session } = await glean.open(first)
-    await importItem(lease, session, importWith(linkWriter), row, {})
+    await importItem(lease, session, importWith(linkWriter), row, {}, signal)
 
     await end(lease, second)
 

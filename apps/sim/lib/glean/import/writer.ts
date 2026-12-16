@@ -72,9 +72,20 @@ export type GleanWriteResult =
       notes?: GleanImportNote[]
     }
   /** The person edited the object, and it was left exactly as they made it. */
-  | { outcome: 'kept_sim_edit'; extraObjects?: SourceImportExtraObject[] }
+  | {
+      outcome: 'kept_sim_edit'
+      extraObjects?: SourceImportExtraObject[]
+      /** The object, if the write that made it was never answered, so that the record may lack it. */
+      unrecorded?: SourceImportObjectRef
+    }
   /** The person deleted the object. It is never written again. */
-  | { outcome: 'deleted_in_sim' }
+  | {
+      outcome: 'deleted_in_sim'
+      /** Set if the write that made it was never answered, so that the record may know of none. */
+      unrecorded?: true
+    }
+  /** Glean no longer has it and neither has Sim. If it is listed again, it starts over. */
+  | { outcome: 'removed'; isListed: boolean }
   | { outcome: 'skipped'; reason: GleanSkipReason; detail?: string }
   | { outcome: 'waiting'; reason: GleanWaitReason }
   | { outcome: 'failed'; reason: GleanFailReason; detail: string }
@@ -154,7 +165,8 @@ export function ledgerUpdateFor(
     throw new Error('An item deleted in Sim is never written again')
   }
   const wasImported = context.status === 'imported'
-  if (!wasImported && OUTCOMES_OF_AN_IMPORTED_ITEM.has(result.outcome)) {
+  const isUnrecorded = 'unrecorded' in result && result.unrecorded !== undefined
+  if (!wasImported && !isUnrecorded && OUTCOMES_OF_AN_IMPORTED_ITEM.has(result.outcome)) {
     throw new Error(`An item that was never imported cannot be ${result.outcome}`)
   }
   if (wasImported && result.outcome === 'created') {
@@ -206,8 +218,32 @@ export function ledgerUpdateFor(
       return {
         ...settled,
         ...extras(result.extraObjects),
+        ...(!wasImported &&
+          result.unrecorded && {
+            status: 'imported' as const,
+            simObjectType: result.unrecorded.type,
+            simObjectId: result.unrecorded.id,
+            simRevision: result.unrecorded.revision,
+            importedAt: context.now,
+          }),
         reason: GLEAN_EDITED_IN_SIM_REASON,
         detail: null,
+      }
+    case 'removed':
+      return {
+        ...base,
+        /** Not settled while Glean lists it, so that this run can still bring it. */
+        settledRunId: result.isListed ? null : context.runId,
+        handledVersionKey: null,
+        notes: [],
+        status: result.isListed ? 'found' : 'skipped',
+        reason: result.isListed ? null : 'removed_in_source',
+        detail: null,
+        simObjectType: null,
+        simObjectId: null,
+        simRevision: null,
+        contentHash: null,
+        importedAt: null,
       }
     case 'deleted_in_sim':
       return { ...settled, status: 'deleted_in_sim', reason: null, detail: null }

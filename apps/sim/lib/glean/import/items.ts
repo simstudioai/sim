@@ -11,6 +11,7 @@ import type { GleanKindImport, PreparedGleanItem } from '@/lib/glean/import/kind
 import type { GleanWaitReason } from '@/lib/glean/import/ledger'
 import { meetingParts } from '@/lib/glean/import/meeting-parts'
 import type { GleanRunProgress } from '@/lib/glean/import/progress'
+import { saveRemotely } from '@/lib/glean/import/remote'
 import {
   type GleanRunLease,
   goneValues,
@@ -170,7 +171,8 @@ export async function importItem(
   session: GleanSession,
   kindImport: GleanKindImport,
   row: ItemRow,
-  destinations: Readonly<Record<string, string>>
+  destinations: Readonly<Record<string, string>>,
+  signal: AbortSignal
 ): Promise<ItemAttempt> {
   if (row.attempts >= MAX_UNFINISHED_ATTEMPTS) {
     await record(held, row, {
@@ -208,6 +210,7 @@ export async function importItem(
     return 'settled'
   }
   const { item } = read
+  if ('remote' in kindImport) return saveRemotely(held, kindImport.remote, row, item, signal)
 
   let prepared: PreparedGleanItem | undefined
   let written = false

@@ -63,6 +63,8 @@ export const GLEAN_SKIP_REASONS = [
   'name_conflict',
   /** It belongs to someone else, and only documents and agents are copied for a person who is not the owner. */
   'not_owned',
+  /** Glean no longer had it, so Sim's was removed too. Only for what follows Glean's deletions. */
+  'removed_in_source',
 ] as const
 
 export type GleanSkipReason = (typeof GLEAN_SKIP_REASONS)[number]
@@ -78,6 +80,14 @@ export const GLEAN_WAIT_REASONS = [
   'glean_unavailable',
   /** Files and skills land in the person's own workspace, which does not exist yet. */
   'no_personal_workspace',
+  /** Private memory is turned off in Sim. */
+  'memory_off',
+  /** The person may not use Chat, which is what memory is for. */
+  'chat_off',
+  /** What Sim remembered of them when they left the organization is still being erased. */
+  'memory_erasing',
+  /** Sim's memory did not answer, or has an earlier call to finish first. */
+  'memory_unavailable',
 ] as const
 
 export type GleanWaitReason = (typeof GLEAN_WAIT_REASONS)[number]

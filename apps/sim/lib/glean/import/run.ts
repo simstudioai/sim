@@ -7,7 +7,7 @@ import { runWithOutboundOrganization } from '@/lib/core/network/context.server'
 import { recordPage, restartListing } from '@/lib/glean/import/discovery'
 import { ensureFolders, GLEAN_LANDINGS } from '@/lib/glean/import/folders'
 import { importItem, putOff, readQueue } from '@/lib/glean/import/items'
-import type { GleanKindImport } from '@/lib/glean/import/kinds'
+import type { GleanKindImport, GleanRemoteKind } from '@/lib/glean/import/kinds'
 import type { GleanImportSection, GleanWaitReason } from '@/lib/glean/import/ledger'
 import {
   type GleanListing,
@@ -15,6 +15,7 @@ import {
   newListing,
   readDiscoveryState,
 } from '@/lib/glean/import/progress'
+import { readTakeOuts, removeRemotely } from '@/lib/glean/import/remote'
 import {
   claimRun,
   failRun,
@@ -120,7 +121,10 @@ class Slice {
       if (available && !readable && ofOrganization) throw new GleanPermissionError()
       if (available && readable) {
         if (this.held.trigger !== 'retry' && this.progress.listed !== kind) await this.list(kind)
-        if (this.held.trigger !== 'preview') await this.bring(kindImport)
+        if (this.held.trigger !== 'preview') {
+          if ('remote' in kindImport) await this.takeOut(kindImport)
+          await this.bring(kindImport)
+        }
       }
       await this.save({ done: [...this.progress.done, kind], listed: null, listing: null })
     }
@@ -229,7 +233,7 @@ class Slice {
       const sections = new Set(rows.map((row) => row.section as GleanImportSection))
       const destinations = mayKeepFiles ? await ensureFolders(this.held, workspaceId, sections) : {}
       const attempts = await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
-        importItem(this.held, this.session, kindImport, row, destinations)
+        importItem(this.held, this.session, kindImport, row, destinations, this.signal)
       )
       unfinished += attempts.filter((attempt) => attempt === 'unfinished').length
       for (const attempt of attempts) waitsInARow = attempt === 'waiting' ? waitsInARow + 1 : 0
@@ -241,9 +245,26 @@ class Slice {
       }
       if (waitsInARow >= MAX_WAITS_IN_A_ROW) {
         this.waitAWhile()
-        await this.putOffRest(kind, 'glean_unavailable')
+        await this.putOffRest(
+          kind,
+          'remote' in kindImport ? 'memory_unavailable' : 'glean_unavailable'
+        )
         return
       }
+    }
+  }
+
+  /** Takes out of a store what Glean no longer has, before anything new goes in. */
+  private async takeOut({ kind, remote }: GleanRemoteKind): Promise<void> {
+    for (let afterId = ''; ; ) {
+      this.checkTime()
+      const rows = await readTakeOuts(this.held, kind, { afterId, limit: BATCH_SIZE })
+      if (rows.length === 0) return
+      await mapWithConcurrency(rows, ITEM_CONCURRENCY, (row) =>
+        removeRemotely(this.held, remote, row, this.signal)
+      )
+      await this.save({})
+      afterId = rows[rows.length - 1].id
     }
   }
 
