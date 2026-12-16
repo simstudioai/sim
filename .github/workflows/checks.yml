@@ -134,9 +134,12 @@ jobs:
       matrix:
         provision: [push, migrate]
         shard: [db, 1, 2, 3, 4, 5, 6]
+    # Service images come from Google's public Docker Hub mirror (same tags and digests), never from
+    # Docker Hub itself: GitHub-hosted runners pull with a login built into the runner image, and
+    # when Docker Hub rejects it every job with a service fails before its first step.
     services:
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -145,7 +148,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -159,7 +162,7 @@ jobs:
           --health-retries 10
       # Only push/db runs the PostgreSQL 16 step below; an empty image skips the service elsewhere.
       postgres-legacy:
-        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'postgres:16-alpine' || '' }}
+        image: ${{ matrix.provision == 'push' && matrix.shard == 'db' && 'mirror.gcr.io/library/postgres:16-alpine' || '' }}
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -292,7 +295,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.http_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -306,7 +309,7 @@ jobs:
           --health-retries 10
       # Redis is required: every app server the suites start connects to it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -466,7 +469,7 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.production_matrix) }}
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -480,7 +483,7 @@ jobs:
           --health-retries 10
       # Redis is required: the app server refuses to start without it.
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
@@ -602,7 +605,7 @@ jobs:
             filter: --grep-invert "@lease-lapse|@long-import"
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: mirror.gcr.io/pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -615,7 +618,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
       redis:
-        image: redis:8.2-alpine
+        image: mirror.gcr.io/library/redis:8.2-alpine
         ports:
           - 6379:6379
         options: >-
