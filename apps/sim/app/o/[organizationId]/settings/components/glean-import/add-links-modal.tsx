@@ -180,6 +180,8 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
             isReadOnly={start.isPending}
             rows={[...items].sort(byProblem).map((item) => {
               const { id, name, url, isInSim, owner, problem } = item
+              /** With none, it is the admin's to be, or its owner's account is gone. */
+              const ownerName = owner?.name ?? (isInSim ? 'No owner' : 'You')
               return {
                 id,
                 name,
@@ -189,13 +191,13 @@ function LinksToAdd({ items, start, lookAgain, onConfirm, onClose }: LinksToAddP
                   : isInSim
                     ? 'In Sim already. Glean has a newer version.'
                     : null,
-                ownerName: owner?.name ?? 'You',
+                ownerName,
                 end: problem ? (
                   <Badge variant={OUTCOMES[problem.reason].variant} size='sm'>
                     {OUTCOMES[problem.reason].label}
                   </Badge>
                 ) : (
-                  <OverflowText label={owner?.name ?? 'You'} />
+                  <OverflowText label={ownerName} />
                 ),
                 isTicked: problem ? null : isTicked(item),
               }
