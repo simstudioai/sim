@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption } from '@sim/emcn'
+import { ChipCombobox, type ChipModalFieldAria, type ComboboxOption, cn } from '@sim/emcn'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/url-state'
 import {
   type PermissionGroupWorkspaceRef,
@@ -83,7 +83,7 @@ export function WorkspaceSelect({
       disabled={disabled}
       align={fullWidth ? 'start' : 'end'}
       dropdownWidth={fullWidth ? 'trigger' : 256}
-      className={className}
+      className={cn(!fullWidth && 'w-auto max-w-[256px]', className)}
     />
   )
 }

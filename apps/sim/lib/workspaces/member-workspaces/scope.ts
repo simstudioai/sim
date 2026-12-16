@@ -35,7 +35,7 @@ export function listedForOrganizationAdmin(userId: string): SQL | undefined {
             eq(workspaceVisit.workspaceId, workspace.id),
             gt(
               workspaceVisit.visitedAt,
-              sql`now() - ${sql.raw(`interval '${ADMIN_LISTED_VISIT_DAYS} days'`)}`
+              sql`now() - make_interval(days => ${ADMIN_LISTED_VISIT_DAYS}::int)`
             )
           )
         )

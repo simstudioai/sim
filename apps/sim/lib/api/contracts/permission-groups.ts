@@ -361,8 +361,9 @@ export const bulkAddPermissionGroupMembersContract = defineRouteContract({
 })
 
 /**
- * The organization's live workspaces whose name matches `search`, for the permission-group
- * workspace picker. Without `limit` every match comes back in one response, as before paging.
+ * The organization's workspaces whose name matches `search`. With `limit` (the permission-group
+ * workspace picker) it pages through live workspaces only; without it every workspace, archived
+ * ones included, comes back in one response as before paging.
  */
 export const listOrganizationWorkspacesContract = defineRouteContract({
   method: 'GET',

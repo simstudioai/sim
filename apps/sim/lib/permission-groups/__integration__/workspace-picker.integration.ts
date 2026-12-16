@@ -54,20 +54,26 @@ afterAll(async () => {
 })
 
 describe('permission-group workspace picker in PostgreSQL', () => {
-  it('leaves out archived workspaces', async () => {
-    const { data } = await listPermissionGroupWorkspaceRecords(organizationId)
-    expect(data.map((row) => row.id).sort()).toEqual([designId, designOpsId, engineeringId].sort())
+  it('leaves out archived workspaces for the picker only', async () => {
+    const live = await listPermissionGroupWorkspaceRecords(organizationId, { liveOnly: true })
+    expect(live.data.map((row) => row.id).sort()).toEqual(
+      [designId, designOpsId, engineeringId].sort()
+    )
+    const all = await listPermissionGroupWorkspaceRecords(organizationId)
+    expect(all.data.map((row) => row.id)).toContain(archivedDesignId)
   })
 
   it('pages the workspaces whose name matches the search', async () => {
     const first = await listPermissionGroupWorkspaceRecords(organizationId, {
       search: 'design',
       limit: 1,
+      liveOnly: true,
     })
     expect(first.data).toEqual([{ id: designId, name: 'Design' }])
     const second = await listPermissionGroupWorkspaceRecords(organizationId, {
       search: 'design',
       limit: 1,
+      liveOnly: true,
       cursorKeys: first.nextCursorKeys ?? undefined,
     })
     expect(second).toEqual({

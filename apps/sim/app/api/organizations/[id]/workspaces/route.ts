@@ -31,6 +31,8 @@ export const GET = defineInternalJsonRoute({
       organizationId: params.id,
       search,
       limit: query.limit,
+      /** The paged picker offers live workspaces; the unpaged read keeps archived ones for labels. */
+      liveOnly: query.limit !== undefined,
       cursorKeys: readSortedCursor(query.cursor, 'name', 'asc', cursorScope(params.id, search)),
     }
   },

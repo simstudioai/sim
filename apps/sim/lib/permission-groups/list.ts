@@ -142,7 +142,11 @@ const workspaceSortKeys = {
 
 export async function listPermissionGroupWorkspaceRecords(
   organizationId: string,
-  options: PermissionGroupListOptions<PermissionGroupWorkspaceSortBy> & { search?: string } = {}
+  options: PermissionGroupListOptions<PermissionGroupWorkspaceSortBy> & {
+    search?: string
+    /** Leave out archived workspaces, as the workspace picker does. */
+    liveOnly?: boolean
+  } = {}
 ) {
   const sortBy = options.sortBy ?? 'name'
   const keys =
@@ -154,7 +158,7 @@ export async function listPermissionGroupWorkspaceRecords(
     .where(
       and(
         eq(workspace.organizationId, organizationId),
-        isNull(workspace.archivedAt),
+        options.liveOnly ? isNull(workspace.archivedAt) : undefined,
         searchFilter(workspace.name, options.search),
         resumeKeyset(keys, options.cursorKeys, order)
       )

@@ -45,7 +45,9 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
   const teamWorkspaceId = generateId()
   const memberWorkspaceIds = memberIds.map(() => generateId())
   const [staleVisitId, freshVisitId, unvisitedId] = memberWorkspaceIds
-  const workspaceIds = [teamWorkspaceId, ...memberWorkspaceIds]
+  const foreignOrganizationId = generateId()
+  const foreignWorkspaceId = generateId()
+  const workspaceIds = [teamWorkspaceId, ...memberWorkspaceIds, foreignWorkspaceId]
 
   beforeAll(async () => {
     rt = await loadRuntime()
@@ -105,6 +107,32 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
         permissionType: 'admin' as const,
       }))
     )
+    /** A workspace of another organization the admin holds a grant on. */
+    await db
+      .insert(schema.organization)
+      .values({ id: foreignOrganizationId, name: 'Other', slug: foreignOrganizationId })
+    await db.insert(schema.project).values({
+      id: foreignWorkspaceId,
+      name: 'Other',
+      ownerId: adminId,
+      organizationId: foreignOrganizationId,
+    })
+    await db.insert(schema.workspace).values({
+      id: foreignWorkspaceId,
+      name: 'Member workspace elsewhere',
+      ownerId: adminId,
+      projectId: foreignWorkspaceId,
+      organizationId: foreignOrganizationId,
+      billedAccountUserId: adminId,
+      workspaceMode: 'organization' as const,
+    })
+    await db.insert(schema.permissions).values({
+      id: generateId(),
+      userId: adminId,
+      entityType: 'workspace',
+      entityId: foreignWorkspaceId,
+      permissionType: 'admin' as const,
+    })
     await db.insert(schema.workspaceVisit).values([
       { userId: adminId, workspaceId: staleVisitId, visitedAt: sql`now() - interval '31 days'` },
       { userId: adminId, workspaceId: freshVisitId },
@@ -116,7 +144,9 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     await db.delete(schema.workspace).where(inArray(schema.workspace.id, workspaceIds))
     await db.delete(schema.project).where(inArray(schema.project.id, workspaceIds))
     await db.delete(schema.member).where(eq(schema.member.organizationId, organizationId))
-    await db.delete(schema.organization).where(eq(schema.organization.id, organizationId))
+    await db
+      .delete(schema.organization)
+      .where(inArray(schema.organization.id, [organizationId, foreignOrganizationId]))
     await db.delete(schema.user).where(inArray(schema.user.id, [adminId, ...memberIds]))
   })
 
@@ -127,7 +157,10 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     return rows.map((row) => row.workspace.id)
   }
 
-  async function inventory(userId: string, input: { query?: string; limit?: number } = {}) {
+  async function inventory(
+    userId: string,
+    input: { query?: string; workspaceId?: string; limit?: number } = {}
+  ) {
     const { workspaces } = await rt.listOrganizationWorkspaces.execute({
       principal: { kind: 'session', userId, sessionId: generateId() },
       input: { organizationId, limit: 12, ...input },
@@ -153,6 +186,11 @@ describe("an organization admin's own workspace lists in PostgreSQL", () => {
     expect(await inventory(adminId, { query: 'member workspace 2' })).toMatchObject([
       { id: unvisitedId, name: 'Member workspace 2', role: 'admin' },
     ])
+    expect(await inventory(adminId, { query: `${memberIds[2]}@admin-workspace` })).toMatchObject([
+      { id: unvisitedId },
+    ])
+    expect(await inventory(adminId, { workspaceId: foreignWorkspaceId })).toEqual([])
+    expect(await inventory(adminId, { query: 'elsewhere' })).toEqual([])
   })
 
   it('leaves a member Copilot inventory at their own grants, searched or not', async () => {

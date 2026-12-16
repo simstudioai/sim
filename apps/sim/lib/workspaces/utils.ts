@@ -1,5 +1,5 @@
 import { db } from '@sim/db'
-import { member, permissions, workflow, workspace as workspaceTable } from '@sim/db/schema'
+import { member, permissions, user, workflow, workspace as workspaceTable } from '@sim/db/schema'
 import { createLogger } from '@sim/logger'
 import type { PermissionType } from '@sim/platform-authz/workspace'
 import { isOrgAdminRole } from '@sim/platform-authz/workspace'
@@ -241,13 +241,20 @@ export async function listOrganizationWorkspacePageForUser({
         eq(permissions.userId, userId)
       )
     )
+    .leftJoin(user, eq(user.id, workspaceTable.memberUserId))
     .where(
       and(
         eq(workspaceTable.organizationId, organizationId),
         isNull(workspaceTable.archivedAt),
         reachable,
         workspaceId ? eq(workspaceTable.id, workspaceId) : undefined,
-        searchFilter(workspaceTable.name, search),
+        search === undefined
+          ? undefined
+          : or(
+              searchFilter(workspaceTable.name, search),
+              searchFilter(user.name, search),
+              searchFilter(user.email, search)
+            ),
         afterId ? gt(workspaceTable.id, afterId) : undefined
       )
     )
